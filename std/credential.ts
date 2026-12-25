@@ -24,7 +24,9 @@
  * - `<hex of the account>` — the secret's bytes, as they are. The file backend
  *   writes these; the other two do not.
  * - `credentials.index` — the accounts and the backend that holds each, ending
- *   in a count line. It holds no secret.
+ *   in a count line. It holds no secret. A line that starts with `file+` is an
+ *   account whose secret is in a file and who may still have an item in the
+ *   store the line names, which `delete` removes too.
  * - `credentials.lock` — there while a writer works.
  *
  * A directory or file that is a link, that another user owns, or that has any
@@ -54,9 +56,11 @@
  *
  * **The auto backend** tries the system's own store, the Keychain on macOS and
  * the Secret Service on Linux, and **keeps the secret in a file, unencrypted,**
- * when that store cannot be reached or refuses it. `backendOf` says where an
- * account's secret is. A later `set` tries the system's store again, and
- * removes the file once the secret is there.
+ * when that store cannot be reached or refuses it. The exception is an account
+ * whose secret that store already holds: when the old secret cannot be read or
+ * removed, `set` answers `CRED_E_STORE`. `backendOf` says where an account's
+ * secret is. A later `set` tries the system's store again, and removes the file
+ * once the secret is there.
  *
  * **The lock.** `set` and `delete` hold it, and a second writer is answered
  * `CRED_E_LOCKED` at once, to try again. A lock whose holder was killed is
@@ -144,6 +148,10 @@ const INDEX_HEADER: string = "nish-credential 1"
 
 /** What an index line starts with: the backend that holds the account, and a space. */
 const FILE_PREFIX: string = "file "
+/** Before the line of an item that may be there too, for an account whose secret is in a file. */
+const MARK: string = "file+"
+/** What every line starts with whose secret is in a file. */
+const IN_FILE: string = "file"
 const KEYCHAIN_PREFIX: string = "keychain "
 const SERVICE_PREFIX: string = "secret-service "
 
@@ -405,6 +413,14 @@ const sweep = (dir: string): void => {
   }
 }
 
+/** The line that names the item an account may have in a system's store, or "" when it has only a file. */
+const itemOf = (entry: string): string => {
+  if (toI32(entry.length) >= 5 && entry.startsWith(MARK)) {
+    return entry.slice(5)
+  }
+  return entry.startsWith(FILE_PREFIX) ? "" : entry
+}
+
 /** The hex name in an index line, or "" when the line names no backend. */
 const nameOf = (entry: string): string => {
   if (toI32(entry.length) >= 5 && entry.startsWith(FILE_PREFIX)) {
@@ -413,7 +429,11 @@ const nameOf = (entry: string): string => {
   if (toI32(entry.length) >= 9 && entry.startsWith(KEYCHAIN_PREFIX)) {
     return entry.slice(9)
   }
-  return toI32(entry.length) >= 15 && entry.startsWith(SERVICE_PREFIX) ? entry.slice(15) : ""
+  if (toI32(entry.length) >= 15 && entry.startsWith(SERVICE_PREFIX)) {
+    return entry.slice(15)
+  }
+  const item: string = itemOf(entry)
+  return item === "" || item === entry || item.startsWith(IN_FILE) ? "" : nameOf(item)
 }
 
 /** The line of `entries` that names `name`, or "". */
@@ -748,33 +768,29 @@ export class CredentialStore {
     if (!this.ready(account)) {
       return null
     }
-    const entries: string[] | null = this.readEntries()
-    if (entries === null) {
-      return null
-    }
     const name: string = hexOf(bytesOf(account))
-    const path: string = `${this.dir}/${name}`
-    const entry: string = entryOf(entries, name)
-    if (entry === "") {
-      this.refuse(PATH_MISSING, path)
-      return null
+    let entry: string | null = this.lineOf(name)
+    while (entry !== null) {
+      const found: Secret<u8[]> | null = this.read(entry, name, account)
+      if (found !== null) {
+        return found
+      }
+      if (entry === "" || this.lastCode !== CRED_E_NOT_FOUND) {
+        return null
+      }
+      // A `set` may have moved the secret since the list was read, which then
+      // names another place.
+      const now: string | null = this.lineOf(name)
+      if (now === null) {
+        return null
+      }
+      if (now === entry) {
+        this.finish(CRED_E_NOT_FOUND, NO_SECRET)
+        return null
+      }
+      entry = now
     }
-    if (!entry.startsWith(FILE_PREFIX)) {
-      return this.findItem(entry, account)
-    }
-    const state: i32 = inspect(path, KIND_FILE)
-    if (state !== PATH_PRIVATE) {
-      this.refuse(state, path)
-      return null
-    }
-    const bytes: u8[] | null = readWhole(path, CRED_MAX_SECRET)
-    if (bytes === null) {
-      // A delete may have come between the look and the open.
-      this.refuse(inspect(path, KIND_FILE), path)
-      return null
-    }
-    this.finish(CRED_OK, "")
-    return secret(bytes)
+    return null
   }
 
   /**
@@ -813,9 +829,12 @@ export class CredentialStore {
   /**
    * Removes an account's secret.
    *
-   * The secret goes first, then the list, so `CRED_E_STORE` can mean only the list
-   * was not written. `get` tells which. Once the disk can be written, a second
-   * `delete` finishes the work: `CRED_E_NOT_FOUND` if the secret was already gone.
+   * An item in the system's store goes first, then the file, then the line in
+   * the list. An account that may have an item there is not deleted while that
+   * store cannot be asked: the answer is an error and nothing is removed. After
+   * another `CRED_E_STORE` some of it may be gone. `get` tells whether the secret
+   * is, and a second `delete` finishes the work once what `detail()` names is
+   * put right: `CRED_E_NOT_FOUND` if the secret was already gone.
    *
    * @param account Whose secret.
    * @returns `CRED_OK`, `CRED_E_NOT_FOUND` when there was none, or an error code.
@@ -848,18 +867,17 @@ export class CredentialStore {
     if (!this.ready(account)) {
       return this.lastCode
     }
-    const entries: string[] | null = this.readEntries()
-    if (entries === null) {
+    const name: string = hexOf(bytesOf(account))
+    const listed: string | null = this.lineOf(name)
+    const entry: string | null = listed === null ? null : this.settled(listed, name)
+    if (entry === null) {
       return this.lastCode
     }
-    const name: string = hexOf(bytesOf(account))
-    const path: string = `${this.dir}/${name}`
-    const entry: string = entryOf(entries, name)
-    if (entry === "" || (entry.startsWith(FILE_PREFIX) && inspect(path, KIND_FILE) === PATH_MISSING)) {
-      return this.refuse(PATH_MISSING, path)
+    if (entry === "") {
+      return this.finish(CRED_E_NOT_FOUND, NO_SECRET)
     }
     this.finish(CRED_OK, "")
-    if (entry.startsWith(FILE_PREFIX)) {
+    if (entry.startsWith(IN_FILE)) {
       return CRED_BACKEND_FILE
     }
     return entry.startsWith(KEYCHAIN_PREFIX) ? CRED_BACKEND_KEYCHAIN : CRED_BACKEND_SECRET_SERVICE
@@ -886,15 +904,13 @@ export class CredentialStore {
     // writer that is killed, or whose second write fails, can leave a name
     // with no file, and never the reverse.
     for (const entry of entries) {
-      if (toI32(entry.length) >= 9 && entry.startsWith(KEYCHAIN_PREFIX)) {
-        out.push(accountOf(entry.slice(9)))
-      } else if (toI32(entry.length) >= 15 && entry.startsWith(SERVICE_PREFIX)) {
-        out.push(accountOf(entry.slice(15)))
-      } else if (
-        toI32(entry.length) >= 5 &&
-        inspect(`${this.dir}/${entry.slice(5)}`, KIND_FILE) !== PATH_MISSING
-      ) {
-        out.push(accountOf(entry.slice(5)))
+      const name: string = nameOf(entry)
+      const now: string | null = this.settled(entry, name)
+      if (now === null) {
+        return []
+      }
+      if (now !== "") {
+        out.push(accountOf(name))
       }
     }
     this.finish(CRED_OK, "")
@@ -956,6 +972,58 @@ export class CredentialStore {
     this.lastCode = code
     this.lastDetail = detail
     return code
+  }
+
+  /** An account's index line, "" when it has none, or null with the code set. */
+  private lineOf(name: string): string | null {
+    const entries: string[] | null = this.readEntries()
+    return entries === null ? null : entryOf(entries, name)
+  }
+
+  /**
+   * The index line `entry`, or "" when it names a file that is not there. A
+   * `set` may have moved the secret since the list was read, so it is then read
+   * again. Null, with the code set, when it cannot be.
+   */
+  private settled(entry: string, name: string): string | null {
+    const path: string = `${this.dir}/${name}`
+    let line: string = entry
+    while (line.startsWith(IN_FILE) && inspect(path, KIND_FILE) === PATH_MISSING) {
+      const now: string | null = this.lineOf(name)
+      if (now === null) {
+        return null
+      }
+      if (now === line) {
+        return ""
+      }
+      line = now
+    }
+    return line
+  }
+
+  /** The secret that the index line `entry` names, or null with the code set. */
+  private read(entry: string, name: string, account: string): Secret<u8[]> | null {
+    const path: string = `${this.dir}/${name}`
+    if (entry === "") {
+      this.refuse(PATH_MISSING, path)
+      return null
+    }
+    if (!entry.startsWith(IN_FILE)) {
+      return this.findItem(entry, account)
+    }
+    const state: i32 = inspect(path, KIND_FILE)
+    if (state !== PATH_PRIVATE) {
+      this.refuse(state, path)
+      return null
+    }
+    const bytes: u8[] | null = readWhole(path, CRED_MAX_SECRET)
+    if (bytes === null) {
+      // A delete may have come between the look and the open.
+      this.refuse(inspect(path, KIND_FILE), path)
+      return null
+    }
+    this.finish(CRED_OK, "")
+    return secret(bytes)
   }
 
   /** The answer for an account file that `inspect` did not pass, or that would not read. */
@@ -1223,24 +1291,34 @@ export class CredentialStore {
       own = `${this.backend === CRED_BACKEND_KEYCHAIN ? KEYCHAIN_PREFIX : SERVICE_PREFIX}${name}`
     }
     const had: string = entryOf(entries, name)
+    const filed: boolean = had.startsWith(IN_FILE)
+    const item: string = itemOf(had)
     // The line that names the old secret; "" when there is none to keep.
     let held: string = had
-    if (had !== "" && had !== own && (!this.auto || had !== inFile)) {
-      const code: i32 =
-        had === inFile ? this.refuse(inspect(path, KIND_FILE), path) : this.lookFor(had, account)
+    const others: boolean = item !== "" && item !== own && !(filed && own === inFile)
+    if (others || (filed && own !== inFile && !this.auto)) {
+      const code: i32 = others
+        ? this.lookFor(item, account)
+        : this.refuse(inspect(path, KIND_FILE), path)
       if (code !== CRED_E_NOT_FOUND) {
         return this.finish(CRED_E_STORE, "another backend holds that account: delete it first")
       }
       held = ""
     }
     if (input.length > 0) {
-      if (held === "" && !this.writeEntries(entries, had, own, token)) {
+      // From before the tool runs, the list names every place that may hold a
+      // secret: a tool or a writer that is stopped then leaves none unnamed.
+      let during: string = held === "" ? own : held
+      if (held === inFile) {
+        during = `${MARK}${own}`
+      }
+      if (during !== had && !this.writeEntries(entries, had, during, token)) {
         return this.lastCode
       }
       const status: i32 = this.putItem(account, input)
       const { lastCode, lastDetail } = this
       if (status === 0) {
-        if (held === inFile && !this.writeEntries(entries, had, own, token)) {
+        if (during !== own && !this.writeEntries(entries, had, own, token)) {
           // The file is still the copy the list names.
           const failed: string = this.lastDetail
           this.clearItem(own, account)
@@ -1248,16 +1326,21 @@ export class CredentialStore {
         }
         return this.removeFile(path)
       }
-      // A run that did not finish may have stored the item, so its line stays
-      // and no file is written beside it. The line may be the old file's, which
-      // names no item: one that was stored is then removed.
-      const unknown: boolean = unfinished(status)
-      if (unknown && held === inFile) {
-        this.clearItem(own, account)
-      } else if (!unknown && held === "") {
-        this.writeEntries(entries, had, "", token)
+      if (unfinished(status)) {
+        // The item may have been stored. No file is written beside it, and over
+        // an old file it is removed; the line names it until it is known gone.
+        if (during !== own && this.clearItem(own, account) !== CRED_E_STORE) {
+          this.writeEntries(entries, had, inFile, token)
+        }
+        return this.finish(lastCode, lastDetail)
       }
-      if (unknown || !this.auto) {
+      // Nothing was stored, so the line is what it was. One that named nothing
+      // goes, unless an item may be there from before.
+      const after: string = held === "" && item !== own ? "" : had
+      if (after !== during) {
+        this.writeEntries(entries, had, after, token)
+      }
+      if (!this.auto) {
         return this.finish(lastCode, lastDetail)
       }
     }
@@ -1290,7 +1373,7 @@ export class CredentialStore {
    * Stores in a file what the system's store refused, for an account whose old
    * secret is there. The old one is read first: when it cannot be, it could not
    * be removed either, so it stays and nothing is written. The item goes last,
-   * so that at every step the list names a copy that exists.
+   * and the line names it until it is known to be gone.
    */
   private moveToFile(
     entries: readonly string[],
@@ -1310,17 +1393,17 @@ export class CredentialStore {
     if (this.putFile(path, value, token) !== CRED_OK) {
       return this.lastCode
     }
-    if (!this.writeEntries(entries, own, `${FILE_PREFIX}${name}`, token)) {
+    if (!this.writeEntries(entries, own, `${MARK}${own}`, token)) {
       const failed: string = this.lastDetail
       this.removeFile(path)
       return this.finish(CRED_E_STORE, failed)
     }
-    if (this.clearItem(own, account) !== CRED_E_STORE) {
-      return this.finish(CRED_OK, "")
-    }
+    const cleared: i32 = this.clearItem(own, account)
     const why: string = this.lastDetail
-    const left: i32 = this.lookFor(own, account)
+    const left: i32 = cleared === CRED_E_STORE ? this.lookFor(own, account) : CRED_E_NOT_FOUND
     if (left === CRED_E_NOT_FOUND) {
+      // When this write fails the line still names the item: `delete` looks for it.
+      this.writeEntries(entries, own, `${FILE_PREFIX}${name}`, token)
       return this.finish(CRED_OK, "")
     }
     if (left === CRED_OK && this.writeEntries(entries, own, own, token)) {
@@ -1338,18 +1421,20 @@ export class CredentialStore {
     }
     const name: string = hexOf(bytesOf(account))
     const path: string = `${this.dir}/${name}`
-    const state: i32 = inspect(path, KIND_FILE)
-    if (state === PATH_REFUSED) {
-      return this.refuse(PATH_REFUSED, path)
-    }
-    let there: boolean = state === PATH_PRIVATE
     const entry: string = entryOf(entries, name)
-    if (entry !== "" && !entry.startsWith(FILE_PREFIX)) {
-      const code: i32 = this.clearItem(entry, account)
+    const item: string = itemOf(entry)
+    let there: boolean = false
+    // The item goes first: when it stays, so does the file, and the list is right.
+    if (item !== "") {
+      const code: i32 = this.clearItem(item, account)
       if (code !== CRED_OK && code !== CRED_E_NOT_FOUND) {
         return code
       }
       there = code === CRED_OK
+    }
+    const state: i32 = inspect(path, KIND_FILE)
+    if (state === PATH_REFUSED) {
+      return this.refuse(PATH_REFUSED, path)
     }
     // A file beside an item is one that a `set` stopped short of removing.
     if (state === PATH_PRIVATE && unlinkSync(path).isErr()) {
@@ -1358,7 +1443,7 @@ export class CredentialStore {
     if (entry !== "" && !this.writeEntries(entries, entry, "", token)) {
       return this.lastCode
     }
-    return there ? this.finish(CRED_OK, "") : this.refuse(PATH_MISSING, path)
+    return there || state === PATH_PRIVATE ? this.finish(CRED_OK, "") : this.refuse(PATH_MISSING, path)
   }
 
   /** Takes the lock and removes what a killed writer left: the token it is stamped with, or "" with the code set. */
