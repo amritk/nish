@@ -263,15 +263,15 @@ It is one adapter call per row already. What remains is the column list encoding
   - `text + need` formed past the end when `need > ntext` ([`runtime/sqlite/nish-sqlite.c`](../../runtime/sqlite/nish-sqlite.c), `field_value(cur, c, &v, 1, text + need, …)`) is rewritten so the pointer is formed only in range.
   - Done before this stage, checked at review (2026-12-21): no row of `docs/security/sqlite.md` names `column_mem` any more, so the rename the issue lists needs no edit.
 
-### Decisions for S5
+## Decisions
 
-1. **Measure before landing.** The adapter change lands only if `feed-cursor-row` beats its own base build at the median by more than the A-vs-A band, in `node bench/sqlite/run.mjs --base <main commit> --only feed,feed-cursor-walk,feed-cursor-row`. If it does not, revert the adapter and `std/sqlite.ts` part, record the figures in `docs/BENCHMARKS.md` as a tried change that showed no gain, and ship the leftovers with that record. Both outcomes close #2262.
+1. **Measure before landing.** The adapter change lands only if `feed-cursor-row` beats its own base build at the median by more than the A-vs-A band, in `node bench/sqlite/run.mjs --base <main commit> --only feed,feed-cursor-walk,feed-cursor-row`. If it does not, revert the adapter and `std/sqlite.ts` part, record the figures in `docs/BENCHMARKS.md` as a tried change that showed no gain, and ship the leftovers with that record. Both outcomes close #2262. In the no-gain case the PR title says what landed (for example `docs(sqlite): record that a slot-free readRow is no faster`), not the stage title.
 2. **The written contract holds.** The doc comment promises that a refusal, or an answer larger than `text.length`, writes no `ints` and no `spans`. The adapter therefore validates and sizes every chosen column before it writes the first span. If that second pass costs the gain, decision 1 applies; the promise is not weakened.
 3. **The adapter checks what it is handed.** It takes the length of `spans` and of the halves array and refuses with `SQLITE_MISUSE` when either is too short for the column list, as `readRow` does before the call.
 4. **`readRow` stays**, with its signature and `selectRow`'s, whatever the figures say. Withdrawing it was option 3 on the issue and the owner did not choose it.
 5. The unix-excl checkpointer (AC6 on the issue) is not part of this stage: it belongs to `wp29-thread-surface.plan.md`, #2646.
 
-### Acceptance for S5
+## Acceptance for S5
 
 1. `docs/BENCHMARKS.md` has an interleaved table for `feed-cursor-row` against `feed-cursor-walk` and against its own base build, with each side's median and spread, the A-vs-A band, the CPU model and commits `main` can reach, and says plainly whether there is a gain.
 2. If the adapter change landed: `readRow` has no per-column byte assembly or tag decode in Nish, and allocates nothing per call. If it did not: the tree has no trace of it outside the record.
