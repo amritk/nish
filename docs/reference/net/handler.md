@@ -154,8 +154,9 @@ set, `wait` answers a request queued longer than that 503 with `Retry-After`
 itself, so none is left waiting behind newer ones for good.
 `HttpHandler.oldestWaitMs` is the age both compare. A connection has at
 most one request in the queue, so its answers keep their order, and one
-already read behind another on its connection does not count as the newest:
-it goes after the other connections' requests. Ages are as of the last `wait`.
+read in full before the answer ahead of it on its connection does not count
+as the newest: it goes after the other connections' requests. One whose last
+byte is read after that answer does. Ages are as of the last `wait`.
 
 </scalar-detail>
 
@@ -248,7 +249,7 @@ class HandlerLimits
 | `bodyTimeout: i32` | Milliseconds from a request's head to the end of its body. A request still reading its body past it has its connection closed: the carrier's `idleTimeout` is refreshed by every byte, so a body trickled a byte at a time would otherwise hold its slot for good (HANDLER-5). It is checked each `wait`, at most once a second, so a connection may outlive it by up to a second, or until `wait` returns. |
 | `http: Http1Config` | The carrier's caps and timeouts; `http.maxBody` is the body cap, past which a request is answered 413. |
 | `jsonBytes: i32` | Bytes in the JSON scratch buffer: the largest body `json` and `problem` can write. A value past it makes `sendJson` answer 500. At least 256. |
-| `lifoAfterMs: i32` | Milliseconds the oldest queued request may have waited before `take` gives out the newest one instead: while the queue is that far behind, the requests most likely to have a client still waiting are answered first, and the oldest are answered once it catches up. 0 (the default) always takes the oldest. Ages are as of the last `wait`. A request already read when the one before it on its connection is answered is not a newer one: it goes after the rest of the queue. Alone it leaves an old request waiting while newer ones keep arriving, often until `http.idleTimeout` closes its connection unanswered, so set `shedAfterMs` above it too. At least 0. |
+| `lifoAfterMs: i32` | Milliseconds the oldest queued request may have waited before `take` gives out the newest one instead: while the queue is that far behind, the requests most likely to have a client still waiting are answered first, and the oldest are answered once it catches up. 0 (the default) always takes the oldest. Ages are as of the last `wait`. A request read in full before the one ahead of it on its connection is answered is not a newer one: it goes after the rest of the queue. One whose last byte is read after that answer is, so of a pipeline too long for one read several can be. Alone it leaves an old request waiting while newer ones keep arriving, often until `http.idleTimeout` closes its connection unanswered, so set `shedAfterMs` above it too. At least 0. |
 | `maxDecoded: i32` | The most bytes a `gzip` or `deflate` request body may decode to; past it the request is answered 413 and never taken. 0 decodes nothing, so every body reaches the program as it arrived. Each slot's body buffer may grow to this as well as to `http.maxBody`. |
 | `maxEvents: i32` | The most readiness events one `wait` takes. |
 | `maxWaitMs: i32` | The most milliseconds one `wait` waits for `minEvents`, after its first event and on top of its own timeout. It is latency added to the batch's first request, and a timer or other descriptor the handler watches may be heard up to this late. 0 (the default) waits no longer than `pollWait` does. From 0 to 1000. |
