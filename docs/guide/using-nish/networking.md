@@ -595,9 +595,11 @@ off, by default:
 
 - `HandlerLimits.lifoAfterMs`: while the oldest queued request has waited
   longer than this, `h.take()` gives out the newest one. Below it, the oldest
-  goes first as always. The requests a connection pipelines are not newer than
-  the rest of the queue: only the first of a burst is, and the others wait
-  behind the other connections' requests.
+  goes first as always. A request read in full before the one ahead of it on
+  its connection is answered is not newer than the rest of the queue: it waits
+  behind the other connections' requests. One whose last byte is read after
+  that answer is newer, so several of a long pipeline can be, and
+  `lifoAfterMs` alone does not share the server fairly between connections.
 - `HandlerLimits.shedAfterMs`: before it returns, `h.wait()` answers `503` with
   `Retry-After: 1` to every request queued longer than this, and those are not
   handed to the program. `h.shed()` counts them.

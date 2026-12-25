@@ -29,7 +29,11 @@ export class Rig {
   failures: i32 = 0
   /** What `check` said, printed by `report` once the attempt counts. */
   lines: string[] = []
-  /** Whether this machine stalled past a limit the case had to stay inside, so the attempt says nothing. */
+  /**
+   * Whether this machine stalled past a limit the case had to stay inside, so
+   * the attempt says nothing. Every wait of the rig then ends at once, which
+   * leaves `attempt` the time for another.
+   */
   slow: boolean = false
 
   constructor(limits: HandlerLimits) {
@@ -55,13 +59,27 @@ export class Rig {
     }
   }
 
+  /** Whether to go on waiting: until `deadline`, unless the attempt is slow. */
+  patient(deadline: i64): boolean {
+    return !this.slow && monotonicNanos() < deadline
+  }
+
+  /** Marks the attempt slow when more than `before` requests were shed: one the case still needs was. */
+  spared(before: i64): void {
+    if (this.h.shed() > before) {
+      this.slow = true
+    }
+  }
+
   /** Turns the handler, taking nothing, until exactly `n` requests are queued. */
   queued(n: i32): boolean {
+    const shed: i64 = this.h.shed()
     const deadline: i64 = monotonicNanos() + PATIENCE
-    while (monotonicNanos() < deadline) {
+    while (this.patient(deadline)) {
       if (this.h.wait(toI32(1)) === n) {
         return true
       }
+      this.spared(shed)
     }
     return false
   }
@@ -69,7 +87,7 @@ export class Rig {
   /** Turns the handler, taking nothing, until the queue's count is not `before`. */
   moved(before: i32): boolean {
     const deadline: i64 = monotonicNanos() + PATIENCE
-    while (monotonicNanos() < deadline) {
+    while (this.patient(deadline)) {
       if (this.h.wait(toI32(1)) !== before) {
         return true
       }
@@ -79,12 +97,14 @@ export class Rig {
 
   /** Turns the handler, taking nothing, until the oldest queued request has waited longer than `ms`. */
   aged(ms: i32): boolean {
+    const shed: i64 = this.h.shed()
     const deadline: i64 = monotonicNanos() + PATIENCE
-    while (monotonicNanos() < deadline) {
+    while (this.patient(deadline)) {
       this.h.wait(toI32(1))
       if (this.h.oldestWaitMs() > ms) {
         return true
       }
+      this.spared(shed)
     }
     return false
   }
@@ -92,7 +112,7 @@ export class Rig {
   /** Turns the handler, taking nothing, until it holds `n` connections. */
   connected(n: i32): boolean {
     const deadline: i64 = monotonicNanos() + PATIENCE
-    while (monotonicNanos() < deadline) {
+    while (this.patient(deadline)) {
       this.h.wait(toI32(1))
       if (this.h.connections() === n) {
         return true
@@ -104,7 +124,7 @@ export class Rig {
   /** Turns the handler, taking nothing, until it has shed `n` requests. */
   shedding(n: i64): boolean {
     const deadline: i64 = monotonicNanos() + PATIENCE
-    while (this.h.shed() < n && monotonicNanos() < deadline) {
+    while (this.h.shed() < n && this.patient(deadline)) {
       this.h.wait(toI32(1))
     }
     return this.h.shed() === n
@@ -235,7 +255,7 @@ export class Client {
    */
   reads(rig: Rig, text: string): boolean {
     const deadline: i64 = monotonicNanos() + PATIENCE
-    while (monotonicNanos() < deadline) {
+    while (rig.patient(deadline)) {
       const at: i32 = this.find(text)
       if (at >= 0) {
         const used: i32 = at + toI32(text.length)

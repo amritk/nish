@@ -23,6 +23,17 @@ PASS  the request behind it goes after the old one: 1 101
 PASS  a request waits for its body
 PASS  which queues it
 PASS  as the newest: 2 1
+PASS  a pair whose second lacks its body queues one
+PASS  which is answered with the second still unread
+PASS  until its last byte comes
+PASS  after that answer, so it is the newest: 5 3
+PASS  a pair queues one request
+PASS  and another pair
+PASS  whose first is the newest: 3
+PASS  both seconds are left, past the threshold
+PASS  and go oldest first: 2 4
+PASS  a burst is served
+PASS  forty requests are handed over once each, in order: 1 3 5 7 9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 2 4 6 8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40
 PASS  one request waits past the threshold
 PASS  the newest one's client hung up, so the next is handed over: 20
 PASS  which its client reads
@@ -33,6 +44,7 @@ PASS  the head waits past the threshold
 PASS  its client leaves
 PASS  and it no longer counts as waiting
 PASS  nor is it handed over, or its age compared: 42 43
+PASS  and its place in the pool is used again: 2
 PASS  the head waits past the threshold
 PASS  its client leaves
 PASS  nor is it handed over, or its age compared: 42 43

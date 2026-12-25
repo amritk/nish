@@ -2,7 +2,7 @@ PASS  both limits default to 0
 PASS  a request waits 100 ms
 PASS  by default it is served all the same
 PASS  two requests are queued
-PASS  both are shed once they are overdue
+PASS  the next wait sheds both once they are overdue
 PASS  and neither is handed over
 PASS  each client reads a 503 with Retry-After
 PASS  the connection stays open for the next request

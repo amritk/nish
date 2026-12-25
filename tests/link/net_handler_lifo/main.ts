@@ -5,9 +5,10 @@
 //      `oldestWaitMs` is the age of the head, 0 when nothing is queued.
 //   2. With a threshold: oldest first below it, newest first past it, and
 //      oldest first again once the old one is answered.
-//   3. A connection's pipelined requests are answered in their order, and only
-//      the first of a burst counts as the newest, also when an answer ends in
-//      a turn that reads more from its client.
+//   3. A connection's pipelined requests are answered in their order. One read
+//      in full before the answer ahead of it does not count as the newest,
+//      also when that answer ends in a turn that reads more from its client;
+//      one whose last byte is read after that answer does.
 //   4. A request whose client hung up while queued is never handed over, from
 //      either end of the queue, and does not grow the pool behind an old one.
 import { HandlerLimits, HttpRequest } from "nish/net/handler"
@@ -137,7 +138,7 @@ const behindLarge = (): Rig => {
   rig.check("its answer does not go out at once", rig.h.wait(toI32(0)) === 1)
   c.write("GET /n/102 HTTP/1.1\r\nX: ")
   const deadline: i64 = monotonicNanos() + PATIENCE
-  while (rig.h.wait(toI32(0)) === 1 && monotonicNanos() < deadline) {
+  while (rig.h.wait(toI32(0)) === 1 && rig.patient(deadline)) {
     c.drain()
     c.write("a")
   }
@@ -157,6 +158,59 @@ const inTwoReads = (): Rig => {
   rig.check("which queues it", rig.queued(2))
   const order: string = rig.order()
   rig.check(`as the newest: ${order}`, order === "2 1")
+
+  queueOne(rig, 3, 1)
+  c.write("GET /n/4 HTTP/1.1\r\nHost: t\r\n\r\nGET /n/5 HTTP/1.1\r\nHost: t\r\nContent-Length: 1\r\n\r\n")
+  rig.check("a pair whose second lacks its body queues one", rig.queued(2) && rig.aged(20))
+  const first: i32 = rig.serve()
+  rig.check("which is answered with the second still unread", first === 4 && rig.h.wait(toI32(0)) === 1)
+  c.write("y")
+  rig.check("until its last byte comes", rig.queued(2))
+  const rest: string = rig.order()
+  rig.check(`after that answer, so it is the newest: ${rest}`, rest === "5 3")
+  return rig
+}
+
+/** Only requests behind an answer are left, and past the threshold: there is no newest, so the oldest goes. */
+const onlyBehind = (): Rig => {
+  const rig = makeRig(20)
+  const a = new Client(rig)
+  a.pipeline(1, 2)
+  rig.check("a pair queues one request", rig.queued(1) && rig.serve() === 1)
+  const b = new Client(rig)
+  b.pipeline(3, 2)
+  rig.check("and another pair", rig.queued(2) && rig.aged(20))
+  const first: i32 = rig.serve()
+  rig.check(`whose first is the newest: ${first}`, first === 3)
+  rig.check("both seconds are left, past the threshold", rig.queued(2) && rig.aged(20))
+  const order: string = rig.order()
+  rig.check(`and go oldest first: ${order}`, order === "2 4")
+  return rig
+}
+
+/**
+ * Twenty pairs, so that both queues outgrow their 16 places, after a burst
+ * that moves both starts off 0. The connections' firsts go in the order they
+ * were read, and their seconds in the order of those answers.
+ */
+const grown = (): Rig => {
+  const rig = makeRig(1000000)
+  const early = new Client(rig)
+  early.pipeline(900, 5)
+  rig.check("a burst is served", rig.queued(1) && rig.order() === "900 901 902 903 904")
+  let want: string = ""
+  let seconds: string = ""
+  for (let k: i32 = 0; k < 20; k++) {
+    const c = new Client(rig)
+    c.pipeline(1 + 2 * k, 2)
+    if (!rig.queued(k + 1)) {
+      rig.check(`pair ${k} queues one request`, false)
+    }
+    want = `${want}${1 + 2 * k} `
+    seconds = k === 0 ? "2" : `${seconds} ${2 + 2 * k}`
+  }
+  const order: string = rig.order()
+  rig.check(`forty requests are handed over once each, in order: ${order}`, order === `${want}${seconds}`)
   return rig
 }
 
@@ -248,6 +302,11 @@ const oldestHungUp = (measured: boolean): Rig => {
   const order: string = rig.order()
   rig.within(from, 200)
   rig.check(`nor is it handed over, or its age compared: ${order}`, order === "42 43")
+  if (measured) {
+    // Measuring let it go before 42 came, so 42 has its place.
+    const pooled: i32 = rig.h.pooled()
+    rig.check(`and its place in the pool is used again: ${pooled}`, pooled === 2)
+  }
   return rig
 }
 
@@ -260,6 +319,8 @@ export const main = (): i32 => {
     attempt(burst) +
     attempt(behindLarge) +
     attempt(inTwoReads) +
+    attempt(onlyBehind) +
+    attempt(grown) +
     attempt(hungUp) +
     attempt(() => oldestHungUp(true)) +
     attempt(() => oldestHungUp(false))

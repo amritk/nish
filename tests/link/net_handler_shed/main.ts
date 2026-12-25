@@ -50,6 +50,13 @@ const byDefault = (): Rig => {
   return rig
 }
 
+/** Spins, turning nothing, for `ms`. */
+const work = (ms: i32): void => {
+  const until: i64 = monotonicNanos() + toI64(ms) * toI64(1000000)
+  while (monotonicNanos() < until) {}
+}
+
+/** Two overdue at once, and one turn, which must answer both. */
 const overdue = (): Rig => {
   const rig = makeRig(0, 1000)
   const a = new Client(rig)
@@ -60,7 +67,9 @@ const overdue = (): Rig => {
   b.ask(2)
   rig.check("two requests are queued", rig.queued(2) && rig.h.shed() === 0)
   rig.within(from, 1000)
-  rig.check("both are shed once they are overdue", rig.shedding(2))
+  work(1001)
+  const left: i32 = rig.h.wait(toI32(0))
+  rig.check("the next wait sheds both once they are overdue", left === 0 && rig.h.shed() === 2)
   rig.check("and neither is handed over", rig.serve() === -1 && rig.h.oldestWaitMs() === 0)
   rig.check("each client reads a 503 with Retry-After", refused(rig, a) && refused(rig, b))
   const again: i64 = monotonicNanos()
@@ -83,10 +92,10 @@ const overtaken = (): Rig => {
   let turns: i32 = 0
   let after: i32 = 0
   const deadline: i64 = monotonicNanos() + PATIENCE
-  while (rig.h.shed() === 0 && monotonicNanos() < deadline) {
+  while (rig.h.shed() === 0 && rig.patient(deadline)) {
     busy.ask(2)
     let n: i32 = 0
-    while (n < 2 && rig.h.shed() === 0 && monotonicNanos() < deadline) {
+    while (n < 2 && rig.h.shed() === 0 && rig.patient(deadline)) {
       n = rig.h.wait(toI32(1))
       after = rig.h.oldestWaitMs() > 300 ? after + 1 : after
     }
@@ -95,7 +104,7 @@ const overtaken = (): Rig => {
     turns += 1
   }
   // A stall can age it, or the busy client's too, before two turns are over.
-  rig.slow = turns <= 1 || rig.h.shed() > 1
+  rig.slow = rig.slow || turns <= 1 || rig.h.shed() > 1
   rig.check("newer requests overtake it turn after turn", turns > 1)
   rig.check("until it is shed, never handed over", rig.h.shed() === 1 && !handed)
   rig.check("no wait returned with it still queued past shedAfterMs", after === 0)
@@ -132,12 +141,6 @@ const pipelined = (): Rig => {
   }
   rig.check("its request is neither shed nor handed over", rig.h.shed() === 1 && rig.serve() === -1)
   return rig
-}
-
-/** Spins, turning nothing, for `ms`. */
-const work = (ms: i32): void => {
-  const until: i64 = monotonicNanos() + toI64(ms) * toI64(1000000)
-  while (monotonicNanos() < until) {}
 }
 
 /** Works past the limit over the first of a pair, whose answer then queues the second. */
@@ -178,7 +181,7 @@ const held = (): Rig => {
   }
   rig.answer(r)
   const deadline: i64 = monotonicNanos() + PATIENCE
-  while (rig.h.shed() === 0 && monotonicNanos() < deadline) {
+  while (rig.h.shed() === 0 && rig.patient(deadline)) {
     rig.h.wait(toI32(500))
   }
   rig.check("one queued after the last ready() is shed by a wait that blocks", rig.h.shed() === 1 && rig.serve() === -1)
@@ -198,7 +201,7 @@ const emptied = (): Rig => {
     }
     let left: i32 = 3
     const deadline: i64 = monotonicNanos() + PATIENCE
-    while (left > 0 && monotonicNanos() < deadline) {
+    while (left > 0 && rig.patient(deadline)) {
       rig.h.wait(toI32(1))
       waited = waited || rig.h.oldestWaitMs() > 0
       while (rig.h.ready()) {

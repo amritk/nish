@@ -75,8 +75,9 @@
  * itself, so none is left waiting behind newer ones for good.
  * `HttpHandler.oldestWaitMs` is the age both compare. A connection has at
  * most one request in the queue, so its answers keep their order, and one
- * already read behind another on its connection does not count as the newest:
- * it goes after the other connections' requests. Ages are as of the last `wait`.
+ * read in full before the answer ahead of it on its connection does not count
+ * as the newest: it goes after the other connections' requests. One whose last
+ * byte is read after that answer does. Ages are as of the last `wait`.
  *
  * **A compressed body is decoded under its own cap.** A body sent with one
  * `Content-Encoding` of `gzip`, `x-gzip` or `deflate` is decoded before the
@@ -295,9 +296,11 @@ export class HandlerLimits {
    * gives out the newest one instead: while the queue is that far behind, the
    * requests most likely to have a client still waiting are answered first,
    * and the oldest are answered once it catches up. 0 (the default) always
-   * takes the oldest. Ages are as of the last `wait`. A request already
-   * read when the one before it on its connection is answered is not a newer
-   * one: it goes after the rest of the queue. Alone it leaves an old request
+   * takes the oldest. Ages are as of the last `wait`. A request read in full
+   * before the one ahead of it on its connection is answered is not a newer
+   * one: it goes after the rest of the queue. One whose last byte is read
+   * after that answer is, so of a pipeline too long for one read several can
+   * be. Alone it leaves an old request
    * waiting while newer ones keep arriving, often until `http.idleTimeout`
    * closes its connection unanswered, so set `shedAfterMs` above it too. At
    * least 0.
@@ -865,16 +868,17 @@ export class HttpHandler {
   /**
    * Whole requests waiting for `take`. A request joins a queue at the end and
    * leaves from either end, so each stays in `queuedAt` order and its head is
-   * its oldest. With `lifoAfterMs` set, one that an answer on its connection
-   * let in is in `behind`, which is only taken from the head: a connection
-   * that pipelines would otherwise have the newest request after each answer,
-   * and be served its whole buffer ahead of every other connection.
+   * its oldest. With `lifoAfterMs` set, one read in full before the answer
+   * that let it in is in `behind`, which is only taken from the head: a
+   * connection that pipelines would otherwise have the newest request after
+   * each answer, and be served every one it had sent ahead of the others. One
+   * whose last bytes come after that answer is in `queue`, like one sent then.
    */
   private queue: HandlerQueue
   private behind: HandlerQueue
-  /** Whether `wait` is past its poll, so `turnAt` is the time now. */
+  /** Whether `wait` is past its poll, so `turnAt` is the time now and `enqueue` need not read the clock. */
   private turning: boolean = false
-  /** Whether a request queued now waited only for the bytes `wait` is reading, and not for an answer before it. */
+  /** Whether a request queued now is completed by the bytes `wait` is reading, with every answer before it on its connection already made. */
   private arriving: boolean = false
   /** Per slot: its generation, its request (-1 for none), and whether it holds a connection. */
   private slotGen: i32[]
