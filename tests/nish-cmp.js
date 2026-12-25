@@ -35311,7 +35311,7 @@ const DECLARED = [
     "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
     { "tests/link/net_prefork_spread/main.ts": ["zlib.ll"] }
   ),
-  ...["serve.ll", "tls.ll"].map((file) => ({
+  ...["handler.ll", "serve.ll", "tls.ll"].map((file) => ({
     program: "tests/link/net_serve_slow_handlers/main.ts",
     file,
     changelog: "async entries within the explicit ones' noise band",
