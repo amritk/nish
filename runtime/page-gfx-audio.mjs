@@ -43,16 +43,14 @@ const curveOf = () =>
     return over > 0 ? Math.sign(sum) * (AUDIO_KNEE + (AUDIO_ROOM * over) / (over + AUDIO_ROOM)) : sum;
   });
 
-/** A `Made` at `rate`, or at the browser's own for one that refuses it. */
+/** A `Made` at `rate`, or at the browser's own for no rate or one that it refuses. */
 const contextAt = (Made, rate) => {
-  if (rate !== undefined) {
-    try {
-      return new Made({ sampleRate: rate });
-    } catch {
-      // Its own rate plays the same sound, resampled.
-    }
+  try {
+    return new Made({ sampleRate: rate });
+  } catch {
+    // Its own rate plays the same sound, resampled.
+    return new Made();
   }
-  return new Made();
 };
 
 /**
