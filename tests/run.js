@@ -74835,7 +74835,6 @@ export const main = (): void => {
 export const twice = (n: number): number => n + n;
 `
   )
-  const shown = (r) => `status ${r.status}\n${r.stdout}${r.stderr}`
   const sharedExt = IS_MACHO ? "dylib" : "so"
   // Compiles the library into its own directory, with its header beside it.
   const buildLibrary = async (dir, kind, args) => {
