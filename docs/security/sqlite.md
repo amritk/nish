@@ -579,9 +579,13 @@ Tests:
   in `readRow`, the record header's in `row_of`, and those of `record`,
   `withRecord`'s lend and a table's `rowid`.
 
-When the row's record header was read before the write, a later column read
-makes no moved check (`row_of` returns at `unpacked`), so it is not
-`SQLITE_ABORT`. The adapter keeps only the header's types and offsets and a
+When the row's record header was read before the write, a later read of any
+column but the INTEGER PRIMARY KEY makes no moved check (`row_of` returns at
+`unpacked`), so it is not `SQLITE_ABORT`. The INTEGER PRIMARY KEY column is the
+row's key, not a field of the record: `column_value` and `readRow` check
+`sqlite3BtreeCursorHasMoved` on every read of it, so it is still refused with
+`SQLITE_ABORT` (`columnI64` answers 0, as for any refusal). For the others, the
+adapter keeps only the header's types and offsets and a
 pointer to the record. For a record that lies whole on its page, the bytes are
 read from that page as it is at the time of the read, so the answer can be
 made of another row's bytes. A record that overflows its page is read from the
