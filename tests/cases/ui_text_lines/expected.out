@@ -1,3 +1,11 @@
+PASS  the font has kerning for BA
+PASS  a line for each letter
+PASS  the second letter starts its line
+PASS  neither line is wider than its letter
+PASS  a cut line has its letter and three dots
+PASS  and the letter is first
+PASS  the font has kerning for a space and an A
+PASS  the longest part is measured from its own start
 PASS  a text with room is one line
 PASS  a unit less breaks it at the space
 PASS  spaces after a word do not need room
@@ -61,4 +69,4 @@ PASS  a line gap is in the height
 PASS  a line is as high as its font reaches
 PASS  a font that ends over its baseline reaches nothing under it
 PASS  one that starts under its baseline reaches nothing over it
-ui_text_lines: 63 passed, 0 failed, 0 skipped
+ui_text_lines: 71 passed, 0 failed, 0 skipped

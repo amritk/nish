@@ -1,7 +1,7 @@
 %struct.Outline = type { i32, i32, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32 }
 %struct.Coverage = type { %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, double }
 %struct.Suite = type { i8*, i32, i32, i32, %struct.nish_array* }
-%struct.GlyphAtlas = type { %struct.Font*, %struct.nish_array*, %struct.Coverage*, %struct.Outline*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, double, i32, i32, i32, i32, i32, i32 }
+%struct.GlyphAtlas = type { %struct.Font*, %struct.nish_array*, %struct.Coverage*, %struct.Outline*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, double, i32, i32, i32, i32, i32, i32, i32 }
 %struct.Font = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1 }
 %struct.Table = type { i32, i32 }
 %struct.nish_result.bool.str = type { i1, i1, i8* }
@@ -43,36 +43,40 @@
 @.str.32 = private unnamed_addr constant { i64, [43 x i8] } { i64 42, [43 x i8] c"a glyph larger than the atlas has no place\00" }, align 8
 @.str.33 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"but it is drawn\00" }, align 8
 @.str.34 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"elsewhere\00" }, align 8
-@.str.35 = private unnamed_addr constant { i64, [33 x i8] } { i64 32, [33 x i8] c"nor has one that cannot be drawn\00" }, align 8
-@.str.36 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"which is empty\00" }, align 8
-@.str.37 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"all of it changed at another size\00" }, align 8
-@.str.38 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"0,0,1024,1024\00" }, align 8
-@.str.39 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"which it has\00" }, align 8
-@.str.40 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"the first shelf\00" }, align 8
-@.str.41 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"0,0,284,285\00" }, align 8
-@.str.42 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"the second\00" }, align 8
-@.str.43 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"0,288,219,285\00" }, align 8
-@.str.44 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"the third\00" }, align 8
-@.str.45 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"0,576,181,285\00" }, align 8
-@.str.46 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"a glyph that is there stays\00" }, align 8
-@.str.47 = private unnamed_addr constant { i64, [52 x i8] } { i64 51, [52 x i8] c"a full bitmap empties the shelf that waited longest\00" }, align 8
-@.str.48 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"and draws the glyph there\00" }, align 8
-@.str.49 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"the shelf that is used is whole\00" }, align 8
-@.str.50 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"and the one after it\00" }, align 8
-@.str.51 = private unnamed_addr constant { i64, [42 x i8] } { i64 41, [42 x i8] c"a glyph that was taken out is drawn again\00" }, align 8
-@.str.52 = private unnamed_addr constant { i64, [42 x i8] } { i64 41, [42 x i8] c"a frame that needs more than fits is told\00" }, align 8
-@.str.53 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"after what does\00" }, align 8
-@.str.54 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"and the glyph is in `drawn`\00" }, align 8
-@.str.55 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"the next frame has room\00" }, align 8
-@.str.56 = private unnamed_addr constant { i64, [44 x i8] } { i64 43, [44 x i8] c"no shelf is high enough, and each is in use\00" }, align 8
-@.str.57 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"one frame later it starts over\00" }, align 8
-@.str.58 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"0,0\00" }, align 8
-@.str.59 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"with the glyph\00" }, align 8
-@.str.60 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"and all of it changed\00" }, align 8
-@.str.61 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"nothing else is there\00" }, align 8
-@.str.62 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"ui_atlas_shelves\00" }, align 8
-@.str.63 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"the font is read\00" }, align 8
-@.str.64 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"it is not\00" }, align 8
+@.str.35 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"nor has one that is only too high\00" }, align 8
+@.str.36 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"which is narrow\00" }, align 8
+@.str.37 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"nor one that is only too wide\00" }, align 8
+@.str.38 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"which is low\00" }, align 8
+@.str.39 = private unnamed_addr constant { i64, [33 x i8] } { i64 32, [33 x i8] c"nor has one that cannot be drawn\00" }, align 8
+@.str.40 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"which is empty\00" }, align 8
+@.str.41 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"all of it changed at another size\00" }, align 8
+@.str.42 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"0,0,1024,1024\00" }, align 8
+@.str.43 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"which it has\00" }, align 8
+@.str.44 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"the first shelf\00" }, align 8
+@.str.45 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"0,0,284,285\00" }, align 8
+@.str.46 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"the second\00" }, align 8
+@.str.47 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"0,288,219,285\00" }, align 8
+@.str.48 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"the third\00" }, align 8
+@.str.49 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"0,576,181,285\00" }, align 8
+@.str.50 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"a glyph that is there stays\00" }, align 8
+@.str.51 = private unnamed_addr constant { i64, [52 x i8] } { i64 51, [52 x i8] c"a full bitmap empties the shelf that waited longest\00" }, align 8
+@.str.52 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"and draws the glyph there\00" }, align 8
+@.str.53 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"the shelf that is used is whole\00" }, align 8
+@.str.54 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"and the one after it\00" }, align 8
+@.str.55 = private unnamed_addr constant { i64, [42 x i8] } { i64 41, [42 x i8] c"a glyph that was taken out is drawn again\00" }, align 8
+@.str.56 = private unnamed_addr constant { i64, [42 x i8] } { i64 41, [42 x i8] c"a frame that needs more than fits is told\00" }, align 8
+@.str.57 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"after what does\00" }, align 8
+@.str.58 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"and the glyph is in `drawn`\00" }, align 8
+@.str.59 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"the next frame has room\00" }, align 8
+@.str.60 = private unnamed_addr constant { i64, [44 x i8] } { i64 43, [44 x i8] c"no shelf is high enough, and each is in use\00" }, align 8
+@.str.61 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"one frame later it starts over\00" }, align 8
+@.str.62 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"0,0\00" }, align 8
+@.str.63 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"with the glyph\00" }, align 8
+@.str.64 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"and all of it changed\00" }, align 8
+@.str.65 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"nothing else is there\00" }, align 8
+@.str.66 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"ui_atlas_shelves\00" }, align 8
+@.str.67 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"the font is read\00" }, align 8
+@.str.68 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"it is not\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @nish.Outline.clear(%struct.Outline* noundef nonnull align 8 dereferenceable(48) nocapture) #1
@@ -105,23 +109,23 @@ declare noundef zeroext i1 @nish.Suite.containsAll(%struct.Suite* noundef nonnul
 declare noundef zeroext i1 @nish.Suite.eqLines(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #0
 declare noundef i32 @nish.Suite.done(%struct.Suite* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
 declare noundef zeroext i1 @nish.drawGlyph(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef, double noundef, i32 noundef, %struct.Outline* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.Coverage* noundef nonnull align 8 dereferenceable(40)) #0
-declare void @nish.GlyphAtlas.constructor(%struct.GlyphAtlas* noundef nonnull noalias align 8 dereferenceable(88) nocapture, %struct.Font* noundef nonnull align 8 dereferenceable(72), double noundef) #1
-declare noundef double @nish.GlyphAtlas.size(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #2
-declare noundef i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.GlyphAtlas.x(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(88) nocapture, i32 noundef) #2
-declare noundef i32 @nish.GlyphAtlas.y(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(88) nocapture, i32 noundef) #2
-declare noundef i32 @nish.GlyphAtlas.width(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(88) nocapture, i32 noundef) #2
-declare noundef i32 @nish.GlyphAtlas.height(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(88) nocapture, i32 noundef) #2
-declare noundef i32 @nish.GlyphAtlas.left(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(88) nocapture, i32 noundef) #2
-declare noundef i32 @nish.GlyphAtlas.top(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(88) nocapture, i32 noundef) #2
-declare void @nish.GlyphAtlas.clean(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture) #1
-declare void @nish.GlyphAtlas.reset(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture, double noundef) #0
-declare void @nish.GlyphAtlas.blank(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #1
-declare noundef i32 @nish.GlyphAtlas.room(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.GlyphAtlas.shelf(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture, i32 noundef, i32 noundef) #1
-declare void @nish.GlyphAtlas.strip(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture, i32 noundef) #0
-declare void @nish.GlyphAtlas.copy(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.GlyphAtlas.put(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
+declare void @nish.GlyphAtlas.constructor(%struct.GlyphAtlas* noundef nonnull noalias align 8 dereferenceable(96) nocapture, %struct.Font* noundef nonnull align 8 dereferenceable(72), double noundef) #1
+declare noundef double @nish.GlyphAtlas.size(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(96) nocapture) #2
+declare noundef i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(96) nocapture, i32 noundef, i32 noundef) #0
+declare noundef i32 @nish.GlyphAtlas.x(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i32 noundef) #2
+declare noundef i32 @nish.GlyphAtlas.y(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i32 noundef) #2
+declare noundef i32 @nish.GlyphAtlas.width(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i32 noundef) #2
+declare noundef i32 @nish.GlyphAtlas.height(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i32 noundef) #2
+declare noundef i32 @nish.GlyphAtlas.left(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i32 noundef) #2
+declare noundef i32 @nish.GlyphAtlas.top(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i32 noundef) #2
+declare void @nish.GlyphAtlas.clean(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(96) nocapture) #1
+declare void @nish.GlyphAtlas.reset(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(96) nocapture, double noundef) #0
+declare void @nish.GlyphAtlas.blank(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(96) nocapture) #1
+declare noundef i32 @nish.GlyphAtlas.room(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(96) nocapture, i32 noundef, i32 noundef) #0
+declare noundef i32 @nish.GlyphAtlas.shelf(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(96) nocapture, i32 noundef, i32 noundef) #1
+declare void @nish.GlyphAtlas.strip(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(96) nocapture, i32 noundef) #0
+declare void @nish.GlyphAtlas.copy(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(96) nocapture, i32 noundef, i32 noundef) #1
+declare noundef i32 @nish.GlyphAtlas.put(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(96) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
 declare noundef align 8 %struct.Font* @fixture() #0
 declare void @nish.Font.constructor(%struct.Font* noundef nonnull noalias align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #1
 declare noundef i32 @nish.Font.glyphOf(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #3
@@ -144,7 +148,7 @@ declare noundef zeroext i1 @nish.Font.openGpos(%struct.Font* noundef nonnull ali
 declare noundef i32 @nish.Font.language(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #2
 declare noundef zeroext i1 @nish.Font.openLookup(%struct.Font* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef, i32 noundef) #1
 declare noundef zeroext i1 @nish.Font.openKern(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #1
-declare noundef zeroext i1 @nish.Font.has(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i8* noundef nonnull noalias readonly align 8) #2
+declare noundef i32 @nish.Font.entry(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i8* noundef nonnull noalias readonly align 8) #2
 declare void @nish.Table.constructor(%struct.Table* noundef nonnull noalias align 8 dereferenceable(8) nocapture, i32 noundef, i32 noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #4
 declare void @nish_free_arena() #1
@@ -182,22 +186,22 @@ slow:
   ret i8* %grown
 }
 
-define internal noundef nonnull align 8 i8* @dirty(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture %atlas) #0 {
+define internal noundef nonnull align 8 i8* @dirty(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(96) nocapture %atlas) #0 {
 entry:
   %dirtyLeft.addr = alloca i32, align 4
   %dirtyTop.addr = alloca i32, align 4
   %dirtyRight.addr = alloca i32, align 4
   %dirtyBottom.addr = alloca i32, align 4
-  %0 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 10
+  %0 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 11
   %1 = load i32, i32* %0, align 4, !tbaa !6
   store i32 %1, i32* %dirtyLeft.addr, align 4
-  %2 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 11
+  %2 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 12
   %3 = load i32, i32* %2, align 4, !tbaa !7
   store i32 %3, i32* %dirtyTop.addr, align 4
-  %4 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 12
+  %4 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 13
   %5 = load i32, i32* %4, align 4, !tbaa !8
   store i32 %5, i32* %dirtyRight.addr, align 4
-  %6 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 13
+  %6 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 14
   %7 = load i32, i32* %6, align 4, !tbaa !9
   store i32 %7, i32* %dirtyBottom.addr, align 4
   call void @nish.GlyphAtlas.clean(%struct.GlyphAtlas* %atlas)
@@ -218,7 +222,7 @@ entry:
   ret i8* %21
 }
 
-define internal noundef nonnull align 8 i8* @where(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(88) nocapture %atlas, i32 noundef %place) #0 {
+define internal noundef nonnull align 8 i8* @where(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(96) nocapture %atlas, i32 noundef %place) #0 {
 entry:
   %0 = call i32 @nish.GlyphAtlas.x(%struct.GlyphAtlas* %atlas, i32 %place)
   %1 = call i8* @nish_str_from_i32(i32 %0)
@@ -237,7 +241,7 @@ entry:
   ret i8* %13
 }
 
-define internal noundef zeroext i1 @isThere(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(88) nocapture %atlas, i32 noundef %glyph, i32 noundef %quarter, i32 noundef %place) #0 {
+define internal noundef zeroext i1 @isThere(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(96) nocapture %atlas, i32 noundef %glyph, i32 noundef %quarter, i32 noundef %place) #0 {
 entry:
   %out.addr = alloca %struct.Coverage*, align 8
   %alpha.addr = alloca %struct.nish_array*, align 8
@@ -508,7 +512,7 @@ ovf.fail:
   unreachable
 }
 
-define internal void @places(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t, %struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture %small) #0 {
+define internal void @places(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t, %struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(96) nocapture %small) #0 {
 entry:
   %font.addr = alloca %struct.Font*, align 8
   %upper.addr = alloca i32, align 4
@@ -531,101 +535,105 @@ entry:
   %7 = call i8* @dirty(%struct.GlyphAtlas* %small)
   %8 = call i8* @nish_arena_keep(i64 %6, i8* %7)
   %9 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.1 to i8*), i8* %8, i8* bitcast ({ i64, [8 x i8] }* @.str.2 to i8*))
-  %10 = load i32, i32* %upper.addr, align 4
-  %11 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 %10, i32 0, i32 1)
-  store i32 %11, i32* %first.addr, align 4
-  %12 = load i32, i32* %first.addr, align 4
-  %13 = call i64 @nish_arena_mark()
-  %14 = call i8* @where(%struct.GlyphAtlas* %small, i32 %12)
-  %15 = call i8* @nish_arena_keep(i64 %13, i8* %14)
-  %16 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [33 x i8] }* @.str.3 to i8*), i8* %15, i8* bitcast ({ i64, [10 x i8] }* @.str.4 to i8*))
-  %17 = call i64 @nish_arena_mark()
-  %18 = call i8* @dirty(%struct.GlyphAtlas* %small)
-  %19 = call i8* @nish_arena_keep(i64 %17, i8* %18)
-  %20 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [27 x i8] }* @.str.5 to i8*), i8* %19, i8* bitcast ({ i64, [10 x i8] }* @.str.6 to i8*))
-  %21 = load i32, i32* %upper.addr, align 4
-  %22 = load i32, i32* %first.addr, align 4
-  %23 = call i1 @isThere(%struct.GlyphAtlas* %small, i32 %21, i32 0, i32 %22)
-  %24 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.7 to i8*), i1 %23, i1 true)
-  %25 = load i32, i32* %upper.addr, align 4
-  %26 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 %25, i32 0, i32 1)
-  %27 = load i32, i32* %first.addr, align 4
-  %28 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.8 to i8*), i32 %26, i32 %27)
-  %29 = call i64 @nish_arena_mark()
-  %30 = call i8* @dirty(%struct.GlyphAtlas* %small)
-  %31 = call i8* @nish_arena_keep(i64 %29, i8* %30)
-  %32 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.9 to i8*), i8* %31, i8* bitcast ({ i64, [8 x i8] }* @.str.2 to i8*))
-  %33 = load i32, i32* %upper.addr, align 4
-  %34 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 %33, i32 2, i32 1)
-  store i32 %34, i32* %shifted.addr, align 4
-  %35 = load i32, i32* %shifted.addr, align 4
-  %36 = load i32, i32* %first.addr, align 4
-  %37 = icmp ne i32 %35, %36
-  %38 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [33 x i8] }* @.str.10 to i8*), i1 %37, i1 true)
-  %39 = load i32, i32* %upper.addr, align 4
-  %40 = load i32, i32* %shifted.addr, align 4
-  %41 = call i1 @isThere(%struct.GlyphAtlas* %small, i32 %39, i32 2, i32 %40)
-  %42 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [32 x i8] }* @.str.11 to i8*), i1 %41, i1 true)
-  %43 = load i32, i32* %shifted.addr, align 4
-  %44 = call i64 @nish_arena_mark()
-  %45 = call i8* @where(%struct.GlyphAtlas* %small, i32 %43)
-  %46 = call i8* @nish_arena_keep(i64 %44, i8* %45)
-  %47 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.12 to i8*), i8* %46, i8* bitcast ({ i64, [11 x i8] }* @.str.13 to i8*))
-  %48 = call i64 @nish_arena_mark()
-  %49 = call i8* @dirty(%struct.GlyphAtlas* %small)
-  %50 = call i8* @nish_arena_keep(i64 %48, i8* %49)
-  %51 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [26 x i8] }* @.str.14 to i8*), i8* %50, i8* bitcast ({ i64, [11 x i8] }* @.str.15 to i8*))
-  %52 = load i32, i32* %lower.addr, align 4
-  %53 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 %52, i32 0, i32 1)
-  store i32 %53, i32* %low.addr, align 4
-  %54 = load i32, i32* %low.addr, align 4
-  %55 = call i64 @nish_arena_mark()
-  %56 = call i8* @where(%struct.GlyphAtlas* %small, i32 %54)
-  %57 = call i8* @nish_arena_keep(i64 %55, i8* %56)
-  %58 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [31 x i8] }* @.str.16 to i8*), i8* %57, i8* bitcast ({ i64, [9 x i8] }* @.str.17 to i8*))
-  %59 = load %struct.Font*, %struct.Font** %font.addr, align 8
-  %60 = call i32 @nish.Font.glyphOf(%struct.Font* %59, i32 46)
-  %61 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 %60, i32 0, i32 1)
-  store i32 %61, i32* %dot.addr, align 4
-  %62 = load i32, i32* %dot.addr, align 4
-  %63 = call i64 @nish_arena_mark()
-  %64 = call i8* @where(%struct.GlyphAtlas* %small, i32 %62)
-  %65 = call i8* @nish_arena_keep(i64 %63, i8* %64)
-  %66 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [37 x i8] }* @.str.18 to i8*), i8* %65, i8* bitcast ({ i64, [9 x i8] }* @.str.19 to i8*))
-  %67 = call i64 @nish_arena_mark()
-  %68 = call i8* @dirty(%struct.GlyphAtlas* %small)
-  %69 = call i8* @nish_arena_keep(i64 %67, i8* %68)
-  %70 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.20 to i8*), i8* %69, i8* bitcast ({ i64, [10 x i8] }* @.str.21 to i8*))
-  %71 = load i32, i32* %upper.addr, align 4
-  %72 = load i32, i32* %first.addr, align 4
-  %73 = call i1 @isThere(%struct.GlyphAtlas* %small, i32 %71, i32 0, i32 %72)
-  %74 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.22 to i8*), i1 %73, i1 true)
-  %75 = load %struct.Font*, %struct.Font** %font.addr, align 8
-  %76 = call i32 @nish.Font.glyphOf(%struct.Font* %75, i32 32)
-  %77 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 %76, i32 0, i32 1)
-  store i32 %77, i32* %space.addr, align 4
-  %78 = load i32, i32* %space.addr, align 4
-  %79 = call i64 @nish_arena_mark()
-  %80 = call i8* @where(%struct.GlyphAtlas* %small, i32 %78)
-  %81 = call i8* @nish_arena_keep(i64 %79, i8* %80)
-  %82 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [48 x i8] }* @.str.23 to i8*), i8* %81, i8* bitcast ({ i64, [8 x i8] }* @.str.2 to i8*))
-  %83 = load %struct.Font*, %struct.Font** %font.addr, align 8
-  %84 = call i32 @nish.Font.glyphOf(%struct.Font* %83, i32 32)
-  %85 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 %84, i32 0, i32 2)
-  %86 = load i32, i32* %space.addr, align 4
-  %87 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.24 to i8*), i32 %85, i32 %86)
-  %88 = call i64 @nish_arena_mark()
-  %89 = call i8* @dirty(%struct.GlyphAtlas* %small)
-  %90 = call i8* @nish_arena_keep(i64 %88, i8* %89)
-  %91 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.25 to i8*), i8* %90, i8* bitcast ({ i64, [8 x i8] }* @.str.2 to i8*))
-  %92 = call i64 @nish_arena_mark()
-  %93 = call i8* @where(%struct.GlyphAtlas* %small, i32 -1)
-  %94 = call i8* @nish_arena_keep(i64 %92, i8* %93)
-  %95 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.26 to i8*), i8* %94, i8* bitcast ({ i64, [8 x i8] }* @.str.2 to i8*))
+  %10 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %small, i32 0, i32 10
+  store i32 1, i32* %10, align 4, !tbaa !41
+  %11 = load i32, i32* %upper.addr, align 4
+  %12 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 %11, i32 0)
+  store i32 %12, i32* %first.addr, align 4
+  %13 = load i32, i32* %first.addr, align 4
+  %14 = call i64 @nish_arena_mark()
+  %15 = call i8* @where(%struct.GlyphAtlas* %small, i32 %13)
+  %16 = call i8* @nish_arena_keep(i64 %14, i8* %15)
+  %17 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [33 x i8] }* @.str.3 to i8*), i8* %16, i8* bitcast ({ i64, [10 x i8] }* @.str.4 to i8*))
+  %18 = call i64 @nish_arena_mark()
+  %19 = call i8* @dirty(%struct.GlyphAtlas* %small)
+  %20 = call i8* @nish_arena_keep(i64 %18, i8* %19)
+  %21 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [27 x i8] }* @.str.5 to i8*), i8* %20, i8* bitcast ({ i64, [10 x i8] }* @.str.6 to i8*))
+  %22 = load i32, i32* %upper.addr, align 4
+  %23 = load i32, i32* %first.addr, align 4
+  %24 = call i1 @isThere(%struct.GlyphAtlas* %small, i32 %22, i32 0, i32 %23)
+  %25 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.7 to i8*), i1 %24, i1 true)
+  %26 = load i32, i32* %upper.addr, align 4
+  %27 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 %26, i32 0)
+  %28 = load i32, i32* %first.addr, align 4
+  %29 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [18 x i8] }* @.str.8 to i8*), i32 %27, i32 %28)
+  %30 = call i64 @nish_arena_mark()
+  %31 = call i8* @dirty(%struct.GlyphAtlas* %small)
+  %32 = call i8* @nish_arena_keep(i64 %30, i8* %31)
+  %33 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.9 to i8*), i8* %32, i8* bitcast ({ i64, [8 x i8] }* @.str.2 to i8*))
+  %34 = load i32, i32* %upper.addr, align 4
+  %35 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 %34, i32 2)
+  store i32 %35, i32* %shifted.addr, align 4
+  %36 = load i32, i32* %shifted.addr, align 4
+  %37 = load i32, i32* %first.addr, align 4
+  %38 = icmp ne i32 %36, %37
+  %39 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [33 x i8] }* @.str.10 to i8*), i1 %38, i1 true)
+  %40 = load i32, i32* %upper.addr, align 4
+  %41 = load i32, i32* %shifted.addr, align 4
+  %42 = call i1 @isThere(%struct.GlyphAtlas* %small, i32 %40, i32 2, i32 %41)
+  %43 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [32 x i8] }* @.str.11 to i8*), i1 %42, i1 true)
+  %44 = load i32, i32* %shifted.addr, align 4
+  %45 = call i64 @nish_arena_mark()
+  %46 = call i8* @where(%struct.GlyphAtlas* %small, i32 %44)
+  %47 = call i8* @nish_arena_keep(i64 %45, i8* %46)
+  %48 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [23 x i8] }* @.str.12 to i8*), i8* %47, i8* bitcast ({ i64, [11 x i8] }* @.str.13 to i8*))
+  %49 = call i64 @nish_arena_mark()
+  %50 = call i8* @dirty(%struct.GlyphAtlas* %small)
+  %51 = call i8* @nish_arena_keep(i64 %49, i8* %50)
+  %52 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [26 x i8] }* @.str.14 to i8*), i8* %51, i8* bitcast ({ i64, [11 x i8] }* @.str.15 to i8*))
+  %53 = load i32, i32* %lower.addr, align 4
+  %54 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 %53, i32 0)
+  store i32 %54, i32* %low.addr, align 4
+  %55 = load i32, i32* %low.addr, align 4
+  %56 = call i64 @nish_arena_mark()
+  %57 = call i8* @where(%struct.GlyphAtlas* %small, i32 %55)
+  %58 = call i8* @nish_arena_keep(i64 %56, i8* %57)
+  %59 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [31 x i8] }* @.str.16 to i8*), i8* %58, i8* bitcast ({ i64, [9 x i8] }* @.str.17 to i8*))
+  %60 = load %struct.Font*, %struct.Font** %font.addr, align 8
+  %61 = call i32 @nish.Font.glyphOf(%struct.Font* %60, i32 46)
+  %62 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 %61, i32 0)
+  store i32 %62, i32* %dot.addr, align 4
+  %63 = load i32, i32* %dot.addr, align 4
+  %64 = call i64 @nish_arena_mark()
+  %65 = call i8* @where(%struct.GlyphAtlas* %small, i32 %63)
+  %66 = call i8* @nish_arena_keep(i64 %64, i8* %65)
+  %67 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [37 x i8] }* @.str.18 to i8*), i8* %66, i8* bitcast ({ i64, [9 x i8] }* @.str.19 to i8*))
+  %68 = call i64 @nish_arena_mark()
+  %69 = call i8* @dirty(%struct.GlyphAtlas* %small)
+  %70 = call i8* @nish_arena_keep(i64 %68, i8* %69)
+  %71 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [19 x i8] }* @.str.20 to i8*), i8* %70, i8* bitcast ({ i64, [10 x i8] }* @.str.21 to i8*))
+  %72 = load i32, i32* %upper.addr, align 4
+  %73 = load i32, i32* %first.addr, align 4
+  %74 = call i1 @isThere(%struct.GlyphAtlas* %small, i32 %72, i32 0, i32 %73)
+  %75 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [25 x i8] }* @.str.22 to i8*), i1 %74, i1 true)
+  %76 = load %struct.Font*, %struct.Font** %font.addr, align 8
+  %77 = call i32 @nish.Font.glyphOf(%struct.Font* %76, i32 32)
+  %78 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 %77, i32 0)
+  store i32 %78, i32* %space.addr, align 4
+  %79 = load i32, i32* %space.addr, align 4
+  %80 = call i64 @nish_arena_mark()
+  %81 = call i8* @where(%struct.GlyphAtlas* %small, i32 %79)
+  %82 = call i8* @nish_arena_keep(i64 %80, i8* %81)
+  %83 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [48 x i8] }* @.str.23 to i8*), i8* %82, i8* bitcast ({ i64, [8 x i8] }* @.str.2 to i8*))
+  %84 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %small, i32 0, i32 10
+  store i32 2, i32* %84, align 4, !tbaa !41
+  %85 = load %struct.Font*, %struct.Font** %font.addr, align 8
+  %86 = call i32 @nish.Font.glyphOf(%struct.Font* %85, i32 32)
+  %87 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 %86, i32 0)
+  %88 = load i32, i32* %space.addr, align 4
+  %89 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.24 to i8*), i32 %87, i32 %88)
+  %90 = call i64 @nish_arena_mark()
+  %91 = call i8* @dirty(%struct.GlyphAtlas* %small)
+  %92 = call i8* @nish_arena_keep(i64 %90, i8* %91)
+  %93 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.25 to i8*), i8* %92, i8* bitcast ({ i64, [8 x i8] }* @.str.2 to i8*))
+  %94 = call i64 @nish_arena_mark()
+  %95 = call i8* @where(%struct.GlyphAtlas* %small, i32 -1)
+  %96 = call i8* @nish_arena_keep(i64 %94, i8* %95)
+  %97 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [20 x i8] }* @.str.26 to i8*), i8* %96, i8* bitcast ({ i64, [8 x i8] }* @.str.2 to i8*))
   ret void
 }
 
-define internal void @refused(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t, %struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture %small) #0 {
+define internal void @refused(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t, %struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(96) nocapture %small) #0 {
 entry:
   %count.addr = alloca i32, align 4
   %huge.addr = alloca %struct.GlyphAtlas*, align 8
@@ -634,68 +642,103 @@ entry:
   %0 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %small, i32 0, i32 0
   %1 = load %struct.Font*, %struct.Font** %0, align 8, !tbaa !29
   %2 = getelementptr inbounds %struct.Font, %struct.Font* %1, i32 0, i32 7
-  %3 = load i32, i32* %2, align 4, !tbaa !43
+  %3 = load i32, i32* %2, align 4, !tbaa !44
   store i32 %3, i32* %count.addr, align 4
-  %4 = load i32, i32* %count.addr, align 4
-  %5 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 %4, i32 0, i32 2)
-  %6 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [36 x i8] }* @.str.27 to i8*), i32 %5, i32 -1)
-  %7 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %small, i32 0, i32 2
-  %8 = load %struct.Coverage*, %struct.Coverage** %7, align 8, !tbaa !44
-  %9 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %8, i32 0, i32 4
-  %10 = load i32, i32* %9, align 4, !tbaa !26
-  %11 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.28 to i8*), i32 %10, i32 0)
-  %12 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 1, i32 0, i32 2)
-  %13 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 -1, i32 0, i32 2)
-  %14 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [12 x i8] }* @.str.29 to i8*), i32 %13, i32 -1)
-  %15 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 1, i32 4, i32 2)
-  %16 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.30 to i8*), i32 %15, i32 -1)
-  %17 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 1, i32 -1, i32 2)
-  %18 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [12 x i8] }* @.str.29 to i8*), i32 %17, i32 -1)
-  %19 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %small, i32 0, i32 2
-  %20 = load %struct.Coverage*, %struct.Coverage** %19, align 8, !tbaa !44
-  %21 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %20, i32 0, i32 4
-  %22 = load i32, i32* %21, align 4, !tbaa !26
-  %23 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.31 to i8*), i32 %22, i32 0)
-  %24 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %small, i32 0, i32 0
-  %25 = load %struct.Font*, %struct.Font** %24, align 8, !tbaa !29
-  call void @nish.GlyphAtlas.constructor(%struct.GlyphAtlas* %GlyphAtlas.obj, %struct.Font* %25, double 0x4097700000000000)
+  %4 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %small, i32 0, i32 10
+  store i32 2, i32* %4, align 4, !tbaa !41
+  %5 = load i32, i32* %count.addr, align 4
+  %6 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 %5, i32 0)
+  %7 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [36 x i8] }* @.str.27 to i8*), i32 %6, i32 -1)
+  %8 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %small, i32 0, i32 2
+  %9 = load %struct.Coverage*, %struct.Coverage** %8, align 8, !tbaa !45
+  %10 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %9, i32 0, i32 4
+  %11 = load i32, i32* %10, align 4, !tbaa !26
+  %12 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [17 x i8] }* @.str.28 to i8*), i32 %11, i32 0)
+  %13 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 1, i32 0)
+  %14 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 -1, i32 0)
+  %15 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [12 x i8] }* @.str.29 to i8*), i32 %14, i32 -1)
+  %16 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 1, i32 4)
+  %17 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.30 to i8*), i32 %16, i32 -1)
+  %18 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %small, i32 1, i32 -1)
+  %19 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [12 x i8] }* @.str.29 to i8*), i32 %18, i32 -1)
+  %20 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %small, i32 0, i32 2
+  %21 = load %struct.Coverage*, %struct.Coverage** %20, align 8, !tbaa !45
+  %22 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %21, i32 0, i32 4
+  %23 = load i32, i32* %22, align 4, !tbaa !26
+  %24 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [9 x i8] }* @.str.31 to i8*), i32 %23, i32 0)
+  %25 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %small, i32 0, i32 0
+  %26 = load %struct.Font*, %struct.Font** %25, align 8, !tbaa !29
+  call void @nish.GlyphAtlas.constructor(%struct.GlyphAtlas* %GlyphAtlas.obj, %struct.Font* %26, double 0x4097700000000000)
   store %struct.GlyphAtlas* %GlyphAtlas.obj, %struct.GlyphAtlas** %huge.addr, align 8
-  %26 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %small, i32 0, i32 0
-  %27 = load %struct.Font*, %struct.Font** %26, align 8, !tbaa !29
-  %28 = call i32 @nish.Font.glyphOf(%struct.Font* %27, i32 77)
-  store i32 %28, i32* %glyph.addr, align 4
-  %29 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
-  %30 = load i32, i32* %glyph.addr, align 4
-  %31 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %29, i32 %30, i32 0, i32 1)
-  %32 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [43 x i8] }* @.str.32 to i8*), i32 %31, i32 -1)
-  %33 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
-  %34 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %33, i32 0, i32 2
-  %35 = load %struct.Coverage*, %struct.Coverage** %34, align 8, !tbaa !44
-  %36 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %35, i32 0, i32 4
-  %37 = load i32, i32* %36, align 4, !tbaa !26
-  %38 = icmp sgt i32 %37, 1024
-  %39 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.33 to i8*), i1 %38, i1 true)
-  %40 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
-  %41 = call i64 @nish_arena_mark()
-  %42 = call i8* @dirty(%struct.GlyphAtlas* %40)
-  %43 = call i8* @nish_arena_keep(i64 %41, i8* %42)
-  %44 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [10 x i8] }* @.str.34 to i8*), i8* %43, i8* bitcast ({ i64, [8 x i8] }* @.str.2 to i8*))
-  %45 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
-  call void @nish.GlyphAtlas.reset(%struct.GlyphAtlas* %45, double 0x412E848000000000)
-  %46 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
-  %47 = load i32, i32* %glyph.addr, align 4
-  %48 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %46, i32 %47, i32 0, i32 1)
-  %49 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [33 x i8] }* @.str.35 to i8*), i32 %48, i32 -1)
-  %50 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
-  %51 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %50, i32 0, i32 2
-  %52 = load %struct.Coverage*, %struct.Coverage** %51, align 8, !tbaa !44
-  %53 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %52, i32 0, i32 4
-  %54 = load i32, i32* %53, align 4, !tbaa !26
-  %55 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.36 to i8*), i32 %54, i32 0)
+  %27 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %small, i32 0, i32 0
+  %28 = load %struct.Font*, %struct.Font** %27, align 8, !tbaa !29
+  %29 = call i32 @nish.Font.glyphOf(%struct.Font* %28, i32 77)
+  store i32 %29, i32* %glyph.addr, align 4
+  %30 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
+  %31 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %30, i32 0, i32 10
+  store i32 1, i32* %31, align 4, !tbaa !41
+  %32 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
+  %33 = load i32, i32* %glyph.addr, align 4
+  %34 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %32, i32 %33, i32 0)
+  %35 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [43 x i8] }* @.str.32 to i8*), i32 %34, i32 -1)
+  %36 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
+  %37 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %36, i32 0, i32 2
+  %38 = load %struct.Coverage*, %struct.Coverage** %37, align 8, !tbaa !45
+  %39 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %38, i32 0, i32 4
+  %40 = load i32, i32* %39, align 4, !tbaa !26
+  %41 = icmp sgt i32 %40, 1024
+  %42 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.33 to i8*), i1 %41, i1 true)
+  %43 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
+  %44 = call i64 @nish_arena_mark()
+  %45 = call i8* @dirty(%struct.GlyphAtlas* %43)
+  %46 = call i8* @nish_arena_keep(i64 %44, i8* %45)
+  %47 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [10 x i8] }* @.str.34 to i8*), i8* %46, i8* bitcast ({ i64, [8 x i8] }* @.str.2 to i8*))
+  %48 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
+  call void @nish.GlyphAtlas.reset(%struct.GlyphAtlas* %48, double 0x409F400000000000)
+  %49 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
+  %50 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %small, i32 0, i32 0
+  %51 = load %struct.Font*, %struct.Font** %50, align 8, !tbaa !29
+  %52 = call i32 @nish.Font.glyphOf(%struct.Font* %51, i32 108)
+  %53 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %49, i32 %52, i32 0)
+  %54 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [34 x i8] }* @.str.35 to i8*), i32 %53, i32 -1)
+  %55 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
+  %56 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %55, i32 0, i32 2
+  %57 = load %struct.Coverage*, %struct.Coverage** %56, align 8, !tbaa !45
+  %58 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %57, i32 0, i32 4
+  %59 = load i32, i32* %58, align 4, !tbaa !26
+  %60 = icmp slt i32 %59, 1024
+  %61 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.36 to i8*), i1 %60, i1 true)
+  %62 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
+  call void @nish.GlyphAtlas.reset(%struct.GlyphAtlas* %62, double 0x40A5180000000000)
+  %63 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
+  %64 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %small, i32 0, i32 0
+  %65 = load %struct.Font*, %struct.Font** %64, align 8, !tbaa !29
+  %66 = call i32 @nish.Font.glyphOf(%struct.Font* %65, i32 8211)
+  %67 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %63, i32 %66, i32 0)
+  %68 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [30 x i8] }* @.str.37 to i8*), i32 %67, i32 -1)
+  %69 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
+  %70 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %69, i32 0, i32 2
+  %71 = load %struct.Coverage*, %struct.Coverage** %70, align 8, !tbaa !45
+  %72 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %71, i32 0, i32 5
+  %73 = load i32, i32* %72, align 4, !tbaa !27
+  %74 = icmp slt i32 %73, 1024
+  %75 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [13 x i8] }* @.str.38 to i8*), i1 %74, i1 true)
+  %76 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
+  call void @nish.GlyphAtlas.reset(%struct.GlyphAtlas* %76, double 0x412E848000000000)
+  %77 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
+  %78 = load i32, i32* %glyph.addr, align 4
+  %79 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %77, i32 %78, i32 0)
+  %80 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [33 x i8] }* @.str.39 to i8*), i32 %79, i32 -1)
+  %81 = load %struct.GlyphAtlas*, %struct.GlyphAtlas** %huge.addr, align 8
+  %82 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %81, i32 0, i32 2
+  %83 = load %struct.Coverage*, %struct.Coverage** %82, align 8, !tbaa !45
+  %84 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %83, i32 0, i32 4
+  %85 = load i32, i32* %84, align 4, !tbaa !26
+  %86 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.40 to i8*), i32 %85, i32 0)
   ret void
 }
 
-define internal void @evicted(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t, %struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture %atlas) #0 {
+define internal void @evicted(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t, %struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(96) nocapture %atlas) #0 {
 entry:
   %font.addr = alloca %struct.Font*, align 8
   %m.addr = alloca i32, align 4
@@ -715,9 +758,9 @@ entry:
   %2 = call i64 @nish_arena_mark()
   %3 = call i8* @dirty(%struct.GlyphAtlas* %atlas)
   %4 = call i8* @nish_arena_keep(i64 %2, i8* %3)
-  %5 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [34 x i8] }* @.str.37 to i8*), i8* %4, i8* bitcast ({ i64, [14 x i8] }* @.str.38 to i8*))
+  %5 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [34 x i8] }* @.str.41 to i8*), i8* %4, i8* bitcast ({ i64, [14 x i8] }* @.str.42 to i8*))
   %6 = call double @nish.GlyphAtlas.size(%struct.GlyphAtlas* %atlas)
-  %7 = call i1 @nish.Suite.eqF64(%struct.Suite* %t, i8* bitcast ({ i64, [13 x i8] }* @.str.39 to i8*), double %6, double 0x4079000000000000)
+  %7 = call i1 @nish.Suite.eqF64(%struct.Suite* %t, i8* bitcast ({ i64, [13 x i8] }* @.str.43 to i8*), double %6, double 0x4079000000000000)
   %8 = load %struct.Font*, %struct.Font** %font.addr, align 8
   %9 = call i32 @nish.Font.glyphOf(%struct.Font* %8, i32 77)
   store i32 %9, i32* %m.addr, align 4
@@ -727,114 +770,124 @@ entry:
   %12 = load %struct.Font*, %struct.Font** %font.addr, align 8
   %13 = call i32 @nish.Font.glyphOf(%struct.Font* %12, i32 69)
   store i32 %13, i32* %e.addr, align 4
-  %14 = load i32, i32* %m.addr, align 4
-  %15 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %14, i32 0, i32 1)
-  store i32 %15, i32* %first.addr, align 4
-  %16 = load i32, i32* %first.addr, align 4
-  %17 = call i64 @nish_arena_mark()
-  %18 = call i8* @where(%struct.GlyphAtlas* %atlas, i32 %16)
-  %19 = call i8* @nish_arena_keep(i64 %17, i8* %18)
-  %20 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.40 to i8*), i8* %19, i8* bitcast ({ i64, [12 x i8] }* @.str.41 to i8*))
-  %21 = load i32, i32* %m.addr, align 4
-  %22 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %21, i32 1, i32 1)
-  %23 = load i32, i32* %m.addr, align 4
-  %24 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %23, i32 2, i32 1)
-  %25 = load i32, i32* %h.addr, align 4
-  %26 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %25, i32 0, i32 2)
-  store i32 %26, i32* %second.addr, align 4
-  %27 = load i32, i32* %second.addr, align 4
-  %28 = call i64 @nish_arena_mark()
-  %29 = call i8* @where(%struct.GlyphAtlas* %atlas, i32 %27)
-  %30 = call i8* @nish_arena_keep(i64 %28, i8* %29)
-  %31 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.42 to i8*), i8* %30, i8* bitcast ({ i64, [14 x i8] }* @.str.43 to i8*))
+  %14 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 10
+  store i32 1, i32* %14, align 4, !tbaa !41
+  %15 = load i32, i32* %m.addr, align 4
+  %16 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %15, i32 0)
+  store i32 %16, i32* %first.addr, align 4
+  %17 = load i32, i32* %first.addr, align 4
+  %18 = call i64 @nish_arena_mark()
+  %19 = call i8* @where(%struct.GlyphAtlas* %atlas, i32 %17)
+  %20 = call i8* @nish_arena_keep(i64 %18, i8* %19)
+  %21 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.44 to i8*), i8* %20, i8* bitcast ({ i64, [12 x i8] }* @.str.45 to i8*))
+  %22 = load i32, i32* %m.addr, align 4
+  %23 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %22, i32 1)
+  %24 = load i32, i32* %m.addr, align 4
+  %25 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %24, i32 2)
+  %26 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 10
+  store i32 2, i32* %26, align 4, !tbaa !41
+  %27 = load i32, i32* %h.addr, align 4
+  %28 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %27, i32 0)
+  store i32 %28, i32* %second.addr, align 4
+  %29 = load i32, i32* %second.addr, align 4
+  %30 = call i64 @nish_arena_mark()
+  %31 = call i8* @where(%struct.GlyphAtlas* %atlas, i32 %29)
+  %32 = call i8* @nish_arena_keep(i64 %30, i8* %31)
+  %33 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [11 x i8] }* @.str.46 to i8*), i8* %32, i8* bitcast ({ i64, [14 x i8] }* @.str.47 to i8*))
   store i32 1, i32* %quarter.addr, align 4
   br label %for.cond
 
 for.cond:
-  %32 = load i32, i32* %quarter.addr, align 4
-  %33 = icmp slt i32 %32, 4
-  br i1 %33, label %for.body, label %for.end
+  %34 = load i32, i32* %quarter.addr, align 4
+  %35 = icmp slt i32 %34, 4
+  br i1 %35, label %for.body, label %for.end
 
 for.body:
-  %34 = load i32, i32* %h.addr, align 4
-  %35 = load i32, i32* %quarter.addr, align 4
-  %36 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %34, i32 %35, i32 2)
+  %36 = load i32, i32* %h.addr, align 4
+  %37 = load i32, i32* %quarter.addr, align 4
+  %38 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %36, i32 %37)
   br label %for.inc
 
 for.inc:
-  %37 = load i32, i32* %quarter.addr, align 4
-  %38 = add nsw i32 %37, 1
-  store i32 %38, i32* %quarter.addr, align 4
+  %39 = load i32, i32* %quarter.addr, align 4
+  %40 = add nsw i32 %39, 1
+  store i32 %40, i32* %quarter.addr, align 4
   br label %for.cond
 
 for.end:
-  %39 = load i32, i32* %e.addr, align 4
-  %40 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %39, i32 0, i32 3)
-  store i32 %40, i32* %third.addr, align 4
-  %41 = load i32, i32* %third.addr, align 4
-  %42 = call i64 @nish_arena_mark()
-  %43 = call i8* @where(%struct.GlyphAtlas* %atlas, i32 %41)
-  %44 = call i8* @nish_arena_keep(i64 %42, i8* %43)
-  %45 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [10 x i8] }* @.str.44 to i8*), i8* %44, i8* bitcast ({ i64, [14 x i8] }* @.str.45 to i8*))
+  %41 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 10
+  store i32 3, i32* %41, align 4, !tbaa !41
+  %42 = load i32, i32* %e.addr, align 4
+  %43 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %42, i32 0)
+  store i32 %43, i32* %third.addr, align 4
+  %44 = load i32, i32* %third.addr, align 4
+  %45 = call i64 @nish_arena_mark()
+  %46 = call i8* @where(%struct.GlyphAtlas* %atlas, i32 %44)
+  %47 = call i8* @nish_arena_keep(i64 %45, i8* %46)
+  %48 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [10 x i8] }* @.str.48 to i8*), i8* %47, i8* bitcast ({ i64, [14 x i8] }* @.str.49 to i8*))
   store i32 1, i32* %quarter.addr.1, align 4
   br label %for.cond.1
 
 for.cond.1:
-  %46 = load i32, i32* %quarter.addr.1, align 4
-  %47 = icmp slt i32 %46, 4
-  br i1 %47, label %for.body.1, label %for.end.1
+  %49 = load i32, i32* %quarter.addr.1, align 4
+  %50 = icmp slt i32 %49, 4
+  br i1 %50, label %for.body.1, label %for.end.1
 
 for.body.1:
-  %48 = load i32, i32* %e.addr, align 4
-  %49 = load i32, i32* %quarter.addr.1, align 4
-  %50 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %48, i32 %49, i32 3)
+  %51 = load i32, i32* %e.addr, align 4
+  %52 = load i32, i32* %quarter.addr.1, align 4
+  %53 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %51, i32 %52)
   br label %for.inc.1
 
 for.inc.1:
-  %51 = load i32, i32* %quarter.addr.1, align 4
-  %52 = add nsw i32 %51, 1
-  store i32 %52, i32* %quarter.addr.1, align 4
+  %54 = load i32, i32* %quarter.addr.1, align 4
+  %55 = add nsw i32 %54, 1
+  store i32 %55, i32* %quarter.addr.1, align 4
   br label %for.cond.1
 
 for.end.1:
-  %53 = load i32, i32* %m.addr, align 4
-  %54 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %53, i32 0, i32 4)
-  %55 = load i32, i32* %first.addr, align 4
-  %56 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [28 x i8] }* @.str.46 to i8*), i32 %54, i32 %55)
-  %57 = call i64 @nish_arena_mark()
-  %58 = call i8* @dirty(%struct.GlyphAtlas* %atlas)
-  %59 = call i8* @nish_arena_keep(i64 %57, i8* %58)
-  %60 = load %struct.Font*, %struct.Font** %font.addr, align 8
-  %61 = call i32 @nish.Font.glyphOf(%struct.Font* %60, i32 87)
-  %62 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %61, i32 0, i32 4)
-  store i32 %62, i32* %next.addr, align 4
-  %63 = load i32, i32* %next.addr, align 4
-  %64 = call i32 @nish.GlyphAtlas.y(%struct.GlyphAtlas* %atlas, i32 %63)
-  %65 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [52 x i8] }* @.str.47 to i8*), i32 %64, i32 288)
-  %66 = load %struct.Font*, %struct.Font** %font.addr, align 8
-  %67 = call i32 @nish.Font.glyphOf(%struct.Font* %66, i32 87)
-  %68 = load i32, i32* %next.addr, align 4
-  %69 = call i1 @isThere(%struct.GlyphAtlas* %atlas, i32 %67, i32 0, i32 %68)
-  %70 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [26 x i8] }* @.str.48 to i8*), i1 %69, i1 true)
-  %71 = load i32, i32* %m.addr, align 4
-  %72 = load i32, i32* %first.addr, align 4
+  %56 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 10
+  store i32 4, i32* %56, align 4, !tbaa !41
+  %57 = load i32, i32* %m.addr, align 4
+  %58 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %57, i32 0)
+  %59 = load i32, i32* %first.addr, align 4
+  %60 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [28 x i8] }* @.str.50 to i8*), i32 %58, i32 %59)
+  %61 = call i64 @nish_arena_mark()
+  %62 = call i8* @dirty(%struct.GlyphAtlas* %atlas)
+  %63 = call i8* @nish_arena_keep(i64 %61, i8* %62)
+  %64 = load %struct.Font*, %struct.Font** %font.addr, align 8
+  %65 = call i32 @nish.Font.glyphOf(%struct.Font* %64, i32 87)
+  %66 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %65, i32 0)
+  store i32 %66, i32* %next.addr, align 4
+  %67 = load i32, i32* %next.addr, align 4
+  %68 = call i32 @nish.GlyphAtlas.y(%struct.GlyphAtlas* %atlas, i32 %67)
+  %69 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [52 x i8] }* @.str.51 to i8*), i32 %68, i32 288)
+  %70 = load %struct.Font*, %struct.Font** %font.addr, align 8
+  %71 = call i32 @nish.Font.glyphOf(%struct.Font* %70, i32 87)
+  %72 = load i32, i32* %next.addr, align 4
   %73 = call i1 @isThere(%struct.GlyphAtlas* %atlas, i32 %71, i32 0, i32 %72)
-  %74 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [32 x i8] }* @.str.49 to i8*), i1 %73, i1 true)
-  %75 = load i32, i32* %e.addr, align 4
-  %76 = load i32, i32* %third.addr, align 4
+  %74 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [26 x i8] }* @.str.52 to i8*), i1 %73, i1 true)
+  %75 = load i32, i32* %m.addr, align 4
+  %76 = load i32, i32* %first.addr, align 4
   %77 = call i1 @isThere(%struct.GlyphAtlas* %atlas, i32 %75, i32 0, i32 %76)
-  %78 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [21 x i8] }* @.str.50 to i8*), i1 %77, i1 true)
-  %79 = load i32, i32* %h.addr, align 4
-  %80 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %79, i32 0, i32 5)
-  store i32 %80, i32* %again.addr, align 4
-  %81 = load i32, i32* %h.addr, align 4
-  %82 = load i32, i32* %again.addr, align 4
-  %83 = call i1 @isThere(%struct.GlyphAtlas* %atlas, i32 %81, i32 0, i32 %82)
-  %84 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [42 x i8] }* @.str.51 to i8*), i1 %83, i1 true)
+  %78 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [32 x i8] }* @.str.53 to i8*), i1 %77, i1 true)
+  %79 = load i32, i32* %e.addr, align 4
+  %80 = load i32, i32* %third.addr, align 4
+  %81 = call i1 @isThere(%struct.GlyphAtlas* %atlas, i32 %79, i32 0, i32 %80)
+  %82 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [21 x i8] }* @.str.54 to i8*), i1 %81, i1 true)
+  %83 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 10
+  store i32 5, i32* %83, align 4, !tbaa !41
+  %84 = load i32, i32* %h.addr, align 4
+  %85 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %84, i32 0)
+  store i32 %85, i32* %again.addr, align 4
+  %86 = load i32, i32* %h.addr, align 4
+  %87 = load i32, i32* %again.addr, align 4
+  %88 = call i1 @isThere(%struct.GlyphAtlas* %atlas, i32 %86, i32 0, i32 %87)
+  %89 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [42 x i8] }* @.str.55 to i8*), i1 %88, i1 true)
   ret void
 }
 
-define internal void @full(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t, %struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture %atlas) #0 {
+define internal void @full(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t, %struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(96) nocapture %atlas) #0 {
 entry:
   %font.addr = alloca %struct.Font*, align 8
   %last.addr = alloca i32, align 4
@@ -846,33 +899,35 @@ entry:
   call void @nish.GlyphAtlas.reset(%struct.GlyphAtlas* %atlas, double 0x4079000000000000)
   store i32 0, i32* %last.addr, align 4
   store i32 0, i32* %held.addr, align 4
+  %2 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 10
+  store i32 7, i32* %2, align 4, !tbaa !41
   store i32 65, i32* %code.addr, align 4
   br label %for.cond
 
 for.cond:
-  %2 = load i32, i32* %code.addr, align 4
-  %3 = icmp slt i32 %2, 91
-  br i1 %3, label %land.rhs, label %land.end
+  %3 = load i32, i32* %code.addr, align 4
+  %4 = icmp slt i32 %3, 91
+  br i1 %4, label %land.rhs, label %land.end
 
 land.rhs:
-  %4 = load i32, i32* %last.addr, align 4
-  %5 = icmp sge i32 %4, 0
+  %5 = load i32, i32* %last.addr, align 4
+  %6 = icmp sge i32 %5, 0
   br label %land.end
 
 land.end:
-  %6 = phi i1 [ false, %for.cond ], [ %5, %land.rhs ]
-  br i1 %6, label %for.body, label %for.end
+  %7 = phi i1 [ false, %for.cond ], [ %6, %land.rhs ]
+  br i1 %7, label %for.body, label %for.end
 
 for.body:
-  %7 = load %struct.Font*, %struct.Font** %font.addr, align 8
-  %8 = load i32, i32* %code.addr, align 4
-  %9 = call i32 @nish.Font.glyphOf(%struct.Font* %7, i32 %8)
-  %10 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %9, i32 0, i32 7)
-  store i32 %10, i32* %last.addr, align 4
-  %11 = load i32, i32* %held.addr, align 4
-  %12 = load i32, i32* %last.addr, align 4
-  %13 = icmp sge i32 %12, 0
-  br i1 %13, label %cond.true, label %cond.false
+  %8 = load %struct.Font*, %struct.Font** %font.addr, align 8
+  %9 = load i32, i32* %code.addr, align 4
+  %10 = call i32 @nish.Font.glyphOf(%struct.Font* %8, i32 %9)
+  %11 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %10, i32 0)
+  store i32 %11, i32* %last.addr, align 4
+  %12 = load i32, i32* %held.addr, align 4
+  %13 = load i32, i32* %last.addr, align 4
+  %14 = icmp sge i32 %13, 0
+  br i1 %14, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
@@ -881,38 +936,40 @@ cond.false:
   br label %cond.end
 
 cond.end:
-  %14 = phi i32 [ 1, %cond.true ], [ 0, %cond.false ]
-  %15 = add nsw i32 %11, %14
-  store i32 %15, i32* %held.addr, align 4
+  %15 = phi i32 [ 1, %cond.true ], [ 0, %cond.false ]
+  %16 = add nsw i32 %12, %15
+  store i32 %16, i32* %held.addr, align 4
   br label %for.inc
 
 for.inc:
-  %16 = load i32, i32* %code.addr, align 4
-  %17 = add nsw i32 %16, 1
-  store i32 %17, i32* %code.addr, align 4
+  %17 = load i32, i32* %code.addr, align 4
+  %18 = add nsw i32 %17, 1
+  store i32 %18, i32* %code.addr, align 4
   br label %for.cond
 
 for.end:
-  %18 = load i32, i32* %last.addr, align 4
-  %19 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [42 x i8] }* @.str.52 to i8*), i32 %18, i32 -1)
-  %20 = load i32, i32* %held.addr, align 4
-  %21 = icmp sgt i32 %20, 8
-  %22 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.53 to i8*), i1 %21, i1 true)
-  %23 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 2
-  %24 = load %struct.Coverage*, %struct.Coverage** %23, align 8, !tbaa !44
-  %25 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %24, i32 0, i32 4
-  %26 = load i32, i32* %25, align 4, !tbaa !26
-  %27 = icmp sgt i32 %26, 100
-  %28 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [28 x i8] }* @.str.54 to i8*), i1 %27, i1 true)
-  %29 = load %struct.Font*, %struct.Font** %font.addr, align 8
-  %30 = call i32 @nish.Font.glyphOf(%struct.Font* %29, i32 90)
-  %31 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %30, i32 0, i32 8)
-  %32 = icmp sge i32 %31, 0
-  %33 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.55 to i8*), i1 %32, i1 true)
+  %19 = load i32, i32* %last.addr, align 4
+  %20 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [42 x i8] }* @.str.56 to i8*), i32 %19, i32 -1)
+  %21 = load i32, i32* %held.addr, align 4
+  %22 = icmp sgt i32 %21, 8
+  %23 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [16 x i8] }* @.str.57 to i8*), i1 %22, i1 true)
+  %24 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 2
+  %25 = load %struct.Coverage*, %struct.Coverage** %24, align 8, !tbaa !45
+  %26 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %25, i32 0, i32 4
+  %27 = load i32, i32* %26, align 4, !tbaa !26
+  %28 = icmp sgt i32 %27, 100
+  %29 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [28 x i8] }* @.str.58 to i8*), i1 %28, i1 true)
+  %30 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 10
+  store i32 8, i32* %30, align 4, !tbaa !41
+  %31 = load %struct.Font*, %struct.Font** %font.addr, align 8
+  %32 = call i32 @nish.Font.glyphOf(%struct.Font* %31, i32 90)
+  %33 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %32, i32 0)
+  %34 = icmp sge i32 %33, 0
+  %35 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [24 x i8] }* @.str.59 to i8*), i1 %34, i1 true)
   ret void
 }
 
-define internal void @tall(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t, %struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture %atlas) #0 {
+define internal void @tall(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture %t, %struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(96) nocapture %atlas) #0 {
 entry:
   %font.addr = alloca %struct.Font*, align 8
   %dash.addr = alloca i32, align 4
@@ -930,87 +987,91 @@ entry:
   %4 = load %struct.Font*, %struct.Font** %font.addr, align 8
   %5 = call i32 @nish.Font.glyphOf(%struct.Font* %4, i32 8212)
   store i32 %5, i32* %wide.addr, align 4
+  %6 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 10
+  store i32 1, i32* %6, align 4, !tbaa !41
   store i32 0, i32* %quarter.addr, align 4
   br label %for.cond
 
 for.cond:
-  %6 = load i32, i32* %quarter.addr, align 4
-  %7 = icmp slt i32 %6, 4
-  br i1 %7, label %for.body, label %for.end
+  %7 = load i32, i32* %quarter.addr, align 4
+  %8 = icmp slt i32 %7, 4
+  br i1 %8, label %for.body, label %for.end
 
 for.body:
-  %8 = load i32, i32* %dash.addr, align 4
-  %9 = load i32, i32* %quarter.addr, align 4
-  %10 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %8, i32 %9, i32 1)
-  %11 = load i32, i32* %wide.addr, align 4
-  %12 = load i32, i32* %quarter.addr, align 4
-  %13 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %11, i32 %12, i32 1)
-  %14 = load %struct.Font*, %struct.Font** %font.addr, align 8
-  %15 = call i32 @nish.Font.glyphOf(%struct.Font* %14, i32 95)
-  %16 = load i32, i32* %quarter.addr, align 4
-  %17 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %15, i32 %16, i32 1)
+  %9 = load i32, i32* %dash.addr, align 4
+  %10 = load i32, i32* %quarter.addr, align 4
+  %11 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %9, i32 %10)
+  %12 = load i32, i32* %wide.addr, align 4
+  %13 = load i32, i32* %quarter.addr, align 4
+  %14 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %12, i32 %13)
+  %15 = load %struct.Font*, %struct.Font** %font.addr, align 8
+  %16 = call i32 @nish.Font.glyphOf(%struct.Font* %15, i32 95)
+  %17 = load i32, i32* %quarter.addr, align 4
+  %18 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %16, i32 %17)
   br label %for.inc
 
 for.inc:
-  %18 = load i32, i32* %quarter.addr, align 4
-  %19 = add nsw i32 %18, 1
-  store i32 %19, i32* %quarter.addr, align 4
+  %19 = load i32, i32* %quarter.addr, align 4
+  %20 = add nsw i32 %19, 1
+  store i32 %20, i32* %quarter.addr, align 4
   br label %for.cond
 
 for.end:
-  %20 = load %struct.Font*, %struct.Font** %font.addr, align 8
-  %21 = call i32 @nish.Font.glyphOf(%struct.Font* %20, i32 65)
-  %22 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %21, i32 0, i32 1)
-  %23 = load %struct.Font*, %struct.Font** %font.addr, align 8
-  %24 = call i32 @nish.Font.glyphOf(%struct.Font* %23, i32 106)
-  store i32 %24, i32* %j.addr, align 4
-  %25 = load i32, i32* %j.addr, align 4
-  %26 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %25, i32 0, i32 1)
-  %27 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [44 x i8] }* @.str.56 to i8*), i32 %26, i32 -1)
-  %28 = call i64 @nish_arena_mark()
-  %29 = call i8* @dirty(%struct.GlyphAtlas* %atlas)
-  %30 = call i8* @nish_arena_keep(i64 %28, i8* %29)
-  %31 = load i32, i32* %j.addr, align 4
-  %32 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %31, i32 0, i32 2)
-  store i32 %32, i32* %place.addr, align 4
-  %33 = load i32, i32* %place.addr, align 4
-  %34 = call i32 @nish.GlyphAtlas.x(%struct.GlyphAtlas* %atlas, i32 %33)
-  %35 = call i8* @nish_str_from_i32(i32 %34)
-  %36 = call i8* @nish_str_concat(i8* %35, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %37 = load i32, i32* %place.addr, align 4
-  %38 = call i32 @nish.GlyphAtlas.y(%struct.GlyphAtlas* %atlas, i32 %37)
-  %39 = call i8* @nish_str_from_i32(i32 %38)
-  %40 = call i8* @nish_str_concat(i8* %36, i8* %39)
-  %41 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [31 x i8] }* @.str.57 to i8*), i8* %40, i8* bitcast ({ i64, [4 x i8] }* @.str.58 to i8*))
-  %42 = load i32, i32* %j.addr, align 4
-  %43 = load i32, i32* %place.addr, align 4
-  %44 = call i1 @isThere(%struct.GlyphAtlas* %atlas, i32 %42, i32 0, i32 %43)
-  %45 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.59 to i8*), i1 %44, i1 true)
-  %46 = call i64 @nish_arena_mark()
-  %47 = call i8* @dirty(%struct.GlyphAtlas* %atlas)
-  %48 = call i8* @nish_arena_keep(i64 %46, i8* %47)
-  %49 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.60 to i8*), i8* %48, i8* bitcast ({ i64, [14 x i8] }* @.str.38 to i8*))
-  %50 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 1
-  %51 = load %struct.nish_array*, %struct.nish_array** %50, align 8, !tbaa !38
-  %52 = mul nsw i32 1023, 1024
-  %53 = sext i32 %52 to i64
-  %54 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %51, i64 0, i32 0
-  %55 = load i64, i64* %54, align 8, !alias.scope !13, !noalias !14, !tbaa !18
-  %56 = icmp ult i64 %53, %55
-  br i1 %56, label %bounds.ok, label %bounds.fail
+  %21 = load %struct.Font*, %struct.Font** %font.addr, align 8
+  %22 = call i32 @nish.Font.glyphOf(%struct.Font* %21, i32 65)
+  %23 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %22, i32 0)
+  %24 = load %struct.Font*, %struct.Font** %font.addr, align 8
+  %25 = call i32 @nish.Font.glyphOf(%struct.Font* %24, i32 106)
+  store i32 %25, i32* %j.addr, align 4
+  %26 = load i32, i32* %j.addr, align 4
+  %27 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %26, i32 0)
+  %28 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [44 x i8] }* @.str.60 to i8*), i32 %27, i32 -1)
+  %29 = call i64 @nish_arena_mark()
+  %30 = call i8* @dirty(%struct.GlyphAtlas* %atlas)
+  %31 = call i8* @nish_arena_keep(i64 %29, i8* %30)
+  %32 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 10
+  store i32 2, i32* %32, align 4, !tbaa !41
+  %33 = load i32, i32* %j.addr, align 4
+  %34 = call i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* %atlas, i32 %33, i32 0)
+  store i32 %34, i32* %place.addr, align 4
+  %35 = load i32, i32* %place.addr, align 4
+  %36 = call i32 @nish.GlyphAtlas.x(%struct.GlyphAtlas* %atlas, i32 %35)
+  %37 = call i8* @nish_str_from_i32(i32 %36)
+  %38 = call i8* @nish_str_concat(i8* %37, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %39 = load i32, i32* %place.addr, align 4
+  %40 = call i32 @nish.GlyphAtlas.y(%struct.GlyphAtlas* %atlas, i32 %39)
+  %41 = call i8* @nish_str_from_i32(i32 %40)
+  %42 = call i8* @nish_str_concat(i8* %38, i8* %41)
+  %43 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [31 x i8] }* @.str.61 to i8*), i8* %42, i8* bitcast ({ i64, [4 x i8] }* @.str.62 to i8*))
+  %44 = load i32, i32* %j.addr, align 4
+  %45 = load i32, i32* %place.addr, align 4
+  %46 = call i1 @isThere(%struct.GlyphAtlas* %atlas, i32 %44, i32 0, i32 %45)
+  %47 = call i1 @nish.Suite.eqBool(%struct.Suite* %t, i8* bitcast ({ i64, [15 x i8] }* @.str.63 to i8*), i1 %46, i1 true)
+  %48 = call i64 @nish_arena_mark()
+  %49 = call i8* @dirty(%struct.GlyphAtlas* %atlas)
+  %50 = call i8* @nish_arena_keep(i64 %48, i8* %49)
+  %51 = call i1 @nish.Suite.eqStr(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.64 to i8*), i8* %50, i8* bitcast ({ i64, [14 x i8] }* @.str.42 to i8*))
+  %52 = getelementptr inbounds %struct.GlyphAtlas, %struct.GlyphAtlas* %atlas, i32 0, i32 1
+  %53 = load %struct.nish_array*, %struct.nish_array** %52, align 8, !tbaa !38
+  %54 = mul nsw i32 1023, 1024
+  %55 = sext i32 %54 to i64
+  %56 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %53, i64 0, i32 0
+  %57 = load i64, i64* %56, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %58 = icmp ult i64 %55, %57
+  br i1 %58, label %bounds.ok, label %bounds.fail
 
 bounds.fail:
-  call void @nish_panic_index(i64 %53, i64 %55)
+  call void @nish_panic_index(i64 %55, i64 %57)
   unreachable
 
 bounds.ok:
-  %57 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %51, i64 0, i32 2
-  %58 = load i8*, i8** %57, align 8, !alias.scope !13, !noalias !14, !tbaa !20
-  %59 = bitcast i8* %58 to i8*
-  %60 = getelementptr inbounds i8, i8* %59, i64 %53
-  %61 = load i8, i8* %60, align 1, !alias.scope !14, !noalias !13, !tbaa !40
-  %62 = zext i8 %61 to i32
-  %63 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.61 to i8*), i32 %62, i32 0)
+  %59 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %53, i64 0, i32 2
+  %60 = load i8*, i8** %59, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %61 = bitcast i8* %60 to i8*
+  %62 = getelementptr inbounds i8, i8* %61, i64 %55
+  %63 = load i8, i8* %62, align 1, !alias.scope !14, !noalias !13, !tbaa !40
+  %64 = zext i8 %63 to i32
+  %65 = call i1 @nish.Suite.eqI32(%struct.Suite* %t, i8* bitcast ({ i64, [22 x i8] }* @.str.65 to i8*), i32 %64, i32 0)
   ret void
 }
 
@@ -1022,7 +1083,7 @@ entry:
   %atlas.addr = alloca %struct.GlyphAtlas*, align 8
   %GlyphAtlas.obj = alloca %struct.GlyphAtlas, align 8
   %arena.mark = call i64 @nish_arena_mark()
-  call void @nish.Suite.constructor(%struct.Suite* %Suite.obj, i8* bitcast ({ i64, [17 x i8] }* @.str.62 to i8*))
+  call void @nish.Suite.constructor(%struct.Suite* %Suite.obj, i8* bitcast ({ i64, [17 x i8] }* @.str.66 to i8*))
   store %struct.Suite* %Suite.obj, %struct.Suite** %t.addr, align 8
   %0 = call %struct.Font* @fixture()
   store %struct.Font* %0, %struct.Font** %font.addr, align 8
@@ -1032,7 +1093,7 @@ entry:
 
 if.then:
   %3 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
-  %4 = call i1 @nish.Suite.fail(%struct.Suite* %3, i8* bitcast ({ i64, [17 x i8] }* @.str.63 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.64 to i8*))
+  %4 = call i1 @nish.Suite.fail(%struct.Suite* %3, i8* bitcast ({ i64, [17 x i8] }* @.str.67 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.68 to i8*))
   %5 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %6 = call i32 @nish.Suite.done(%struct.Suite* %5)
   call void @nish_arena_release(i64 %arena.mark)
@@ -1079,17 +1140,17 @@ attributes #5 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #6 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!45, !46, !47, !48, !49}
+!llvm.module.flags = !{!46, !47, !48, !49, !50}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"ptr", !1, i64 0}
 !3 = !{!"double", !1, i64 0}
 !4 = !{!"i32", !1, i64 0}
-!5 = !{!"GlyphAtlas", !2, i64 0, !2, i64 8, !2, i64 16, !2, i64 24, !2, i64 32, !2, i64 40, !2, i64 48, !3, i64 56, !4, i64 64, !4, i64 68, !4, i64 72, !4, i64 76, !4, i64 80, !4, i64 84}
-!6 = !{!5, !4, i64 72}
-!7 = !{!5, !4, i64 76}
-!8 = !{!5, !4, i64 80}
-!9 = !{!5, !4, i64 84}
+!5 = !{!"GlyphAtlas", !2, i64 0, !2, i64 8, !2, i64 16, !2, i64 24, !2, i64 32, !2, i64 40, !2, i64 48, !3, i64 56, !4, i64 64, !4, i64 68, !4, i64 72, !4, i64 76, !4, i64 80, !4, i64 84, !4, i64 88}
+!6 = !{!5, !4, i64 76}
+!7 = !{!5, !4, i64 80}
+!8 = !{!5, !4, i64 84}
+!9 = !{!5, !4, i64 88}
 !10 = !{!"nish array"}
 !11 = !{!"header", !10}
 !12 = !{!"elements", !10}
@@ -1121,12 +1182,13 @@ attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !38 = !{!5, !2, i64 8}
 !39 = !{!"element i8", !1, i64 0}
 !40 = !{!39, !39, i64 0}
-!41 = !{!"i1", !1, i64 0}
-!42 = !{!"Font", !2, i64 0, !2, i64 8, !2, i64 16, !4, i64 24, !4, i64 28, !4, i64 32, !4, i64 36, !4, i64 40, !4, i64 44, !4, i64 48, !4, i64 52, !4, i64 56, !4, i64 60, !4, i64 64, !41, i64 68, !41, i64 69, !41, i64 70}
-!43 = !{!42, !4, i64 40}
-!44 = !{!5, !2, i64 16}
-!45 = !{i32 8, !"cf-protection-branch", i32 1}
-!46 = !{i32 8, !"cf-protection-return", i32 1}
-!47 = !{i32 8, !"branch-target-enforcement", i32 1}
-!48 = !{i32 8, !"sign-return-address", i32 1}
-!49 = !{i32 4, !"probe-stack", !"inline-asm"}
+!41 = !{!5, !4, i64 72}
+!42 = !{!"i1", !1, i64 0}
+!43 = !{!"Font", !2, i64 0, !2, i64 8, !2, i64 16, !4, i64 24, !4, i64 28, !4, i64 32, !4, i64 36, !4, i64 40, !4, i64 44, !4, i64 48, !4, i64 52, !4, i64 56, !4, i64 60, !4, i64 64, !42, i64 68, !42, i64 69, !42, i64 70}
+!44 = !{!43, !4, i64 40}
+!45 = !{!5, !2, i64 16}
+!46 = !{i32 8, !"cf-protection-branch", i32 1}
+!47 = !{i32 8, !"cf-protection-return", i32 1}
+!48 = !{i32 8, !"branch-target-enforcement", i32 1}
+!49 = !{i32 8, !"sign-return-address", i32 1}
+!50 = !{i32 4, !"probe-stack", !"inline-asm"}

@@ -25,4 +25,12 @@ PASS  which is of that size then
 PASS  and there is none while a frame uses all eight
 PASS  but the ones in use are there
 PASS  and the next frame has room again
-ui_text_tree: 27 passed, 0 failed, 0 skipped
+PASS  a painter that began later finds room too
+PASS  an atlas starts in its first frame
+PASS  and is told of the next
+PASS  and of the one it is taken in
+PASS  there is a picture
+PASS  as many other letters are as wide as they are
+PASS  a frame that is painted is a frame of the atlas
+PASS  the start of a text is narrower than it
+ui_text_tree: 35 passed, 0 failed, 0 skipped

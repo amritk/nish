@@ -30,8 +30,8 @@ export const main = (): i32 => {
   }
   const font = parsed.value
   const atlas = new GlyphAtlas(font, 24)
-  // The "A" of 24 pixels, in the first frame.
-  const place = atlas.find(font.glyphOf(65), 0, 1)
+  // The "A" of 24 pixels.
+  const place = atlas.find(font.glyphOf(65), 0)
   if (place < 0) {
     return 1
   }
@@ -159,8 +159,9 @@ class GlyphAtlas
 | `dirtyTop: i32` | The first row that changed since `clean`. |
 | `readonly drawn: Coverage` | The bitmap of the last glyph `find` drew, which is where a glyph that has no place is. |
 | `readonly font: Font` | The font. |
+| `frame: i32` | The number of the frame that is painted, which only grows. Raise it before the first glyph of a frame. `Face.atlas` does. |
 | `clean(): void` | Forgets which pixels changed. A painter calls it when its copy has them. |
-| `find(glyph: i32, quarter: i32, frame: i32): i32` | Finds a glyph, and draws it when it is not there. |
+| `find(glyph: i32, quarter: i32): i32` | Finds a glyph, and draws it when it is not there. |
 | `height(place: i32): i32` | How high a glyph is. |
 | `left(place: i32): i32` | Where the first column of a glyph goes. |
 | `reset(size: f64): void` | Takes every glyph out, and starts over at another size. |
