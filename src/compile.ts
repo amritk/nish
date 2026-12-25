@@ -1217,6 +1217,17 @@ const commandMain = (): number => {
     } else if (value === "--threads") {
       irFlag = irFlag.length === 0 ? value : irFlag
       opts.threads = true
+    } else if (value === "--memories") {
+      // WP59 S3: the wasm memories a page module links with, NISH_WASM_MEMORIES
+      // as a flag; scripts/build.sh takes the same --memories, and refuses IR
+      // marked `; nish.memories 2` linked with one.
+      arg = arg + 1
+      const count: string = arg < process.argv.length ? process.argv[arg] : ""
+      if (count !== "1" && count !== "2") {
+        console.error("compile: --memories takes 1 (one memory, the Safari fallback) or 2")
+        return 2
+      }
+      opts.memories = count === "2" ? 2 : 1
     } else if (value === "--no-warn-performance") {
       warnPerformance = false
     } else if (value === "--warn-portability") {
@@ -2008,6 +2019,7 @@ const commandMain = (): number => {
     links,
     "",
     pgoFlags,
+    opts.memories,
     json,
     false
   )
@@ -3071,6 +3083,7 @@ const buildIntoCache = (
     links,
     sqliteLines,
     [],
+    0,
     json,
     true
   )
@@ -3106,6 +3119,8 @@ const buildIntoCache = (
  * see `stageModules`.
  * `pgo` is `--pgo-generate`, or `--pgo-use` and the profile's real path, for
  * build.sh, or empty; `nish run` refuses both flags, so it passes none.
+ * `memories` is the compile's `--memories` (1 or 2), or 0 for none: build.sh
+ * then picks the profile's default.
  */
 const linkProgram = (
   outputs: string[],
@@ -3122,6 +3137,7 @@ const linkProgram = (
   links: LinkSet,
   sqliteLines: string,
   pgo: string[],
+  memories: i32,
   json: boolean,
   quiet: boolean
 ): number => {
@@ -3211,6 +3227,12 @@ const linkProgram = (
   argv.push("-o")
   argv.push(link)
   pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange, cross)
+  // WP59 S3: a `--memories` the compile took goes to the link too, so a
+  // one-shot `--link` lays the module out as its IR was emitted for.
+  if (memories > 0) {
+    argv.push("--memories")
+    argv.push(`${memories}`)
+  }
   for (const flag of pgo) {
     argv.push(flag)
   }
