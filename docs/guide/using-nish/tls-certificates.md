@@ -114,10 +114,10 @@ nearest a root.
 | `PKI_ERR_EXPIRED` | a certificate's validity ended before `nowMs` |
 | `PKI_ERR_NOT_YET_VALID` | a certificate's validity starts after `nowMs` |
 | `PKI_ERR_UNTRUSTED` | no path leads to a root of the store |
-| `PKI_ERR_BAD_SIGNATURE` | a signature does not verify under its issuer's key, or an RSA key is under 1024 or over 8192 bits |
+| `PKI_ERR_BAD_SIGNATURE` | a signature does not verify under its issuer's key, an RSA key is under 1024 or over 8192 bits, or an ML-DSA-65 key is not 1952 bytes |
 | `PKI_ERR_NOT_CA` | an issuer is not a CA certificate, or the server's is one |
 | `PKI_ERR_PATH_LENGTH` | an issuer's limit on the CAs below it is exceeded |
-| `PKI_ERR_KEY_USAGE` | a key is used for something its key usage does not allow |
+| `PKI_ERR_KEY_USAGE` | a key is used for something its key usage does not allow, or an ML-DSA-65 key's usage allows encryption or key agreement |
 | `PKI_ERR_EXT_KEY_USAGE` | a certificate is not for TLS servers |
 | `PKI_ERR_UNKNOWN_CRITICAL` | a certificate has a critical extension this module does not know |
 | `PKI_ERR_NAME_CONSTRAINTS` | a name is outside what an issuer may certify, an issuer excludes a directory name, or it constrains a name form this module does not check |
@@ -152,6 +152,27 @@ is `PKI_ERR_HOSTNAME`. `pkiMatchHostname(leaf, host)`
 is that match alone, and `pkiVerifySignature(cert, issuer)` is whether one
 certificate's signature verifies under another's key.
 
+## Chains signed with ML-DSA-65
+
+**A TLS connection is still not protected from a quantum attacker, whatever
+signs its chain.** The server proves who it is with the key in its own
+certificate, and in TLS here that key is P-256, P-384 or RSA. An attacker who
+can break that key can answer as the server.
+
+ML-DSA-65 is a post-quantum signature, and RFC 9881 says how a certificate
+carries it. `pkiVerifyServer` accepts it as it does the other algorithms, for
+any certificate of the chain, with nothing to turn on. So `fetch` and the
+[TLS client](tls-client.md) now connect to a server whose P-256, P-384 or RSA
+certificate was issued by a CA that signs with ML-DSA-65, once that CA's root
+is in the store. A server whose own certificate holds an ML-DSA-65 key is
+refused by both. ML-DSA-44, ML-DSA-87 and the pre-hashed forms are not
+accepted anywhere.
+
+Accepting these chains does not make the others harder to forge. A chain only
+has to lead to one root of the store, so a single RSA or ECDSA root, or one
+such CA below an ML-DSA-65 root, is enough for an attacker who can break its
+key.
+
 ## What is not checked
 
 - **Revocation.** Neither CRLs nor OCSP are read, so a certificate revoked
@@ -167,7 +188,7 @@ constraint binds the CAs below it. A TLS-inspection proxy's root that
 carries an extended key usage therefore anchors nothing. The server's certificate is
 checked against the CA/Browser Forum's profile: it may not sign
 certificates, carry name constraints or allow any extended key usage, and its
-key must be RSA of 2048 bits or more, P-256, P-384 or Ed25519.
+key must be RSA of 2048 bits or more, P-256, P-384, Ed25519 or ML-DSA-65.
 
 A certificate that breaks the profile is refused as `PKI_ERR_MALFORMED`: one
 below the root without an authorityKeyIdentifier, a root whose

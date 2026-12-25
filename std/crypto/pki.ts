@@ -59,8 +59,8 @@
  * Written for this module from RFC 5280 (§4.2 and §6.1), RFC 6125 (§6.4),
  * RFC 4291 §2.2 and RFC 3986 §3.2.2 (address literals), RFC 5758, RFC 8017
  * and RFC 4055 (the signature algorithms), RFC 8032 (Ed25519), RFC 9881
- * (ML-DSA-65) and the Baseline Requirements §7.1, and checked against x509-limbo
- * (tests/link/crypto_pki_limbo).
+ * (ML-DSA-65) and the Baseline Requirements §7.1, and checked against
+ * x509-limbo (tests/link/crypto_pki_limbo).
  *
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
@@ -1084,9 +1084,10 @@ const pkiCriticalitySound = (c: X509Certificate): boolean =>
  * signature over `child` — the only check that costs — and, once that
  * verifies, its key identifiers, so a wrong key reads as a signature. An
  * intermediate also needs room for a root above it and a keyUsage that
- * allows keyCertSign and, for an ML-DSA-65 key, no use RFC 9881 §5 forbids; every issuer, the root too, needs a pathLenConstraint
- * that covers the intermediates below it. A root's keyUsage is not read, and
- * it may carry no extKeyUsage at all.
+ * allows keyCertSign and, for an ML-DSA-65 key, no use RFC 9881 §5 forbids.
+ * Every issuer, the root too, needs a pathLenConstraint that covers the
+ * intermediates below it. A root's keyUsage is not read, and it may carry no
+ * extKeyUsage at all.
  */
 const pkiIssuerCode = (s: PkiSearch, child: X509Certificate, cand: X509Certificate, root: boolean): i32 => {
   // No intermediate is added past PKI_MAX_PATH - 1, so a root always fits.
@@ -1283,14 +1284,14 @@ const pkiSubscriberKeyCode = (leaf: X509Certificate): i32 => {
 }
 
 /**
- * The checks of the leaf's profile, once a path above it is found: no keyCertSign,
- * no use RFC 9881 §5 forbids an ML-DSA-65 key, no nameConstraints, no `anyExtendedKeyUsage`, a key a server may
- * hold, a sound serial number, an authorityKeyIdentifier unless it is
- * self-issued, the criticality RFC 5280 fixes, a subjectAltName critical
- * exactly when the subject is empty (§4.2.1.6), an extKeyUsage that is not
- * critical, as webpki holds it, and dNSNames of letters, digits and hyphens. The common name
- * is not read: limbo's own passing cases carry ones their subjectAltName
- * lacks.
+ * The checks of the leaf's profile, once a path above it is found: no
+ * keyCertSign, no use RFC 9881 §5 forbids an ML-DSA-65 key, no
+ * nameConstraints, no `anyExtendedKeyUsage`, a key a server may hold, a sound
+ * serial number, an authorityKeyIdentifier unless it is self-issued, the
+ * criticality RFC 5280 fixes, a subjectAltName critical exactly when the
+ * subject is empty (§4.2.1.6), an extKeyUsage that is not critical, as webpki
+ * holds it, and dNSNames of letters, digits and hyphens. The common name is
+ * not read: limbo's own passing cases carry ones their subjectAltName lacks.
  */
 const pkiLeafProfileCode = (leaf: X509Certificate): i32 => {
   if (leaf.keyUsage >= 0 && (leaf.keyUsage & X509_KU_KEY_CERT_SIGN) !== 0) {
