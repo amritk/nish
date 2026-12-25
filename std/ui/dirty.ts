@@ -30,22 +30,28 @@
  *
  * | property | marks |
  * | --- | --- |
- * | gap, padding, text, font size, children | the node, then its ancestors up to the nearest fixed box |
- * | width, height, flex | the node and its parent, then on up to the nearest fixed box |
+ * | gap, text, font size, children, and how the children are placed | the node, then its ancestors up to the nearest fixed box |
+ * | width, height, their limits, padding, border, grow, shrink, basis, margin, and where the node is placed | the node and its parent, then on up to the nearest fixed box |
  * | colour, background, opacity, checked, pressed | the node, for paint only |
  *
- * A **fixed box** has a width and a height and no flex. What is inside it cannot
- * move what is around it, so a walk marks the box and stops there.
+ * A **fixed box** has a width and a height in pixels, each at least its padding and
+ * border, no `grow` and no `basis`, and nothing above it had to look inside it. What
+ * is inside it cannot move what is around it, so a walk marks the box and stops there.
+ * A parent looks inside to find how far a child without a least size can shrink when
+ * the room runs out. Any row above that lines up by baseline, not only the parent,
+ * looks inside when the baseline it takes comes through the box.
  *
  * **The order of one change** is: the graph runs every effect and binding that is
  * due, in one queue, and bindings mark nodes. The first mark since the last frame
  * calls `requestRedraw`. The frame then lays out, and then paints, so any number
- * of writes between two frames is one layout.
+ * of writes between two frames is one layout. What is marked during a frame, by a
+ * measure function, waits for the next one and asks for it.
  *
- * Layout and paint are stubs: a frame records which nodes each was asked for,
- * and computes no position and draws nothing.
+ * `nish/ui/layout` computes the positions. Paint is a stub: a frame records which
+ * nodes it was asked for and draws nothing.
  */
 
+import { Layout } from "./layout"
 import { UiNode } from "./node"
 
 /** What a node waits for. Laying a node out paints it too, so it never waits for both. */
@@ -69,15 +75,55 @@ const headless = (_dirty: Dirty): void => {
   // No window, so no frame to ask for.
 }
 
-// Keeps the capacity: a fresh array each frame would grow the arena.
-const empty = (xs: UiNode[]): void => {
+/**
+ * Empties a list and keeps its capacity: a fresh one each frame would grow the arena.
+ *
+ * @internal
+ * @param xs The list, empty afterwards.
+ */
+export const empty = (xs: UiNode[]): void => {
   while (xs.length > 0) {
     xs.pop()
   }
 }
 
+/**
+ * Takes the last node off a list.
+ *
+ * @internal
+ * @param xs The list, one shorter afterwards.
+ * @returns The node, or `null` when the list is empty.
+ */
+export const takeLast = (xs: UiNode[]): UiNode | null => {
+  const at = toI32(xs.length) - 1
+  const n: UiNode | null = at >= 0 ? xs[at] : null
+  if (xs.length > 0) {
+    xs.pop()
+  }
+  return n
+}
+
 /** The two queues of one `Ui`. */
 export class Dirty {
+  /**
+   * Where each walk stopped: a fixed box, or the top of a tree. A frame starts
+   * its layout from the ones whose parent is not marked.
+   */
+  readonly layoutDirty: UiNode[] = []
+  /** The nodes marked for paint. One marked for layout since then is still here, and a frame skips it. */
+  readonly paintDirty: UiNode[] = []
+  /**
+   * The nodes the last frame laid out. Below each one it started from, a parent
+   * comes before its children.
+   */
+  readonly laidOut: UiNode[] = []
+  /** The nodes the last frame painted without laying them out. One that only moved is here. */
+  readonly painted: UiNode[] = []
+  private readonly places: Layout
+  // What moved in this frame and was not laid out.
+  private readonly moved: UiNode[] = []
+  private readonly lateLayout: UiNode[] = []
+  private readonly latePaint: UiNode[] = []
   /**
    * Called at the first mark after a frame. It does nothing until a runner sets
    * it. Set it before the first node is made, or draw a frame after: a mark that
@@ -86,21 +132,13 @@ export class Dirty {
   requestRedraw: Redraw
   /** Whether something was marked since the last frame, and so a redraw was asked for. */
   waiting: boolean = false
-  /**
-   * Where each walk stopped: a fixed box, or the top of a tree. A frame starts
-   * its layout from the ones whose parent is not marked.
-   */
-  readonly layoutDirty: UiNode[] = []
-  /** The nodes marked for paint. One marked for layout since then is still here, and a frame skips it. */
-  readonly paintDirty: UiNode[] = []
-  /** The nodes the last frame laid out, each after its parent when that is one of them. */
-  readonly laidOut: UiNode[] = []
-  /** The nodes the last frame painted without laying them out. */
-  readonly painted: UiNode[] = []
+  // Whether a frame runs. What is marked during one is kept for the next.
+  private busy: boolean = false
 
   /** @internal */
-  constructor() {
+  constructor(places: Layout) {
     this.requestRedraw = headless
+    this.places = places
   }
 
   /**
@@ -113,10 +151,15 @@ export class Dirty {
     if (n.ui.dirty !== this) {
       return false
     }
+    if (this.busy) {
+      this.lateLayout.push(n)
+      return true
+    }
     let at: UiNode = n
     // A marked node ends the walk: the one that marked it went on from there.
     while (at.mark !== Mark.Layout) {
       at.mark = Mark.Layout
+      this.places.forget(at)
       const above = at.parent
       if (above === null || at.isFixed()) {
         this.layoutDirty.push(at)
@@ -150,6 +193,10 @@ export class Dirty {
     if (n.ui.dirty !== this) {
       return false
     }
+    if (this.busy) {
+      this.latePaint.push(n)
+      return true
+    }
     if (n.mark === Mark.None) {
       n.mark = Mark.Paint
       this.paintDirty.push(n)
@@ -167,39 +214,51 @@ export class Dirty {
 
   /**
    * Lays out and paints what is marked, and clears the marks. The runner calls
-   * it once for each frame it draws.
+   * it once for each frame it draws. A call from inside a frame does nothing.
    */
   frame(): void {
+    if (this.busy) {
+      return
+    }
+    this.busy = true
     this.layout()
     this.repaint()
     this.waiting = false
+    this.busy = false
+    // Only now, so that each asks for the frame it needs.
+    for (let n = takeLast(this.lateLayout); n !== null; n = takeLast(this.lateLayout)) {
+      this.content(n)
+    }
+    for (let n = takeLast(this.latePaint); n !== null; n = takeLast(this.latePaint)) {
+      this.paint(n)
+    }
   }
 
-  // The layout stub. The marked nodes hang together under the queued ones, so a
-  // walk down from the topmost visits each once.
   private layout(): void {
-    const order = this.laidOut
-    empty(order)
+    const places = this.places
+    empty(this.laidOut)
+    empty(this.moved)
+    places.begin()
+    // The trees first: one of them may reach a box that is queued as well.
+    for (const n of this.layoutDirty) {
+      if (n.parent === null && !places.isDone(n.id)) {
+        places.run(n, this.laidOut, this.moved)
+      }
+    }
+    // A box in a marked parent is reached from the queued node that parent is under.
     for (const n of this.layoutDirty) {
       const above = n.parent
-      if (above === null || above.mark !== Mark.Layout) {
-        order.push(n)
+      if (above !== null && above.mark !== Mark.Layout && !places.isDone(n.id)) {
+        places.run(n, this.laidOut, this.moved)
       }
-    }
-    for (const n of order) {
-      n.mark = Mark.None
-    }
-    let i: i32 = 0
-    while (i >= 0 && i < toI32(order.length)) {
-      for (const c of order[i].children) {
-        if (c.mark === Mark.Layout) {
-          c.mark = Mark.None
-          order.push(c)
-        }
-      }
-      i = i + 1
     }
     empty(this.layoutDirty)
+    for (const n of this.moved) {
+      if (n.mark === Mark.None && !places.isLaidOut(n.id)) {
+        n.mark = Mark.Paint
+        this.paintDirty.push(n)
+      }
+    }
   }
 
   // The paint stub. A node that was laid out has no mark left, so it is not in the list.

@@ -292,13 +292,7 @@ const AREAS = {
   },
   gfx: {
     about: "The graphics modules, their demos and the UI built on them.",
-    blocks: [
-      "gfxDemos",
-      "gfx",
-      "gfx_mat4_alloc",
-      "ui: there are bindings and scenarios to run",
-      "gfx-page-scope",
-    ],
+    blocks: ["gfxDemos", "gfx", "gfx_mat4_alloc", "uiPrograms", "gfx-page-scope"],
   },
   bench: {
     about: "The benches, and the checks of the harnesses and records behind them.",

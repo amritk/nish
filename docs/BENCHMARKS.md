@@ -9217,6 +9217,43 @@ bench's did. It copies one byte past the caller's window before writing the
 content type over it. The `withCapacity` side would leave plaintext, not
 zeroes, in the output if the cipher ever returned without writing.
 
+## WP92 S6: flexbox layout of 10,000 nodes
+
+`bench/ui-layout` lays out one page of exactly 10,000 nodes with
+`std/ui/layout.ts`. In the `open` form every box takes its size from its
+content. In the `boxed` form each row has a width and a height, which stops a
+change there. For each form it times the first frame, a frame after the window's
+width changed, and a frame after one text took another width. Building the page
+and writing the text are outside the clock.
+
+```sh
+node bench/ui-layout/run.mjs --rounds 41 --cpu 2
+```
+
+An Intel(R) Xeon(R) Processor @ 2.30GHz, 41 interleaved rounds pinned to CPU 2,
+at the change that adds `std/ui/layout`, on top of `main` at `fbdbc8bf`.
+`head-copy` is the same binary copied, so the two columns differ only by noise.
+Times are microseconds a frame:
+
+| row | nodes laid out | head, median | head, best | spread | copy, median | copy, best | spread | A-vs-A |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `open-first` | 10000 | 4943.05 | 4458.58 | 112.8% | 4898.21 | 4529.40 | 199.0% | 0.9% |
+| `open-resize` | 2930 | 1443.07 | 1387.77 | 60.6% | 1434.38 | 1356.45 | 124.0% | 0.6% |
+| `open-leaf` | 5 | 20.57 | 20.08 | 114.0% | 20.66 | 20.07 | 160.5% | 0.4% |
+| `boxed-first` | 10000 | 4672.42 | 4133.63 | 170.4% | 4689.34 | 4247.28 | 140.5% | 0.4% |
+| `boxed-resize` | 3032 | 1657.24 | 1575.78 | 152.1% | 1649.18 | 1587.98 | 199.0% | 0.5% |
+| `boxed-leaf` | 3 | 0.88 | 0.86 | 134.4% | 0.87 | 0.85 | 167.7% | 0.6% |
+
+The machine was shared and the spreads are wide, so read these as sizes and not
+as a baseline a later change can be held to: a difference under the A-vs-A band
+means nothing, and one a few times above it needs a quieter machine. The node
+counts are exact and the bench fails when two runs differ.
+
+By the medians, a text edit in the `open` page costs about 1/240 of that page's
+first frame, and one in the `boxed` page about 1/5000. The five nodes of the
+first are the page, its section, the row, and the row's spacer and text, whose
+widths depend on each other. No other engine was timed.
+
 ## The C runtime as native objects in a speed link (#915)
 
 A `speed` link compiles the C runtime to LLVM bitcode, so full LTO optimises

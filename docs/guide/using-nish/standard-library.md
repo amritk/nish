@@ -4217,6 +4217,13 @@ asks for a frame at the first change, so a program that waits for events sleeps
 until there is one. Your program draws the nodes in its `painter`. See
 [A tree in a window](ui.md#a-tree-in-a-window).
 
+## `nish/ui/layout`
+
+Where the boxes of that tree go, by the rules of CSS flexbox: `grow`, `shrink`,
+`basis`, wrapping, alignment, margins and limits. `ui.dirty.frame()` runs it, and
+a node then answers `x()`, `y()`, `w()` and `h()`. The page is the same,
+[Native UI](ui.md#where-each-box-goes).
+
 ## `nish/credential`
 
 A program's tokens and passwords, kept between runs: a `CredentialStore` with
