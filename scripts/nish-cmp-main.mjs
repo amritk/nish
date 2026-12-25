@@ -110,7 +110,7 @@ const render = ({ found, tag, commit, commits, run }) => {
       "**This is `main`'s problem, not a pull request's.** Every pull request up to date with `main` " +
         "can fail `nish-cmp` on what is listed below until `main` declares it.",
       "",
-      "To fix it, open one pull request that adds the declarations `tests/nish-cmp.js` asks for, each " +
+      "To fix it, open one pull request that adds the declarations `tests/nish-cmp/README.md` describes, each " +
         "with the release-note words of the change that made the difference. A difference nobody intended " +
         "is a bug to fix instead.",
       ""
