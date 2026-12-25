@@ -433,13 +433,21 @@ export class ModuleReader {
     return true
   }
 
+  /** Steps over the line `scan` read, when it read all of it. */
+  stepped(scan: LineScan): boolean {
+    if (scan.done()) {
+      this.at += 1
+      return true
+    }
+    return false
+  }
+
   /** Steps over the `name: { name: value, … },` line whose start is `open`, into `into`. */
   pairs(open: string, into: ReadPairs): boolean {
     const scan = new LineScan(this.line())
     scan.expect(open)
     scan.pairs(into)
-    this.at += 1
-    return scan.done()
+    return this.stepped(scan)
   }
 
   /** Steps over the `optional: ["name", …],` line, the names into `into`. */
@@ -454,8 +462,7 @@ export class ModuleReader {
       more = scan.takes(", ")
     }
     scan.expect("],")
-    this.at += 1
-    return scan.done()
+    return this.stepped(scan)
   }
 
   classBody(cls: ReadClass): boolean {

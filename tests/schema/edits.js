@@ -69,8 +69,9 @@ const ROWS = [
   ["basic", "export class User {", "class User {", notA(13, DECLARATION)],
   ["hint-union", "AnimalCat | AnimalDog;", "AnimalCat & AnimalDog;", notA(20, DECLARATION)],
   ["basic", '    unknown: "error",', '    unknown: "keep",', notA(17, OPTION)],
-  ["basic", "    optional: [", "    optional: [score, ", differs(16)],
-  ["basic", '"class" },', '"class },', notA(16, OPTION)],
+  ["basic", "    optional: [", "    optional: [score, ", notA(16, OPTION)],
+  ["basic", "    optional: [", '    optional: ["score", ', differs(16)],
+  ["basic", '"class" },', '"class },', notA(15, OPTION)],
   [
     "presence",
     'role: { enum: ["admin", "member"] },',
