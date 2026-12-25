@@ -105,5 +105,5 @@ class Paint
 | `damageTop(i: i32): i32` | The top edge of a damage rectangle. |
 | `spanLength(k: i32): i32` | How long a span is. |
 | `spanStart(k: i32): i32` | Where a span starts. |
-| `update(width: i32, height: i32): void` | Takes in what the last `ui.dirty.frame()` changed. Call it after each one: when one was missed, the whole window is damage. A second call after one frame finds no damage. |
+| `update(width: i32, height: i32, shrink: f64 = 1): void` | Takes in what the last `ui.dirty.frame()` changed. Call it after each one: when one was missed, the whole window is damage. A second call after one frame finds no damage. |
 | `walk(i: i32): void` | Finds the ops that show in one damage rectangle, as spans of `list` to draw in order: `spanCount`, `spanStart` and `spanLength`. The next `walk` replaces them. |

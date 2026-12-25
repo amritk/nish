@@ -35,8 +35,9 @@ export const main = (): i32 => {
 
 The part of a pixel that a shape covers is
 0.5 less the distance from the pixel's centre to the shape's edge, held to 0 and
-1. So an edge on a whole pixel is sharp, and a shape thinner than a pixel comes
-out heavier than its area. The distance to a round box follows Inigo Quilez's
+1. So an edge on a whole pixel is sharp. A shape thinner than a pixel may come out
+heavier than its area, and a gap that thin, as a sweep of 359.99 degrees leaves in
+a ring, wider than it is. The distance to a round box follows Inigo Quilez's
 published description, "2D distance functions", with each corner on its own so
 that a radius may reach past the middle.
 
@@ -73,5 +74,5 @@ class CpuPainter
 | `draw(list: DisplayList): void` | Draws a list over the picture. A clip or an opacity it leaves open ends with it. |
 | `limit(left: i32, top: i32, right: i32, bottom: i32): void` | Keeps `clear` and `draw` to a part of the picture, until the next `limit` or `resize`. |
 | `pixel(x: i32, y: i32): i32` | One pixel of the picture. |
-| `repaint(paint: Paint): void` | Draws what changed in a tree since `paint.update` was called before. |
+| `repaint(paint: Paint): void` | Draws what changed in a tree since `paint.update` was called before. It takes off any `limit` that was set, before it draws and after. |
 | `resize(width: i32, height: i32): boolean` | Sets the size of the picture. The pixels are kept when it has that size already, and what they are is not promised when it has not. |
