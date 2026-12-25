@@ -1080,7 +1080,7 @@ const sweepForms = (ctx: CheckContext, node: Node, owner: Node | null): void => 
       refuseAtChild(ctx, node, i, owner)
       if (isMemberList(node, i)) {
         refuseMembers(ctx, node, node.children[i])
-      } else if ((node.kind === NodeKind.ModuleConst || node.kind === NodeKind.Var) && i === 0) {
+      } else if (i === 0 && isDeclaratorList(node)) {
         for (const decl of node.children[0].children) {
           refuseDeclarator(ctx, node, decl)
           sweepNested(ctx, decl)
@@ -1282,7 +1282,7 @@ const refuseDeclarator = (ctx: CheckContext, owner: Node, decl: Node): void => {
   const awaitAll = owner.kind === NodeKind.Var && (owner.flags & FLAG_CONST) !== 0 && isAwaitAllShape(decl)
   const pattern = patternOf(decl)
   if (pattern !== null && !awaitAll) {
-    if (owner.kind === NodeKind.ModuleConst) {
+    if (owner.kind === NodeKind.ModuleConst || owner.kind === NodeKind.DeclareVar) {
       ctx.error(decl, "Destructured constants are not supported")
     } else if (awaitsInitializer(decl)) {
       ctx.error(decl, awaitPatternMessage(ctx, decl, pattern))
@@ -1331,6 +1331,10 @@ const refusePattern = (ctx: CheckContext, pattern: Node): void => {
     }
   }
 }
+
+/** Whether `node`'s first child is a LIST of VAR_DECL. */
+const isDeclaratorList = (node: Node): boolean =>
+  node.kind === NodeKind.ModuleConst || node.kind === NodeKind.Var || node.kind === NodeKind.DeclareVar
 
 /** Whether child `i` of `node` is a class's or an interface's member LIST. */
 const isMemberList = (node: Node, i: i32): boolean =>
@@ -1457,9 +1461,9 @@ const typeParameterSlot = (node: Node): i32 => {
 /**
  * WP32: `for (const x of s)` over the global `Set` walks it as `s.values()`
  * does, and records the reader, `keyAt`, on the loop (docs/wp32-map.md §6.3).
- * The same loop over a `Map` is refused: JavaScript walks its `entries()`,
- * `[key, value]` pairs that need destructuring. Answers whether `iterable` was
- * one of the two, having reported the second.
+ * The same loop over a `Map` is refused: its walks are `keys()`, `values()`
+ * and `forEach`. Answers whether `iterable` was one of the two, having
+ * reported the second.
  */
 /**
  * WP29 P3: `for (const x of ch)` over a `Channel` from `nish/threads`, which
@@ -1493,7 +1497,7 @@ const checkCollectionWalk = (ctx: CheckContext, stmt: Node, iterable: i32): bool
   if (isMapOwner(info)) {
     ctx.error(
       stmt.children[1],
-      `\`for...of\` over \`${ctx.table.typeName(iterable)}\` needs \`entries()\`, whose \`[key, value]\` pairs are two-type tuples, which this version does not have: walk \`keys()\` or \`values()\` instead, as in \`for (const k of ${ctx.textOf(unwrapParens(stmt.children[1]))}.keys())\``
+      `\`for...of\` over \`${ctx.table.typeName(iterable)}\` is refused: walk \`keys()\` or \`values()\`, as in \`for (const k of ${ctx.textOf(unwrapParens(stmt.children[1]))}.keys())\`, or call \`forEach((value, key) => ...)\`, which visits each key with its value`
     )
     return true
   }

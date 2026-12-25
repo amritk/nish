@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 104 programs, and the
+//     --instructions    count the instructions each of the 105 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -1076,6 +1076,7 @@ const STD_COUNTED = [
   { name: "std-threads", what: "scope spawns into proven slots, and parallelMapInto" },
   { name: "std-json-typed", what: "jsonDecode of a nested document into fresh objects" },
   { name: "std-json-constraints", what: "jsonDecode checking each constraints keyword, pass and fail" },
+  { name: "std-json-coerce", what: "jsonDecodeCoerce of clean, string-spelled and incomplete records" },
   { name: "std-cli-args", what: "Cli.parse of three command lines over one tree" },
   { name: "std-http1", what: "Http1Parser requests, written responses and an Http1Connection round trip" },
   { name: "std-router", what: "Router.match of twelve targets over a table of forty routes" },

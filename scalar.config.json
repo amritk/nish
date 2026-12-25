@@ -355,6 +355,18 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/interop" }]
                 }
               },
+              "/building-a-library": {
+                "type": "page",
+                "title": "Building a library for C",
+                "filepath": "docs/guide/using-nish/building-a-library.md",
+                "head": {
+                  "title": "Building a library for C · Nish",
+                  "meta": [{ "property": "og:title", "content": "Building a library for C" }],
+                  "links": [
+                    { "rel": "canonical", "href": "https://nishlang.com/using-nish/building-a-library" }
+                  ]
+                }
+              },
               "/store": {
                 "type": "page",
                 "title": "The Nish store: sharing state with a page",
@@ -742,6 +754,16 @@
                   "title": "Dates and times · Nish",
                   "meta": [{ "property": "og:title", "content": "Dates and times" }],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/dates-and-times" }]
+                }
+              },
+              "/typed-json": {
+                "type": "page",
+                "title": "Typed JSON",
+                "filepath": "docs/guide/using-nish/typed-json.md",
+                "head": {
+                  "title": "Typed JSON · Nish",
+                  "meta": [{ "property": "og:title", "content": "Typed JSON" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/typed-json" }]
                 }
               },
               "/json-lines": {

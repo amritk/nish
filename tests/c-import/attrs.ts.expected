@@ -5,6 +5,9 @@
 
 export const NARROW_ONE: i32 = 1
 
+export declare let counter: i32
+export declare let twice: i32
+
 export declare function no_params(): i32
 export declare function target_fn(x: i32): i32
 export declare function pair(arg0_1: i32, arg0: i32): i32
@@ -17,7 +20,6 @@ export declare function pair(arg0_1: i32, arg0: i32): i32
  *   tagged: declared with an attribute the generator cannot read
  *   typed: declared with a `typeof` type
  *   unnamed_result: declared with an unnamed struct, union or enum
- *   counter: a variable, which the generator does not bind
  *   renamed: declared with an asm label or alias, so its symbol is not its name
  *   aliased: declared with an asm label or alias, so its symbol is not its name
  *   WIDE_ONE: an integer wider than 8 bytes, which no Nish scalar holds
@@ -26,5 +28,4 @@ export declare function pair(arg0_1: i32, arg0: i32): i32
  *   over: declared overloadable, so clang mangles its symbol
  *   late_exit: declared noreturn, which a `declare function` cannot say
  *   late_gnu_exit: declared noreturn, which a `declare function` cannot say
- *   twice: a variable, which the generator does not bind
  */
