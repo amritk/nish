@@ -419,6 +419,18 @@ const staticNamed = (name: u8[]): i32 => {
   return 0
 }
 
+/** The static entry holding both `name` and `value`, or 0; `first` is `staticNamed(name)`, where the run of its entries starts. */
+const staticHolding = (first: i32, name: u8[], value: u8[]): i32 => {
+  if (first > 0) {
+    for (let i: i32 = first; i <= 61 && hpackSameAsText(name, hpackStaticName(i)); i += 1) {
+      if (hpackSameAsText(value, hpackStaticValue(i))) {
+        return i
+      }
+    }
+  }
+  return 0
+}
+
 /** Whether `bytes` hold the same octets as `store[at, at + n)`, a window inside `store`. */
 const hpackSameAsWindow = (bytes: u8[], store: u8[], at: i32, n: i32): boolean => {
   if (toI32(bytes.length) !== n) {
@@ -878,8 +890,12 @@ export const hpackEncodeInteger = (out: u8[], flags: i32, prefixBits: i32, value
   if (prefixBits < 1 || prefixBits > 8 || value < 0) {
     panic(`hpackEncodeInteger: a value of ${value} with a ${prefixBits}-bit prefix, outside 1 to 8`)
   }
-  // The prefix is 1 to 8 bits, so `max` is 1 to 255, and `value` is at least `max` below.
-  const max: i32 = toI32(255) >> (8 - prefixBits)
+  // The prefix is 1 to 8 bits, so the highest value it holds is 1 to 255.
+  appendInteger(out, flags, toI32(255) >> (8 - prefixBits), value)
+}
+
+/** `hpackEncodeInteger` for a prefix whose highest value is `max` and a `value` known to be at least 0; it cannot panic. */
+const appendInteger = (out: u8[], flags: i32, max: i32, value: i32): void => {
   if (value < max) {
     out.push(toU8(flags | value))
     return
@@ -962,17 +978,65 @@ export const hpackDecodeInteger = (c: HpackCursor, prefixBits: i32): i32 => {
 export const hpackEncodeString = (h: HpackHuffman, out: u8[], data: u8[], huffman: boolean): void => {
   const n: i32 = toI32(data.length)
   // 2^31 - 1 from `hpackHuffmanLength` (too long, or the code cut short) sends the octets raw; `[0, n)` is
-  // all of `data`, so `hpackHuffmanEncode` answers `HPACK_OK` and writes exactly the length announced.
+  // all of `data`, so `hpackHuffmanAppend` writes exactly the length announced.
   const coded: i32 = huffman ? hpackHuffmanLength(h, data, 0, n) : HPACK_HUFFMAN_TOO_LONG
   if (coded < HPACK_HUFFMAN_TOO_LONG) {
-    hpackEncodeInteger(out, 128, 7, coded)
-    hpackHuffmanEncode(h, data, 0, n, out)
+    appendInteger(out, 128, 127, coded)
+    hpackHuffmanAppend(h, data, 0, n, out)
     return
   }
-  hpackEncodeInteger(out, 0, 7, n)
+  appendInteger(out, 0, 127, n)
   for (const b of data) {
     out.push(b)
   }
+}
+
+/** Appends what follows a literal's first integer: the name when no index gave it, then the value (§6.2). */
+const appendLiteral = (
+  h: HpackHuffman,
+  out: u8[],
+  nameIndex: i32,
+  name: u8[],
+  value: u8[],
+  huffman: boolean
+): void => {
+  if (nameIndex === 0) {
+    hpackEncodeString(h, out, name, huffman)
+  }
+  hpackEncodeString(h, out, value, huffman)
+}
+
+/**
+ * Appends one field to a header block by the static table alone: by its index
+ * when an entry holds it, else as a literal that enters no table. The bytes
+ * are the ones an `HpackEncoder` whose dynamic table is empty writes for
+ * `HPACK_INDEX_WITHOUT`, or for `HPACK_INDEX_NEVER` when `never` is true; with
+ * no table there is nothing to construct and nothing here can panic.
+ *
+ * @param h The Huffman code the strings are written with.
+ * @param out The block being built; the field is appended to it.
+ * @param name The field's name, read and not kept.
+ * @param value The field's value, read and not kept.
+ * @param never Whether the field is marked never indexed (§7.1.3), so that a proxy keeps it out of its
+ *   tables too; it is then a literal even when the static table holds it.
+ * @param huffman Whether a literal's strings are Huffman-coded.
+ */
+export const hpackEncodeStaticField = (
+  h: HpackHuffman,
+  out: u8[],
+  name: u8[],
+  value: u8[],
+  never: boolean,
+  huffman: boolean
+): void => {
+  const named: i32 = staticNamed(name)
+  const full: i32 = never ? 0 : staticHolding(named, name, value)
+  if (full > 0) {
+    appendInteger(out, 128, 127, full)
+    return
+  }
+  appendInteger(out, never ? 16 : 0, 15, named)
+  appendLiteral(h, out, named, name, value, huffman)
 }
 
 /**
@@ -1948,12 +2012,9 @@ export class HpackEncoder {
    * keeps the entries of one name together, so only that run can match.
    */
   private findField(first: i32, name: u8[], value: u8[]): i32 {
-    if (first > 0) {
-      for (let i: i32 = first; i <= 61 && hpackSameAsText(name, hpackStaticName(i)); i += 1) {
-        if (hpackSameAsText(value, hpackStaticValue(i))) {
-          return i
-        }
-      }
+    const fixed: i32 = staticHolding(first, name, value)
+    if (fixed > 0) {
+      return fixed
     }
     // The dynamic table holds at most `maxSize / 32` entries, under 2^26, so the literal cap never stops
     // the walk; it is what proves neither the counter nor the index can overflow. The 61 is
@@ -2016,18 +2077,15 @@ export class HpackEncoder {
     const nameIndex: i32 = named > 0 ? named : this.findDynamicName(name)
     switch (indexing) {
       case HPACK_INDEX_INCREMENTAL:
-        hpackEncodeInteger(out, 64, 6, nameIndex)
+        appendInteger(out, 64, 63, nameIndex)
         break
       case HPACK_INDEX_WITHOUT:
-        hpackEncodeInteger(out, 0, 4, nameIndex)
+        appendInteger(out, 0, 15, nameIndex)
         break
       default:
-        hpackEncodeInteger(out, 16, 4, nameIndex)
+        appendInteger(out, 16, 15, nameIndex)
     }
-    if (nameIndex === 0) {
-      hpackEncodeString(this.huffman, out, name, huffman)
-    }
-    hpackEncodeString(this.huffman, out, value, huffman)
+    appendLiteral(this.huffman, out, nameIndex, name, value, huffman)
     if (indexing === HPACK_INDEX_INCREMENTAL) {
       this.table.add(name, value)
     }

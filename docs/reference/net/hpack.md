@@ -35,6 +35,7 @@ import {
   hpackDecodeInteger,
   hpackDecodeString,
   hpackEncodeInteger,
+  hpackEncodeStaticField,
   hpackEncodeString,
   hpackHuffmanAppend,
   hpackHuffmanDecode,
@@ -80,6 +81,12 @@ Reads a §5.2 string literal at the cursor and appends its octets to `out`, answ
 <scalar-card title="hpack​Encode​Integer" icon="phosphor/regular/function" href="#hpackencodeinteger">
 
 Appends `value` as a §5.1 integer with a `prefixBits`-bit prefix, the first byte's high bits being `flags` (the representation's pattern).
+
+</scalar-card>
+
+<scalar-card title="hpack​Encode​Static​Field" icon="phosphor/regular/function" href="#hpackencodestaticfield">
+
+Appends one field to a header block by the static table alone: by its index when an entry holds it, else as a literal that enters no table.
 
 </scalar-card>
 
@@ -355,6 +362,62 @@ How many low bits of the first byte the integer starts in, 1 to 8.
 <scalar-field name="value" type="i32" required>
 
 The integer, 0 to 2^31 - 1.
+
+</scalar-field>
+
+### hpackEncodeStaticField
+
+Appends one field to a header block by the static table alone: by its index
+when an entry holds it, else as a literal that enters no table. The bytes
+are the ones an `HpackEncoder` whose dynamic table is empty writes for
+`HPACK_INDEX_WITHOUT`, or for `HPACK_INDEX_NEVER` when `never` is true; with
+no table there is nothing to construct and nothing here can panic.
+
+```ts
+const hpackEncodeStaticField: (
+  h: HpackHuffman,
+  out: u8[],
+  name: u8[],
+  value: u8[],
+  never: boolean,
+  huffman: boolean,
+) => void
+```
+
+<scalar-field name="h" type="HpackHuffman" required>
+
+The Huffman code the strings are written with.
+
+</scalar-field>
+
+<scalar-field name="out" type="u8[]" required>
+
+The block being built; the field is appended to it.
+
+</scalar-field>
+
+<scalar-field name="name" type="u8[]" required>
+
+The field's name, read and not kept.
+
+</scalar-field>
+
+<scalar-field name="value" type="u8[]" required>
+
+The field's value, read and not kept.
+
+</scalar-field>
+
+<scalar-field name="never" type="boolean" required>
+
+Whether the field is marked never indexed (§7.1.3), so that a proxy keeps it out of its
+  tables too; it is then a literal even when the static table holds it.
+
+</scalar-field>
+
+<scalar-field name="huffman" type="boolean" required>
+
+Whether a literal's strings are Huffman-coded.
 
 </scalar-field>
 

@@ -75,7 +75,7 @@ import {
   HPACK_LIST_TOO_LARGE,
   HpackDecoder,
   HpackHuffman,
-  hpackHuffmanEncode,
+  hpackEncodeStaticField,
   hpackHuffmanLength,
 } from "nish/net/hpack"
 import {
@@ -94,8 +94,6 @@ import {
   H2_FLAG_ACK,
   H2_FLAG_END_HEADERS,
   H2_FLAG_END_STREAM,
-  H2_FLAG_PADDED,
-  H2_FLAG_PRIORITY,
   H2_FLOW_CONTROL_ERROR,
   H2_FRAME_CONTINUATION,
   H2_FRAME_DATA,
@@ -115,7 +113,6 @@ import {
   H2_NO_ERROR,
   H2_PROTOCOL_ERROR,
   H2_REFUSED_STREAM,
-  H2_SETTING_SIZE,
   H2_SETTINGS_ENABLE_PUSH,
   H2_SETTINGS_HEADER_TABLE_SIZE,
   H2_SETTINGS_INITIAL_WINDOW_SIZE,
@@ -129,6 +126,10 @@ import {
   http2SettingError,
   http2SettingId,
   http2SettingValue,
+  http2TryParseFrame,
+  http2TryPut32,
+  http2TryReadHeader,
+  http2TryWriteHeader,
 } from "nish/net/http2-frame"
 
 /** `next` needs more input, or the output to drain. */
@@ -362,264 +363,6 @@ const makeRing = (count: i32): i32[] => {
     ring.push(0)
   }
   return ring
-}
-
-/** The first static table index (RFC 7541 Appendix A) of the request field `name`, or 0 for one spelled out. */
-const staticNameOf = (name: u8[]): i32 => {
-  if (httpFieldIs(name, ":authority")) {
-    return 1
-  }
-  if (httpFieldIs(name, ":method")) {
-    return 2
-  }
-  if (httpFieldIs(name, ":path")) {
-    return 4
-  }
-  if (httpFieldIs(name, ":scheme")) {
-    return 6
-  }
-  if (httpFieldIs(name, "accept-encoding")) {
-    return 16
-  }
-  if (httpFieldIs(name, "accept")) {
-    return 19
-  }
-  if (httpFieldIs(name, "authorization")) {
-    return 23
-  }
-  if (httpFieldIs(name, "content-length")) {
-    return 28
-  }
-  if (httpFieldIs(name, "content-type")) {
-    return 31
-  }
-  if (httpFieldIs(name, "cookie")) {
-    return 32
-  }
-  return httpFieldIs(name, "user-agent") ? 58 : 0
-}
-
-/** The static table entry holding both the name at `named` and `value`, or 0 when none does. */
-const staticFieldOf = (named: i32, value: u8[]): i32 => {
-  switch (named) {
-    case 2:
-      if (httpFieldIs(value, "GET")) {
-        return 2
-      }
-      return httpFieldIs(value, "POST") ? 3 : 0
-    case 4:
-      return httpFieldIs(value, "/") ? 4 : 0
-    case 6:
-      if (httpFieldIs(value, "https")) {
-        return 7
-      }
-      return httpFieldIs(value, "http") ? 6 : 0
-    default:
-      return 0
-  }
-}
-
-/** Appends `value`, at least 0, after the bits of `flags`, in a prefix whose highest value is `most` (RFC 7541 §5.1). */
-const encodeInteger = (out: u8[], flags: i32, most: i32, value: i32): void => {
-  if (value < most) {
-    out.push(toU8((flags | value) & 255))
-    return
-  }
-  out.push(toU8((flags | most) & 255))
-  let left: i64 = toI64(value) - toI64(most)
-  while (left >= toI64(128)) {
-    out.push(toU8((left & toI64(127)) | toI64(128)))
-    left = left >> toI64(7)
-  }
-  out.push(toU8(left & toI64(127)))
-}
-
-/** Appends `text` as a string literal, Huffman-coded when `huffman` (RFC 7541 §5.2). */
-const encodeString = (h: HpackHuffman, out: u8[], text: u8[], huffman: boolean): void => {
-  const n: i32 = toI32(text.length)
-  if (huffman) {
-    encodeInteger(out, 128, 127, hpackHuffmanLength(h, text, H2_CLIENT_ZERO, n))
-    hpackHuffmanEncode(h, text, H2_CLIENT_ZERO, n, out)
-    return
-  }
-  encodeInteger(out, 0, 127, n)
-  let at: i32 = 0
-  while (at < toI32(text.length)) {
-    out.push(text[at])
-    at += 1
-  }
-}
-
-/**
- * Appends one request field to the header block in `out`: by its static table index, or as a literal that
- * enters no table (RFC 7541 §6.2.2), marked never indexed when it is a secret (§6.2.3). `HpackEncoder`
- * would write the same, but its checks panic, which would keep a program held to no panic from calling a
- * fetch; nothing here is ever put in the dynamic table, so there is no state to share with it.
- */
-const encodeField = (h: HpackHuffman, out: u8[], name: u8[], value: u8[], huffman: boolean): void => {
-  const named: i32 = staticNameOf(name)
-  const full: i32 = staticFieldOf(named, value)
-  if (full > 0) {
-    encodeInteger(out, 128, 127, full)
-    return
-  }
-  encodeInteger(out, httpFieldSensitive(name) ? 16 : 0, 15, named)
-  if (named === 0) {
-    encodeString(h, out, name, huffman)
-  }
-  encodeString(h, out, value, huffman)
-}
-
-/** The big-endian 32-bit value at `buf[at]`, or -1 when its four bytes are not all inside `buf`. */
-const readU32 = (buf: u8[], at: i32): i64 => {
-  if (at < 0 || at >= toI32(buf.length) - 3) {
-    return toI64(-1)
-  }
-  return (
-    (toI64(buf[at]) << toI64(24)) |
-    (toI64(buf[at + 1]) << toI64(16)) |
-    (toI64(buf[at + 2]) << toI64(8)) |
-    toI64(buf[at + 3])
-  )
-}
-
-/** The 31-bit value at `buf[at]`, its reserved bit dropped, or -1 when its bytes are not all inside `buf`. */
-const readU31 = (buf: u8[], at: i32): i32 => {
-  const value: i64 = readU32(buf, at)
-  return value < toI64(0) ? -1 : toI32(value & toI64(H2_MAX_WINDOW))
-}
-
-/**
- * Reads the nine-byte frame header at `buf[at]` into `frame` (§4.1), and answers whether the `len` bytes
- * from there hold one. This and `parseFrame` are `http2ReadHeader` and `http2ParseFrame` without the
- * panic on a window outside `buf`, which would keep a program held to no panic from calling a fetch.
- */
-const readHeader = (frame: Http2Frame, buf: u8[], at: i32, len: i32): boolean => {
-  if (len < H2_FRAME_HEADER_SIZE || at < 0 || at >= toI32(buf.length) - 8) {
-    return false
-  }
-  frame.length = (toI32(buf[at]) << 16) | (toI32(buf[at + 1]) << 8) | toI32(buf[at + 2])
-  frame.type = toI32(buf[at + 3])
-  frame.flags = toI32(buf[at + 4])
-  frame.streamId = readU31(buf, at + 5)
-  frame.payload = at + H2_FRAME_HEADER_SIZE
-  return true
-}
-
-/**
- * Takes the padding and the priority fields off a DATA or HEADERS payload (§6.1, §6.2), leaving the
- * content window between them, and answers 0 or the connection error.
- */
-const unpad = (frame: Http2Frame, buf: u8[], priority: boolean): i32 => {
-  const p: i32 = frame.payload
-  let head: i64 = toI64(priority ? 5 : 0)
-  let pad: i64 = 0
-  if (frame.has(H2_FLAG_PADDED)) {
-    if (frame.length <= 0 || p < 0 || p >= toI32(buf.length)) {
-      return H2_FRAME_SIZE_ERROR
-    }
-    pad = toI64(buf[p])
-    head = head + toI64(1)
-  }
-  const left: i64 = toI64(frame.length) - head
-  if (left < toI64(0)) {
-    return H2_FRAME_SIZE_ERROR
-  }
-  if (pad > left) {
-    return H2_PROTOCOL_ERROR
-  }
-  // The payload lies inside `buf`, so every offset in it fits an i32.
-  const start: i32 = toI32(toI64(p) + head)
-  frame.contentStart = start
-  frame.contentLength = toI32(left - pad)
-  if (priority) {
-    checkPriority(frame, buf, toI32(toI64(start) - toI64(5)))
-  }
-  return H2_NO_ERROR
-}
-
-/** A stream may not depend on itself (§5.3.1): the priority fields at `buf[at]` that say so are a stream error. */
-const checkPriority = (frame: Http2Frame, buf: u8[], at: i32): void => {
-  if (readU31(buf, at) === frame.streamId) {
-    frame.streamError = H2_PROTOCOL_ERROR
-  }
-}
-
-/**
- * Checks the layout of the frame `readHeader` read, whose whole payload is in `buf`, and sets the fields
- * its type has. Answers 0, with any stream error in `streamError`, or the connection error. A
- * PUSH_PROMISE is left to `handleFrame`, which refuses every one.
- */
-const parseFrame = (frame: Http2Frame, buf: u8[]): i32 => {
-  const { length, payload: p } = frame
-  const onStream: boolean = frame.streamId !== 0
-  frame.contentStart = p
-  frame.contentLength = length
-  frame.streamError = 0
-  switch (frame.type) {
-    case H2_FRAME_DATA:
-      return onStream ? unpad(frame, buf, false) : H2_PROTOCOL_ERROR
-    case H2_FRAME_HEADERS:
-      return onStream ? unpad(frame, buf, frame.has(H2_FLAG_PRIORITY)) : H2_PROTOCOL_ERROR
-    case H2_FRAME_PUSH_PROMISE: {
-      const padded: i32 = onStream ? unpad(frame, buf, false) : H2_PROTOCOL_ERROR
-      // The promised stream's identifier comes first; the promise itself is refused by `next`.
-      return padded === H2_NO_ERROR && frame.contentLength < 4 ? H2_FRAME_SIZE_ERROR : padded
-    }
-    case H2_FRAME_PRIORITY:
-      if (!onStream) {
-        return H2_PROTOCOL_ERROR
-      }
-      if (length === 5) {
-        checkPriority(frame, buf, p)
-      } else {
-        frame.streamError = H2_FRAME_SIZE_ERROR
-      }
-      return H2_NO_ERROR
-    case H2_FRAME_RST_STREAM:
-      if (!onStream) {
-        return H2_PROTOCOL_ERROR
-      }
-      frame.errorCode = readU32(buf, p)
-      return length === 4 ? H2_NO_ERROR : H2_FRAME_SIZE_ERROR
-    case H2_FRAME_SETTINGS:
-      if (onStream) {
-        return H2_PROTOCOL_ERROR
-      }
-      return (frame.has(H2_FLAG_ACK) ? length : length % H2_SETTING_SIZE) === 0
-        ? H2_NO_ERROR
-        : H2_FRAME_SIZE_ERROR
-    case H2_FRAME_PING:
-      if (onStream) {
-        return H2_PROTOCOL_ERROR
-      }
-      return length === 8 ? H2_NO_ERROR : H2_FRAME_SIZE_ERROR
-    case H2_FRAME_GOAWAY:
-      if (onStream) {
-        return H2_PROTOCOL_ERROR
-      }
-      if (length < 8) {
-        return H2_FRAME_SIZE_ERROR
-      }
-      frame.lastStreamId = readU31(buf, p)
-      // The eight bytes are inside `buf`, so the sum stays an i32.
-      frame.errorCode = readU32(buf, toI32(toI64(p) + toI64(4)))
-      return H2_NO_ERROR
-    case H2_FRAME_WINDOW_UPDATE:
-      if (length !== 4) {
-        return H2_FRAME_SIZE_ERROR
-      }
-      frame.increment = readU31(buf, p)
-      if (frame.increment !== 0) {
-        return H2_NO_ERROR
-      }
-      frame.streamError = H2_PROTOCOL_ERROR
-      return onStream ? H2_NO_ERROR : H2_PROTOCOL_ERROR
-    case H2_FRAME_CONTINUATION:
-      return onStream ? H2_NO_ERROR : H2_PROTOCOL_ERROR
-    default:
-      return H2_NO_ERROR
-  }
 }
 
 /** Whether `[off, off + len)` lies inside `buf`. */
@@ -1055,47 +798,29 @@ export class Http2ClientConnection {
 
   // ---- Frames out ---------------------------------------------------------------
 
-  // `nish/net/http2-frame` has these writers, but its checks panic and are not a contract a caller can
-  // prove, so a program held to no panic could not call a fetch that reached them. These answer false
-  // instead, and take only what the connection has already checked.
+  // These put the frames of `nish/net/http2-frame` at the end of the output by its forms that answer a
+  // frame that does not fit instead of panicking: a program held to no panic must be able to call a fetch.
 
   /**
    * Puts a frame header at the end of the output for a payload of `length` bytes, which the caller
    * writes next (§4.1), and answers whether the whole frame has room; when not, the output is unchanged.
    */
   private writeHeader(length: i32, type: i32, flags: i32, id: i32): boolean {
-    const { output: out, outputEnd: at } = this
-    const size: i32 = toI32(out.length)
-    if (at < 0 || length < 0 || length > H2_MAX_FRAME_LIMIT || id < 0 || at >= size - 8) {
+    const body: i32 = http2TryWriteHeader(this.output, this.outputEnd, length, type, flags, id)
+    if (body < 0) {
       return false
     }
-    if (toI64(at) + toI64(H2_FRAME_HEADER_SIZE) + toI64(length) > toI64(size)) {
-      return false
-    }
-    out[at] = toU8((length >> 16) & 255)
-    out[at + 1] = toU8((length >> 8) & 255)
-    out[at + 2] = toU8(length & 255)
-    out[at + 3] = toU8(type)
-    out[at + 4] = toU8(flags)
-    out[at + 5] = toU8((id >> 24) & 255)
-    out[at + 6] = toU8((id >> 16) & 255)
-    out[at + 7] = toU8((id >> 8) & 255)
-    out[at + 8] = toU8(id & 255)
-    this.outputEnd = at + H2_FRAME_HEADER_SIZE
+    this.outputEnd = body
     return true
   }
 
   /** Puts `value`, 0 to 2^32 - 1, big-endian at the end of the output, where `writeHeader` found room. */
   private writeU32(value: i64): void {
-    const { output: out, outputEnd: at } = this
-    if (at < 0 || at >= toI32(out.length) - 3) {
-      return
+    const at: i32 = this.outputEnd
+    if (http2TryPut32(this.output, at, value)) {
+      // The four bytes are inside the output, so the offset after them is an i32.
+      this.outputEnd = toI32(toI64(at) + toI64(4))
     }
-    out[at] = toU8((value >> toI64(24)) & toI64(255))
-    out[at + 1] = toU8((value >> toI64(16)) & toI64(255))
-    out[at + 2] = toU8((value >> toI64(8)) & toI64(255))
-    out[at + 3] = toU8(value & toI64(255))
-    this.outputEnd = at + 4
   }
 
   /** Puts a frame of one 32-bit value in the output: RST_STREAM (§6.4) or WINDOW_UPDATE (§6.9). */
@@ -1300,7 +1025,7 @@ export class Http2ClientConnection {
       const { inputStart: start, inputEnd: end } = this
       const available: i32 = start >= 0 && end >= 0 ? end - start : 0
       const f: Http2Frame = this.frame
-      if (!readHeader(f, this.input, start, available)) {
+      if (!http2TryReadHeader(f, this.input, start, available)) {
         return H2_CLIENT_NEED_MORE
       }
       if (f.length > this.config.maxFrameSize) {
@@ -1310,7 +1035,7 @@ export class Http2ClientConnection {
       if (toI64(available) < frameSize) {
         return H2_CLIENT_NEED_MORE
       }
-      const error: i32 = parseFrame(f, this.input)
+      const error: i32 = http2TryParseFrame(f, this.input, start, this.config.maxFrameSize)
       // The whole frame is inside the input, so its end is an i32.
       this.inputStart = toI32(toI64(start) + toI64(toI32(frameSize)))
       if (error !== H2_NO_ERROR) {
@@ -1818,7 +1543,7 @@ export class Http2ClientConnection {
       const huffman: boolean =
         hpackHuffmanLength(this.huffman, value, H2_CLIENT_ZERO, toI32(value.length)) < toI32(value.length) &&
         hpackHuffmanLength(this.huffman, name, H2_CLIENT_ZERO, toI32(name.length)) <= toI32(name.length)
-      encodeField(this.huffman, this.encoded, name, value, huffman)
+      hpackEncodeStaticField(this.huffman, this.encoded, name, value, httpFieldSensitive(name), huffman)
     }
     const total: i32 = toI32(this.encoded.length)
     let at: i32 = 0

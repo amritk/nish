@@ -639,6 +639,7 @@ class HttpOptions
 | `distrustSpkiSha256: u8[][] \| null` | Keys no https server's chain may hold, each the SHA-256 of a certificate's subjectPublicKeyInfo DER, 32 bytes: a chain with a leaf, intermediate or root whose key is listed fails with `HTTP_E_CERTIFICATE` (`tlsClientDistrustSpki`). Null, the default, for none; a hash of another length fails every https fetch rather than being skipped. |
 | `dns: DnsConfig \| null` | The resolver settings a name is looked up with, as `dnsParseResolvConf` fills them; null reads `/etc/resolv.conf`. `/etc/hosts` is consulted either way. Only read, so one config can serve many fetches. |
 | `followRedirects: boolean` | Follow a redirect rather than answer it; only to the same origin unless `crossOriginRedirects` is set. |
+| `http2: boolean` | Offer HTTP/2 to an https server beside HTTP/1.1, and speak it when the server picks it in the TLS handshake (see the module comment). Clear it to stay on HTTP/1.1. Plain http is HTTP/1.1 either way. |
 | `maxBodyBytes: i64` | 256 MiB by default; a body past it fails with `HTTP_E_BODY_TOO_LARGE`. With `decodeContent` it bounds the decoded bytes too. |
 | `maxHeaderBytes: i32` | The status line and the header section, each at most this. |
 | `maxRedirects: i32` | The most redirect hops one fetch follows; past them the fetch fails. |
@@ -798,7 +799,7 @@ No error.
 
 `HTTP_E_PROTOCOL: i32`
 
-The response broke HTTP/1.1, or, with `decodeContent`, its gzip or deflate
+The response broke HTTP/1.1 or HTTP/2, or, with `decodeContent`, its gzip or deflate
 body is corrupt or cut short; `errorText` names the parser's or decoder's code.
 
 </scalar-card>
