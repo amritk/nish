@@ -2322,7 +2322,7 @@ export const unsafeGetSetSections = () => {
     const build = (name, body, imports = "") => {
       const file = path.join(hintDir, `${name}.ts`)
       fs.writeFileSync(file, `${imports}export const add = (a: i8, b: i8): i8 => {\n${body}}\n`)
-      // Not `spawnNish`: that passes `--allow-panics`, and the hint is the default build's.
+      // strict: the hint is the default build's, so this one takes no `--allow-panics`.
       return spawnSync(NISH, [file, "-o", path.join(hintDir, `${name}.ll`)], { encoding: "utf8" })
     }
     const inI8 = build("narrow", `  const x = a\n  const y = b\n${guard}  return x + y\n`)
