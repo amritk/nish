@@ -460,7 +460,7 @@ compiled program and UTF-16 units under Node, so on text that is not ASCII
 the two differ: `padStart("é", 3, " ")` is `" é"` compiled and `"  é"` under
 Node. `--warn-portability` does not flag a pad call, because the length it
 reads is read inside the library and the result is a string
-([portability warnings](../../reference/language/semantics-decisions.md#diagnostics-and-debugging-flags)),
+([portability warnings](../../reference/language/semantics-decisions/diagnostics-and-debugging-flags.md)),
 so pad only ASCII text, or work out the width with `codePointLength`. A
 `fill` that is not ASCII is cut only where a character starts, so the result
 can fall short of `width` rather than end in half a character.
@@ -957,30 +957,34 @@ document answers a negative `JSON_TOK_ERR_*` code instead; the code stays in
 answers it again. Nothing in the input can make it panic or read outside the
 window you gave it.
 
-- **Strings.** `stringInto(out, at)` copies the current key or string into
-  your array with its escapes decoded, and `keyEquals(name)` compares it
-  without copying. Strings must be valid UTF-8, and a `\u` escape of half a
-  surrogate pair on its own is refused, so what you copy out is always valid
-  UTF-8.
-- **Numbers.** `numberF64()` reads the current number as `JSON.parse` would,
-  correctly rounded. `isInteger()` and `numberI64()` read one that fits in an
-  `i64`, and `isU64()` and `numberU64()` read one written in digits alone, with
-  no minus sign, that fits in a `u64`, up to `18446744073709551615`.
-  Those go by how the number is written, so `1.0` and `1e2` are not
-  integers to them. `isIntegral()` asks whether the value is whole however it
-  is written: `1.0`, `1e2`, `100e-2` and `1e400` are, `1.5` and `10e-2` are
-  not. That is JSON Schema's "integer". It reads the text, not a double, so it
-  holds at any size and any exponent.
-- **Skipping.** `skipValue()` steps over whatever value comes next, however
-  deeply it nests: use it for a field you do not want.
-- **Limits.** `JsonLimits` caps nesting depth (128), the bytes in one string
-  (1 MiB), in one number (256) and in the whole input (16 MiB). Each of
-  the four has its own error code, and you can lower or raise each field
-  before you make the tokenizer. A fifth, `maxMultipleOfSteps`, is for a class's
-  [`constraints`](#checking-values-as-they-are-read-constraints), and a value
-  past it fails with `JSON_DECODE_CONSTRAINT`.
-- **Duplicate keys.** `{"a":1,"a":2}` is two keys. The tokenizer reports
-  both, and what to do with the second is your decision.
+**Strings.** `stringInto(out, at)` copies the current key or string into
+your array with its escapes decoded, and `keyEquals(name)` compares it
+without copying. Strings must be valid UTF-8, and a `\u` escape of half a
+surrogate pair on its own is refused, so what you copy out is always valid
+UTF-8.
+
+**Numbers.** `numberF64()` reads the current number as `JSON.parse` would,
+correctly rounded. `isInteger()` and `numberI64()` read one that fits in an
+`i64`, and `isU64()` and `numberU64()` read one written in digits alone, with
+no minus sign, that fits in a `u64`, up to `18446744073709551615`.
+Those go by how the number is written, so `1.0` and `1e2` are not
+integers to them. `isIntegral()` asks whether the value is whole however it
+is written: `1.0`, `1e2`, `100e-2` and `1e400` are, `1.5` and `10e-2` are
+not. That is JSON Schema's "integer". It reads the text, not a double, so it
+holds at any size and any exponent.
+
+**Skipping.** `skipValue()` steps over whatever value comes next, however
+deeply it nests: use it for a field you do not want.
+
+**Limits.** `JsonLimits` caps nesting depth (128), the bytes in one string
+(1 MiB), in one number (256) and in the whole input (16 MiB). Each of the
+four has its own error code, and you can lower or raise each field before you
+make the tokenizer. A fifth, `maxMultipleOfSteps`, is for a class's
+[`constraints`](#checking-values-as-they-are-read-constraints), and a value past
+it fails with `JSON_DECODE_CONSTRAINT`.
+
+**Duplicate keys.** `{"a":1,"a":2}` is two keys. The tokenizer reports
+both, and what to do with the second is your decision.
 
 Its security record is [docs/security/json.md](../../security/json.md).
 

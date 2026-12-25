@@ -112,19 +112,20 @@ export const main = (): i32 => {
 The rule's choices come from timing programs both ways, and it is right for
 most programs. Two cases can go the other way:
 
-- **A picked class in a small, hot graph.** A compact link costs one more
-  instruction on every read, and a loop where each read's address is the last
-  read's result pays it on every hop. On a sibling-linked tree of 400,000
-  nodes, small enough to fit in the cache, a climb from every leaf to the
-  root ran 15% slower with 32-bit links. The whole program, whose other
-  passes gain from the smaller nodes, came out level. If your graph is that small and that
-  loop is most of the time, measure with `--compact off` and, if it wins,
-  write `implements Wide` on the class.
-- **A refused class you have measured.** A class under 24 bytes is refused
-  because narrowing measured slower: a 16-byte binary-trees node ran 19%
-  slower compact, though it took half the memory. Write `implements Compact`
-  only when memory matters more than that time, or when your own timing
-  shows a gain.
+**A picked class in a small, hot graph.** A compact link costs one more
+instruction on every read, and a loop where each read's address is the last
+read's result pays it on every hop. On a sibling-linked tree of 400,000
+nodes, small enough to fit in the cache, a climb from every leaf to the
+root ran 15% slower with 32-bit links. The whole program, whose other
+passes gain from the smaller nodes, came out level. If your graph is that small and that
+loop is most of the time, measure with `--compact off` and, if it wins,
+write `implements Wide` on the class.
+
+**A refused class you have measured.** A class under 24 bytes is refused
+because narrowing measured slower: a 16-byte binary-trees node ran 19%
+slower compact, though it took half the memory. Write `implements Compact`
+only when memory matters more than that time, or when your own timing
+shows a gain.
 
 Large graphs touched once, such as a tree built and then walked, are where
 the rule pays most: a 33-million-node tree of 24-byte nodes took half the
@@ -223,24 +224,27 @@ not supported: Nish would reserve its range inside a process it does not own.
 Node reads a pointer as 8 bytes and runs an addon in its own process, so a
 compact class may not cross into it:
 
-- A build with `--emit-napi` or `--emit-napi-async` refuses a compact class
-  in one of two places, each with its own code:
-  - NL4020, at the name of each exported function (every function, under
-    `--no-strict-exports`), and at each constructor and method of an
-    exported class, whose signature holds a compact class. The signature is
-    read return type first, then each parameter in order, and the message
-    names the first compact class found. Change the signature to fix it.
-  - NL4021, at the name of each compact class no NL4020 named, naming the
-    flag. Build a C host with `--emit-header` instead, or drop the marker.
+A build with `--emit-napi` or `--emit-napi-async` refuses a compact class
+in one of two places, each with its own code:
+- NL4020, at the name of each exported function (every function, under
+  `--no-strict-exports`), and at each constructor and method of an
+  exported class, whose signature holds a compact class. The signature is
+  read return type first, then each parameter in order, and the message
+  names the first compact class found. Change the signature to fix it.
+- NL4021, at the name of each compact class no NL4020 named, naming the
+  flag. Build a C host with `--emit-header` instead, or drop the marker.
 
-  Adding `--emit-header` beside either flag lifts neither refusal.
-- A `declare class` describes a C struct, so it cannot implement `Compact`
-  (NL2795) or hold a field of a compact class (NL2796).
-- A generic class cannot implement `Compact` yet (NL2798): each
-  instantiation is laid out for its type argument, and its links would stay
-  full pointers. Write the class for the one type it holds instead.
-- A compact class holds no `Secret` (NL2797). Keep the secret in a class of
-  its own:
+Adding `--emit-header` beside either flag lifts neither refusal.
+
+A `declare class` describes a C struct, so it cannot implement `Compact`
+(NL2795) or hold a field of a compact class (NL2796).
+
+A generic class cannot implement `Compact` yet (NL2798): each
+instantiation is laid out for its type argument, and its links would stay
+full pointers. Write the class for the one type it holds instead.
+
+A compact class holds no `Secret` (NL2797). Keep the secret in a class of
+its own:
 
 <!-- nish:err NL2797 -->
 ```ts

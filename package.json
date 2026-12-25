@@ -98,6 +98,7 @@
     "compile": "build/nish",
     "example": "build/nish examples/add.ts -o build/add.ll && cat build/add.ll",
     "test": "node tests/run.js",
+    "ci:local": "node scripts/ci-local.mjs",
     "size-report": "build/nish examples/add.ts -o build/add.ll && bash scripts/size-report.sh build/add.ll examples/main.c",
     "smoke": "bash scripts/smoke.sh",
     "check": "tsc -p tsconfig.json && tsc -p tsconfig.wasm32.json",
