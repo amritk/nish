@@ -3926,7 +3926,9 @@ export const netStartupSections = () => {
               )?.[0] ?? "")
             : ""
         const settled =
-          /@nish\.pgAsyncStartup\.resume\([\s\S]*?\nawait\.ready[\w.]*:([\s\S]*?)\n\s*br /.exec(dialBody)?.[1] ?? ""
+          /@nish\.pgAsyncStartup\.resume\([\s\S]*?\nawait\.ready[\w.]*:([\s\S]*?)\n\s*br /.exec(
+            dialBody
+          )?.[1] ?? ""
         const settledWipes = (settled.match(/call void @"?nish\.wipe\$/g) ?? []).length
         check(
           "std_postgres_async: a connect wipes the signature and the raw nonce whether or not its handshake worked",
