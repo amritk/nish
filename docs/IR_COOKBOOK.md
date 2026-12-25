@@ -13318,7 +13318,10 @@ declare noundef zeroext i1 @nish.JsonDocument.isU64(%struct.JsonDocument* nounde
 declare noundef i64 @nish.JsonDocument.u64(%struct.JsonDocument* noundef nonnull align 8 dereferenceable(248) nocapture, i32 noundef) #0
 declare noundef i64 @nish.JsonDocument.unsigned(%struct.JsonDocument* noundef nonnull align 8 dereferenceable(248) nocapture, i32 noundef) #0
 declare noundef zeroext i1 @nish.JsonDocument.isIntegral(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef) #0
+declare noundef zeroext i1 @nish.JsonDocument.isFinite(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef) #3
 declare noundef double @nish.JsonDocument.f64(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef) #0
+declare noundef zeroext i1 @nish.JsonDocument.nonFiniteAt(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef) #3
+declare noundef double @nish.JsonDocument.nonFiniteF64(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef) #0
 declare noundef zeroext i1 @nish.JsonDocument.readNumber(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef) #0
 declare noundef nonnull align 8 i8* @nish.JsonDocument.textOf(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef, i32 noundef) #0
 declare noundef zeroext i1 @nish.JsonDocument.bytesEqual(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef, i32 noundef, i8* noundef nonnull noalias readonly align 8 nocapture) #2
@@ -26871,7 +26874,7 @@ ovf.fail:
   unreachable
 }
 
-define noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @sortScores(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %xs) #0 {
+define noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @sortScores(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) %xs) #0 {
 entry:
   %0 = call %struct.nish_array* @nish.sortWith$i32$fn.9.ascending(%struct.nish_array* %xs)
   ret %struct.nish_array* %0
@@ -27861,7 +27864,7 @@ ovf.fail:
   unreachable
 }
 
-define noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @doubled(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %xs) #0 {
+define noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @doubled(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %xs) #0 {
 entry:
   %0 = call %struct.nish_array* @nish.map$i32$i32$fn.6.double(%struct.nish_array* %xs)
   ret %struct.nish_array* %0

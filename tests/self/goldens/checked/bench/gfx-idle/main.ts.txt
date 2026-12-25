@@ -8118,7 +8118,7 @@ function KeyDecoder.feed(this: KeyDecoder, bytes: u8[], count: i32, nowMs: f64):
   escaping: count nowMs
   calls: nish.KeyDecoder.keep nish.KeyDecoder.merged nish.KeyDecoder.poll nish.termDecodeKeys
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.KeyDecoder.poll#0 nish.KeyDecoder.merged#0 nish.KeyDecoder.keep#0
-  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.KeyDecoder.merged#1
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.KeyDecoder.merged#1 nish.termDecodeKeys#0 nish.KeyDecoder.keep#1
   stackSites=0 stackLocals=0
   local +0:11 events: KeyEvent[] (const)
   callee +0:32 KeyDecoder.poll -> @nish.KeyDecoder.poll
@@ -8143,7 +8143,7 @@ function KeyDecoder.feedEvents(this: KeyDecoder, bytes: u8[], count: i32, nowMs:
   escaping: count nowMs
   calls: nish.KeyDecoder.keep nish.KeyDecoder.merged nish.KeyDecoder.pollEvents nish.termDecodeEvents
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.KeyDecoder.pollEvents#0 nish.KeyDecoder.merged#0 nish.termDecodeEvents#0 nish.KeyDecoder.keep#0
-  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.KeyDecoder.merged#1
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.KeyDecoder.merged#1 nish.termDecodeEvents#1 nish.KeyDecoder.keep#1
   stackSites=0 stackLocals=0
   local +0:11 events: TermEvent[] (const)
   callee +0:33 KeyDecoder.pollEvents -> @nish.KeyDecoder.pollEvents
@@ -8201,7 +8201,7 @@ function KeyState.apply(this: KeyState, events: TermEvent[], nowMs: f64): TermEv
   escaping: nowMs
   calls: nish.KeyState.press nish.KeyState.release nish.KeyState.releaseDue nish.TermEvent.constructor nish.termIsCtrlC nish_alloc_struct nish_array_grow
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.KeyState.releaseDue#0 nish.KeyState.release#0 nish.KeyState.press#0
-  pointer events: size=0 writesThrough=false captured=false passedTo=nish.KeyState.releaseDue#2
+  pointer events: size=0 writesThrough=false captured=false passedTo=nish.KeyState.releaseDue#2 nish.KeyState.release#2
   stackSites=0 stackLocals=0
   local -9:11 out: TermEvent[] (const)
   callee -9:30 KeyState.releaseDue -> @nish.KeyState.releaseDue

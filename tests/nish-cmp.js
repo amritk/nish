@@ -16102,6 +16102,246 @@ const FETCH_CONTENT_CODING_DECLARED = [
   },
 ]
 
+const RETURNED_SORT_OR_WRAP = "keep a returned sort or wrap result for its caller"
+
+/**
+ * #3865: the receiver of a call the checker rewrites into a template call
+ * (`xs.sort(f)`, `e.wrap(code)`) is an argument of that call to the analyses,
+ * so what the template returns or keeps of it is seen. A function that keeps an
+ * argument only by returning it no longer makes it outlive the caller's scope.
+ */
+const RETURNED_SORT_OR_WRAP_DECLARED = [
+  ...[
+    ["tests/cases/arr_map.ts", "arr_map.ll"],
+    ["tests/cases/arr_map_template.ts", "arr_map_template.ll"],
+    ["tests/cases/wp95_map_filter_new.ts", "wp95_map_filter_new.ll"],
+    ["tests/cases/wp95_search_new.ts", "wp95_search_new.ll"],
+    ["docs/cookbook/arr-map.ts", "arr-map.ll"],
+    ["tests/link/crypto_rsa_der_refusals/main.ts", "main.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "the receiver of a `map`, `filter` or search counts as handed to the template, which passes its elements to a callback, so the parameter it came from is no longer `readonly`",
+  })),
+  {
+    program: "tests/cases/arr_filter.ts",
+    file: "arr_filter.ll",
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "the receiver of `filter` counts as handed to the template, so `show`'s parameter is no longer `readonly` and an array literal filtered in place is made in the arena, not in the frame",
+  },
+  ...[
+    ["tests/cases/err_chain_generic.ts", "err_chain_generic.ll"],
+    ["tests/cases/failure_query_has_code_enum.ts", "failure_query_has_code_enum.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "an error that `hasCode` or a cause search reads counts as handed to the template, so the parameter it came from is no longer `readonly`, or `nocapture` where the template keeps it",
+  })),
+  ...[
+    ["tests/cases/failure_query_generic.ts", "failure_query_generic.ll"],
+    ["tests/cases/failure_query_has_code.ts", "failure_query_has_code.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "an error built in place as the receiver of `hasCode` counts as handed to the template, so it is made in the arena, not in the frame",
+  })),
+  ...[
+    ["tests/cases/cls_implements.ts", "cls_implements.ll"],
+    ["tests/cases/mem_stack_escape.ts", "mem_stack_escape.ll"],
+    ["tests/cases/obj_spread_order.ts", "obj_spread_order.ll"],
+    ["tests/cases/dbg_generic.ts", "dbg_generic.ll"],
+    ["tests/cases/generic_interface_class_arg.ts", "generic_interface_class_arg.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "a function that only hands its argument back does not make it outlive the caller's scope, so the scope marks the arena and gives its memory back",
+  })),
+  {
+    program: "tests/cases/enum_member_type_inferred.ts",
+    file: "enum_member_type_inferred.ll",
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "`wrap` keeps its array only by returning it, so the array literal it is handed is made in the frame, not in the arena",
+  },
+  ...[
+    ["tests/link/crypto_hkdf/main.ts", "checks.ll"],
+    ["tests/link/crypto_hkdf_f64/main.ts", "checks.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "the salt `hkdfSalt` hands back is only read by the call it goes to, so an empty one is made in the frame, not in the arena",
+  })),
+  ...[
+    ["tests/cases/arr_sort_loop.ts", "arr_sort_loop.ll"],
+    ["tests/cases/arr_sort_loop_again.ts", "arr_sort_loop_again.ll"],
+    ["tests/cases/arr_sort_loop_again_kept.ts", "arr_sort_loop_again_kept.ll"],
+    ["tests/cases/arr_sort_loop_answer.ts", "arr_sort_loop_answer.ll"],
+    ["tests/cases/arr_sort_loop_answer_kept.ts", "arr_sort_loop_answer_kept.ll"],
+    ["tests/cases/arr_sort_loop_chain.ts", "arr_sort_loop_chain.ll"],
+    ["tests/cases/arr_sort_loop_stack.ts", "arr_sort_loop_stack.ll"],
+    ["tests/cases/arr_sort_returned.ts", "arr_sort_returned.ll"],
+    ["tests/cases/error_wrap_loop_kept.ts", "error_wrap_loop_kept.ll"],
+    ["tests/cases/error_wrap_returned.ts", "error_wrap_returned.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "what `sort`, `wrap` or `wrapPublic` returns is its receiver or holds it, so a returned one is made in the arena, and a loop that drops one gives its pass's memory back",
+  })),
+  {
+    program: "tests/cases/arr_sort_loop_kept.ts",
+    file: "arr_sort_loop_kept.ll",
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "an array a call sorts or hands back is not kept by it, so one whose answer is only read is made in the frame, not in the arena",
+  },
+  ...[
+    ["tests/cases/arr_grow.ts", "arr_grow.ll"],
+    ["tests/cases/arr_grow_bool.ts", "arr_grow_bool.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "`grow` keeps its array only by returning it, so an array literal it grows is made in the frame, not in the arena",
+  })),
+  {
+    program: "tests/link/json_coerce/main.ts",
+    file: "json-constraints.ll",
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "the copy each `jsonUnique` check sorts is dropped when it returns, so the function marks the arena and gives its memory back",
+  },
+  ...[
+    ["src/analysis/fill-dead.ts", "attributes.ll"],
+    ["src/features/builder/check.ts", "attributes.ll"],
+    ["src/features/builder/emit.ts", "attributes.ll"],
+    ["src/features/builder/report.ts", "attributes.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "`settleBuilderScopes` maps over `units`, which counts as handed to `map`'s template, so the parameter is no longer `readonly` there or in `analyzeFunctions`, which calls it",
+  })),
+  ...[
+    ["src/analysis/arena-report.ts", "arena-report.h"],
+    ["src/analysis/attributes.ts", "attributes.h"],
+    ["src/analysis/bounds.ts", "bounds.h"],
+    ["src/analysis/compact-rule.ts", "compact-rule.h"],
+    ["src/analysis/escape.ts", "escape.h"],
+    ["src/analysis/fill-dead.ts", "fill-dead.h"],
+    ["src/analysis/inline-arrays.ts", "inline-arrays.h"],
+    ["src/analysis/panics.ts", "panics.h"],
+    ["src/analysis/ranges.ts", "ranges.h"],
+    ["src/capabilities/report.ts", "report.h"],
+    ["src/checker/annotations.ts", "annotations.h"],
+    ["src/checker/arrays.ts", "arrays.h"],
+    ["src/checker/assignment.ts", "assignment.h"],
+    ["src/checker/builtins.ts", "builtins.h"],
+    ["src/checker/checker.ts", "checker.h"],
+    ["src/checker/constants.ts", "constants.h"],
+    ["src/checker/context.ts", "context.h"],
+    ["src/checker/declarations.ts", "declarations.h"],
+    ["src/checker/expressions.ts", "expressions.h"],
+    ["src/checker/generics.ts", "generics.h"],
+    ["src/checker/hygiene.ts", "hygiene.h"],
+    ["src/checker/loop-flow.ts", "loop-flow.h"],
+    ["src/checker/members.ts", "members.h"],
+    ["src/checker/program.ts", "program.h"],
+    ["src/checker/result.ts", "result.h"],
+    ["src/checker/statements.ts", "statements.h"],
+    ["src/checker/structs.ts", "structs.h"],
+    ["src/checker/validator.ts", "validator.h"],
+    ["src/checker/visibility.ts", "visibility.h"],
+    ["src/codegen/arrays.ts", "arrays.h"],
+    ["src/codegen/builtins.ts", "builtins.h"],
+    ["src/codegen/classes.ts", "classes.h"],
+    ["src/codegen/control.ts", "control.h"],
+    ["src/codegen/debug.ts", "debug.h"],
+    ["src/codegen/emit.ts", "emit.h"],
+    ["src/codegen/ops.ts", "ops.h"],
+    ["src/codegen/result.ts", "result.h"],
+    ["src/codegen/strings.ts", "strings.h"],
+    ["src/codegen/tbaa.ts", "tbaa.h"],
+    ["src/codegen/util.ts", "util.h"],
+    ["src/contracts/caller.ts", "caller.h"],
+    ["src/contracts/fault-eval.ts", "fault-eval.h"],
+    ["src/contracts/fault.ts", "fault.h"],
+    ["src/contracts/violation.ts", "violation.h"],
+    ["src/contracts/window.ts", "window.h"],
+    ["src/diagnostics/fix.ts", "fix.h"],
+    ["src/driver/build-cache.ts", "build-cache.h"],
+    ["src/driver/compilation.ts", "compilation.h"],
+    ["src/driver/options.ts", "options.h"],
+    ["src/driver/run-cache.ts", "run-cache.h"],
+    ["src/driver/upgrade.ts", "upgrade.h"],
+    ["src/driver/watch.ts", "watch.h"],
+    ["src/dump/checked.ts", "checked.h"],
+    ["src/dump/dump.ts", "dump.h"],
+    ["src/emit-ts/control.ts", "control.h"],
+    ["src/emit-ts/edits.ts", "edits.h"],
+    ["src/emit-ts/emit-ts.ts", "emit-ts.h"],
+    ["src/emit-ts/failure.ts", "failure.h"],
+    ["src/emit-ts/numbers.ts", "numbers.h"],
+    ["src/emit-ts/records.ts", "records.h"],
+    ["src/emit-ts/storage.ts", "storage.h"],
+    ["src/emit-ts/strings.ts", "strings.h"],
+    ["src/features/accumulate/check.ts", "check.h"],
+    ["src/features/accumulate/emit.ts", "emit.h"],
+    ["src/features/async/check.ts", "check.h"],
+    ["src/features/async/emit.ts", "emit.h"],
+    ["src/features/builder/check.ts", "check.h"],
+    ["src/features/builder/emit.ts", "emit.h"],
+    ["src/features/builder/report.ts", "report.h"],
+    ["src/features/collections/emit.ts", "emit.h"],
+    ["src/features/collections/fusion.ts", "fusion.h"],
+    ["src/features/compat/compat.ts", "compat.h"],
+    ["src/features/compat/date.ts", "date.h"],
+    ["src/features/compat/defaults.ts", "defaults.h"],
+    ["src/features/compat/overloads.ts", "overloads.h"],
+    ["src/features/failure/failure.ts", "failure.h"],
+    ["src/features/failure/seams.ts", "seams.h"],
+    ["src/features/fnrefs/emit.ts", "emit.h"],
+    ["src/features/fnrefs/fnrefs.ts", "fnrefs.h"],
+    ["src/features/fnrefs/places.ts", "places.h"],
+    ["src/features/handles/handles.ts", "handles.h"],
+    ["src/features/json/emit.ts", "emit.h"],
+    ["src/features/json/typed.ts", "typed.h"],
+    ["src/features/module-storage/root.ts", "root.h"],
+    ["src/features/module-storage/storage.ts", "storage.h"],
+    ["src/features/parallel/emit.ts", "emit.h"],
+    ["src/features/parallel/parallel.ts", "parallel.h"],
+    ["src/features/region/check.ts", "check.h"],
+    ["src/features/region/emit.ts", "emit.h"],
+    ["src/features/region/rules.ts", "rules.h"],
+    ["src/features/secret/emit.ts", "emit.h"],
+    ["src/features/secret/secret.ts", "secret.h"],
+    ["src/features/shm-window/emit.ts", "emit.h"],
+    ["src/features/shm-window/window.ts", "window.h"],
+    ["src/features/simd/hints.ts", "hints.h"],
+    ["src/features/simd/kernels.ts", "kernels.h"],
+    ["src/features/simd/simd.ts", "simd.h"],
+    ["src/interop/abi.ts", "abi.h"],
+    ["src/interop/dts.ts", "dts.h"],
+    ["src/interop/header.ts", "header.h"],
+    ["src/interop/napi.ts", "napi.h"],
+    ["src/interop/wasm.ts", "wasm.h"],
+    ["src/portability/numbers.ts", "numbers.h"],
+    ["src/portability/portability.ts", "portability.h"],
+    ["src/portability/records.ts", "records.h"],
+    ["src/portability/strings.ts", "strings.h"],
+    ["src/tools/proto/cli.ts", "cli.h"],
+    ["src/tools/schema/cli.ts", "cli.h"],
+    ["tests/link/module_target_std_twin/main.ts", "main.h"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "`analyzeFunctions` takes `units` without `readonly`, as `settleBuilderScopes` hands it to `map`'s template, so the header declares the parameter without `const`",
+  })),
+]
+
 const DECLARED = [
   // CRYPTO S10 first: `declaredFor` takes the first match, and older entries
   // name sha256.ll for every program. The programs are the 564 that write
@@ -16679,6 +16919,7 @@ const DECLARED = [
   })),
   ...FLIP_REAL_NAMES_DECLARED,
   ...FETCH_CONTENT_CODING_DECLARED,
+  ...RETURNED_SORT_OR_WRAP_DECLARED,
   // GfxActionMap.update reads each step's key and mouse presses, so a tap
   // within one step presses its action. All but trails-draw.ts are wasm32
   // programs a default run reports as refused by both for their sidecars.
@@ -35743,6 +35984,33 @@ const DECLARED = [
     changelog: "keep YAML parsing linear in the length of the text",
     why: "a case new in this change: it reads `YAML_ERR_EXPANSION_LIMIT`, which the reference's nish/yaml does not export, so only the candidate compiles it",
   },
+  // WP70 S3 (#2042): the YAML loader's non-finite numbers and resolved keys, both off by default.
+  {
+    program: "tests/link/std_yaml_json_options/main.ts",
+    file: "exit",
+    changelog: "load YAML non-finite numbers and resolved keys on request",
+    why: "a case new in this change: it reads `JSON_NUMBER_ERR_NAN` and sets two `YamlJsonLoader` options, none of which the reference's std/ has, so only the candidate compiles it",
+  },
+  ...[
+    ["tests/link/class_private_json/main.ts", "json-number.ll"],
+    ["tests/link/json_check_no_panic/main.ts", "json-number.ll"],
+    ["tests/link/json_check_state/main.ts", "json-number.ll"],
+    ["tests/link/json_coerce/main.ts", "json-number.ll"],
+    ["tests/link/json_coerce/main.ts", "json-pointer.ll"],
+    ["tests/link/json_coerce/main.ts", "json-value.ll"],
+    ["tests/link/json_coerce_differential/main.ts", "json-number.ll"],
+    ["tests/link/json_coerce_stops/main.ts", "json-number.ll"],
+    ["tests/link/json_constraint_number_no_panic/main.ts", "json-number.ll"],
+    ["tests/link/schema_presence/main.ts", "json-number.ll"],
+    // Compared only under --no-sidecars: a default run refuses this program
+    // in both compilers.
+    ["tests/link/schema_coerce/main.ts", "json-number.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "load YAML non-finite numbers and resolved keys on request",
+    why: "jsonNumberCompare orders `.inf` and `-.inf` and refuses `.nan`, and JsonDocument gains `isFinite` and reads and writes the three, so the two modules gain functions and strings, nish/json-pointer declares the new methods, and the numbering after them moves",
+  })),
   // #3865: the TLS, certificate, JWT and Postgres checks, and the four link cases new with them.
   {
     program: "tests/link/std_postgres_sslmode/main.ts",
@@ -36127,6 +36395,16 @@ const DECLARED = [
       why: "std/json.ts's writer copies four bytes at a time through `wordAt` in loops the compiler does not count, so `JsonWriter.string`, `key`, `beginObject` and their siblings lose `willreturn` in their importers' declarations, and `keyQuoted`'s `quoted`, now handed to `copyText`, loses `nocapture`; a function that builds that argument leaves its arena scope to its caller",
     }))
   ),
+  // The same change in two programs only the IR-only pass (--no-sidecars) compares: both compilers refuse their sidecars.
+  ...[
+    ["tests/link/net_static_slow_reader/main.ts", "handler.ll"],
+    ["tests/link/schema_coerce/main.ts", "main.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "a faster JSON writer",
+    why: "std/json.ts's writer copies four bytes at a time through `wordAt` in loops the compiler does not count, so `JsonWriter.string`, `key`, `beginObject` and their siblings lose `willreturn` in this importer's declarations, and `keyQuoted`'s `quoted`, now handed to `copyText`, loses `nocapture`",
+  })),
 ]
 
 /**
@@ -37139,6 +37417,12 @@ usage: node tests/nish-cmp.js [options] [program.ts ...]
                               cores, at most 8 and one per 3 GiB of half the
                               memory; the largest peak at about 2.2 GB each)
       --verbose               name every program, not only the differences
+      --report <file>         also write what the run found as JSON: every
+                              undeclared difference, where the text above
+                              prints the first 20, every declaration the
+                              release notes do not name, and every program both
+                              compilers refuse. Written only by a run that
+                              compared; no file means no result
   -h, --help                  this text
 
 A compiler is a native binary, or a .js/.mjs/.cjs entry point run under node —
@@ -37156,6 +37440,7 @@ const main = async (argv) => {
   let candidateSpec = null
   let changelog = "CHANGELOG.md"
   let verbose = false
+  let report = null
   const named = []
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
@@ -37177,6 +37462,8 @@ const main = async (argv) => {
       jobs = Number(argv[++i])
     } else if (arg === "--verbose") {
       verbose = true
+    } else if (arg === "--report") {
+      report = argv[++i]
     } else if (arg.startsWith("-")) {
       process.stderr.write(`nish-cmp: unknown option: ${arg}\n${HELP}\n`)
       return 2
@@ -37187,6 +37474,7 @@ const main = async (argv) => {
   if (
     referenceSpec === undefined ||
     candidateSpec === undefined ||
+    report === undefined ||
     Number.isNaN(options.lines) ||
     !Number.isInteger(jobs) ||
     jobs < 1
@@ -37272,6 +37560,7 @@ const main = async (argv) => {
   const declared = []
   const dumps = []
   const refused = []
+  const refusedPrograms = []
   const twoStds = []
   let agreed = 0
   let files = 0
@@ -37291,6 +37580,7 @@ const main = async (argv) => {
       dumps.push(`${program}: ${result.dump}`)
     } else if (result.refused !== undefined) {
       refused.push(`${program}: both refuse it: ${result.refused}`)
+      refusedPrograms.push(program)
     } else if (result.differences !== undefined) {
       for (const difference of result.differences) {
         if (isTwoStds(program, difference)) {
@@ -37446,6 +37736,16 @@ const main = async (argv) => {
       `reference ${pair.reference.label}, candidate ${pair.candidate.label}` +
       `${refusedNote}${twoStdsNote}${dumpNote}${rootedNote}${versionedNote}${declaredNote}, ${undeclared.length} undeclared difference(s)\n`
   )
+  if (report !== null) {
+    const found = {
+      reference: `${pair.reference.label} (${pair.reference.version})`,
+      compared,
+      undeclared: undeclared.map(({ program, surface, detail }) => ({ program, surface, detail })),
+      unnamed: unnamed.map((reason) => reason.changelog),
+      refused: refusedPrograms,
+    }
+    fs.writeFileSync(report, `${JSON.stringify(found, null, 2)}\n`)
+  }
   return undeclared.length === 0 && unnamed.length === 0 ? 0 : 1
 }
 

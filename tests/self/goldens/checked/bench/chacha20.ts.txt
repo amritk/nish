@@ -378,8 +378,8 @@ function chacha20Poly1305Open(key: u8[], nonce: u8[], aad: u8[], sealed: u8[]): 
   calls: nish.chacha20CounterFits nish.chacha20Poly1305Setup nish.chacha20Poly1305Tag nish.chacha20Poly1305TagMatch nish.chacha20State nish.chacha20XorInto nish.ditEnter nish.ditLeave nish.wipe$arr.u32 nish.wipe$arr.u8
   pointer key: size=0 writesThrough=false captured=false passedTo=nish.chacha20State#0
   pointer nonce: size=0 writesThrough=false captured=false passedTo=nish.chacha20State#2
-  pointer aad: size=0 writesThrough=false captured=false passedTo=nish.chacha20Poly1305Tag#1
-  pointer sealed: size=0 writesThrough=false captured=false passedTo=nish.chacha20Poly1305Tag#2 nish.chacha20XorInto#1
+  pointer aad: size=0 writesThrough=false captured=false passedTo=nish.chacha20Poly1305Tag#1 nish.chacha20Poly1305TagMatch#0 nish.wipe$arr.u8#0
+  pointer sealed: size=0 writesThrough=false captured=false passedTo=nish.chacha20Poly1305Tag#2 nish.chacha20Poly1305TagMatch#0 nish.wipe$arr.u8#0 nish.chacha20XorInto#1
   stackSites=1 stackLocals=1
   local +0:9 total: i32 (const)
   local +8:9 len: i32 (const)
@@ -530,7 +530,7 @@ function sealLoop(name: string, kernel: boolean, key: u8[], size: i32, count: i3
   sharedWrite: +0:3
   escaping: count kernel name size
   calls: fail foldWord nish_arena_mark nish_arena_release nish_monotonic_nanos nish_panic_overflow pattern report seal stamp
-  pointer key: size=0 writesThrough=false captured=false passedTo=seal#1
+  pointer key: size=0 writesThrough=false captured=false passedTo=seal#1 foldWord#1 foldWord#1 foldWord#1 foldWord#1 foldWord#1
   pointer f: size=4 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -20:9 iv: u8[] (const)
@@ -559,7 +559,7 @@ function openLoop(name: string, kernel: boolean, key: u8[], size: i32, count: i3
   sharedWrite: +0:3
   escaping: count kernel name size
   calls: fail foldWord nish_arena_release nish_array_grow nish_monotonic_nanos nish_panic_overflow open$ pattern report seal stamp
-  pointer key: size=0 writesThrough=false captured=false passedTo=seal#1 open$#1
+  pointer key: size=0 writesThrough=false captured=false passedTo=seal#1 open$#1 foldWord#1 foldWord#1
   pointer f: size=4 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local -29:9 aad: u8[] (const)
@@ -592,7 +592,7 @@ function cipherLoop(kernel: boolean, key: u8[], count: i32, f: Fold): i32 -> @ci
   sharedWrite: +0:3
   escaping: count
   calls: chacha20 fail foldWord nish.chacha20 nish_arena_mark nish_arena_release nish_monotonic_nanos nish_panic_overflow pattern report stamp
-  pointer key: size=0 writesThrough=false captured=false passedTo=chacha20#0 nish.chacha20#0
+  pointer key: size=0 writesThrough=false captured=false passedTo=chacha20#0 foldWord#1 foldWord#1 nish.chacha20#0
   pointer f: size=4 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -15:9 iv: u8[] (const)
