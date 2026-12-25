@@ -16,13 +16,7 @@ byte-identical to stage2. `npm test` and CI's `bootstrap` job hold all of that
 on every run; in CI the `test` job delegates its copy to the `bootstrap` row
 for its platform rather than proving it twice (`.claude/testing.md`).
 
-`src/` is the only implementation of Nish. Until WP19 R6 a second one in
-TypeScript, "stage0" (built by `tsc` into `dist/`; it lived in its own `src/`
-while this compiler was in `self/`), seeded the chain
-and was the oracle every phase was compared with, and the stronger equality
-`IR(stage0, src/) == IR(stage1, src/)` held too. R6 deleted it;
-[`docs/wp19-stage0-retirement.md`](../docs/wp19-stage0-retirement.md) is the
-record of what that cost and of what replaced each of its oracles.
+`src/` is the only implementation of Nish.
 
 **The rolling freeze.** `src/` is compiled by the last release, so it may only
 *use* in its own source what that release compiles. A construct is implemented
@@ -30,17 +24,6 @@ in `src/` and tested in the same change; `src/` may write it in its own
 source from the next release on, when the seed has it. CI's `bootstrap` job
 builds `src/` with the released seed on every pull request, which is what
 fails a change that uses a construct too early.
-
-## Milestones
-
-| | Deliverable | State |
-| --- | --- | --- |
-| S1 | `src/syntax/lexer.ts` tokenises Nish-0 | **done** — `tests/lexer-oracle.js` |
-| S2 | `src/syntax/parser.ts` builds the tree | **done** — `tests/parser-oracle.js` |
-| S3 | the checker: types, scopes, side tables | **done** — proved against stage0 by `checked_oracle.js` until R6, by `tests/self/goldens/` since |
-| S4 | the emitter: IR text | **done** — proved against stage0 by `ir_oracle.js` and `interop_oracle.js` until R6, by the `.ll` goldens and `tests/nish-cmp.js` since |
-| S5 | `src/` compiles `src/` | **done** — `tests/self/bootstrap.js`: `IR(stage1) == IR(stage2)`, stage3 == stage2 |
-| R1–R6 | stage0 retired | **done** — R6 deleted stage0's `src/`, the `typescript` runtime dependency, the six stage0 oracles, `--parity` and the stage1-only register. The gates, the order and the measurements are in [`docs/wp19-stage0-retirement.md`](../docs/wp19-stage0-retirement.md) §3 and §5 |
 
 ## Building it for use
 
@@ -92,12 +75,16 @@ drives that path with.
    to the self-compile row; below): a function is a `const` bound to an
    arrow, with a concise body where there is one `return`, and a struct is a
    `class` or an `interface`. The `biome.json` plugin reads `src/`, so a new
-   `function` declaration there is a lint warning rather than a convention
-   somebody has to remember.
+   `function` declaration there is a lint error.
 3. **A golden is regenerated from the compiler and then read.** With no second
    implementation to compare against, a golden that changes is the only place
-   a changed lowering shows; `npm run test:update` writes what the compiler
-   says, and a diff nobody read is a bug recorded as the specification.
+   a changed lowering shows, and a diff nobody read is a bug recorded as the
+   specification. A `.ll` is written only when it is missing: to regenerate one
+   that changed, delete it and run `UPDATE_GOLDENS=1 node tests/run.js <case>`.
+   `npm run test:update`, the whole suite in that mode, also rewrites
+   `tests/self/goldens/`, `tests/self/dump-ast.golden`, the `tests/emit-ts`
+   goldens and the `.err` pins `tests/diagnostic-coverage.js` holds, so read
+   those diffs too.
 4. **The runtime budget still holds.** Lower inline rather than growing
    `runtime.c`.
 5. **Nish-0 does not grow quietly.** The first use of a construct in `src/`
@@ -112,26 +99,28 @@ found it sound.
 **A rule that lets a value outlive its scope pins what it leaves out.** An
 escape-analysis rule that lets a value travel with a container says which
 element types it covers, and pins the excluded ones with a negative golden run
-after `churn()`: #520's second review round reproduced a use-after-free through
-`string[][]` that every reading review had missed. Narrowing such a rule
-regenerates every golden the wider rule moved, not only the new cases — #520's
-`perf_alloc_quiet.ll` kept the wider rule's release and turned CI red.
+after `churn()`: a container of containers (`string[][]`) can hide a
+use-after-free that reading the rule does not show. Narrowing such a rule
+regenerates every golden the wider rule moved, not only the new cases.
 
 **A checker rule covers every way in, not only the one its tests write.**
 Three shapes recur:
-- A walk over what a function calls covers `new` too: a constructor is a call.
-  #562 accepted a lock taken in a constructor reached by `new`. #566 accepted a
-  constructor that sent on a channel, and native and Node printed different
-  answers.
-- A rule about a `using` binding covers every declarator of the statement.
-  `using a = m.lock(), b = n.lock()` slipped past #562's no-second-lock rule
-  and hung.
+- A walk over what a function calls covers `new` too: a constructor is a call,
+  and it can take a lock or send on a channel.
+- A rule about a `using` binding covers every declarator of the statement:
+  `using a = m.lock(), b = n.lock()` takes a second lock, and hangs if the rule
+  reads only the first.
 - A rule about what may reach an object also follows `this` out of its
-  constructor. In #566, `h.l = this` handed the parent a way to send inside the
-  scope's block.
+  constructor: `h.l = this` hands the parent a way to send inside the scope's
+  block.
 
 Each shape gets its own negative case. When a review finds one of them, probe
 its siblings in the same round.
+
+**An untyped emit-ts walk knows nothing.** In `src/emit-ts/*.ts`, read
+types only through `walk.typeAt`, and treat a null binding table
+(`nodeCallees`, `nodeLocals`, ...) under `walk.untyped` as unknown:
+call `walk.missType()`, never take the "not bound" branch.
 
 ## Nish-0, the subset `src/` is written in
 
@@ -146,8 +135,8 @@ A rewrite that moves the compiler's output must also do three things:
 - the rows it moves fall or hold;
 - `node tests/self/goldens.js --update` regenerates the goldens, and someone
   reads them;
-- `tests/nish-cmp.js` gets `DECLARED` entries for each corpus program whose IR
-  moves.
+- each corpus program whose IR moves gets a `DECLARED` entry, in a file of its
+  own under `tests/nish-cmp/`.
 
 `node scripts/same-ir.mjs --base <ref>` names the functions it changed.
 `docs/wp14-selfhost.md` §2 lists what `src/` already uses. The history of the
@@ -208,8 +197,8 @@ pipeline, one line per folder and where new code goes. This table is the detail.
 | `dump/` | the `--emit-checked` text (`dump.ts`), printed by both the driver and the dump entries, and the dump entry points the oracles spawn (`tokens.ts` `ast.ts` `checked.ts`) |
 | `break/` | `nish break`, undocumented on purpose: the director is `break.ts`, its scenes the other modules |
 
-Two modules that share a basename in one program (the twelve `emit.ts`, the
-four `strings.ts`) get their `.ll` named by their path below the entry's
+Two modules that share a basename in one program (the `emit.ts` files, the
+`strings.ts` files) get their `.ll` named by their path below the entry's
 directory, `codegen_strings.ll`, rather than by the basename alone
 (`Compilation.outputStems`).
 
@@ -222,11 +211,10 @@ handlers live on opposite sides of the cycle.
 A builtin is a function the checker knows by name, lowered by the emitter and
 supplied by both runtimes. It touches more files than its size suggests, and
 `tests/capabilities.js` and `tests/nish-cmp.js` fail the change that adds it,
-before any program calls it, so take the list whole. The worked examples are `secureZero` (#417), one call to a new
-`nish_wipe` in `runtime/runtime.c`, and the owner builtins `lstatOwnerModeSync`,
-`geteuid` and `isExecutableSync` (#425), each one call to an RT-9 primitive
-`runtime/runtime-host.c` already carried. #425 shows the whole list; #417
-predates #423's capabilities audit, so its `CAP_NONE` row came later.
+before any program calls it, so take the list whole. The worked examples are
+`secureZero`, one call to `nish_wipe` in `runtime/runtime.c`, and the owner
+builtins `lstatOwnerModeSync`, `geteuid` and `isExecutableSync`, each one call
+to an RT-9 primitive in `runtime/runtime-host.c`.
 
 - **`src/checker/builtins.ts`**: the name in `isBuiltinFunction`, and its rule in
   `checkBuiltinFunctionNamed` (arity, argument types, a statement position
@@ -248,25 +236,28 @@ predates #423's capabilities audit, so its `CAP_NONE` row came later.
   rows, or a row for a name the checker no longer accepts — before any program
   calls it.
 - **`runtime/nish.h`** and a runtime unit, when the builtin needs a new runtime
-  function, inside that unit's `.text*` ceiling in `tests/runtime-budgets.js` (#417 raised
-  `runtime.c`'s by the measured 21 bytes, with its reason beside the number).
+  function, inside that unit's `.text*` ceiling in `tests/runtime-budgets.js`.
+  When it does not fit, a separate area gets a unit of its own; only an
+  addition to the unit's own area raises the ceiling, with a measurement
+  ([`architecture.md`](architecture.md) → "The runtime has a budget per
+  translation unit").
 - **`runtime/shim.mjs`** (the Node twin, answering what the C answers),
   **`runtime/nish.mjs`** (its `provide` line), and **`runtime/nish.d.ts`** (the
   ambient declaration `npm run check` reads).
 - **`tests/nish-cmp.js`**: the released compiler refuses the new case and the
   new cookbook entry with `Unknown function`, so each gets its own `DECLARED`
-  entry, one `program` (and one `file` where only one moves: a new runtime
-  function adds a `declare` to `docs/cookbook/runtime-prelude.ll`, as #417's
-  did), never an every-program declaration. Its
+  entry, in a file of its own under `tests/nish-cmp/`, one `program` (and one
+  `file` where only one moves: a new runtime function adds a `declare` to
+  `docs/cookbook/runtime-prelude.ll`), never an every-program declaration. Its
   `changelog` is the pull request's subject as the generator renders it. The
-  rule: [`CLAUDE.md`](../CLAUDE.md#definition-of-done).
+  rule: ["The goldens"](#the-goldens).
 - The construct's usual set besides: a golden case with its `.ll` and `.out`,
   a `reject_*` case for each refusal, its `docs/LANGUAGE.md` rule, its
   `docs/IR_COOKBOOK.md` entry and `docs/cookbook/` program, and a line in
   `tests/differential/goldens/unfrozen.txt` for a case with no frozen rewrite.
 
 `src/` may not call the builtin until the seed declares it (the rolling
-freeze), which is why CLI-7 and CLI-9 waited a release after #425 (fixed by #486).
+freeze).
 
 ## Changing the runtime
 
@@ -278,26 +269,22 @@ Five pairings CI checks and a local run on one machine does not:
   `build.sh --runtime-from` exits 2 on every cached `nish --link` and
   `nish run`. In `runtimeUnits()` alone, moving the objects into the entry
   fails, the entry never gets its key, and the runtime cache is silently off.
-  #594 added `runtime/runtime-aes.c` and left the pairing to #598.
-- **A declaration added to `src/codegen/runtime.ts` moves `docs/IR_COOKBOOK.md`'s
-  runtime prelude.** The `<!-- cookbook:begin runtime-prelude -->` block is the
-  generated `--runtime-decls` output: regenerate it with
-  `docs/cookbook/regen.sh` in the same change, or CI's `regen.sh --check`
-  fails. #598's five `nish_aes_*` declarations moved it.
-- **A lowering skipped for wasm32 also covers the freestanding
-  `--profile wasm` route.** `scripts/build.sh --profile wasm` links IR that was
-  compiled for the host, so a wasm32 guard in the compiler never sees it. On
-  #598's first head, such a link of AES IR referenced `nish_aes_*` without
-  `runtime-aes.c`. A lowering that is not skipped there needs its unit in
-  that link: `build.sh`'s `wasm)` arm adds `runtime-aes.c` and
-  `runtime-bytes.c` to IR that names their symbols, and the `simd` section
-  links both IR kinds that way.
+- **A declaration added to `src/codegen/runtime.ts` moves
+  `docs/IR_COOKBOOK.md`'s runtime prelude.** The `<!-- cookbook:begin
+  runtime-prelude -->` block is the generated `--runtime-decls` output:
+  regenerate it with `docs/cookbook/regen.sh` in the same change, or CI's
+  `regen.sh --check` fails.
+- **A lowering skipped for wasm32 also covers the freestanding `--profile wasm`
+  route.** `scripts/build.sh --profile wasm` links IR that was compiled for the
+  host, so a wasm32 guard in the compiler never sees it, and the link
+  references symbols whose unit it does not have. A lowering that is not
+  skipped there needs its unit in that link: `build.sh`'s `wasm|wasm-host)`
+  arm adds a unit only for IR that needs it, and the `simd` section links both
+  IR kinds that way.
 - **A positive check gated on `/proc/cpuinfo` has a CI step that greps its
   PASS line.** A runner that masks the instructions takes the check's other arm
   and stays green, so the line that says the path ran is required in
-  `.github/workflows/ci.yml`, where the instructions are known to exist. #598's
-  "calls all four kernels" check was gated that way and required nowhere until
-  review.
+  `.github/workflows/ci.yml`, where the instructions are known to exist.
 - **A new libc call in `runtime/*.c` is reserved in `src/capabilities/c-symbols.ts`.** A
   program function that takes a C library name as its symbol is refused
   (NL3037), and the list it is refused from is held to what the toolchain
@@ -313,11 +300,11 @@ Five pairings CI checks and a local run on one machine does not:
 
 Before pushing a `src/` change, run locally the sections it touches,
 `node tests/run.js wasi` (with `WASI_SYSROOT=/usr`; read its skip line) and
-`node tests/run.js performance`, and regenerate the goldens; the whole suite
+`node tests/run.js selfhost`, and regenerate the goldens; the whole suite
 is CI's `test` shards ([`CLAUDE.md`](../CLAUDE.md#definition-of-done)).
 
 A new index in `src/` the prover cannot discharge is an NL9007 warning, and the
-`src/` ratchet in `node tests/run.js performance` fails on it. Prove it away
+`src/` ratchet in `node tests/run.js selfhost` fails on it. Prove it away
 with a guard; never raise `tests/perf-baseline.json`, which only moves down
 (`testing.md` → ["The performance gate"](testing.md#the-performance-gate)).
 
@@ -329,7 +316,7 @@ clang.
 | Tool | Compares |
 | --- | --- |
 | the golden cases | every `tests/cases/` and `tests/link/` program against its `.ll`, `.out`, `.err` and `.stdout` — the specification of every lowering and every refusal |
-| `tests/nish-cmp.js` | the last **released** compiler against the one HEAD builds, byte for byte over the corpus: every module's IR and the four WP8 sidecars. A difference fails unless `DECLARED` names it and `CHANGELOG.md` carries the words — the successor to `ir_oracle.js` and `interop_oracle.js` |
+| `tests/nish-cmp.js` | the last **released** compiler against the one HEAD builds, byte for byte over the corpus: every module's IR and the four WP8 sidecars. A difference fails unless a `DECLARED` entry, in `tests/nish-cmp/` or the older list in the tool, names it and `CHANGELOG.md` carries the words — the successor to `ir_oracle.js` and `interop_oracle.js` |
 | `tests/self/goldens.js` | stage1 against `tests/self/goldens/`: the `--emit-checked` dump of the corpus and of `src/`, and the stdout of the types, diagnostics and symbols drivers — the successor to the four stage0 oracles that compared those (WP19 G2.4) |
 | `tests/lexer-oracle.js` | `src/syntax/lexer.ts` against the `typescript` scanner, token for token |
 | `tests/parser-oracle.js` | `src/syntax/parser.ts` against the `typescript` parser, node for node and span for span |
@@ -374,8 +361,8 @@ and nothing else. **When an edit touches a line one of them targets, keep that
 line byte-identical and add the change beside it.** Folded into the line, the
 text no longer matches and the check fails with "the mutation did not apply";
 moved, it can match somewhere else first, and the mutation then tests a line
-the gate was never about. #425 met this against #423's capabilities audit:
-`geteuid` is `CAP_ENV` like `getenv`, and it went in as its own
+the gate was never about. For example,
+`geteuid` is `CAP_ENV` like `getenv`, and it is its own
 `if (name === "geteuid")` below the untouched `if (name === "getenv") {`
 rather than into that condition. Before editing `src/diagnostics/codes.ts`,
 `src/checker/builtins.ts` or `src/capabilities/capabilities.ts`, grep `tests/run.js` for the text.
@@ -393,7 +380,8 @@ node tests/run.js self                 # all of them, as the suite runs them
 ```
 
 Each program is independent of every other, so the corpus-wide tools compare
-`--jobs` at a time, one job per core and capped at eight (`tests/pool.js`).
+`--jobs` at a time: one job per two cores, capped at eight and at one per 3 GB
+of half the machine's memory (`tests/pool.js`).
 Results are walked in corpus order whatever order they finish in, so the
 summary and the named failures are the same at any width: **`--jobs 1` is the
 sequential runner, and is the first thing to reach for when a parallel run says
@@ -404,15 +392,13 @@ something surprising.**
 ```bash
 node tests/self/goldens.js                  # verify all of them, ~2.5 min
 node tests/self/goldens.js checked --verbose
-npm run test:update                         # regenerate, with the .ll goldens
+npm run test:update                         # regenerate these, and write any missing .ll
 node tests/self/goldens.js --update         # regenerate these alone
 npm run sync-main                           # merge origin/main, regenerate, stage
 ```
 
-They were written by stage1 while stage0 still agreed with it byte for byte,
-which is what made them the agreed behaviour rather than one compiler's
-opinion. Regenerating one now records what the compiler says today, so read the
-diff before committing it. **One store is frozen rather than regenerated**:
+Regenerating one records what the compiler says today, so read the diff before
+committing it. **One store is frozen rather than regenerated**:
 `tests/differential/goldens/rewrites.txt`, the WP13 oracle's JavaScript, whose
 reference was stage0's *checker* — the rewrite needs the static type of every
 expression and `src/` has no rewriter — so it cannot be rewritten at all, only
@@ -427,20 +413,60 @@ pull requests collide only when they change the same module.
 **`checked/` is regenerated, never edited or merged by hand.** It is stage1's
 `--emit-checked` dump of the corpus and of `src/`, so any change to `src/`, to
 `std/` or to a positive `tests/cases/*.ts` moves the files of the modules it
-touches, and a plan stage that changes `src/` or `std/` owns them (#532
-regenerated them outside its declared files). `npm run sync-main` fetches,
-merges `origin/main`, drops every conflicted golden under
+touches, and a plan stage that changes `src/` or `std/` owns them. `npm run
+sync-main` fetches, merges `origin/main`, drops every conflicted golden under
 `tests/self/goldens/`, runs both `--update`s and stages what they wrote; it
 stops on any other conflict, the frozen `tests/differential/goldens/` store's
 included, for `-- --continue` once it is resolved, and never commits, so read
 the staged diff before `git commit --no-edit`. When another `src/` or `std/`
 pull request lands first, sync even if git reports no conflict, and merge only
 once CI is green on that head: the goldens and the `.ll` the two changes share
-move without a textual conflict (#549 after #547). Where the merge queue is on
-for `main`, CI's `merge_group` run catches that pair by testing each pull
-request on top of the ones queued ahead of it. A new positive `tests/cases/*`
-is registered with `node tests/differential/goldens.js --update` in the same
-commit, or `differential: the frozen rewrites` fails (#548).
+move without a textual conflict, and no run on `main` catches that pair
+afterwards: the next pull request does, or the Release PR. A new positive
+`tests/cases/*` is registered with
+`node tests/differential/goldens.js --update` in the same commit, or
+`differential: the frozen rewrites` fails.
+
+A change to `std/` or `src/` that moves any nish-cmp corpus program's IR adds
+narrow `DECLARED` entries (program + file, the PR's release-note words) in the
+same PR; run nish-cmp before pushing. They go in a file of the change's own,
+`tests/nish-cmp/<slug>.js`, whose format is
+[`tests/nish-cmp/README.md`](../tests/nish-cmp/README.md), so two PRs that both
+move IR do not conflict. The `DECLARED` list in `tests/nish-cmp.js` is still
+read and takes no new entries. After the release that ships the change, the
+file is deleted.
+
+**A PR that moves IR lists what it regenerated.** Its body names each pin
+command it ran with its exit status: `node tests/nish-cmp.js --no-sidecars`
+on the programs it moves, `NISH=build/nish bash docs/cookbook/regen.sh
+--check` (a new `docs/cookbook/*.ts` snippet needs its `cookbook:begin`
+marker, which `--check` does not enforce), and an `--emit-panics` run on each
+new runtime check the emitter writes outside the panic-site path.
+
+A change that makes a refused program compile (or a compiling one refuse)
+adds `file: "exit"` `DECLARED` entries, in a file of its own under `tests/nish-cmp/`,
+for each corpus program it flips, and greps `docs/wp*.md`, `docs/MASTER_PLAN.md` and
+`tests/**` comments for the old rule's wording and its test names, not only
+`docs/LANGUAGE.md` and the guide.
+
+**`std/` line moves and panic proofs are pinned.** An edit that adds or
+removes lines in a `std/*.ts` file moves every `std/<file>.ts:LINE:COL` in
+`tests/link/*/expected.caps.json`, `tests/wordings/*.err` and
+`docs/reference/diagnostics/`, the layout and panic-message pins in
+`tests/run.js` (`std/compress/deflate.ts:909:14: layout: ...`), and every
+`"module":"std/<file>.ts"` site's `"line"` and `"column"` in
+`tests/link/*/expected.panics`: grep `std/<file>.ts:[0-9]` and
+`"module":"std/<file>.ts"` across `tests/` and `docs/`, and regenerate them
+from the compiler's output in the same PR (`expected.panics` with
+`node tests/run.js <name> --update-link-goldens`). A `nish:simd` access whose
+lanes `bounds.ts` proves in range is recorded as a proven index site and an
+unguarded one as unproven (`src/analysis/attributes.ts`), so `std/` code a
+`--deny-panics` caller can reach uses only guarded ones.
+
+**nish-cmp hides a wasm32 program behind its sidecars.** A default run reports
+a wasm32 program whose sidecar build both compilers refuse as "refused by
+both", not as a difference. Before concluding that a wasm32 change needs no
+`DECLARED` entry, run it again with `--no-sidecars`.
 
 ## Habits that have paid off
 

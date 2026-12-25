@@ -236,7 +236,7 @@ function qcShortTo(c: QcClient, dcid: u8[], payload: u8[], firstBits: i32): u8[]
   sharedWrite: +0:5
   calls: n32 nish.quicShortHeader nish_panic_index nish_panic_overflow qcSeal
   pointer c: size=232 writesThrough=true captured=false
-  pointer dcid: size=0 writesThrough=false captured=false passedTo=nish.quicShortHeader#0
+  pointer dcid: size=0 writesThrough=false captured=false passedTo=nish.quicShortHeader#0 qcSeal#1
   pointer payload: size=0 writesThrough=false captured=false passedTo=qcSeal#3
   stackSites=0 stackLocals=0
   local -2:9 header: u8[] | null (const)
@@ -397,7 +397,7 @@ function qcFinish(c: QcClient, serverHello: u8[]): void -> @qcFinish [exported]
   escaping: serverHello
   calls: cat clientFinish clientSharedOf leafPublic nish.secret$arr.u8 nish.tlsDeriveSecret nish.tlsEarlySecret nish.tlsHandshakeSecret nish.tlsMasterSecret nish.wipe$$Secret$arr.u8 qcAead quicKeysOf secretCopy transcriptHash
   pointer c: size=232 writesThrough=true captured=false
-  pointer serverHello: size=0 writesThrough=true captured=true passedTo=clientFinish#2 clientSharedOf#0
+  pointer serverHello: size=0 writesThrough=true captured=true passedTo=clientFinish#2 clientSharedOf#0 nish.secret$arr.u8#0
   stackSites=1 stackLocals=0
   local -1:9 h: i32 (const)
   callee +0:12 clientFinish -> @clientFinish
@@ -448,7 +448,7 @@ function qcSendHello(conn: QuicConnection, c: QcClient, hello: u8[], offset: i64
   calls: n32 qcCrypto qcExchange qcInitial
   pointer conn: size=768 writesThrough=true captured=false passedTo=qcExchange#0
   pointer c: size=232 writesThrough=true captured=false passedTo=qcExchange#1 qcInitial#0
-  pointer hello: size=0 writesThrough=false captured=false passedTo=qcCrypto#1
+  pointer hello: size=0 writesThrough=false captured=false passedTo=qcCrypto#1 qcInitial#1 qcExchange#2
   pointer before: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +1:9 from: i32 (const)

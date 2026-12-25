@@ -1,0 +1,16 @@
+{
+  "name": "caps-same-name-two-grants",
+  "private": true,
+  "nish": {
+    "capabilities": {
+      "dependencies": {
+        "pkg_http": [
+          "process.spawn"
+        ],
+        "http": [
+          "net"
+        ]
+      }
+    }
+  }
+}

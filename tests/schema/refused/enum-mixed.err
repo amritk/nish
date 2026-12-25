@@ -1,0 +1,1 @@
+schema: refused/enum-mixed.json: #/properties/a/enum: values of two types, `string` and `integer`, are an untagged union, which has no typed-JSON form

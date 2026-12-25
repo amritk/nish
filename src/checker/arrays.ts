@@ -323,7 +323,7 @@ export const typedArraySpelling = (ctx: CheckContext, expr: Node, scope: Scope):
     if (holder < 0) {
       return ""
     }
-    const owner = ctx.program.struct(ctx.table.nameOf(ctx.table.stripNull(holder)))
+    const owner = ctx.program.structByType(ctx.table.stripNull(holder))
     if (owner === null) {
       return ""
     }
@@ -565,6 +565,10 @@ const checkAsTemplateCall = (
   // parent's span, and a receiver outside that span could not be placed.
   args.start = access.children[0].start
   call.children[0] = name
+  // The receiver and the arguments have a new parent, so the links are taken
+  // again after checking: escape analysis reads from them where the receiver
+  // goes, and most of these templates can hand it, or its elements, back.
+  ctx.program.gathered = true
   return checkGenericCall(ctx, call, template, scope)
 }
 
@@ -1146,7 +1150,7 @@ export const referenceRoot = (expr: Node): string => {
 
 /**
  * The class `expr`'s slots hold inline, or the empty string when `expr` is not
- * an array that stores its elements by value. The *name* is what two arrays are
+ * an array that stores its elements by value. The *symbol* is what two arrays are
  * compared by when one of them cannot be named: element types are exact here,
  * so a `FunctionSig[]` and an `ImportBinding[]` are never the same array.
  */
@@ -1156,7 +1160,7 @@ export const inlineArrayElement = (program: CheckedProgram, table: TypeTable, ex
     return ""
   }
   const info = inlineElementStruct(program, table, table.refOf(type))
-  return info === null ? "" : info.name
+  return info === null ? "" : info.symbol
 }
 
 /** How the root is spelled in a message; an unnameable receiver borrows the type's name. */

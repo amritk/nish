@@ -1,0 +1,22 @@
+# Cloudflare Pages response headers for playground.nishlang.com
+# (docs/wp98-playground.md, S4). playground/build.mjs copies this file into
+# dist/ beside the page, and its --serve answers with the same headers.
+#
+# COOP and COEP make the page cross-origin isolated, which the
+# SharedArrayBuffer behind a program's stdin needs. CORP lets the page's own
+# scripts and workers load under COEP.
+#
+# Every name in dist/ is fixed, not hashed, so a cached file could outlive the
+# build it came from and reach a newer page: everything is revalidated. The
+# large files are kept by the build worker instead, in a cache whose name
+# changes with their contents. A path matching two rules gets both rules'
+# headers, so no path may match two Cache-Control rules; one rule for every
+# path keeps that true (node tests/run.js playground).
+
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  Cross-Origin-Resource-Policy: same-origin
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cache-Control: no-cache

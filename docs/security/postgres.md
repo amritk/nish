@@ -98,14 +98,15 @@ its bytes are untrusted: every escape is checked, `%00` and a bare NUL are
 refused, so a decoded path cannot end early at a NUL (PG-19), the user
 information ends where `libpq` ends it or the URL is refused (PG-20), and a socket
 path too long for `sun_path` is refused rather than cut to a shorter path
-that names another socket (PG-18). Neither panics on any input (the seeded
+that names another socket (PG-18), and an `sslmode` that is none of libpq's
+six is refused (PG-49). Neither panics on any input (the seeded
 URLs under "Properties verified").
 
 ## Scope
 
 | File | Functions |
 | --- | --- |
-| `std/net/postgres.ts` | `PgConfig`; `PgError`; `PgPassword`; `PgConnection` (the constructor, `received`, `receive`, `sent`, `closed`, `dispose`, `next`, `compact`, `fail`, `passwordWiped`, `dispatch`, `reserveColumns`, `readRow`, `readDescription`, `readError`, `authenticate`, `scramStart`, `scramContinue`, `scramFinal`, the builders `prepare`, `closeStatement`, `bindStart`, the `param*` calls with `paramIntArray`, `paramInt4Array` and `paramInt8Array`, the array builder `arrayStart`, `arrayElement`, `arrayInt`, `arrayNull` and `arrayEnd`, the binary array builder `binaryArrayStart`, `binaryArrayInt` and `binaryArrayNull`, the parameter format codes written at `bindEnd`, `bindEnd`, `bindCancel`, `sync`, `terminate`, the output reservation and its compaction, and the row readers); `PgText`; `PgArrayWalker`; `PgPool` (the constructor, `register`, `request`, `waiting`, `inFlight`, `dispatch`, `send`, `wanted`, `connect`, `connection`, `next`, `anyReady`, `passwordWiped`, `dispose`) and `PgPoolSlot`; `PgBatchConfig`; `PgBatcher` (the constructor, `waiting`, `addInt`, `addText`, `takeDue`, `take`, `row`, `end`, `fail`, `next`, and the private helpers they call) and `PgBatchRun`; `PgBatchClockConfig`, `PgBatchClock` and `PgBatchTurns`, which take only the program's own times and counts, never a server's bytes; the helpers `pgCopyBytes`, `pgBytesOf`, `pgDecimalLength`, `pgPutDecimal`, `pgHasNul`, `pgFind`, `pgBytesAre`; the connection targets `PgTarget`, `pgTarget` and `pgTargetUrl`, with their helpers `pgTargetFailed`, `pgDecoded` (which calls `urlDecode` from `std/net/url.ts`, audited in [url.md](url.md)) and `pgPortValue`; `PgBatcher.shed`; `PgConfig.tls`, `tlsRootsPath` and `tlsServerName`, `pgSslRequest` |
+| `std/net/postgres.ts` | `PgConfig`; `PgError`; `PgPassword`; `PgConnection` (the constructor, `received`, `receive`, `sent`, `closed`, `dispose`, `next`, `compact`, `fail`, `passwordWiped`, `dispatch`, `reserveColumns`, `readRow`, `readDescription`, `readError`, `authenticate`, `scramStart`, `scramContinue`, `scramFinal`, the builders `prepare`, `closeStatement`, `bindStart`, the `param*` calls with `paramIntArray`, `paramInt4Array` and `paramInt8Array`, the array builder `arrayStart`, `arrayElement`, `arrayInt`, `arrayNull` and `arrayEnd`, the binary array builder `binaryArrayStart`, `binaryArrayInt` and `binaryArrayNull`, the parameter format codes written at `bindEnd`, `bindEnd`, `bindCancel`, `sync`, `terminate`, the output reservation and its compaction, and the row readers); `PgText`; `PgArrayWalker`; `PgPool` (the constructor, `register`, `request`, `waiting`, `inFlight`, `dispatch`, `send`, `wanted`, `connect`, `connection`, `next`, `anyReady`, `passwordWiped`, `dispose`) and `PgPoolSlot`; `PgBatchConfig`; `PgBatcher` (the constructor, `waiting`, `addInt`, `addText`, `takeDue`, `take`, `row`, `end`, `fail`, `next`, and the private helpers they call) and `PgBatchRun`; `PgBatchClockConfig`, `PgBatchClock` and `PgBatchTurns`, which take only the program's own times and counts, never a server's bytes; the helpers `pgCopyBytes`, `pgBytesOf`, `pgDecimalLength`, `pgHasNul`, `pgFind`, `pgBytesAre`; the connection targets `PgTarget`, `pgTarget` and `pgTargetUrl`, with their helpers `pgTargetFailed`, `pgDecoded` (which calls `urlDecode` from `std/net/url.ts`, audited in [url.md](url.md)), `pgPortValue` and `pgSslModeTls`; `PgBatcher.shed`; `PgConfig.tls`, `tlsRootsPath` and `tlsServerName`, `pgSslRequest` |
 | `std/net/postgres-async.ts` | `PgAsyncPool` (the constructor, `live`, `close`); `PgAsyncParams`; `PgAsyncResult` (`ok`, `text`, `isNull`, `int`, `cell`); `pgAsyncConnect`, `pgAsyncStartup`, `pgAsyncClaim`, `pgAsyncRelease`, `pgAsyncQuery`, `pgAsyncPrepare`, `pgAsyncSeat`, `pgAsyncSend`, `pgAsyncTurn`, `pgAsyncAnswer`, `pgAsyncDone`, and the helpers they call: `pgAsyncForget`, `pgAsyncSlot`, `pgAsyncWaitFailure`, `pgAsyncWaitUntil`, `pgAsyncSince`, `pgAsyncSignal`, `pgAsyncDrain`, `pgAsyncPark`, `pgAsyncSeatOf`, `pgAsyncAhead`, `pgAsyncLostSeat`, `pgAsyncReady`, `pgAsyncDoom`, `pgAsyncFree`, `pgAsyncWakePool`, `pgAsyncFreeSeats`, `pgAsyncUnqueue`, `pgAsyncAbandon`, `pgAsyncSettle`, `pgAsyncSkippable`, `pgAsyncSkip`, `pgAsyncPlain`, `pgAsyncSkipAny`, `pgAsyncLabel`, `pgAsyncScan`, `pgAsyncLost`, `pgAsyncCheckCaps`, `pgAsyncEncode`, `pgAsyncBytes` (which also refuses a NUL), `pgAsyncRead`, `pgAsyncRow`, `pgAsyncError`, `pgAsyncDecimal`, and the bounded steps they share: `pgAsyncSeatAt`, `pgAsyncInTurn`, `pgAsyncPast`, `pgAsyncStep`, `pgAsyncGap`, `pgAsyncRoom`, `pgAsyncTook`, `pgAsyncPair`, `pgAsyncPushI32`, `pgAsyncCount`, `pgAsyncUncount`, `pgAsyncUnprepare`, `pgAsyncUnskip`, `pgAsyncBroken`, `pgAsyncZeroed` |
 | `std/crypto/scram.ts` | `scramSha256SaltedPassword`, `scramSha256ClientProof`, `scramSha256ServerSignature`, and their helpers `scramAscii`, `scramSha256Wiped`, `scramClientProofExposed` and `scramServerSignatureExposed`: the SCRAM-SHA-256 arithmetic `scramContinue` calls, moved out of `postgres.ts` (where it was `pgSaltedPassword`, `pgSha256Wiped` and `pgScramKeys`) so that `specs/scram-sha256.md` can hold it to RFC 7677's exchange |
 | `std/net/postgres-carrier.ts` | `PgCarrierLimits`; `openPgCarrier` and its checks `pgCarrierFault` and `pgCarrierTryTrust`; the TLS helpers `pgCarrierTrust` and `pgCarrierTlsStart`, the SSLRequest and its one-byte answer, and the TLS record pass in front of each slot's reads and writes; `PgCarrier` (the constructor, `attach`, `run`, `runInt`, `runText`, `request`, `connection`, `send`, `next`, `close`, and the private helpers they call: the poll pass, connect and its timeout, the read and write of each slot, the routing of pool events to queries and batched executions, the ticket map, the free stacks and the shedding of a lost execution's requests; the per-slot, per-query, per-execution and per-batcher records `PgCarrierSlot`, `PgCarrierQuery`, `PgCarrierExecution` and `PgCarrierBatch`, and their lookups `slotAt`, `queryAt`, `executionFor`, `batcher` and `attached`) |
@@ -170,7 +171,8 @@ WP49, is accepted, and PG-38, found when a serve handler first ran the pool
 against a live server, is fixed. PG-39 to PG-41 come with the pool's
 pipelining (WP49 stage 6): PG-39 holds, PG-40, PG-42 and PG-43 are fixed and
 PG-41 is accepted. PG-45, from the entropy-result plan (#2559), is fixed,
-PG-46 is accepted, PG-47 is open, and PG-48, from the std kept-panics sweep (#2595), is fixed.
+PG-46 is accepted, PG-47 is open, PG-48, from the std kept-panics sweep (#2595),
+is fixed, and PG-49, a URL's `sslmode` (#3865), is fixed.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
@@ -222,6 +224,7 @@ PG-46 is accepted, PG-47 is open, and PG-48, from the std kept-panics sweep (#25
 | PG-46 | Low | `PgCarrier.connectAndFlush` | Under PG-45's route a slot whose nonce draw fails stays wanted, and the next pass draws again: while the operating system keeps giving no randomness, a query queued on the carrier waits for a connection rather than failing. | **Accepted, untested.** Read in the source, both ways: a source that fails once and recovers should cost a pass, not the query, and a source that never recovers should hold queued queries until their own deadline, where one is set (a route's `deadline`), the carrier adding none. No check runs either: the starved check above pins only that no socket is made, not whether a later draw connects or how long the query waits. |
 | PG-47 | Low | `pgCarrierTlsStart` | A TLS start whose client random was drawn and whose key shares were refused, or whose X25519 share was drawn and P-256 share refused (or, since PQ S4, whose P-256 share was drawn and 64-byte ML-KEM seed refused), must fail the connection as a start that drew nothing does; and the key share bytes drawn before the refusal are zeroed (`secureZero` of both key arrays) so none outlives the failed start. | **Open, untested.** Both are read in the source only. The starved helper refuses every draw of 32 bytes, so the client random's draw fails first and the later branches never run; and no check reads the key arrays after a refused draw, so taking the `secureZero` calls out fails nothing; the same holds for the ML-KEM seed's draw and its `secureZero` (PQ S4). |
 | PG-48 | Low | `openPgCarrier`, `pgCarrierFault`, `pgCarrierTryTrust` | A carrier the program cannot make for a reason outside its own code, a roots file that is not there under `PG_TLS_VERIFY_FULL` or a poll set the kernel refuses for want of a descriptor, must reach the program as a value it can answer, not stop the process. Before, the only way to make a carrier was its constructor, which panics on both. | **Fixed.** `openPgCarrier` takes the constructor's arguments and answers a cap out of range, a failed target, a host name, TLS on a Unix socket, missing roots and a failed `pollCreate` as an `Err`, checked in that order before anything is made, and hands the poll set and the trust it made to the constructor. `link/std_postgres_carrier_open` passes each `Err` branch but `pollCreate` through `openPgCarrier`: each of the four caps on both sides of its range (queries and executions 0 and 65537, connectTimeoutMs 0 and 3600001, watch -1 and 16), an empty host (a failed target), the host name `localhost`, `PG_TLS_REQUIRE` on a Unix socket and verify-full with no roots answer `Err`, and a Unix socket without TLS and `PG_TLS_REQUIRE` over TCP answer `Ok`. It fails when any one of those twelve guards is taken out (each of the eight cap comparisons, the target, host, Unix-TLS and roots checks), measured by removing each in turn; and `net_http_server_open: openHttpServer answers a limit out of range and a failed pollCreate as an Err, as openPgCarrier does a failed pollCreate, and opens once a descriptor is back` fails when the `pollCreate` check is. The constructor keeps its panics, each its documented contract. |
+| PG-49 | Low | `pgTargetUrl`, `PgTarget.tls`, `pgCarrierFault` | A URL's `sslmode` is the least TLS its connection takes, and must not be dropped without a word. | **Fixed.** `pgTargetUrl` reads `sslmode` with `pgSslModeTls` into `PgTarget.tls` and answers `PG_TARGET_BAD_SSLMODE` for a value that is not one of libpq's six; `pgCarrierFault` refuses a pool whose `PgConfig.tls` is below it, so `openPgCarrier` answers an `Err` and the constructor panics ([TLS in the carrier](#tls-in-the-carrier)). `link/std_postgres_sslmode` (42 checks) covers each value, the refused ones, the last of two, a Unix socket, and `openPgCarrier` for the modes against the three `PgConfig.tls` settings. It failed before and passes after, and fails when any one value's mapping, the refusal, the Unix exemption or the comparison is taken out. |
 
 The proof `scramSha256ClientProof` answers and the server signature
 `scramSha256ServerSignature` answers, kept for the final message, are neither
@@ -245,7 +248,6 @@ A panic is for the program's own mistakes, never for a server's bytes:
 | `received` | a count past `inputRoom()` | — |
 | `receive` | a window outside its source | `link/std_postgres_receive_panic` |
 | `sent` | a count past the bytes queued | — |
-| `pgPutDecimal` | a window outside the output buffer ("a decimal outside its room"); its one caller, `putDecimal`, reserves `pgDecimalLength(value)` bytes first, so no input reaches it. That reservation was a flat 20 bytes before; the buffer may now grow one call later, and `paramInt`'s `maxOutput` check still counts 20, and the bytes sent are unchanged | `link/std_postgres_decimal`, which ends a number at the buffer's last byte and never reaches it |
 | `pgFind` | a range outside the buffer; every caller passes one inside a framed message, so no input reaches it | the fuzz below, which never reaches it |
 | `scramClientProofExposed` (`std/crypto/scram.ts`) | an HMAC shorter than 32 bytes; `hmacSha256` always answers 32 | — |
 | `PgPool` constructor | a size outside 1..1024 ("a PgPool size out of range") | `link/std_postgres_pool_size_panic` (1025 slots, after 1024 are taken) |
@@ -291,6 +293,7 @@ A panic is for the program's own mistakes, never for a server's bytes:
 | `PgConnection` constructor (and `pgAsyncConnect`, which makes one) | `PgConfig.tls` other than `PG_TLS_DISABLE`: only `PgCarrier` speaks TLS, and a connection driven by hand would run in the clear ("PgConfig.tls asks for TLS, which only PgCarrier speaks") | `link/std_postgres_tls_connection_panic` (`PG_TLS_VERIFY_FULL`, after `PG_TLS_DISABLE`) |
 | `PgPool.connect` | `PgConfig.tls` other than `PG_TLS_DISABLE` on a pool no `PgCarrier` drives (the carrier marks its pool with `carryTls`, and its connections are made with a cleartext copy of the config under the carrier's TLS) | `link/std_postgres_tls_pool_panic` (`PG_TLS_REQUIRE`, after `PG_TLS_DISABLE`) |
 | `PgCarrier` constructor | `PgConfig.tls` other than `PG_TLS_DISABLE` on a Unix socket target ("PgConfig.tls asks for TLS on a Unix socket") | `link/std_postgres_tls_unix_panic` (`PG_TLS_REQUIRE`, after `PG_TLS_DISABLE`) |
+| `PgCarrier` constructor | `PgConfig.tls` below the target's `tls`, which a URL's `sslmode` sets ("PgConfig.tls asks for less than the target's sslmode"); `openPgCarrier` answers it as an `Err` (PG-49) | through `openPgCarrier`: `link/std_postgres_sslmode` ("disable under require" and the rest) |
 | `PgCarrier` constructor, through `pgCarrierTrust` | `PG_TLS_VERIFY_FULL` with no root certificate read from `tlsRootsPath`, or from the system's store when it is empty ("PG_TLS_VERIFY_FULL with no root certificate to read") | `link/std_postgres_tls_roots_panic` (a roots file that is not there, after `PG_TLS_REQUIRE`, which reads none); `openPgCarrier` answers it as an `Err`: `link/std_postgres_carrier_open` (PG-48) |
 | `PgCarrier.attach` | past 8 batchers, or where `PgPool.register` refuses: after the pool connected, a NUL in the name or SQL, past 256 statements | `link/std_postgres_carrier_attach_panic` (a ninth, after eight) |
 | `PgCarrier.runInt`, `runText`, through `attached` | a batcher id `attach` never gave ("PgCarrier batcher id out of range") | `link/std_postgres_carrier_batcher_panic` (id 1 with only id 0 attached) |
@@ -330,9 +333,14 @@ by `runInt` and `runText`, as above.
 Two more are gone since WP81 S2, both guards on an internal helper's
 window. `pgFind` read past its buffer as a panic; it now reads a window past
 `b`'s end as one without the byte, which every caller refuses as a malformed
-message. `pgPutDecimal` panicked on a decimal outside its room; it now
-answers -1 and writes nothing. Every caller bounds the window before the
-call, so no test reaches either path.
+message. Every caller bounds the window before the call, so no test reaches
+it. `pgPutDecimal` panicked on a decimal outside its room; its place is taken
+by `nish/bytes` `putDecimalI64`, which answers -1 and writes nothing when the
+number does not fit. `putDecimal` then reserves `pgDecimalLength(value)`
+bytes and writes again, so the buffer grows only when the number does not
+fit; `paramInt`'s `maxOutput` check still counts 20.
+`link/std_postgres_decimal` ends a number at the buffer's last byte and
+starts one with no room left; two of its lines fail without the second write.
 
 The socket windows are proven since WP88 S4: no `netRead` or `netWrite`
 in `std/net/postgres-async.ts` or `std/net/postgres-carrier.ts` keeps a
@@ -374,6 +382,14 @@ WP39 E6 closes PG-9 for `PgCarrier`. `PgConfig.tls` picks one of three modes:
   `tlsRootsPath` (the system's store when it is empty) and the leaf checked
   for `tlsServerName`, or the target's host when that is empty. This is the
   mode that defeats the PG-9 attacker.
+
+A target made from a URL holds what its `sslmode` asks for in `PgTarget.tls`:
+`PG_TLS_REQUIRE` for `require`, `PG_TLS_VERIFY_FULL` for `verify-ca` and
+`verify-full` (the module has no mode that checks the chain and not the name),
+and `PG_TLS_DISABLE` for `disable`, `allow`, `prefer` and a URL with none. It
+is a floor, not a setting: the carrier refuses a `PgConfig.tls` below it, and
+one above it stands. A Unix socket's `sslmode` is checked and asks for nothing
+(PG-49).
 
 Each connection writes the 8-byte SSLRequest (`pgSslRequest`, code
 80877103), and only once all eight bytes are out reads exactly one byte of
@@ -425,7 +441,8 @@ program that calls it by hand has chosen the clear, as if it set `tls` to
 
 Out of scope: TLS for the async pool (`std/net/postgres-async.ts`) and for
 `PgPool` driven by hand, whose bytes the program moves itself: both have
-no TLS, and both refuse a `PgConfig` that asks for it (above);
+no TLS, both refuse a `PgConfig` that asks for it (above), and neither reads
+`PgTarget.tls`, so a program that gives one a URL's target compares it itself;
 client certificates (`sslcert`), which TLS-7 records the client does not
 offer; and `sslnegotiation=direct`, PostgreSQL 17's TLS without the
 SSLRequest.

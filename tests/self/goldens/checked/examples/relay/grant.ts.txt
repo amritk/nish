@@ -97,7 +97,7 @@ function grantSha256(data: u8[]): u8[] -> @grantSha256
   local +0:9 k: u32[] (const)
   local +10:9 h: u32[] (const)
   local +14:9 m: u8[] (const)
-  local +15:12 i: i32 (let)
+  local +15:14 x: u8 (const)
   local +22:9 bits: u64 (const)
   local +23:12 i: i32 (let)
   local +27:9 w: u32[] (const)
@@ -119,7 +119,7 @@ function grantPadHash(key: u8[], pad: i32, data: u8[]): u8[] -> @grantPadHash
   stackSites=1 stackLocals=1
   local +0:9 block: u8[] (const)
   local +1:12 k: i32 (let)
-  local +4:12 k: i32 (let)
+  local +4:14 x: u8 (const)
   local +7:9 digest: u8[] (const)
   callee +7:24 grantSha256 -> @grantSha256
   callee +8:3 wipe<u8[]> -> @nish.wipe$arr.u8
@@ -127,8 +127,8 @@ function grantHmac(key: u8[], message: u8[]): u8[] -> @grantHmac [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via grantHmac
   calls: grantHmac grantPadHash grantSha256 nish.wipe$arr.u8
-  pointer key: size=0 writesThrough=false captured=false passedTo=grantSha256#0 grantPadHash#0 grantPadHash#0
-  pointer message: size=0 writesThrough=false captured=false passedTo=grantHmac#1 grantPadHash#2
+  pointer key: size=0 writesThrough=false captured=false passedTo=grantSha256#0 grantHmac#0 nish.wipe$arr.u8#0 grantPadHash#0 grantPadHash#2 nish.wipe$arr.u8#0 grantPadHash#0
+  pointer message: size=0 writesThrough=false captured=false passedTo=grantHmac#1 grantPadHash#2 grantPadHash#2 nish.wipe$arr.u8#0
   stackSites=0 stackLocals=0
   local +0:11 hashed: u8[] (const)
   callee +0:26 grantSha256 -> @grantSha256
@@ -144,7 +144,7 @@ function grantTagHolds(key: u8[], signed: u8[]): boolean -> @grantTagHolds$
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via grantHmac
   calls: grantHmac nish.timingSafeEqualAt nish.wipe$arr.u8 nish_arena_mark nish_arena_release nish_array_grow
-  pointer key: size=0 writesThrough=false captured=false passedTo=grantHmac#0
+  pointer key: size=0 writesThrough=false captured=false passedTo=grantHmac#0 nish.timingSafeEqualAt#0 nish.wipe$arr.u8#0
   pointer signed: size=0 writesThrough=false captured=false passedTo=nish.timingSafeEqualAt#2
   stackSites=1 stackLocals=1
   local +0:9 n: i32 (const)
@@ -196,7 +196,7 @@ function GrantVerifier.verify(this: GrantVerifier, buf: u8[], off: i32, len: i32
   callee -55:14 grantReject -> @grantReject
   callee -51:14 grantReject -> @grantReject
   local -49:11 mac: u8[] (const)
-  local -48:14 k: i32 (let)
+  local -48:16 x: u8 (const)
   callee -45:10 exposeWith<u8[], u8[], boolean, grantTagHolds> -> @nish.exposeWith$arr.u8$arr.u8$bool$fn.13.grantTagHolds
   callee -44:14 grantReject -> @grantReject
   local -40:11 payload: u8[] | null (const)

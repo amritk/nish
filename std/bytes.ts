@@ -43,16 +43,16 @@
  * their callers rely on, where this module panics.
  *
  * **Under Node (`docs/RUN_UNDER_NODE.md`) the `u16` and `u32` functions are
- * expected to answer as they do natively**, because the top byte of a `u32` is
- * multiplied in rather than shifted and each byte written is masked before
- * its `toU8`: there `<<` turns bit 31 into a sign and the prelude's `toU8`
- * and `toU32` saturate, and natively the multiply and the mask fold into the
- * shift and the truncation. The others do not yet answer there: the `i32`
- * functions, and the `f32` ones built on them, cross between signed and
- * unsigned with `toI32` and `toU32`, which the prelude saturates too
- * (`setI32LE(b, 0, -2)` writes zeros), and the
- * 64-bit functions and `f64` meet its BigInt `u64` and `i64`, which `toU8`
- * refuses.
+ * expected to answer as they do natively**: there `<<` turns bit 31 into a
+ * sign, so `getU32BE` ends in `>>> 0` and `getU32LE` multiplies its top byte
+ * in, and the prelude's `toU8` and `toU32` saturate, so each byte written is
+ * masked before its `toU8`. Natively the multiply folds into the shift, the
+ * mask into the truncation, and the `>>> 0` away.
+ *
+ * The others do not yet answer there: the `i32` functions, and the `f32` ones
+ * built on them, cross between signed and unsigned with `toI32` and `toU32`,
+ * which the prelude saturates too (`setI32LE(b, 0, -2)` writes zeros), and the
+ * 64-bit functions and `f64` meet its BigInt `u64` and `i64`, which `toU8` refuses.
  *
  * **The module also has the runs a parser walks and the copy it makes of
  * them.**
@@ -144,9 +144,9 @@ export const getU32LE = (b: u8[], off: i32): u32 => {
  */
 export const getU32BE = (b: u8[], off: i32): u32 => {
   bytesWindow("getU32BE: the 4 bytes at the offset do not all lie in the array", b, off, 4)
+  // Under Node `>>> 0` takes back the sign `<<` gives bit 31; natively it folds away.
   return (
-    toU32(b[off]) * toU32(0x1000000) +
-    ((toU32(b[off + 1]) << 16) | (toU32(b[off + 2]) << 8) | toU32(b[off + 3]))
+    ((toU32(b[off]) << 24) | (toU32(b[off + 1]) << 16) | (toU32(b[off + 2]) << 8) | toU32(b[off + 3])) >>> 0
   )
 }
 
@@ -1116,12 +1116,12 @@ const bytesPutDigits32 = (dst: u8[], end: i32, m: u32): void => {
     dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
     k -= 2
   }
-  // Below 100 now; the `%` is what proves the index.
-  const p: i32 = toI32(rest % 100) * 2
-  if (rest >= 10 && k >= 2 && k <= toI32(dst.length)) {
+  const last: i32 = toI32(rest)
+  if (last >= 0 && last < 10 && k >= 1 && k <= toI32(dst.length)) {
+    dst[k - 1] = toU8(48 + last)
+  } else if (last >= 0 && last < 100 && k >= 2 && k <= toI32(dst.length)) {
+    const p: i32 = last * 2
     dst[k - 2] = BYTES_DIGIT_PAIRS[p]
-    dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
-  } else if (k >= 1 && k <= toI32(dst.length)) {
     dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
   }
 }

@@ -142,7 +142,15 @@ process.stdout.write(
 fs.rmSync(ll, { recursive: true })
 
 // The page: nish/page/game with its siblings, and index.html.
-for (const file of ["page-game.mjs", "page-frame.mjs", "page-socket.mjs", "page.mjs"]) {
+for (const file of [
+  "page-game.mjs",
+  "page-frame.mjs",
+  "page-parts.mjs",
+  "page-socket.mjs",
+  "page-datagram.mjs",
+  "page-fetch.mjs",
+  "page.mjs",
+]) {
   fs.copyFileSync(path.join(pkg, "runtime", file), path.join(out, "nish", file))
 }
 fs.copyFileSync(path.join(here, "index.html"), path.join(out, "index.html"))

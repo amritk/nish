@@ -36,6 +36,8 @@
  *   check to its last one, looked for after the golden cases' checks (from
  *   `PRE_LINK_STARTS`); one after them runs until the next section that
  *   shard ran starts, or its summary.
+ *   A group split off since the run is delegated by no shard, so it is found
+ *   in whichever shard printed its checks.
  * - `shardOne` is what only shard 1 runs: each stretch of its own checks
  *   after the link programs (`SHARD_ONE_STARTS`) until the next section or
  *   stretch starts, plus its job's steps after the suite less the ones that
@@ -67,16 +69,17 @@
  * `tests/runner-costs.json`, and this table's `link` costs for a program that
  * one does not name, through its `--list`: that the `<slices>` slices
  * cover the whole list once, that each slice's `<parts>` parts (what `--jobs`
- * runs as separate processes) cover that slice once, and that no slice or
- * part carries more link cost than the mean of its siblings plus the dearest
- * program among them, which a cost deal guarantees and the position deal it
- * replaced broke (504 s against a mean of 418 s on the last of three slices).
+ * runs as separate processes) cover that slice once, that no slice or part
+ * carries more cost, cases and link programs together, than the mean of its
+ * siblings plus the dearest item among them, which a cost deal guarantees, and
+ * that the two cases that share a file are in one piece.
  *
  *   node scripts/shard-costs.mjs --runner [--write] <log> <log> ...
  *
  * prints (with `--write`, writes) `tests/runner-costs.json`, the runner's own
- * seconds per link program: the median of the `TIME  link/<name> <ms> ms`
- * lines the runner prints after each, over every log given. A log is a
+ * seconds per golden case (`case`) and link program (`link`): the median of
+ * the `TIME  case/<name> <ms> ms` and `TIME  link/<name> <ms> ms` lines the
+ * runner prints after each, over every log given. A log is a
  * `runner` job's (its timestamps are skipped) or a local run's output. This
  * table's figures are gaps in a pooled `tests/run.js` log and price the
  * runner's programs badly (`RUNNER_COSTS` in `tests/nish/run.ts`), so the
@@ -86,9 +89,13 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
+import { suiteSource } from "../tests/suite-source.js"
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
 const argv = process.argv.slice(2)
+
+/** `--list` lines of the cases that write one file under a shared work directory: the runner's `dealtWith`. */
+const SHARED_FILE_CASES = ["case io_nish_import", "case io_nish_import_global"]
 
 /**
  * The `--check-runner` mode; see the header. It answers before the
@@ -107,19 +114,29 @@ const checkRunner = (runner, slices, parts) => {
     }
     return r.stdout.split("\n").filter((l) => l.length > 0)
   }
-  // The runner's `linkCosts`: its own table's figure, else this table's.
+  // The runner's `itemCosts`: its own table's figures, else, for a link program, this table's.
+  const own = runnerCosts()
   const costs = {
-    ...JSON.parse(fs.readFileSync(path.join(root, "tests", "shard-costs.json"), "utf8")).link,
-    ...runnerCosts(),
+    case: own.case ?? {},
+    link: {
+      ...JSON.parse(fs.readFileSync(path.join(root, "tests", "shard-costs.json"), "utf8")).link,
+      ...own.link,
+    },
   }
-  // tests/run.js's `linkFloor`, which the runner's `dealByCost` copies.
-  const cost = (line) => {
+  // The runner's `priceOf`: what was measured, else tests/run.js's `linkFloor`.
+  const priceOf = (line) => {
+    const kind = line.slice(0, 4)
     const name = line.slice("link ".length)
-    const floor = fs.existsSync(path.join(root, "tests", "link", name, "expected.err")) ? 0.05 : 0.5
-    return Math.max(costs[name] ?? 0, floor)
+    const measured = costs[kind][name] ?? 0
+    if (measured > 0) {
+      return measured
+    }
+    const refusal =
+      kind === "case" ? path.join("cases", `${name}.err`) : path.join("link", name, "expected.err")
+    return fs.existsSync(path.join(root, "tests", refusal)) ? 0.05 : 0.5
   }
   const problems = []
-  // `pieces` must hold exactly `all`'s lines, and none more link cost than the mean plus its dearest program.
+  // `pieces` must hold exactly `all`'s lines, and none more cost than the mean plus its dearest item.
   const covers = (what, all, pieces) => {
     const joined = pieces.flat().sort()
     const sorted = [...all].sort()
@@ -128,20 +145,29 @@ const checkRunner = (runner, slices, parts) => {
         `${what}: its ${pieces.length} pieces list ${joined.length} items, not the ${sorted.length} it has once each`
       )
     }
-    const links = pieces.map((p) => p.filter((l) => l.startsWith("link ")))
-    const loads = links.map((p) => p.reduce((sum, l) => sum + cost(l), 0))
+    // The runner's `dealtWith`: the two cases that share a file are one item.
+    const holding = pieces.filter((p) => p.some((l) => SHARED_FILE_CASES.includes(l)))
+    if (holding.length > 1) {
+      problems.push(
+        `${what}: ${SHARED_FILE_CASES.join(" and ")} share a file and are in ${holding.length} pieces`
+      )
+    }
+    const loads = pieces.map((p) => p.reduce((sum, l) => sum + cost(l), 0))
     const mean = loads.reduce((a, b) => a + b, 0) / loads.length
-    const dearest = Math.max(0, ...links.flat().map(cost))
+    const pair = all.filter((l) => SHARED_FILE_CASES.includes(l)).reduce((sum, l) => sum + cost(l), 0)
+    const dearest = Math.max(pair, ...all.map(cost))
     loads.forEach((load, i) => {
       if (load > mean + dearest + 1e-6) {
         problems.push(
-          `${what}: piece ${i + 1} carries ${load.toFixed(1)} s of link programs, over the mean ${mean.toFixed(1)} s plus the dearest ${dearest} s`
+          `${what}: piece ${i + 1} carries ${load.toFixed(1)} s, over the mean ${mean.toFixed(1)} s plus the dearest item's ${dearest} s`
         )
       }
     })
     return loads
   }
   const whole = list()
+  const prices = new Map(whole.map((l) => [l, priceOf(l)]))
+  const cost = (line) => prices.get(line) ?? 0
   const shards = []
   for (let i = 1; i <= slices; i++) {
     shards.push(list("--shard", `${i}/${slices}`))
@@ -161,14 +187,14 @@ const checkRunner = (runner, slices, parts) => {
     process.exit(1)
   }
   console.log(
-    `the runner's ${slices} slices of ${whole.length} items carry ${loads.map((l) => l.toFixed(1)).join(", ")} s of link programs, each in ${parts} parts that cover it once`
+    `the runner's ${slices} slices of ${whole.length} items carry ${loads.map((l) => l.toFixed(1)).join(", ")} s, each in ${parts} parts that cover it once`
   )
 }
 
-/** `tests/runner-costs.json`'s `link` entries, or none when there is no such table. */
+/** `tests/runner-costs.json`, whose `case` and `link` blocks hold seconds by name, or `{}` when there is no such table. */
 const runnerCosts = () => {
   const file = path.join(root, "tests", "runner-costs.json")
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")).link : {}
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {}
 }
 
 const median = (xs) => {
@@ -179,34 +205,41 @@ const median = (xs) => {
 /**
  * The `--runner` mode; see the header. Each `<log>` is a file the runner's
  * output went to, a `runner` job's log as GitHub serves it or a local run's,
- * and a program's seconds are the median of its `TIME` lines over them.
+ * and an item's seconds are the median of its `TIME` lines over them.
  */
 const measureRunner = (logs, toFile) => {
   if (logs.length === 0) {
     console.error("usage: node scripts/shard-costs.mjs --runner [--write] <log> ...")
     process.exit(2)
   }
-  const seen = new Map()
+  const seen = { case: new Map(), link: new Map() }
   for (const log of logs) {
     for (const line of fs.readFileSync(log, "utf8").split("\n")) {
-      const m = /(?:^|Z )TIME {2}link\/(\S+) (\d+) ms$/.exec(line.trimEnd())
+      const m = /(?:^|Z )TIME {2}(case|link)\/(\S+) (\d+) ms$/.exec(line.trimEnd())
       if (m) {
-        seen.set(m[1], [...(seen.get(m[1]) ?? []), Number(m[2]) / 1000])
+        const times = seen[m[1]]
+        times.set(m[2], [...(times.get(m[2]) ?? []), Number(m[3]) / 1000])
       }
     }
   }
-  if (seen.size === 0) {
-    console.error(`no TIME lines in ${logs.join(", ")}: give it the runner's output`)
+  if (seen.case.size === 0 || seen.link.size === 0) {
+    console.error(
+      `${seen.case.size} cases and ${seen.link.size} link programs with a TIME line in ${logs.join(", ")}: give it the output of whole runs`
+    )
     process.exit(1)
   }
-  const ordered = [...seen.keys()].sort()
-  const table = {
-    link: Object.fromEntries(ordered.map((name) => [name, Math.round(median(seen.get(name)) * 10) / 10])),
-  }
+  // Most cases take well under a second, so theirs keep the hundredths the runner deals in.
+  const medians = (times, unit) =>
+    Object.fromEntries(
+      [...times.keys()].sort().map((name) => [name, Math.round(median(times.get(name)) * unit) / unit])
+    )
+  const table = { case: medians(seen.case, 100), link: medians(seen.link, 10) }
   const text = `${JSON.stringify(table, null, 2)}\n`
   if (toFile) {
     fs.writeFileSync(path.join(root, "tests", "runner-costs.json"), text)
-    console.error(`wrote tests/runner-costs.json: ${seen.size} programs from ${logs.length} log(s)`)
+    console.error(
+      `wrote tests/runner-costs.json: ${seen.case.size} cases and ${seen.link.size} link programs from ${logs.length} log(s)`
+    )
   } else {
     process.stdout.write(text)
   }
@@ -261,7 +294,9 @@ const RECOGNIZERS = {
   nishRunner: /^tests\/nish\/run\.ts /,
   bench: /^bench: /,
   runtimeCache: /^runtime cache:/,
-  sqliteLink: /^sqlite-link:/,
+  sqliteObjects: /^sqlite-link:/,
+  crossLink: /^cross_link: /,
+  sqliteLink: /^windows: /,
   fileServer: /^file-server:/,
   differential: /^differential: native and Node/,
   p256Seams: /^p256/,
@@ -303,6 +338,7 @@ const RECOGNIZERS = {
   http2: /^net_http2_cleartext: /,
   tlsClient: /^net_tls_client_tcp: /,
   tlsRsa: /^net_tls_rsa_server: /,
+  netWindowS4: /^net_window_s4: /,
   diagnostics: /^(diagnostics|codes|union_scale|security-scope|dbg_locals|-g|objdump)[: ]/,
   performance: /^(performance|mem_loop_scope|perf_bounds_toi32_user)[: ]/,
   memAwfy: /^mem_awfy: /,
@@ -312,6 +348,12 @@ const RECOGNIZERS = {
   breakWeb: /^break-web: /,
   gfxDemos: /^gfx-demos: /,
   recordJson: /^record_json: /,
+  faultEval: /^fault-eval: /,
+  sqliteWalFull: /^sqlite_wal_full: /,
+  gfx: /^gfx: /,
+  hostSocket: /^host-socket: /,
+  netReadSplit: /^net_read_split: /,
+  jsonCoerceCorpus: /^json-coerce-corpus: /,
 }
 /**
  * The check after the golden cases' own: a section before the link programs
@@ -321,12 +363,15 @@ const RECOGNIZERS = {
 const PRE_LINK_STARTS = /^native run limit: /
 /**
  * Where each stretch of what only shard 1 runs starts: its first check after
- * the stop, and, for a run from before the `tail` groups from `netLimits` to
- * `licences` were dealt, the first check of each stretch of shard 1's own
- * code those groups' blocks sat between (run 44481754425). In a run after
- * that every one of these prints after the first, so the stretches simply sum.
+ * the stop, and, for a run from before a `tail` group was dealt, the first
+ * check of each stretch of shard 1's own code that group's blocks sat between
+ * (run 44481754425 for `netLimits` to `licences`, run 50852382949 for
+ * `faultEval` to `netReadSplit`). In a run after that every one of these
+ * prints after the first, so the stretches simply sum.
  */
 const SHARD_ONE_STARTS = [
+  // The first of `ci-scope`'s checks; a run from before the deal had its own printed the second.
+  /^(the shards' deal: every section|ci-scope: every case that must run every lane)/,
   /^every program LINK_READ_LATER keeps in shard 1/,
   /^sandbox: /,
   /^unsafe_get_set: /,
@@ -334,6 +379,10 @@ const SHARD_ONE_STARTS = [
   /^cpu level: /,
   /^hardening: /,
   /^WP22 arrow-corpus: /,
+  /^link\/par_alloc: an allocating parallel body compiles with one NL9012/,
+  /^par_map_vector: opt -O3 vectorises/,
+  /^nish\/gfx\/mat4: no function allocates/,
+  /^json_tok_lanes: the lane program/,
 ]
 /**
  * The steps after the suite that the `test` job's shard 1 ran until they moved
@@ -343,8 +392,6 @@ const SHARD_ONE_STARTS = [
  */
 const MOVED_STEPS =
   /^##\[group\]Run (bash scripts\/smoke\.sh|bash docs\/cookbook\/regen\.sh --check|build\/nish examples\/add\.ts -o build\/add\.ll)/
-/** What a shard that stops prints for every section after the link programs it does not run. */
-const STOPPED = "every section after the tests/link programs that is not dealt"
 
 const fail = (message) => {
   console.error(`shard-costs: ${message}`)
@@ -352,37 +399,40 @@ const fail = (message) => {
 }
 
 /**
- * `DEALT_SECTIONS` as `tests/run.js` declares it: each key, the name a shard
+ * `DEALT_SECTIONS` as the suite declares it: each key, the name a shard
  * that does not run it delegates it by, whether it is `pinned`, and whether it
  * runs before the link programs. Read from the source so the table this writes
  * has exactly the keys the deal reads.
  */
 const sections = (() => {
-  const source = fs.readFileSync(path.join(root, "tests", "run.js"), "utf8")
-  const start = source.indexOf("const DEALT_SECTIONS = {")
-  const end = source.indexOf("\n}\n", start)
-  const pool = source.indexOf("await pool(linkSelected")
-  if (start < 0 || end < 0 || pool < 0) {
-    fail("tests/run.js no longer declares DEALT_SECTIONS or runs the link pool where this looks")
+  // In the order a run reaches them, whichever of the suite's files each is in.
+  const { statements } = suiteSource(root)
+  const table = statements
+    .flatMap((statement) => [...(statement.declarationList?.declarations ?? [])])
+    .find((declared) => declared.name.getText() === "DEALT_SECTIONS")
+  const pool = statements.findIndex((statement) => statement.getText().includes("await pool(linkSelected"))
+  if (table === undefined || pool < 0) {
+    fail("the suite no longer declares DEALT_SECTIONS or runs the link pool where this looks")
   }
-  const out = []
-  for (const m of source.slice(start, end).matchAll(/\n {2}(\w+): \{\s*name:\s*"([^"]+)",([^}]*)\}/g)) {
-    const at = source.indexOf(`dealtHere("${m[1]}")`)
+  const out = table.initializer.properties.map((entry) => {
+    const key = entry.name.getText()
+    const field = (name) => entry.initializer.properties.find((property) => property.name.getText() === name)
+    const at = statements.findIndex((statement) => statement.getText().includes(`dealtHere("${key}")`))
     if (at < 0) {
-      fail(`DEALT_SECTIONS.${m[1]} has no dealtHere("${m[1]}") block`)
+      fail(`DEALT_SECTIONS.${key} has no dealtHere("${key}") block`)
     }
-    if (RECOGNIZERS[m[1]] === undefined) {
-      fail(`DEALT_SECTIONS.${m[1]} has no recognizer: add the first check it prints to RECOGNIZERS`)
+    if (RECOGNIZERS[key] === undefined) {
+      fail(`DEALT_SECTIONS.${key} has no recognizer: add the first check it prints to RECOGNIZERS`)
     }
-    out.push({
-      key: m[1],
-      name: m[2],
-      pinned: /pinned:/.test(m[3]),
-      tail: /tail:/.test(m[3]),
+    return {
+      key,
+      name: field("name").initializer.text,
+      pinned: field("pinned") !== undefined,
+      tail: field("tail") !== undefined,
       at,
       beforeLink: at < pool,
-    })
-  }
+    }
+  })
   return out.sort((a, b) => a.at - b.at)
 })()
 
@@ -411,20 +461,30 @@ const parse = (log) => {
 
 const LINK = /^link\/([^:]+)[: ]/
 
-/** The pieces one shard's log measures, keyed as the table keys them. */
-const measureShard = (lines, shard, shards, linkCount) => {
+/** The name each section `lines` leaves to another shard is delegated by. */
+const delegations = (lines) =>
+  new Set(
+    lines.map((l) => /^DELEGATED {2}(.*) -- proved by /.exec(l.body)?.[1]).filter((n) => n !== undefined)
+  )
+
+/**
+ * The pieces one shard's log measures, keyed as the table keys them.
+ * `named` holds the names some shard of the run delegates: a group in none was
+ * split out of another since, so only the shard that prints its checks ran it.
+ */
+const measureShard = (lines, shard, shards, linkCount, named) => {
   const summary = lines.findIndex((l) => /^\d+ passed, \d+ failed/.test(l.body))
   if (summary < 0) {
     fail(`shard ${shard}/${shards} has no summary line; was the run green?`)
   }
   // A replayed program (tests/link-results.js) printed its checks without
   // building anything, so its gap is not what it costs. A pull request's run
-  // can replay; the push to main's never does, so measure those.
+  // can replay; the Release PR's dispatched run never does, so measure those.
   const replayed = lines.filter((l) => /^REPLAY link\//.test(l.body)).length
   if (replayed > 0) {
     fail(
       `shard ${shard}/${shards} replayed ${replayed} link program(s) from --link-results, so their seconds are not their cost; ` +
-        "measure runs of a push to main, which build every program"
+        "measure the Release PR's dispatched runs, which build every program"
     )
   }
   // A failed check can stop a section early, so a red run's seconds are not its cost.
@@ -432,9 +492,7 @@ const measureShard = (lines, shard, shards, linkCount) => {
   if (failed !== 0) {
     fail(`shard ${shard}/${shards} reports ${failed} failed; measure green runs only`)
   }
-  const delegated = new Set(
-    lines.map((l) => /^DELEGATED {2}(.*) -- proved by /.exec(l.body)?.[1]).filter((n) => n !== undefined)
-  )
+  const delegated = delegations(lines)
   const owned = sections.filter((s) => !delegated.has(s.name))
   const find = (re, start, to) => {
     for (let i = start; i < to; i++) {
@@ -453,9 +511,7 @@ const measureShard = (lines, shard, shards, linkCount) => {
   }
   const out = {}
   // Each section after the link programs, in the order they run: where it
-  // starts. A shard that stopped and ran a `tail` group under no name of its
-  // own is from a run before that group was dealt, when shard 1 ran it.
-  const stopped = delegated.has(STOPPED)
+  // starts.
   const after = []
   const starts = []
   // The golden cases print first, under their own names, and a case's name
@@ -464,7 +520,7 @@ const measureShard = (lines, shard, shards, linkCount) => {
   let from = Math.max(0, find(PRE_LINK_STARTS, 0, summary))
   for (const s of owned.filter((o) => !o.beforeLink)) {
     const i = find(RECOGNIZERS[s.key], from, summary)
-    if (i < 0 && s.tail && stopped && shard > 1) {
+    if (i < 0 && !named.has(s.name)) {
       continue
     }
     if (i < 0) {
@@ -601,9 +657,10 @@ const measureRun = (dir) => {
       counts.set(Number(m[2]), Number(m[1]))
     }
   }
+  const named = new Set(logs.flatMap((lines) => [...delegations(lines)]))
   const run = { link: {} }
   logs.forEach((lines, i) => {
-    const got = measureShard(lines, i + 1, shards, i === 0 ? undefined : (counts.get(i + 1) ?? 0))
+    const got = measureShard(lines, i + 1, shards, i === 0 ? undefined : (counts.get(i + 1) ?? 0), named)
     Object.assign(run.link, got.link)
     for (const [key, value] of Object.entries(got)) {
       if (key !== "link") {

@@ -892,9 +892,28 @@ static void nish_write_all(int fd, const char *p, uint64_t n) {
     else if (k == 0 || errno != EINTR) break;
   }
 }
+/* A line and its newline leave in one `write`, so that two processes sharing
+   a pipe, such as a server's workers, cannot put one's text between the
+   other's text and its newline. The kernel keeps a write to a pipe whole only
+   up to `PIPE_BUF`, 4,096 bytes on Linux and 512 on macOS, and the buffer is
+   the larger. A longer line goes out from the string, its newline after it.
+   `noinline` keeps the buffer out of a caller's frame. `n` is less than
+   `NISH_LINE`. */
+#define NISH_LINE 4096
+static __attribute__((noinline)) void nish_write_line(int fd, const char *p, uint64_t n) {
+  char line[NISH_LINE];
+  memcpy(line, p, n);
+  line[n++] = '\n';
+  nish_write_all(fd, line, n);
+}
 void nish_write(const nish_str *s, int32_t fd, _Bool newline) {
-  nish_write_all(fd, s->data, s->len);
-  if (newline) nish_write_all(fd, "\n", 1);
+  const char *p = s->data;
+  uint64_t n = s->len;
+  if (!newline || n >= NISH_LINE) {
+    nish_write_all(fd, p, n);
+    n = 0;
+  }
+  if (newline) nish_write_line(fd, p, n);
 }
 /* console.log(s) */
 void nish_print(const nish_str *s) { nish_write(s, 1, 1); }

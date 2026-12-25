@@ -1,0 +1,17 @@
+PASS  layout: sixteen control words
+PASS  layout: the URL's storage
+PASS  layout: the content type's storage
+PASS  layout: the storage of a body to send
+PASS  layout: the storage of an answer's body
+PASS  layout: the states
+PASS  layout: the errors
+PASS  layout: the failures
+PASS  fresh: idle
+PASS  fresh: no error yet
+PASS  fresh: no body
+PASS  fresh: no status
+PASS  fresh: no failure
+PASS  fresh: no redirect
+PASS  get: answers
+PASS  post: answers
+fetch: 16 passed, 0 failed, 0 skipped

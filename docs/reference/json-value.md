@@ -112,6 +112,11 @@ integer type, and `0.1000000000000000055511151231257827`, more digits than an
 
 </scalar-detail>
 
+A document `nish/yaml-json` loaded with its `nonFinite` option can also hold
+YAML's `.inf`, `-.inf` and `.nan`, numbers for which `isFinite` is `false`:
+`numberText` is that YAML text, `f64` the infinity or NaN, and `write` writes
+`null`, as `JSON.stringify` does. No parse of JSON and no builder makes one.
+
 <scalar-detail title="Source ranges are opt-in">
 
 `parseRanged` and `parseTextRanged` parse as
@@ -256,11 +261,12 @@ class JsonDocument
 | `boolean(v: JsonValue): boolean` | A boolean's value; `false` for any other value. |
 | `clear(): void` | Forgets every value, keeping the memory for the next parse or build. Every handle is invalid afterwards. |
 | `end(v: JsonValue): i32` | One past the offset of `v`'s last byte: `v` is `src[start(v), end(v))`. |
-| `f64(v: JsonValue): f64` | A number's nearest `f64`, ties to even, as `JSON.parse` reads it; `0` for any other value. |
+| `f64(v: JsonValue): f64` | A number's nearest `f64`, ties to even, as `JSON.parse` reads it; the infinity or NaN itself for YAML's `.inf`, `-.inf` and `.nan`; `0` for any other value. |
 | `get(v: JsonValue, key: string): JsonValue` | The value of the member of object `v` whose key is `key`'s bytes; `-1` when there is none. |
 | `i64(v: JsonValue): i64` | A number's value as an `i64` when `isI64(v)` holds, and `0` otherwise. |
-| `isI64(v: JsonValue): boolean` | Whether `v` is a number written without a fraction or an exponent whose value fits an `i64`: the spelling, so `1.0` is not one. `isIntegral(v)` asks whether the value is whole. |
-| `isIntegral(v: JsonValue): boolean` | Whether `v` is a number whose value is whole, however it is written: JSON Schema 2020-12's "integer", the tokenizer's `isIntegral`. `1.0`, `1e2` and `1e400` are, where `isI64(v)` and `isU64(v)` go by spelling and by range and answer `false` for all three. `false` for any other kind and for a handle from an earlier parse. |
+| `isFinite(v: JsonValue): boolean` | Whether `v` is a number other than YAML's `.inf`, `-.inf` and `.nan`, which only `nish/yaml-json`'s `nonFinite` option puts in a document: so `true` for every number JSON can write, `1e400` too, whose value is finite though its nearest `f64` is not. `false` for any other kind and for a handle from an earlier parse. |
+| `isI64(v: JsonValue): boolean` | Whether `v` is a number written without a fraction or an exponent whose value fits an `i64`: the spelling, so `1.0` is not one. `isIntegral(v)` asks whether the value is whole. `false` for an infinity and NaN. |
+| `isIntegral(v: JsonValue): boolean` | Whether `v` is a number whose value is whole, however it is written: JSON Schema 2020-12's "integer", the tokenizer's `isIntegral`. `1.0`, `1e2` and `1e400` are, where `isI64(v)` and `isU64(v)` go by spelling and by range and answer `false` for all three. `false` for an infinity and NaN, for any other kind and for a handle from an earlier parse. |
 | `isU64(v: JsonValue): boolean` | Whether `v` is a number written without a sign, a fraction or an exponent whose value fits a `u64`: the spelling, as `isI64(v)` is. |
 | `keyAt(v: JsonValue, i: i32): string` | The key of member `i` of an object, decoded; `""` when `v` is not an object or has no member `i`. |
 | `keyEnd(o: JsonValue, i: i32): i32` | One past the offset of the last byte of the key of member `i` of object `o`, its closing quote. |
@@ -277,7 +283,7 @@ class JsonDocument
 | `newObject(): JsonValue` | A new empty object, which `set` fills. |
 | `newString(s: string): JsonValue` | A string holding `s`'s bytes. |
 | `newU64(x: u64): JsonValue` | A number holding `x`'s digits. |
-| `numberText(v: JsonValue): string` | A number's text, exactly as it was written or built; `""` for any other value. |
+| `numberText(v: JsonValue): string` | A number's text, exactly as it was written or built; `""` for any other value. `.inf`, `-.inf` or `.nan`, which are not JSON, for a number `isFinite` is `false` for. |
 | `parse(src: u8[], off: i32, len: i32): JsonValue` | Clears the document and parses `src[off, off + len)` into it. Answers the root value, or a negative code — the tokenizer's `JSON_TOK_ERR_*` or `JSON_VALUE_ERR_DUPLICATE` — which is also in `failed`, with the byte offset in `errorAt`. Nothing is kept from a parse that fails. Keeps no source ranges; `parseRanged` does.<br><br>Keep in step with `parseRanged`, the same loop plus the ranges. |
 | `parseRanged(src: u8[], off: i32, len: i32): JsonValue` | `parse`, and every value and member key keeps the range of bytes it was read from, for `start`, `end`, `keyStart` and `keyEnd`. The same answer, code and `errorAt` as `parse` on the same bytes.<br><br>A loop of its own rather than a flag `parse` tests, so that `parse` runs the loop it ran before ranges existed: a dispatch inside `parse` let this loop inline there and cost the plain loop more instructions. A program that links both can still see the plain loop's code laid out differently (`docs/BENCHMARKS.md`). Keep in step with `parse`. |
 | `parseText(s: string): JsonValue` | `parse` over the bytes of `s`, copied into an array the document reuses; `errorAt` is a byte offset in `s`. Keep in step with `parseTextRanged`. |
@@ -289,9 +295,9 @@ class JsonDocument
 | `start(v: JsonValue): i32` | The offset of `v`'s first byte in the bytes the document parsed. |
 | `string(v: JsonValue): string` | A string's decoded bytes as a string; `""` for any other value. |
 | `stringEquals(v: JsonValue, s: string): boolean` | Whether `v` is a string whose decoded bytes are `s`'s. Allocates nothing. |
-| `stringify(v: JsonValue): string` | `v` as minified JSON text: written into a buffer that doubles until it fits, then made into one string. `""` when `v` names nothing or the writer refuses it, which only a built tree deeper than `JSON_WRITER_MAX_DEPTH` makes it do; `write` gives the code. |
+| `stringify(v: JsonValue): string` | `v` as minified JSON text, a number `isFinite` is `false` for as `null`: written into a buffer that doubles until it fits, then made into one string. `""` when `v` names nothing or the writer refuses it, which only a built tree deeper than `JSON_WRITER_MAX_DEPTH` makes it do; `write` gives the code. |
 | `u64(v: JsonValue): u64` | A number's value as a `u64` when `isU64(v)` holds, and `0` otherwise. |
-| `write(v: JsonValue, w: JsonWriter): void` | Writes `v` into `w` as one value, members in order and numbers as their text; the outcome is the writer's, in `w.failed`. A value that names nothing writes nothing and fails nothing. A parsed tree is never deeper than the writer nests; a built one deeper than `JSON_WRITER_MAX_DEPTH` ends at `JSON_WRITE_TOO_DEEP`, where the recursion stops. |
+| `write(v: JsonValue, w: JsonWriter): void` | Writes `v` into `w` as one value, members in order and numbers as their text; the outcome is the writer's, in `w.failed`. A value that names nothing writes nothing and fails nothing. A parsed tree is never deeper than the writer nests; a built one deeper than `JSON_WRITER_MAX_DEPTH` ends at `JSON_WRITE_TOO_DEEP`, where the recursion stops. A number `isFinite` is `false` for is written as `w.f64` writes it: `null`, or `JSON_WRITE_NON_FINITE` when `w` is strict. |
 
 ## Types
 

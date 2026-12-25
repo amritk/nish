@@ -1,0 +1,15 @@
+valid {"sku":"ABC","part":"b1","path":"/a/b","maybe":null}
+# sku
+valid {"sku":"XYZ","part":"b1","path":"/a/b","maybe":null}
+pattern 7 {"sku":"ABCD","part":"b1","path":"/a/b","maybe":null}
+pattern 7 {"sku":"abc","part":"b1","path":"/a/b","maybe":null}
+pattern 7 {"sku":"","part":"b1","path":"/a/b","maybe":null}
+# part
+valid {"sku":"ABC","part":"x9y","path":"/a/b","maybe":null}
+pattern 20 {"sku":"ABC","part":"xy","path":"/a/b","maybe":null}
+# path
+valid {"sku":"ABC","part":"b1","path":"","maybe":null}
+pattern 32 {"sku":"ABC","part":"b1","path":"/A","maybe":null}
+# maybe
+valid {"sku":"ABC","part":"b1","path":"/a/b","maybe":"42"}
+pattern 47 {"sku":"ABC","part":"b1","path":"/a/b","maybe":"4a"}

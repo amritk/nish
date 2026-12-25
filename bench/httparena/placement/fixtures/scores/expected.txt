@@ -8,7 +8,7 @@
 | `limited-conn` | requests/s | none | none | none | none | not measured |
 | `json-comp` | requests/s x (smallest body / own body)^2 | 667 | 900 (libuvcpp) | 0.74 | 1.0% | 2 of 3 (a side has 0 of 5 rounds) |
 | `latency-1m` | latency score of 100 | none | none | none | none | not measured |
-| `latency-10k` | latency score of 100 | 75.0 | 75.0 (nish) | 1.00 | 1.0% | 1 of 4 (a side has 0 of 5 rounds) |
+| `latency-10k` | latency score of 100 | 75.0 | 75.0 (nish) | 1.00 | 1.1% | 1 of 4 (a side has 0 of 5 rounds) |
 | `async-db` | requests/s | none | none | none | none | not measured |
 | `echo-ws` | requests/s | none | none | none | none | not measured |
 | `echo-ws-pipeline` | requests/s | none | none | none | none | not measured |

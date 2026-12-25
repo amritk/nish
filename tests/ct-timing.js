@@ -22,10 +22,15 @@
  *
  * The secret inputs are the ones the `ct-check` line names: a `secret=`
  * parameter, and under `contents` every element of every array argument. Class
- * 0 sets them all to zero, class 1 to fresh random bits for every measurement;
- * everything else is zero in both. Every array is `ELEMENTS` long, which is
- * more than any fixture indexes, and every one is reset before each
- * measurement, since some of the functions write their arguments. A fixture
+ * 0 sets them all to one nonzero word with half its bits set (`FIXED_HALF`),
+ * class 1 to fresh random bits for every measurement; everything else is the
+ * same in both, and zero unless `INPUTS` gives it a value. A secret that is a
+ * digit, a flag or a mask is narrowed in both classes to the values its callers
+ * pass, and a control that stops at a zero keeps zeros for its class 0
+ * (`INPUTS` again).
+ * Every array is `ELEMENTS` long unless `INPUTS` gives a function longer ones,
+ * and every one is reset before each measurement, since some of the functions
+ * write their arguments. A fixture
  * whose module only ever passes narrower values than its types hold has them
  * narrowed to that domain, in both classes (`DOMAINS`), and is timed with a
  * control of its own: a leak written in C on inputs narrowed the same way,
@@ -36,9 +41,11 @@
  *   node tests/ct-timing.js --samples <n> [--seed <n>] [--nish <compiler>] [<fixture substring>]
  *   ... --function <name>              time that one function alone, with the controls
  *   ... --out-of-domain                time a `DOMAINS` fixture on its types' whole range
+ *   ... --fixed-class <half|zero>      what class 0 holds: `FIXED_HALF` (the default) or zeros
  *   ... --null                         the A/A run: both classes prepared alike, so every
  *                                      |t| is noise, and the table is the false-positive rate
  *   ... --no-aa                        leave out the same-runner A/A pass (below)
+ *   ... --no-dit                       leave out the pass with Arm's DIT on (below)
  *
  * A function is timed 102 ways at once (uncropped, 100 cropped percentiles and
  * a second-order test), and the largest |t| of 102 correlated tests on a
@@ -61,6 +68,16 @@
  * pass too is named as such in the summary, and the run still exits 1. It
  * bounds false alarms on one machine and makes them neither zero nor
  * impossible elsewhere, and it cannot make a weak leak visible.
+ *
+ * On an aarch64 Linux machine with FEAT_DIT, the timing and A/A passes run with
+ * PSTATE.DIT cleared and one more pass runs with it set, in the same drivers on
+ * the same seed, so the two columns differ by the bit and the moment, and a
+ * core whose timing depends on data only while DIT is off shows as one that
+ * crosses in the first and not in the second. Each driver reads the bit back
+ * when it exits (`DIT_C`), and a run whose bit is not the one asked for is
+ * refused, so a column is never labelled with a state nobody checked. Like the
+ * A/A pass it reports and never decides. Elsewhere the output says there is no
+ * DIT to set.
  *
  * It prints a Markdown table and exits 1 when a function's largest |t| is above
  * 4.5 on both measurements, 2 when it could not run or a control did not
@@ -99,8 +116,83 @@ const SAMPLES = 1000000
 const QUICK_SAMPLES = 4000
 /** The fixture whose `expect=branch` functions are the control (see the header). */
 const CONTROL_FIXTURE = "ct_asm_refused.ts"
-/** Elements in every array argument: more than any fixture indexes. */
+/** Elements in every array argument of a function `INPUTS` gives no `elements`. */
 const ELEMENTS = 256
+
+/**
+ * The word class 0 repeats through every secret: four bits set in each byte,
+ * and no two bytes alike. An all-zero class differs from a random one in how
+ * many bits its operands set as well as in their values, so a reading against
+ * it cannot tell a time that follows the secret from one that follows the
+ * power a wide multiply draws. This one has the average weight of a random
+ * operand at every width. A `boolean` has no such value: its class 0 is `true`.
+ */
+const FIXED_HALF = "0x9c5a3369c5a6964bu"
+/**
+ * The class-0 word of `--fixed-class`. `zero` is kept because the two see
+ * different leaks: a path taken only for an all-zero secret differs from
+ * random against zeros and not against `half`.
+ */
+const FIXED_CLASSES = { half: FIXED_HALF, zero: "0" }
+
+/**
+ * The functions timed on other inputs than the rest, by fixture and function.
+ *
+ * `publics` gives public scalars by argument index, where every other one is
+ * zero: a `rate` of zero makes the SHA-3 absorb a loop of no turns, and its
+ * branching control one that can never differ.
+ *
+ * `fixed` is a control's own class-0 word, whatever `--fixed-class` says, for
+ * a control whose leak is to stop at the first zero: against `FIXED_HALF`,
+ * which has no zero byte, a loop that stops at a zero `u32` runs to its end in
+ * both classes. Every other control is timed on the run's own fixed class, so
+ * a run still shows that class can expose a branch.
+ *
+ * `secrets` narrows a secret scalar by argument index, in both classes and
+ * under either fixed class, for a secret that picks a path and is not an
+ * operand: a number is a mask of the bits its callers can set, and `"mask"`
+ * makes it all ones or zero. Without it a digit of `0xc5a6964b` matches no
+ * table entry and a flag of it is as set as almost any random word, so both
+ * classes take one path and a leak in which path it is cannot show.
+ *
+ * `elements` is the length of the function's arrays where `ELEMENTS` is less
+ * than it indexes, or than its length guard lets through.
+ */
+const INPUTS = {
+  "ct_asm_aes.ts": { aesPackToZeroByte: { fixed: "0" } },
+  "ct_asm_chacha20poly1305.ts": { ctChacha20XorIntoToZero: { fixed: "0" } },
+  // SHA3-256's rate in bytes, FIPS 202 table 3.
+  "ct_asm_mlkem_sha3.ts": {
+    sha3XorBlock: { publics: { 3: 136 } },
+    sha3XorBlockBranching: { publics: { 3: 136 } },
+  },
+  // A character code: its callers pass a byte, 0..255. 7 bits, so class 1 falls
+  // in and out of the alphabet about equally; 128..255 is not timed.
+  "ct_asm_k1_base64url.ts": { base64urlSextetOf: { secrets: { 0: 127 } } },
+  // An index into the table's 8 entries.
+  "ct_asm_mac.ts": { tableLookup: { secrets: { 1: 7 } } },
+  "ct_asm_p256.ts": {
+    // A carry, a borrow or a hit, each 0 or 1.
+    p256FiatCmovznzU32: { secrets: { 0: 1 } },
+    p256FiatCmovznzU64: { secrets: { 0: 1 } },
+    p256TableMove: { secrets: { 3: 1 } },
+    // A 4-bit window digit, and a table of 16 entries of 24 limbs.
+    p256TableSelect: { secrets: { 4: 15 }, elements: 384 },
+    p256WindowStep: { secrets: { 4: 15 }, elements: 384 },
+    // All ones for the entry the digit names and zero for the rest, from `ctEq`.
+    p256BaseMove: { secrets: { 4: "mask" } },
+    // A comb digit's 5 index bits and its sign bit, and a table of 32 entries of 16 limbs.
+    p256BaseSelect: { secrets: { 4: 63 }, elements: 512 },
+    p256BaseStep: { elements: 512 },
+  },
+  // A mask, as `ctEq` makes it.
+  "ct_asm_primitives.ts": {
+    selectU32: { secrets: { 0: "mask" } },
+    selectU64: { secrets: { 0: "mask" } },
+  },
+  // An exponent's nibble, and the 16 entries of 64 limbs its guard asks for.
+  "ct_asm_rsa.ts": { rsaSignWindowStepAt: { secrets: { 3: 15 }, elements: 1024 } },
+}
 
 /**
  * The inputs a fixture's functions are ever given, where that is narrower than
@@ -138,20 +230,27 @@ const DOMAINS = {
 }
 
 /**
- * The `prepare` lines that fill an array's buffer for class `cls` and, given
- * `bits`, narrow it to signed limbs below 2^bits. A fixture's function and a
- * domain's control both build their lines here, from one buffer name, so the
- * narrowing a control is timed through is the one the fixture gets.
+ * The `prepare` lines that fill an array's buffer for class `cls`, class 0
+ * with the word `fixed`, and, given `bits`, narrow it to signed limbs below
+ * 2^bits. A fixture's function and a domain's control both build their lines
+ * here, from one buffer name, so the narrowing a control is timed through is
+ * the one the fixture gets.
  */
-const fillArray = (buffer, bytes, cls, bits) => [
-  `  ct_fill(${buffer}, ${bytes}, ${cls});`,
+const fillArray = (buffer, bytes, cls, fixed, bits) => [
+  `  ct_fill(${buffer}, ${bytes}, ${cls}, ${fixed});`,
   ...(bits === undefined ? [] : [`  ct_signed_limbs((int64_t *)${buffer}, ${ELEMENTS}, ${bits});`]),
 ]
 
-/** `fillArray` for a scalar: fill `variable` for class `cls` and, given `mask`, mask it. */
-const fillScalar = (variable, cls, mask) => [
-  `  ct_fill(&${variable}, sizeof ${variable}, ${cls});`,
-  ...(mask === undefined ? [] : [`  ${variable} &= ${mask};`]),
+/**
+ * `fillArray` for a scalar: fill `variable` for class `cls`, class 0 with
+ * `fixed`, and, given `mask`, mask it, or for `"mask"` spread its low bit over
+ * the whole word.
+ */
+const fillScalar = (variable, cls, fixed, mask) => [
+  `  ct_fill(&${variable}, sizeof ${variable}, ${cls}, ${fixed});`,
+  ...(mask === undefined
+    ? []
+    : [mask === "mask" ? `  ${variable} = 0 - (${variable} & 1);` : `  ${variable} &= ${mask};`]),
 ]
 
 /**
@@ -160,8 +259,9 @@ const fillScalar = (variable, cls, mask) => [
  * or `fillScalar`, as the fixture's are, and handed to a leak in `dudect.c`.
  * A narrowing that erased the secret (`ct_signed_limbs`, or a bound or mask in
  * `DOMAINS`, gone to zero) leaves both classes equal, so the control does not
- * differ and the run fails. They are not the fixture's control: CT-12's
- * `expect=branch` functions are still required.
+ * differ and the run fails. Both leaks tell zero from nonzero, so their class 0
+ * is zero whatever `--fixed-class` says. They are not the fixture's control:
+ * CT-12's `expect=branch` functions are still required.
  */
 const domainControls = (domain, first) => {
   const lines = []
@@ -175,7 +275,7 @@ const domainControls = (domain, first) => {
     lines.push(
       `static _Alignas(16) unsigned char ${n}_d[${ELEMENTS * 8}];`,
       `static void ${n}_prepare(int c) {`,
-      ...fillArray(`${n}_d`, ELEMENTS * 8, "c", bits),
+      ...fillArray(`${n}_d`, ELEMENTS * 8, "c", "0", bits),
       "}",
       `static void ${n}_call(void) { sink = (uint64_t)ct_first_nonzero((const int64_t *)${n}_d, ${ELEMENTS}); }`,
       ""
@@ -188,7 +288,7 @@ const domainControls = (domain, first) => {
     lines.push(
       `static int64_t ${n}_s;`,
       `static void ${n}_prepare(int c) {`,
-      ...fillScalar(`${n}_s`, "c", mask),
+      ...fillScalar(`${n}_s`, "c", "0", mask),
       "}",
       `static void ${n}_call(void) { sink = ct_work_if(${n}_s); }`,
       ""
@@ -217,6 +317,13 @@ const fail = (message) => {
   process.exit(2)
 }
 
+// A child that hangs fails the run by name: a compile or a link, and one pass of a driver at any `--samples`.
+const BUILD_TIMEOUT_MS = 5 * 60 * 1000
+const DRIVER_TIMEOUT_MS = 60 * 60 * 1000
+/** How a child that failed ended: its exit status, or why it has none. */
+const ended = (child) =>
+  child.status === null ? `did not finish (${child.error?.code ?? child.signal})` : `exited ${child.status}`
+
 const args = process.argv.slice(2)
 let samples = SAMPLES
 // Never 0: dudect.c reads a seed of 0 as "keep the built-in one".
@@ -226,7 +333,9 @@ let only = null
 let onlyFunction = null
 let outOfDomain = false
 let nullRun = false
+let fixedClass = "half"
 let aaPass = true
+let ditPass = true
 /** The value after the option at `i`, refusing an option given last or followed by another. */
 const optionValue = (i) => {
   const value = args[i + 1]
@@ -248,10 +357,14 @@ for (let i = 0; i < args.length; i++) {
     onlyFunction = optionValue(i++)
   } else if (args[i] === "--out-of-domain") {
     outOfDomain = true
+  } else if (args[i] === "--fixed-class") {
+    fixedClass = optionValue(i++)
   } else if (args[i] === "--null") {
     nullRun = true
   } else if (args[i] === "--no-aa") {
     aaPass = false
+  } else if (args[i] === "--no-dit") {
+    ditPass = false
   } else if (args[i].startsWith("-")) {
     fail(`unknown option ${args[i]} (see the header of tests/ct-timing.js)`)
   } else {
@@ -263,6 +376,9 @@ if (!Number.isInteger(samples) || samples < 1000) {
 }
 if (!Number.isSafeInteger(seed) || seed < 1) {
   fail("--seed needs a whole number of at least 1, which is what makes a run repeatable")
+}
+if (!Object.hasOwn(FIXED_CLASSES, fixedClass)) {
+  fail(`--fixed-class needs one of ${Object.keys(FIXED_CLASSES).join(", ")}, not ${fixedClass}`)
 }
 if (nish !== null && !fs.existsSync(nish)) {
   fail(`--nish ${nish}: no compiler there`)
@@ -359,12 +475,13 @@ const cpuFingerprint = () => {
  * The C file that calls one fixture's functions: for each, static buffers and
  * headers for its arrays, a `prepare` that fills its secrets for a class, and
  * a `call` that makes the call and keeps the answer where the optimiser cannot
- * drop it. With a `domain`, each function's secrets are narrowed to its
- * entry there, and the domain's controls are added (`domainControls`). An
- * `error` when a signature has a type it cannot build, or a domain does not
- * fit the functions it names.
+ * drop it. A secret's class 0 is the word `runFixed` and a public scalar is
+ * zero, but for what `inputs`, the fixture's entry in `INPUTS`, says. With a
+ * `domain`, each function's secrets are narrowed to its entry there, and the
+ * domain's controls are added (`domainControls`). An `error` when a signature
+ * has a type it cannot build, or a table does not fit the functions it names.
  */
-const driverFor = (specs, domain) => {
+const driverFor = (specs, domain, runFixed, inputs) => {
   const lines = ["#include <stdbool.h>", '#include "dudect.h"', "", "static volatile uint64_t sink;", ""]
   const table = []
   const untimed = Object.keys(domain ?? {}).find((fn) => !specs.some((spec) => spec.name === fn))
@@ -373,6 +490,16 @@ const driverFor = (specs, domain) => {
   }
   for (const [n, spec] of specs.entries()) {
     const params = []
+    const { fixed = runFixed, publics = {}, secrets = {}, elements = ELEMENTS } = inputs[spec.name] ?? {}
+    for (const [kind, named] of Object.entries({ public: publics, secret: secrets })) {
+      const misplaced = Object.keys(named).find(
+        (i) =>
+          C_TYPES[spec.types[i]] === undefined || spec.secretArgs.includes(Number(i)) !== (kind === "secret")
+      )
+      if (misplaced !== undefined) {
+        return { error: `INPUTS names argument ${misplaced} of ${spec.name}, which is no ${kind} scalar` }
+      }
+    }
     const fills = []
     const decls = []
     const entry = domain?.[spec.name]
@@ -389,17 +516,18 @@ const driverFor = (specs, domain) => {
         if (element === undefined) {
           return { error: `cannot call ${spec.name}: an array of ${type.slice(0, -2)}` }
         }
-        const bytes = ELEMENTS * element[1]
+        const bytes = elements * element[1]
         const buffer = `f${n}_d${i}`
         decls.push(`static _Alignas(16) unsigned char ${buffer}[${bytes}];`)
-        decls.push(`static ct_array f${n}_a${i} = { ${ELEMENTS}, ${ELEMENTS}, ${buffer} };`)
+        decls.push(`static ct_array f${n}_a${i} = { ${elements}, ${elements}, ${buffer} };`)
         const filled = secret || spec.contents
         // Every byte is in a module's domain (a scalar, a u in X25519), so a `u8[]` is never narrowed.
         const narrowed = entry !== undefined && filled && type !== "u8[]"
         if (narrowed && (type !== "i64[]" || entry.limbs === undefined)) {
           return { error: `the domain of ${spec.name} gives no limbs for its secret ${type}` }
         }
-        fills.push(...fillArray(buffer, bytes, filled ? "c" : "0", narrowed ? entry.limbs : undefined))
+        const [klass, word] = filled ? ["c", fixed] : ["0", "0"]
+        fills.push(...fillArray(buffer, bytes, klass, word, narrowed ? entry.limbs : undefined))
         usedLimbs ||= narrowed
         params.push(["ct_array *", `&f${n}_a${i}`])
       } else {
@@ -414,7 +542,8 @@ const driverFor = (specs, domain) => {
         if (narrowed && entry.scalar === undefined) {
           return { error: `the domain of ${spec.name} gives no mask for its secret ${type}` }
         }
-        fills.push(...fillScalar(variable, secret ? "c" : "0", narrowed ? entry.scalar : undefined))
+        const [klass, word] = secret ? ["c", fixed] : ["0", String(publics[i] ?? 0)]
+        fills.push(...fillScalar(variable, klass, word, secrets[i] ?? (narrowed ? entry.scalar : undefined)))
         usedScalar ||= narrowed
         if (scalar[0] === "bool") {
           fills.push(`  ${variable} = (*(unsigned char *)&${variable} & 1) != 0;`)
@@ -449,6 +578,42 @@ const driverFor = (specs, domain) => {
   return { source: lines.join("\n"), controls: controls.names }
 }
 
+/**
+ * The C file every driver is linked with, which puts PSTATE.DIT where `CT_DIT`
+ * says before `main` and reads it back after it, onto stderr: `on`, `off`,
+ * `absent` for an aarch64 Linux machine without FEAT_DIT, where touching the
+ * register is an illegal instruction, and `unsupported` for any other target.
+ * The register is spelled by its encoding, so no `-march` is needed to
+ * assemble it.
+ */
+const DIT_C = `#include <stdio.h>
+#include <stdlib.h>
+#if defined(__aarch64__) && defined(__linux__)
+#include <sys/auxv.h>
+#ifndef HWCAP_DIT
+#define HWCAP_DIT (1UL << 24)
+#endif
+#define DIT_BIT (1UL << 24)
+static int has_dit(void) { return (getauxval(AT_HWCAP) & HWCAP_DIT) != 0; }
+__attribute__((constructor)) static void ct_dit_set(void) {
+  const char *asked = getenv("CT_DIT");
+  unsigned long dit = asked != NULL && asked[0] == '1' ? DIT_BIT : 0;
+  if (has_dit()) __asm__ volatile("msr S3_3_C4_C2_5, %0\\n\\tisb" : : "r"(dit) : "memory");
+}
+static const char *ct_dit_state(void) {
+  unsigned long dit;
+  if (!has_dit()) return "absent";
+  __asm__ volatile("mrs %0, S3_3_C4_C2_5" : "=r"(dit) : : "memory");
+  return (dit & DIT_BIT) != 0 ? "on" : "off";
+}
+#else
+static const char *ct_dit_state(void) { return "unsupported"; }
+#endif
+__attribute__((destructor)) static void ct_dit_report(void) {
+  fprintf(stderr, "ct-dit: %s\\n", ct_dit_state());
+}
+`
+
 /** The `.args` of a case, as tests/run.js hands them to the compiler. */
 const caseArgs = (name) => {
   const file = path.join(casesDir, `${name}.args`)
@@ -457,15 +622,17 @@ const caseArgs = (name) => {
 
 fs.rmSync(workDir, { recursive: true, force: true })
 fs.mkdirSync(workDir, { recursive: true })
+const ditC = path.join(workDir, "dit.c")
+fs.writeFileSync(ditC, DIT_C)
 const fixtures = fs
   .readdirSync(casesDir)
   // The control's fixture runs whatever the filter, so a filtered run is checked too.
   .filter((f) => /^ct_asm_\w+\.ts$/.test(f) && (only === null || f.includes(only) || f === CONTROL_FIXTURE))
   .sort()
 // A domain is only read when its fixture runs, so one left behind by a rename would narrow nothing, silently.
-const stale = Object.keys(DOMAINS).find((f) => !fs.existsSync(path.join(casesDir, f)))
+const stale = Object.keys({ ...DOMAINS, ...INPUTS }).find((f) => !fs.existsSync(path.join(casesDir, f)))
 if (stale !== undefined) {
-  fail(`DOMAINS names ${stale}, and there is no tests/cases/${stale}`)
+  fail(`DOMAINS or INPUTS names ${stale}, and there is no tests/cases/${stale}`)
 }
 // The control alone is not a match: a misspelt filter would otherwise run only it.
 if (only === null ? fixtures.length === 0 : !fixtures.some((f) => f.includes(only))) {
@@ -486,19 +653,30 @@ const freshSeed = String((BigInt(seed) * 0x9e3779b97f4a7c15n) % (1n << 64n))
 const aaSeed = (BigInt(seed) * 0xbf58476d1ce4e5b9n) % (1n << 64n)
 const aaFreshSeed = String((aaSeed * 0x9e3779b97f4a7c15n) % (1n << 64n))
 
+/** What the first run read back with DIT cleared: "off" where there is one to set, else why there is not. */
+let ditState = null
+
 /**
  * One run of a fixture's driver on `runSeed`, of `names` alone when it is
  * given: a reading per function, as `tests/ct-timing/dudect.c` prints them.
- * With `asNull`, both classes are prepared as class 1 (the A/A run).
+ * With `asNull`, both classes are prepared as class 1 (the A/A run); with
+ * `dit`, PSTATE.DIT is set, and is cleared without it where there is one.
  */
-const measure = (name, exe, runSeed, names = [], asNull = nullRun) => {
+const measure = (name, exe, runSeed, { names = [], asNull = nullRun, dit = false } = {}) => {
   const run = spawnSync(exe, [String(samples), String(runSeed), ...(asNull ? ["--null"] : []), ...names], {
     encoding: "utf8",
     maxBuffer: 1 << 24,
+    timeout: DRIVER_TIMEOUT_MS,
+    env: { ...process.env, CT_DIT: dit ? "1" : "0" },
   })
   if (run.status !== 0) {
-    fail(`${name} exited ${run.status}:\n${run.stderr}`)
+    fail(`${name} ${ended(run)}:\n${run.stderr}`)
   }
+  const state = /^ct-dit: (\w+)$/m.exec(run.stderr)?.[1]
+  if (dit ? state !== "on" : !["off", "absent", "unsupported"].includes(state)) {
+    fail(`${name} was run with DIT ${dit ? "on" : "off"}, and read it back as ${state}`)
+  }
+  ditState ??= state
   return run.stdout
     .trim()
     .split("\n")
@@ -538,10 +716,11 @@ for (const file of fixtures) {
     {
       cwd: root,
       encoding: "utf8",
+      timeout: BUILD_TIMEOUT_MS,
     }
   )
   if (built.status !== 0) {
-    fail(`${name} does not compile:\n${built.stderr}`)
+    fail(`${name} does not compile (nish ${ended(built)}):\n${built.stderr}`)
   }
   // The driver brings the `main`, so a fixture's own becomes an ordinary function.
   fs.writeFileSync(
@@ -555,7 +734,16 @@ for (const file of fixtures) {
       : Object.fromEntries(
           Object.entries(DOMAINS[file]).filter(([fn]) => specs.some((spec) => spec.name === fn))
         )
-  const driver = driverFor(specs, domain)
+  const inputs = INPUTS[file] ?? {}
+  // Read against every function of the fixture, since --function times fewer.
+  const unknown = Object.keys(inputs).find((fn) => {
+    const spec = all.find((candidate) => candidate.name === fn)
+    return spec === undefined || (inputs[fn].fixed !== undefined && spec.expect !== "branch")
+  })
+  if (unknown !== undefined) {
+    fail(`${name}: INPUTS names ${unknown}, which it does not time that way`)
+  }
+  const driver = driverFor(specs, domain, FIXED_CLASSES[fixedClass], inputs)
   if (driver.error !== undefined) {
     fail(`${name}: ${driver.error}`)
   }
@@ -570,16 +758,17 @@ for (const file of fixtures) {
       `-I${path.dirname(DUDECT_C)}`,
       ll,
       driverC,
+      ditC,
       DUDECT_C,
       ...RUNTIME_C,
       "-lm",
       "-o",
       exe,
     ],
-    { cwd: root, encoding: "utf8" }
+    { cwd: root, encoding: "utf8", timeout: BUILD_TIMEOUT_MS }
   )
   if (cc.status !== 0) {
-    fail(`${name} does not link:\n${cc.stderr}`)
+    fail(`${name} does not link (clang ${ended(cc)}):\n${cc.stderr}`)
   }
   const controls = new Set(specs.filter((spec) => spec.expect !== null).map((spec) => spec.name))
   const domainControlNames = new Set(driver.controls)
@@ -591,7 +780,9 @@ for (const file of fixtures) {
     // A function over the threshold is timed again, by itself in the same driver, on a fresh seed, and is
     // a finding only if it crosses again. A control is never re-measured: it must differ the first time.
     const again =
-      !control && reading.max > THRESHOLD ? measure(name, exe, freshSeed, [reading.fn])[0].max : null
+      !control && reading.max > THRESHOLD
+        ? measure(name, exe, freshSeed, { names: [reading.fn] })[0].max
+        : null
     rows.push({ fixture: name, ...reading, again, control, domainControl })
   }
   drivers.push({ name, exe })
@@ -606,36 +797,61 @@ if (onlyFunction !== null && !rows.some((r) => r.fn === onlyFunction)) {
   fail(`--function ${onlyFunction}: no ct_asm_* fixture${only === null ? "" : ` matching ${only}`} times it`)
 }
 
+const readingKey = (fixture, fn) => `${fixture}\t${fn}`
+const controlKeys = new Set(rows.filter((r) => r.control).map((r) => readingKey(r.fixture, r.fn)))
+
 /**
- * The same-runner A/A pass: every driver run once more under `--null`, on
- * `aaSeed`, after the timing pass and in the same linked binaries, with the
- * re-measure rule applied as it is to the timing pass. Keyed by fixture and
- * function; empty under `--null`, which is an A/A run already, and `--no-aa`.
+ * Every driver run once more, after the timing pass and in the same linked
+ * binaries, with the re-measure rule applied as it is there: a reading for
+ * each function, keyed by `readingKey`. A control's is never re-measured, unless
+ * both classes are alike, when it is no control.
  */
-const aa = new Map()
-if (aaPass && !nullRun) {
+const secondPass = (runSeed, againSeed, options) => {
+  const readings = new Map()
   for (const { name, exe } of drivers) {
-    for (const reading of measure(name, exe, aaSeed, [], true)) {
+    for (const { fn, max } of measure(name, exe, runSeed, options)) {
+      const key = readingKey(name, fn)
+      const control = !options.asNull && controlKeys.has(key)
       const again =
-        reading.max > THRESHOLD ? measure(name, exe, aaFreshSeed, [reading.fn], true)[0].max : null
-      aa.set(`${name}\t${reading.fn}`, { fixture: name, fn: reading.fn, max: reading.max, again })
+        !control && max > THRESHOLD ? measure(name, exe, againSeed, { ...options, names: [fn] })[0].max : null
+      readings.set(key, { fixture: name, fn, max, again, control })
     }
   }
+  return readings
 }
+/** The same-runner A/A pass; empty under `--null`, which is an A/A run already, and `--no-aa`. */
+const aa = aaPass && !nullRun ? secondPass(aaSeed, aaFreshSeed, { asNull: true }) : new Map()
+/**
+ * The pass with DIT on, on the timing pass's own seeds, so its random secrets
+ * are the ones that pass read with DIT off; empty where there is no DIT to
+ * set, under `--null`, and under `--no-dit`.
+ */
+const ditOn =
+  ditPass && !nullRun && ditState === "off" ? secondPass(seed, freshSeed, { dit: true }) : new Map()
 
 console.log(fingerprint)
 console.log(
-  `ct-timing: ${samples} measurements a function, seed ${seed}, re-measured on seed ${freshSeed}; threshold |t| > ${THRESHOLD}${nullRun ? "; the A/A run (--null): both classes are class 1" : ""}${aa.size > 0 ? `; same-runner A/A pass on seed ${aaSeed}, re-measured on seed ${aaFreshSeed}` : ""}`
+  `ct-timing: ${samples} measurements a function, class 0 is ${fixedClass} (${FIXED_CLASSES[fixedClass]}), seed ${seed}, re-measured on seed ${freshSeed}; threshold |t| > ${THRESHOLD}${nullRun ? "; the A/A run (--null): both classes are class 1" : ""}${aa.size > 0 ? `; same-runner A/A pass on seed ${aaSeed}, re-measured on seed ${aaFreshSeed}` : ""}`
 )
+const DIT_NOTES = {
+  off: `off for ${ditOn.size > 0 ? "every column but the last, and on for that one" : "every reading"}, each read back`,
+  absent: "none to set (no HWCAP_DIT), so every reading is this core without it",
+  unsupported: "none to set on this platform (PSTATE.DIT is set on aarch64 Linux only)",
+}
+console.log(`ct-timing: PSTATE.DIT: ${DIT_NOTES[ditState]}`)
 console.log("")
-const aaColumn = aa.size > 0
+/** The passes that ran beside the timing pass, each a column of the table. */
+const extra = [
+  { title: "A/A", readings: aa },
+  { title: "DIT on", readings: ditOn },
+].filter((pass) => pass.readings.size > 0)
 console.log(
-  `| fixture | function | batch | max \\|t\\| | from test | per class | uncropped t | re-measured \\|t\\| | verdict |${aaColumn ? " A/A \\|t\\| |" : ""}`
+  `| fixture | function | batch | max \\|t\\| | from test | per class | uncropped t | re-measured \\|t\\| | verdict |${extra.map((pass) => ` ${pass.title} \\|t\\| |`).join("")}`
 )
-console.log(`| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- |${aaColumn ? " ---: |" : ""}`)
-/** An A/A reading as its table cell: the |t|, and the re-measure's when it crossed. */
-const aaCell = (r) => {
-  const reading = aa.get(`${r.fixture}\t${r.fn}`)
+console.log(`| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- |${" ---: |".repeat(extra.length)}`)
+/** A second pass's reading as its table cell: the |t|, and the re-measure's when it crossed. */
+const passCell = (readings, r) => {
+  const reading = readings.get(readingKey(r.fixture, r.fn))
   if (reading === undefined) {
     return ""
   }
@@ -651,7 +867,7 @@ for (const r of rows) {
     verdict = r.again > THRESHOLD ? "**differs**, and again on a fresh seed" : "crossed once, did not repeat"
   }
   console.log(
-    `| ${r.fixture} | ${r.fn} | ${r.batch} | ${r.max.toFixed(2)} | ${r.test} | ${r.used} | ${r.raw} | ${r.again === null ? "" : r.again.toFixed(2)} | ${verdict} |${aaColumn ? ` ${aaCell(r)} |` : ""}`
+    `| ${r.fixture} | ${r.fn} | ${r.batch} | ${r.max.toFixed(2)} | ${r.test} | ${r.used} | ${r.raw} | ${r.again === null ? "" : r.again.toFixed(2)} | ${verdict} |${extra.map((pass) => ` ${passCell(pass.readings, r)} |`).join("")}`
   )
 }
 const checked = rows.filter((r) => !r.control)
@@ -673,12 +889,25 @@ if (nullRun) {
   )
   process.exit(0)
 }
+const crossed = (readings) => readings.filter((r) => r.max > THRESHOLD)
+/** How many of a second pass's functions crossed, which, and how many crossed again. */
+const crossings = (readings) => {
+  const first = crossed(readings)
+  const names = first.length === 0 ? "" : ` (${first.map((r) => r.fn).join(", ")})`
+  const twice = first.filter((r) => r.again > THRESHOLD)
+  return `${first.length} of ${readings.length} functions above |t| = ${THRESHOLD}${names}, ${twice.length} of them again on a fresh seed`
+}
 // Printed before the controls are judged, so a run that fails on them still says what its null read.
-const aaOver = [...aa.values()].filter((r) => r.max > THRESHOLD)
-const aaAgain = aaOver.filter((r) => r.again > THRESHOLD)
+const aaOver = crossed([...aa.values()])
 if (aa.size > 0) {
+  console.log(`ct-timing: the same-runner A/A pass: ${crossings([...aa.values()])}`)
+}
+if (ditOn.size > 0) {
+  const readings = [...ditOn.values()]
+  // The on readings are worth something only if a leak still shows with DIT on.
+  const blind = readings.filter((r) => r.control && r.max <= THRESHOLD).map((r) => r.fn)
   console.log(
-    `ct-timing: the same-runner A/A pass: ${aaOver.length} of ${aa.size} functions above |t| = ${THRESHOLD}${aaOver.length === 0 ? "" : ` (${aaOver.map((r) => r.fn).join(", ")})`}, ${aaAgain.length} of them again on a fresh seed`
+    `ct-timing: with DIT on: ${crossings(readings.filter((r) => !r.control))}; ${blind.length === 0 ? "the control differed" : `the control ${blind.join(", ")} did not differ, so this pass shows nothing`}`
   )
 }
 if (!rows.some((r) => r.control && !r.domainControl)) {
@@ -700,5 +929,5 @@ console.log(
     ? `ct-timing: ${checked.length} functions, none above |t| = ${THRESHOLD} twice${crossedOnce}; the control differed${alsoNullNote}`
     : `ct-timing: ${over.length} of ${checked.length} functions above |t| = ${THRESHOLD} on two seeds: ${over.map((r) => r.fn).join(", ")}${crossedOnce}${alsoNullNote}`
 )
-// The A/A pass reports and never decides: the exit code is the timing pass's alone.
+// The A/A and DIT passes report and never decide: the exit code is the timing pass's alone.
 process.exit(over.length === 0 ? 0 : 1)

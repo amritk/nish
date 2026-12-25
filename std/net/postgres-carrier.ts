@@ -402,9 +402,10 @@ export class PgCarrier {
    * A carrier for `pool`'s connections to `target`, its descriptor watched on
    * `handler` as `limits.watch`. Panics on a cap or watch id out of range,
    * a target that failed or is not a numeric address, TLS asked for on a Unix
-   * socket, `PG_TLS_VERIFY_FULL` with no root certificate to read from
-   * `tlsRootsPath` (or the system's store), or a poll set the
-   * system will not create, a contract of this constructor: use
+   * socket, a `PgConfig.tls` below the target's `tls` (what its URL's
+   * `sslmode` asks for), `PG_TLS_VERIFY_FULL` with no root certificate to read
+   * from `tlsRootsPath` (or the system's store), or a poll set the system will
+   * not create, a contract of this constructor: use
    * `openPgCarrier` for a `Result`, which answers each as an `Err`. It
    * allocates every table here and opens its poll set, but connects nothing
    * until the first `next()`.
@@ -809,8 +810,7 @@ export class PgCarrier {
     }
     this.closed = true
     const sockets: PgCarrierSlot[] = this.sockets
-    for (let s: i32 = 0; s < toI32(sockets.length); s++) {
-      const slot: PgCarrierSlot = sockets[s]
+    for (const slot of sockets) {
       const fd: i32 = slot.fd
       if (fd >= 0) {
         const conn: PgConnection = this.pool.connection(slot.index)
@@ -857,8 +857,7 @@ export class PgCarrier {
     }
     let now: i64 = 0
     const sockets: PgCarrierSlot[] = this.sockets
-    for (let s: i32 = 0; s < toI32(sockets.length); s++) {
-      const slot: PgCarrierSlot = sockets[s]
+    for (const slot of sockets) {
       const deadline: i64 = slot.deadline
       if (deadline > 0) {
         if (now === 0) {
@@ -871,8 +870,8 @@ export class PgCarrier {
       }
     }
     const batchers: PgCarrierBatch[] = this.batchers
-    for (let b: i32 = 0; b < toI32(batchers.length); b++) {
-      batchers[b].stalled = false
+    for (const x of batchers) {
+      x.stalled = false
     }
   }
 
@@ -1703,7 +1702,8 @@ const pgCarrierTryTrust = (path: string): TlsClientTrust | null => {
  * Why `PgCarrier` would refuse `limits`, `pool`'s settings and `target`,
  * naming the first fault, or "" when it would take them: a cap or watch id
  * out of range, a target that failed or whose TCP host is not a numeric
- * address, or TLS asked for on a Unix socket.
+ * address, TLS asked for on a Unix socket, or less TLS than the target's
+ * `tls`.
  */
 const pgCarrierFault = (limits: PgCarrierLimits, pool: PgPool, target: PgTarget): string => {
   if (
@@ -1727,6 +1727,9 @@ const pgCarrierFault = (limits: PgCarrierLimits, pool: PgPool, target: PgTarget)
   if (pool.settings().tls !== PG_TLS_DISABLE && target.unix) {
     return "nish/net/postgres-carrier: PgConfig.tls asks for TLS on a Unix socket"
   }
+  if (pool.settings().tls < target.tls) {
+    return "nish/net/postgres-carrier: PgConfig.tls asks for less than the target's sslmode"
+  }
   return ""
 }
 
@@ -1734,8 +1737,9 @@ const pgCarrierFault = (limits: PgCarrierLimits, pool: PgPool, target: PgTarget)
  * A carrier as `new PgCarrier(limits, pool, target, handler)` makes one, with
  * each fault that constructor panics on answered as an `Err` instead: a cap or
  * watch id out of range, a target that failed or is not a numeric address,
- * TLS asked for on a Unix socket, `PG_TLS_VERIFY_FULL` with no root
- * certificate to read, and a poll set the system will not create.
+ * TLS asked for on a Unix socket, a `PgConfig.tls` below the target's `tls`,
+ * `PG_TLS_VERIFY_FULL` with no root certificate to read, and a poll set the
+ * system will not create.
  * @param limits The caps, as the constructor reads them.
  * @param pool The pool whose slots the carrier connects and drives.
  * @param target Where to connect, as `pgTarget` parsed it.

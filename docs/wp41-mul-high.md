@@ -31,7 +31,7 @@ deletes the path a target does not take.
 | Surface | A global builtin `mulHigh(a: u64, b: u64): u64`, declared beside `ctSelect` in `runtime/nish.d.ts` | It follows the `ctSelect`/`ctEq` precedent: a pure function on `u64` with no import. LLVM needs no target intrinsic for it |
 | Operands | `u64` only; anything else is NL2823 | The high half is defined for one width. A `u32` caller widens with `toU64` and says so |
 | Native lowering | `zext` both operands to `i128`, then `mul`, `lshr 64` and `trunc` | This is portable IR. LLVM picks `mul` (baseline x86-64), `mulx` (where BMI2 is allowed) or `umulh` (AArch64) itself |
-| wasm32 lowering | The four 32×32→64 product sequence std wrote by hand, emitted inline, with no `i128` and no `__multi3` | wasm has no wide multiply. Emitting it inline keeps wasm exactly as fast as the old helpers and links no compiler-rt |
+| wasm32 lowering | The four 32×32→64 product sequence std wrote by hand, emitted inline, with no `i128` and no `__multi3`. One cross product goes into the middle column whole and only the other is masked (S4) | wasm has no wide multiply. Emitting it inline links no compiler-rt, and with one mask it costs no more than the old helpers ([the counts](#s4-one-cross-product-left-unmasked)) |
 | Algorithm fallback | A second builtin, `mulHighIsNative(): boolean`. It is a constant `true` on 64-bit native targets, and `false` on wasm32 and under Node | std keeps both algorithms and the build keeps one. A constant `i1` lets LLVM delete the unused path |
 | TypeScript reading | `mulHigh` is `(a * b) >> 64n` over the BigInt that `runtime/nish.mjs` uses for `u64`, and `mulHighIsNative` is `false` | The answers are exact, and Node keeps running the narrow-limb code |
 | Attributes | No new attribute in `src/analysis/attributes.ts` | The call is not a panic site, holds no index, and reads no memory |
@@ -62,6 +62,68 @@ of the base shows on the same run.
    - ChaCha20-Poly1305 seal at 16 KiB and 1 MiB natively at least 10% faster
      than the base at the minimum, beyond the band, in two runs.
    - wasm32 not slower outside its band.
+4. **S4 the wasm32 lowering with one cross product unmasked.** Built; see
+   [below](#s4-one-cross-product-left-unmasked).
+   - `jsonTokEiselLemire`'s wasm32 instruction count no higher than before
+     S1.
+   - The `mul_high_wasm32` golden shorter by at least the `and` dropped.
+   - json tokenize and P-256 on wasm32 not slower outside their band.
 
-For S2 and S3, a missed bar lands no std change: the measurement is recorded
-and the stage is marked "measured, not built".
+For S2 and S3, a missed bar lands no std change, and for S4 no `src/` change:
+the measurement is recorded and the stage is marked "measured, not built".
+
+## S4: one cross product left unmasked
+
+S1 masked both cross products into the middle column. S4 adds one of them
+whole, as `jsonTokMulHigh` did:
+
+```
+mid  = (p00 >> 32) + (p10 & 0xffffffff) + p01
+high = p11 + (p10 >> 32) + (mid >> 32)
+```
+
+`mid` cannot wrap. Its first two terms are each at most 2^32 − 1 and `p01` is
+at most (2^32 − 1)^2 = 2^64 − 2^33 + 1, so the sum is at most 2^64 − 1. That
+is one `and`, one shift and one add fewer. `tests/cases/mul_high_basic`
+multiplies 2^33 − 1 by 2^64 − 1, which takes `mid` to 2^64 − 2.
+
+`jsonTokEiselLemire`'s wasm32 instructions, disassembled with LLVM 18:
+
+| Commit | `-O2` | `-O3` | `-Oz` |
+| --- | ---: | ---: | ---: |
+| `1b1415cc`, before S1 | 263 | 263 | 193, with `jsonTokMulHigh` a separate function |
+| `07423c78`, S4's base | 276 | 276 | 276 |
+| S4 | 262 | 262 | 262 |
+
+Times are `--profile wasi` builds (`-Oz`) under Node 22.24's WASI on an
+`Intel(R) Xeon(R) Processor @ 2.60GHz`: 12 rounds, interleaved with a
+byte-identical copy of the base (`07423c78`). Each cell is the median and the
+spread; a ratio of medians above 1 is faster than the base. A canada.json run
+is 12 tokenizations, and a P-256 run is the whole workload, not one operation.
+
+| Workload | Base | Copy | S4 | Copy, ratio | S4, ratio |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| tokenize canada.json | 110.8 ms (109.1 ms–117.3 ms) | 109.9 ms (108.5 ms–123.6 ms) | 101.2 ms (97.9 ms–107.7 ms) | 1.009x | 1.095x |
+| tokenize request body | 2.97 µs (2.94 µs–3.04 µs) | 2.98 µs (2.91 µs–3.21 µs) | 2.97 µs (2.91 µs–3.23 µs) | 0.997x | 1.001x |
+| P-256 public-key | 34.9 ms (34.4 ms–36.5 ms) | 34.8 ms (34.3 ms–36.0 ms) | 32.9 ms (32.3 ms–52.2 ms) | 1.003x | 1.061x |
+| P-256 sign | 42.4 ms (42.0 ms–44.0 ms) | 42.6 ms (41.9 ms–44.3 ms) | 40.9 ms (40.2 ms–45.9 ms) | 0.996x | 1.038x |
+| P-256 verify | 108.2 ms (105.3 ms–124.3 ms) | 105.6 ms (104.9 ms–111.9 ms) | 99.3 ms (98.3 ms–103.4 ms) | 1.025x | 1.090x |
+
+Every bar holds: no row is slower than the base outside its copy's band, and
+the request body does not move.
+
+Each side builds these from its own tree with its own `build/nish`, and the
+answers are checked to match:
+
+```
+export WASI_SYSROOT=/usr
+build/nish bench/json-compare/main.ts -o corpus/ --link corpus.wasm --profile wasi --allow-panics
+build/nish bench/json-tokenizer/main.ts -o body/ --link body.wasm --profile wasi --allow-panics
+build/nish bench/p256.ts -o p256/ --link p256.wasm --profile wasi --allow-panics
+node examples/wasi-host.mjs corpus.wasm tokenize bench/json-compare/cache/corpus/canada.json 12 AT
+node examples/wasi-host.mjs body.wasm 150000
+node examples/wasi-host.mjs p256.wasm 1 public-key   # then sign, verify
+```
+
+`AT` is the byte offset of a digit inside a number, which the bench changes
+between iterations.

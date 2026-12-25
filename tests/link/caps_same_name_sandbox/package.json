@@ -1,0 +1,16 @@
+{
+  "name": "caps-same-name-sandbox",
+  "private": true,
+  "nish": {
+    "capabilities": {
+      "dependencies": {
+        "http": [
+          "fs.read=data"
+        ],
+        "pkg_app": [
+          "fs.read=data"
+        ]
+      }
+    }
+  }
+}

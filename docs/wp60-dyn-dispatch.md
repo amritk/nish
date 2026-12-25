@@ -1287,7 +1287,7 @@ what the proposal does to it.
 | [wp18-generics.md](wp18-generics.md) `:295` | constraints monomorphise | D2 | holds (D2) |
 | [wp25-inheritance.md](wp25-inheritance.md) `:40`–`42`, `:155`–`160` | dynamic dispatch "is a work package of its own" | the pointer | repointed here by this PR |
 | [wp26-stdlib.md](wp26-stdlib.md) `:97` | the library avoids dynamic dispatch | `std/` | unchanged in this work package: no stage adopts `Dyn` in `std/` (§11) |
-| [wp28-compatibility-mode.md](wp28-compatibility-mode.md) `:144`, `:481` | C7: `extends` with virtual dispatch, in compat mode | the compat plan | unchanged; strict `Dyn` covers the interface half of C7, not `extends` |
+| [wp28-compatibility-mode.md](wp28-compatibility-mode.md) `:144`, `:481` | C7: `extends` with virtual dispatch, in compat mode | the compat plan | cancelled on 2026-12-22; strict `Dyn` covers the interface half of C7, and `extends` stays refused in both dialects |
 | [wp51-function-references.md](wp51-function-references.md) `:1077` | no vtables: dispatch is closed-world | WP51 | intact: a `Dyn` set is closed and solved per program, and no stage adds a vtable |
 | [FAQ.md](FAQ.md) `:12`, [wp0-validator.md](wp0-validator.md) `:40` | JavaScript's dynamic dispatch is out | the strict subset | true: prototype dispatch stays out; a pointer to this note is added |
 | [README.md](../README.md) | (formerly) "There is no dynamic dispatch (classes have no inheritance, so every method call names one function)" | the front page | the sentence left the front page on `main`; nothing to repoint |
@@ -1384,7 +1384,7 @@ standing steps for it: `node tests/self/goldens.js --update` and
 `node tests/differential/goldens.js --update` for its new positive cases,
 `tests/differential/emit-ts-known.txt` regenerated under CI's Node if a
 verdict moves, and `node tests/run.js wasi` (with `WASI_SYSROOT=/usr`) and
-`node tests/run.js performance` before it is pushed.
+`node tests/run.js selfhost` before it is pushed.
 
 **Stage 1: interface method signatures and `<T extends I>`.** No IR moves.
 
@@ -1798,7 +1798,7 @@ on the stage 3 gate (§8), after stage 2.**
   a question for after stage 2 measures its own dispatchers.
 - **`std/` adoption.** A `std/` module that dispatches by hand over classes
   could take `Dyn`, but each adoption moves the IR of every program that uses
-  the module and needs `DECLARED` entries in `tests/nish-cmp.js`; the brief's
+  the module and needs `DECLARED` entries in `tests/nish-cmp/`; the brief's
   I1 asks for none, so it is later work with its own measurement.
 - **A set of two, drawn at random.** §3.6's aperiodic K=2 hand loop selects
   with two `cmove`s; the surface loop branches. Whether the dispatcher for a

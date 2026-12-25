@@ -116,7 +116,8 @@ spelling; the two compile to identical IR, instruction for instruction
   each of which the block form has always had.
 - **A capture-free top-level function is a value** in either spelling: a
   name bound to a non-generic, non-async function this program defines, with
-  no rest parameter, is a value of its function type, so
+  no rest parameter, no default, no function parameter and no `MutexGuard`
+  parameter, is a value of its function type, so
   `const alias = double` is a [function reference](#function-references). It
   can be held in a local, a field, an array element, a return value or a type
   alias, passed, called and compared with `===` and `!==`, and nothing else
@@ -441,9 +442,11 @@ of the typed-array names, is module storage**: a fixed array the module keeps
 between calls, laid out by the compiler and zero-filled before the first call,
 so no code runs to build it and the module still has no top-level code
 (`tests/cases/storage_module`, `docs/wp50-wasm-host.md` §5). It is the one
-place a module keeps state, and the place a page reads and writes a wasm
-module's memory in place ([Host modules](#host-modules-the-functions-a-page-supplies)).
-It is legal in every build, native included.
+place a module keeps state, and the state a page reads and writes with no call
+into the module: through a copy the loader keeps in step at each crossing, or
+in place under `--memories 1`
+([Host modules](#host-modules-the-functions-a-page-supplies)). It is legal in
+every build, native included.
 
 ```ts
 interface Body { x: f32; vx: f32; hits: u32; alive: boolean }
@@ -735,9 +738,8 @@ program twice, with one golden between them.
   generic class's instantiation, which the exporter instantiates even when an
   importer asks first (`alias_export_generic`), a chain of aliases across
   modules resolves by need (`alias_export_chain`: `Table` is `Line[]`, `Line`
-  is an imported `Row`, `Row` is `Cell[]`, `Cell` is `i32`), and unlike a
-  class an alias may be renamed on import — `import { Conn as Handle }` —
-  because it has no symbol for its name to be part of (`alias_export_rename`).
+  is an imported `Row`, `Row` is `Cell[]`, `Cell` is `i32`), and an alias may
+  be renamed on import — `import { Conn as Handle }` (`alias_export_rename`).
   Nothing is emitted in either module, so the importer's IR is
   byte-identical to the same program with every alias written out
   (`alias_export_ir` and `alias_export_ir_local`, whose `.ll` goldens are the
@@ -952,8 +954,8 @@ and their `.ll` goldens are byte-identical files.
     enum or one of its member types: `readonly kind: Kind = Kind.If` stores the
     integer before the constructor runs, as a numeric literal would
     (`enum_member_type_slots`). Another enum's member, a member the enum does
-    not declare, a member given to a number field and any other dotted
-    initializer are refused (`reject_enum_member_type_field_init_enum`,
+    not declare, a member given to a number field, and a value of the enum
+    given to a field of one member are refused (`reject_enum_member_type_field_init_enum`,
     `_field_init_level`, `_field_init_unknown`, `_field_init_i32`,
     `_field_init_dotted`).
   - **Typed JSON refuses a member-typed field** (`tests/cases/json_reject_enum_member`):
@@ -978,9 +980,8 @@ and their `.ll` goldens are byte-identical files.
   `kinds.ts` gave it, and a `Kind` crosses a call between the two modules as
   itself (`tests/link/enum_export_uses`). One enum reached along two import
   paths is one type (`enum_export_diamond`), two modules may import each
-  other's enums (`enum_export_cycle`), and unlike a class an enum may be
-  renamed on import — `import { Kind as Level }` — because it has no symbol
-  for its name to be part of (`enum_export_rename`). Nothing is emitted in
+  other's enums (`enum_export_cycle`), and an enum may be renamed on import —
+  `import { Kind as Level }` (`enum_export_rename`). Nothing is emitted in
   either module, so the importer's IR is byte-identical to the same program
   with the enum declared in it (`enum_export_ir` and `enum_export_ir_local`,
   whose `.ll` goldens are the same files).
@@ -1270,10 +1271,11 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   whose symbol carries the package, may have any of these names
   (`tests/link/export_c_symbol_allowed`). `main` is the entry's alone
   (`tests/link/main_in_import`), and emitted as `@nish_main`.
-- **A wasm module's function is not named `memory`.** `wasm-ld` exports the
-  module's linear memory as `memory`, and `scripts/build.sh --profile wasm`
-  links with `--export-all` (`--profile wasm-host` with an export list of the
-  module's exported functions and `memory`), so in that module an exported
+- **A wasm module's function is not named `memory`.** The module exports its
+  linear memory as `memory` (the second one, where a `wasm-host` module has
+  two), and `scripts/build.sh --profile wasm` links with `--export-all`
+  (`--profile wasm-host` with an export list of the module's exported
+  functions and `memory`), so in that module an exported
   function of that name, or any function under `--no-strict-exports`, is a
   second export of it, and Node refuses the module ("Duplicate export name 'memory'"). The
   `wasi` command module exports only `memory` and `_start`, so the function
@@ -1608,15 +1610,30 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   folded into every use site in the importing module exactly as it is in the
   exporting one (`tests/link/const_export`,
   `tests/differential/corpus/const_modules`).
-- Functions may be renamed on import (`as`); classes and interfaces may not,
-  because the type name is part of the ABI (`%struct.Point`,
-  `@Point.constructor`): `` Classes cannot be renamed on import ``
-  (`tests/link/class_import_rename`).
+- Anything a module exports may be renamed on import (`as`), a class or an
+  interface included (`tests/link/class_import_rename`,
+  `tests/link/iface_import_rename`). The local name is a binding of the
+  importing module and nothing more: `import { Point as P }` binds the type
+  `Point`, whose symbols are still `%struct.Point` and `@Point.constructor`.
+  - Two modules that import one class under different names pass its values to
+    each other (`class_import_rename_pair`), and one module may import it under
+    two names, which are one type.
+  - The import does not bind the declared name. `Point` alone can then be an
+    unknown name or type (`class_import_rename_unbound`,
+    `class_import_rename_unbound_type`), the importing module's own private
+    `Point` (`class_import_rename_private`), or something else imported as
+    `Point` (`class_import_rename_swap`).
+  - A local name should be one that nothing else in the module has. One that is
+    also the name of a class the module declares
+    (`class_import_rename_taken`), or two classes imported under one name
+    (`class_import_rename_twice`), are refused when the classes are not
+    generic. Not every other clash is reported.
+  - A diagnostic may use either name.
+  - The rename changes neither the C header nor the `.d.ts`. `--emit-ts` writes
+    the import with its `as`.
 - Importing a name the module declares but does not export, or does not
   declare at all, is an error with distinct messages
-  (`tests/link/not_exported`, `tests/link/unknown_export`); importing the
-  same local name twice, or a name also declared locally, is an error
-  (`tests/link/duplicate_import`).
+  (`tests/link/not_exported`, `tests/link/unknown_export`).
 - An imported class or interface brings the **layouts** of the classes and
   interfaces its own members mention — field types, and the parameter and
   return types of its methods and constructor, through arrays and nullables —
@@ -1735,32 +1752,51 @@ class Point {
 
 - **Fields** need a type annotation (`` Field `x` of class `Point` needs a type annotation ``,
   `tests/cases/reject_cls_field_no_type`). An initializer is one of
-  (`tests/cases/cls_initializers`, `cls_field_init`):
+  (`tests/cases/cls_initializers`, `cls_field_init`, `cls_field_init_evaluated`,
+  `cls_field_init_new`, `cls_field_init_no_ctor`, `cls_field_init_shadow`):
   - a literal (a number, a negated number, a string, or a boolean) of the
     field's type, or `null`, or an enum member;
   - `[]` when the field's type is an array (`kind: i32[] = []`): a fresh,
     empty array of the declared element type, one per object;
-  - `new C(args)` (`child: Leaf = new Leaf(0)`) where `C` is a class with no
-    type parameters and the field's type is `C` or `C | null` (not a union or
-    interface `C` converts to), and each argument is itself a literal or enum
-    member of its parameter's type.
+  - any other expression of the field's type that reads neither `this` nor
+    the constructor's parameters or locals: a call (`id: i32 = nextId()`), a
+    `new` of a collection (`seen: Map<string, i32> = new Map<string, i32>()`,
+    `cells: i32[] = new Array<i32>(16)`), an array literal with elements, a
+    `new` of a class whose arguments are computed, a module constant.
 
-  **An initializer reads nothing.** It may not name `this`, a constructor
-  parameter, another field, a local or a module constant; an argument of its
-  `new` is a literal too. Anything else, a call that is not `new` included,
-  is `initializers must be literals` *(CLI only)*
-  (`reject_cls_field_init_call`, `reject_cls_field_init_new_arg`), and a `new`
-  of a generic, handle or layout class is refused the same way
-  (`reject_cls_field_init_new_generic`). Assign a value computed from those
-  in the constructor. The constructor stores every initializer before the
-  first statement of its body, in declaration order; a class without a
-  constructor stores them at its `new`. So a class whose initializers
-  construct the class itself, directly or through another class's
+  The constructor runs every initializer before the first statement of its
+  body, in declaration order; a class without a constructor runs them at its
+  `new`. An initializer that names `this` is refused
+  (`` its initializer reads `this`, whose fields are not all stored when it runs ``,
+  `reject_cls_field_init_reads_this`), and so is one that names a parameter
+  or a local of the constructor, which the initializer runs before
+  (`` reads `size`, which the constructor declares ``,
+  `reject_cls_field_init_reads_param`, `reject_cls_field_init_reads_local`):
+  assign those in the constructor. A name an arrow in the initializer
+  declares itself is the arrow's from its declaration to the end of its
+  block, loop or `if` arm, whatever the constructor calls its own
+  (`cls_field_init_shadow`); read outside that, it is still the constructor's
+  (`reject_cls_field_init_reads_before_local`,
+  `reject_cls_field_init_reads_iterable`,
+  `reject_cls_field_init_reads_other_arm`). A `new` of a handle class is
+  `initializers must be literals` *(CLI only)*
+  (`reject_cls_field_init_handle`), a field of a C struct layout takes no
+  initializer (`` cannot have an initializer: `new` zero-fills a C struct ``,
+  `reject_cls_field_init_evaluated_layout`), and a field holding a
+  `Secret` takes only a literal (`` holds a secret, so its initializer must be a literal ``,
+  `reject_cls_field_init_secret`). A class kept in root storage still may
+  not reach a `Map` (`reject_cls_field_init_root_map`), and module storage
+  holds no class (`reject_cls_field_init_storage`). A class whose initializers
+  construct the class itself, directly or through another class's literal
   initializers, would construct forever, and is refused
-  (`` initializers construct `Node` again ``, `reject_cls_field_init_cycle`),
+  (`` initializers construct `Node` again ``, `reject_cls_field_init_cycle`,
+  `reject_cls_field_init_cycle_arg`),
   once per loop however many classes are on it (`tests/link/cls_field_init_cycle`).
+  Only a `new` written in an initializer is followed: one reached through a
+  call (`n = mk()`, where `mk` returns `new B()`) is not refused, and the
+  program recurses until its stack runs out, as any unbounded recursion does.
   An exported class with no constructor, and an exported generic class, has
-  its initializers run in the module that builds it, so a class they
+  its literal initializers run in the module that builds it, so a class they
   construct is exported too (`` `Pin` is not exported, but this class's
   initializers run in the module that builds it ``,
   `tests/link/cls_field_init_private`, `reject_cls_field_init_private`).
@@ -2068,11 +2104,10 @@ export const main = (): i32 => {
   `…_same_name_itself`, `…_same_name_class`). The constraint may still be the
   asking module's own declaration when the template's module imports that very
   declaration (`tests/link/generic_constraint_import_back`).
-  Two modules can no longer declare a `Shape` each at all (*A class or
-  interface name is program-wide*, under
-  [Generic classes and interfaces](#generic-classes-and-interfaces)), so the
-  four programs above are refused at the second declaration now, before any
-  call is checked; this rule is still what decides a constraint.
+  In those programs the asking module's `Shape` is private; two exported ones
+  are refused at the second declaration, before any call is checked (*Two
+  classes or interfaces may not share a symbol*, under
+  [Generic classes and interfaces](#generic-classes-and-interfaces)).
   Every position a type
   argument can be written in is a request of its own — a field, an array
   element, a `Result` arm, inside another instantiation, an `implements`
@@ -2159,38 +2194,57 @@ export const main = (): i32 => {
   the structs pass runs before the functions pass, so the template is always
   the one already there (`tests/cases/reject_generic_class_fn_clash`,
   `reject_generic_class_after_fn`, `reject_generic_class_redeclared`).
-- **A class or interface name is program-wide**, because a struct type is
-  identified by its name alone: `%struct.Base`, and a type id interned by that
-  name. So two modules may not both declare a class or interface of one name,
-  whether or not either is exported, whether it has fields only, and however
-  different the two field lists are. The later declaration in load order is
-  refused, once per name per module, naming the module that declared it first:
-  `` Class `Base` is also declared in main.ts; a class or interface name must be unique across the program whether or not it is exported, because a struct type is identified by its name alone ``
-  (`tests/link/class_clash_fields`, `tests/link/iface_clash_private`; NL3028).
-  Left alone, a value of one was accepted where the other was expected and its
-  fields were read at the other's offsets, with no diagnostic (#193). Two
-  classes that share a name and a constructor or method are refused in the
-  same words, once (`tests/link/class_clash_constructor`, `…_method`,
-  `…_package`), and across two packages the wording is the one
-  `tests/link/two_packages_struct` pins. A declaration is compared with the
-  first of its name in its own package before any other, so when a third
-  package declared the name first, the first of the two is refused across
-  packages and the second in these words
-  (`tests/link/class_clash_after_package`, `…_package_after_root`). Importing
-  the one declaration is how two modules share a struct
-  (`tests/link/iface_same_name_imported`).
-- **An instantiation's name is program-wide**, because `%struct.Box$i32` and
-  `@Box$i32.constructor` are. So two modules may not both declare a generic
-  class or interface of one name once both instantiate it:
-  `` Generic class `Holder` is also declared in helper.ts; a class or interface name must be unique across the program, and an instantiation is named after its template ``
-  (`tests/link/generic_class_clash`), once per template even when signatures
-  have made both instantiations, constructor and methods included, before any
-  body is checked (`tests/link/generic_class_clash_signature`), and across two
-  packages the wording is the one `tests/link/package_generic_class_clash` pins.
-  As for a declared name, a template is compared with the first of its
-  instantiation's name in its own package before any other, so when a third
-  package instantiated the name first, the second module of the package is
-  refused in these words (`tests/link/generic_class_clash_after_package`). Nothing about the two
+- **Two modules may each keep a private class or interface of one name**
+  (WP57 S3d). A struct type is identified by its symbol, not its name. A class
+  or interface that is not exported, generic or not, and whose name any other
+  module of the program also declares, a dependency's included, has a symbol
+  qualified by its module's path, as
+  [a private function's](#export-and-import) is: `<package prefix><module>$.<name>`. So
+  `a.ts` and `b.ts` may each keep a `class Node` with fields of its own:
+  they are `%struct.a$.Node` and `%struct.b$.Node`, their members
+  `@a$.Node.constructor` and `@b$.Node.constructor`
+  (`tests/link/class_private_pair`, `class_clash_constructor`, `…_method`,
+  `class_private_package`). The two are different types: a value of one is
+  refused where the other is expected
+  (`tests/link/class_clash_fields`, `iface_clash_private`), and a message that
+  would read `expected Node, got Node` names the module of the one the
+  reported module does not declare. An exported class keeps its bare name as
+  its symbol, and a private one beside it is qualified
+  (`tests/link/class_private_reach`). A name no other module declares keeps its
+  bare symbol, so a program with one declaration of each name emits exactly
+  what it did. Two declarations of one name could build before where at least
+  one was generic, or was a program's own beside a package's; there the private
+  one's symbols are now qualified (`package_generic_class`,
+  `builder_export_hidden`, `map_own_class`). The answer does not depend on the order of the roots or of the imports.
+- **Two classes or interfaces may not share a symbol.** What stays refused is:
+  - two *exported* ones of one name, in one package or two, because each keeps
+    its bare name:
+    `` Class `Base` is also declared in main.ts, and both are exported, so each keeps its bare name as its symbol; two classes or interfaces may not share one symbol, because a struct type is identified by its symbol ``
+    (NL3028), or across two packages
+    `` an exported class or interface name is still program-wide `` (NL3009);
+  - any two of one name under `--no-strict-exports`, where every class and
+    interface keeps its bare name (`tests/link/module_private_no_strict` is the
+    rule for functions);
+  - two private ones whose module paths spell one qualifier (`lib/util.ts` and
+    `lib_util.ts`): `` both modules' paths qualify it to one symbol ``
+    (`tests/link/class_private_residual`).
+
+  A generic class or interface has no symbol until it is instantiated, so two
+  templates of one name are refused only as the next point says.
+
+  The later declaration in load order is refused, once per name per module,
+  naming the module that declared it first. Left alone, a value of one was
+  accepted where the other was expected and its fields were read at the
+  other's offsets, with no diagnostic (#193). Importing the one declaration is
+  how two modules share a struct (`tests/link/iface_same_name_imported`).
+- **An instantiation is named after its template's symbol**, so a private
+  `Box<T>` in each of two modules gives `%struct.a$.Box$i32` and
+  `%struct.b$.Box$i32` (`tests/link/generic_class_clash`, `…_signature`,
+  `…_after_package`, `package_generic_class_clash`). Two templates that share a
+  symbol are refused where both are instantiated at the same type arguments,
+  once per template and before any body is checked:
+  `` Generic class `Holder` is also declared in helper.ts, and both are exported, so each keeps its bare name as its symbol; two generic classes or interfaces may not share one symbol, because an instantiation is named after its template ``
+  (NL3013), and across two packages in NL3009's words. Nothing about the two
   declarations is visible at a call, so left unreported the second layout would
   simply replace the first and a field read would land on the wrong offset.
 - **`implements` may name an instantiation.** `class Box<T> implements
@@ -2230,10 +2284,10 @@ export const main = (): i32 => {
   is the one a generic function's is: `%struct.Box$i32` and every
   `@Box$i32.*` symbol are defined once, by the module that declares `Box<T>`,
   and `declare`d by every module that holds one (`tests/link/generic_import`,
-  `tests/link/package_generic_import`). Unlike a declared class it may be
-  renamed on import, because the name that crosses the ABI is the template's
-  and not the caller's. Named without its type arguments it is refused in the
-  same words a locally declared template is
+  `tests/link/package_generic_import`). It may be renamed on import, as a
+  declared class may: the name that crosses the ABI is the template's and not
+  the caller's. Named without its type arguments it is refused in the same
+  words a locally declared template is
   (`tests/link/generic_import_no_args`).
 
 ## Generic methods
@@ -2415,7 +2469,9 @@ export const main = (): i32 => {
     (NL2501, `reject_fnarg_capture_nested`).
 
   An arrow given to `expose` or `exposeWith` still captures nothing (NL2335,
-  NL2589; `reject_secret_expose_capture`, `_forwarded`), an arrow handed on to
+  NL2589; `reject_secret_expose_capture`, `_forwarded`), nor does one given
+  to `region`, `regionWith`, `enter`, `enterWith`, `child` or `childWith`, an
+  arrow handed on to
   a parallel form or `spawn` meets their rules where it runs
   (`reject_fnarg_capture_parallel_write`, `_spawn_write`,
   `tests/link/fnarg_capture_forward`), and a recursive function that passes
@@ -2471,8 +2527,9 @@ export const main = (): i32 => {
   other value is refused and named by its type,
   `` `n` is `i32`, which is not a function `` (`reject_fnarg_not_name`). The
   builtins that check the body they are handed — `parallelMap`,
-  `parallelMapInto`, `parallelReduce`, a scope's `spawn`, `expose`,
-  `exposeWith`, `region` and `enterWith` — take only a function or an arrow
+  `parallelMapInto`, `parallelReduce`, `parallelFrom`, a scope's `spawn`,
+  `expose`, `exposeWith`, `region`, `regionWith`, `enter`, `enterWith`,
+  `child` and `childWith` — take only a function or an arrow
   named at the call, so a reference there is
   `` `h` is a function reference: `parallelMap` takes a top-level function or an arrow named at the call ``
   (NL2734, `tests/wordings/nl2734_fnref_to_function_parameter`). A generic function names no one function
@@ -2662,8 +2719,8 @@ export const main = (): void => {
   (`<callee>$fn.ref.<n>`), and every call whose argument holds the same set
   shares that instance, which calls through the set's dispatcher
   (`fnref_arg_set_shared`). A reference forwarded through such a parameter
-  into `parallelMap`, `parallelMapInto`, `parallelReduce`, a scope's `spawn`,
-  `expose`, `exposeWith`, `region` or `enterWith` is refused as one passed to
+  into one of the builtins that check the body they are handed, listed under
+  [Function parameters](#function-parameters), is refused as one passed to
   it directly is (`reject_fnarg_ref_parallel_forwarded`). A `Map`
   may hold an array of references or a nullable of either as its value
   (`fnref_map_array`, `fnref_map_nullable`); `??` on a nullable reference
@@ -3968,11 +4025,12 @@ export const main = (): i32 => {
   the scope joins; under Node each runs and stores where it is spawned. Two
   rules keep the program's meaning the same either way:
   - A `spawn`'s destination is a `const` local bound to a literal array or
-    `new Array(...)` in the same function, used only by index, `.length`, its
-    methods, a `for...of` and as a destination — never an argument, a task's
-    argument, a stored value or a returned one — so nothing else can reach it.
-    Anything else is
-    `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, its methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``
+    `new Array(...)` in the same function, used only by index, `.length`, a
+    `for...of`, as a destination, and through `push`, `pop`, `indexOf`,
+    `join`, `set` or `fill` — never an argument, a task's argument, a stored
+    value or a returned one, and never through `slice` or a method that takes
+    a callback — so nothing else can reach it. Anything else is
+    `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, `for...of`, its `push`, `pop`, `indexOf`, `join`, `set` and `fill` methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``
     (`tests/cases/reject_thread_region_dst_not_fresh`, and
     `reject_thread_region_dst_as_arg` for one handed to a later task).
   - From the first statement of the block that holds a `spawn` on the scope
@@ -4114,8 +4172,9 @@ export const main = (): i32 => {
   reused). A panic ends the process and joins nothing (`throw` is refused by
   Phase 0, `reject_throw`).
 - **A scope is introduced by `using`, and `using` takes only a scope, a
-  [`Mutex`'s lock](#a-lock-that-owns-its-data-mutext) or an
-  [`arena()`](builtins.md#using-a--arena).** A scope bound any other way is
+  [`Mutex`'s lock](#a-lock-that-owns-its-data-mutext), an
+  [`arena()`](builtins.md#using-a--arena) or a
+  [handle class](#a-handle-class-a-class-that-owns-a-cptr).** A scope bound any other way is
   `` `scope()` must be the initialiser of a `using` declaration: a scope joins its tasks when the block that declares it ends, so a scope bound any other way would be one nobody joins; declare it as `using s = scope()` ``
   (`tests/cases/reject_thread_scope_not_using`), and a `using` of anything else is
   `` `using` takes only `scope()` or a `Mutex`'s `lock()` from `nish/threads`, or the builtin `arena()`, in this version: they are the values whose disposal the language defines — a scope joins its tasks, a guard releases its lock, an arena releases what its block allocated — so a `using` of anything else would promise a disposal nothing performs ``
@@ -4130,8 +4189,10 @@ export const main = (): i32 => {
   `` A `ThreadScope` can only be the receiver of a `spawn` statement or of its `join()`: passed, stored, returned or copied, it could be given a task after its block has joined it ``
   (`tests/cases/reject_thread_scope_escapes`). That, and the join at every exit,
   is the whole proof that every task is joined: there is no handle to forget.
-- **`[Symbol.dispose]` is `nish/threads`'s alone.** `ThreadScope` and
-  `MutexGuard` declare one, so TypeScript and Node accept `using s = scope()`
+- **`[Symbol.dispose]` is declared by `nish/threads` and by a
+  [handle class](#a-handle-class-a-class-that-owns-a-cptr) alone.** A handle
+  class's names the C function that closes it. `ThreadScope` and `MutexGuard`
+  declare one, so TypeScript and Node accept `using s = scope()`
   and `using g = m.lock()`; the compiler emits the join and the release itself
   and never calls it. `Channel`'s `[Symbol.iterator]`, Node's way into a
   `for...of`, is the one other computed name, and is `nish/threads`'s alone
@@ -4442,8 +4503,8 @@ breaks one is refused with that rule's own code:
   read and stored directly — `g.value = g.value + 1` on a `Mutex<i32>` — and
   the store reaches the `Mutex` under Node as natively, because the guard is
   the `Mutex`'s own storage rather than a copy (`tests/link/thread_mutex_scalar`).
-- **R4: a store through a guard stores a scalar or a string, and no method is
-  called through it.** A number, a `boolean`, an enum or a `string`, into a
+- **R4: a store through a guard stores a scalar or a string, and the only
+  methods called through it are a string's.** A number, a `boolean`, an enum or a `string`, into a
   field or an element of an array that already exists:
   `` This stores `string[]` through a guard, which stores only a number, a `boolean`, an enum or a `string`, which the store copies, into a field or an element that already exists: anything else is a pointer, which may point into a task's arena, freed when the task is joined; build the value into the one the `Mutex` is made with, or store what it holds one at a time into slots that already exist, `g.value.names[i] = v[i]` ``
   (NL2468, `reject_mutex_guard_store`; `reject_mutex_guard_store_class` for a
@@ -4473,9 +4534,11 @@ breaks one is refused with that rule's own code:
   peaked at 89 MB against 11 MB for the same loop without the store. The
   record of those copies is one for the process, behind a lock of its own, so
   stores through two different `Mutex`es wait on each other while it is held.
-  `push` — which can move the array into the task's arena — and every other
-  method are
-  `` `push` is called through a guard, which reads and stores fields and elements and calls no method: a method could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1` ``
+  A string's method, `g.value.name.indexOf("x")`, reads the copy, so it is
+  called as on any other string. `push` — which can move the array into the
+  task's arena — and every other method of an array, a `Map`, a `Set` or a
+  class are
+  `` `push` is called through a guard, which reads and stores fields and elements and calls no method but a string's: an array's, a `Map`'s, a `Set`'s or a class's could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1` ``
   (NL2469, `reject_mutex_guard_push`). So a `Mutex<i32[]>` or a class with an
   `i32[]` field holds a histogram, sized when it is made.
 - **R5: one lock at a time, and nothing waited on while it is held.** Inside a
@@ -5396,7 +5459,10 @@ export const main = (): i32 => {
   is per call: an unproven call elsewhere in the program, including the
   untested ones in `nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres`
   and `nish/net/http-server`, leaves a proven call proven
-  (`tests/link/std_bytes_copy_held_mixed`, `std_bytes_copy_held_gzip`).
+  (`tests/link/std_bytes_copy_held_mixed`, `std_bytes_copy_held_gzip`). A
+  program that forwards to `copyBytes` or passes it as a value makes it all or
+  nothing instead (`std_bytes_copy_held_forward`, `std_bytes_copy_held_value`;
+  the [`contract`](semantics-decisions.md#panic-sites) entry of Panic sites).
 - **`tryCopyBytes` answers `false` where `copyBytes` panics.** It takes the
   same arguments and checks the same ranges; a range `copyBytes` would panic
   on writes nothing and answers `false`, and every other copies and answers
@@ -6105,6 +6171,61 @@ ffi.copy:
   a `nish_str_new`, which every runtime has, so `readCString` adds nothing to
   the link; whether the program links there is the `declare function`'s
   question, answered by the libc the target has.
+
+### `readCBytes` and `writeCBytes`: bytes copied out of and into C memory
+
+**`readCBytes(p: CPtr, n: i32): u8[]` and
+`writeCBytes(p: CPtr, src: readonly u8[]): void`, from
+[`nish:unsafe`](builtins.md#nishunsafe-unchecked-access-and-defined-wrapping), copy bytes
+between C memory and a `u8[]`.** `readCBytes` answers a new array of the `n`
+bytes at `p`, and `writeCBytes` stores every byte of `src` at `p`. They are for
+a buffer C owns, so no C shim has to copy it (`tests/cases/ffi_bytes`,
+[cookbook](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#readcbytes-and-writecbytes-bytes-copied-out-of-and-into-c-memory)):
+
+```ts
+import { readCBytes, writeCBytes } from "nish:unsafe";
+
+declare function calloc(count: u64, size: u64): CPtr | null;
+declare function free(p: CPtr): void;
+
+const throughC = (bytes: readonly u8[]): u8[] => {
+  const p = calloc(16, 1);
+  if (p === null || bytes.length > 16) {
+    return [];
+  }
+  writeCBytes(p, bytes);
+  const back = readCBytes(p, bytes.length);
+  free(p);
+  return back;
+};
+```
+
+- **They are `nish:unsafe` because nothing proves the memory is there.** A `p`
+  that is `NULL`, dangling, already freed, or to fewer bytes than the count is
+  undefined behaviour, and so is a `writeCBytes` to memory C declared `const`.
+  Each is an `unsafe` call to `--deny unsafe`. The `CPtr` came from a
+  `declare function`, which is `ffi`, so `--deny ffi` refuses a program that
+  uses either (`reject_ffi_read_c_bytes_deny`, `reject_ffi_write_c_bytes_deny`).
+- **Neither tests its pointer.** The parameter is `CPtr`, so a `CPtr | null` is
+  refused until it is narrowed (`reject_unsafe_c_bytes`). Unlike
+  [`readCString`](#readcstring-a-string-out-of-a-buffer-c-owns), there is no
+  `ffi-null` panic behind that: declare a result that may be `NULL` as
+  `CPtr | null`. A count of 0 touches no memory, so `NULL` is allowed there.
+- **A negative count is the only panic of `readCBytes`.** The count is the new
+  array's length, checked as `new Array<u8>(n)`'s is, with the
+  [`array-length`](semantics-decisions.md#panic-sites) kind: `array length out of range`, exit 1
+  (`tests/cases/panics_ffi_read_c_bytes_count`). A literal, a `.length` or a
+  guard such as `if (n >= 0)` proves it away, and the IR then has no check. The
+  count is an `i32`; narrow a `size_t` that C answered with `toI32`, which
+  keeps the low 32 bits, so test it against an upper bound before that.
+  `writeCBytes` takes its count from `src` and is no panic site.
+- **The copy `readCBytes` makes is the calling function's allocation**, as
+  `readCString`'s is: C's buffer is never held past the call, so `free(p)`
+  straight after it is safe, and a copy held outside a
+  `using a = arena()` block is refused inside it (`reject_ffi_bytes_arena`).
+- **`writeCBytes` copies as if through a buffer in between**, so `p` may point
+  into `src` itself. It is one `llvm.memmove`; `readCBytes` is one
+  `llvm.memcpy`, since its new array overlaps nothing.
 
 ### `cErrno`: the errno a C call left
 
@@ -7082,7 +7203,8 @@ Each of these is refused, and each refusal is pinned by a case:
   is a parameter written as a function type, given a top-level function by
   name ([above](#a-c-callback-a-top-level-function-c-calls-back)).
 - **A read through a `CPtr`.** `p[0]` is `Cannot index a value of type CPtr`
-  (`reject_ffi_pointer_deref`); `readCString` and `readStruct` above are the two reads.
+  (`reject_ffi_pointer_deref`); `readCString`,
+  `readStruct` and `readCBytes` above are the three reads.
 - **Inline assembly.** `asm("nop")` is an unknown function (`reject_ffi_asm`).
 - **An allocator from C memory.** `arena()` takes no argument, so `using a =
   arena(p)` is refused (`reject_ffi_allocator`).
@@ -7149,6 +7271,18 @@ from a host module**: a TypeScript file of the page's, named by `--host
 (`tests/host-import`, `docs/wp50-wasm-host.md` §3). An import from any other
 file is an ordinary Nish import.
 
+**A page module has two memories by default**
+([design note](https://github.com/amritk/nish/blob/main/docs/wp59-wasm-arena-memory.md)): under a `--target wasm32` compile
+and a `--profile wasm-host` link, without `--threads`. Memory 0 holds the
+arena, the stack and [module storage](#module-storage). The module does not
+export it, so no page reads or writes it. Memory 1 is exported as `memory` and
+holds a copy of module storage and the *exchange area*, through which every
+string and array crosses, and every buffer window that is not in module
+storage. `--memories 1`, given to both `nish` and `scripts/build.sh`, builds
+the module with one memory, exported whole, for an engine that cannot run two.
+A `--threads` module has one, and `--profile wasm` links only a module
+compiled for one. What the page sees in each case is stated below.
+
 ```ts
 // host.ts, the page's
 import type { f64, u32 } from "nish";
@@ -7179,9 +7313,10 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   crosses only as a buffer window, below.
 - **A `string` argument is its UTF-8 bytes, lent for the call.** It lowers to
   two wasm values, the address of the string's bytes and their count, read
-  from the string's own header, so nothing is copied on the module's side;
-  the loader's wrapper decodes them with `TextDecoder` into a JS string before
-  the page's function runs, and an invalid sequence becomes U+FFFD. The
+  from the string's own header. With two memories the module copies the bytes
+  into the exchange area and passes that address; with `--memories 1` nothing
+  is copied on the module's side. The loader's wrapper decodes them with
+  `TextDecoder` into a JS string before the page's function runs, and an invalid sequence becomes U+FFFD. The
   string may be a literal, a concatenation or a template; one the module
   built lives in the export's arena, which is released after the export
   returns (`tests/cases/host_import_string`; `tests/run.js`, section
@@ -7234,7 +7369,8 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   beside `host`, which `runtime/page-gfx.mjs` passes to the loader. Its one function,
   `nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32`,
   is a buffer window as below, so `gfxPresentPixels` lends the caller's array
-  to the page with no copy. In a build no page instantiates, a native one or
+  to the page as any window is lent: a copy with two memories, the array itself
+  with `--memories 1`. In a build no page instantiates, a native one or
   `--target wasm32-wasi`, it is a weak definition that answers 0, and a unit
   linked beside the program may define it instead: `runtime/gfx/nish-gfx.c`
   does. A call to it is no `ffi` call: it only takes the caller's pixels for
@@ -7256,9 +7392,11 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   ```
 
 **An array crosses as a buffer window: the array, then `at: u32, n: u32`**
-(`tests/host-window`, `docs/wp50-wasm-host.md` §5.3). The host lends the page
-the elements `[at, at + n)` of the array the program passes, in place, with no
-copy:
+(`tests/host-window`, `docs/wp50-wasm-host.md` §5.3). The program lends the
+page the elements `[at, at + n)` of the array it passes, for the length of the
+call. With two memories the page gets a copy of them in `memory`, and what it
+writes there is copied back when the host function returns; with
+`--memories 1` it gets the elements in place, with no copy:
 
 ```ts
 // host.ts, the page's
@@ -7294,30 +7432,42 @@ export const tick = (): void => { doubleF32(DATA, 16, 8) }
   and emits no check. A window of module storage always keeps the check,
   even `0, toU32(DATA.length)`: the range pass proves facts about locals,
   not about storage.
-- **What the page gets is a view of all of memory and an index.** The
-  loader's adapter passes a whole-memory view of the element type, the
-  array's first element plus `at` as the index, and `n`, so the host
-  function's `xs[at]` is the program's `DATA[at]`. A page that indexes outside
-  `[at, at + n)` reaches the rest of the module: the page is trusted, and it
-  reads only its window ([security record](../../security/wasm-host.md)).
+- **What the page gets is a view of all of `memory` and an index.** The
+  loader's adapter passes a view of the element type over the whole exported
+  memory, the index in it of the window's first element, and `n`. That index
+  is not the `at` the program passed, but the host function's `xs[at]` is the
+  program's `DATA[at]`. With two memories the window is a copy, made before
+  the host function runs and copied back after it, so the page does not keep
+  the view. An index outside `[at, at + n)` then reaches the copies of module
+  storage and the values that are crossing, never the arena, the stack or the
+  storage itself; with `--memories 1` it reaches the rest of the module.
+  Either way the page is trusted, and reads and writes only its window
+  ([security record](../../security/wasm-host.md)).
 - **Module storage lends to a window** like any array of a lending element,
   and so does a local array. A record storage does not.
 
-**Module storage is the page's view of the module.** Under
+**Module storage is the page's view of the module.** With two memories the
+page reads and writes a copy of it in `memory`, which the loader keeps in step
+at each crossing. The module's writes reach the page when an export returns or
+throws, or when the module calls a host function. The page's writes reach the
+module when the page next calls an export, or when the host function that made
+them returns. With `--memories 1` both sides share the storage itself. Under
 `--profile wasm-host` the link exports each storage's data, and `--emit-dts`
 types what the loader builds from it:
 
 - **`layout`**, a `Layout` with one entry per storage, keyed by its name (by
   its symbol when two modules export the same name):
   `{ at, length, stride, fields? }`, where `at` is the byte address in
-  `memory`, `stride` the element's size, and `fields` each record field's
+  `memory` (of the copy, with two memories, which sits at the storage's own
+  offset), `stride` the element's size, and `fields` each record field's
   byte offset within the element. `length`, `stride` and each offset are
   literal types in the `.d.ts`, so a page that hard-codes one, or reads a
   field the module does not have, fails `tsc` once the layout changes. `at`
   is read from the instance at load and never moves. A record field is read
-  through the whole-memory view of its width:
+  through the view of `memory` of its width:
   `views().f32[(layout.bodies.at + i * layout.bodies.stride + layout.bodies.fields.x) >> 2]`.
-- **`views()`**, the whole memory as `buffer` and as each typed array (`u8`,
+- **`views()`**, the whole of the exported `memory` as `buffer` and as each
+  typed array (`u8`,
   `i8`, `u16`, `i16`, `u32`, `i32`, `f32`, `f64`, `i64`, `u64`), and
   `storage.<key>`, a typed view of each scalar storage (a `boolean` one as
   `Uint8Array`, an enum or range as `Int32Array`, a `HostHandle` as
@@ -7332,7 +7482,7 @@ program with [module storage](#module-storage) or a
 `NishPanic`, the dead module, `NishReentry` (below), and the `onPanic` and
 `sites` options of `load` and `loadSync` are for such a program only;
 `loadSync` itself is in every loader.
-Any other program gets the `.wasm`, loader and `.d.ts` it got before: a panic
+Any other program gets a loader and a `.d.ts` without them: a panic
 is a bare `RuntimeError` trap, the module stays usable, and its next call
 runs. The module of such a program imports one function
 from module `nish`, `panic`, and every runtime panic calls it with its kind
@@ -7348,7 +7498,9 @@ exception:
   module that died some other way) and `site`, the panic site's number
   (-1 for none). An array's `xs.slice` out of range throws with `kind`
   `panic`, not `slice`: its check is `std/array.ts`'s own `panic(...)`,
-  though the message reads as string `slice`'s does.
+  though the message reads as string `slice`'s does. With two memories a
+  `panic(…)`'s words are cut at 4 KiB, before any character that would be
+  split.
 - **Before it throws, the loader calls `onPanic`.** `load(bytes, { onPanic,
   sites })` takes the reporter; the default, `reportPanic` from `nish/page`,
   writes `nish: <message>` to `console.error`, as a native program writes it
@@ -7362,11 +7514,13 @@ exception:
   imports nothing and each panic is a bare trap, with no message and no
   site; the same loader still marks the module dead on it, so later calls
   throw as above.
-- **A panic ends the module.** Its memory survives, as it was, for a page
-  that reads it, but every later call throws `NishPanic`
-  (`the module is dead: …`) before the module runs. An exception a host
-  import throws out of a call ends the module the same way, since the call it
-  interrupted never finished.
+- **A panic ends the module.** `memory` survives for a page that reads it:
+  with two memories, the copy of module storage, brought up to date as the
+  call ends, while the arena and the stack stay out of reach; with
+  `--memories 1`, the whole of the module's memory as it was. Every later
+  call throws `NishPanic` (`the module is dead: …`) before the module runs. An
+  exception a host import throws out of a call ends the module the same way,
+  since the call it interrupted never finished.
 - **A bad argument does not end it.** The loader checks every argument's
   shape before the module runs: a number of the wrong type or range, a
   `Result` that is not an object with a boolean `ok` and a payload of its arm's

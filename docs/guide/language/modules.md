@@ -73,17 +73,64 @@ import * as geometry from "./geometry";
 export const main = (): i32 => 0;
 ```
 
-Four more rules come from compiling the whole program at once:
+## Renaming an import
+
+`as` gives an import another name in the file that imports it. It works for
+everything a module can export: functions, constants, enums, type aliases,
+classes and interfaces.
+
+<!-- nish:ok -->
+```ts geometry.ts
+// geometry.ts
+export class Point {
+  x: f64;
+  y: f64;
+
+  constructor(x: f64, y: f64) {
+    this.x = x;
+    this.y = y;
+  }
+}
+
+export const width = (from: Point, to: Point): f64 => to.x - from.x;
+```
+
+<!-- nish:ok -->
+```ts main.ts
+// main.ts
+import { Point as Corner, width } from "./geometry";
+
+class Point {
+  label: string;
+
+  constructor(label: string) {
+    this.label = label;
+  }
+}
+
+export const main = (): i32 => {
+  const own = new Point("wide");
+  console.log(`${own.label} ${width(new Corner(1, 2), new Corner(4, 6))}`);
+  return 0;
+};
+```
+
+This prints `wide 3`. `Corner` is `geometry.ts`'s `Point`, so it can be passed
+to `width`. The import binds only `Corner`, so `Point` here is `main.ts`'s own
+class. A generated C header still calls the imported class `Point`. An error
+message may use either name.
+
+## Names across the program
+
+Three more rules come from compiling the whole program at once:
 
 - **An exported function's name is unique across the program.** A private
   one need not be: two files may each keep their own private `helper`, as
   [the next section](#private-functions-of-one-name) shows. (Packages are kept
   apart for you too, so a dependency's `helper` does not clash with yours.)
-- **A class or interface name is unique across the program too**, for the
-  same reason.
-- **Classes and interfaces cannot be renamed on import.** `import { Point as P }`
-  is refused, because the type's name is part of the compiled program; anything
-else, generic classes and interfaces included, can be renamed with `as`.
+- **An exported class or interface name is unique across the program too**,
+  your dependencies' included. A private one need not be: see
+  [private classes of one name](#private-classes-of-one-name).
 - **An exported function cannot be named after a C library function** such as
   `write`, `read`, `free`, `exit`, `strlen`, `sin` or `abs`, nor take a name that
   begins with `_`, `napi_` or `node_api_`. That includes every function C's
@@ -152,6 +199,55 @@ one ran. Exported functions are still unique across the program, and so are
 private ones when you build with `--no-strict-exports`, which keeps every
 function's own name as its symbol so a C driver can call it.
 
+## Private classes of one name
+
+Two files may each declare a private class or interface of the same name,
+generic or not. They are two different types.
+
+<!-- nish:ok -->
+```ts shapes.ts
+// shapes.ts
+class Node {
+  width: f64;
+
+  constructor(width: f64) {
+    this.width = width;
+  }
+}
+
+export const doubled = (width: f64): f64 => new Node(width).width * 2;
+```
+
+<!-- nish:ok -->
+```ts main.ts
+// main.ts
+import { doubled } from "./shapes";
+
+class Node {
+  label: string;
+
+  constructor(label: string) {
+    this.label = label;
+  }
+}
+
+export const main = (): i32 => {
+  console.log(`${new Node("wide").label} ${doubled(1.5)}`);
+  return 0;
+};
+```
+
+This prints `wide 3`. If a function of `shapes.ts` answered its own `Node`,
+`main.ts` could hold it and read its fields, but could not pass it where
+`main.ts`'s `Node` is expected, even if the two had the same fields. The error
+then says which file the other one comes from.
+
+Give a class its own name, or share one declaration by importing it, when the
+class is exported or when you build with `--no-strict-exports`: in both cases
+its own name is its symbol, and two of one name are refused. Two generic classes
+are refused only where the program uses both at the same type arguments, such as
+`Box<i32>` in each.
+
 ## Built-in modules: `nish:`
 
 Some built-in functions can be imported from a module whose name starts with
@@ -167,6 +263,7 @@ local name:
 | `nish:secret` | the `Secret<T>` wrapper for keys and other secret values |
 | `nish:unsafe` | unchecked array access and wrapping arithmetic, available only through the import |
 | `nish:simd` | sixteen-byte vectors and the calls that make, load and store them ([Vectors](simd.md)), available only through the import |
+| `nish:string` | `builder` and the `Builder` type, for building a large text without filling the arena ([Generating many files](../using-nish/generating-files.md)), available only through the import |
 | `nish:async` | `spawn` and `awaitAll` for `async` functions ([Async functions](async.md)), available only through the import |
 
 <!-- nish:ok -->
@@ -187,7 +284,7 @@ export const main = (): i32 => {
 element of `argv` is the program itself. The test `n > 0` is what proves
 `n - 1` fits an `i32`.
 
-Except for `nish:secret`, `nish:unsafe`, `nish:simd` and `nish:async`, which exist only as imports, these
+Except for `nish:secret`, `nish:unsafe`, `nish:simd`, `nish:string` and `nish:async`, which exist only as imports, these
 are also globals, like `console.log`, so you can call them without an import.
 The `nish:process` names are spelled `process.argv`, `process.exit`,
 `process.platform` and `process.arch` there, as in Node. Importing has one advantage: an imported built-in cannot be shadowed by

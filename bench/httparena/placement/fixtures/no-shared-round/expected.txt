@@ -1,0 +1,76 @@
+### Profiles of the plain group
+
+- `baseline`: Fixture CPU, 4 CPUs, 16 GiB, HttpArena `aaaaaaaaaaaa`, Nish 0.0.1 with the entry of `cccccccccccc`, harness `h1`, machine `m-a`.
+
+| Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
+| --- | --- | --- | --- | --- | --- | --- |
+| `baseline` | requests/s | 1,000 | 1,030 (rama) | 0.97 | none | no place: no round has both Nish sides (a side has 0 of 5 rounds) |
+| `limited-conn` | requests/s | none | none | none | none | not measured |
+| `json-comp` | requests/s x (smallest body / own body)^2 | none | none | none | none | not measured |
+| `latency-1m` | latency score of 100 | none | none | none | none | not measured |
+| `latency-10k` | latency score of 100 | none | none | none | none | not measured |
+| `async-db` | requests/s | none | none | none | none | not measured |
+| `echo-ws` | requests/s | none | none | none | none | not measured |
+| `echo-ws-pipeline` | requests/s | none | none | none | none | not measured |
+| `echo-ws-limited` | requests/s | none | none | none | none | not measured |
+| `async` | requests/s | none | none | none | none | not measured |
+| `connections-1m` | held-connection score of 100 | none | none | none | none | not measured |
+
+**`baseline`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| rama | standard | 5 | 1,030 | 1,020 to 1,040 |
+| nish-again | standard | 1 | 1,010 | 1,010 to 1,010 |
+| nish | standard | 4 | 1,000 | 990 to 1,010 |
+
+- nish: good rounds: 4 of 5: no reason in GAPS.md
+- libuvcpp, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+- nish-again: good rounds: 1 of 5: no reason in GAPS.md
+
+**`limited-conn`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`json-comp`** (requests/s x (smallest body / own body)^2): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`latency-1m`** (latency score of 100): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`latency-10k`** (latency score of 100): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`async-db`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`echo-ws`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`echo-ws-pipeline`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`echo-ws-limited`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`async`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`connections-1m`** (held-connection score of 100): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+Not complete:
+plain: baseline / nish: 4 good samples of 5, and no line in GAPS.md
+plain: baseline / libuvcpp: 0 good samples of 5, and no line in GAPS.md
+plain: baseline / nish-again: 1 good samples of 5, and no line in GAPS.md
+plain: baseline / genhttp-ioxide: 0 good samples of 5, and no line in GAPS.md
+plain: baseline / proa: 0 good samples of 5, and no line in GAPS.md

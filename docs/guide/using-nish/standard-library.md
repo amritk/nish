@@ -73,7 +73,8 @@ A deadline kill does not take descendants with it: if the child is a shell
 that started a grandchild, the shell dies and the grandchild keeps running.
 To make the child the process that runs the work, put `exec` in the shell
 command (`["sh", "-c", "exec slow-tool --flag"]`) or run the program directly
-(`["slow-tool", "--flag"]`).
+(`["slow-tool", "--flag"]`). Either way the kill reaches only that process, so
+any processes it started itself can still be running after the deadline.
 
 ```ts
 const out: u8[] = []
@@ -272,10 +273,13 @@ shown).
 | [`nish/testing`](#nishtesting) | `Suite`, a test runner whose report is the exit code |
 | [`nish/text`](#nishtext) | `split`, `splitLines`, `splitWhitespace`, `trim`, `trimStart`, `trimEnd`, `contains`, `replaceAll`, `asciiUpper`, `asciiLower`, `padStart`, `padEnd`, `firstDifference`, `codePointLength`, `indexOfAny`, `splitLimit`, `toFixed` |
 | [`nish/regex`](#nishregex) | `regexCompile`: JavaScript-syntax regular expressions, matched in time linear in the input |
+| [`nish/glob`](#nishglob) | `globCompile` and `minimatchCompile`: glob patterns in fast-glob's or minimatch's dialect; `globExpand` for the files they stand for |
+| [`nish/collate`](#nishcollate) | `collateCompare`: puts strings in the order people expect of words, with accents and case in their places |
 | [`nish/json`](#nishjson) | `jsonField` and `jsonFields` to read the fields of one flat JSON object; `JsonWriter` to write JSON into a byte buffer, minified or indented, with an optional strict mode for NaN and the infinities |
 | [`nish/json-tokenizer`](#nishjson-tokenizer) | `JsonTokenizer`, which checks any JSON text and reads it one token at a time, with limits |
 | [`nish/json-typed`](#nishjson-typed) | `jsonDecode` and `jsonEncode`: read a JSON object into a class and write one back, with renamed and optional keys, which keys were given, `$ref`s followed through a table, tagged unions, and lossless numbers |
 | [`nish/json-value`](#nishjson-value) | `JsonDocument`: any JSON document as a tree to read, change and write back, with every number kept exactly as written |
+| [`nish/json-recover`](#nishjson-recover) | `JsonRecoverReader`: a broken JSON document read past its errors, for a linter or an editor: every error with its range, and the tree of what could be read |
 | [`nish/json-lines`](json-lines.md) | `jsonLineSpans` to find each record of an NDJSON buffer, and `jsonLinesCheck` to check every record in parallel |
 | [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`, 1-based or as the zero-based lines and UTF-16 columns editors count; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
@@ -294,14 +298,17 @@ shown).
 | [`nish/synth`](#nishsynth) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decay, as `f64` samples |
 | [`nish/host/game`](#nishhostgame) | The frame, input, sound queue and samples a `wasm32` game shares with its page, as module storage |
 | [`nish/host/socket`](#nishhostsocket) | `socketConnect`, `socketSend` and `socketReceive`: one WebSocket a `wasm32` game's page pumps for it, with no import to declare |
+| [`nish/host/datagram`](#nishhostdatagram) | `datagramConnect`, `datagramSend` and `datagramReceive`: unreliable WebTransport datagrams a `wasm32` game's page pumps for it, with no import to declare |
+| [`nish/host/fetch`](#nishhostfetch) | `fetchGet`, `fetchPost` and `fetchBody`: one small HTTP request at a time that a `wasm32` game's page makes for it, with no import to declare |
 | [`nish/gpu/*`](gpu.md) | `openGpu`, `openOffscreenGpu` and the handles opened on them — buffers, shaders, pipelines, textures, samplers, bind groups and frames — drawing through WebGPU into a window or an offscreen texture |
 | [`nish/sqlite`](#nishsqlite) | `openDatabase`, `Database` and `Statement`: a SQLite database, with statements prepared once and rows read without allocating |
+| [`nish/credential`](#nishcredential) | `CredentialStore`: a program's tokens and passwords, kept between runs in files only this user can read, or in the macOS Keychain |
 | [`nish/threads`](#nishthreads) | `parallelMapInto`, `parallelMap`, `parallelFrom`, `parallelReduce`, `scope`, `Mutex`, `Channel` |
 | [`nish:secret`](#nishsecret) | `Secret<T>`: key material the compiler keeps from leaking, and wipes |
 | [`nish/crypto/*`](#nishcrypto) | SHA-2, HMAC, HKDF, ChaCha20-Poly1305, AES-GCM, X25519, Ed25519, P-256 ECDSA, X.509, trust anchors, base64url, bcrypt |
 | [`nish/net/*`](#nishnet) | TLS 1.3, QUIC, HTTP/1.1, HTTP/2, HTTP/3, WebSocket (both sides of its handshake), an HTTP router, static files, form uploads, a PostgreSQL client |
 | [`nish/compress/*`](compression.md) | gzip, zlib and raw DEFLATE, both ways, into buffers you own or streamed; CRC-32 and Adler-32; `nish/net/http-compress` for `Accept-Encoding` and gzip responses |
-| [`nish/net/url`](#nishneturl) | `urlQueryGet` and `urlDecode` for one value; `UrlPathSegments`, `UrlQuery` and `percentDecode` to read a request target in place, allocating nothing; `urlParse`, `urlResolve` and `urlOrigin` for a whole URL |
+| [`nish/net/url`](#nishneturl) | `urlQueryGet` and `urlDecode` for one value; `UrlPathSegments`, `UrlQuery` and `percentDecode` to read a request target in place, allocating nothing; `urlParse`, `urlResolve` and `urlOrigin` for a whole URL; `percentEncode` and `FormWriter` to build a path, a query or a form body |
 | [`nish/net/dns-message`](#nishnetdns-message) | `dnsBuildQuery` and `dnsParseReply`: one DNS question as bytes, and the A or AAAA addresses a reply gives it, following its CNAME chain, with every count and pointer bounded |
 | [`nish/net/dns-config`](#nishnetdns-config) | `dnsParseResolvConf` and `dnsParseHosts`: `/etc/resolv.conf` and `/etc/hosts` read into fixed tables; `dnsHostsFind` and `dnsParseAddress` |
 | [`nish/net/dns-resolver`](#nishnetdns-resolver) | `DnsResolver`: a DNS stub resolver with no I/O of its own, which says what to send and reads what came back; it builds for `wasm32` |
@@ -500,8 +507,9 @@ alreadyDoubled
 ```
 
 `indexOfAny(text, bytes, from)` finds the first byte at or after `from` that
-is one of up to 16 ASCII characters, and is compiled to a vectorised search;
-it is not constant-time, so it is never for secret data
+is one of the ASCII characters of `bytes`, or -1. A set of up to 16 is
+compiled to a vectorised search and a longer one to a plain loop. A `from`
+outside the string is clamped to it. The search is not constant-time, so it is never for secret data
 ([Byte search](../../reference/language/declarations.md#byte-search-indexofany-in-nishtext)).
 `firstDifference(left, right)` answers the index of the first line where two
 arrays of lines differ.
@@ -559,8 +567,9 @@ A `Regex` has `test`, `exec` (into a `RegexMatch` you reuse), `find`,
 template reads `$&`, `$1` to `$99`, `$<name>`, `` $` ``, `$'` and `$$`, as
 in JavaScript. `regexEscape(text)` makes a pattern that matches `text`
 exactly. The flags are `i`, `m`, `s` and `u`, which changes nothing, as
-every pattern is read the `u` way; there is no `g`, since `findAll` and
-`replaceAll` are the global forms.
+every pattern is read the `u` way: a stray `{` or `]` is an error, so escape
+it (`"\\{"`). There is no `g`, since `findAll` and `replaceAll` are the global
+forms. Compile a pattern once, outside the loop that uses it.
 
 `\p{…}` matches a Unicode property, and `\P{…}` everything outside it, with
 JavaScript's names from Unicode 16.0: a General_Category value (`\p{L}`,
@@ -589,6 +598,12 @@ repeat count over 1,000, more than 1,024 capturing groups, more than 10,000
 ranges in one class, more than 100,000 instructions once its repeats are
 written out, or property escapes and case folding that add more than 100,000
 ranges to its classes.
+
+A counted repeat is written out as that many copies: `a{0,500}` is 500
+optional `a`s, and `(?:a{0,500}){0,20}` is 10,000 of them. A search can cost
+a few steps per copy for each character it reads, so a short pattern with
+large nested counts can be slow on a long text. When a pattern comes from
+someone else, limit its counts or the length of the text.
 
 Offsets are UTF-8 bytes, as `s.length` is, and `\w`,
 `\d` and `\b` are ASCII, as they are in JavaScript. The `i` flag folds every
@@ -619,6 +634,151 @@ would need more states than the table holds (about 1 MiB). A `Regex` keeps
 that table and its other scratch memory between calls, so repeated searches
 allocate little beyond their answers — which also means one `Regex` is used
 by one thread at a time.
+
+## `nish/collate`
+
+`<` and `>` do not take strings. `collateCompare(a, b)` says which of two
+strings comes first in the order people expect of words: it answers `-1`, `0`
+or `1`, so it is a comparator for `sort` as it stands.
+
+<!-- nish:ok -->
+```ts
+import { collateCompare } from "nish/collate";
+
+export const main = (): i32 => {
+  const tags: string[] = ["store", "Pets", "user", "résumé", "pets", "resume"];
+  tags.sort(collateCompare);
+  console.log(tags.join(" "));
+  console.log(`${collateCompare("item 10", "item 9")}`);
+  return 0;
+};
+```
+
+```console
+$ nish run collate.ts
+pets Pets resume résumé store user
+-1
+```
+
+Letters decide first, then accents, then case, with lowercase first. Spaces
+and punctuation count: they sort before digits, and digits sort before
+letters. Digits compare one at a time, so `item 10` comes before `item 9`.
+
+The order is the one JavaScript gives for `a.localeCompare(b, "en")`: the
+Unicode Collation Algorithm with CLDR's root collation, release 48. The locale
+and the release are part of the module, so a program sorts the same way on
+every machine. JavaScript uses whichever release its engine carries, and a
+bare `a.localeCompare(b)` uses the machine's locale, so either can answer
+differently for a few characters. Some vowel signs of the Gurung Khema script
+differ under the same release too: Unicode defines two ways to write a run of
+them as the same text, which Nish answers and Node does not.
+
+Two spellings of the same text compare equal, so `é` as one character is `é`
+as a letter and an accent, although `===` tells them apart. Bytes that are not
+UTF-8 sort as U+FFFD, the replacement character.
+
+Most comparisons allocate nothing. A string is copied only when its combining
+marks are out of Unicode's canonical order, or when it holds characters that
+sort together as one letter, as some in Tibetan and Indic scripts do. A
+program that calls `collateCompare` grows by about 274 KB, 259 KB of it the
+order's tables; one that does not call it carries none of them.
+
+## `nish/glob`
+
+Glob patterns, and the files they stand for. `globCompile(pattern)` reads the
+dialect of fast-glob 3.2 with `dot: true`. `minimatchCompile(pattern,
+matchBase)` reads minimatch 3's, where `matchBase` lets a pattern with no slash
+match a file's name in any directory. Each answers a `Result`: the `Glob`, or
+the reason the pattern is refused.
+
+<!-- nish:ok -->
+```ts
+import { globCompile, minimatchCompile } from "nish/glob";
+
+export const main = (): i32 => {
+  const sources = globCompile("src/**/*.{ts,tsx}");
+  const specs = minimatchCompile("*.yaml", true);
+  if (sources.isErr() || specs.isErr()) {
+    return 1;
+  }
+  console.log(`${sources.value.matches("src/a/b.tsx")}`);
+  console.log(`${sources.value.matches("lib/a.ts")}`);
+  console.log(`${specs.value.matches("api/v1/openapi.yaml")}`);
+  const bad = globCompile("");
+  if (bad.isErr()) {
+    console.log(bad.error);
+  }
+  return 0;
+};
+```
+
+```console
+$ nish run glob.ts
+true
+false
+true
+glob: the pattern is empty
+```
+
+A pattern may hold `*`, `?`, `[a-z]`, `[!a]`, `**` as a whole path segment,
+`{a,b}`, `{1..3}`, the groups `?(…)`, `*(…)`, `+(…)`, `@(…)` and `!(…)`, a
+backslash before a character that stands for itself, and a leading `!` that
+inverts the answer. The dialects differ in two ways you are likely to meet:
+
+- A name that starts with a dot is matched by `*` in fast-glob's, and in
+  minimatch's only where the pattern spells the dot.
+- `{1..12}` is the numbers 1 to 12 in minimatch's. In fast-glob's it is the
+  characters `[1-12]`, which are `1` and `2`; write the numbers out there.
+
+Both differ from the libraries they follow in a few patterns. The ones you may
+meet: `?` and `[...]` match one character, where JavaScript's match half of an
+emoji (and so does `nish/glob` where Node runs your source rather than what
+`nish --emit-ts` writes); and in fast-glob's dialect `\d`,
+`\w`, `\s` and `\x41` are the letter after the backslash, not a kind of
+character. The [reference page](../../reference/glob.md) lists the rest.
+
+A match takes time linear in the path and allocates nothing. A pattern of more
+than 10,000 bytes (UTF-16 units where Node runs your source) or states, or with
+groups more than 32 deep, is refused.
+In minimatch's dialect, braces inside `[...]`, inside a group such as `@(…)`, or
+after a `!(…)` in the same path segment are written out in full and count
+towards the 10,000, so `x!(a){b,c}{d,e}…` runs out after about ten sets. (At the
+very start of a pattern, `!` negates the whole pattern instead.)
+
+`globExpand(patterns, root)` answers the absolute paths of the files the
+patterns stand for:
+
+<!-- nish:ok -->
+```ts
+import { globExpand } from "nish/glob";
+
+export const main = (): i32 => {
+  const files = globExpand(["src/**/*.ts", "!**/*.d.ts"], ".");
+  if (files.isErr()) {
+    console.error(files.error);
+    return 1;
+  }
+  for (const file of files.value) {
+    console.log(file);
+  }
+  return 0;
+};
+```
+
+A pattern that is the path of a file is that file. A `!` pattern takes its files
+out, wherever it stands in the list. Each file comes once, in the order of the
+patterns and then of the walk, which reads each directory in the byte order of
+its names; sort the answer for another order. The walk follows links to
+directories and does not loop on one that leads back to a directory above it. It
+stops with an error after 1,000,000 directories, which can take about a minute
+where links make many paths to one directory; `globExpandWithin` takes another
+limit. A directory that cannot be read, or a `root` that is a file, is an error
+too. A link that leads nowhere, or round to itself, is left out. Where `root` is
+itself a link, the files are answered under the directory it leads to.
+
+Expanding needs the `fs.read` [capability](../../reference/language/builtins.md#capabilities), and matching needs
+none. `root` is where relative patterns start and not a fence: a pattern may lead
+out of it with `..`, with a leading `/` or through a link.
 
 ## `nish/json`
 
@@ -814,9 +974,11 @@ window you gave it.
 - **Skipping.** `skipValue()` steps over whatever value comes next, however
   deeply it nests: use it for a field you do not want.
 - **Limits.** `JsonLimits` caps nesting depth (128), the bytes in one string
-  (1 MiB), in one number (256) and in the whole input (16 MiB). Each limit
-  has its own error code, and you can lower or raise each field before you
-  make the tokenizer.
+  (1 MiB), in one number (256) and in the whole input (16 MiB). Each of
+  the four has its own error code, and you can lower or raise each field
+  before you make the tokenizer. A fifth, `maxMultipleOfSteps`, is for a class's
+  [`constraints`](#checking-values-as-they-are-read-constraints), and a value
+  past it fails with `JSON_DECODE_CONSTRAINT`.
 - **Duplicate keys.** `{"a":1,"a":2}` is two keys. The tokenizer reports
   both, and what to do with the second is your decision.
 
@@ -828,10 +990,18 @@ Its security record is [docs/security/json.md](../../security/json.md).
 declare, and `jsonEncode(w, value)` writes one back. There is nothing to
 register and no schema to write: the compiler writes the code from the class's
 fields at each call. A field can be an `i32`, `u32`, `i64`, `u64`, `f64`,
-`boolean`, `string`, an `enum` of either kind, another class, an array of any of those,
+`boolean`, `string`, an `enum` of either kind, another class, a
+[discriminated union](../language/unions.md) of classes, an array of any of those,
 a `Map` with `string` keys whose values are any of those, or a `string`, a
-class, an array or a map with `| null`; a `JsonNumber`, which keeps a
-number's text exactly; and a `JsonRaw`, which keeps any value's text.
+class, a union, an array or a map with `| null`; a `JsonNumber`, which keeps a
+number's text exactly; and a `JsonRaw`, which keeps any value's text. Any other
+field type is refused at the call (NL2485), an `f32`, a `Set` and a `Map` whose
+keys are not strings among them, and so is a value that is neither a class
+nor such a union (NL2486). `jsonEncode` writes a union you hand it directly;
+reading one back takes `jsonDecodeUnion`, [below](#tagged-unions).
+
+If you already have a JSON Schema, `nish schema` writes the classes and the
+options below from it: [Classes from a JSON Schema](schema-classes.md).
 
 <!-- nish:ok -->
 ```ts
@@ -896,12 +1066,12 @@ decoder and one object per connection, call `d.reset(body, 0, length)` per
 request, and allocate nothing for a request that looks like the last. A class
 the decoder has to create — an array element past the end of the array, or a
 `| null` field that was `null` — is made with `new C()`, so its constructor
-takes no parameters. Encoding writes the fields in the order the class declares
-them, exactly as `JSON.stringify` would.
+takes no parameters (NL2488). Encoding writes the fields in the order the
+class declares them, exactly as `JSON.stringify` would.
 
 A `u64` keeps every digit up to 2^64 - 1, which a JavaScript number cannot,
-and a negative number is a range error for it. A numeric enum is read and
-written as its number, and a string enum as its member's string. A value that
+and a negative number is a range error for it, `JSON_DECODE_RANGE`. A numeric
+enum is read and written as its number, and a string enum as its member's string. A value that
 is not one of the enum's members is a type error, `JSON_DECODE_TYPE`, and the
 field keeps the member it held. That makes a string enum field the way to take
 one of a fixed set of strings from input: the decoder checks it for you, and
@@ -954,8 +1124,8 @@ export const main = (): i32 => {
 };
 ```
 
-A field can't be `Role | null`, because an enum is never nullable, and a `Map`
-can't be keyed by an enum; an array of one, `Role[]`, is fine. A
+A field can't be `Role | null`, because an enum is never nullable (NL2010), and
+a `Map` can't be keyed by an enum (NL2485); an array of one, `Role[]`, is fine. A
 `Map<string, V>` is a JSON object whose keys you do not know in advance:
 decoding empties the map and fills it in the order the keys arrive, a key given
 twice is an error, and encoding writes the entries in the map's order.
@@ -1024,9 +1194,10 @@ or map is emptied, the object's fields go back to their own defaults), so a
 reference you kept to it sees the reset, and a class default needs a class
 that takes no constructor arguments. Every other key is still required.
 
-The literal is read by the compiler and is not a field. A name that is not one
-of the class's fields, two fields with the same key, or anything that is not
-written out as a literal, is a compile error.
+The literal is read by the compiler and is not a field, and it is the only
+`static` a class may have. Each mistake in it is a compile error of its own,
+reported where the class is declared. The reference
+lists them: [Typed JSON](../../reference/language/builtins.md#typed-json-nishjson-typed).
 
 A `JsonNumber` field keeps a number exactly as it was written, so a number
 wider than a `u64` or with more digits than an `f64` comes back byte for byte.
@@ -1239,12 +1410,14 @@ variant's object with its tag key first, and the tag's value is the name of its
 enum member, or the member's string when the tags come from a string enum
 (`Circle = "circle"` writes `"circle"`); a variant's `tag` option writes another string (`tag: ""` is
 the same as no `tag`), and `rename`
-renames the tag key. Every variant must use the same key and a different
-string, and the compiler tells you where they clash.
+renames the tag key. Every variant must use the same key (NL2721) and a
+different string (NL2720). A `tag` on a class no union holds does nothing, and
+a JSON call on that class alone refuses its enum-member field.
 
 `jsonDecode` fills the object you give it, but which variant a document holds
 is only known once its tag is read, so a union is decoded with
-`jsonDecodeUnion(d, prev)`. It answers the object it decoded into: `prev`
+`jsonDecodeUnion(d, prev)`, written with no type argument; `jsonDecode` refuses
+a union (NL2719). It answers the object it decoded into: `prev`
 itself when the tag matches, otherwise a new variant. On a failure it answers
 `prev`, with the code in `d.failed`. That holds only at the top: a union field,
 array element or `Map` value inside the document may already hold the new
@@ -1423,7 +1596,8 @@ A class refuses a key it does not declare, or skips it under `ignoreUnknown`.
 A class can decide for itself, whatever the decoder says: `unknown: "ignore"`
 in its `static readonly json` skips such a key and `unknown: "error"` refuses
 it with `JSON_DECODE_UNKNOWN`. The option holds for that class's own
-keys only; a class it nests keeps its own.
+keys only: a class it nests keeps its own, or follows the decoder if it has
+none.
 Documents such as OpenAPI's are open-ended (an `info` object, vendor `x-*`
 keys, keys from a newer version of the spec), and either way decoding then
 encoding loses them. The option `rest: "extra"` names a
@@ -1534,8 +1708,14 @@ keyword a field's type cannot take, a value of the wrong kind, a `minimum`
 above its `maximum` (and the same for the lengths, item and property counts), a pattern `nish/regex` cannot compile and a format
 `nish/json-format` does not know. A `NaN` fails every bound, a `null` in a
 `| null` field is not checked, and the first failure in the document is the
-one reported. A pattern is compiled on each check and matches in time
-linear in the string. Encoding checks nothing, and a field with no
+one reported. A decoder compiles a pattern the first time it checks
+it and keeps it, so for many inputs keep one decoder and `reset` it. A match
+takes time linear in the string. `multipleOf` on an `f64`
+or a `JsonNumber` divides the number's text digit by digit, and `1e1000000` is
+nine bytes and a million digits, so `JsonLimits.maxMultipleOfSteps`
+(16,777,216) bounds what one input can spend on it: past that a value fails
+its `multipleOf`. Raise it for a large body of numbers with long exponents,
+and lower it to spend less on a hostile one. Encoding checks nothing, and a field with no
 constraints gets no check: the checks live in `nish/json-constraints`, which
 is linked only into a program whose classes give `constraints`, and is never
 imported by hand.
@@ -1552,9 +1732,9 @@ and `jsonDecodeCoerce(d, out)`, which keep the repair state, so a strict
 
 | The field | What converts |
 | --- | --- |
-| an integer type | a string holding a JSON number, and a number written with a fraction or exponent, when its value is a whole number in the type's range; past 2^53 only digits with no fraction or exponent count |
-| `f64` | a string holding a JSON number |
-| `boolean` | `"true"` and `"false"`, and a number whose value is 0 or 1, or a string holding one |
+| an integer type | a string holding a JSON number, and a number written with a fraction or exponent, when its value, read exactly from its text, is a whole number in the type's range: `"7"`, `7.0` and `1.5e1` convert, `7.5` does not |
+| `f64` | a string holding a JSON number; a number past the double range, such as `1e999`, takes its default |
+| `boolean` | `"true"` and `"false"`, and `1` and `0` written just so, as a number or in a string: `1.0`, `1e0` and `-0` take the default |
 | `string` | a number, `true` or `false`, as the text it was written in |
 
 The number grammar is JSON's, so `" 1"`, `"0x10"` and `"1e"` stay strings
@@ -1610,9 +1790,12 @@ logged in the order the decode made it:
 The log keeps the first `maxRepairs` entries, 16 unless set, and
 `repairCount` counts them all, so a hostile body cannot grow it.
 `jsonPointerAt` turns an offset into a JSON Pointer only when it is asked,
-after the decode. `reason` and `errorAt` name the first repair, and
-`stopped` is the error that stopped the reading, such as a body cut short.
-Every field after that point takes its default.
+after the decode. `stopped` is the error that stopped the reading, such as a
+body cut short; every field after that point takes its default. A stop is not
+a repair, so `repairCount` can be 0 for a body that is not JSON at all.
+`reason` and `errorAt` name the first problem of either kind: test
+`d.reason === 0` to know that the whole body was read and nothing in it was
+repaired. An unknown key is skipped without setting any of them.
 
 A field's default is its initializer, so the compiler refuses a scalar,
 `string` or enum field of a `coerce` class that has none (NL2902). A class
@@ -1776,6 +1959,93 @@ differs from the native build there; `parse` over bytes reads the same both
 ways. Its security record is
 [docs/security/json.md](../../security/json.md).
 
+## `nish/json-recover`
+
+`JsonDocument` stops at the first thing wrong with a document. A linter or an
+editor has to say everything that is wrong with it, and still look at the rest.
+`JsonRecoverReader` reads on past every error, and answers the errors with
+their ranges and a tree of what it could read.
+
+<!-- nish:ok -->
+```ts
+import { jsonRecoverErrorName, JsonRecoverReader } from "nish/json-recover";
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDocument } from "nish/json-value";
+
+export const main = (): i32 => {
+  const text = `{"name":"tea","size":,"tags":["green",],"name":"mate"}`;
+  const doc = new JsonDocument(new JsonLimits());
+  let root = doc.parseTextRanged(text);
+  if (root < 0) {
+    const reader = new JsonRecoverReader();
+    root = reader.read(text, doc);
+    for (let i: i32 = 0; i < reader.errorCount(); i += 1) {
+      const name = jsonRecoverErrorName(reader.errorCode(i));
+      console.log(`${reader.errorStart(i)}-${reader.errorEnd(i)} ${name}`);
+    }
+    // 21-22 ValueExpected
+    // 38-39 ValueExpected
+    // 40-46 DuplicateKey
+  }
+  if (root < 0) {
+    console.log(`nothing to look at: code ${root}`);
+    return 1;
+  }
+  console.log(doc.stringify(root)); // {"name":"mate","tags":["green"]}
+  return 0;
+};
+```
+
+Try the strict parser first, as here. A document it accepts never reaches the
+recovering reader. That parser refuses a repeated key unless you set
+`doc.duplicates = JSON_VALUE_DUPLICATE_LAST`; leave it as it is when repeats
+have to be reported.
+
+**The errors are the ones jsonc-parser 2.2 gives**, at the same offsets, as
+`@stoplight/json` passes them to Spectral. `errorCode(i)` is a
+`JSON_RECOVER_ERR_*` constant, `jsonRecoverErrorName` its jsonc-parser name, and
+`errorStart(i)` and `errorEnd(i)` its range in bytes. One mistake can be two
+errors: `{"a":1,}` is `PropertyNameExpected` and then `ValueExpected`, both at
+the brace. And some texts the strict parser refuses have no error, as with
+jsonc-parser: a vertical tab, a form feed or a Unicode space between tokens is
+white space here, and a string need not be valid UTF-8.
+
+**The tree holds only what has a value.** `size` above is not in the object,
+and a missing array element is not in its array, so the ones after it move
+down by one. The values and keys keep their source ranges, as
+`parseTextRanged` gives them. `read` answers a negative code, and no root,
+for a text with no value at all (`JSON_RECOVER_ERR_NO_VALUE`), one that is
+longer than the document's `maxTotalBytes`, one with more values, or more keys,
+than its `maxValues`, or one that nests too deeply. The errors found up to
+there, repeated keys among them, are listed all the same.
+
+**A repeated key** is a `DuplicateKey` at the repeat. The object keeps the last
+value, at the place of the first. `@stoplight/json` moves the key to the end of
+the object instead, so a program that walks members in order can see another
+order than Spectral does.
+
+**Comments** are skipped, and each is an error unless you set
+`reader.comments = true`, as Spectral does. A trailing comma is an error either
+way.
+
+**Two limits** are the reader's own. Arrays and objects nest at most
+`maxDepth` deep, which is 64 unless you set it lower. It cannot go higher; the
+container that is one too deep is the last error, `TooDeep`, unless `maxErrors`
+came first, and `read` answers `JSON_RECOVER_ERR_DEPTH`. jsonc-parser has no
+limit, so it reads documents this reader stops in. And `maxErrors`, 65,536 at
+first, is how many errors are kept. Those past it are counted in `dropped`, and
+the tree is the same. Of the document's own limits the reader keeps
+`maxTotalBytes` and `maxValues`; those on the length of one string or number
+and on the depth are not looked at.
+
+Keep one reader and one document for many texts. Both keep the memory they have
+grown to and use it again, so reading the same text again and again takes no
+more.
+
+`read` takes a `string`. Under Node, where a string is UTF-16, it expects one
+byte in each character, as `parseText` does. Its security record is
+[docs/security/json.md](../../security/json.md).
+
 ## `nish/json-number`
 
 A JSON number is text, and some texts say more than a double holds:
@@ -1823,8 +2093,15 @@ Each of them refuses rather than guessing, `jsonNumberCompare` and
   hostile schema or document from costing a billion steps.
 
 A comparison costs the digits of the two texts; `multipleOf` costs the
-value's digits from its first to the divisor's last place, times the
-divisor's digits past eighteen, and never more than the bound.
+value's digits from its first to the divisor's last place, times all the
+divisor's digits when it has more than eighteen, and never more than the bound.
+
+To bound many divisions together, read each number once and ask what it costs
+first. `JsonNumberString` is a number's text in a string and `JsonNumberBytes`
+one inside a `u8[]`, not copied; `JsonNumberParts` is either of them read.
+`jsonNumberDivideSteps(v, d)` answers the steps a division would take, and
+`jsonNumberDivide(value, v, by, d)` what `jsonNumberMultipleOf` answers. Hand it
+the same texts the parts were read from: with others the call may not return.
 
 ## `nish/json-equal`
 
@@ -1853,16 +2130,19 @@ export const main = (): i32 => {
 ```
 
 `jsonEqual(da, a, db, b)` compares a value of one document with a value of
-another, or of the same one (a document's handles last until it parses again, so two parsed texts take two documents); a handle that names no value is equal to
-nothing. `jsonEqualFirstDuplicate(doc, array)` is the position of the first
+another, or of the same one; a handle that names no value is equal to nothing.
+A document's handles last until it parses again, so two parsed texts take two
+documents. `jsonEqualFirstDuplicate(doc, array)` is the position of the first
 element equal to an earlier one, `-1` when there is none, so `uniqueItems`
 holds exactly when it is `-1`.
 
 `jsonEqualCanonical` is a text that is the same for exactly the values
 `jsonEqual` calls equal, which makes it a key for a `Map` or `Set` of JSON
-values; it is not JSON. `jsonEqualHash` is a 64-bit FNV-1a hash of it. The
-hash is not keyed, so anyone can make values that collide: use the canonical
-text, not the hash, as a table's key when the values come from someone else.
+values; it is not JSON. The exception is a NaN that `nonFinite` loaded: two of
+them share a text and are not equal, nor are two values that hold one.
+`jsonEqualHash` is a 64-bit FNV-1a hash of the text. The hash is not keyed, so
+anyone can make values that collide: use the canonical text, not the hash, as a
+table's key when the values come from someone else.
 
 A number past the exponent bound of `nish/json-number` is equal only to the
 same text. None of the functions recurses, so a document as deep as its
@@ -2108,13 +2388,17 @@ them; each has a `YAML_ERR_*` code, named by `yamlErrorName` the way other
 YAML tools name it, `diagnosticIsWarning`, a message and its range, sorted by
 where it starts. An error means the text is not valid YAML; a warning means it
 is valid and probably not what was meant, such as `!!int x`. A map that
-repeats a key is an error, `DUPLICATE_KEY`.
+repeats a key is an error, `DUPLICATE_KEY`. So is a text whose aliases in map
+keys and `%TAG` prefixes spell out more than 4 MiB plus 16 times its own
+length: `EXPANSION_LIMIT`, once per document.
 
 **Options.** `parseYamlWith(text, options)` takes a `YamlOptions`:
 `maxDepth` (how deeply collections nest before `DEPTH_LIMIT`, 1000 by
 default; a value outside 1 to 1000 is a mistake in the program, so
 `parseYamlWith` panics on it; `parseYaml` has no such site, so it builds
-under `--deny-panics`), `uniqueKeys`, `merge` (whether a plain `<<`
+under `--deny-panics`), `uniqueKeys` (report a map that repeats a key; on by
+default; past `EXPANSION_LIMIT` keys are not compared, so the stream's
+`uniqueKeys` answers `false`), `merge` (whether a plain `<<`
 key is a merge key: exempt from the duplicate check, checked for `BAD_MERGE`
 and followed by paths; on by default), `keepComments` (keep every comment's
 range, for `commentCount` and `comment`) and `firstDocumentOnly` (warn
@@ -2131,9 +2415,9 @@ answers the root, with every value's range (`start`, `end`) and every key's
 
 A scalar is typed by the core schema: `0x1F` and `0o17` load as the exact
 decimal numbers `31` and `15`, and `.inf`, `-.inf` and `.nan`, which JSON
-cannot hold, are refused. An alias loads as a copy of its anchor's value, a
+cannot hold, are refused by default. An alias loads as a copy of its anchor's value, a
 `<<` merge key adds the merged maps' keys the map does not have itself, and a
-key that is not a string loads as its source text (`1`, `[ a, b ]`).
+key that is not a string loads as its source text (`1`, `[ a, b ]`) by default.
 
 Because the ranges are byte offsets into the text either way, one
 `YamlLineIndex` turns them into `line:column` whether the document came from
@@ -2171,12 +2455,49 @@ It prints `json 3:11, yaml 2:7`.
 **A load fails whole.** A negative answer is a code, also in `failed`, with
 the range it is about in `errorStart` and `errorEnd`, and the document is left
 empty; `yamlJsonErrorName` names it. A document with a YAML error is
-`YAML_JSON_ERR_YAML`, a non-finite number `YAML_JSON_ERR_NOT_FINITE`, and
+`YAML_JSON_ERR_YAML`, a non-finite number `YAML_JSON_ERR_NOT_FINITE` unless
+`nonFinite` is set, and
 nesting past `maxDepth` (64) `YAML_JSON_ERR_DEPTH`. **An alias bomb is refused
 before anything is built**: the values the aliases expand to are counted
 first, and past the document's `maxValues` the load is
 `YAML_JSON_ERR_EXPANSION` at the alias; copies whose text passes the
 document's `JsonLimits.maxTotalBytes` are refused the same way.
+
+**Two options load YAML as a JavaScript program sees it**, both `false` on a
+new loader:
+
+- `loader.nonFinite = true` loads `.inf`, `-.inf` and `.nan` as numbers.
+  `doc.isFinite(v)` is `false` for them and `doc.f64(v)` is the infinity or
+  NaN. `isI64` and `isIntegral` are `false`. `jsonEqual` finds `Infinity` equal
+  to itself and NaN equal to nothing. `stringify` writes `null`, as
+  `JSON.stringify` does, and `stringifyYaml` writes `.inf`, `-.inf` and `.nan`.
+- `loader.resolvedKeys = true` spells a number, boolean or null key as
+  JavaScript's `String()` of its value: `0x10` is `"16"`, `1.0` is `"1"`,
+  `.inf` is `"Infinity"` and `~` is `"null"`. An integer keeps every digit.
+  Two keys with one value, such as `0x10` and `16`, are then a repeated key.
+  `parseYaml` still refuses keys that repeat in the default spelling, such as
+  `1.0` and `"1.0"`, unless `uniqueKeys` is off in its options.
+
+<!-- nish:ok -->
+```ts
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDocument } from "nish/json-value";
+import { parseYaml } from "nish/yaml";
+import { YamlJsonLoader } from "nish/yaml-json";
+
+export const main = (): i32 => {
+  const doc = new JsonDocument(new JsonLimits());
+  const loader = new YamlJsonLoader();
+  loader.nonFinite = true;
+  loader.resolvedKeys = true;
+  const root = loader.load(parseYaml("0x10: .inf\n1.0: 2\n"), 0, doc);
+  console.log(doc.stringify(root));
+  console.log(`${doc.isFinite(doc.get(root, "16"))}`);
+  return root < 0 ? 1 : 0;
+};
+```
+
+It prints `{"16":null,"1":2}` and `false`.
 
 ### Writing YAML
 
@@ -3212,7 +3533,8 @@ the same calls give the same samples on every run.
 
 `nish/host/game` is the memory a game built with `--target wasm32` shares with
 the page that runs it. Each piece is module storage, which the page reads and
-writes in place through the loader's `views().storage`:
+writes through the loader's `views().storage` (in a two-memory module, a copy
+brought up to date at the edges of each call):
 
 | Storage | Written by | Holds |
 | --- | --- | --- |
@@ -3242,6 +3564,9 @@ To run on a page, compile with `--target wasm32` and link with
 which exports the storage for the loader. Pin the memory with `--memory <MiB>`
 so the page's views of it never go stale: the storage alone is about 2.5 MB
 (the frame is 2 MB), so give it at least 4 MiB plus what the game allocates.
+A two-memory module (the default) also exports the memory the page reads, which
+holds a copy of that storage and the exchange area (`--exchange`, 1 MiB unless
+you pass it), so the page's footprint is `--memory` plus about 3.5 MB.
 The `GAME_*` names are the keys the page reads, so keep them for this module.
 When two modules declare storage of one name, the later one's is keyed by its
 symbol instead, and a program's own `GAME_FRAME` could move this module's off
@@ -3366,6 +3691,226 @@ export const main = (): i32 => {
   // Natively there is no page, and the module says so.
   console.log(socketLastError() === SOCKET_UNSUPPORTED);
   console.log(link.received);
+  return 0;
+};
+```
+
+## `nish/host/datagram`
+
+`nish/host/datagram` gives a game built with `--target wasm32` one WebTransport
+session's datagrams: messages that may be lost, repeated or late, and that
+never wait behind one another. The game declares no import. As with
+[`nish/host/socket`](#nishhostsocket), it writes its requests into module
+storage, and the page that runs it (`startGame`, or a `nish/gfx` page) acts on
+them between steps.
+
+| Call | Does |
+| --- | --- |
+| `datagramConnect(url, certHash)` | asks the page to open a session; `false` when one is open, on its way or asked for, the URL is past 1,024 bytes, or `certHash` is neither empty nor 32 bytes |
+| `datagramSend(src, at, n)` | queues `n` bytes of `src` from `at` as one datagram; `false` when it was not queued |
+| `datagramReceive(dst, at)` | copies the oldest datagram into `dst` and answers its length, `DATAGRAM_EMPTY` (-1) with none waiting, or `DATAGRAM_SHORT` (-2) when `dst` is too small (the datagram stays) |
+| `datagramState()` | `DATAGRAM_IDLE`, `DATAGRAM_CONNECTING`, `DATAGRAM_OPEN` or `DATAGRAM_CLOSED` |
+| `datagramMaxSize()` | the longest datagram the path takes now, in bytes; 0 with no session |
+| `datagramDropped(way)` | how many datagrams the page dropped since the connect: `DATAGRAM_SENT` for the game's own, `DATAGRAM_RECEIVED` for the server's |
+| `datagramCloseReason()` | why there is no session, once the state is `DATAGRAM_CLOSED` |
+| `datagramCloseCode()` | the code the session was closed with, when the reason is `DATAGRAM_ENDED` |
+| `datagramLastError()` | why the last connect or send answered `false`: `DATAGRAM_TOO_LONG`, `DATAGRAM_BAD_HASH`, `DATAGRAM_UNSUPPORTED`, or 0 for a reason that may pass |
+| `datagramClose(code)` | asks the page to close the session with a code of the application's own, 0 or more; takes back a connect the page has not acted on |
+
+The page acts between steps. After `datagramConnect` answers `true` the state
+reads `DATAGRAM_CONNECTING`, and a later step sees it move. A `nish/gfx` page
+acts between frames, and a frame may hold several steps. A whole URL must be
+`https:`, and the page refuses any other. Anything else is read against the
+page's own URL, as a link's is, and over `https:`: `/path` is the page's own
+host, and `//host/path` is another one. Browsers read other spellings as `//`
+too, such as `/\host`, so do not build the URL from untrusted text. `certHash`
+is the SHA-256 of a self-signed certificate, for a server with no other kind; an
+empty array asks for the browser's normal check. A browser accepts a pinned hash
+only for an ECDSA P-256 certificate valid for at most 14 days.
+
+A session that cannot be opened is a state, not an error. The close reasons:
+
+| Reason | Means |
+| --- | --- |
+| `DATAGRAM_ENDED` | one side closed the session |
+| `DATAGRAM_UNAVAILABLE` | this browser has no WebTransport |
+| `DATAGRAM_REFUSED` | the page refused the URL, or the server or its certificate failed the handshake |
+| `DATAGRAM_TIMED_OUT` | the server had not answered after 8 seconds |
+| `DATAGRAM_LOST` | an open session ended without a close |
+
+The game can then open `nish/host/socket` instead;
+[Datagrams, when late is worthless](browser-games.md#datagrams-when-late-is-worthless)
+shows both together.
+
+Nothing is queued without bound, and nothing closes the session for falling
+behind. The page keeps the newest 64 datagrams that arrived since the last step
+and drops the oldest past that. What it has already moved into the module (up
+to 64 KiB) stays until the game reads it, so read until `DATAGRAM_EMPTY` on
+every step.
+
+One step can send 16 KiB, counting 4 bytes more for each datagram, and past
+that `datagramSend` answers `false`. In a `nish/gfx` program the steps of one
+frame share that. The page hands the datagrams to the browser in order when the
+step ends, and the browser holds up to 64 it has not sent. (In Safari 26.4 to
+27.2 and Firefox before 160 it may hold fewer, and slow frames can lose
+datagrams.) Past that, old datagrams make way for new ones: once the game sends
+again, the page drops what has waited over 50 ms. Closing drops what has not left
+yet, which may be all that the step that calls `datagramClose` sent, so send last
+words a few steps earlier. `datagramDropped` counts what the page drops and what the browser
+refuses. What the browser drops later, the network or the server loses is not
+known, and a send that answered `false` is not counted.
+
+Every byte `datagramReceive` hands over came from the network. Parse it as you
+would any untrusted input
+([`docs/security/host-datagram.md`](../../security/host-datagram.md)).
+
+The module adds about 82 KB of storage to a program that imports it. On a
+native target it compiles and every call answers: `datagramConnect` and
+`datagramSend` answer `false` with `DATAGRAM_UNSUPPORTED`, and the state stays
+`DATAGRAM_IDLE`. A native program that wants datagrams uses `nish/net`'s QUIC
+and WebTransport modules.
+
+<!-- nish:ok -->
+```ts
+import {
+  DATAGRAM_IDLE,
+  DATAGRAM_OPEN,
+  DATAGRAM_UNSUPPORTED,
+  datagramConnect,
+  datagramLastError,
+  datagramReceive,
+  datagramSend,
+  datagramState,
+} from "nish/host/datagram";
+
+const POSITION: readonly u8[] = [1, 0, 10, 0, 20];
+
+// Called once a step by the page's loop; answers how many datagrams it read.
+const step = (message: u8[]): i32 => {
+  let received: i32 = 0;
+  if (datagramState() === DATAGRAM_IDLE) {
+    // `[]`: no pinned certificate, the browser's normal check.
+    datagramConnect("/play", []);
+  }
+  if (datagramState() === DATAGRAM_OPEN) {
+    datagramSend(POSITION, 0, 5);
+  }
+  // A limit, so that a flood cannot hold up a step: the rest wait for the next.
+  while (received < 64 && datagramReceive(message, 0) >= 0) {
+    received += 1;
+  }
+  return received;
+};
+
+export const main = (): i32 => {
+  const message: u8[] = new Array<u8>(2048);
+  const received: i32 = step(message);
+  // Natively there is no page, and the module says so.
+  console.log(datagramLastError() === DATAGRAM_UNSUPPORTED);
+  console.log(received);
+  return 0;
+};
+```
+
+## `nish/host/fetch`
+
+`nish/host/fetch` lets a game built with `--target wasm32` ask a server one
+small question over HTTP: which server to join, a token, a certificate's hash.
+A step cannot wait for an answer, so the game starts a request in one step and
+reads the answer in a later one. The game declares no import. As with
+[`nish/host/socket`](#nishhostsocket), it writes its request into module
+storage, and the page that runs it (`startGame`, or a `nish/gfx` page) acts on
+it between steps.
+
+| Call | Does |
+| --- | --- |
+| `fetchGet(url)` | asks the page for `url`; `false` when it was not asked for |
+| `fetchPost(url, contentType, src, at, n)` | sends `n` bytes of `src` from `at` as a `POST`; `""` for `contentType` sends none |
+| `fetchState()` | `FETCH_IDLE`, `FETCH_PENDING`, `FETCH_DONE` or `FETCH_FAILED` |
+| `fetchBody(dst)` | copies the answer's body into `dst` and answers its length; -1 when it does not fit, or with no answer to read |
+| `fetchStatus()` | the answer's HTTP status; 0 with no answer |
+| `fetchRedirected()` | whether the answer came after a redirect |
+| `fetchFailure()` | why there is no answer, once the state is `FETCH_FAILED` |
+| `fetchLastError()` | why the last `fetchGet` or `fetchPost` answered `false`; 0 when it answered `true` |
+
+There is one request at a time. A call while one is pending answers `false`
+with `FETCH_BUSY`, and there is no way to cancel one. The answer stays, and can
+be read again, until the next request.
+
+**A 404 is an answer.** The state is `FETCH_DONE` for any status the server
+sends, so check `fetchStatus()` before you use the body. `FETCH_FAILED` means
+that there is no answer to read:
+
+| Reason | Means |
+| --- | --- |
+| `FETCH_TOO_LONG` | the body was over 64 KiB |
+| `FETCH_REFUSED` | the page would not send the request: its URL does not parse, is not `http:` or `https:`, or has a user name or password, or its content type is not a header's value |
+| `FETCH_TIMED_OUT` | the whole answer had not arrived at the page's time limit: 8 seconds, or its [`timeoutMs`](browser-games.md#asking-a-server-first) |
+| `FETCH_LOST` | the browser reported an error: no connection, a connection that broke, or a server the page may not read |
+
+A browser does not say which of those the last one was. A server on another
+origin must allow the page with CORS headers, for a `POST` often in answer to an
+`OPTIONS` request first.
+
+**Bounds.** A URL is at most 1,024 bytes, a content type 128, a `POST`'s body
+16 KiB and an answer's body 64 KiB, counted after the browser has decompressed
+it. A longer answer is a failure, never a cut body. A request that is too long
+answers `false` with `FETCH_TOO_LONG`, and one whose `at` and `n` leave `src`
+with `FETCH_BAD_RANGE`.
+
+**`FETCH_DONE` does not promise a whole body.** A connection that is reset, a
+body shorter than its `Content-Length` and a chunked body without its end are
+`FETCH_LOST`. An answer with neither length nor chunks ends when the server
+closes the connection, so one that stops early looks finished, and a browser may
+also accept a compressed body that was cut short. Read the body as one that may
+be incomplete.
+
+**Where it goes.** A URL is read against the page's own address: `token` is
+beside the page, `/token` is the page's own host, and `//host/token` is another
+one. A `<base href>` in the page does not change that. Browsers read other
+spellings as `//` too, such as `/\host`, so do not build the URL from untrusted
+text. Cookies go to the page's own origin and to no other. Redirects are followed. After a 307 or 308 the browser sends a
+`POST`'s body on to wherever the server points, so send a secret only to a
+server you trust with that.
+
+The body is whatever the server sent. Check it as you would any untrusted
+input: [`nish/json-tokenizer`](#nishjson-tokenizer) reads JSON from the byte
+array as it stands. [Asking a server first](browser-games.md#asking-a-server-first)
+shows a game's `step` that does it, and the security record is
+[docs/security/host-fetch.md](../../security/host-fetch.md).
+
+The module adds about 83 KB of storage to a program that imports it. On a
+native target it compiles and every call answers: `fetchGet` and `fetchPost`
+answer `false` with `FETCH_UNSUPPORTED`, and the state stays `FETCH_IDLE`. A
+native program uses [`nish/net/fetch`](http-client.md).
+
+<!-- nish:ok -->
+```ts
+import {
+  FETCH_DONE,
+  FETCH_IDLE,
+  FETCH_UNSUPPORTED,
+  fetchBody,
+  fetchGet,
+  fetchLastError,
+  fetchState,
+  fetchStatus,
+} from "nish/host/fetch";
+
+// Called once a step by the page's loop: the answer's length, or -1 before it.
+const step = (body: u8[]): i32 => {
+  if (fetchState() === FETCH_IDLE) {
+    fetchGet("session");
+  }
+  return fetchState() === FETCH_DONE && fetchStatus() === 200 ? fetchBody(body) : -1;
+};
+
+export const main = (): i32 => {
+  const body: u8[] = new Array<u8>(4096);
+  const length: i32 = step(body);
+  // Natively there is no page, and the module says so.
+  console.log(fetchLastError() === FETCH_UNSUPPORTED);
+  console.log(length);
   return 0;
 };
 ```
@@ -3646,6 +4191,35 @@ like, and every failure a `Result`. SQLite itself is compiled into your
 program, so there is nothing to install. It has a page of its own,
 [SQLite](sqlite.md).
 
+## `nish/signals`
+
+State that updates what depends on it: a `Signal` or `Text` you write, computed
+values and effects that a `Store` makes from it, handlers that write many
+signals as one step, and a `Scope` that frees everything made inside it. Only
+what a change reaches runs again. It has a page of its own,
+[Signals](signals.md).
+
+## `nish/ui/node` and `nish/ui/dirty`
+
+A tree of rows, columns and texts that you build once: each property is set to a
+value (`gap(8)`) or bound to a signal (`bindGap(gap.ref)`), and a change marks
+only what the next frame has to lay out or paint. It has no window yet. It has a
+page of its own, [Native UI](ui.md). [`nish/ui/app`](#nishuiapp) gives it the window.
+
+## `nish/ui/app`
+
+Runs a `nish/ui/node` tree in a window, on `nish/gfx`'s frame loop: a `UiApp`
+asks for a frame at the first change, so a program that waits for events sleeps
+until there is one. Your program draws the nodes in its `painter`. See
+[A tree in a window](ui.md#a-tree-in-a-window).
+
+## `nish/credential`
+
+A program's tokens and passwords, kept between runs: a `CredentialStore` with
+`get`, `set`, `delete` and `accounts`, each secret a `Secret` in a file only
+this user can read or in the macOS Keychain, and every failure a code. The files
+are not encrypted. It has a page of its own, [Stored credentials](credentials.md).
+
 ## `nish/threads`
 
 Running work on several threads: `parallelMapInto`, `parallelMap`,
@@ -3752,6 +4326,32 @@ export const main = (): i32 => {
 };
 ```
 
+A `Secret` your function makes must be wiped or returned on every path out of
+it: each `return`, `break` and `orReturn()`. `const j = k` moves it, so `j` is
+then the one to wipe, and nothing may read a `Secret` after its `wipe`. A path
+that lets a key go unwiped is a compile error:
+
+<!-- nish:err NL2440 -->
+```ts
+import { Secret, expose, secret } from "nish:secret";
+
+const key = (): u8[] => [7, 1, 9];
+const width = (k: u8[]): i32 => toI32(k.length);
+
+export const main = (): i32 => {
+  const k: Secret<u8[]> = secret(key());
+  return expose(k, width); // `k` leaves unwiped
+};
+```
+
+The function `expose` calls may reach no I/O, clock, entropy or C, and no
+`panic` or exit whose message or status is computed (NL2448), so what it
+returns is all that leaves. Inside it, never branch on the key or index a table
+with it. `ctEq(a, b)` is all ones when two `u32`s or two `u64`s are equal and
+zero otherwise, `ctSelect(mask, a, b)` picks `a` or `b` by that mask, and
+neither ever becomes a branch: see
+[Constant time](../../reference/language/builtins.md#constant-time-ctselect-and-cteq).
+
 The rules are in [Secrets](../../reference/language/builtins.md#secrets-nishsecret).
 
 ### Keeping a key in an object
@@ -3855,6 +4455,7 @@ test vectors. A byte string is a `u8[]`.
 | `nish/crypto/sha512` | `sha512`, `sha384`, and the streaming `Sha512` and `Sha384` (`update` answers `false`, absorbing nothing, for a window outside the array or after the digest, so check the answer; `tryUpdate` is the same answer under its older name; a second `digest` answers the same digest) |
 | `nish/crypto/sha3` | SHA-3 (FIPS 202): `sha3_256` and `sha3_512`, `shake128(data, length)` and `shake256(data, length)` for as many output bytes as you ask for, and the streaming `Shake128` and `Shake256` (`absorb` the message in parts, then `squeezeInto(out, at, length)` as often as you like: the output is one stream). `absorb` once squeezing has begun, or a window outside `out`, answers `false` and changes nothing, so check the answer; `reset` starts a new message |
 | `nish/crypto/mlkem` | ML-KEM-768 (FIPS 203), a post-quantum key exchange: `mlkem768EncapsulationKey(seed)` and `mlkem768DecapsulationKey(seed)` make the receiver's two keys from 64 random bytes you draw, `mlkem768EncapsCiphertext(ek, m)` and `mlkem768EncapsSharedSecret(ek, m)` give the sender the ciphertext to send and the 32-byte shared secret from 32 random bytes `m`, and `mlkem768Decaps(dk, ct)` gives the receiver the same secret. The seed, `m`, the decapsulation key and the shared secret are each a `Secret<u8[]>`. A key or ciphertext of the wrong length, an encapsulation key with a coefficient of q or more, or a decapsulation key whose stored hash is wrong answers `null`; a tampered ciphertext of the right length is not refused but decapsulates to an unrelated secret, as FIPS 203 requires |
+| `nish/crypto/mldsa` | ML-DSA-65 (FIPS 204), a post-quantum signature, verified only: `mldsa65Verify(pub, msg, ctx, sig)` answers whether `sig` is a signature of `msg` under the public key `pub`. `ctx` is the context string the signer used, up to 255 bytes and most often empty. A key that is not `MLDSA65_PUBLIC_KEY_SIZE` (1952) bytes, a signature that is not `MLDSA65_SIGNATURE_SIZE` (3309), a longer context or a malformed signature answers `false`, like a wrong one. There is no signing or key generation, and a HashML-DSA signature does not verify |
 | `nish/crypto/hmac` | `hmacSha256`, `hmacSha384`, `hmacSha512`, their streaming classes (`HmacSha256.digestInto(out, at)` writes the tag into your array, allocates nothing, and answers `false` when the window does not fit; `HmacSha256.update` answers `false` for a bad window or after the tag, a second `digest` answers an empty array and a second `digestInto` answers `false`; `HmacSha384` and `HmacSha512` answer the same way), `HmacSha256Scratch` and `HmacSha384Scratch`, which compute in caller-owned memory and whose `begin`, `update` and `finishInto` answer `false` for a window outside its array (`tryBegin` and `tryFinishInto` are the same answers under their older names), `HmacKey`, a key held keyed, built as `new HmacKey(HmacHash.Sha256, secret)` (or `HmacHash.Sha384`, `HmacHash.Sha512`), whose `hmacKeyedInto` answers `false` for a wiped key or a window outside its array, and `hmacSha256Verify` and its siblings, which compare in constant time; and `pbkdf2HmacSha256(password, salt, iterations, dkLen)`, PBKDF2 (RFC 8018), which takes the password as a `Secret<u8[]>`, answers the key as one, and answers `null` for fewer than one iteration or a `dkLen` below one |
 | `nish/crypto/hkdf` | `hkdfExtractSha256`, `hkdfExpandSha256` and their SHA-384 forms; TLS 1.3's `hkdfExpandLabelSha256`; and a `Secret` form of each (`hkdfExtractSha256Secret`, `hkdfExpandLabelSha256Secret`, …), which takes the key as a `Secret<u8[]>`, answers one, and wipes what it derives on the way; and `hkdfExpandLabelSha256Held(dst, prk, label, context)` and its SHA-384 form, which derive into a `Secret` you already hold, as many bytes as it holds, in place — `dst` may be `prk`, a ratchet. The windowed forms (`hkdfExtractInto`, `hkdfExpandInto`, `hkdfExpandLabelInto`) take the hash as `HkdfHash.Sha256` or `HkdfHash.Sha384` (`hkdfHashLength` gives its digest length; a plain number is refused at compile time). Nothing here panics on its input: `hkdfExpandLabelSha256`, its SHA-384 form and the `Secret` forms answer `null` for a label, context or length out of range, a label that is not ASCII (one byte per character, as every TLS and QUIC label is) or a key shorter than the hash, and the `Into` and `Held` forms answer `false` for that or for a window outside the output, writing nothing; the `try*` names are kept and give the same answers |
 | `nish/crypto/scram` | the SCRAM-SHA-256 client's arithmetic (RFC 5802, RFC 7677): `scramSha256SaltedPassword(password, salt, iterations)`, which takes and answers a `Secret<u8[]>` and answers `null` below one iteration, and `scramSha256ClientProof` and `scramSha256ServerSignature`, which take that and the AuthMessage you built and answer 32 plain bytes; the keys between are wiped. Compare the server's signature with `timingSafeEqual`, and cap a server's iteration count before you call. `nish/net/postgres` logs in with it |
@@ -4014,6 +4615,55 @@ true
 false
 ```
 
+ML-DSA-65 checks a post-quantum signature. Nish verifies and does not sign, so
+the key and the signature come from somewhere else: a 1,952-byte public key and
+a 3,309-byte signature, both in FIPS 204's raw encoding rather than PEM or DER.
+`mldsa65Verify` answers `false` to anything that is not a valid signature,
+input of the wrong length included. This program checks a file against a
+detached signature:
+
+<!-- nish:ok -->
+```ts
+import { mldsa65Verify } from "nish/crypto/mldsa";
+import { readBytesSync } from "nish:fs";
+
+// Ok with the verdict, or Err with the errno of a file it could not read.
+const check = (key: string, message: string, signature: string): Result<boolean, i32> => {
+  const pub: u8[] = readBytesSync(key).orReturn();
+  const msg: u8[] = readBytesSync(message).orReturn();
+  const sig: u8[] = readBytesSync(signature).orReturn();
+  // No context: the signer has to have used none either.
+  return Ok(mldsa65Verify(pub, msg, [], sig));
+};
+
+export const main = (): i32 => {
+  const args: string[] = process.argv;
+  if (args.length !== 4) {
+    console.error("usage: verify <public-key> <message> <signature>");
+    return 2;
+  }
+  const checked: Result<boolean, i32> = check(args[1], args[2], args[3]);
+  if (checked.isErr()) {
+    console.error("could not read a file");
+    return 2;
+  }
+  console.log(checked.value ? "valid" : "not valid");
+  return checked.value ? 0 : 1;
+};
+```
+
+```console
+$ nish run verify.ts release.pub release.txt release.sig
+valid
+$ nish run verify.ts release.pub other.txt release.sig
+not valid
+```
+
+`mldsa65Verify`'s `ctx` parameter is the context, up to 255 bytes that name what
+the signature is for. The signer and the verifier have to use the same one, and
+a longer one is refused. A signature made with HashML-DSA, which hashes the
+message first, is a different scheme and does not verify here.
+
 A native program uses the CPU's own instructions for three of these where
 the CPU has them, and gives the same bytes either way: `nish/crypto/sha256`
 compresses each block with SHA-NI on x86-64 (or, on an x86-64 without it,
@@ -4156,6 +4806,20 @@ constructor), so a pool's size is a ceiling on its connections. What start-up
 still takes grows with it: the tables sized from the cap, such as an
 `Http3Server`'s connection-ID index, timer wheel and rings.
 
+`nish/net/http2-client` is the client side of one HTTP/2 connection, sans-IO:
+`Http2ClientConnection` runs many requests at once over whatever carries its
+bytes. `start` queues its preface, `request` opens a stream and answers its
+id, and `writeData` sends a body as far as the server's windows and the output
+buffer let it. Hand `feed` what the server sent and call `next` until it
+answers `H2_CLIENT_NEED_MORE`, or `H2_CLIENT_ERROR`, which is final and is
+what every later `next` answers. Before that it answers response heads, data,
+trailers and resets as they come, and `notProcessed` on a reset says the server
+promised it never acted on that request, so it is safe to send again. The
+connection has no clock of its own: pass `begin(now)` the time you started, set
+`lastActive` to the time whenever you have read or written bytes, and ask
+`expired(now)` from your loop. Neither of its deadlines ends a response that
+keeps trickling, so keep your own for the whole request.
+
 `nish/net/tls/client` and `nish/net/tls/record-client` are the client side of
 TLS 1.3, sans-IO like the server. `nish/net/tls/verify` checks the server for
 them (`tlsClientAuthenticate`), and `nish/net/tls-tcp`'s `TlsTcpClient` and
@@ -4186,6 +4850,15 @@ form with a file input sends, part by part from the bytes you hold, and
 boundary comes in. `multipartPartCount`, `multipartFieldData` and
 `multipartFieldFilename` read a small form in one call each. A part's
 `filename` is what the sender wrote, not a safe path; [Reading a file upload](http-server.md#reading-a-file-upload) shows
+both. Its `MultipartWriter` writes such a body for a client to send, and
+`nish/net/multipart-random` draws the boundary it needs; that module is native
+only, so a program that imports it does not build for WebAssembly.
+[Uploading a file](http-client.md#uploading-a-file) shows the two.
+
+`nish/net/sse` reads a `text/event-stream` body, the server-sent events a
+browser's `EventSource` reads, event by event from the bytes you hold. A line
+or an event over your limits is refused, and the reconnection is your loop's
+work; [Reading an event stream](http-client.md#reading-an-event-stream) shows
 both.
 
 `nish/net/handler` is a request and response layer over `Http1Server`: an
@@ -4598,6 +5271,23 @@ relative `g`. A non-ASCII host is refused, so pass an
 international name in its punycode `xn--` form. An IPv6 host is
 compared as written, so `[::1]` and `[0::1]` are different origins; check
 an address after you resolve the name, never the string, before you trust it.
+
+**To build a URL or a form body**, `FormWriter` joins name and value pairs as
+`URLSearchParams` does, and `percentEncode` encodes bytes into an array of
+yours, sized with `percentEncodedLength`:
+
+| Set | Keeps, beside letters and digits | Use it for |
+| --- | --- | --- |
+| `URL_ENCODE_COMPONENT` | `- _ . ! ~ * ' ( )`, as `encodeURIComponent` | one query key or value |
+| `URL_ENCODE_PATH_SEGMENT` | printable ASCII but `" # % / < > ? ^ { }` and the backquote | one segment of a path |
+| `URL_ENCODE_FORM` | `* - . _`, and a space becomes `+` | one form name or value |
+
+The first two sets encode a space, as `%20`.
+
+`percentEncode` allocates nothing, and answers the bytes it wrote or a negative
+`URL_*_ERR_*` code, having then written nothing.
+[Building a query or a form body](http-client.md#building-a-query-or-a-form-body)
+shows both.
 
 ## `nish/net/dns-message`
 

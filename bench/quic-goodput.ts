@@ -269,8 +269,7 @@ export const main = (): i32 => {
   const runs: i32 = 41
   // One BDP, 32 of them and 128.
   const sizes: i64[] = [125000, 4000000, 16000000]
-  for (let z: i32 = 0; z < toI32(sizes.length); z++) {
-    const total: i64 = sizes[z]
+  for (const total of sizes) {
     const reno: i64[] = []
     const cubic: i64[] = []
     let wins: i32 = 0

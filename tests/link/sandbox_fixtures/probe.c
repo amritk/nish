@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <sys/ptrace.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -375,6 +376,39 @@ int sb_probe(const char *op, const char *path) {
     uint64_t attr[3] = {0, 0, 0};
     syscall(468, AT_FDCWD, path, attr, sizeof attr, 0);
     say("file_setattr", syscall(469, AT_FDCWD, path, attr, sizeof attr, 0));
+  } else if (strcmp(op, "ring-meta") == 0) {
+    /* `meta`'s setxattr through a ring this process makes: `ok` or the errno
+     * of the first step that is refused, which the line names. */
+    char params[120];
+    memset(params, 0, sizeof params);
+    int ring = (int)syscall(425, 1, params);
+    if (ring < 0) return say("ring-meta setup", -1), 0;
+    /* The offsets of struct io_uring_params: sq_off at 40, cq_off at 80, each
+     * with head, tail, ring_mask, ring_entries first; the sq's array is its
+     * seventh word and the cq's cqes its sixth. */
+    uint32_t sq[10], cq[10];
+    memcpy(sq, params + 40, sizeof sq);
+    memcpy(cq, params + 80, sizeof cq);
+    char *rq = mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, ring, 0);
+    char *rc = mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, ring, 0x8000000);
+    char *sqe = mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, ring, 0x10000000);
+    if (rq == MAP_FAILED || rc == MAP_FAILED || sqe == MAP_FAILED) return say("ring-meta mmap", -1), 0;
+    /* IORING_OP_SETXATTR: the name at 16, the value at 8, its length at 24
+     * and the path at 48. */
+    uint64_t at[3] = {(uint64_t)(uintptr_t)"1", (uint64_t)(uintptr_t)"user.nish-ring", (uint64_t)(uintptr_t)path};
+    uint32_t len = 1;
+    sqe[0] = 42;
+    memcpy(sqe + 8, &at[0], 8);
+    memcpy(sqe + 16, &at[1], 8);
+    memcpy(sqe + 24, &len, 4);
+    memcpy(sqe + 48, &at[2], 8);
+    *(uint32_t *)(rq + sq[6]) = 0;
+    __atomic_store_n((uint32_t *)(rq + sq[1]), 1, __ATOMIC_RELEASE);
+    if (syscall(426, ring, 1, 1, 1 /* GETEVENTS */, NULL, 0) < 0) return say("ring-meta enter", -1), 0;
+    int32_t res;
+    memcpy(&res, rc + cq[5] + 8, sizeof res);
+    if (res < 0) errno = -res;
+    say("ring-meta setxattr", res);
   } else if (strcmp(op, "keyring") == 0) {
     /* The kernel keyring, on the process keyring (-2) and the user's (-4):
      * add_key puts a key in this process's own keyring, so an unconfined run
