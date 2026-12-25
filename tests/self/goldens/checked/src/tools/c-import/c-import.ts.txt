@@ -7163,14 +7163,14 @@ function Importer.decideNames(this: Importer): void -> @Importer.decideNames [me
   stackSites=0 stackLocals=0
   local +1:11 candidates: StringSet (const)
   local +2:16 f: CFunc (const)
-  callee +4:9 Importer.isSelected -> @Importer.isSelected
-  callee +7:10 isNameReserved -> @isNameReserved
-  callee +8:10 isOutName -> @isOutName
-  callee +10:9 StringSet.add -> @StringSet.add
-  local +13:16 r: CRecord (const)
-  callee +17:21 Importer.classNameWhy -> @Importer.classNameWhy
-  callee +19:9 StringSet.add -> @StringSet.add
-  local +23:16 recordsItem: CRecord (const)
+  callee +3:11 Importer.isSelected -> @Importer.isSelected
+  callee +3:64 isNameReserved -> @isNameReserved
+  callee +3:91 isOutName -> @isOutName
+  callee +4:9 StringSet.add -> @StringSet.add
+  local +7:16 r: CRecord (const)
+  callee +11:21 Importer.classNameWhy -> @Importer.classNameWhy
+  callee +13:9 StringSet.add -> @StringSet.add
+  local +17:16 recordsItem: CRecord (const)
 function Importer.classNameWhy(this: Importer, r: CRecord): string -> @Importer.classNameWhy [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StringSet.has isClassReserved isIdent nish_str_concat
