@@ -630,7 +630,7 @@ List it with the library's own sources in the package's `package.json`, and
   gives it a C signature: a return type and the parameter types, with no `...`
   and nothing about memory (`_Nonnull` or an attribute is refused, also when a
   typedef of the header carries it).
-  clang compiles the wrapper, and a signature that passes the macro an
+- clang compiles a macro's wrapper, and a signature that passes the macro an
   incompatible pointer, or an integer where a pointer belongs or the reverse,
   is refused. Two pointers whose integers differ only in sign (`char *` and
   `unsigned char *`) pass. Any other conversion is the one C makes: a `long`
