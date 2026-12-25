@@ -3,7 +3,9 @@
 | File | What it is |
 | --- | --- |
 | `roboto-subset.ttf` | Roboto Regular 2.137, cut to the 116 glyphs that printable ASCII, 11 accented Latin letters, two dashes, the right quote and the ellipsis need. Apache-2.0: see `LICENSE-roboto`. |
-| `make.ts` | A Nish module that builds a small font table by table, so a test can break one field of it. |
+
+`tests/cases/font_made/make.ts` builds a small font table by table instead, so a test
+can break one field of it.
 
 `nish` ships no font. A program loads its own
 ([the text guide](../../docs/guide/using-nish/ui-text.md)).
