@@ -13,23 +13,22 @@ import { JsonLimits } from "nish/json-tokenizer"
 import { JSON_VALUE_STRING, JsonDocument } from "nish/json-value"
 
 import { jsonQuote, splitByte, StringBuilder } from "../../support/strings"
-import { INT_TYPES, integerHolds, narrowed } from "./constraints"
+import { integerHolds, isIntegerType, narrowed } from "./constraints"
 import { integerAbove, integerBelow } from "./decimal"
 import {
+  derivedFieldName,
   emitSchema,
   generateSchema,
-  identifierOf,
   isBlankSchemaText,
-  listHas,
+  MAP_PREFIX,
   pascalOf,
   PLACEHOLDER_NOTE,
   plainText,
-  RESERVED,
   SchemaGen,
   schemaDocText,
   WRITTEN_NOTE,
 } from "./emit"
-import { ModuleReader, ReadClass, ReadField, ReadLimit } from "./read-module"
+import { ModuleReader, ReadClass, ReadField, ReadPairs } from "./read-module"
 
 const LINE_SEPARATOR: string = "\u2028"
 
@@ -335,19 +334,9 @@ const docParts = (doc: string[], optional: boolean, name: string, allowed: strin
   return parts
 }
 
-/** The raw value of `key` in `limits`, or "". */
-const limitOf = (limits: ReadLimit[], key: string): string => {
-  for (const limit of limits) {
-    if (limit.key === key) {
-      return limit.raw
-    }
-  }
-  return ""
-}
-
 /** The integer type a schema with `limits` gets when no hint names one, or "". */
-const derivedInteger = (limits: ReadLimit[], low: string): string => {
-  const values = limitOf(limits, "enum")
+const derivedInteger = (limits: ReadPairs, low: string): string => {
+  const values = limits.valueOf("enum")
   if (values.length > 2) {
     for (const value of splitByte(values.substring(1, values.length - 1), 44)) {
       if (!integerHolds("i32", value.startsWith(" ") ? value.substring(1) : value)) {
@@ -356,9 +345,9 @@ const derivedInteger = (limits: ReadLimit[], low: string): string => {
     }
     return "i32"
   }
-  const above = limitOf(limits, "exclusiveMinimum")
-  const high = limitOf(limits, "maximum")
-  const below = limitOf(limits, "exclusiveMaximum")
+  const above = limits.valueOf("exclusiveMinimum")
+  const high = limits.valueOf("maximum")
+  const below = limits.valueOf("exclusiveMaximum")
   if ((low.length > 0 && above.length > 0) || (high.length > 0 && below.length > 0)) {
     return ""
   }
@@ -403,7 +392,7 @@ export class SchemaWriter {
   /** The JSON of a `$ref` to the class `name`: the root is the document itself. */
   refTo(name: string): string {
     const names = this.names
-    const root = this.reader.rooted && names.length > 0 && names[0] === name
+    const root = !this.reader.options.defsOnly && names.length > 0 && names[0] === name
     return jsonQuote(root ? "#" : `#/$defs/${name}`)
   }
 
@@ -411,7 +400,7 @@ export class SchemaWriter {
    * Adds the keywords of the type `type` with `limits` to `into`, and answers
    * the `x-nish` type it needs, or "". `init` is what a nullable field starts as.
    */
-  addType(into: ObjectText, type: string, limits: ReadLimit[], init: string): string {
+  addType(into: ObjectText, type: string, limits: ReadPairs, init: string): string {
     const nullable = type.endsWith(" | null")
     const inner = nullable ? type.substring(0, type.length - 7) : type
     if (this.names.indexOf(inner) >= 0) {
@@ -423,11 +412,11 @@ export class SchemaWriter {
       return ""
     }
     const array = inner.endsWith("[]")
-    const map = !array && inner.startsWith("Map<string, ") && inner.endsWith(">")
-    const integer = INT_TYPES().indexOf(inner) >= 0
+    const map = !array && inner.startsWith(MAP_PREFIX) && inner.endsWith(">")
+    const integer = isIntegerType(inner)
     const exact = inner === "JsonNumber"
     // An exact integer is a number that is a multiple of 1.
-    const whole = exact && limitOf(limits, "multipleOf") === "1"
+    const whole = exact && limits.valueOf("multipleOf") === "1"
     let base = inner
     if (array) {
       base = "array"
@@ -442,27 +431,28 @@ export class SchemaWriter {
     if (array) {
       into.add("items", this.element(inner.substring(0, inner.length - 2)))
     } else if (map) {
-      into.add("additionalProperties", this.element(inner.substring(12, inner.length - 1)))
+      into.add("additionalProperties", this.element(inner.substring(MAP_PREFIX.length, inner.length - 1)))
     }
-    let low = limitOf(limits, "minimum")
+    let low = limits.valueOf("minimum")
     if (
       integer &&
       inner.startsWith("u") &&
       low.length === 0 &&
-      limitOf(limits, "exclusiveMinimum").length === 0
+      limits.valueOf("exclusiveMinimum").length === 0 &&
+      limits.valueOf("enum").length === 0
     ) {
       // The generator drops a bound the type itself keeps.
-      if (limitOf(limits, "enum").length === 0) {
-        low = "0"
-        into.add("minimum", low)
-      }
+      low = "0"
+      into.add("minimum", low)
     }
-    for (const limit of limits) {
-      if (limit.key === "enum" && nullable) {
-        const values = limit.raw.substring(1, limit.raw.length - 1)
+    for (let i = 0; i < limits.names.length && i < limits.values.length; i++) {
+      const key = limits.names[i]
+      const raw = limits.values[i]
+      if (key === "enum" && nullable) {
+        const values = raw.substring(1, raw.length - 1)
         into.add("enum", init === "null" ? `[null,${values}]` : `[${values},null]`)
-      } else if (!whole || limit.key !== "multipleOf") {
-        into.add(limit.key, limit.raw)
+      } else if (!whole || key !== "multipleOf") {
+        into.add(key, raw)
       }
     }
     const exactNumbers = this.reader.options.exactNumbers
@@ -478,7 +468,7 @@ export class SchemaWriter {
   /** The schema of an array's or a map's values. */
   element(type: string): string {
     const o = new ObjectText()
-    const hint = this.addType(o, type, [], "")
+    const hint = this.addType(o, type, new ReadPairs(), "")
     if (hint.length > 0) {
       o.add("x-nish", `{"type":"${hint}"}`)
     }
@@ -516,8 +506,7 @@ export class SchemaWriter {
     const holder = carried ? new ObjectText() : o
     const hints = new ObjectText()
     const key = stringOf(f.key)
-    const derived = identifierOf(key, this.reader.options.camel)
-    if ((listHas(RESERVED(), derived) ? `${derived}_` : derived) !== f.name) {
+    if (derivedFieldName(key, this.reader.options.camel) !== f.name) {
       hints.add("name", jsonQuote(f.name))
     }
     const comments = f.comments.filter((line: string): boolean => !line.startsWith(PLACEHOLDER_NOTE))
@@ -529,10 +518,10 @@ export class SchemaWriter {
     }
     const type = this.addType(holder, f.type, f.limits, f.init)
     if (type.length > 0) {
-      const typeHint = carried ? new ObjectText() : hints
-      typeHint.add("type", jsonQuote(type))
       if (carried) {
-        holder.add("x-nish", typeHint.toText())
+        holder.add("x-nish", `{"type":${jsonQuote(type)}}`)
+      } else {
+        hints.add("type", jsonQuote(type))
       }
     }
     if (carried) {
@@ -578,13 +567,13 @@ export class SchemaWriter {
 
   addUnion(into: ObjectText, cls: ReadClass): void {
     const branches: string[] = []
+    const classes = this.reader.classes
     let tagKey = ""
     for (const variant of cls.variants) {
       branches.push(`{"$ref":${this.refTo(variant)}}`)
-      for (const other of this.reader.classes) {
-        if (other.name === variant && other.fields.length > 0) {
-          tagKey = other.fields[0].key
-        }
+      const at = this.names.indexOf(variant)
+      if (at >= 0 && at < classes.length && classes[at].fields.length > 0) {
+        tagKey = classes[at].fields[0].key
       }
     }
     into.add("oneOf", `[${branches.join(",")}]`)
@@ -623,7 +612,7 @@ export class SchemaWriter {
       out.add("$id", jsonQuote(reader.id))
     }
     const defs = new ObjectText()
-    let root = reader.rooted
+    let root = !reader.options.defsOnly
     for (const cls of reader.classes) {
       if (root) {
         this.addClass(out, cls, true)

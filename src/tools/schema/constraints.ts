@@ -27,7 +27,7 @@ import {
 } from "./decimal"
 
 /** The integer types an integer schema narrows to, with their ranges (§4.3). */
-export const INT_TYPES = (): string[] => ["u32", "i32", "u64", "i64"]
+const INT_TYPES = (): string[] => ["u32", "i32", "u64", "i64"]
 const INT_MIN = (): string[] => ["0", "-2147483648", "0", "-9223372036854775808"]
 const INT_MAX = (): string[] => ["4294967295", "2147483647", "18446744073709551615", "9223372036854775807"]
 
