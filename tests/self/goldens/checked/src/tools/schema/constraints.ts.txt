@@ -9210,7 +9210,7 @@ struct NumberBounds (class) size=32 align=8
   field maximum: string index=1 offset=8 initialized
   field above: string index=2 offset=16 initialized
   field below: string index=3 offset=24 initialized
-function INT_TYPES(): string[] -> @INT_TYPES [exported]
+function INT_TYPES(): string[] -> @INT_TYPES
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function INT_MIN(): string[] -> @INT_MIN

@@ -9224,27 +9224,26 @@ import JsonDocument from "nish/json-value" -> struct JsonDocument
 import jsonQuote from "../../support/strings" -> function @jsonQuote
 import splitByte from "../../support/strings" -> function @splitByte
 import StringBuilder from "../../support/strings" -> struct StringBuilder
-import INT_TYPES from "./constraints" -> function @INT_TYPES
 import integerHolds from "./constraints" -> function @integerHolds
+import isIntegerType from "./constraints" -> function @isIntegerType
 import narrowed from "./constraints" -> function @narrowed
 import integerAbove from "./decimal" -> function @integerAbove
 import integerBelow from "./decimal" -> function @integerBelow
+import derivedFieldName from "./emit" -> function @derivedFieldName
 import emitSchema from "./emit" -> function @emitSchema
 import generateSchema from "./emit" -> function @generateSchema
-import identifierOf from "./emit" -> function @identifierOf
 import isBlankSchemaText from "./emit" -> function @isBlankSchemaText
-import listHas from "./emit" -> function @listHas
+import MAP_PREFIX from "./emit" -> const MAP_PREFIX
 import pascalOf from "./emit" -> function @pascalOf
 import PLACEHOLDER_NOTE from "./emit" -> const PLACEHOLDER_NOTE
 import plainText from "./emit" -> function @plainText
-import RESERVED from "./emit" -> function @RESERVED
 import SchemaGen from "./emit" -> struct SchemaGen
 import schemaDocText from "./emit" -> function @schemaDocText
 import WRITTEN_NOTE from "./emit" -> const WRITTEN_NOTE
 import ModuleReader from "./read-module" -> struct ModuleReader
 import ReadClass from "./read-module" -> struct ReadClass
 import ReadField from "./read-module" -> struct ReadField
-import ReadLimit from "./read-module" -> struct ReadLimit
+import ReadPairs from "./read-module" -> struct ReadPairs
 import Array.prototype.map from "nish/array" -> generic function map
 import Array.prototype.filter from "nish/array" -> generic function filter
 import Array.prototype.some from "nish/array" -> generic function some
@@ -9532,29 +9531,23 @@ function docParts(doc: string[], optional: boolean, name: string, allowed: strin
   callee +10:21 exampleJson -> @exampleJson
   callee +11:36 readTag -> @readTag
   callee +17:5 DocParts.tag -> @DocParts.tag
-function limitOf(limits: ReadLimit[], key: string): string -> @limitOf
-  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_eq
-  pointer limits: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:14 limit: ReadLimit (const)
-function derivedInteger(limits: ReadLimit[], low: string): string -> @derivedInteger
+function derivedInteger(limits: ReadPairs, low: string): string -> @derivedInteger
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: low
-  calls: integerAbove integerBelow integerHolds limitOf narrowed nish_str_at nish_str_new splitByte
-  pointer limits: size=0 writesThrough=false captured=false passedTo=limitOf#0 limitOf#0 limitOf#0 limitOf#0
+  calls: ReadPairs.valueOf integerAbove integerBelow integerHolds narrowed nish_str_at nish_str_new splitByte
+  pointer limits: size=16 writesThrough=false captured=false passedTo=ReadPairs.valueOf#0 ReadPairs.valueOf#0 ReadPairs.valueOf#0 ReadPairs.valueOf#0
   stackSites=0 stackLocals=0
   local +0:9 values: string (const)
-  callee +0:18 limitOf -> @limitOf
+  callee +0:18 ReadPairs.valueOf -> @ReadPairs.valueOf
   local +2:16 value: string (const)
   callee +2:25 splitByte -> @splitByte
   callee +3:12 integerHolds -> @integerHolds
   local +9:9 above: string (const)
-  callee +9:17 limitOf -> @limitOf
+  callee +9:17 ReadPairs.valueOf -> @ReadPairs.valueOf
   local +10:9 high: string (const)
-  callee +10:16 limitOf -> @limitOf
+  callee +10:16 ReadPairs.valueOf -> @ReadPairs.valueOf
   local +11:9 below: string (const)
-  callee +11:17 limitOf -> @limitOf
+  callee +11:17 ReadPairs.valueOf -> @ReadPairs.valueOf
   callee +15:10 narrowed -> @narrowed
   callee +16:24 integerAbove -> @integerAbove
   callee +17:24 integerBelow -> @integerBelow
@@ -9568,7 +9561,7 @@ function SchemaWriter.constructor(this: SchemaWriter, reader: ModuleReader): voi
   escaping: reader
   calls: StringBuilder.constructor nish.map$$ReadClass$str$fn.31.SchemaWriter.constructor$arrow0 nish_alloc_struct
   pointer this: size=32 writesThrough=true captured=false
-  pointer reader: size=56 writesThrough=true captured=true
+  pointer reader: size=48 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:18 map<ReadClass, string, (cls) => ...> -> @nish.map$$ReadClass$str$fn.31.SchemaWriter.constructor$arrow0
 function SchemaWriter.refuse(this: SchemaWriter, why: string): string -> @SchemaWriter.refuse [exported method]
@@ -9585,14 +9578,14 @@ function SchemaWriter.refTo(this: SchemaWriter, name: string): string -> @Schema
   local +0:11 names: string[] (const)
   local +1:11 root: boolean (const)
   callee +2:12 jsonQuote -> @jsonQuote
-function SchemaWriter.addType(this: SchemaWriter, into: ObjectText, type: string, limits: ReadLimit[], init: string): string -> @SchemaWriter.addType [exported method]
+function SchemaWriter.addType(this: SchemaWriter, into: ObjectText, type: string, limits: ReadPairs, init: string): string -> @SchemaWriter.addType [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ObjectText.add
   escaping: type
-  calls: INT_TYPES ObjectText.add SchemaWriter.element SchemaWriter.refTo derivedInteger limitOf nish_str_at nish_str_concat nish_str_eq nish_str_new
+  calls: ObjectText.add ReadPairs.valueOf SchemaWriter.element SchemaWriter.refTo derivedInteger isIntegerType nish_str_at nish_str_concat nish_str_eq nish_str_new
   pointer this: size=32 writesThrough=false captured=false passedTo=SchemaWriter.refTo#0 SchemaWriter.refTo#0 SchemaWriter.element#0 SchemaWriter.element#0
   pointer into: size=8 writesThrough=false captured=false passedTo=ObjectText.add#0 ObjectText.add#0 ObjectText.add#0 ObjectText.add#0 ObjectText.add#0 ObjectText.add#0 ObjectText.add#0 ObjectText.add#0
-  pointer limits: size=0 writesThrough=false captured=false passedTo=limitOf#0 limitOf#0 limitOf#0 limitOf#0 derivedInteger#0
+  pointer limits: size=16 writesThrough=false captured=false passedTo=ReadPairs.valueOf#0 ReadPairs.valueOf#0 ReadPairs.valueOf#0 ReadPairs.valueOf#0 derivedInteger#0
   stackSites=0 stackLocals=0
   local +0:11 nullable: boolean (const)
   local +1:11 inner: string (const)
@@ -9603,10 +9596,10 @@ function SchemaWriter.addType(this: SchemaWriter, into: ObjectText, type: string
   local +10:11 array: boolean (const)
   local +11:11 map: boolean (const)
   local +12:11 integer: boolean (const)
-  callee +12:21 INT_TYPES -> @INT_TYPES
+  callee +12:21 isIntegerType -> @isIntegerType
   local +13:11 exact: boolean (const)
   local +15:11 whole: boolean (const)
-  callee +15:28 limitOf -> @limitOf
+  callee +15:28 ReadPairs.valueOf -> @ReadPairs.valueOf
   local +16:9 base: string (let)
   callee +26:5 ObjectText.add -> @ObjectText.add
   callee +28:7 ObjectText.add -> @ObjectText.add
@@ -9614,22 +9607,24 @@ function SchemaWriter.addType(this: SchemaWriter, into: ObjectText, type: string
   callee +30:7 ObjectText.add -> @ObjectText.add
   callee +30:40 SchemaWriter.element -> @SchemaWriter.element
   local +32:9 low: string (let)
-  callee +32:15 limitOf -> @limitOf
-  callee +37:7 limitOf -> @limitOf
-  callee +40:11 limitOf -> @limitOf
-  callee +42:9 ObjectText.add -> @ObjectText.add
-  local +45:16 limit: ReadLimit (const)
-  local +47:15 values: string (const)
-  callee +48:9 ObjectText.add -> @ObjectText.add
-  callee +50:9 ObjectText.add -> @ObjectText.add
-  local +53:11 exactNumbers: boolean (const)
-  callee +58:30 derivedInteger -> @derivedInteger
+  callee +32:15 ReadPairs.valueOf -> @ReadPairs.valueOf
+  callee +37:7 ReadPairs.valueOf -> @ReadPairs.valueOf
+  callee +38:7 ReadPairs.valueOf -> @ReadPairs.valueOf
+  callee +42:7 ObjectText.add -> @ObjectText.add
+  local +44:14 i: i32 (let)
+  local +45:13 key: string (const)
+  local +46:13 raw: string (const)
+  local +48:15 values: string (const)
+  callee +49:9 ObjectText.add -> @ObjectText.add
+  callee +51:9 ObjectText.add -> @ObjectText.add
+  local +54:11 exactNumbers: boolean (const)
+  callee +59:30 derivedInteger -> @derivedInteger
 function SchemaWriter.element(this: SchemaWriter, type: string): string -> @SchemaWriter.element [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: ObjectText.add ObjectText.toText SchemaWriter.addType StringBuilder.constructor nish_alloc_struct nish_str_concat
   pointer this: size=32 writesThrough=false captured=false passedTo=SchemaWriter.addType#0
-  stackSites=1 stackLocals=0
+  stackSites=0 stackLocals=0
   local +0:11 o: ObjectText (const)
   local +1:11 hint: string (const)
   callee +1:18 SchemaWriter.addType -> @SchemaWriter.addType
@@ -9656,7 +9651,7 @@ function SchemaWriter.addNotes(this: SchemaWriter, into: ObjectText, holder: Obj
 function SchemaWriter.property(this: SchemaWriter, owner: ReadClass, f: ReadField): string -> @SchemaWriter.property [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via docParts
-  calls: ObjectText.add ObjectText.isEmpty ObjectText.toText RESERVED SchemaWriter.addNotes SchemaWriter.addType SchemaWriter.refuse StringBuilder.constructor docParts identifierOf initialJson jsonQuote listHas nish.filter$str$fn.28.SchemaWriter.property$arrow0 nish_alloc_struct nish_str_concat nish_str_eq schemaDocText stringOf tagJson
+  calls: ObjectText.add ObjectText.isEmpty ObjectText.toText SchemaWriter.addNotes SchemaWriter.addType SchemaWriter.refuse StringBuilder.constructor derivedFieldName docParts initialJson jsonQuote nish.filter$str$fn.28.SchemaWriter.property$arrow0 nish_alloc_struct nish_str_concat nish_str_eq schemaDocText stringOf tagJson
   pointer this: size=32 writesThrough=true captured=false passedTo=SchemaWriter.refuse#0 SchemaWriter.addNotes#0 SchemaWriter.addType#0
   pointer owner: size=64 writesThrough=false captured=false
   pointer f: size=72 writesThrough=false captured=false passedTo=initialJson#0
@@ -9670,36 +9665,32 @@ function SchemaWriter.property(this: SchemaWriter, owner: ReadClass, f: ReadFiel
   local +7:11 hints: ObjectText (const)
   local +8:11 key: string (const)
   callee +8:17 stringOf -> @stringOf
-  local +9:11 derived: string (const)
-  callee +9:21 identifierOf -> @identifierOf
-  callee +10:10 listHas -> @listHas
-  callee +10:18 RESERVED -> @RESERVED
-  callee +11:7 ObjectText.add -> @ObjectText.add
-  callee +11:25 jsonQuote -> @jsonQuote
-  local +13:11 comments: string[] (const)
-  callee +13:22 filter<string, (line) => ...> -> @nish.filter$str$fn.28.SchemaWriter.property$arrow0
-  callee +14:5 SchemaWriter.addNotes -> @SchemaWriter.addNotes
-  local +17:13 same: boolean (const)
-  callee +17:41 schemaDocText -> @schemaDocText
-  callee +18:7 ObjectText.add -> @ObjectText.add
-  callee +18:40 tagJson -> @tagJson
-  local +20:11 type: string (const)
-  callee +20:18 SchemaWriter.addType -> @SchemaWriter.addType
-  local +22:13 typeHint: ObjectText (const)
-  callee +23:7 ObjectText.add -> @ObjectText.add
-  callee +23:28 jsonQuote -> @jsonQuote
-  callee +25:9 ObjectText.add -> @ObjectText.add
-  callee +25:30 ObjectText.toText -> @ObjectText.toText
+  callee +9:9 derivedFieldName -> @derivedFieldName
+  callee +10:7 ObjectText.add -> @ObjectText.add
+  callee +10:25 jsonQuote -> @jsonQuote
+  local +12:11 comments: string[] (const)
+  callee +12:22 filter<string, (line) => ...> -> @nish.filter$str$fn.28.SchemaWriter.property$arrow0
+  callee +13:5 SchemaWriter.addNotes -> @SchemaWriter.addNotes
+  local +16:13 same: boolean (const)
+  callee +16:41 schemaDocText -> @schemaDocText
+  callee +17:7 ObjectText.add -> @ObjectText.add
+  callee +17:40 tagJson -> @tagJson
+  local +19:11 type: string (const)
+  callee +19:18 SchemaWriter.addType -> @SchemaWriter.addType
+  callee +22:9 ObjectText.add -> @ObjectText.add
+  callee +22:41 jsonQuote -> @jsonQuote
+  callee +24:9 ObjectText.add -> @ObjectText.add
+  callee +24:27 jsonQuote -> @jsonQuote
+  callee +28:7 ObjectText.add -> @ObjectText.add
+  callee +28:29 initialJson -> @initialJson
   callee +29:7 ObjectText.add -> @ObjectText.add
-  callee +29:29 initialJson -> @initialJson
+  callee +29:52 ObjectText.toText -> @ObjectText.toText
   callee +30:7 ObjectText.add -> @ObjectText.add
-  callee +30:52 ObjectText.toText -> @ObjectText.toText
-  callee +31:7 ObjectText.add -> @ObjectText.add
-  callee +31:21 jsonQuote -> @jsonQuote
-  callee +33:10 ObjectText.isEmpty -> @ObjectText.isEmpty
-  callee +34:7 ObjectText.add -> @ObjectText.add
-  callee +34:23 ObjectText.toText -> @ObjectText.toText
-  callee +36:12 ObjectText.toText -> @ObjectText.toText
+  callee +30:21 jsonQuote -> @jsonQuote
+  callee +32:10 ObjectText.isEmpty -> @ObjectText.isEmpty
+  callee +33:7 ObjectText.add -> @ObjectText.add
+  callee +33:23 ObjectText.toText -> @ObjectText.toText
+  callee +35:12 ObjectText.toText -> @ObjectText.toText
 function SchemaWriter.addClass(this: SchemaWriter, into: ObjectText, cls: ReadClass, root: boolean): void -> @SchemaWriter.addClass [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via docParts
@@ -9727,18 +9718,19 @@ function SchemaWriter.addClass(this: SchemaWriter, into: ObjectText, cls: ReadCl
   callee +24:7 ObjectText.add -> @ObjectText.add
   callee +24:26 ObjectText.toText -> @ObjectText.toText
 function SchemaWriter.addUnion(this: SchemaWriter, into: ObjectText, cls: ReadClass): void -> @SchemaWriter.addUnion [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ObjectText.add
-  calls: ObjectText.add SchemaWriter.refTo nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq
+  calls: ObjectText.add SchemaWriter.refTo nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq
   pointer this: size=32 writesThrough=false captured=false passedTo=SchemaWriter.refTo#0
   pointer into: size=8 writesThrough=false captured=false passedTo=ObjectText.add#0 ObjectText.add#0
   pointer cls: size=64 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:11 branches: string[] (const)
-  local +1:9 tagKey: string (let)
-  local +2:16 variant: string (const)
-  callee +3:32 SchemaWriter.refTo -> @SchemaWriter.refTo
-  local +4:18 other: ReadClass (const)
+  local +1:11 classes: ReadClass[] (const)
+  local +2:9 tagKey: string (let)
+  local +3:16 variant: string (const)
+  callee +4:32 SchemaWriter.refTo -> @SchemaWriter.refTo
+  local +5:13 at: i32 (const)
   callee +10:5 ObjectText.add -> @ObjectText.add
   callee +11:5 ObjectText.add -> @ObjectText.add
 function SchemaWriter.addFields(this: SchemaWriter, into: ObjectText, cls: ReadClass): void -> @SchemaWriter.addFields [exported method]
