@@ -4775,7 +4775,7 @@ function overflowAdvice(program: CheckedProgram, table: TypeTable, node: Node): 
   calls: TypeTable.baseOf TypeTable.typeName isNarrowSigned nish_panic_index nish_panic_slice nish_str_concat nish_str_eq nish_str_new wrappingForm
   pointer program: size=1048 writesThrough=false captured=false
   pointer table: size=224 writesThrough=true captured=true passedTo=TypeTable.typeName#0 TypeTable.baseOf#0 TypeTable.baseOf#0
-  pointer node: size=40 writesThrough=false captured=false passedTo=wrappingForm#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=wrappingForm#0 wrappingForm#0
   stackSites=0 stackLocals=0
   local +0:9 op: string (const)
   local +1:9 type: i32 (const)
@@ -4784,8 +4784,9 @@ function overflowAdvice(program: CheckedProgram, table: TypeTable, node: Node): 
   callee +2:45 TypeTable.baseOf -> @TypeTable.baseOf
   callee +3:20 isNarrowSigned -> @isNarrowSigned
   callee +3:35 TypeTable.baseOf -> @TypeTable.baseOf
-  local +10:9 wraps: string (const)
-  callee +10:88 wrappingForm -> @wrappingForm
+  callee +8:22 wrappingForm -> @wrappingForm
+  local +11:9 wraps: string (const)
+  callee +11:88 wrappingForm -> @wrappingForm
 function wrappingForm(node: Node): string -> @wrappingForm
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_eq

@@ -1907,8 +1907,9 @@ const overflowAdvice = (program: CheckedProgram, table: TypeTable, node: Node): 
   if (type >= 0 && isNarrowSigned(table.baseOf(type))) {
     return (
       `this \`${op}\` is not proven to fit \`${signed}\` here, and a signed overflow panics: no \`${signed}\` ` +
-      "operation is ever proven, so compute in `i32`, from `i32` locals a guard bounds, and convert the result with " +
-      `\`toI${signed.slice(1)}\`, which keeps its low bits`
+      `operation is ever proven, so compute in \`i32\` and convert the result with \`toI${signed.slice(1)}\`, which keeps ` +
+      "its low bits: a guard that holds each `i32` between 0 and a limit proves the operation, and where one may be " +
+      `negative, \`${wrappingForm(node)}\` from \`nish:unsafe\` is exact on widened \`${signed}\`s`
     )
   }
   const wraps = `compute in \`${signed === "i64" ? "u64" : "u32"}\` or write it as \`${wrappingForm(node)}\` from \`nish:unsafe\``

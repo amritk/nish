@@ -20554,8 +20554,11 @@ operator's drop-in `nish:unsafe` form: `wrappingAdd(x, y)`, `wrappingSub(x, y)`,
 `wrappingMul(x, y)`, `x = wrappingAdd(x, y)` for an `op=`, `wrappingSub(0, x)`
 for a negation and `x = wrappingAdd(x, 1)` or `x = wrappingSub(x, 1)` for `++`
 and `--`. An `i8` or `i16` operator is never proven, whatever bounds its
-operands, and has no such form: its hint is to compute in `i32`, from `i32`
-locals a guard bounds, and convert the result with `toI8` or `toI16`.
+operands, and has no such form: its hint is to compute in `i32` and convert the
+result with `toI8` or `toI16`. The `i32` operation is proven by a guard that
+holds each operand between 0 and a limit. The walk records no lower bound below
+zero, so where an operand may be negative the hint is the `wrapping*` form,
+which is exact on widened `i8`s or `i16`s (`small_signed_prelude`).
 
 A proven one is accepted, and so is every `wrapping*` call, which is defined to
 wrap and is not a site (`tests/cases/reject_deny_panics_overflow`,
