@@ -50,8 +50,8 @@ the whole `npm test` locally only when the change is to the suite itself
 and say so in the PR body.
 
 **`npm run ci:local` comes last**, on a finished, clean commit that is not
-pushed yet, and only when CI will accept its receipt
-([when not to run it](.claude/testing.md#a-receipt-from-cilocal)). It runs the
+pushed yet, and only when CI will accept its receipt and the change selects few
+sections ([when not to run it](.claude/testing.md#a-receipt-from-cilocal)). It runs the
 `test` job's work here and amends that commit with a `Checked-Locally:` trailer,
 so CI's `test` job does not repeat it; every other job still runs. Any later
 push, a merge of `main` included, voids it. Never write the trailer by hand: it
@@ -181,7 +181,7 @@ Every call re-reads the whole context, so cost is context size × calls.
 - **One deliverable per session.** Asked for a new, separate one after
   shipping, offer a short handoff for a fresh session instead.
 - **CI runs the full suite, unless `npm run ci:local` can spare it.** Unsharded,
-  the suite takes 40 to 70 minutes in a 4-core cloud session; CI's `test` job
+  `npm test` takes 40 to 70 minutes in a 4-core cloud session; CI's `test` job
   runs it in nine cost-dealt shards (about 10 minutes wall). Run the targeted
   sections in the [definition of done](#definition-of-done), then `ci:local`
   once where that section allows it; otherwise let the shards answer.

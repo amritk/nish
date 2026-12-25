@@ -629,11 +629,20 @@ they move, and they have.
 
 ### A receipt from `ci:local`
 
-`npm run ci:local` runs the suite once, 40 to 70 minutes on 4 cores, and records
-it on the unpushed commit so CI's `test` shards do not run it again
+`npm run ci:local` runs what the change selects of the suite and records it on
+the unpushed commit, so CI's `test` shards do not run it again
 ([docs/wp10-ci.md](../docs/wp10-ci.md#a-receipt-for-checks-already-run) has every
-rule). Do not run it when:
+rule). See what the change selects first:
 
+```bash
+git diff --name-only origin/main...HEAD | node scripts/ci-scope.mjs --files /dev/stdin
+```
+
+`shards=[]` is nothing to run, `shards=[1]` a few sections, and all nine the
+whole suite. Do not run `ci:local` when:
+
+- **The change selects the whole suite and this is a cloud session.** It can
+  take about three hours there, past the 2-hour limit of one background command.
 - **The account is not listed.** CI accepts a receipt only when the pull
   request's author and the login that triggered the run are both in the
   repository variable `NISH_RECEIPT_LOGINS`. For anyone else CI runs as before,
