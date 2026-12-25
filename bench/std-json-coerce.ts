@@ -67,7 +67,8 @@ export const main = (): i32 => {
       return 1
     }
     for (const r of batch.readings) {
-      sum += toF64(r.id) + toF64(r.serial) + toF64(r.stamp) + r.level + toF64(r.retries) + toF64(r.name.length)
+      sum +=
+        toF64(r.id) + toF64(r.serial) + toF64(r.stamp) + r.level + toF64(r.retries) + toF64(r.name.length)
       sum += toF64(r.active ? 1 : 0) + toF64(r.checked ? 2 : 0)
     }
     let fold: i64 = toI64(c.repairCount)

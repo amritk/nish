@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // JSON against other languages on the same machine: Nish's nish/json-tokenizer,
 // nish/json-typed and nish/json beside simdjson, yyjson, RapidJSON, serde_json
-// and Go's encoding/json, over nativejson-benchmark's twitter.json,
-// citm_catalog.json and canada.json.
+// and Go's encoding/json, and Bun's and Node's JSON with hand-written checks,
+// over nativejson-benchmark's twitter.json, citm_catalog.json and canada.json,
+// and coerce.json beside this script.
 //
 //   npm run build && node bench/json-compare/run.mjs [options]
 //     --rounds N        interleaved rounds at least (default 9); each case runs
@@ -10,14 +11,16 @@
 //     --mb N            megabytes of input each run parses (default 128), which
 //                       sets each corpus's iteration count
 //     --only a,b        implementations to run (default all): nish, simdjson,
-//                       yyjson, rapidjson, serde, go; nish's copy runs with nish
+//                       simdjson-full, yyjson, rapidjson, serde,
+//                       serde-native, go, bun, bun-checked, node,
+//                       node-checked; nish's copy runs with nish
 //     --record          also write the tables into docs/BENCHMARKS.md, between
 //                       its json-compare markers
 //     --compiler <nish> the compiler under test (default build/nish)
 //
 // It needs the network the first time (fetch.mjs pins the corpora and the C
 // and C++ sources into bench/json-compare/cache/, fetching only what the
-// selected implementations need) and clang, clang++, cargo and go; a
+// selected implementations need) and clang, clang++, cargo, go, bun and node; a
 // toolchain that does not answer --version (`go version` for Go) is skipped,
 // loudly, and the report names it. It never runs in `npm test`: tests/run.js's
 // "json-compare" checks build main.ts and hold it to sample.expected without a
@@ -26,6 +29,7 @@
 // The builds: Nish with `--link --profile speed`; C and C++ with
 // `-O3 -DNDEBUG` (RapidJSON asserts otherwise); serde_json with cargo's release
 // profile plus LTO and one codegen unit (serde/cargo.toml); Go with `go build`.
+// Bun and Node both run js-bench.mjs as it is.
 //
 // The workloads, each a program argument (`<program> <workload> <file>
 // <iterations> <at>`), print a checksum line and then `ns <elapsed>`:
@@ -35,15 +39,29 @@
 //                Visitor and Go's Decoder.Token
 //   typed        citm_catalog's `performances` decoded into declared classes,
 //                a fresh value every iteration in every language; serde
-//                derive, Go structs and simdjson On-Demand into structs
-//                (yyjson and RapidJSON have no typed layer)
+//                derive, Go structs, simdjson On-Demand into structs, and
+//                `JSON.parse` in Bun and Node, alone and with a hand-written
+//                type check (yyjson and RapidJSON have no typed layer)
 //   typed-reuse  Nish only: the same decode into one value reused from one
 //                iteration to the next, which nish/json-typed supports
 //                (arrays, objects, a string equal to the one held); it must
 //                print typed's checksum
-//   serialize    those classes, decoded once, written back minified; the same
-//                three comparators, every one held to the same fold of every
-//                byte of every output (below). Only the writing is timed
+//   typed-constrained  the same decode with limits on the fields: Nish's
+//                classes give `constraints`, and Bun and Node check the same
+//                limits by hand after `JSON.parse`. It must print typed's
+//                checksum
+//   coerce       coerce.json, a page of users some of whose numbers and
+//                booleans are spelled as strings and some of whose members are
+//                missing (coerce.mjs derives it from bench/json-api's), into
+//                Nish's `coerce` classes, and by a hand-written conversion
+//                after `JSON.parse` in Bun and Node
+//   serialize    typed's classes, decoded once, written back minified, by
+//                serde_json, Go, simdjson, and `JSON.stringify` in Bun and
+//                Node; every one is held to the same fold of every byte of
+//                every output (below). Only the writing is timed
+//
+// Every program reads the document as bytes and writes bytes, so Bun's and
+// Node's figures hold the conversion between bytes and strings.
 //
 // The checksum is the same fold in every program, `h = h * 31 + v` wrapping
 // in 64 bits:
@@ -61,14 +79,19 @@
 //              string field as 0 for null or its length plus one and then
 //              every byte, each array's length before its elements; each
 //              iteration's h folded into the run's. `typed <h> <count>`.
+//   coerce     every field of the page and of each user the same way, a score
+//              as whole hundredths, a boolean as 0 or 1; then how many values
+//              were converted or given their default is folded into the run's
+//              h after each iteration's. `coerce <h> <users> <repairs>`.
 //   serialize  every byte of each iteration's output, folded from 0 and then
 //              into the run's h, outside the clock, and the last output's
 //              length. `serialize <h> <last output's length>`.
 //
-// Before each tokenize or typed iteration the byte at `at` is set to the
+// Before each iteration but a serialize one the byte at `at` is set to the
 // digit `iteration % 10`, so no iteration parses the input the one before
 // did: for tokenize the last digit of the document that follows a digit, for
-// typed the last digit of the first performance's `start`. Before each
+// typed the last digit of the first performance's `start`, for coerce the last
+// digit of `total`. Before each
 // serialize iteration, performance `iteration % count` has its `start` moved
 // on by one. Every implementation must print the same checksum for a case in
 // every round; the f64 sum is compared as the double it spells, since each
@@ -93,7 +116,8 @@
 // exits 1 on a case a selected gate column has a program for but did not
 // measure (its toolchain is missing or its build failed), on a case no gate
 // column was measured for unless no gate implementation has that workload at
-// all (typed-reuse is Nish's alone, so it is shown and not gated), on an
+// all (typed-reuse is Nish's alone, and Bun and Node are not gate columns, so
+// typed-reuse, typed-constrained and coerce are shown and not gated), on an
 // escalated `json …` name no case has, and when no case ran. --base <compiler> (a path
 // from the working directory) adds that build as one more side. Neither
 // writes docs/BENCHMARKS.md.
@@ -183,14 +207,19 @@ const WORKLOADS = {
   tokenize: { at: (doc) => tokenizeAt(doc), written: false },
   typed: { at: (doc) => startAt(doc), written: false },
   "typed-reuse": { at: (doc) => startAt(doc), written: false, sameAs: "typed" },
+  "typed-constrained": { at: (doc) => startAt(doc), written: false, sameAs: "typed" },
+  coerce: { at: (doc) => totalAt(doc), written: false },
   serialize: { at: () => -1, written: true },
 }
+/** Each workload's documents: fetch.mjs's corpora, or `dir`'s where it is given. */
 const CASES = [
   { workload: "tokenize", corpus: "twitter.json" },
   { workload: "tokenize", corpus: "citm_catalog.json" },
   { workload: "tokenize", corpus: "canada.json" },
   { workload: "typed", corpus: "citm_catalog.json" },
   { workload: "typed-reuse", corpus: "citm_catalog.json" },
+  { workload: "typed-constrained", corpus: "citm_catalog.json" },
+  { workload: "coerce", corpus: "coerce.json", dir: here },
   { workload: "serialize", corpus: "citm_catalog.json" },
 ]
 
@@ -221,6 +250,8 @@ const tools = {
   rustc: tool("rustc", ["--version"]),
   // The go tool has no --version.
   go: tool("go", ["version"]),
+  bun: tool("bun", ["--version"]),
+  node: tool("node", ["--version"]),
 }
 
 const NATIVE_FLAGS = ["-O3", "-DNDEBUG"]
@@ -310,12 +341,42 @@ const serde = (target, env) => {
 }
 
 /**
+ * A JavaScript runtime's two sides, both js-bench.mjs: `JSON.parse` and
+ * `JSON.stringify` alone, and `JSON.parse` with the checks or conversions a
+ * service writes by hand.
+ */
+const javascript = (name, runtime) => {
+  const side = { tool: name, sources: [], prefix: [path.join(here, "js-bench.mjs")], build: () => name }
+  return [
+    {
+      ...side,
+      name,
+      label: `${runtime} (\`JSON.parse\` alone)`,
+      labels: { serialize: `${runtime} (\`JSON.stringify\`)` },
+      workloads: ["typed", "serialize"],
+    },
+    {
+      ...side,
+      name: `${name}-checked`,
+      label: `${runtime} (\`JSON.parse\` + hand-written type check)`,
+      labels: {
+        "typed-constrained": `${runtime} (\`JSON.parse\` + hand-written type and constraint check)`,
+        coerce: `${runtime} (\`JSON.parse\` + hand-written coercion and defaults)`,
+      },
+      workloads: ["typed", "typed-constrained", "coerce"],
+      arg: { typed: "typed-checked" },
+    },
+  ]
+}
+
+/**
  * Every implementation: its name for --only, its label in the tables (and a
  * label per workload where that workload uses another API), the workloads it
  * has a program for, the toolchain it needs, the cached sources it needs
  * (fetch.mjs's directories), and `build`, which answers the program's path.
  * Nish's entry also runs as a byte-identical copy, the noise band. `arg`
- * names the workload a program is run with where it is not the case's.
+ * names the workload a program is run with where it is not the case's, and
+ * `prefix` the arguments before it: the script, for a runtime.
  */
 const IMPLS = [
   {
@@ -395,6 +456,8 @@ const IMPLS = [
       return exe
     },
   },
+  ...javascript("bun", "Bun"),
+  ...javascript("node", "Node"),
 ]
 
 for (const name of GATE_COLUMNS) {
@@ -427,23 +490,32 @@ const tokenizeAt = (doc) => {
   return -1
 }
 
+/** The last digit of the first match of `member`, a member and its number, at or after byte `from`, or -1. */
+const lastDigit = (text, member, from) => {
+  const match = member.exec(text.slice(from))
+  return match === null ? -1 : from + match.index + match[0].length - 1
+}
+
 /** The last digit of the first performance's `start`, or -1 when there is none. */
 const startAt = (doc) => {
   const text = doc.toString("latin1")
-  const from = Math.max(0, text.indexOf('"performances"'))
-  const match = /"start"\s*:\s*\d+/.exec(text.slice(from))
-  return match === null ? -1 : from + match.index + match[0].length - 1
+  return lastDigit(text, /"start"\s*:\s*\d+/, Math.max(0, text.indexOf('"performances"')))
 }
+
+/** The last digit of the page's `total`, or -1 when there is none. */
+const totalAt = (doc) => lastDigit(doc.toString("latin1"), /"total"\s*:\s*\d+/, 0)
 
 // ---- Running --------------------------------------------------------------------------
 
 /** One run: the checksum line and the loop's ns. */
-const runOnce = (exe, args) => {
-  const r = spawnSync(exe, args.map(String), { encoding: "utf8", maxBuffer: 1 << 20 })
+const runOnce = ({ exe, prefix = [] }, args) => {
+  const r = spawnSync(exe, [...prefix, ...args.map(String)], { encoding: "utf8", maxBuffer: 1 << 20 })
   const lines = (r.stdout ?? "").trim().split("\n")
   const ns = /^ns (\d+)$/.exec(lines[1] ?? "")
   if (r.error !== undefined || r.status !== 0 || ns === null) {
-    fail(`${path.relative(root, exe)} ${args.join(" ")} exited ${r.status}:\n${r.stdout}${r.stderr}`)
+    fail(
+      `${path.isAbsolute(exe) ? path.relative(root, exe) : exe} ${args.join(" ")} exited ${r.status}:\n${r.stdout}${r.stderr}`
+    )
   }
   return { checksum: lines[0], ns: Number(ns[1]) }
 }
@@ -507,7 +579,7 @@ const main = () => {
   const ready = withCopy(built)
 
   const cases = CASES.map((c) => {
-    const file = path.join(CACHE, "corpus", c.corpus)
+    const file = path.join(c.dir ?? path.join(CACHE, "corpus"), c.corpus)
     const doc = fs.readFileSync(file)
     const impls = ready.filter((impl) => impl.workloads.includes(c.workload))
     const at = WORKLOADS[c.workload].at(doc)
@@ -518,7 +590,7 @@ const main = () => {
     }
     const bytes =
       WORKLOADS[c.workload].written && impls.length > 0
-        ? Number(runOnce(impls[0].exe, [c.workload, file, 1, at]).checksum.split(" ")[2])
+        ? Number(runOnce(impls[0], [c.workload, file, 1, at]).checksum.split(" ")[2])
         : doc.length
     return {
       ...c,
@@ -539,7 +611,7 @@ const main = () => {
       for (const impl of roundOrder(c.impls, round)) {
         c.runs
           .get(impl.name)
-          .push(runOnce(impl.exe, [impl.arg?.[c.workload] ?? c.workload, c.file, c.iterations, c.at]))
+          .push(runOnce(impl, [impl.arg?.[c.workload] ?? c.workload, c.file, c.iterations, c.at]))
       }
     }
   }
@@ -668,6 +740,9 @@ const judgeCase = (c, held) => {
   const gateImpls = IMPLS.filter((impl) => opts.only === null || opts.only.includes(impl.name)).filter(
     (impl) => GATE_COLUMNS.includes(impl.name) && impl.workloads.includes(c.workload)
   )
+  const ungated = !IMPLS.some(
+    (impl) => GATE_COLUMNS.includes(impl.name) && impl.workloads.includes(c.workload)
+  )
   const judged =
     copy.length > 0 && samples.has("nish")
       ? judgeRow({
@@ -677,11 +752,13 @@ const judgeCase = (c, held) => {
           pairs: [[per("nish"), copy]],
           escalated: held,
           expected: gateImpls.map((impl) => impl.name),
-          nishOnly: !IMPLS.some(
-            (impl) => GATE_COLUMNS.includes(impl.name) && impl.workloads.includes(c.workload)
-          ),
+          nishOnly: ungated,
         })
       : null
+  // judgeRow says "Nish only", which a case Bun and Node have too is not.
+  if (judged !== null && ungated && judged.gate.pass && columns.length > 0) {
+    judged.gate.why = "not gated: no gate column has this case"
+  }
   c.gate = judged?.gate ?? { pass: false, why: "no A-vs-A band: run with nish in --only" }
   return judged
 }
@@ -689,7 +766,7 @@ const judgeCase = (c, held) => {
 const tables = (cases, skipped) => {
   // The toolchains the run used, not every one installed.
   const used = new Set(cases.flatMap((c) => c.impls.map((impl) => impl.tool)))
-  const names = { nish: "Nish", cc: "C", cxx: "C++", cargo: "Rust", go: "Go" }
+  const names = { nish: "Nish", cc: "C", cxx: "C++", cargo: "Rust", go: "Go", bun: "Bun", node: "Node" }
   const toolchain = (t) => {
     if (t === "cargo") {
       return `Rust: ${tools.cargo.version}, ${tools.rustc.version}`
@@ -772,13 +849,16 @@ const preamble = () => [
   "",
   "The ratio column divides the Nish median by that implementation's median: above 1.00x it is faster than Nish. The verdict reads the ratio against the A-vs-A band, the gap between the medians of Nish and a byte-identical copy of its binary: faster or slower past it, level inside it.",
   "",
-  `Builds: Nish \`--link --profile speed\`; C \`${tools.cc.cmd} -O3 -DNDEBUG\` and C++ \`${tools.cxx.cmd} -O3 -DNDEBUG\`; serde_json cargo \`--release\` with LTO and one codegen unit, and again with \`RUSTFLAGS="-C target-cpu=native"\` (Nish's \`--profile speed\` sets no \`-march\`); Go \`go build\`.`,
+  `Builds: Nish \`--link --profile speed\`; C \`${tools.cc.cmd} -O3 -DNDEBUG\` and C++ \`${tools.cxx.cmd} -O3 -DNDEBUG\`; serde_json cargo \`--release\` with LTO and one codegen unit, and again with \`RUSTFLAGS="-C target-cpu=native"\` (Nish's \`--profile speed\` sets no \`-march\`); Go \`go build\`; Bun and Node run [js-bench.mjs](https://github.com/amritk/nish/blob/main/bench/json-compare/js-bench.mjs).`,
   "",
   "What differs between the rows:",
   "",
   "- **Tokenize** is each library's own way of visiting every value. Nish's tokenizer copies every key and string out with `stringInto`; yyjson builds a whole tree, reading a copy of the input rather than in place; RapidJSON's Reader (SAX) calls back per value; serde_json drives a Visitor; Go's `Decoder.Token` makes an `interface{}` per token. simdjson On-Demand materialises every value as it is visited. What must agree: in the timed loop, each token's kind and each key's and string's length and last byte, folded, and the sum of the numbers as a double; in an untimed pass over the last iteration's input, every byte of every key and string.",
-  "- **Typed decode** has no yyjson or RapidJSON row: neither has a typed layer. Every row decodes into a fresh value each iteration. simdjson On-Demand reads `performances` and nothing after it, while serde_json, Go and Nish scan the whole document, so simdjson's MB/s divides the whole document's bytes by a time that did not read all of them. Its full row reads `performances` the same way and skips every other top-level member to the end of the document, the work the other rows do; the partial-scan row is shown and is not a gate column. The extra Nish row decodes into one value reused across iterations, which nish/json-typed supports and the others' APIs do not. What must agree: every decoded field of every performance, each string byte by byte, folded each iteration.",
-  "- **Serialize** times the writing alone, from the same decoded values. Nish (`jsonEncode`) and serde_json (derive) write from the type, Go by reflection (its encoder's trailing newline is trimmed), and simdjson's row is builder calls written by hand, field by field, since simdjson has no type-driven writer without C++26 reflection. What must agree is a 64-bit `h * 31 + v` fold of every byte of every iteration's output, and the last output's length.",
+  "- **Typed decode** has no yyjson or RapidJSON row: neither has a typed layer. Every row decodes into a fresh value each iteration. simdjson On-Demand reads `performances` and nothing after it, while serde_json, Go and Nish scan the whole document, so simdjson's MB/s divides the whole document's bytes by a time that did not read all of them. Its full row reads `performances` the same way and skips every other top-level member to the end of the document, the work the other rows do; the partial-scan row is shown and is not a gate column. The extra Nish row decodes into one value reused across iterations, which nish/json-typed supports and the others' APIs do not. What must agree: every decoded field of every performance, each string byte by byte, folded each iteration. Bun and Node build whatever the document holds with `JSON.parse`, unknown members included, and check nothing; their second row then checks the type of every declared field by hand, which every other row's decoder does as it reads.",
+  "- **Typed decode with constraints** puts a limit on the fields of the same classes: Nish checks it in the decode, Bun and Node in the hand-written check after `JSON.parse`. The checksum is typed decode's.",
+  "- **Coerce** reads a page of 20 users with 50 values spelled as strings and 10 members missing. What must agree is every field after the conversion, and that 60 values were converted or defaulted.",
+  "- **Bun and Node** are handed bytes and hand back bytes like every other row, so decoding the UTF-8 before `JSON.parse` and encoding it after `JSON.stringify` are in their figures.",
+  "- **Serialize** times the writing alone, from the same decoded values. Nish (`jsonEncode`) and serde_json (derive) write from the type, Go by reflection (its encoder's trailing newline is trimmed), and simdjson's row is builder calls written by hand, field by field, since simdjson has no type-driven writer without C++26 reflection; Bun and Node run `JSON.stringify`. What must agree is a 64-bit `h * 31 + v` fold of every byte of every iteration's output, and the last output's length.",
   "",
 ]
 

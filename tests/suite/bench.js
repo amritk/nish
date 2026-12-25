@@ -8,6 +8,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { BAND_EDGE, judge as judgeTwinRun, readAcross, sideOf } from "../../bench/par-reading.mjs"
 import * as ciLocal from "../../scripts/ci-local.mjs"
+import { coerceDocument } from "../../bench/json-compare/coerce.mjs"
 import {
   DEFAULT_ROUNDS,
   canonical as jsonCompareCanonical,
@@ -1004,6 +1005,41 @@ export const benchSections = async () => {
         !same("typed 18446744073709551615 2", "typed 18446744073709551614 2")
     )
     const dir = path.join(root, "bench", "json-compare")
+    // js-bench.mjs is Node's side and Bun's, so its checks, its conversions and
+    // its 64-bit fold in two halves are held to the same lines, where no
+    // compiler is needed. typed-checked is typed with the type check on.
+    const recorded = fs
+      .readFileSync(path.join(dir, "sample.expected"), "utf8")
+      .split("\n")
+      .filter((l) => /^(typed|typed-constrained|coerce|serialize) /.test(l))
+      .flatMap((l) => (l.startsWith("typed ") ? [l, l.replace("typed", "typed-checked")] : [l]))
+    for (const line of recorded) {
+      const [args, want] = line.split(": ")
+      const [workload, iterations, at] = args.split(" ")
+      const document = workload === "coerce" ? "coerce.json" : "sample.json"
+      const r = spawnSync(
+        process.execPath,
+        [path.join(dir, "js-bench.mjs"), workload, path.join(dir, document), iterations, at],
+        { encoding: "utf8", timeout: 60_000 }
+      )
+      check(
+        `json-compare: js-bench.mjs ${workload} on ${document} prints the checksum in sample.expected`,
+        r.status === 0 && r.stdout.split("\n")[0] === want,
+        `${r.stdout}${r.stderr}\nexpected ${want}`
+      )
+    }
+    check(
+      "json-compare: sample.expected holds js-bench.mjs's typed, typed-constrained, coerce and serialize",
+      recorded.length === 5,
+      recorded.join("\n")
+    )
+    // coerce.json is derived, so an edit to it or to the document it comes from
+    // cannot leave the two apart.
+    check(
+      "json-compare: coerce.json is what coerce.mjs derives from bench/json-api/expected.json",
+      fs.readFileSync(path.join(dir, "coerce.json"), "utf8") === coerceDocument(),
+      "regenerate it with node bench/json-compare/coerce.mjs"
+    )
     const exe = path.join(buildDir, "json-compare", "main")
     if (HAS_CLANG) {
       const built = spawnNish(
@@ -1020,12 +1056,13 @@ export const benchSections = async () => {
           return { args: args.split(" "), want }
         })
       for (const { args, want } of expected) {
+        const document = args[0] === "coerce" ? "coerce.json" : "sample.json"
         const run =
           built.status === 0
-            ? spawnSync(exe, [args[0], sample, args[1], args[2]], { encoding: "utf8" })
+            ? spawnSync(exe, [args[0], path.join(dir, document), args[1], args[2]], { encoding: "utf8" })
             : null
         check(
-          `json-compare: bench/json-compare/main.ts ${args[0]} on sample.json prints the checksum every comparator printed`,
+          `json-compare: bench/json-compare/main.ts ${args[0]} on ${document} prints the checksum every comparator printed`,
           run !== null && run.status === 0 && run.stdout.split("\n")[0] === want,
           run === null ? `${built.stdout}${built.stderr}` : `${run.stdout}${run.stderr}\nexpected ${want}`
         )
