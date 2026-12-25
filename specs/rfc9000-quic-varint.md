@@ -189,7 +189,7 @@ Out of scope: quicVarintPushSized, quicVarintPut on an array grown to fit, whose
 
 Out of scope: quicVarintPush, quicVarintPushSized at the length quicVarintSize gives
 
-Out of scope: quicVarintLength, the length half of quicVarintRead, which every quicVarintRead vector goes through
+Out of scope: quicVarintLength, the length a first byte gives, held by tests/link/net_quic_packet
 
 Out of scope: quicPacketNumberLength, RFC 9000 Appendix A.2's choice of a length to send, held by tests/link/net_quic_packet
 

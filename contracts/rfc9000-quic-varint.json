@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/net/quic-packet — QUIC Variable-Length Integers and Packet Numbers",
     "main": "rfc9000-quic-varint",
-    "sha256": "70e6a1185a2af57e009da544ac5019add76444c4f5b7858b83f72a5e78e0a26b"
+    "sha256": "e1a8e2e1ebe64af7f36ea17b50d80277b1e4132c78cebbdf31da6db0a8d824f0"
   },
   "sources": [
     {
@@ -2428,7 +2428,7 @@
     },
     {
       "name": "quicVarintLength",
-      "reason": "the length half of quicVarintRead, which every quicVarintRead vector goes through"
+      "reason": "the length a first byte gives, held by tests/link/net_quic_packet"
     },
     {
       "name": "quicPacketNumberLength",
