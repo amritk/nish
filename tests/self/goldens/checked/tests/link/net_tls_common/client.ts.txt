@@ -305,7 +305,7 @@ function clientSharedOf(serverHello: u8[]): u8[] -> @clientSharedOf [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via x25519Plain
   calls: bytesAt cat clientMlkemSeed clientPrivate copyOf nish.mlkem768Decaps nish.mlkem768DecapsulationKey nish.wipe$$Secret$arr.u8 nish_panic_overflow plainOrEmpty secretCopy serverShareOf shareAt x25519Plain
-  pointer serverHello: size=0 writesThrough=false captured=false passedTo=shareAt#0 bytesAt#0 serverShareOf#0 bytesAt#0 bytesAt#0
+  pointer serverHello: size=0 writesThrough=false captured=false passedTo=shareAt#0 bytesAt#0 serverShareOf#0 x25519Plain#1 plainOrEmpty#0 copyOf#0 bytesAt#0 nish.mlkem768Decaps#1 bytesAt#0 x25519Plain#1
   stackSites=1 stackLocals=0
   local +0:9 keyAt: i32 (const)
   callee +0:22 shareAt -> @shareAt
