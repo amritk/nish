@@ -261,6 +261,13 @@ expected.out":
 | No `selectRow` before it, no row, or a closed cursor is `SQLITE_MISUSE`, an empty list among them | `Cursor.readRow` (`nsel`), `nishsqlite_cursor_read_row` (`has_row`), `NISH_SQLITE_CURSOR` | "readRow before any selectRow is MISUSE", "and no row with no columns is MISUSE", "even with columns chosen", "which readRow refuses with MISUSE" |
 | A record too short for a chosen column is `SQLITE_SCHEMA`, and writes no `ints` or `spans` | `nishsqlite_cursor_read_row`, `Cursor.readRow` (`n < 0`) | "a short record is SCHEMA for the row", "and writes nothing" |
 | A row whose bytes exceed `text` writes nothing to `ints` or `spans` | `Cursor.readRow` (`n > text.length`) | "and writes no ints or spans" |
+| A row whose TEXT and BLOB bytes pass 2^31 - 1 is `SQLITE_TOOBIG`, and writes no `ints` or `spans` | `nishsqlite_cursor_read_row`, `Cursor.readRow` (`n < 0`) | "readRow is TOOBIG" |
+
+The adapter's own bound, that `readRow` writes no byte of `text` past its
+length, is pinned from C, since a Nish program cannot see past its array:
+`tests/runtime/sqlite-moved-row-test.c` (below) guards the bytes after
+`ntext`. The adapter also forms no pointer past the end of `text`; no check
+fails on one that is formed and never read or written.
 
 **The adapter reads records itself.** A column read, `readRow` and an
 index's `rowid()` decode the row's record in the adapter (`row_of`,
@@ -563,10 +570,29 @@ Tests:
   message) or a NUL byte, which leaves it closed.
   `tests/run.js` (`sqlite-link`) runs it again with `-DSQLITE_DEBUG`.
 
-Untested: a read that answers `SQLITE_ABORT` because the row moved under the
-cursor (`sqlite3BtreeCursorHasMoved`; the cursor stays open), and the rowid
-entries' 0 for the same moved row (a mutant that drops the table rowid's
-check passes every cursor harness), `SQLITE_CORRUPT`
+- `tests/run.js` (`sqlite-link`, "a row a write has moved is SQLITE_ABORT to column_into, column_type, read_row, record and lend, and its rowid is 0; read_row writes no byte of text past its length"):
+  `tests/runtime/sqlite-moved-row-test.c`, built in one unit with the adapter
+  as `sqlite-rowid-test.c` is, since only a write the adapter makes itself
+  leaves a cursor open on a row it moved. The write moves a table row nothing
+  has read yet. Taking out any one of the six `sqlite3BtreeCursorHasMoved`
+  checks it reaches fails it: the INTEGER PRIMARY KEY's in `column_value` and
+  in `readRow`, the record header's in `row_of`, and those of `record`,
+  `withRecord`'s lend and a table's `rowid`.
+
+When the row's record header was read before the write, a later read of any
+column but the INTEGER PRIMARY KEY makes no moved check (`row_of` returns at
+`unpacked`), so it is not `SQLITE_ABORT`. The INTEGER PRIMARY KEY column is the
+row's key, not a field of the record: `column_value` and `readRow` check
+`sqlite3BtreeCursorHasMoved` on every read of it, so it is still refused with
+`SQLITE_ABORT` (`columnI64` answers 0, as for any refusal). For the others, the
+adapter keeps only the header's types and offsets and a
+pointer to the record. For a record that lies whole on its page, the bytes are
+read from that page as it is at the time of the read, so the answer can be
+made of another row's bytes. A record that overflows its page is read from the
+cursor's own copy. A Nish program cannot get there: a write through `exec` or a
+statement closes the connection's cursors first.
+
+Untested: an index entry's rowid of 0 for a moved row; `SQLITE_CORRUPT`
 for an oversized record, and the `SQLITE_NOMEM` paths, each of which needs a
 corrupt file or a failing allocator the suite has no harness for; the
 invalidation by a re-prepare whose statement now authorizes an action off the
@@ -582,18 +608,10 @@ changes speed only, and `tests/runtime/sqlite-rowid-test.c`'s call after the
 give-back (`nishsqlite_cursor_next(d)`) answers the same either way. A check
 that pins it would read `nishsqlite_last_h` right after the give-back.
 
-Untested bounds of `readRow`, read only from the code:
-
-- The copy into `text` stops at its length: the adapter copies a column's
-  bytes at the running offset only when the offset is within `ntext` and
-  they fit after it. The test passes a buffer one byte short and checks the answer,
-  but nothing in the suite observes a byte written past the buffer's end, so
-  removing the bound fails no check.
-- A row whose text and blob bytes pass 2^31 - 1 is `SQLITE_TOOBIG`: no test
-  builds a 2 GiB row.
-- The adapter reads `n / 11` columns from a buffer of `n` bytes, so it never
-  reads or writes past it; `std/sqlite.ts` always passes 11 bytes a column,
-  so no test passes another length.
+Untested in `readRow`, read only from the code: the adapter reads `n / 11`
+columns from a buffer of `n` bytes, so it never reads or writes past it.
+`std/sqlite.ts` always passes 11 bytes a column, so no test passes another
+length.
 
 Open: under `-DSQLITE_DEBUG`, a rollback SQLite makes by itself while a
 cursor is open trips SQLite's own assertion in `unlockBtreeIfUnused`, inside
@@ -633,9 +651,8 @@ the check that fails without it:
 
 Untested:
 
-- `SQLITE_ABORT` for a row that moved and `SQLITE_CORRUPT` for an oversized
-  record, as for `record` above: each needs a corrupt file or a moved row
-  the suite has no harness for.
+- `SQLITE_CORRUPT` for an oversized record, as for `record` above: it needs a
+  corrupt file the suite has no harness for.
 - The emptying of the view on return (`len`, `cap` and `data` cleared in
   `nishsqlite_cursor_give_back`): NL2842 refuses every program that could
   keep the view, so no test can observe it; it is a second line under the

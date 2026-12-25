@@ -2995,7 +2995,9 @@ static int32_t unlocked_cursor_read_row(nishsqlite_cursor *cur, uint8_t *io, uin
         read = 1;
       }
       if (c >= cur->nfields) return -SQLITE_SCHEMA;
-      type = field_value(cur, c, &v, 1, text + need, need <= ntext ? ntext - need : 0);
+      /* `need` can pass `ntext`: copy to the end of `text` at most. */
+      uint64_t at = need < ntext ? need : ntext;
+      type = field_value(cur, c, &v, 1, text + at, ntext - at);
       if (type == SQLITE_TEXT || type == SQLITE_BLOB) need += v;
     }
     out[0] = (uint8_t)type;
