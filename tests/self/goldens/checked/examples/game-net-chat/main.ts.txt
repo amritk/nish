@@ -5682,11 +5682,10 @@ function HttpHandler.queued(this: HttpHandler, newest: boolean): HttpRequest | n
   calls: nish.HttpHandler.requestAt nish.handlerRing nish.handlerSub
   pointer this: size=360 writesThrough=false captured=false passedTo=nish.HttpHandler.requestAt#0
   stackSites=0 stackLocals=0
-  local +0:11 k: i32 (const)
-  callee +0:29 handlerSub -> @nish.handlerSub
-  local +1:11 at: i32 (const)
-  callee +1:21 handlerRing -> @nish.handlerRing
-  callee +5:12 HttpHandler.requestAt -> @nish.HttpHandler.requestAt
+  local +0:11 at: i32 (const)
+  callee +1:9 handlerRing -> @nish.handlerRing
+  callee +1:38 handlerSub -> @nish.handlerSub
+  callee +6:12 HttpHandler.requestAt -> @nish.HttpHandler.requestAt
 function HttpHandler.dequeue(this: HttpHandler, newest: boolean): void -> @nish.HttpHandler.dequeue [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -5732,12 +5731,12 @@ function HttpHandler.shedOverdue(this: HttpHandler): void -> @nish.HttpHandler.s
   callee -3:33 HttpHandler.oldest -> @nish.HttpHandler.oldest
   callee -2:26 HttpHandler.queuedFor -> @nish.HttpHandler.queuedFor
   callee -1:7 HttpHandler.dequeue -> @nish.HttpHandler.dequeue
-  callee +1:24 handlerLater -> @nish.handlerLater
-  local +2:13 body: u8[] (const)
-  local +3:13 sent: i32 (const)
-  callee +3:25 HttpHandler.sendFieldsCore -> @nish.HttpHandler.sendFieldsCore
-  callee +15:9 HttpHandler.release -> @nish.HttpHandler.release
-  callee +17:11 HttpHandler.oldest -> @nish.HttpHandler.oldest
+  callee +2:24 handlerLater -> @nish.handlerLater
+  local +3:13 body: u8[] (const)
+  local +4:13 sent: i32 (const)
+  callee +4:25 HttpHandler.sendFieldsCore -> @nish.HttpHandler.sendFieldsCore
+  callee +16:9 HttpHandler.release -> @nish.HttpHandler.release
+  callee +18:11 HttpHandler.oldest -> @nish.HttpHandler.oldest
 function HttpHandler.settle(this: HttpHandler, slot: i32, conn: Http1Connection): void -> @nish.HttpHandler.settle [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

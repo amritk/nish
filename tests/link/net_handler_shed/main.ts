@@ -15,7 +15,7 @@
 //   6. Limits below 0 are refused.
 import { HandlerLimits, HttpHandler, openHttpHandler } from "nish/net/handler"
 import { Router, RouterLimits } from "nish/net/router"
-import { Client, Rig } from "../net_handler_lifo/rig"
+import { Client, PATIENCE, Rig } from "../net_handler_lifo/rig"
 
 const SHED_BODY: string =
   "\r\n\r\n{\"type\":\"about:blank\",\"title\":\"Service Unavailable\",\"status\":503,\"detail\":\"the request waited too long to be served\"}"
@@ -26,15 +26,6 @@ const makeRig = (lifoAfterMs: i32, shedAfterMs: i32): Rig => {
   limits.lifoAfterMs = lifoAfterMs
   limits.shedAfterMs = shedAfterMs
   return new Rig(limits)
-}
-
-/** Turns the handler, taking nothing, until it has shed `n` requests. */
-const shedding = (rig: Rig, n: i64): boolean => {
-  const deadline: i64 = monotonicNanos() + 10000000000
-  while (rig.h.shed() < n && monotonicNanos() < deadline) {
-    rig.h.wait(toI32(1))
-  }
-  return rig.h.shed() === n
 }
 
 /** Whether `c` reads a whole 503 with its `Retry-After` and its problem. */
@@ -59,7 +50,7 @@ const overdue = (): i32 => {
   rig.queued(1)
   b.ask(2)
   rig.check("two requests are queued", rig.queued(2) && rig.h.shed() === 0)
-  rig.check("both are shed once they are overdue", shedding(rig, 2))
+  rig.check("both are shed once they are overdue", rig.shedding(2))
   rig.check("and neither is handed over", rig.serve() === -1 && rig.h.oldestWaitMs() === 0)
   rig.check("each client reads a 503 with Retry-After", refused(rig, a) && refused(rig, b))
   a.ask(3)
@@ -78,13 +69,14 @@ const overtaken = (): i32 => {
   let handed: boolean = false
   let turns: i32 = 0
   let after: i32 = 0
-  const deadline: i64 = monotonicNanos() + 10000000000
+  const deadline: i64 = monotonicNanos() + PATIENCE
   while (rig.h.shed() === 0 && monotonicNanos() < deadline) {
     busy.ask(2)
-    while (rig.h.wait(toI32(1)) < 2 && rig.h.shed() === 0) {
+    let n: i32 = 0
+    while (n < 2 && rig.h.shed() === 0) {
+      n = rig.h.wait(toI32(1))
       after = rig.h.oldestWaitMs() > 300 ? after + 1 : after
     }
-    after = rig.h.oldestWaitMs() > 300 ? after + 1 : after
     handed = rig.serve() === 1 || handed
     busy.reads(rig, "\r\n\r\n2")
     turns += 1
@@ -101,7 +93,7 @@ const pipelined = (): i32 => {
   const c = new Client(rig)
   c.ask(1)
   c.ask(2)
-  rig.check("the first of a pipelined pair is shed", rig.queued(1) && shedding(rig, 1))
+  rig.check("the first of a pipelined pair is shed", rig.queued(1) && rig.shedding(1))
   rig.check("which queues the second, not overdue", rig.queued(1))
   const id: i32 = rig.serve()
   rig.check(`the second is served: ${id}`, id === 2)
@@ -134,7 +126,7 @@ const emptied = (): i32 => {
       c.ask(round)
     }
     let left: i32 = 3
-    const deadline: i64 = monotonicNanos() + 10000000000
+    const deadline: i64 = monotonicNanos() + PATIENCE
     while (left > 0 && monotonicNanos() < deadline) {
       rig.h.wait(toI32(1))
       waited = waited || rig.h.oldestWaitMs() > 0

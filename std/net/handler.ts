@@ -217,7 +217,7 @@ const HANDLER_ACCEPT_REST: i64 = 100000000
 /** How often, at most, `wait` looks for a body past `bodyTimeout`: a second, in nanoseconds. */
 const HANDLER_BODY_SWEEP: i64 = 1000000000
 const HANDLER_NANOS_PER_MS: i64 = 1000000
-/** The problem object of the 503 a request queued past `shedAfterMs` is answered with. */
+/** The problem object of the 503 a request queued past `shedAfterMs` is answered with: fixed text, made once, so that shedding builds no JSON. */
 const HANDLER_SHED_PROBLEM: string =
   '{"type":"about:blank","title":"Service Unavailable","status":503,"detail":"the request waited too long to be served"}'
 /** `handlerFormByte`'s count of bytes taken, in its bits above the byte. */
@@ -1270,7 +1270,7 @@ export class HttpHandler {
     if (r === null) {
       return 0
     }
-    const ms: i64 = this.queuedFor(r) / toI64(1000000)
+    const ms: i64 = this.queuedFor(r) / HANDLER_NANOS_PER_MS
     return ms > toI64(2147483647) ? toI32(2147483647) : toI32(ms)
   }
 
@@ -1370,8 +1370,9 @@ export class HttpHandler {
     if (this.queueCount <= 0) {
       return null
     }
-    const k: i32 = newest ? handlerSub(this.queueCount, 1) : HANDLER_ZERO
-    const at: i32 = handlerRing(this.queueStart, k, toI32(this.queue.length))
+    const at: i32 = newest
+      ? handlerRing(this.queueStart, handlerSub(this.queueCount, 1), toI32(this.queue.length))
+      : this.queueStart
     if (at < 0 || at >= toI32(this.queue.length)) {
       return null
     }
@@ -1428,6 +1429,7 @@ export class HttpHandler {
     while (r !== null && this.queuedFor(r) > this.shedAfter) {
       this.dequeue(false)
       r.state = HANDLER_HELD
+      // Saturates, as `sent` does.
       this.shedCount = handlerLater(this.shedCount, toI64(1))
       const body: u8[] = this.shedBody
       const sent: i32 = this.sendFieldsCore(

@@ -20,7 +20,7 @@ import {
 import { ascii, ZERO } from "../net_tls_record_common/bytes"
 
 /** How long a wait for the other side lasts before the case fails. */
-const PATIENCE: i64 = 10000000000
+export const PATIENCE: i64 = 10000000000
 
 export class Rig {
   h: HttpHandler
@@ -88,6 +88,15 @@ export class Rig {
       }
     }
     return false
+  }
+
+  /** Turns the handler, taking nothing, until it has shed `n` requests. */
+  shedding(n: i64): boolean {
+    const deadline: i64 = monotonicNanos() + PATIENCE
+    while (this.h.shed() < n && monotonicNanos() < deadline) {
+      this.h.wait(toI32(1))
+    }
+    return this.h.shed() === n
   }
 
   /** Takes one request and answers it with its number: the number, or -1 when none is queued. */
