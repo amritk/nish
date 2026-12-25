@@ -1699,6 +1699,8 @@ export class ConstInfo {
   /** Memoised fold, and the in-progress mark that catches a cycle. */
   folded: boolean
   folding: boolean
+  /** The first constant above this one that reads it, or null (`noteLateRead`, `src/checker/constants.ts`). */
+  lateReader: ConstInfo | null
   /**
    * WP50 S3: module storage, `const sim = new Array<Sim>(4)` at the top level
    * (`src/features/module-storage/storage.ts`). It is not folded to a value: it names a global
@@ -1748,6 +1750,7 @@ export class ConstInfo {
     this.scope = null
     this.folded = false
     this.folding = false
+    this.lateReader = null
   }
 
   /** Whether `intValue` is the number itself: false for a `u64` past `i64`'s top, held as its bits. */

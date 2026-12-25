@@ -4521,5 +4521,5 @@ function programUsesNet(compilation: Compilation): boolean -> @programUsesNet [e
   callee +0:64 capabilityIndex -> @capabilityIndex
 function (constant) => ...(constant: ConstInfo): boolean -> @keepsState$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer constant: size=112 writesThrough=false captured=false
+  pointer constant: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0

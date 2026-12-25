@@ -3810,6 +3810,7 @@ import WANT_INFERRED from "./expressions" -> const WANT_INFERRED
 import checkDefiniteAssignment from "./assignment" -> function @checkDefiniteAssignment
 import enumMemberValue from "./constants" -> function @enumMemberValue
 import foldConstant from "./constants" -> function @foldConstant
+import reportLateConstants from "./constants" -> function @reportLateConstants
 import isConstantType from "./constants" -> function @isConstantType
 import isTableElement from "./constants" -> function @isTableElement
 import parseIntegerLiteral from "./constants" -> function @parseIntegerLiteral
@@ -4761,7 +4762,7 @@ function Checker.checkBodies(this: Checker): void -> @Checker.checkBodies [expor
 function Checker.checkScript(this: Checker): void -> @Checker.checkScript [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
-  calls: CheckContext.error CheckedProgram.builtinImport Checker.nameTaken SourceFile.lineOf StringSet.add declarationName lateUses nish_panic_index nish_str_concat nish_str_from_i32 scriptMain
+  calls: CheckContext.error CheckedProgram.builtinImport CheckedProgram.constant Checker.nameTaken SourceFile.lineOf StringSet.add declarationName lateUses nish_panic_index nish_str_concat nish_str_from_i32 scriptMain
   pointer this: size=40 writesThrough=false captured=false passedTo=Checker.nameTaken#0
   stackSites=0 stackLocals=0
   local +0:11 main: Node | null (const)
@@ -4770,16 +4771,18 @@ function Checker.checkScript(this: Checker): void -> @Checker.checkScript [expor
   callee +4:24 lateUses -> @lateUses
   local +5:13 name: Node (const)
   callee +5:20 declarationName -> @declarationName
-  local +6:13 line: i32 (const)
-  callee +6:20 SourceFile.lineOf -> @SourceFile.lineOf
-  callee +7:7 CheckContext.error -> @CheckContext.error
-  local +12:16 stmt: Node (const)
-  local +16:18 decl: Node (const)
-  local +17:15 name: Node (const)
-  callee +21:9 StringSet.add -> @StringSet.add
-  callee +22:13 Checker.nameTaken -> @Checker.nameTaken
-  callee +22:42 CheckedProgram.builtinImport -> @CheckedProgram.builtinImport
-  callee +23:11 CheckContext.error -> @CheckContext.error
+  local +6:13 constant: ConstInfo | null (const)
+  callee +6:24 CheckedProgram.constant -> @CheckedProgram.constant
+  local +10:13 line: i32 (const)
+  callee +10:20 SourceFile.lineOf -> @SourceFile.lineOf
+  callee +11:7 CheckContext.error -> @CheckContext.error
+  local +16:16 stmt: Node (const)
+  local +20:18 decl: Node (const)
+  local +21:15 name: Node (const)
+  callee +25:9 StringSet.add -> @StringSet.add
+  callee +26:13 Checker.nameTaken -> @Checker.nameTaken
+  callee +26:42 CheckedProgram.builtinImport -> @CheckedProgram.builtinImport
+  callee +27:11 CheckContext.error -> @CheckContext.error
 function Checker.checkFunctionBody(this: Checker, sig: FunctionSig): void -> @Checker.checkFunctionBody [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4803,11 +4806,12 @@ function Checker.checkFunctionBody(this: Checker, sig: FunctionSig): void -> @Ch
 function Checker.foldConstants(this: Checker): void -> @Checker.foldConstants [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: foldConstant
+  calls: foldConstant reportLateConstants
   pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -5:16 info: ConstInfo (const)
   callee +1:9 foldConstant -> @foldConstant
+  callee +5:5 reportLateConstants -> @reportLateConstants
 function Checker.closeReachableStructs(this: Checker, declared: StructRegistry): void -> @Checker.closeReachableStructs [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Checker.reachAll
@@ -5103,7 +5107,7 @@ function Checker.bindConstantImport(this: Checker, index: i32, constant: ConstIn
   escaping: constant index
   calls: CheckContext.error StringMap.has StringMap.set StringSet.has nish_array_grow nish_panic_index nish_str_concat
   pointer this: size=40 writesThrough=false captured=false
-  pointer constant: size=112 writesThrough=true captured=true
+  pointer constant: size=128 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -16:11 imp: ImportBinding (const)
   local -15:11 localName: string (const)
