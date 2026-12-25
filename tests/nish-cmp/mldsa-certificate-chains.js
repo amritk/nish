@@ -397,6 +397,20 @@ export const declared = [
   { program: "tests/link/crypto_pki_f64/main.ts", file: "crypto_pki_mldsa.ll", why: RENAMED },
   { program: "tests/link/crypto_pki_f64/main.ts", file: "mldsa.ll", why: RENAMED },
   { program: "tests/link/crypto_pki_f64/main.ts", file: "std_crypto_mldsa.ll", why: RENAMED },
+  ...[
+    "tests/link/crypto_pki_dns_constraint/main.ts",
+    "tests/link/crypto_pki_roots_skipped_cap/main.ts",
+    "tests/link/crypto_rsa_sign_interop/main.ts",
+  ].map((program) => ({
+    program,
+    file: "main.h",
+    why: "the program now reaches std/crypto/sha3.ts, so its header also declares Sha3Sponge, Shake128 and Shake256, and every line it had before is still there",
+  })),
+  {
+    program: "tests/link/net_prefork_spread/main.ts",
+    file: "main.mjs",
+    why: "nish/crypto/mldsa and nish/crypto/sha3 come before the module that owns the GZIP_INTO_* storage, so the loader reads it under module number 27, not 25",
+  },
   {
     program: "tests/link/crypto_p384/main.ts",
     file: "hmac.ll",
