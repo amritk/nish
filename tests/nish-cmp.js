@@ -35272,7 +35272,6 @@ const DECLARED = [
       "tests/link/crypto_mlkem/main.ts": ["ct.ll"],
       "tests/link/crypto_mlkem_f64/main.ts": ["ct.ll"],
       "tests/link/crypto_mlkem_proven/main.ts": ["ct.ll"],
-      "tests/link/crypto_p384/main.ts": ["hmac.ll", "rsa-sign.ll"],
       "tests/link/crypto_pki_roots_skipped_cap/main.ts": ["ct.ll"],
       "tests/link/crypto_rsa_sign/main.ts": ["ct.ll"],
       "tests/link/crypto_rsa_sign_f64/main.ts": ["ct.ll"],
