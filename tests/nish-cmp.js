@@ -32179,7 +32179,9 @@ const DECLARED = [
       "tests/link/std_gzip_window_codes/main.ts": ["bytes.ll"],
       "tests/link/std_http_compress_window/main.ts": ["bytes.ll"],
       "tests/link/std_json_field_closed_world/main.ts": ["bytes.ll"],
+      "tests/link/std_json_writer_arena/main.ts": ["bytes.ll"],
       "tests/link/std_json_writer_lengths/main.ts": ["bytes.ll"],
+      "tests/link/std_json_writer_plain/main.ts": ["bytes.ll"],
     }
   ),
   {
@@ -34809,7 +34811,7 @@ const DECLARED = [
   ].map((program) => ({
     program,
     file: "json-typed.ll",
-    changelog: "decode a JsonNumber field without --allow-panics",
+    changelog: "WP62 S5 — the schema corpus and the guide page",
     why: "std/json-typed.ts's JsonNumber.text() answers the empty string for a `count` outside its bytes instead of slicing there, so its slice check and the module's `nish_panic_slice` declaration go, and the lines and values after them renumber",
   })),
   // WP62 S5: schema_presence is new in this change and compiles nish/testing, which #3951 moved.
@@ -35084,6 +35086,13 @@ const DECLARED = [
     file: "exit",
     changelog: "out-of-range numbers take their default",
     why: "a case new in this change: it decodes through JsonCoerceDecoder, which the reference's nish/json-typed does not export",
+  })),
+  // WP70 S6: the module and the programs over it are new.
+  ...["bench/std-glob.ts", "tests/link/std_glob/main.ts", "tests/link/std_glob_caps/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/glob",
+    why: "a program new in this change: it imports nish/glob, which the reference does not have",
   })),
   // WP74 S1 (#2071): nish/net/url exports the class FormWriter, so a header that lists its classes gains one.
   ...[
@@ -35671,6 +35680,75 @@ const DECLARED = [
     }
   ),
   ...[
+    "caps_same_name_nested",
+    "caps_same_name_relative",
+    "caps_same_name_unresolved",
+    "link_same_name_nested",
+    // Compared only under --no-sidecars.
+    "link_same_name_relative",
+    "link_same_name_unresolved",
+  ].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the case has a second package of a granted name, which the seed gives the grant of the first",
+  })),
+  {
+    program: "tests/link/caps_same_name_lock/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the case has a second package of a name, which the seed holds to the lockfile row of the first",
+  },
+  {
+    program: "tests/link/caps_same_name_sibling/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the case has a workspace package reached by a relative path, whose modules the seed takes for the root package's",
+  },
+  ...[
+    "caps_same_name_narrow_lock",
+    "caps_same_name_path_key",
+    "caps_same_name_sandbox",
+    "link_same_name_path_key",
+    // Compared only under --no-sidecars.
+    "link_same_name_alias",
+  ].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the root grants the package by a name its manifest does not give, and the seed looks for the manifest's",
+  })),
+  ...["caps_same_name_shared_narrow", "caps_same_name_shared_value"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "a package uses a module that is in no package, which the seed takes for the root package's",
+  })),
+  ...["caps_same_name_inside_other", "caps_same_name_link_into"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "one package loads another's file by a relative path or a link, and the seed takes the file for the root package's",
+  })),
+  {
+    program: "tests/link/caps_same_name_linked_path/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "a linked package has its own copy of a granted name, which the seed gives the grant of the root's",
+  },
+  {
+    program: "tests/link/caps_same_name_alias/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the root grants the package by the name it is installed under, and the seed looks for the name in its manifest",
+  },
+  {
+    program: "tests/link/caps_same_name_lock_row/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the lockfile has a row for each of two packages of one name, and the seed reads one row per name",
+  },
+  ...[
     ["src/compile.ts", "constraints.ll"],
     ["src/compile.ts", "json-number.ll"],
     ["src/compile.ts", "json-pointer.ll"],
@@ -36045,6 +36123,24 @@ const DECLARED = [
     changelog: "a cheaper wasm32 lowering for mulHigh",
     why: "wasm32's `mulHigh` adds one cross product into the middle column whole, where the reference masks both, so the function loses an `and`, a `lshr` and an `add` and renumbers",
   })),
+  // WP109 S7 (#3764): std/json.ts's word paths, seen from the programs that call them.
+  ...Object.entries({
+    class_private_json: ["json-typed.ll"],
+    json_check_no_panic: ["json-typed.ll"],
+    json_check_state: ["json-typed.ll"],
+    json_coerce: ["json-pointer.ll", "json-typed.ll", "json-value.ll"],
+    json_coerce_differential: ["json-typed.ll", "main.ll"],
+    json_coerce_stops: ["json-typed.ll"],
+    std_json_writer_arena: ["main.ll"],
+    std_json_writer_plain: ["main.ll"],
+  }).flatMap(([dir, files]) =>
+    files.map((file) => ({
+      program: `tests/link/${dir}/main.ts`,
+      file,
+      changelog: "a faster JSON writer",
+      why: "std/json.ts's writer copies four bytes at a time through `wordAt` in loops the compiler does not count, so `JsonWriter.string`, `key`, `beginObject` and their siblings lose `willreturn` in their importers' declarations, and `keyQuoted`'s `quoted`, now handed to `copyText`, loses `nocapture`; a function that builds that argument leaves its arena scope to its caller",
+    }))
+  ),
 ]
 
 /**
