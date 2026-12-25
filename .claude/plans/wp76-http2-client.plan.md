@@ -13,19 +13,19 @@ stages:
     todos:
       - id: s1-module
         content: Add std/net/http2-client.ts with Http2ClientConnection (feed, next, request, writeData, writeTrailers, reset, goaway, output window) and Http2ClientConfig, registered in stdModuleNames — see WP76 S1
-        status: pending
+        status: completed
       - id: s1-protocol
         content: Implement the preface and SETTINGS exchange, odd stream ids, both flow-control windows, CONTINUATION, PING and SETTINGS acks, push refused and GOAWAY's last-stream-id with unprocessed streams reported retryable — see WP76 S1
-        status: pending
+        status: completed
       - id: s1-fields
         content: Decode response heads and trailers with HpackDecoder and HttpFields.readResponse and readTrailers, and encode requests with HpackEncoder after httpFieldsCheckOutgoing — see WP76 S1
-        status: pending
+        status: completed
       - id: s1-tests
         content: Add tests/link/net_http2_client driving the client against Http2Connection in memory, plus a scripted server provoking each connection and stream error and each Http2ClientConfig bound (CONTINUATION flood, PING flood with no read, reset budget, SETTINGS timeout) — see WP76 S1
-        status: pending
+        status: completed
       - id: s1-record
         content: Write docs/security/http2-client.md with its README row and add the module to std/README.md and standard-library.md — see WP76 S1
-        status: pending
+        status: completed
   - id: s2-fetch-h2
     title: WP76 S2 — h2 negotiated by ALPN under fetchSync, FetchSyncClient and fetch, on by default
     goal: Unless HttpOptions.http2 is cleared, an https fetch offers h2 and http/1.1 by ALPN and, when the server picks h2, sends the request as one stream and answers the same HttpResponse or FetchResponse an HTTP/1.1 fetch would, with redirects, proxies, timeouts and the body limit unchanged.
@@ -42,7 +42,7 @@ stages:
         content: Run the async fetch over the same connection type when ALPN picks h2, one stream per fetch — see WP76 S2
         status: pending
       - id: s2-tests
-        content: Add h2 cases to tests/link/net_http_fetch_tls against Http2TlsServer and a tests/run.js check against a Node http2.createSecureServer — see WP76 S2
+        content: Add h2 cases to tests/link/net_http_fetch_tls against Http2TlsServer and a check in tests/suite/net.js against a Node http2.createSecureServer — see WP76 S2
         status: pending
       - id: s2-record
         content: Update docs/security/fetch.md and docs/guide/using-nish/http-client.md for the h2 path — see WP76 S2
@@ -131,17 +131,18 @@ export class Http2ClientConnection {
 
 ## WP76 S2 — h2 negotiated by ALPN under fetchSync, FetchSyncClient and fetch, on by default
 
-**Owns:** `std/net/fetch.ts`, `std/net/http2-client.ts`, `tests/link/net_http_fetch*/**`, `tests/link/net_fetch_async*/**`, `tests/link/net_http2_client*/**`, `docs/security/fetch.md`, `docs/security/http2-client.md`, `docs/security/outbound.md`, `docs/guide/using-nish/http-client.md`
+**Owns:** `std/net/fetch.ts`, `std/net/http2-client.ts`, `tests/link/net_http_fetch*/**`, `tests/link/net_fetch_async*/**`, `tests/link/net_http2_client*/**`, `docs/security/fetch.md`, `docs/security/http2-client.md`, `docs/security/outbound.md`, `docs/guide/using-nish/http-client.md`, `docs/AI.md` (fetch passages), `std/README.md` (fetch passages), `tests/std-panics.json` (`std/net/fetch.ts` and `std/net/http2-client.ts` rows, only down), `scripts/old-idioms.txt` (the same files' rows, only down), `scripts/rfc-unspecified.txt` (the same files' rows)
 
-Waits for S1 to merge, and for every other open change to `std/net/fetch.ts` to merge or end.
+S1 merged in #3947, and no open pull request edits `std/net/fetch.ts` (checked 2026-12-25). #4010 (a streaming inflate reader) will also change that file; whichever stage merges second takes `main` and keeps both.
 
-Moves with the file: the `std/net/fetch.ts` rows of `tests/std-panics.json` (counts only go down), `scripts/old-idioms.txt` and `scripts/rfc-unspecified.txt` (a `cites:` line for RFC 9113 if the file names it), the slice-site pins for `FetchPool.take`, `httpClientReadRawAsync` and `httpClientWriteRawAsync` in `tests/run.js`, and the fetch passages of `docs/AI.md` and `std/README.md` that say HTTP/1.1 or "https is never pooled".
+Moves with the file: the `std/net/fetch.ts` rows of `tests/std-panics.json` (counts only go down), `scripts/old-idioms.txt` and `scripts/rfc-unspecified.txt` (a `cites:` line for RFC 9113 if the file names it), the slice-site pins for `FetchPool.take`, `httpClientReadRawAsync` and `httpClientWriteRawAsync` in `tests/suite/selfhost.js`, and the fetch passages of `docs/AI.md` and `std/README.md` that say HTTP/1.1 or "https is never pooled".
 
 WP75 S1 (client certificates) and S5 (opt-in TLS 1.2) also add `HttpOptions` fields; neither is started. Whichever lands second keeps both. HTTP/2 is offered on TLS 1.3 connections, the only version the client speaks today.
 
 - `HttpOptions.http2: boolean`, default `true`. Unless it is cleared, `httpClientTlsStart` offers `["h2", "http/1.1"]`, and when ALPN picks `h2` the fetch runs over an `Http2ClientConnection` on the TLS record client.
 - **Blocking clients.** One stream per fetch. `HttpBodyReader.read` reads DATA as it arrives, so event streams (WP74 S3) still work. `FetchSyncClient` keeps the h2 connection for the next fetch to the same origin, where it keeps an HTTP/1.1 connection today.
 - **Async client.** One stream per fetch on its own connection. Pooling is S3.
+- **Content coding.** `HttpOptions.decodeContent` landed after this plan was written. The h2 path decodes `gzip` and `deflate` through the same code as HTTP/1.1 and counts decoded bytes against `maxBodyBytes`.
 - **Unchanged.** Redirects, proxies (CONNECT through an HTTP/1.1 proxy, then h2 inside the tunnel), timeouts, `maxBodyBytes` and `OutboundPolicy` behave as on HTTP/1.1.
 
 ### Decided: on by default
@@ -152,15 +153,15 @@ WP75 S1 (client certificates) and S5 (opt-in TLS 1.2) also add `HttpOptions` fie
 - the PR's commit is a `feat` whose body says that https fetches now negotiate HTTP/2 and how to clear `http2` to stay on HTTP/1.1;
 - [`docs/security/fetch.md`](../../docs/security/fetch.md) records the h2 path as the default one, and [`docs/guide/using-nish/http-client.md`](../../docs/guide/using-nish/http-client.md) says how to opt out.
 
-Tests: h2 cases in `tests/link/net_http_fetch_tls` against `Http2TlsServer`, and a check in `tests/run.js` against Node's `http2.createSecureServer` (GET, POST, a streamed body, trailers ignored, a 3xx followed).
+Tests: h2 cases in `tests/link/net_http_fetch_tls` against `Http2TlsServer`, and a check in `tests/suite/net.js` against Node's `http2.createSecureServer` (GET, POST, a streamed body, trailers ignored, a 3xx followed).
 
 ## WP76 S3 — concurrent async fetches multiplexed over one pooled h2 connection
 
-**Owns:** `std/net/fetch.ts`, `std/net/http2-client.ts`, `tests/link/net_http_fetch*/**`, `tests/link/net_fetch_async*/**`, `tests/link/net_http2_client*/**`, `docs/security/fetch.md`, `docs/security/http2-client.md`, `docs/security/outbound.md`, `docs/guide/using-nish/http-client.md`
+**Owns:** `std/net/fetch.ts`, `std/net/http2-client.ts`, `tests/link/net_http_fetch*/**`, `tests/link/net_fetch_async*/**`, `tests/link/net_http2_client*/**`, `docs/security/fetch.md`, `docs/security/http2-client.md`, `docs/security/outbound.md`, `docs/guide/using-nish/http-client.md`, `docs/AI.md` (fetch passages), `std/README.md` (fetch passages), `tests/std-panics.json` (`std/net/fetch.ts` and `std/net/http2-client.ts` rows, only down), `scripts/old-idioms.txt` (the same files' rows, only down), `scripts/rfc-unspecified.txt` (the same files' rows)
 
 Waits for S2 to merge.
 
-Moves with the file: the `std/net/fetch.ts` rows of `tests/std-panics.json` (counts only go down), `scripts/old-idioms.txt` and `scripts/rfc-unspecified.txt` (a `cites:` line for RFC 9113 if the file names it), the slice-site pins for `FetchPool.take`, `httpClientReadRawAsync` and `httpClientWriteRawAsync` in `tests/run.js`, and the fetch passages of `docs/AI.md` and `std/README.md` that say HTTP/1.1 or "https is never pooled".
+Moves with the file: the `std/net/fetch.ts` rows of `tests/std-panics.json` (counts only go down), `scripts/old-idioms.txt` and `scripts/rfc-unspecified.txt` (a `cites:` line for RFC 9113 if the file names it), the slice-site pins for `FetchPool.take`, `httpClientReadRawAsync` and `httpClientWriteRawAsync` in `tests/suite/selfhost.js`, and the fetch passages of `docs/AI.md` and `std/README.md` that say HTTP/1.1 or "https is never pooled".
 
 **Decide first, in the PR body:** how a task waiting for its frames is woken when another task read them off the shared socket. `nish:async` has `spawn`, `awaitAll`, `sleep`, `readable`, `writable`, their bounded forms and `cancel`, and no notify. Prove the choice with a small program before building on it: no busy polling, no lost wake, and a cancelled or timed-out reader never strands the others. If it needs runtime or compiler work, stop and open the PR as `Blocked:`.
 
@@ -190,7 +191,7 @@ Moves with the file: the `std/net/fetch.ts` rows of `tests/std-panics.json` (cou
 
 Per stage, its `verification:` line, plus CLAUDE.md's definition of done: `npm run check`, `npm run lint`, `npm run lint:dead`, `node docs/check-links.mjs`, `node scripts/gen-reference.mjs --check`, `node scripts/security-scope.mjs`, the goldens regenerated with `node tests/self/goldens.js --update` for any `std/` change, `node tests/nish-cmp.js` with `DECLARED` entries if a corpus program's IR moves, and every CI test shard green on the PR head.
 
-**Shared (append-only):** `tests/run.js`, `tests/nish-cmp.js` (`DECLARED` entries), `docs/security/README.md` (own rows), `docs/guide/using-nish/standard-library.md` (own entries), `bench/instructions.json`, `bench/instructions-exempt.txt`, line pins in `docs/wp48-layout-survey.txt` and `docs/wp68-shared-libraries.md`
+**Shared (append-only):** `tests/run.js`, `tests/suite/net.js`, `tests/suite/link.js`, `tests/suite/selfhost.js` (the slice-site pins), `scripts/split-suite.mjs` (if a new block needs an entry), `tests/nish-cmp.js` (`DECLARED` entries), `docs/security/README.md` (own rows), `docs/guide/using-nish/standard-library.md` (own entries), `bench/instructions.json`, `bench/instructions-exempt.txt`, line pins in `docs/wp48-layout-survey.txt` and `docs/wp68-shared-libraries.md`
 
 **Generated:** `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` with its routes in `scalar.config.json`, `docs/IR_COOKBOOK.md`, `examples/break-web/help.ts`, `docs/site/break/**`, `demos/manifest.json`, `tests/link/*/expected.panics`, `tests/link/*/expected.caps.json`
 
