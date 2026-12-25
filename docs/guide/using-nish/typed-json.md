@@ -799,14 +799,17 @@ logged in the order the decode made it:
 - `repairAt(i)` is where the value starts, or the object's `}` for a missing
   key;
 - `repairCode(i)` says what was wrong, as one of the [codes](#error-codes)
-  below. `JSON_DECODE_RANGE` is a number the field cannot hold, whether it was
-  written as a number or in a string (`7.5` or `"7.5"` for an `i32`, `1e999` or
-  `"1e999"` for an `f64`), or a whole number an integer field took although it
-  was written like `7.0`. A string that did convert is `JSON_DECODE_TYPE`. The
-  code is not always the one a strict decode of the same text gives;
+  below. It is not always the code a strict decode of the same text gives;
 - `repairKeyword(i)` is the constraint's `JSON_KEYWORD_*`, otherwise 0;
 - `repairAction(i)` is `JSON_REPAIR_CONVERTED`, `JSON_REPAIR_DEFAULTED` or
   `JSON_REPAIR_DROPPED`.
+
+`JSON_DECODE_RANGE` is a fraction, or a number outside the range, for an
+integer or numeric enum field (`7.5` or `"7.5"`), and a number too large for an
+`f64` (`1e999` or `"1e999"`). It is also a whole number written like `7.0`
+without quotes, which an integer field converts to 7. `JSON_DECODE_TYPE` covers
+a string that did convert, a whole number that is none of an enum's members, and
+`2` for a `boolean`.
 
 The log keeps the first `maxRepairs` entries, 16 unless set, and
 `repairCount` counts them all, so a hostile body cannot grow it.
