@@ -530,9 +530,9 @@ npm run test:cli                    # the CLI contract, through the Nish harness
 ```
 
 A filter is what a session runs before pushing: one for every section or
-program the change touches. The unfiltered suite is CI's nine `test` shards,
-read per [`CLAUDE.md`](../CLAUDE.md#definition-of-done); run it locally only for
-a change to the suite itself or a fork PR.
+program the change touches. The unfiltered suite is CI's `test` shards, read per
+[`CLAUDE.md`](../CLAUDE.md#definition-of-done); run it locally only for a change
+to the suite itself, a fork PR, or [a receipt](#a-receipt-from-cilocal).
 `scripts/smoke.sh`, `docs/cookbook/regen.sh --check` and the size report are
 not part of `npm test`: CI runs them in its `examples` job, beside the shards.
 A change to `examples/` or `docs/IR_COOKBOOK.md` runs the first two locally
@@ -626,6 +626,29 @@ node tests/diagnostic-coverage.js --update              # rewrite the .err pins
 
 Take the counts from the summary line the tool prints rather than from here —
 they move, and they have.
+
+### A receipt from `ci:local`
+
+`npm run ci:local` runs the suite once, 40 to 70 minutes on 4 cores, and records
+it on the unpushed commit so CI's `test` shards do not run it again
+([docs/wp10-ci.md](../docs/wp10-ci.md#a-receipt-for-checks-already-run) has every
+rule). Do not run it when:
+
+- **The account is not listed.** CI accepts a receipt only when the pull
+  request's author and the login that triggered the run are both in the
+  repository variable `NISH_RECEIPT_LOGINS`. For anyone else CI runs as before,
+  and the command does not check, so the time is lost. Unless you were told the
+  account is listed, or the `scope` summary of its earlier pull request says
+  `receipt accepted`, leave the suite to CI.
+- **The change voids a receipt anyway**, as one to `tests/run.js` or CI's own
+  files does; the linked section has the list. The command exits 2.
+- **The machine lacks a tool it needs.** It exits 2 and names what is missing;
+  that is no failed check.
+
+With a receipt CI still runs `lint`, the compiler jobs a change selects
+(`nish-cmp` and `bootstrap` among them) and the sections the trailer names in
+`rest`. One tree in ten is run in full anyway. A commit made after the receipt
+has none until the command is run on it, before it is pushed.
 
 ## Fuzzing
 
