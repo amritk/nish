@@ -949,7 +949,7 @@ export class PgScramScratch {
     const pad: u8[] = this.pad
     pad.fill(0)
     let taken: boolean = true
-    if (key.length > SHA256_BLOCK) {
+    if (toI32(key.length) > SHA256_BLOCK) {
       hmacCopySha256(this.fresh, this.work)
       taken = this.work.updateAll(key) && this.work.digestInto(pad, 0)
     } else {
@@ -1174,7 +1174,7 @@ const pgScramVerify = (b: u8[], body: i32, end: i32, expected: u8[]): i32 => {
     return PG_ERR_SCRAM
   }
   const signature: u8[] | null = base64StdPadDecode(String.fromBytes(b, toI32(toI64(body) + toI64(2)), end))
-  if (signature === null || signature.length !== SHA256_SIZE) {
+  if (signature === null || toI32(signature.length) !== SHA256_SIZE) {
     return PG_ERR_SCRAM
   }
   return timingSafeEqual(signature, expected) ? PG_ERR_NONE : PG_ERR_SERVER_SIGNATURE
