@@ -22,6 +22,7 @@ import {
   HAS_CLANG,
   HAS_LLVM_AS,
   INDEX_OF_ANY_EDGES,
+  IS_MACHO,
   LINK_JOBS,
   LINK_READ_LATER,
   NATIVE_RUN_LIMIT,
@@ -903,6 +904,7 @@ exec clang "$@"
   -print-prog-name=*) echo true; exit 0 ;;
 esac
 printf '%s\\n' "$@" > "$(mktemp "$SHIM_CALLS/call.XXXXXX")"
+case " $* " in *" -E "*) seq -f "void nish_init%.0f(void);" "\${SHIM_ENTRIES-1}" ;; esac
 while [ $# -gt 0 ]; do
   if [ "$1" = -o ]; then : > "$2"; fi
   shift
@@ -968,6 +970,25 @@ done
           )
         }
       }
+      // A library also preprocesses nish.h and joins its objects, each a call of its own.
+      const dylib = shimmed("dylib", ["--profile", "speed", "--target", intel, "--lib", "shared"])
+      check(
+        `cross_link: scripts/build.sh --target ${intel} --lib shared hands the preprocessor, the joins and the link the triple and xcrun's SDK`,
+        dylib.r.status === 0 &&
+          ["-E", "-r", "-dynamiclib"].every((flag) => dylib.argvs.some((a) => a.includes(flag))) &&
+          dylib.argvs.every((a) => a.includes(`--target=${intel}`) && a[a.indexOf("-isysroot") + 1] === sdk),
+        `${detail(dylib.r)}\n${dylib.argvs.map((a) => a.join(" ")).join("\n")}`
+      )
+      // The stand-in's empty objects define nothing, and grep reads no input when its pattern file
+      // is empty: more names than a pipe holds stop a writer piped into it, with status 141.
+      const wide = shimmed("wide", ["--profile", "speed", "--target", intel, "--lib", "shared"], {
+        SHIM_ENTRIES: "30000",
+      })
+      check(
+        "cross_link: scripts/build.sh --lib shared links when nish.h names 30000 functions and the objects define none",
+        wide.r.status === 0 && wide.argvs.some((a) => a.includes("-dynamiclib")),
+        detail(wide.r)
+      )
       const untargeted = shimmed("native", ["--profile", "speed"], { SHIM_SDK: "" })
       check(
         "cross_link: scripts/build.sh on macOS with no --target passes no triple and no SDK, and asks xcrun for none",
@@ -7547,6 +7568,557 @@ console.log(JSON.stringify(out))
         )
       }
     }
+  }
+}
+
+export const cImport2Sections = () => {
+  // --- WP99 S8: a variable only a Windows target can refuse ---
+  // `goldens.js` writes every header for one target, and `__declspec(dllimport)`
+  // is an attribute only a Windows target's AST carries, so this header is read
+  // for one here.
+  if (!only || "c-import".includes(only)) {
+    if (!HAS_CLANG) {
+      skip("c-import: a dllimport variable: no clang")
+    } else {
+      const dir = path.join(buildDir, "c-import-dllimport")
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.mkdirSync(dir, { recursive: true })
+      fs.writeFileSync(
+        path.join(dir, "dll.h"),
+        "extern __declspec(dllimport) int shared;\nextern int plain;\n"
+      )
+      const run = spawnNish(["c-import", "dll.h", "--target", "x86_64-w64-windows-gnu", "-o", "dll.ts"], {
+        cwd: dir,
+        encoding: "utf8",
+        timeout: 60000,
+      })
+      const text = run.status === 0 ? fs.readFileSync(path.join(dir, "dll.ts"), "utf8") : ""
+      check(
+        "c-import: a `dllimport` variable is listed as not bound, and its plain neighbour is bound",
+        text.includes("\nexport declare let plain: i32\n") &&
+          !text.includes("declare let shared") &&
+          text.includes(" *   shared: declared `dllimport`, so it is reached through an import table\n"),
+        shown(run)
+      )
+    }
+  }
+
+  // --- WP99 S8: a header's variables, bound by c-import, read and written in C's memory ---
+  // The goldens pin the text c-import writes; this links that text with the C
+  // file that defines the variables, so a wrong type or symbol fails here.
+  if (!only || "c-import".includes(only)) {
+    if (!HAS_CLANG) {
+      skip("c-import: a header's variables link and run: no clang")
+    } else {
+      const dir = path.join(buildDir, "c-import-variables")
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.mkdirSync(dir, { recursive: true })
+      const files = {
+        "vars.h":
+          "#include <stdint.h>\ntypedef struct { int32_t x; int32_t y; } spot;\n" +
+          "extern const int32_t limit;\nextern int64_t total;\nextern _Bool ready;\n" +
+          "extern double ratio;\nextern spot origin;\nint64_t total_in_c(void);\n",
+        "vars.c":
+          '#include "vars.h"\nconst int32_t limit = 7;\nint64_t total = 5;\n_Bool ready = 0;\n' +
+          "double ratio = 1.5;\nspot origin = { 3, 4 };\n" +
+          "int64_t total_in_c(void) { return ready ? total : -1; }\n",
+        "main.ts":
+          'import { limit, total, ready, ratio, originCoded, set, total_in_c } from "./vars"\n\n' +
+          "export const main = (): i32 => {\n  set()\n" +
+          "  console.log(`${limit} ${total} ${total_in_c()} ${ready} ${ratio} ${originCoded()}`)\n  return 0\n}\n",
+        "package.json":
+          '{ "name": "c-import-variables", "private": true, "nish": { "link": { "sources": ["vars.c"] } } }\n',
+      }
+      for (const [name, text] of Object.entries(files)) {
+        fs.writeFileSync(path.join(dir, name), text)
+      }
+      const nish = (args) => spawnNish(args, { cwd: dir, encoding: "utf8", timeout: 60000 })
+      const bound = nish(["c-import", "vars.h", "-o", "vars.ts"])
+      if (bound.status === 0) {
+        // A struct's layout stays in its module, and only that module writes a variable,
+        // so the reader of `origin` and the writer of the two are added there.
+        const vars = path.join(dir, "vars.ts")
+        fs.writeFileSync(
+          vars,
+          `import { readStruct, wrappingAdd, wrappingMul } from "nish:unsafe"\n${fs.readFileSync(vars, "utf8")}\n` +
+            "export const originCoded = (): i32 => {\n  const at: spot = readStruct(origin)\n  return wrappingAdd(wrappingMul(at.x, 100), at.y)\n}\n" +
+            "export const set = (): void => {\n  total = toI64(limit)\n  ready = true\n}\n"
+        )
+      }
+      const built = bound.status === 0 ? nish(["main.ts", "-o", "out/", "--link", "vars"]) : bound
+      const ran =
+        built.status === 0
+          ? spawnSync(path.join(dir, "vars"), [], { encoding: "utf8", timeout: 60000 })
+          : built
+      check(
+        "c-import: a header's variables link with the C file that defines them, and a write is seen by C",
+        ran.status === 0 && ran.stdout === "7 7 7 true 1.5 304\n",
+        shown(ran)
+      )
+    }
+  }
+
+  // --- WP99 S8: `&` joins types in a C variable alone ---
+  // The parser refuses it on a module constant, so it is checked here for the
+  // same reason as the line break below.
+  if (!only || "ffi_global_joined_elsewhere".includes(only)) {
+    const dir = path.join(buildDir, "ffi-global-joined-elsewhere")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, "main.ts"),
+      "declare class Point {\n  x: i32;\n  y: i32;\n}\nconst origin: Point & CPtr = 0;\n\n" +
+        "export const main = (): i32 => 0;\n"
+    )
+    const run = spawnNish(["main.ts", "-o", "out/"], { cwd: dir, encoding: "utf8", timeout: 60000 })
+    check(
+      "ffi_global_joined_elsewhere: `Point & CPtr` on a module constant is a syntax error",
+      run.status === 1 && run.stderr.includes("main.ts:5:21: syntax error: expected `;`, found `&`"),
+      shown(run)
+    )
+  }
+
+  // --- WP99 S8: `declare` and its `const` stand on one line ---
+  // A line break after `declare` makes it an expression statement, which the
+  // parser refuses. It is checked here and not as a `tests/link` case, since the
+  // refusal is no rule of C variables and holds for any stray name at module level.
+  if (!only || "ffi_global_newline".includes(only)) {
+    const dir = path.join(buildDir, "ffi-global-newline")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, "main.ts"),
+      "declare\nconst limit: i32 = 4\n\nexport const main = (): i32 => limit\n"
+    )
+    const run = spawnNish(["main.ts", "-o", "out/"], { cwd: dir, encoding: "utf8", timeout: 60000 })
+    check(
+      "ffi_global_newline: `declare` alone on a line does not make the `const` below it a C variable",
+      run.status === 1 && run.stderr.includes("found `IDENT`"),
+      shown(run)
+    )
+  }
+}
+
+export const interopLibSections = async () => {
+  // --- WP99 S14: a library a C host links, `--lib static|shared` ---
+  // The library is written here and its host is tests/interop/lib-output/host.c.
+  // Each build is the CLI's own, and a run is judged by the host's exit status, its stdout (the
+  // host's lines and the hook's) and its stderr (the runtime's message).
+  if (!HAS_CLANG && (!only || "interop-lib".includes(only))) {
+    skip("interop-lib: the libraries and their C host are built with clang, and clang is missing")
+  } else if (!only || "interop-lib".includes(only)) {
+    const limit = { encoding: "utf8", timeout: 60_000 }
+    const work = path.join(buildDir, "interop-lib")
+    fs.rmSync(work, { recursive: true, force: true })
+    fs.mkdirSync(work, { recursive: true })
+    const lib = path.join(work, "lib.ts")
+    // `quad` answers; the others each end in a panic, one per path the runtime
+    // prints through: `panic`, a failed index or slice, `expect`'s chain. The program's own
+    // `main` must stay out of the library, where it would clash with the host's.
+    fs.writeFileSync(
+      lib,
+      `import { trimStart } from "nish/text";
+import { twice } from "./twice";
+
+export const quad = (n: number): number => twice(twice(n));
+
+export const trimmed = (s: string): string => trimStart(s);
+
+export const at = (xs: readonly number[], i: number): number => xs[i];
+
+export const part = (s: string, end: number): string => s.slice(1, end);
+
+export const boom = (message: string): void => panic(message);
+
+const load = (why: string): Result<number, string> => (why.length > 0 ? Err(why) : Ok(0));
+
+export const expected = (why: string): number => load(why).expect("load");
+
+export const main = (): void => {
+  console.log(quad(1));
+};
+`
+    )
+    fs.writeFileSync(
+      path.join(work, "twice.ts"),
+      `// A module of lib.ts's own, so its export is one the header declares too.
+export const twice = (n: number): number => n + n;
+`
+    )
+    const sharedExt = IS_MACHO ? "dylib" : "so"
+    const nmTool = IS_MACHO ? "nm" : (["llvm-nm", "llvm-nm-18"].find(has) ?? "nm")
+    // Compiles the library into its own directory, with its header beside it.
+    const buildLibrary = async (dir, kind, args, source = lib) => {
+      const out = path.join(work, dir)
+      fs.mkdirSync(out, { recursive: true })
+      const file = path.join(out, `libhost.${kind === "static" ? "a" : sharedExt}`)
+      const line = [source, "-o", `${out}/`]
+      line.push("--emit-header", path.join(out, "lib.h"), "--lib", kind, "--link", file, ...args)
+      return {
+        out,
+        file,
+        built: await spawnAsync(NISH, withAllowPanics(NISH, line), { cwd: root, timeout: 120_000 }),
+      }
+    }
+    const libraries = await Promise.all([
+      buildLibrary("static", "static", ["--profile", "speed"]),
+      buildLibrary("shared", "shared", ["--profile", "speed"]),
+      buildLibrary("static-threads", "static", ["--profile", "debug", "--threads"]),
+      buildLibrary("shared-threads", "shared", ["--profile", "size", "--threads"]),
+    ])
+    // Links host.c, with nish.h's thread mode as given, against one library.
+    const linkHost = ({ out, file }, threads) => {
+      const exe = path.join(out, threads ? "host-threads" : "host")
+      const line = [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        ...(threads ? ["-DNISH_THREADS"] : []),
+        "-I",
+        out,
+        "-I",
+        path.join(root, "runtime"),
+      ]
+      line.push(
+        path.join(root, "tests", "interop", "lib-output", "host.c"),
+        file,
+        `-Wl,-rpath,${out}`,
+        "-lm",
+        "-pthread",
+        "-o",
+        exe
+      )
+      const linked = spawnSync("clang", line, limit)
+      return linked.status === 0 ? (mode) => spawnSync(exe, mode ? [mode] : [], limit) : () => linked
+    }
+    // Without its comments, which name runtime functions a host cannot call.
+    const nishH = fs
+      .readFileSync(path.join(root, "runtime", "nish.h"), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+    const chained = `load: ${"a".repeat(2000)}`
+    // Per mode of host.c: its exit status, the lines after `12 nish`, and stderr. `atexit` is the
+    // host's own handler, which `exit` runs and `_exit` does not.
+    const modes = [
+      ["", 0, "atexit\n", "", "calls two exports and exits 0"],
+      [
+        "boom",
+        1,
+        "hook 4 [bang]\natexit\n",
+        "bang\n",
+        "`panic` gives the hook its message, then exits 1 through the host's atexit handler",
+      ],
+      [
+        "index",
+        1,
+        "hook 26 [index out of range: 7 >= 2]\n",
+        "index out of range: 7 >= 2\n",
+        "a failed index gives the hook its message, then exits 1 past the host's atexit handler",
+      ],
+      [
+        "slice",
+        1,
+        "hook 38 [slice out of range: [1, 9) of length 4]\n",
+        "slice out of range: [1, 9) of length 4\n",
+        "a failed slice gives the hook its message, then exits 1",
+      ],
+      [
+        "expect",
+        1,
+        `hook 1024 [${chained.slice(0, 40)}]\natexit\n`,
+        `${chained}\n`,
+        "`expect` gives the hook the first 1024 bytes and stderr all of them",
+      ],
+      [
+        "again",
+        1,
+        "hook 4 [bang]\natexit\n",
+        "bang\nagain\n",
+        "a hook that panics is not entered a second time",
+      ],
+      ["unset", 1, "atexit\n", "bang\n", "a null hook is no hook"],
+    ]
+    for (const library of libraries) {
+      const label = path.basename(library.out)
+      const threads = label.endsWith("-threads")
+      check(
+        `interop-lib ${label}: \`--lib\` with \`--link\` writes the library`,
+        library.built.status === 0 && fs.existsSync(library.file),
+        shown(library.built)
+      )
+      if (library.built.status !== 0) {
+        continue
+      }
+      const run = linkHost(library, threads)
+      for (const [mode, status, hooked, stderr, claim] of modes) {
+        const r = run(mode)
+        check(
+          `interop-lib ${label}: ${claim}`,
+          r.status === status && r.stdout === `12 nish\n${hooked}` && r.stderr === stderr,
+          shown(r)
+        )
+      }
+      const abi = run("abi")
+      check(
+        `interop-lib ${label}: nish_init refuses a host with another NISH_LIB_ABI, through the hook`,
+        abi.status === 1 &&
+          abi.stdout.startsWith("hook 71 [nish_init: ") &&
+          abi.stderr === "nish_init: the host's nish.h has another NISH_LIB_ABI than this library\n",
+        shown(abi)
+      )
+      const other = linkHost(library, !threads)("")
+      const told = threads
+        ? "with --threads: compile the host with -DNISH_THREADS"
+        : "without --threads: compile the host without -DNISH_THREADS"
+      check(
+        `interop-lib ${label}: nish_init refuses a host whose NISH_THREADS differs, before any export runs`,
+        other.status === 1 &&
+          other.stdout.startsWith("hook ") &&
+          other.stderr === `nish_init: this library was built ${told}\n`,
+        shown(other)
+      )
+      // What the file exports: the header's functions, and names the runtime owns.
+      const shared = label.startsWith("shared")
+      const nm = spawnSync(
+        nmTool,
+        IS_MACHO ? ["-gU", library.file] : ["-g", "--defined-only", ...(shared ? ["-D"] : []), library.file],
+        limit
+      )
+      const names = nm.stdout
+        .split("\n")
+        .map((l) => /^[0-9a-f]* ?[A-Zu] (\S+)$/.exec(l)?.[1] ?? "")
+        .filter((name) => name !== "")
+        .map((name) => (IS_MACHO ? name.replace(/^_/, "") : name))
+      const own = names.filter((name) => !name.startsWith("nish_")).sort()
+      check(
+        `interop-lib ${label}: exports the header's functions, nish_ names, and nothing else`,
+        nm.status === 0 && own.join(" ") === "at boom expected part quad trimmed twice",
+        `${own.join(" ")}\n${nm.stderr}`
+      )
+      // Which runtime names: those nish.h spells, so none of the runtime's own.
+      const hidden = names.filter(
+        (name) => name.startsWith("nish_") && !new RegExp(`\\b${name}\\b`).test(nishH)
+      )
+      check(
+        `interop-lib ${label}: every nish_ name it exports is one nish.h declares`,
+        names.includes("nish_init") && names.includes("nish_set_panic_hook") && hidden.length === 0,
+        `not in nish.h: ${hidden.join(" ")}`
+      )
+      check(
+        `interop-lib ${label}: the export list is not left beside the library`,
+        !fs.existsSync(`${library.file}.exports`),
+        library.file
+      )
+    }
+
+    const abiOf = (file, macro) =>
+      new RegExp(`^#define ${macro} (\\d+)$`, "m").exec(
+        fs.readFileSync(path.join(root, "runtime", file), "utf8")
+      )?.[1]
+    check(
+      "interop-lib: the runtime's NISH_BUILT_ABI is nish.h's NISH_LIB_ABI",
+      abiOf("nish.h", "NISH_LIB_ABI") !== undefined &&
+        abiOf("nish.h", "NISH_LIB_ABI") === abiOf("runtime.c", "NISH_BUILT_ABI"),
+      `${abiOf("nish.h", "NISH_LIB_ABI")} and ${abiOf("runtime.c", "NISH_BUILT_ABI")}`
+    )
+
+    // Refused command lines: nothing is written, and the line says why.
+    const refused = path.join(work, "refused")
+    fs.mkdirSync(refused, { recursive: true })
+    const target = path.join(refused, "libno.a")
+    const none = path.join(refused, "none.ts")
+    fs.writeFileSync(none, "const id = (n: number): number => n;\nconsole.log(`${id(1)}`);\n")
+    const header = ["--emit-header", path.join(refused, "no.h")]
+    // C cannot hold a `Builder`. Only the header's checks say so, so the line
+    // without a header is refused before it could export one.
+    const builder = path.join(refused, "builder.ts")
+    fs.writeFileSync(
+      builder,
+      'import { Builder, builder } from "nish:string";\n\nexport const lines = (): Builder[] => [builder()];\n'
+    )
+    const cli = [
+      [[builder, "--link", target, "--lib", "static"], 2, "--lib needs --emit-header <file.h>"],
+      [[builder, "--link", target, "--lib", "static", ...header], 1, "`lines` takes or answers a `Builder`"],
+      [[lib, "--lib", "static", ...header], 2, "--lib needs --link <file>"],
+      [[lib, "--link", target, "--lib"], 2, "--lib needs `static` or `shared`"],
+      [[lib, "--link", target, "--lib", "object"], 2, "object"],
+      [
+        [lib, "--link", target, "--lib", "static", ...header, "--profile", "wasi"],
+        2,
+        "--lib writes a native library",
+      ],
+      [
+        [lib, "--link", target, "--lib", "static", ...header, "--target", "wasm32"],
+        2,
+        "--lib writes a native library",
+      ],
+      [
+        [lib, "--link", target, "--lib", "static", ...header, "--target", "x86_64-w64-windows-gnu"],
+        2,
+        "--lib does not write a library for x86_64-w64-windows-gnu yet",
+      ],
+      [
+        [lib, "--link", target, "--lib", "static", ...header, "--sandbox"],
+        2,
+        "`--sandbox` cannot be used with --lib",
+      ],
+      [
+        [lib, "--link", target, "--lib", "static", ...header, "--pgo-generate", path.join(refused, "p")],
+        2,
+        "--pgo-generate",
+      ],
+      [[lib, "--lib", "static", "--emit-ts", refused], 2, "`--lib` cannot be used with --emit-ts"],
+      [
+        [none, "--link", target, "--lib", "static", ...header],
+        1,
+        "--lib: the program exports no function a C host can call",
+      ],
+    ]
+    for (const [args, status, message] of cli) {
+      const r = spawnNish(args, { ...limit, cwd: refused })
+      check(
+        `interop-lib: nish ${args
+          .slice(1)
+          .map((a) => path.basename(a))
+          .join(" ")} is refused (${message})`,
+        r.status === status && r.stderr.includes(message) && !fs.existsSync(target),
+        shown(r)
+      )
+    }
+    const irOf = (dir) =>
+      fs
+        .readdirSync(path.join(work, dir))
+        .filter((f) => f.endsWith(".ll"))
+        .map((f) => path.join(work, dir, f))
+    const runtimeC = path.join(root, "runtime", "runtime.c")
+    const list = path.join(refused, "names")
+    fs.writeFileSync(list, "quad\nabsent\n")
+    const plain = irOf("static")
+    const gfxIr = path.join(refused, "gfx.ll")
+    fs.writeFileSync(gfxIr, "declare i32 @nishgfx_init()\n")
+    const script = [
+      [["--lib", "object", ...plain, runtimeC], 2, "--lib takes static or shared, not 'object'"],
+      [
+        ["--lib", "static", "--lib-exports", path.join(refused, "gone"), ...plain, runtimeC],
+        2,
+        "is not a file",
+      ],
+      [["--lib-exports", list, ...plain, runtimeC], 2, "--lib-exports takes --lib"],
+      [["--lib", "static", ...plain], 2, "--lib needs runtime/runtime.c among its inputs"],
+      [
+        ["--lib", "static", "--lib-exports", list, ...plain, runtimeC],
+        1,
+        "names 'absent', which no input defines",
+      ],
+      [
+        ["--lib", "static", "--profile", "wasm-host", ...plain, runtimeC],
+        2,
+        "--lib takes the debug, speed and size profiles, not 'wasm-host'",
+      ],
+      [["--lib", "static", "--pgo-generate", ...plain, runtimeC], 2, "--lib does not take --pgo-*"],
+      [
+        ["--lib", "static", "--runtime-objects", path.join(refused, "o"), ...plain, runtimeC],
+        2,
+        "--lib compiles its own objects",
+      ],
+      [
+        ["--lib", "static", "--target", "x86_64-w64-windows-gnu", "--sysroot", "/usr", ...plain, runtimeC],
+        2,
+        "a Windows library is not supported",
+      ],
+      [["--lib", "static", gfxIr, runtimeC], 2, "the module calls runtime/gfx/"],
+      [["--lib", "static", "--threads", ...plain, runtimeC], 2, "the runtime differ on --threads"],
+      [["--lib", "static", ...irOf("static-threads"), runtimeC], 2, "the runtime differ on --threads"],
+    ]
+    for (const [args, status, message] of script) {
+      const r = spawnSync("bash", [path.join(root, "scripts", "build.sh"), "-o", target, ...args], {
+        ...limit,
+        cwd: refused,
+      })
+      const flags = args.filter((a) => !/\.(ll|c)$/.test(a)).map((a) => path.basename(a))
+      check(
+        `interop-lib: build.sh ${flags.join(" ")} is refused (${message})`,
+        r.status === status && r.stderr.includes(message) && !fs.existsSync(target),
+        shown(r)
+      )
+    }
+
+    // WP99 S8: a C variable the library reads is C's, so no list of the
+    // library's exports names it, `export declare` or not. The host has
+    // variables of the same names, which meet the library's own in a link if
+    // one is exported.
+    const cGlobals = path.join(work, "c-globals")
+    fs.mkdirSync(path.join(cGlobals, "c"), { recursive: true })
+    const globalsLib = path.join(cGlobals, "lib.ts")
+    fs.writeFileSync(
+      globalsLib,
+      `import { readStruct } from "nish:unsafe";
+
+declare class Spot {
+  x: i32;
+  y: i32;
+}
+declare const limit: i32;
+export declare let level: i32;
+declare const origin: Spot & CPtr;
+
+export const lift = (by: i32): i32 => {
+  const at: Spot = readStruct(origin);
+  level += by;
+  return level + limit + at.y;
+};
+`
+    )
+    fs.writeFileSync(
+      path.join(cGlobals, "c", "state.c"),
+      "const int limit = 7;\nint level = 10;\nstruct { int x, y; } origin = {1, 2};\n"
+    )
+    fs.writeFileSync(
+      path.join(cGlobals, "package.json"),
+      '{ "name": "c-globals", "private": true, "nish": { "link": { "sources": ["c/state.c"] } } }\n'
+    )
+    const globalsHost = path.join(cGlobals, "host.c")
+    fs.writeFileSync(
+      globalsHost,
+      `#include "lib.h"
+#include <stdio.h>
+int limit = 100, level = 200, origin = 300;
+int main(void) {
+  nish_init(NISH_LIB_THREADS, NISH_LIB_ABI);
+  printf("%d ", (int)lift(3));
+  printf("%d %d %d\\n", limit, level, origin);
+  return 0;
+}
+`
+    )
+    await Promise.all(
+      ["static", "shared"].map(async (kind) => {
+        const { out, file, built } = await buildLibrary(`c-globals-${kind}`, kind, [], globalsLib)
+        const written = built.status === 0 ? fs.readFileSync(path.join(out, "lib.h"), "utf8") : ""
+        check(
+          `interop-lib c-globals-${kind}: the header declares the function and none of the C variables it reads`,
+          /\blift\(/.test(written) && !/\b(limit|level|origin)\b/.test(written),
+          `${shown(built)}\n${written}`
+        )
+        const flags = IS_MACHO ? ["-gU"] : ["-g", "--defined-only", ...(kind === "shared" ? ["-D"] : [])]
+        const nm = spawnSync(nmTool, [...flags, file], limit)
+        const variables = nm.stdout.split("\n").filter((l) => /\b_?(limit|level|origin)$/.test(l))
+        check(
+          `interop-lib c-globals-${kind}: the library exports the function and no C variable`,
+          nm.status === 0 && /\b_?lift$/m.test(nm.stdout) && variables.length === 0,
+          shown(nm)
+        )
+        const exe = path.join(out, "host")
+        const line = ["-Wall", "-Werror", "-I", out, "-I", path.join(root, "runtime"), globalsHost, file]
+        line.push(`-Wl,-rpath,${out}`, "-lm", "-pthread", "-o", exe)
+        const linked = spawnSync("clang", line, limit)
+        const ran = linked.status === 0 ? spawnSync(exe, [], limit) : linked
+        check(
+          `interop-lib c-globals-${kind}: a host with variables of those names links it, and each side keeps its own`,
+          ran.status === 0 && ran.stdout === "22 100 200 300\n",
+          shown(ran)
+        )
+      })
+    )
   }
 }
 

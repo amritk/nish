@@ -2,7 +2,7 @@
 
 # NL3xxx\: modules and the driver
 
-The 67 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 71 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL3001
 
@@ -928,4 +928,36 @@ export const main = (): number => 0;
 
 ```log
 --link --target aarch64-apple-darwin: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR. A GitHub Actions macOS runner can build it: https://nishlang.com/using-nish/releasing-binaries
+```
+
+## NL3069
+
+The message of an error contains:
+
+```log
+` in a program with threads: another thread may be reading or writing it, so set it through a C function that takes C's own lock
+```
+
+## NL3070
+
+The message of an error contains:
+
+```log
+` has the name of a function the C library or the program's own start-up defines, so no variable of that name can be linked
+```
+
+## NL3071
+
+The message of an error contains:
+
+```log
+…; C has one variable of a name, so every declaration of it must agree on the type
+```
+
+## NL3072
+
+The message of an error contains:
+
+```log
+…; the linker has one symbol of a name, so rename the function or correct the declaration
 ```
