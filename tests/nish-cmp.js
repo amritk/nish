@@ -21297,6 +21297,20 @@ const DECLARED = [
     changelog: "two modules may each keep a private class or interface of one name",
     why: `a private class of ${name} shares its name with another module's class, so its symbol carries its module's path; only the symbol's spelling moves (WP57 S3d)`,
   })),
+  // WP57 S3e: a class or interface renamed on import, which the seed refuses.
+  ...[
+    "class_import_rename",
+    "class_import_rename_pair",
+    "class_import_rename_private",
+    "class_import_rename_swap",
+    "class_import_rename_uses",
+    "iface_import_rename",
+  ].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "a class or interface may be renamed on import",
+    why: `${name} renames a class or interface on import, which the 0.75.0 seed refuses as NL2120; the candidate binds the local name to the declared class and compiles it (WP57 S3e)`,
+  })),
   // WP63 S2: `NET_LISTEN_RING` and the ring builtins are new to `nish:net`, so
   // the 0.41.0 seed refuses the program that calls them.
   {

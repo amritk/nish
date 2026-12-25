@@ -1,0 +1,4 @@
+%struct.Point = type { i32, i32 }
+define internal noundef i32 @across(%struct.Point* noundef
+call void @Point.constructor(%struct.Point*
+call void @Point.shift(%struct.Point*
