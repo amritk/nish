@@ -66197,6 +66197,7 @@ if (!only || "std_json_value".includes(only)) {
     "duplicates -30@7",
     'last {"a":2,"b":0}',
     "isIntegral 1 0 1 1 0 0 isI64 false",
+    "isFinite 1 1 1 1 1 0",
     'stale 0 0 "" fresh two',
     "maxValues -34@3 1",
     "set 0 0 0",
@@ -75126,6 +75127,26 @@ if (selects("gfx-page-scope")) {
   for (const file of files) {
     check(`gfx-page-scope: security-scope refuses ${file} when no record's scope names it`, res.status === 1 && res.stderr.includes(`${file}: in no record's scope`), shown(res))
   }
+}
+
+// The YAML options answer under Node what they answer natively: a resolved key
+// is spelled with JavaScript's own number text there, and NaN and the
+// infinities are V8's. The program names each check it makes, so its native
+// `expected.out` is the oracle.
+if (selects("yaml-json-options-node", "std_yaml_json_options")) {
+  const dir = path.join(linkDir, "std_yaml_json_options")
+  const out = path.join(buildDir, "yaml-json-options-node")
+  fs.rmSync(out, { recursive: true, force: true })
+  const emitted = spawnNish([path.join(dir, "main.ts"), "--allow-panics", "--emit-ts", out], { cwd: root, encoding: "utf8", timeout: 120_000 })
+  const run =
+    emitted.status === 0
+      ? spawnSync("node", [...emitTsNodeFlags, path.join(out, "entry.ts")], { cwd: root, encoding: "utf8", timeout: 120_000 })
+      : emitted
+  check(
+    "yaml-json-options-node: the options program prints its native output under --emit-ts and Node",
+    run.status === 0 && run.stdout === fs.readFileSync(path.join(dir, "expected.out"), "utf8"),
+    shown(run)
+  )
 }
 
 // --- a rewrite in the checker that moves a node's children has the parent links taken again ---

@@ -35984,6 +35984,33 @@ const DECLARED = [
     changelog: "keep YAML parsing linear in the length of the text",
     why: "a case new in this change: it reads `YAML_ERR_EXPANSION_LIMIT`, which the reference's nish/yaml does not export, so only the candidate compiles it",
   },
+  // WP70 S3 (#2042): the YAML loader's non-finite numbers and resolved keys, both off by default.
+  {
+    program: "tests/link/std_yaml_json_options/main.ts",
+    file: "exit",
+    changelog: "load YAML non-finite numbers and resolved keys on request",
+    why: "a case new in this change: it reads `JSON_NUMBER_ERR_NAN` and sets two `YamlJsonLoader` options, none of which the reference's std/ has, so only the candidate compiles it",
+  },
+  ...[
+    ["tests/link/class_private_json/main.ts", "json-number.ll"],
+    ["tests/link/json_check_no_panic/main.ts", "json-number.ll"],
+    ["tests/link/json_check_state/main.ts", "json-number.ll"],
+    ["tests/link/json_coerce/main.ts", "json-number.ll"],
+    ["tests/link/json_coerce/main.ts", "json-pointer.ll"],
+    ["tests/link/json_coerce/main.ts", "json-value.ll"],
+    ["tests/link/json_coerce_differential/main.ts", "json-number.ll"],
+    ["tests/link/json_coerce_stops/main.ts", "json-number.ll"],
+    ["tests/link/json_constraint_number_no_panic/main.ts", "json-number.ll"],
+    ["tests/link/schema_presence/main.ts", "json-number.ll"],
+    // Compared only under --no-sidecars: a default run refuses this program
+    // in both compilers.
+    ["tests/link/schema_coerce/main.ts", "json-number.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "load YAML non-finite numbers and resolved keys on request",
+    why: "jsonNumberCompare orders `.inf` and `-.inf` and refuses `.nan`, and JsonDocument gains `isFinite` and reads and writes the three, so the two modules gain functions and strings, nish/json-pointer declares the new methods, and the numbering after them moves",
+  })),
   // #3865: the TLS, certificate, JWT and Postgres checks, and the four link cases new with them.
   {
     program: "tests/link/std_postgres_sslmode/main.ts",
@@ -36194,6 +36221,16 @@ const DECLARED = [
       why: "std/json.ts's writer copies four bytes at a time through `wordAt` in loops the compiler does not count, so `JsonWriter.string`, `key`, `beginObject` and their siblings lose `willreturn` in their importers' declarations, and `keyQuoted`'s `quoted`, now handed to `copyText`, loses `nocapture`; a function that builds that argument leaves its arena scope to its caller",
     }))
   ),
+  // The same change in two programs only the IR-only pass (--no-sidecars) compares: both compilers refuse their sidecars.
+  ...[
+    ["tests/link/net_static_slow_reader/main.ts", "handler.ll"],
+    ["tests/link/schema_coerce/main.ts", "main.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "a faster JSON writer",
+    why: "std/json.ts's writer copies four bytes at a time through `wordAt` in loops the compiler does not count, so `JsonWriter.string`, `key`, `beginObject` and their siblings lose `willreturn` in this importer's declarations, and `keyQuoted`'s `quoted`, now handed to `copyText`, loses `nocapture`",
+  })),
 ]
 
 /**
