@@ -4256,6 +4256,12 @@ export const sectionReadsSections = () => {
         said((t) => t.sections.some.files.push("old/**")),
         `some reads old/**, which is gone: ${again} some`,
       ],
+      ["a pattern", said((t) => (t.sections.some.files = ["lib/*.txt", "lib/deep/c.txt"])), ""],
+      [
+        "a pattern that matches no file",
+        said((t) => t.sections.some.files.push("lib/*.md")),
+        `some reads lib/*.md, which is gone: ${again} some`,
+      ],
       [
         "a listed directory that is gone",
         said((t) => t.sections.some.lists.push("old")),
@@ -4421,15 +4427,49 @@ export const sectionReadsSections = () => {
       ["a listing its glob covers", row(lib, ["lib", "lib/deep"]), { files: ["lib/**"] }],
       ["git's index", row([".git/index"], ["lib"]), { files: [], lists: ["**"] }],
       [
+        "every file of one ending, and not their directory",
+        row(["lib/a.txt", "lib/b.txt"]),
+        { files: ["lib/*.txt"] },
+      ],
+      ["all but one of an ending", row(twelve.slice(5, 11)), { files: twelve.slice(5, 11) }],
+      [
         "half of the tree",
         row(twelve.slice(0, 6), ["lib"]),
         { files: ["lib/**", "one/only.txt", "rest/0.txt", "top.txt"] },
       ],
       ["more than half", row(twelve.slice(0, 7), ["lib"]), { everything: true }],
     ]
+    // An ending runs from the first dot, and a name with none has no pattern.
+    const endings = [
+      "d/a.ts",
+      "d/b.ts",
+      "d/c.test.ts",
+      "d/x",
+      "d/y",
+      "e/1",
+      "e/2",
+      "e/3",
+      "e/4",
+      "e/5",
+      "a.md",
+      "b.md",
+    ]
+    const endingRow = sectionReads.rowOf(
+      {
+        files: new Set(["a.md", "b.md", "d/a.ts", "d/b.ts", "d/x", "d/y"].map((f) => `/r/${f}`)),
+        lists: new Set(),
+      },
+      "/r",
+      endings
+    )
+    rowCases.push([
+      "endings of two parts, none, and the top directory",
+      JSON.stringify(endingRow),
+      { files: ["a.md", "b.md", "d/*.ts", "d/x", "d/y"] },
+    ])
     const wrongRows = rowCases.filter(([, got, want]) => got !== JSON.stringify(want))
     check(
-      "section-reads: a row names tracked files alone, a directory as one name only when all of it was read, and nothing when most of the tree was",
+      "section-reads: a row names tracked files alone, a directory or an ending in it as one name only when all of it was read, and nothing when most of the tree was",
       wrongRows.length === 0,
       wrongRows.map(([name, got, want]) => `${name}: ${got}\n  want ${JSON.stringify(want)}`).join("\n")
     )

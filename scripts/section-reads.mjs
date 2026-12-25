@@ -19,7 +19,9 @@
  * every run. `sections` has one row for each key of `sectionKeys`:
  *
  * - `files`: the files read, by path. `dir/**` stands for a directory with
- *   more than one file, every one of which was read, at any depth.
+ *   more than one file, every one of which was read, at any depth, and
+ *   `dir/*.ext` for the files right in `dir` whose names go on from their
+ *   first dot as `.ext`, on the same terms. Either covers a file added later.
  * - `lists`: the directories whose entries were read and which no `files` glob
  *   covers, so a file added there can change the section. `**` is git's index,
  *   which names every file.
@@ -306,6 +308,25 @@ const directories = (files) => {
   return under
 }
 
+/** The `dir/*.ext` that stands for `file`: `.ext` is all of its name from the first dot. */
+const patternOf = (file) => {
+  const { dir, base } = path.posix.parse(file)
+  const dot = base.indexOf(".")
+  return dir === "" || dot === -1 ? undefined : `${dir}/*${base.slice(dot)}`
+}
+
+/** How many of `files` each `dir/*.ext` stands for. */
+const patternCounts = (files) => {
+  const counts = new Map()
+  for (const file of files) {
+    const pattern = patternOf(file)
+    if (pattern !== undefined) {
+      counts.set(pattern, (counts.get(pattern) ?? 0) + 1)
+    }
+  }
+  return counts
+}
+
 /** The row for `reads` (absolute paths under `root`), of which only the `tracked` files count. */
 export const rowOf = (reads, root, tracked) => {
   const inRepo = (paths) => new Set([...paths].map((p) => path.relative(root, p) || "."))
@@ -329,7 +350,17 @@ export const rowOf = (reads, root, tracked) => {
     }
     return found
   }
-  const files = new Set(read.map((file) => (covering(file) === undefined ? file : `${covering(file)}/**`)))
+  const alike = patternCounts(read)
+  const allAlike = patternCounts(tracked)
+  const nameOf = (file) => {
+    const dir = covering(file)
+    if (dir !== undefined) {
+      return `${dir}/**`
+    }
+    const pattern = patternOf(file)
+    return alike.get(pattern) > 1 && alike.get(pattern) === allAlike.get(pattern) ? pattern : file
+  }
+  const files = new Set(read.map(nameOf))
   const listed = [...inRepo(reads.lists)].filter(
     (dir) => dir === "." || (under.has(dir) && covering(dir) === undefined)
   )
@@ -353,7 +384,9 @@ export const tableProblems = (text, keys, tracked, byHands = BY_HAND) => {
   }
   const files = new Set(tracked)
   const dirs = directories(tracked)
-  const exists = (name) => (name.endsWith("/**") ? dirs.has(name.slice(0, -3)) : files.has(name))
+  const patterns = patternCounts(tracked)
+  const exists = (name) =>
+    name.endsWith("/**") ? dirs.has(name.slice(0, -3)) : files.has(name) || patterns.has(name)
   const listable = (dir) => dir === "**" || dir === "." || dirs.has(dir)
   const rows = { ...(table.startup === undefined ? {} : { startup: table.startup }), ...table.sections }
   const wantedKeys = ["startup", ...keys]
