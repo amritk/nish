@@ -1,0 +1,257 @@
+// The HTTP/2 site of `net_http_fetch_tls`'s servers: `nish/net/http2-tls`
+// with the good certificate, offering `h2` alone by ALPN, so a client that
+// does not offer it has its handshake refused. Every response carries
+// `x-conn`, the number of the connection it came on. A path not listed here
+// answers its request line and, for a body, how many bytes it had and the
+// sum of them.
+//
+// `/fields` echoes the request's fields, `/trailers` ends with a trailer
+// section, `/interim` sends a 103 first, `/moved` is a 302 to `/landed` and
+// `/away` one to the good HTTP/1.1 site, `/big` is `H2_BIG` bytes, `/gzip`
+// 100000 bytes in a gzip coding, `/empty` a 204. `/last` answers, then sends
+// a GOAWAY; `/drop` answers, then drops the connection; `/cut` drops it half
+// way through a body and `/reset` resets the stream there; `/refuse` resets
+// every request with REFUSED_STREAM and `/refuse-once` only the first since
+// a request that was answered; `/early` answers a request before its body;
+// `/silent` never answers.
+
+import { netLocalPort, pollAdd, pollModify, tcpListen } from "nish:net";
+import { Secret, secret, wipe } from "nish:secret";
+import { DEFLATE_FAST, compressBound } from "nish/compress/deflate";
+import { gzipCompress } from "nish/compress/gzip";
+import { TlsServerConfig } from "nish/net/tls";
+import { TLS_SIGNATURE_ECDSA_SECP256R1_SHA256 } from "nish/net/tls/codec";
+import { TLS_RECORD_DONE, TLS_RECORD_SIGN } from "nish/net/tls/record-server";
+import { httpFieldBytes } from "nish/net/http-fields";
+import { H2_AGAIN, H2_DATA, H2_ERROR, H2_NEED_MORE, H2_REQUEST, H2_TRAILERS, Http2Config, Http2Connection } from "nish/net/http2";
+import { H2_ALPN, Http2TlsServer } from "nish/net/http2-tls";
+import { leafPrivate, serverEphemeral, serverRandom } from "../net_tls_common/server";
+import { goodLeaf } from "./certs";
+
+/** The poll tokens of the site's listener and of its slot 0. */
+export const H2_LISTEN: i32 = 30;
+export const H2_SLOT: i32 = 2000;
+/** How many bytes `/big` is: more than any window the client gives out. */
+export const H2_BIG: i32 = 3000000;
+
+const H2_SLOTS: i32 = 16;
+const REFUSED_STREAM: i32 = 7;
+const INTERNAL_ERROR: i32 = 2;
+
+const text = (b: u8[]): string => String.fromBytes(b, 0, toI32(b.length));
+
+/** What one connection is answering: its client sends one request at a time. */
+class H2Slot {
+  path: string = "";
+  method: string = "";
+  out: u8[] = [];
+  id: i32 = 0;
+  stream: i32 = 0;
+  at: i32 = 0;
+  received: i32 = 0;
+  sum: i32 = 0;
+  writing: boolean = false;
+}
+
+export class H2Site {
+  server: Http2TlsServer;
+  slots: H2Slot[];
+  loop: i32;
+  listener: i32;
+  port: i32;
+  /** The port of the HTTP/1.1 site `/away` sends its client to. */
+  goodPort: i32;
+  connections: i32 = 0;
+  refused: boolean = false;
+
+  constructor(loop: i32, goodPort: i32) {
+    const none: u8[] = [];
+    const config: TlsServerConfig = {
+      certificateChain: [goodLeaf()],
+      alpn: [H2_ALPN],
+      quicTransportParameters: none,
+      extraExtensions: none,
+      signatureScheme: TLS_SIGNATURE_ECDSA_SECP256R1_SHA256,
+      quic: false,
+    };
+    this.loop = loop;
+    this.goodPort = goodPort;
+    this.listener = tcpListen("127.0.0.1", 0, 8);
+    this.port = netLocalPort(this.listener);
+    this.server = new Http2TlsServer(config, new Http2Config(), this.listener, H2_SLOTS);
+    this.slots = [];
+    for (let i: i32 = 0; i < H2_SLOTS; i++) {
+      this.slots.push(new H2Slot());
+    }
+    pollAdd(loop, this.listener, 1, H2_LISTEN);
+  }
+
+  accept(): void {
+    let slot: i32 = this.server.accept(serverRandom(), serverEphemeral());
+    while (slot >= 0 && slot < H2_SLOTS) {
+      this.connections += 1;
+      this.slots[slot] = new H2Slot();
+      this.slots[slot].id = this.connections;
+      pollAdd(this.loop, this.server.fd(slot), 1, H2_SLOT + slot);
+      slot = this.server.accept(serverRandom(), serverEphemeral());
+    }
+  }
+
+  /** A slot's socket is ready: drive it, sign when asked, answer what it read, close it once it is done. */
+  drive(slot: i32, events: i32): void {
+    if (!this.server.holds(slot)) {
+      return;
+    }
+    let wants: i32 = (events & 5) !== 0 ? this.server.readable(slot) : this.server.writable(slot);
+    if ((wants & TLS_RECORD_SIGN) !== 0) {
+      const key: Secret<u8[]> = secret(leafPrivate());
+      wants = this.server.signP256(slot, key);
+      wipe(key);
+    }
+    const s: H2Slot = this.slots[slot];
+    const conn: Http2Connection = this.server.connection(slot);
+    let event: i32 = this.server.next(slot);
+    while (event !== H2_NEED_MORE && event !== H2_ERROR) {
+      if (!this.answer(slot, s, conn, event)) {
+        // Gone without a close_notify.
+        this.server.flush(slot);
+        this.server.tls.connection(slot).abort();
+        this.server.close(slot);
+        return;
+      }
+      event = this.server.next(slot);
+    }
+    wants = this.server.flush(slot);
+    for (let pass: i32 = 0; pass < 4096 && this.server.holds(slot) && this.push(conn, s); pass++) {
+      wants = this.server.flush(slot);
+    }
+    if ((wants & TLS_RECORD_DONE) !== 0) {
+      this.server.close(slot);
+      return;
+    }
+    pollModify(this.loop, this.server.fd(slot), wants & 3, H2_SLOT + slot);
+  }
+
+  /** Writes what the windows and the output take of the response owed; whether that was anything. */
+  push(conn: Http2Connection, s: H2Slot): boolean {
+    if (!s.writing) {
+      return false;
+    }
+    const length: i32 = toI32(s.out.length);
+    const n: i32 = conn.writeData(s.stream, s.out, s.at, length - s.at, true);
+    if (n < 0) {
+      s.writing = n === H2_AGAIN;
+      return false;
+    }
+    s.at += n;
+    s.writing = s.at < length;
+    return true;
+  }
+
+  /** Sends a `status` response head on `s`'s stream, with `x-conn` and one more field. */
+  head(conn: Http2Connection, s: H2Slot, status: i32, name: string, value: string, end: boolean): void {
+    conn.respond(s.stream, status, [httpFieldBytes("x-conn"), httpFieldBytes(name)], [httpFieldBytes(`${s.id}`), httpFieldBytes(value)], end);
+  }
+
+  /** Answers 200 with the body `out`. */
+  reply(conn: Http2Connection, s: H2Slot, out: u8[]): void {
+    this.head(conn, s, 200, "server", "h2", false);
+    s.out = out;
+    s.at = 0;
+    s.writing = true;
+    this.push(conn, s);
+  }
+
+  /** Takes one event of a slot's connection; false when the connection is to be dropped. */
+  answer(slot: i32, s: H2Slot, conn: Http2Connection, event: i32): boolean {
+    if (event === H2_REQUEST) {
+      s.stream = conn.stream;
+      s.path = text(conn.fields.path);
+      s.method = text(conn.fields.method);
+      s.received = 0;
+      s.sum = 0;
+      if (s.path === "/early") {
+        this.reply(conn, s, httpFieldBytes("early"));
+        return true;
+      }
+      return conn.endStream ? this.whole(slot, s, conn) : true;
+    }
+    if (conn.stream !== s.stream || s.path === "/early") {
+      return true;
+    }
+    if (event === H2_DATA) {
+      for (let i: i32 = 0; i < conn.dataLength; i++) {
+        s.sum = (s.sum + toI32(conn.data[conn.dataStart + i])) % 1000003;
+      }
+      s.received += conn.dataLength;
+      return conn.endStream ? this.whole(slot, s, conn) : true;
+    }
+    return event === H2_TRAILERS ? this.whole(slot, s, conn) : true;
+  }
+
+  /** The request on `s` is whole: answers it; false when the connection is to be dropped. */
+  whole(slot: i32, s: H2Slot, conn: Http2Connection): boolean {
+    const path: string = s.path;
+    if (path === "/silent") {
+      return true;
+    }
+    if (path === "/refuse" || (path === "/refuse-once" && !this.refused)) {
+      this.refused = true;
+      conn.reset(s.stream, REFUSED_STREAM);
+      return true;
+    }
+    this.refused = false;
+    if (path === "/cut" || path === "/reset") {
+      this.head(conn, s, 200, "content-length", "10", false);
+      conn.writeData(s.stream, httpFieldBytes("half."), 0, 5, false);
+      if (path === "/cut") {
+        return false;
+      }
+      this.server.flush(slot);
+      conn.reset(s.stream, INTERNAL_ERROR);
+      return true;
+    }
+    if (s.method === "HEAD") {
+      this.head(conn, s, 200, "content-length", "1234", true);
+    } else if (path === "/empty") {
+      this.head(conn, s, 204, "server", "h2", true);
+    } else if (path === "/moved") {
+      this.head(conn, s, 302, "location", "/landed", true);
+    } else if (path === "/away") {
+      this.head(conn, s, 302, "location", `https://localhost:${this.goodPort}/crossed`, true);
+    } else if (path === "/trailers") {
+      this.head(conn, s, 200, "trailer", "x-after", false);
+      conn.writeData(s.stream, httpFieldBytes("before"), 0, 6, false);
+      conn.writeTrailers(s.stream, [httpFieldBytes("x-after")], [httpFieldBytes("late")]);
+    } else if (path === "/gzip") {
+      const plain: u8[] = new Array<u8>(100000);
+      plain.fill(toU8(97));
+      const packed: u8[] = new Array<u8>(compressBound(toI32(plain.length)) + 32);
+      const end: i32 = gzipCompress(plain, 0, toI32(plain.length), packed, 0, DEFLATE_FAST);
+      this.head(conn, s, 200, "content-encoding", "gzip", false);
+      conn.writeData(s.stream, packed, 0, end, true);
+    } else if (path === "/big") {
+      const big: u8[] = new Array<u8>(H2_BIG);
+      for (let i: i32 = 0; i < toI32(big.length); i++) {
+        big[i] = toU8(i % 251);
+      }
+      this.reply(conn, s, big);
+    } else if (path === "/fields") {
+      let list: string = `:authority=${text(conn.fields.authority)}\n`;
+      for (let i: i32 = 0; i < toI32(conn.fields.names.length); i++) {
+        list = `${list}${text(conn.fields.names[i])}=${text(conn.fields.values[i])}\n`;
+      }
+      this.reply(conn, s, httpFieldBytes(list));
+    } else {
+      if (path === "/interim") {
+        this.head(conn, s, 103, "link", "</a.css>", false);
+      }
+      const body: string = s.received > 0 ? ` ${s.received} bytes sum ${s.sum}` : "";
+      this.reply(conn, s, httpFieldBytes(`${s.method} ${path} HTTP/2${body}`));
+    }
+    if (path === "/last") {
+      conn.goaway();
+    }
+    return path !== "/drop";
+  }
+}

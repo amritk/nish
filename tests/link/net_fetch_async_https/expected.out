@@ -13,7 +13,28 @@ PASS  a body with no length ends at the server's close_notify
 PASS  a server that ends the connection with an alert is HTTP_E_TLS, naming the alert
 PASS  https through an http proxy is a CONNECT tunnel, then TLS to the origin
 PASS  and the proxy was asked for the origin's authority
+PASS  h2: an async fetch is answered over HTTP/2 when the server picks it
+PASS  h2: each fetch opens its own connection
+PASS  h2: a POST body past the server's windows is sent whole
+PASS  h2: a body past the client's windows is read whole
+PASS  h2: trailers end the body
+PASS  h2: a redirect is followed
+PASS  h2: and one to an HTTP/1.1 site
+PASS  h2: a POST the server says it did not process is sent once more
+PASS  h2: and no more than once, failing as fetchSync does
+PASS  h2: a stream reset in a body is an error, not a short body
+PASS  h2: a connection dropped in a body is an error, not a short body
+PASS  h2: a response that comes before the body is sent is the answer
+PASS  h2: maxBodyBytes ends a body with no length
+PASS  h2: decodeContent decodes a gzip body
+PASS  h2: a server that never answers is a read timeout
+PASS  h2: with http2 cleared h2 is not offered, as from fetchSync
+PASS  h2: through a CONNECT proxy
+PASS  h2: which was asked for the origin's authority
+PASS  h2: an outbound policy that refuses the address holds, as in fetchSync
+PASS  h2: a POST under a policy that permits it
+PASS  h2: whose maxBodyBytes holds
 good: GET /beside HTTP/1.1
 silent: io
 PASS  the silent handshake fails only once its listener closes, and the good fetch beside it answered first
-fetch async https: 16 passed, 0 failed, 0 skipped
+fetch async https: 37 passed, 0 failed, 0 skipped

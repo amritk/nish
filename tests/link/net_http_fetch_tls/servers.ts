@@ -1,9 +1,10 @@
 // The loopback TLS servers `net_http_fetch_tls` and the async https tests
 // (`net_fetch_async_https`, `net_fetch_async_https_flat`) fetch from: four
 // TLS servers, one for each certificate in `certs.ts` (good, expired, for
-// another name, from a root the client never trusts), and a CONNECT proxy
-// that splices one tunnel at a time to the good one. What each path answers
-// is described at the top of `main.ts`.
+// another name, from a root the client never trusts), the HTTP/2 one of
+// `h2-site.ts`, and a CONNECT proxy that splices one tunnel at a time to the
+// good one or the HTTP/2 one. What each path answers is described at the top
+// of `main.ts`.
 
 import { netAddress, netClose, netLocalPort, netRead, netWrite, pollAdd, pollCreate, pollModify, pollRemove, pollWait, tcpAccept, tcpConnect, tcpListen } from "nish:net";
 import { kill, monotonicNanos, platform, waitPid } from "nish:process";
@@ -15,6 +16,7 @@ import { TLS_RECORD_DATA, TLS_RECORD_DONE, TLS_RECORD_SIGN } from "nish/net/tls/
 import { TlsTcpServer } from "nish/net/tls-tcp";
 import { leafPrivate, serverEphemeral, serverRandom } from "../net_tls_common/server";
 import { expiredLeaf, goodLeaf, strangerLeaf, strangerRoot, wrongHostLeaf } from "./certs";
+import { H2_LISTEN, H2_SLOT, H2Site } from "./h2-site";
 
 export const selfPath = (): string => {
   return platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0];
@@ -82,6 +84,7 @@ export class Site {
 export class Servers {
   loop: i32;
   sites: Site[];
+  h2: H2Site;
   proxyListener: i32;
   proxyPort: i32;
   down: i32 = -1;
@@ -112,6 +115,7 @@ export class Servers {
     for (let i: i32 = 0; i < SITES && i < toI32(this.sites.length); i++) {
       pollAdd(this.loop, this.sites[i].listener, 1, LISTEN_TOKEN + i);
     }
+    this.h2 = new H2Site(this.loop, this.sites[GOOD].port);
     this.proxyListener = tcpListen("127.0.0.1", 0, 8);
     this.proxyPort = netLocalPort(this.proxyListener);
     pollAdd(this.loop, this.proxyListener, 1, PROXY_LISTEN);
@@ -272,7 +276,7 @@ export class Servers {
     pollAdd(this.loop, fd, 1, PROXY_DOWN);
   }
 
-  /** Reads the CONNECT head, then dials the good site; anything but a CONNECT to it is hung up on. */
+  /** Reads the CONNECT head, then dials the good or the HTTP/2 site; anything but a CONNECT to it is hung up on. */
   proxyHead(): void {
     const n: i32 = netRead(this.down, this.buf, 0, toI32(this.buf.length));
     if (n === -11) {
@@ -296,7 +300,10 @@ export class Servers {
     if (this.head.indexOf("\r\n\r\n") < 0) {
       return;
     }
-    if (!this.head.startsWith(`CONNECT localhost:${this.sites[GOOD].port} HTTP/1.1\r\n`)) {
+    let port: i32 = this.sites[GOOD].port;
+    if (this.head.startsWith(`CONNECT localhost:${this.h2.port} HTTP/1.1\r\n`)) {
+      port = this.h2.port;
+    } else if (!this.head.startsWith(`CONNECT localhost:${port} HTTP/1.1\r\n`)) {
       this.proxyEnd();
       return;
     }
@@ -314,7 +321,7 @@ export class Servers {
       return;
     }
     const addr: u8[] = new Array<u8>(18);
-    netAddress(addr, "127.0.0.1", this.sites[GOOD].port);
+    netAddress(addr, "127.0.0.1", port);
     this.up = tcpConnect(addr);
     if (this.up < 0) {
       this.proxyEnd();
@@ -388,10 +395,14 @@ export class Servers {
       for (let i: i32 = 0; i < count; i++) {
         const token: i32 = ready[i * 2];
         const events: i32 = ready[i * 2 + 1];
-        if (token >= SLOT_TOKEN) {
+        if (token >= H2_SLOT) {
+          this.h2.drive(token - H2_SLOT, events);
+        } else if (token >= SLOT_TOKEN) {
           this.drive((token - SLOT_TOKEN) / 100, (token - SLOT_TOKEN) % 100, events);
         } else if (token >= LISTEN_TOKEN && token < LISTEN_TOKEN + SITES) {
           this.accept(token - LISTEN_TOKEN);
+        } else if (token === H2_LISTEN) {
+          this.h2.accept();
         } else if (token === PROXY_LISTEN) {
           this.proxyAccept();
         } else if (token === PROXY_DOWN && this.down >= 0) {

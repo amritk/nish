@@ -35,4 +35,51 @@ PASS  and the tunnelled connection is reused
 PASS  through a tunnel the origin is sent no Proxy-Authorization, not even the caller's
 PASS  and the CONNECT carries the proxy URL's user and password
 PASS  an alert the proxy sends in the same segment as its 200 is read by TLS, not lost
-http fetch tls: 37 passed, 0 failed, 0 skipped
+PASS  h2: a GET is answered over HTTP/2 when the server picks it
+PASS  h2: the next fetch is a new stream on the same connection
+PASS  h2: a POST sends its body
+PASS  h2: a body past the server's windows is sent whole
+PASS  h2: a body past the client's windows is read whole, a piece at a time
+PASS  h2: a fetch after a body left unread is answered
+PASS  h2: a HEAD has the length and no body
+PASS  h2: a 204 has no body
+PASS  h2: a 103 before the response is skipped
+PASS  h2: trailers end the body and are not fields
+PASS  h2: a redirect is followed
+PASS  h2: a redirect to an HTTP/1.1 site is followed
+PASS  h2: one client speaks both, each as its server picks
+PASS  h2: decodeContent decodes a gzip body
+PASS  h2: maxBodyBytes counts the decoded bytes
+PASS  h2: the URL's host is :authority, and no host field is sent
+PASS  h2: a field's name is sent in lower case, its value as it is
+PASS  h2: the fields of an HTTP/1.1 connection are not sent
+PASS  h2: te: trailers is sent
+PASS  h2: a POST the server says it did not process is sent once more
+PASS  h2: and no more than once
+PASS  h2: a stream reset in a body is an error, not a short body
+PASS  h2: a connection dropped in a body is an error, not a short body
+PASS  h2: a response that comes before the body is sent is the answer
+PASS  h2: and the next fetch is answered
+PASS  h2: a response before a GOAWAY is read whole
+PASS  h2: and the next fetch opens a connection
+PASS  h2: a response the server drops the connection after is read whole
+PASS  h2: and that connection is not used again
+PASS  h2: maxBodyBytes ends a body with no length
+PASS  h2: a server that never answers is a read timeout
+PASS  h2: with http2 cleared h2 is not offered, so a server with nothing else refuses
+PASS  h2: a connection is kept
+PASS  h2: other roots are asked of the server again
+PASS  h2: an empty distrust list changes nothing
+PASS  h2: a key distrusted since is asked of the server again
+PASS  h2: a connection is kept
+PASS  h2: and not used once http2 is cleared
+PASS  h2: through a CONNECT proxy
+PASS  h2: and the tunnel is used again
+PASS  h2: another proxy user opens a tunnel of their own
+PASS  h2: and no proxy is a connection of its own
+PASS  h2: a connection opened under no policy
+PASS  h2: is not used under one that refuses its address
+PASS  h2: a POST under a policy that permits it
+PASS  h2: the same policy uses the connection again
+PASS  h2: another policy opens its own, and its maxBodyBytes holds
+http fetch tls: 84 passed, 0 failed, 0 skipped

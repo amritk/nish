@@ -1,10 +1,11 @@
 /**
- * `nish/net/fetch` — an HTTP/1.1 client. `fetchSync(request, options)` is the
- * blocking one for command-line programs: it dials, sends, and answers the
- * response's head with a reader for its body, and a `FetchSyncClient` does the
- * same while keeping one connection alive between fetches. `await fetch(url,
- * init)` is the async one: it parks its task on `nish:async` instead of the
- * thread, so `awaitAll(fetch(a), fetch(b))` overlaps the two.
+ * `nish/net/fetch` — an HTTP client, over HTTP/1.1 and HTTP/2.
+ * `fetchSync(request, options)` is the blocking one for command-line programs:
+ * it dials, sends, and answers the response's head with a reader for its body,
+ * and a `FetchSyncClient` does the same while keeping one connection alive
+ * between fetches. `await fetch(url, init)` is the async one: it parks its task
+ * on `nish:async` instead of the thread, so `awaitAll(fetch(a), fetch(b))`
+ * overlaps the two.
  *
  *     import { fetch } from "nish/net/fetch";
  *
@@ -21,8 +22,8 @@
  * task. An `https://` URL is checked as `fetchSync` checks it: the caller's
  * roots or the system's, the host name and the wall clock, with no setting
  * that skips it. A `FetchPool` handed in through `RequestInit.pool` keeps
- * idle http connections per route, capped; an https one is closed after its
- * fetch, never pooled.
+ * idle http connections per route, capped; an https one, HTTP/2 included, is
+ * closed after its fetch, never pooled.
  * Policy, proxies, redirects and error codes are the shared code below, so
  * both clients behave alike. It does not run under `--emit-ts`.
  *
@@ -44,18 +45,32 @@
  * set, for the whole fetch, redirects and body included, so a server that
  * drips one byte a second cannot hold a fetch forever.
  *
- * **Framing is the parser's.** The head is written by `http1RequestHead` and
- * every byte read goes through `Http1ResponseParser`, so a value holding a CR
- * or LF is refused rather than sent, and every response-smuggling shape is
- * refused with the parser's own code (see `docs/security/http1-client-codec.md`).
+ * **HTTP/2** is offered on every https connection, by ALPN beside `http/1.1`,
+ * and spoken when the server picks it (`nish/net/http2-client`): one stream
+ * per fetch, the same response, options and error codes. Clear
+ * `HttpOptions.http2` to offer `http/1.1` alone. An http URL is always
+ * fetched over HTTP/1.1. A request the server says it did not process
+ * (`REFUSED_STREAM`, or a `GOAWAY` below its stream) is sent once more on a
+ * fresh connection, whatever its method (RFC 9113 §8.7).
+ *
+ * **Framing is the parser's.** An HTTP/1.1 head is written by
+ * `http1RequestHead` and every byte read goes through `Http1ResponseParser`, so
+ * a value holding a CR or LF is refused rather than sent, and every
+ * response-smuggling shape is refused with the parser's own code (see
+ * `docs/security/http1-client-codec.md`). A request over HTTP/2 passes the same
+ * head check first.
  *
  * **Keep-alive** holds one connection, to the last origin (or proxy) used. A
  * fetch to the same place reuses it once the last body has been read to its
  * end; a fetch while a body is unread closes it, and the old reader answers an
- * error. A reused connection the server closed while it sat idle is the one
+ * error. "The same place" is the origin, the proxy with its credentials, and
+ * for https the trust roots and distrusted keys the server was checked against:
+ * a fetch that differs in any of them, or in its outbound policy, opens its
+ * own. A reused connection the server closed while it sat idle is the one
  * failure a client cannot avoid, so a request with an idempotent method that
  * fails on it before any response byte arrives is sent once more on a fresh
- * connection (RFC 9110 §9.2.2). A POST is never sent twice.
+ * connection (RFC 9110 §9.2.2). A POST is sent twice only when an HTTP/2
+ * server says it did not process the first.
  *
  * **Redirects** are not followed unless `followRedirects` is set, and then
  * only to the same origin unless `crossOriginRedirects` is set too. A hop to
@@ -90,10 +105,10 @@
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
  *
- * Written from RFC 9110 and RFC 9112, not ported from another implementation.
+ * Written from RFC 9110, RFC 9112 and RFC 9113, not ported from another implementation.
  */
 import { base64EncodeIfFits } from "nish/base64"
-import { tryCopyBytes } from "nish/bytes"
+import { equalBytes, tryCopyBytes } from "nish/bytes"
 import { adler32Range, Crc32 } from "nish/compress/checksum"
 import {
   DEFLATE_ERR_OUTPUT_LIMIT,
@@ -545,6 +560,9 @@ export class FetchSyncClient {
   private h2: HttpClientH2 | null = null
   /** The roots an https server's chain must end at, read on the client's first https fetch. */
   private trust: TlsClientTrust | null = null
+  /** The `rootsPemPath` that `trust` was read from, and a copy of the hashes it distrusts. */
+  private trustPath: string | null = null
+  private trustHashes: u8[][] = []
   private ready: i32[]
   private rbuf: u8[]
   /** Where TLS application data is read before the parser takes it; empty until the first https connection. */
@@ -612,6 +630,10 @@ export class FetchSyncClient {
    * @param noProxy The hosts reached without a proxy, as `no_proxy` would list them.
    */
   setProxies(httpProxy: string, httpsProxy: string, noProxy: string): void {
+    if (httpsProxy !== this.httpsProxy) {
+      // A tunnel was opened with the old setting's credentials, which its route leaves out.
+      this.route = ""
+    }
     this.httpProxy = httpProxy
     this.httpsProxy = httpsProxy
     this.noProxy = noProxy
@@ -731,6 +753,7 @@ export class FetchSyncClient {
       this.route === route &&
       httpClientSamePolicy(this.routePolicy, this.options.outbound) &&
       (this.h2 === null || this.options.http2) &&
+      (this.tls === null || this.trusted()) &&
       this.quiet()
     ) {
       this.reused = true
@@ -769,12 +792,29 @@ export class FetchSyncClient {
   }
 
   /**
-   * Reads the roots an https server's chain must end at, once per client:
-   * the PEM file `rootsPemPath` names, else the system's. False, with the
-   * error set, when none could be read, since no server could then be trusted.
+   * Whether `trust` is what the options ask for now. They are the caller's to
+   * change between fetches, and a connection checked under other roots, or
+   * before a key was distrusted, says nothing about these.
+   */
+  private trusted(): boolean {
+    const path: string | null = this.options.rootsPemPath
+    const last: string | null = this.trustPath
+    const samePath: boolean = path === null || last === null ? path === null && last === null : path === last
+    return (
+      this.trust !== null &&
+      samePath &&
+      httpClientSameHashes(this.options.distrustSpkiSha256 ?? [], this.trustHashes)
+    )
+  }
+
+  /**
+   * Reads the roots an https server's chain must end at, once until the
+   * options name others: the PEM file `rootsPemPath` names, else the
+   * system's. False, with the error set, when none could be read, since no
+   * server could then be trusted.
    */
   private loadTrust(): boolean {
-    if (this.trust !== null) {
+    if (this.trusted()) {
       return true
     }
     const fault: HttpClientFault = new HttpClientFault()
@@ -783,6 +823,9 @@ export class FetchSyncClient {
       this.fail(fault.code, fault.message)
       return false
     }
+    this.trustPath = this.options.rootsPemPath
+    // Copies, so a list the caller changes in place is seen to differ.
+    this.trustHashes = (this.options.distrustSpkiSha256 ?? []).map((hash) => hash.slice())
     return true
   }
 
@@ -2789,10 +2832,25 @@ const httpClientLoadTrust = (options: HttpOptions, fault: HttpClientFault): TlsC
   return trust
 }
 
+/** Whether `a` and `b` list the same hashes in the same order. */
+const httpClientSameHashes = (a: u8[][], b: u8[][]): boolean => {
+  if (a.length !== b.length) {
+    return false
+  }
+  for (let i: i32 = 0; i < toI32(a.length) && i < toI32(b.length); i += 1) {
+    const size: i32 = toI32(a[i].length)
+    if (size !== toI32(b[i].length) || !equalBytes(a[i], 0, b[i], 0, size)) {
+      return false
+    }
+  }
+  return true
+}
+
 /**
  * A fresh TLS client for `host`, offering http/1.1 and, with `http2`, h2
- * before it, its random and key shares drawn from `crypto.getRandomValues`; `early`, bytes read past a
- * proxy's CONNECT answer, are fed to it first. Null with `fault` set to
+ * before it, its random and key shares drawn from
+ * `crypto.getRandomValues`; `early`, bytes read past a proxy's CONNECT answer,
+ * are fed to it first. Null with `fault` set to
  * `HTTP_E_TLS` when the operating system gave no randomness: no ClientHello
  * is made.
  */
