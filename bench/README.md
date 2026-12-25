@@ -2616,7 +2616,9 @@ statement prepared once. Text is copied into one reused buffer, with
 | --- | --- | --- |
 | `lookup` | 200,000 | Reads one post by a random id, with its author and its like count. |
 | `feed` | 10,000 | Reads the 20 newest posts: 20 rows of five columns. |
-| `feed-cursor-walk` | 10,000 | Reads the same 20 posts, authors and like counts through four cursors opened once, before the timed loop. Nish only. |
+| `feed-cursor-walk` | 10,000 | Reads the same 20 posts, authors and like counts through four cursors opened once, before the timed loop. Its C twin is `twin-cursor.c`. |
+| `feed-cursor-count` | 10,000 | Does the same walk as `feed-cursor-walk`, but counts the 20 posts' likes with one `Cursor.countRange` over their id span. Nish only. |
+| `feed-cursor-row` | 10,000 | Does the same walk as `feed-cursor-walk`, but reads each post's and each author's columns with one `Cursor.readRow` call. `selectRow` runs once per cursor, before the timed loop. Nish only. |
 | `feed-cursor` | 10,000 | Does the same walk, but opens the read transaction and the four cursors on every call. Nish only. |
 | `walk-next`, `walk-next-rowid`, `walk-previous`, `walk-previous-rowid`, `walk-seek-up`, `walk-seek-down` | 20,000 | Reads 20 consecutive posts by rowid through one cursor, six ways (below). Nish only. |
 | the same six with `-wide` | 200 | Reads 5,000 consecutive posts the same six ways. Nish only. |
@@ -2630,19 +2632,22 @@ checksum inside the timed loop on both sides, so the optimiser cannot drop a
 read. Each side's fold keeps its sum in a local variable across a column's
 bytes.
 
-**`feed-cursor-walk` and `feed-cursor`** read `feed`'s rows through the
+**The `feed-cursor` workloads** read `feed`'s rows through the
 [cursor API](../docs/sqlite-cursor.md) instead of a statement.
 `feed-cursor-walk` takes one read transaction with `beginRead` and opens the
 four cursors before the timed loop, and calls `endRead` after it, so a call is
 the seeks and steps alone. `feed-cursor` is the shape of a request: each call
 takes a read transaction and opens the four cursors, each checking its schema,
-and `endRead` closes them. Both walk `posts_created_at_id_idx` newest first.
-For each post they seek `posts` and `users` by rowid, then count the post's
-entries in `likes_post_id_idx`. They fold each row in `POST_SQL`'s order, so
-each must print `feed`'s row count and checksum, and `--validate` checks that.
-Neither twin has a cursor path, so `run.mjs` runs both on the build and its
-copy only. Its report sets each against
-`feed`'s build times from the same rounds, not against C. Its figures are in
+and `endRead` closes them. `feed-cursor-count` and `feed-cursor-row` open their
+cursors once, as `feed-cursor-walk` does. All four walk
+`posts_created_at_id_idx` newest first.
+For each post they seek `posts` and `users` by rowid, and count the entries in
+`likes_post_id_idx`: `feed-cursor-count` for all 20 posts in one call, the
+others post by post. They fold each row in `POST_SQL`'s order, so each must
+print `feed`'s row count and checksum, and `--validate` checks that.
+`feed-cursor-walk` has a C twin, `twin-cursor.c`; the others run on the build
+and its copy only. The report sets each against `feed`'s build times from the
+same rounds. Their figures are in
 [docs/BENCHMARKS.md](../docs/BENCHMARKS.md#the-feed-through-cursors-against-sql).
 
 **The `walk-*` workloads** read N consecutive rowids of `posts` (N is 20, or

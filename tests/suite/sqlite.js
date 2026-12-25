@@ -473,6 +473,41 @@ int main(void) {
         )
       }
 
+      // A row a write has moved under an open cursor: SQLITE_ABORT from
+      // columnInto on the INTEGER PRIMARY KEY, where a row still in place
+      // answers SQLITE_MISMATCH, and from columnType, readRow, record and
+      // withRecord's lend; its rowid is 0; and
+      // where readRow's copy into `text` stops. Only a write the adapter makes
+      // itself leaves a cursor open, so no Nish program gets here:
+      // tests/runtime/sqlite-moved-row-test.c is one unit with the adapter.
+      {
+        const exe = path.join(sqDir, "moved-row")
+        const built = spawnSync(
+          "clang",
+          [
+            "-O1",
+            "-w",
+            `-I${path.join(root, "runtime", "sqlite")}`,
+            "-DSQLITE_OMIT_SHARED_CACHE",
+            "-DSQLITE_THREADSAFE=2",
+            "-DNISH_THREADS=1",
+            path.join(root, "tests", "runtime", "sqlite-moved-row-test.c"),
+            "-o",
+            exe,
+            "-lpthread",
+            "-lm",
+          ],
+          { encoding: "utf8" }
+        )
+        const ran =
+          built.status === 0 ? spawnSync(exe, [path.join(sqDir, "moved-row.db")], { encoding: "utf8" }) : null
+        check(
+          "sqlite-link: a row a write has moved is SQLITE_ABORT to column_into, column_type, read_row, record and lend, and its rowid is 0; read_row writes no byte of text past its length",
+          ran !== null && ran.status === 0 && ran.stdout === "ok\n",
+          built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
+        )
+      }
+
       // seekRowid against a fresh cursor's cold sqlite3BtreeTableMoveto on
       // tables of one, two and three levels (gaps, deleted runs, overflowing
       // records, INT64_MIN and INT64_MAX): every present rowid, every gap and
