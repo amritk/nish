@@ -63,7 +63,7 @@ import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { SECTION_LINKS, sectionKeys } from "../tests/suite/sections.js"
+import { EXACT_FLAGS, linkCost, SECTION_LINKS, sectionKeys } from "../tests/suite/sections.js"
 import { listsDirectory, readsFile } from "./section-reads.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -133,6 +133,20 @@ const RUN_JS_UNREAD = ["tests/ci-scope/**"]
 /** What every lane that builds a compiler from `src/` reads. */
 const COMPILER = ["src/**", "std/**", "runtime/**", "scripts/**", "bin/**", "nish-capabilities.lock.json"]
 
+/** What builds the compiler from the seed, or keeps that build: every lane that compiles with it runs these. */
+const SEED_BUILD = ["tests/self/*.js", "tests/allow-panics.js"]
+
+/** The test files tests/nish-cmp.js, fuzz.js and soundness.js are, and load. */
+const CMP_HARNESS = [
+  ...SEED_BUILD,
+  "tests/nish-cmp*.js",
+  "tests/nish-cmp/**",
+  "tests/differential/*.js",
+  "tests/pool.js",
+  "tests/driver.c",
+  "CHANGELOG.md",
+]
+
 /** The seed rows ci.yml's `seeds` job reads, which these lanes' matrices are built from. */
 const SEED_FILES = [".github/seed-*"]
 
@@ -187,7 +201,7 @@ export const LANES = [
     // tests/nish-cmp.js, then fuzz.js --stage1 and --emit-ts over the corpus.
     reads: [...COMPILER, ...CORPUS],
     inert: [...INERT, "tests/**"],
-    harness: ["tests/nish-cmp*.js", "tests/nish-cmp/**"],
+    harness: CMP_HARNESS,
   },
   {
     name: "elision",
@@ -199,7 +213,7 @@ export const LANES = [
     // tests/differential/soundness.js over tests/cases and the differential corpus.
     reads: [...COMPILER, ...CORPUS],
     inert: [...INERT, "tests/**"],
-    harness: ["tests/nish-cmp*.js", "tests/nish-cmp/**", "tests/differential/*.js"],
+    harness: CMP_HARNESS,
   },
   {
     name: "bootstrap",
@@ -223,7 +237,7 @@ export const LANES = [
       "tests/link/**",
     ],
     inert: [...INERT, "tests/**", "examples/**", "bench/**", "CHANGELOG.md", "changelog/**"],
-    harness: ["tests/nish/**", "tests/self/*.js"],
+    harness: [...SEED_BUILD, "tests/nish/**"],
   },
   {
     name: "simd",
@@ -294,7 +308,7 @@ export const LANES = [
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
     unread: RUN_JS_UNREAD,
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
-    harness: ["tests/fuzz/**"],
+    harness: [...SEED_BUILD, "tests/fuzz/**"],
   },
   {
     name: "postgres",
@@ -604,12 +618,12 @@ const FOCUS_NOTES = ["docs/wp10-ci.md"]
 /**
  * The tests/run.js filters whose sections read `CONTROL` and `FOCUS_NOTES`: the
  * CI pins, the package and release scripts, the seed targets, and the licence
- * list package.json ships. They are what the first `test` shard runs, one run
- * each, when a pull request changes nothing else the suite reads.
+ * list package.json ships. A change to `CONTROL` runs them on the first `test`
+ * shard, one run each, beside whatever else the pull request selects.
  */
 export const FOCUS = ["ci.yml", "wp12", "wp19", "third-party-licence"]
 
-/** What a `"focus"` run runs, for a reason or a summary. */
+/** The `FOCUS` filters in words, for a reason or a summary. */
 const focusWords = `tests/run.js's sections that read CI's own files (${FOCUS.join(", ")})`
 
 const WORKFLOW = ".github/workflows/ci.yml"
@@ -1076,10 +1090,16 @@ const SELF_HOSTED_OWN = ["tests/self/**", "tests/lexer/**", "tests/parser/**"]
 
 /**
  * What else changes an answer of the self-hosting section: the corpus its
- * goldens are made from (`CORPUS_DIRS` of `tests/self/corpus.js`).
+ * goldens are made from (`CORPUS_DIRS` of `tests/self/corpus.js`), and the
+ * scripts, baselines and differential tests it runs and reads. Kept wide, and
+ * apart from {@link SELF_HOSTED_OWN}: a file only this list holds is one no
+ * row names, so it still runs everything.
  */
 const SELF_HOSTED = [
   "std/**",
+  "scripts/**",
+  "tests/*",
+  "tests/differential/**",
   ...["tests/cases", "examples", "docs/cookbook", "bench", "tests/differential/corpus"].flatMap((d) => [
     `${d}/*.ts`,
     `${d}/*.args`,
@@ -1111,16 +1131,25 @@ const programOf = (file, tree) => {
   return tree.links.has(link) ? ["links", link] : null
 }
 
+/** Every directory that holds one of `files`, at any depth. */
+const directoriesOf = (files) => {
+  const dirs = new Set()
+  for (const file of files) {
+    for (let dir = path.posix.dirname(file); dir !== "." && !dirs.has(dir); dir = path.posix.dirname(dir)) {
+      dirs.add(dir)
+    }
+  }
+  return dirs
+}
+
 /**
  * The directories whose listing a new file changes: its own, and the parent
- * of each directory that holds nothing but new files.
+ * of each directory that holds nothing but new files. `old` is every
+ * directory that holds a file the change did not add.
  */
-const changedListings = (file, added, tree) => {
+const changedListings = (file, old) => {
   const dirs = [path.posix.dirname(file)]
-  for (let dir = dirs[0]; dir !== "."; dir = path.posix.dirname(dir)) {
-    if ([...tree.files].some((f) => f.startsWith(`${dir}/`) && !added.has(f))) {
-      break
-    }
+  for (let dir = dirs[0]; dir !== "." && !old.has(dir); dir = path.posix.dirname(dir)) {
     dirs.push(path.posix.dirname(dir))
   }
   return dirs
@@ -1170,9 +1199,10 @@ const wholeSuite = (reason, closed = false) => ({
  * @param {ReturnType<typeof readTree>} tree the checkout
  * @returns {Selection} what runs; nothing at all when the suite reads none of the files
  */
-export const relatedChecks = (files, tree) => {
+const relatedChecks = (files, tree) => {
   const picked = { sections: new Set(), links: new Set(), cases: new Set() }
   const added = new Set(files.filter((f) => NEW.includes(f.status ?? "")).map((f) => f.path))
+  const old = directoriesOf(added.size === 0 ? [] : [...tree.files].filter((f) => !added.has(f)))
   const why = []
   let words = []
   let examples = false
@@ -1234,7 +1264,7 @@ export const relatedChecks = (files, tree) => {
       own.sections.push(SELF_HOSTING)
     }
     if (added.has(p)) {
-      const dirs = changedListings(p, added, tree)
+      const dirs = changedListings(p, old)
       own.sections.push(...tree.sections.filter((key) => dirs.some((d) => listsDirectory(tree.rows[key], d))))
     }
     examples ||= matches(p, EXAMPLES_READS)
@@ -1674,10 +1704,8 @@ export const needsOf = (sections, words) =>
       NEEDS[n].sections.some((s) => sections.includes(s)) || NEEDS[n].words.some((w) => words.includes(w))
   )
 
-/** Seconds of a golden case, of a link program at the least (a refused one never links), and of the `FOCUS` filters. */
+/** Seconds of a golden case, and of the `FOCUS` filters. */
 const CASE_COST = 0.06
-const LINK_COST = 0.5
-const REFUSED_COST = 0.05
 const FOCUS_COST = 150
 
 /** Seconds a check takes back when the job it is handed to does not run (`delegateFlags`). */
@@ -1698,21 +1726,21 @@ const TAKEN_BACK_COST = 150
  * @param {Record<string, boolean>} lanes `decide`'s `lanes`
  * @returns {{sections: string[], links: string[], cases: string[], words: string[]}[]} each shard's lists
  */
-export const dealRelated = (selection, tree, lanes) => {
+const dealRelated = (selection, tree, lanes) => {
   const { link, shardOne, ...sections } = tree.costs
   const sum = (values) => values.reduce((a, b) => a + b, 0)
   const unpriced = tree.sections.filter((key) => sections[key] === undefined)
-  const linkCost = (name) => Math.max(link[name] ?? 0, tree.refused.has(name) ? REFUSED_COST : LINK_COST)
+  const costOf = (name) => linkCost(link[name], tree.refused.has(name))
   const sectionCost = (key) =>
     (sections[key] ?? shardOne / unpriced.length) + (lanes[TAKEN_BACK[key]] === false ? TAKEN_BACK_COST : 0)
   const capacity = (sum(Object.values(sections)) + sum(Object.values(link)) + shardOne) / SHARDS
   const left = new Set(selection.links)
   const items = selection.sections.map((key) => {
     const links = (SECTION_LINKS[key] ?? []).filter((name) => left.delete(name))
-    return { sections: [key], links, cases: [], cost: sectionCost(key) + sum(links.map(linkCost)) }
+    return { sections: [key], links, cases: [], cost: sectionCost(key) + sum(links.map(costOf)) }
   })
   for (const name of left) {
-    items.push({ sections: [], links: [name], cases: [], cost: linkCost(name) })
+    items.push({ sections: [], links: [name], cases: [], cost: costOf(name) })
   }
   if (selection.cases.length > 0) {
     const { cases } = selection
@@ -2017,7 +2045,7 @@ export const spotChecked = (tree) => BigInt(`0x${tree}`) % 10n === 0n
  * The filters that run the pinned simd group, which a receipt names `simd`:
  * the lowerings the group also holds are gated on `<name> kernel`.
  */
-export const SIMD_FILTERS = ["simd", "kernel"]
+export const SIMD_FILTERS = NEEDS.simd.words
 
 /** The longest plan, in characters: `ci-gate` reads every job's outputs from one variable, which Linux caps at 128 KiB. */
 const PLAN_LIMIT = 90_000
@@ -2030,15 +2058,13 @@ const PLAN_LIMIT = 90_000
  * @param {ReturnType<typeof readTree>} [tree] the checkout they were selected from
  * @returns {string} the arguments, separated by spaces; empty for empty lists
  */
-export const exactArgs = ({ sections, links, cases }, tree = checkout) =>
-  [
-    ["--sections", sections],
-    ["--links", links],
-    ["--cases", cases.length === tree.cases.size ? ["*"] : cases],
-  ]
-    .filter(([, names]) => names.length > 0)
-    .map(([flag, names]) => `${flag} ${names.join(",")}`)
+export const exactArgs = ({ sections, links, cases }, tree = checkout) => {
+  const lists = { sections, links, cases: cases.length === tree.cases.size ? ["*"] : cases }
+  return Object.entries(EXACT_FLAGS)
+    .filter(([list]) => lists[list].length > 0)
+    .map(([list, flag]) => `${flag} ${lists[list].join(",")}`)
     .join(" ")
+}
 
 /**
  * What the `test` job runs: its shards, and for each, by its number (`s1`),
@@ -2057,7 +2083,10 @@ export const planTests = (suite, lanes, rest, tree = checkout) => {
     plan: Object.fromEntries(shards.map((s, i) => [`s${i + 1}`, s])),
   })
   const worded = (words) => ({ args: "", words: words.join(" "), needs: needsOf([], words) })
-  if (rest !== null && !focused(suite) && runsSuite(suite)) {
+  if (rest !== null && !runsSuite(suite)) {
+    return plan(rest.length > 0 && focused(suite) ? [worded(rest)] : [])
+  }
+  if (rest !== null) {
     const words = [
       ...new Set([
         ...(lanes.windows ? [WINDOWS_WORD] : []),
@@ -2071,9 +2100,6 @@ export const planTests = (suite, lanes, rest, tree = checkout) => {
         worded(words.slice(i * REST_PER_SHARD, (i + 1) * REST_PER_SHARD))
       )
     )
-  }
-  if (rest !== null) {
-    return plan(rest.length > 0 && focused(suite) ? [worded(rest)] : [])
   }
   const whole = () =>
     plan(

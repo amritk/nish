@@ -52,6 +52,9 @@ import {
 } from "./harness.js"
 import { dealtKeys, exactLists, START_MARK, sectionKeys, withoutExact } from "./sections.js"
 
+/** The needs a run of the whole suite has on one of its shards. */
+const needsOfShard = (shard) => Object.keys(ciScope.NEEDS).filter((n) => ciScope.NEEDS[n].shard === shard)
+
 export const ciScopeSections = async () => {
   if (!picks("ciScope")) {
     return
@@ -1060,6 +1063,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     // cases, imported here because a lane that runs another section reads
     // nothing under tests/ci-scope.
     const related = await import("../ci-scope/related.js")
+    const tree = ciScope.readTree(root)
     for (const [name, wrong] of [
       [
         "a change runs the sections, cases and programs its row of the table names, each once",
@@ -1071,15 +1075,15 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ],
       [
         "every guide page, link program and library module of this checkout selects its readers",
-        related.checkoutFailures(ciScope, root),
+        related.checkoutFailures(ciScope, root, tree),
       ],
       [
         "the import graph holds every import TypeScript finds, and every module loaded without one",
-        related.graphFailures(ciScope, root),
+        related.graphFailures(ciScope, root, tree),
       ],
       [
         "ci.yml gives each shard the tools its sections need, and a selection that cannot be read or passed on runs everything",
-        related.planFailures(ciScope, root, DEALT_SECTIONS),
+        related.planFailures(ciScope, root, DEALT_SECTIONS, tree),
       ],
     ]) {
       check(`ci-scope: ${name}`, wrong.length === 0, wrong.slice(0, 30).join("\n"))
@@ -1490,7 +1494,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ].join("\n")
     )
     const namers = (found) => [...found].sort().join()
-    const rowNames = Object.values(ciScope.readTree(root).rows)
+    const rowNames = Object.values(tree.rows)
       .flatMap((row) => row.files ?? [])
       .filter((f) => /^\.claude\/([^/]*\.md|\*\*)$|^docs\/reference\//.test(f))
     check(
@@ -1734,10 +1738,9 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ...new Set([...[...releaseOn.matchAll(/^ {2}([a-z_]+):/gm)].map((m) => m[1]), "workflow_dispatch"]),
     ]
     const plan = [".claude/plans/a.plan.md"]
-    const shardNeeds = ["browser,landlock,par-map-vector,cpu-level,hardening,whole", "simd", "wine"]
     const nine = `0 [1,2,3,4,5,6,7,8,9] true ${Array.from(
       { length: 9 },
-      (_, i) => `s${i + 1}: --shard ${i + 1}/9 /  / ${shardNeeds[i] ?? ""}`
+      (_, i) => `s${i + 1}: --shard ${i + 1}/9 /  / ${needsOfShard(i + 1).join()}`
     ).join("; ")}`.trim()
     const written = {
       plans: suiteOf(plan, "pull_request").said,
@@ -2540,7 +2543,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const nineShards = Array.from({ length: 9 }, (_, i) => ({
       args: `--shard ${i + 1}/9`,
       words: "",
-      needs: Object.keys(ciScope.NEEDS).filter((n) => ciScope.NEEDS[n].shard === i + 1),
+      needs: needsOfShard(i + 1),
     }))
     const plans = [
       ["a receipt", compiler, false, [], []],
@@ -4644,6 +4647,35 @@ export const workflowPermissionsSections = async () => {
       `ci-scope: a change to a file any lane command opens, but the two scripts of CI's own, turns that lane on, for every listed command (${commandCount}) of all ${ciScope.LANES.length} lanes`,
       commandGaps.length === 0 && uncoveredLanes.length === 0,
       `${commandGaps.join("\n") || "no gap"}\nlanes with no command listed: ${uncoveredLanes.join(", ") || "none"}`
+    )
+
+    // The compiler's own lanes are off for a change to a program, so the check
+    // above asks only half their decision. `decide` must still turn each on for
+    // every other file its commands open. A section run by tests/run.js is left
+    // out: a shard runs it when the lane is off.
+    const PROGRAM = /^(std|tests\/cases|tests\/link|tests\/differential\/corpus)\//
+    const harnessGaps = ciScope.LANES.filter((l) => l.harness).flatMap(({ name }) =>
+      Object.entries(laneCommands[name])
+        .filter(([command]) => !command.startsWith("node tests/run.js"))
+        .flatMap(([command, files]) =>
+          files
+            .filter((f) => !PROGRAM.test(f))
+            .filter(
+              (f) =>
+                !ciScope.decide({
+                  event: "pull_request",
+                  files: [{ path: f, status: "modified" }],
+                  jobs: [],
+                  tree,
+                }).lanes[name]
+            )
+            .map((f) => `${name}: ${command}: ${f} leaves it off`)
+        )
+    )
+    check(
+      "ci-scope: a compiler lane comes on for every file its own commands open that is not a program",
+      harnessGaps.length === 0,
+      harnessGaps.join("\n")
     )
 
     // A lane whose job runs tests/run.js reads all of tests/ but tests/ci-scope:

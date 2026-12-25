@@ -8,6 +8,7 @@ import os from "node:os"
 import path from "node:path"
 import { isDeepStrictEqual } from "node:util"
 import ts from "typescript"
+import { CORPUS_DIRS } from "../self/corpus.js"
 import { SECTION_LINKS } from "../suite/sections.js"
 
 const PLAIN = {
@@ -257,10 +258,10 @@ export const laneFailures = ({ decide }) => {
  *
  * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
  * @param {string} root the repository
+ * @param {ReturnType<typeof ciScope.readTree>} [tree] what `readTree` gives for `root`
  * @returns {string[]} one line per failure
  */
-export const checkoutFailures = (ciScope, root) => {
-  const tree = ciScope.readTree(root)
+export const checkoutFailures = (ciScope, root, tree = ciScope.readTree(root)) => {
   const wrong = []
   const of = (file, status = "modified") => {
     const r = ciScope.decide({ event: "pull_request", files: [{ path: file, status }], jobs: [], tree })
@@ -317,6 +318,20 @@ export const checkoutFailures = (ciScope, root) => {
   const opened = of("tests/cases/bytes_read.bin").suite.cases
   if (!["bytes_read", "bytes_read_import", "os_mtime"].every((name) => opened.includes(name))) {
     wrong.push(`tests/cases/bytes_read.bin: runs only the cases ${opened}`)
+  }
+  // The self-hosting section's row is `everything`, so a list of the script's holds what it reads.
+  const selfHosted = [
+    "tests/perf-baseline.json",
+    "scripts/std-module-paths.mjs",
+    ...CORPUS_DIRS.map((dir) =>
+      [...tree.files].find((f) => path.posix.dirname(f) === dir && f.endsWith(".ts"))
+    ),
+  ]
+  for (const f of selfHosted) {
+    const { suite } = of(f)
+    if (suite.everything === null && !suite.sections.includes("selfHosting")) {
+      wrong.push(`${f}: leaves out selfHosting`)
+    }
   }
   const src = of("src/cli.ts")
   if (src.shards.length !== 9 || !COMPILER_LANES.every((l) => src.on.includes(l))) {
@@ -390,10 +405,10 @@ const directImporters = (root, tree) => {
  *
  * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
  * @param {string} root the repository
+ * @param {ReturnType<typeof ciScope.readTree>} [tree] what `readTree` gives for `root`
  * @returns {string[]} one line per failure
  */
-export const graphFailures = (ciScope, root) => {
-  const tree = ciScope.readTree(root)
+export const graphFailures = (ciScope, root, tree = ciScope.readTree(root)) => {
   const wrong = []
   const files = programs(tree).filter((f) => !fs.lstatSync(path.join(root, f)).isSymbolicLink())
   for (const file of files) {
@@ -444,9 +459,10 @@ const NEED =
  * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
  * @param {string} root the repository
  * @param {Record<string, {pinned?: number}>} dealt the harness's `DEALT_SECTIONS`
+ * @param {ReturnType<typeof ciScope.readTree>} [tree] what `readTree` gives for `root`
  * @returns {string[]} one line per failure
  */
-export const planFailures = (ciScope, root, dealt) => {
+export const planFailures = (ciScope, root, dealt, tree = ciScope.readTree(root)) => {
   const wrong = []
   const workflow = fs.readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8")
   const steps = workflow.split(/\n {6}- /)
@@ -460,7 +476,6 @@ export const planFailures = (ciScope, root, dealt) => {
   if (installs.length < 2 || installs.some((s) => needOf(s) !== "browser")) {
     wrong.push(`${installs.length} steps install the browser: ${installs.map(needOf)}`)
   }
-  const tree = ciScope.readTree(root)
   for (const [name, { sections, shard }] of Object.entries(ciScope.NEEDS)) {
     for (const key of sections) {
       if (!tree.sections.includes(key)) {

@@ -14,7 +14,7 @@ import { extraArgs as corpusArgs } from "../self/corpus.js"
 import { panicOracle } from "../panics-oracle.js"
 import { blockingStdio } from "../stdio.js"
 import { suiteSource } from "../suite-source.js"
-import { creditedList, exactFlagsAt, exactLists, SECTION_LINKS, sectionKeys } from "./sections.js"
+import { creditedList, exactFlagsAt, exactLists, linkCost, SECTION_LINKS, sectionKeys } from "./sections.js"
 
 export const require = createRequire(import.meta.url)
 
@@ -1387,8 +1387,7 @@ if (EXACT !== null) {
  */
 export const { linkShard, sectionShard } = (() => {
   const costs = JSON.parse(fs.readFileSync(path.join(root, "tests", "shard-costs.json"), "utf8"))
-  const linkFloor = (name) => (fs.existsSync(path.join(linkDir, name, "expected.err")) ? 0.05 : 0.5)
-  const cost = (name) => Math.max(costs.link[name] ?? 0, linkFloor(name))
+  const cost = (name) => linkCost(costs.link[name], fs.existsSync(path.join(linkDir, name, "expected.err")))
   const shardOf = new Map()
   const load = Array.from({ length: SHARDS }, () => 0)
   load[0] = only || EXACT !== null ? 0 : costs.shardOne

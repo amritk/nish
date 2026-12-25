@@ -466,8 +466,14 @@ section to whichever machine that landed on.
 cannot move the compiler cannot make them differ except by a program of its own.
 They stay off when every changed path is outside `src/`, `runtime/`, the
 compiler's own `std/` modules and each job's harness (`COMPILER_FREE` and the
-lane's `harness`). What a new program shows there is met by the Release PR's
-run.
+lane's `harness`, which the suite checks against every file the job's commands
+open). What a new program shows there is met by the Release PR's run.
+
+`fuzz-smoke` is the one with a cost to know. Its targets in
+`tests/fuzz/targets/` import `std/` parsers, so a pull request to one of those
+modules runs the `sanitizers` section over the stored inputs, and new inputs are
+generated only by the weekly `fuzz.yml`, the Release PR, a compiler change or
+the `ci:full` label.
 
 **Why this ran.** The `scope` job's summary has a line for each changed file
 and what it selected, or the one reason everything runs. To see it before a

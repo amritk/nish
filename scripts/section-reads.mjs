@@ -345,7 +345,10 @@ const patternOf = (file) => {
 
 /** Whether `name`, an entry of a row's `files`, stands for `file`. */
 const standsFor = (name, file) =>
-  name === file || (name.endsWith("/**") ? file.startsWith(name.slice(0, -2)) : name === patternOf(file))
+  name === file ||
+  (name.endsWith("/**")
+    ? file.startsWith(name.slice(0, -2))
+    : name.includes("/*.") && name === patternOf(file))
 
 /** Whether the section with this `row` reads `file`, as `rowOf` writes a row. */
 export const readsFile = (row, file) =>

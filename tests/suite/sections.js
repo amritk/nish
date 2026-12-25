@@ -222,8 +222,15 @@ export const SECTION_LINKS = {
   ],
 }
 
+/**
+ * Seconds a `tests/link` program is dealt at: its measured cost, and at the
+ * least what a link takes, or a refusal, which never links. `linkShard` in
+ * `tests/suite/harness.js` has the measurement.
+ */
+export const linkCost = (measured, refused) => Math.max(measured ?? 0, refused ? 0.05 : 0.5)
+
 /** The three exact lists, by the flag that gives each. */
-const EXACT_FLAGS = { sections: "--sections", links: "--links", cases: "--cases" }
+export const EXACT_FLAGS = { sections: "--sections", links: "--links", cases: "--cases" }
 
 /** The keys of the `DEALT_SECTIONS` table in the text of `tests/suite/harness.js`. */
 export const dealtKeys = (harness) => {
