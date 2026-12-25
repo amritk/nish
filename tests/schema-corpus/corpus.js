@@ -1,21 +1,32 @@
 /**
  * The corpus of `nish schema`'s validation keywords: one directory per keyword
  * family, whose generated class decodes each valid instance and fails each
- * invalid one with `JSON_DECODE_CONSTRAINT` at its pinned byte offset.
+ * invalid one with `JSON_DECODE_CONSTRAINT` at its pinned byte offset; and the
+ * whole documents of `documents/`, which `documents.js` reads.
  *
  *     node tests/schema-corpus/corpus.js --nish build/nish-test
  *     node tests/schema-corpus/corpus.js --nish build/nish-test --update
  *
- * `tests/run.js schema` runs it, and `--update` rewrites each `schema.ts.expected`.
+ * `tests/run.js schema` runs it, and `--update` rewrites each golden.
  * `README.md` beside this file has the format of a family.
  */
-import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
-import { asciiJson, DECODE_CONSTRAINT, decodeDocuments, KEYWORD_IDS } from "./decode.js"
+import {
+  asciiJson,
+  DECODE_CONSTRAINT,
+  DECODE_MISSING,
+  DECODE_TAG,
+  DECODE_TYPE,
+  decodeDocuments,
+  KEYWORD_IDS,
+  readFlags,
+  runSchema,
+} from "./decode.js"
+import { readDocuments } from "./documents.js"
 
 /** Every family there must be, so that a lost directory fails the run. */
 const FAMILIES = [
@@ -45,6 +56,9 @@ const NO_COERCE = {
   "exact-bounds": ["tenth"],
   "map-properties": ["labels"],
 }
+
+/** The failures an instance may name that are no keyword's, and the code of each. */
+const FAILURES = { type: DECODE_TYPE, missing: DECODE_MISSING, tag: DECODE_TAG }
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const argv = process.argv.slice(2)
@@ -81,7 +95,7 @@ const instance = (family, line) => {
     return { text: valid[1], keyword: null, at: -1, encoded: valid[2] ?? valid[1] }
   }
   const invalid = /^(\w+) (\d+) (.*)$/.exec(line)
-  if (invalid === null || !Object.hasOwn(KEYWORD_IDS, invalid[1])) {
+  if (invalid === null || !(Object.hasOwn(KEYWORD_IDS, invalid[1]) || Object.hasOwn(FAILURES, invalid[1]))) {
     throw new Error(`${family}/instances.txt: cannot read ${line}`)
   }
   return { text: invalid[3], keyword: invalid[1], at: Number(invalid[2]), encoded: null }
@@ -104,10 +118,9 @@ const coerceModule = (dir, name, flags, sample) => {
   const dropped = []
   for (;;) {
     fs.writeFileSync(input, source)
-    const args = ["schema", input, "-o", out, ...flags, "--coerce", "--root", name]
-    const run = spawnSync(nish, args, { encoding: "utf8", timeout: 60_000 })
+    const run = runSchema(nish, work, input, out, [...flags, "--coerce", "--root", name])
     if (run.status === 0) {
-      return { text: fs.readFileSync(out, "utf8"), source, dropped, error: null }
+      return { text: run.text, source, dropped, error: null }
     }
     const refused = /: #\/properties\/([^/:]+): no initial value is valid /.exec(run.stderr)?.[1]
     if (refused === undefined || sample[refused] === undefined) {
@@ -131,7 +144,7 @@ const modules = []
 const documents = []
 const families = fs
   .readdirSync(here, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
+  .filter((entry) => entry.isDirectory() && entry.name !== "documents")
   .map((entry) => entry.name)
   .sort()
 if (!isDeepStrictEqual(families, FAMILIES)) {
@@ -140,23 +153,16 @@ if (!isDeepStrictEqual(families, FAMILIES)) {
 for (const family of families) {
   const dir = path.join(here, family)
   const name = JSON.parse(fs.readFileSync(path.join(dir, "schema.json"), "utf8")).title
-  const args = path.join(dir, "args")
-  const flags = fs.existsSync(args) ? fs.readFileSync(args, "utf8").split(/\s+/).filter(Boolean) : []
+  const flags = readFlags(dir)
   const texts = []
   // Twice: the module is a function of the schema and the flags alone.
   for (const round of ["first", "second"]) {
-    const out = path.join(work, `${round}.ts`)
-    fs.rmSync(out, { force: true })
-    const run = spawnSync(nish, ["schema", "schema.json", "-o", out, ...flags], {
-      cwd: dir,
-      encoding: "utf8",
-      timeout: 60_000,
-    })
+    const run = runSchema(nish, dir, "schema.json", path.join(work, `${round}.ts`), flags)
     if (run.status !== 0 || run.stderr !== "") {
       fail(`${family}: nish schema exited ${run.status}: ${run.stderr}`)
       break
     }
-    texts.push(fs.readFileSync(out, "utf8"))
+    texts.push(run.text)
   }
   if (texts.length !== 2) {
     continue
@@ -199,15 +205,13 @@ for (const family of families) {
     if (coerce.dropped.length > 0) {
       strict = `${name}Kept`
       const input = path.join(work, "kept.json")
-      const out = path.join(work, "kept.ts")
       fs.writeFileSync(input, coerce.source)
-      const keptArgs = ["schema", input, "-o", out, ...flags, "--root", strict]
-      const run = spawnSync(nish, keptArgs, { encoding: "utf8", timeout: 60_000 })
+      const run = runSchema(nish, work, input, path.join(work, "kept.ts"), [...flags, "--root", strict])
       if (run.status !== 0) {
         fail(`${family}: nish schema exited ${run.status} without [${coerce.dropped}]: ${run.stderr}`)
         continue
       }
-      modules.push({ name: strict, text: fs.readFileSync(out, "utf8") })
+      modules.push({ name: strict, text: run.text })
     }
     modules.push({ name: `${name}Coerce`, text: coerce.text, strict })
     for (const row of [...rows, { text: "{}", keyword: "missing" }]) {
@@ -224,9 +228,11 @@ for (const family of families) {
   })
 }
 
-// `exact-bounds` and `exact-numbers` compare a `JsonNumber`, whose decode the panic rule refuses
-// until #3610 is closed.
-const { error, results } = decodeDocuments(nish, work, modules, documents, ["--allow-panics"])
+const whole = readDocuments({ nish, here, work, update, fail, instance })
+modules.push(...whole.modules)
+documents.push(...whole.documents)
+
+const { error, results } = decodeDocuments(nish, work, modules, documents)
 if (error !== null) {
   fail(`the program: ${error}`)
 }
@@ -242,18 +248,24 @@ for (const [i, got] of results.entries()) {
       fail(`${want.family}: ${want.text}: coerces to a document that fails with ${got.failed} at ${got.at}`)
     }
   } else if (want.keyword !== null) {
-    const id = KEYWORD_IDS[want.keyword]
-    if (got.failed !== DECODE_CONSTRAINT || got.at !== want.at || got.keyword !== id) {
+    // A failure that is no keyword's leaves `failedKeyword` at 0.
+    const code = FAILURES[want.keyword] ?? DECODE_CONSTRAINT
+    const id = KEYWORD_IDS[want.keyword] ?? 0
+    if (got.failed !== code || got.at !== want.at || got.keyword !== id) {
       fail(
         `${want.family}: ${want.text}: got ${got.failed} at ${got.at} (keyword ${got.keyword}), not ` +
-          `${DECODE_CONSTRAINT} at ${want.at} (${want.keyword}, keyword ${id})`
+          `${code} at ${want.at} (${want.keyword}, keyword ${id})`
       )
     }
   } else if (got.failed !== 0) {
     fail(
       `${want.family}: ${want.text}: got ${got.failed} at ${got.at} (keyword ${got.keyword}), not a valid document`
     )
-  } else if (got.encoded === null || !isDeepStrictEqual(exact(got.encoded), wanted(want))) {
+  } else if (
+    // An `examples` entry of a schema must decode, and has no other text to compare.
+    want.encoded !== undefined &&
+    (got.encoded === null || !isDeepStrictEqual(exact(got.encoded), wanted(want)))
+  ) {
     fail(`${want.family}: ${want.text}: encodes to ${got.encoded}, not ${asciiJson(want.encoded)}`)
   }
 }
@@ -265,7 +277,8 @@ for (const keyword of Object.keys(KEYWORD_IDS)) {
 const coerced = documents.filter((row) => row.coerce).length
 const invalid = documents.filter((row) => !row.coerce && row.text !== null && row.keyword !== null).length
 const valid = documents.filter((row) => !row.coerce && row.text !== null && row.keyword === null).length
+console.log(["| Document | Typed | Checked | Kept | Refused | Examples |", ...whole.report].join("\n"))
 console.log(
-  `${families.length} families, ${valid} valid and ${invalid} invalid instances, ${coerced} coerced, ${failed} failed`
+  `${families.length} families, ${whole.report.length} documents, ${valid} valid and ${invalid} invalid instances, ${coerced} coerced, ${failed} failed`
 )
 process.exit(failed === 0 ? 0 : 1)

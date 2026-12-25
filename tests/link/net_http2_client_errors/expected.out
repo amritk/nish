@@ -16,6 +16,23 @@ PASS  an acknowledged PING is not answered
 PASS  a PRIORITY of four bytes
 PASS  a PRIORITY of four bytes: the connection goes on
 PASS  which is nothing on a stream that closed
+PASS  DATA on stream 0
+PASS  HEADERS on stream 0
+PASS  a PRIORITY on stream 0
+PASS  a RST_STREAM on stream 0
+PASS  a PUSH_PROMISE on stream 0
+PASS  a CONTINUATION on stream 0
+PASS  SETTINGS on a stream
+PASS  a GOAWAY on a stream
+PASS  a SETTINGS acknowledgement with a payload
+PASS  a GOAWAY of seven bytes
+PASS  a WINDOW_UPDATE of three bytes
+PASS  a WINDOW_UPDATE of five bytes
+PASS  padded DATA with no pad length
+PASS  HEADERS too short for its priority
+PASS  a PUSH_PROMISE too short for its stream
+PASS  a PRIORITY that depends on its own stream
+PASS  a PRIORITY that depends on its own stream: the connection goes on
 PASS  another frame inside a header block
 PASS  a CONTINUATION of another stream
 PASS  a CONTINUATION of nothing
@@ -98,6 +115,7 @@ PASS  an ENABLE_PUSH of 2
 PASS  an ENABLE_PUSH of 1, which no server may send
 PASS  an initial window past 2^31 - 1
 PASS  a frame size under 16384
+PASS  a frame size over 2^24 - 1
 PASS  an ENABLE_PUSH of 0 is taken
 PASS  an initial window that takes an open stream past 2^31 - 1
 PASS  even when a smaller one follows it in the frame
@@ -242,4 +260,4 @@ PASS  a GOAWAY that leaves two requests out
 PASS  and the program ending the connection before it hears of them
 PASS  has only the error to answer
 PASS  a CONTINUATION of no block, itself unfinished
-http2 client refusals: 244 passed, 0 failed, 0 skipped
+http2 client refusals: 262 passed, 0 failed, 0 skipped

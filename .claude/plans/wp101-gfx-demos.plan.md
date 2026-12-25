@@ -344,7 +344,7 @@ std already reads gamepads (4 pads, 15 buttons, 6 axes; SDL natively, `navigator
 
 **Checks** (`tests/gfx/checks/input.js`): exact wheel sums for each `deltaMode` in the browser and from pushed native events, a NaN and a huge delta handled, stick, pinch, drag and tap from scripted touches, bindings and dead zones, rumble refused out of range and reaching a stubbed `vibrationActuator`, and focus loss releasing a held key. Each guard has a mutant that the check catches.
 
-**Ships with:** the input section of [`gfx-games.md`](../../docs/guide/using-nish/gfx-games.md), `docs/security/gfx.md` rows for the wheel clamp and the rumble slot bound, the regenerated reference, `c-symbols` and the runtime budget. A change to `GfxInput` that moves a corpus program's IR gets its `tests/nish-cmp.js` `DECLARED` entries.
+**Ships with:** the input section of [`gfx-games.md`](../../docs/guide/using-nish/gfx-games.md), `docs/security/gfx.md` rows for the wheel clamp and the rumble slot bound, the regenerated reference, `c-symbols` and the runtime budget. A change to `GfxInput` that moves a corpus program's IR gets its `tests/nish-cmp/` `DECLARED` entries.
 
 ## WP101 S3 — game audio in std, nish/synth sounds played natively and on the web
 

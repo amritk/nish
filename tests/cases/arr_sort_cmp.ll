@@ -522,7 +522,7 @@ entry:
   ret i32 %6
 }
 
-define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @sorted$str$fn.16.nish_main$arrow1(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %xs) #0 {
+define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @sorted$str$fn.16.nish_main$arrow1(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) %xs) #0 {
 entry:
   %0 = call %struct.nish_array* @nish.sortWith$str$fn.16.nish_main$arrow1(%struct.nish_array* %xs)
   ret %struct.nish_array* %0

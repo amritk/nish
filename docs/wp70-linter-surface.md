@@ -37,10 +37,10 @@ for every value and every key, where it was written.
 `JsonDocument` keeps them already. `parseRanged` and `parseTextRanged` parse
 as `parse` does and record, in the same pass, each value's byte range (`start`,
 `end`) and each member key's, its quotes included (`keyStart`, `keyEnd`)
-(`std/json-value.ts:66` to `:93`, `:546`, `:669`). Their cost against a plain
+(`std/json-value.ts:71` to `:98`, `:552`, `:675`). Their cost against a plain
 `parse` is recorded: 4.1% to 10.4% more retired instructions on four documents
 (`docs/BENCHMARKS.md:632` to `:652`). Offsets are UTF-8 bytes natively and
-UTF-16 code units under Node (`std/json-value.ts:74` to `:76`); §4's index
+UTF-16 code units under Node (`std/json-value.ts:79` to `:81`); §4's index
 turns them into lines and columns.
 
 They are held against the ranges Spectral reports. `@stoplight/json` builds
@@ -59,7 +59,7 @@ natively and under Node. It fails on one that differs and is not listed in
 `tests/json-ranges/compare.mjs` with the answer Nish gives, and on one listed
 that no longer differs. `parseTextRanged` is given a string of one unit per
 byte under Node, as `String.fromBytes` makes there: any other string beyond
-ASCII is outside what it reads under Node (`std/json-value.ts:133` to `:139`).
+ASCII is outside what it reads under Node (`std/json-value.ts:138` to `:144`).
 CI compares with the recorded ranges and does not run jsonc-parser:
 `node scripts/gen-json-ranges.mjs --check` does that, by hand.
 
@@ -158,18 +158,18 @@ from it in two ways that change the output:
 
 - **Non-finite numbers.** `.inf`, `-.inf` and `.nan` become the numbers
   `Infinity`, `-Infinity` and `NaN` (`@stoplight/yaml-ast-parser`,
-  `src/scalarInference.ts:32` to `:42`), and rules see numbers. The loader
-  fails the whole document with `YAML_JSON_ERR_NOT_FINITE`
-  (`std/yaml-json.ts:28`, `:630`).
+  `src/scalarInference.ts:32` to `:42`), and rules see numbers. By default the
+  loader fails the whole document with `YAML_JSON_ERR_NOT_FINITE`
+  (`std/yaml-json.ts:28`, `:724`).
 - **Keys.** Spectral spells a key as the string of its resolved value,
   `String(getScalarValue(key))` (`parseWithPointers.ts:114`), so `0x10:` is
   the key `"16"`, `1.0:` is `"1"`, `.inf:` is `"Infinity"` and `~:` is
-  `"null"`. The loader keeps a number's or a boolean's source text
-  (`std/yaml-json.ts:30` to `:31`). vacuum keeps the source text too (go-yaml's
+  `"null"`. By default the loader keeps a number's or a boolean's source text
+  (`std/yaml-json.ts:32` to `:33`). vacuum keeps the source text too (go-yaml's
   `node.Value`), so both spellings have a user.
 
-**Build** two loader options, each off by default so every existing caller is
-unchanged:
+**Built** as two `YamlJsonLoader` options, `nonFinite` and `resolvedKeys`,
+each off by default so every existing caller is unchanged:
 
 - **Non-finite numbers load.** A non-finite scalar becomes a number value
   whose `f64` read is ±Infinity or NaN, with an `isFinite` query on the
@@ -180,10 +180,14 @@ unchanged:
   nor `maximum` passes for it; NaN equals nothing, itself included, for
   `const`, `enum` and `uniqueItems`, and `Infinity` equals `Infinity`.
   `JsonWriter` and `stringify` write `null`, as `JSON.stringify` does. A
-  value copied through an alias or a `<<` merge keeps its anchor's range.
+  value a `<<` merge brings in keeps its anchor's range; an alias's copy takes
+  the alias's range at its root, and the values inside it keep theirs.
 - **Keys spelled as resolved.** A non-string scalar key is spelled as
   JavaScript's `String()` of the value the core schema resolves it to; a big
   integer exactly, as `@stoplight/yaml` keeps it as a `bigint`.
+
+`YamlWriter` writes a non-finite number as `.inf`, `-.inf` or `.nan`, which
+`nonFinite` loads back. `tests/link/std_yaml_json_options` pins every answer.
 
 What stays in the linter: Spectral's parse diagnostics. In `json` mode a key
 that is not a string scalar is reported as `mapping key must be a string
@@ -299,7 +303,8 @@ Spectral reads two glob dialects:
   matches a file's base name in any directory. A `files` entry may end in
   `#` and a JSON Pointer, which the linter splits off before matching.
 
-Nish has `readdirSync` (`docs/LANGUAGE.md:11049`) and no glob.
+Nish had `readdirSync` (`docs/LANGUAGE.md:13041`) and no glob; `std/glob.ts`
+is this stage.
 
 **Build** `std/glob.ts`: a pattern compiled once and matched against paths,
 in either dialect — `*`, `**`, `?`, `[...]` and `[!...]`, nested `{a,b}`,

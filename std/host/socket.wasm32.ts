@@ -59,7 +59,9 @@
  *
  * **Building it.** As for `nish/host/game`: `--target wasm32`, linked with
  * `--profile wasm-host`, which exports the storage above for the page. The
- * storage is about 1.3 MB, so pin the memory (`--memory`) with that in mind.
+ * storage is about 1.3 MB, so pin the memory (`--memory`) with that in mind;
+ * a two-memory module (the default) holds a copy of it in the memory the page
+ * reads too, beside the exchange area (`--exchange`).
  * The `SOCKET_*` names are the page's keys and are reserved. On a native
  * target the module compiles and `socketConnect` answers `false` with
  * `SOCKET_UNSUPPORTED`, so a game written for both builds without a branch.

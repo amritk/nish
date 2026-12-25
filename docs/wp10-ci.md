@@ -79,9 +79,44 @@ The other workflows: `rebuild.yml`, which builds the latest release again
 from its tag every week and compares it with what was published (SC-28);
 `release.yml`, `release-pr.yml` and `release-lock.yml`
 ([wp12-release.md](wp12-release.md#release-procedure)); `pr-title.yml`, which
-checks a pull request title with `changelog-gen.mjs --check-subject`; and
+checks a pull request title with `changelog-gen.mjs --check-subject`;
 `ct-timing.yml`, a weekly dudect-style timing test of the constant-time crypto
-code that files an issue rather than failing a pull request.
+code that files an issue rather than failing a pull request; and
+`nish-cmp-main.yml`, which compares `main` with a release that was just
+published ([below](#main-against-a-new-release)).
+
+### `main` against a new release
+
+`nish-cmp` compares a pull request with the newest release, so publishing one
+moves the reference under `main` itself. What merged after the release was cut,
+and every program the release before it did not have, is undeclared from that
+moment, and every up-to-date pull request goes red for a reason none of them
+caused. After 0.75.0 that lasted about eight hours (#3995).
+
+`nish-cmp-main.yml` says so instead. It takes the rows `seed-matrix.sh` gives
+`nish-cmp`, runs the same two passes (with sidecars, then `--no-sidecars` over
+the programs both compilers refuse) with `tests/nish-cmp.js --report`, which
+writes every undeclared file where the text prints the first 20, and gives the
+reports to `scripts/nish-cmp-main.mjs`. That keeps one open issue, labelled
+`nish-cmp-main`: every undeclared file with the rows that saw it, the commits on
+`main` after the release's tag, and any pass that left no result. A rerun
+rewrites the issue and comments on it; a run that agrees closes it. The run is
+red while they differ. It declares, pushes and merges nothing: the fix is a pull
+request that adds the declarations.
+
+`release.yml`'s `nish-cmp-main` job dispatches it on `main` once `release` has
+published. The dispatch is what makes it run: the release is made with
+`GITHUB_TOKEN`, and an event that token causes starts no workflow, except
+`workflow_dispatch` and `repository_dispatch`, so `on: release` would never
+fire. No job waits for that one, so it holds up nothing in the release. After
+the fix merges, or to look at any other time:
+
+```bash
+gh workflow run nish-cmp-main.yml --ref main
+```
+
+`node tests/run.js nish-cmp-main` holds the workflow to `ci.yml`'s rows, tools
+and passes, and the script to the issue it keeps.
 
 `--delegate-fixed-point` makes `tests/run.js` record its own copy of the
 bootstrap fixed point (`IR(stage1) == IR(stage2)`, `stage3 == stage2`, about
@@ -135,10 +170,10 @@ runs, ...), else `lanes off: <names>; ...` naming each lane that is off, else
 A lane's empty or missing output runs it, and a missing `shards` fails the
 run. If `scope` itself fails, GitHub skips the jobs that need it, and
 `ci-gate` fails on that. No step and no `runs-on` asks again whether its job
-was selected; the steps of `test` read only `focus`. `node tests/run.js
-ci-scope` evaluates every one of those `if:`s with each output off in turn and
-requires the jobs they skip to be the ones `unselected`, which the gate reads,
-names.
+was selected; the steps of `test` read only what their shard is to run
+(`focus`, `filters`, `rest` and `shards`). `node tests/run.js ci-scope`
+evaluates every one of those `if:`s with each output off in turn and requires
+the jobs they skip to be the ones `unselected`, which the gate reads, names.
 
 Until 2026-12-24 each of these jobs started a machine, wrote why it had
 nothing to do and reported green, and the shards decided for themselves with
@@ -150,7 +185,7 @@ is, which is the better trade.
 
 | Lane | Jobs | Runs when a changed path is under |
 | --- | --- | --- |
-| `nish_cmp` | `nish-cmp` | the compiler (`src/`, `std/`, `runtime/`, `scripts/`, `bin/`, `nish-capabilities.lock.json`) or the corpus (`tests/cases`, `examples`, `docs/cookbook`, `bench`, `tests/parser`, `tests/differential`, `tests/link`, `tests/self`, `tests/nish-cmp.js`, `tests/pool.js`, `tests/driver.c`, `CHANGELOG.md`, `changelog/`) |
+| `nish_cmp` | `nish-cmp` | the compiler (`src/`, `std/`, `runtime/`, `scripts/`, `bin/`, `nish-capabilities.lock.json`) or the corpus (`tests/cases`, `examples`, `docs/cookbook`, `bench`, `tests/parser`, `tests/differential`, `tests/link`, `tests/self`, `tests/nish-cmp.js`, `tests/nish-cmp-declared.js`, `tests/nish-cmp/`, `tests/pool.js`, `tests/driver.c`, `CHANGELOG.md`, `changelog/`) |
 | `elision` | `nish-cmp-elision` | the same as `nish_cmp` |
 | `bootstrap` | `bootstrap` | the compiler, `tests/nish/`, `tests/self/`, and `tests/cases/` and `tests/link/` (the built `nish-cli` compiles fixtures from both) |
 | `sha256_macos`, `fuzz` | `sha256-macos`, `fuzz-smoke` | the compiler, any file under `tests/` but `tests/ci-scope/` (a `tests/run.js` section can open any fixture there), `bench/`, `examples/` |
@@ -375,6 +410,110 @@ so it runs only on a release's tag, where release.yml passes
 `crosstraffic: true`. A labelled pull request's run ends near 10 minutes
 with goodput's row, whose five transfers must every one complete as well.
 
+### A receipt for checks already run
+
+A session that ran the suite before it pushed used to wait for CI to run the
+same suite on the same tree. `npm run ci:local` runs it once and records that
+it did, and the pull request's `test` shards then do not run it again.
+
+```bash
+git commit                # everything committed, nothing pushed yet
+npm run ci:local          # runs the `test` job's work, amends the commit
+git push
+```
+
+`scripts/ci-local.mjs` needs a clean tree and a last commit that is on no
+branch of `origin`: it never rewrites a pushed commit and never makes an empty
+one. It asks `scripts/ci-scope.mjs` what the branch selects against its merge
+base with `main`, and runs the `test` part of that with the arguments `ci.yml`'s
+`Test` step passes and `WASI_SYSROOT=/usr` unless one is set. It then runs the
+steps that one shard alone has, from their scripts in `ci.yml`. On success it
+adds one trailer to the commit:
+
+```
+Checked-Locally: v1 tree=<git tree of the commit> node=<major> tests=all rest=<name,name|none>
+```
+
+`rest` names every section that skipped something, for a tool the machine lacks
+or another Node version. The command prints each one with its reason, so the
+missing tool can be installed and the run repeated. A step that looks for one
+section's lines and does not find them here, as `The AVX2 path ran` does, puts
+that section in `rest` too. A failed check, any other failed step, or a skip no
+section answers for writes no receipt. Exit 0 is a receipt written or none
+needed, 1 a failed check, 2 a branch or a machine in no state to be checked.
+
+**The tree and the machine.** The suite passes over some checks without a skip
+where the platform, a tool or the account cannot do them, so `rest` would not
+name them. The command therefore refuses to start unless it is on linux-x64 with
+every tool of `NEEDED_TOOLS` in `scripts/ci-local.mjs` on the `PATH`, a CPU with
+AVX2 and BMI2, and root or passwordless `sudo`. It fetches the latest seed
+whatever `build/seed` holds. It also refuses a working tree with anything the
+last commit lacks, files that this clone's own git settings hide from
+`git status` included; what the repository's `.gitignore` files name is not
+looked at.
+
+An instruction count depends on the host's glibc and valgrind
+([`bench/README.md`](../bench/README.md#instruction-counts)). When either is not
+the version in `CI_HOST`, the command does not take the counts: it names
+`instructions` in `rest`, and CI compares them. The section fails in CI when the
+runner is no longer `CI_HOST`, so an image that moves cannot leave the constant
+behind.
+
+**What a receipt covers.** Only the `test` shards, for a change to any file the
+refusals below do not name, `src/` and `runtime/` included. Every other job
+runs as `scope` selects it. With `rest=none` no `test` job is created, unless
+`windows-native` runs, which leaves shard 3 to link its programs. Otherwise CI
+runs only the sections in `rest`, ten to a machine: `simd` on shard 2 and
+`windows` on shard 3, beside the steps that read them, and the others from shard
+1. A section that skips in CI too is no failure there. Shard 3 also runs the
+`windows` section whenever `windows-native` runs, which needs the programs it
+links, and the first shard that runs saves the compiler other jobs restore; with
+none, those jobs build it. `ci-gate` expects `test` to be skipped only when
+`scope` accepted a receipt that leaves nothing, and still fails on any other
+missing job. A receipt speaks for the branch, not for its merge with `main`, and
+any commit after it voids it.
+
+**Who.** The repository variable `NISH_RECEIPT_LOGINS` (Settings → Secrets and
+variables → Actions → Variables) is a comma-separated list of GitHub logins,
+compared whole and without case. The pull request's author and the login that
+triggered the run (`github.triggering_actor`, so a re-run counts whoever re-ran
+it) must both be on it. Both come from the event, never from the commit. While
+the variable is missing, empty or has an entry that is no login, no receipt is
+accepted.
+
+**When it is ignored.** The full selection runs, and the `scope` job's summary
+says why, when:
+
+- the run is not a pull request's, or the pull request is the Release PR, comes
+  from a fork, or has `ci:full` (or `NISH_CI_SCOPE` is `full`);
+- either login is not on the list, or the list accepts nobody;
+- the tree is not the head commit's;
+- the line does not parse, appears twice, has a version other than `v1`, or
+  names a section the suite does not have, or more than 70 of them;
+- `node=` is older than `engines` in `package.json` allows;
+- the change touches a file the suite's own running depends on
+  (`RECEIPT_VOIDS` in `scripts/ci-scope.mjs`: this command, `ci-scope.mjs`,
+  `ci.yml`, the harness files and the lockfile among them);
+- the change touches `tests/run.js`, which holds the suite's harness beside its
+  sections;
+- the change touches a file of a job on another platform (the
+  `pullRequestPaths` of `PLATFORM_LANES` there);
+- the head commit or the changed files could not be read.
+
+**Spot check.** When the tree's hash is divisible by ten, CI runs the whole
+selection although the receipt is valid.
+
+**What this cannot stop.** A receipt is a record, not a proof. Someone on the
+list can write one for checks that did not run, and the spot check finds that
+only one time in ten. Anyone who can push a branch here can also change the
+workflow their own pull request runs, receipt or not.
+
+`scripts/changelog-gen.mjs` drops the trailer, so a squash merge does not carry
+it into the release notes. `node tests/run.js ci-receipt` has a case for every
+refusal above, runs the command in a repository of its own, and fails on a step
+of a single shard that `SHARD_STEPS` in `scripts/ci-local.mjs` does not answer
+for.
+
 ### Link-program results across runs
 
 The `tests/link` programs are about two fifths of a `test` shard's suite:
@@ -447,7 +586,7 @@ PR's dispatched runs.
 
 ### Shards and time limits
 
-Every job stops at 15 minutes (`timeout-minutes`) but `test` (25),
+Every job stops at 15 minutes (`timeout-minutes`) but `test` (40),
 `runtime-net` (20), interop.yml's `arena` (25: its Chromium soak of
 examples/wasm-arena runs ten minutes by design, docs/wp50-wasm-host.md §10)
 and its `quic-interop-runner` rows (30),
@@ -468,6 +607,9 @@ normally downloads nothing, and on a miss it cuts each download attempt at a
 minute and retries twice. Every Homebrew install goes through
 `.github/actions/brew-install`, which keeps the bottles in the cache the same
 way.
+
+`test`'s limit was 25 until shard 1 was cancelled at it on slow runners with no
+check failed (issue #4003). 40 lets a slow run finish and makes nothing faster.
 
 The interop server image (`tests/interop/server.dockerfile`) installs LLVM
 inside `docker build`, where `.github/actions/apt-install` does not run, and
@@ -818,6 +960,15 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   at most that 279 s off it. The projection is also a median: priced from each
   run's own log instead, shard 1 goes from 929 to 857 s, 1,356 to 1,114 s and
   1,060 to 979 s, and on the second of those runners it is still the longest.
+
+  The `std/ui` programs (`ui_app_*`, `ui_bind_*`, `ui_layout_*` and
+  `ui_scenario_*`) ran in shard 1 only, and the ones for `std/ui/layout` took
+  them to 139 and 155 s in two runs of one pull request. Shard 1 of the second,
+  51438772599, was cancelled at its 25 minutes with no check failed. They are a
+  `tail` group now (`uiPrograms`), priced by hand at 150 s from those two logs.
+  `shardOne` stays at 594 s until the next refit, though it still counts the
+  `std/ui` programs its three runs had, so shard 1 is dealt less than its even
+  share rather than more.
 
   `nish-cmp` ran two programs at a time, the harness's default of one per two
   cores, and now runs four (`--jobs 4`). On a sample of 66 of the corpus's
@@ -1209,6 +1360,9 @@ npm run size-report
 sudo apt-get install -y wasi-libc libclang-rt-18-dev-wasm32
 WASI_SYSROOT=/usr node tests/run.js wasi
 ```
+
+`npm run ci:local` runs the `test` job's part for a branch and records it, so CI
+does not repeat it ([above](#a-receipt-for-checks-already-run)).
 
 `npm run test:update` writes a missing case golden but not the per-module
 goldens of `tests/link/` programs; `node tests/run.js <name>
