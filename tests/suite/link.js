@@ -7746,6 +7746,7 @@ export const twice = (n: number): number => n + n;
 `
     )
     const sharedExt = IS_MACHO ? "dylib" : "so"
+    const nmTool = IS_MACHO ? "nm" : (["llvm-nm", "llvm-nm-18"].find(has) ?? "nm")
     // Compiles the library into its own directory, with its header beside it.
     const buildLibrary = async (dir, kind, args, source = lib) => {
       const out = path.join(work, dir)
@@ -7877,7 +7878,6 @@ export const twice = (n: number): number => n + n;
       )
       // What the file exports: the header's functions, and names the runtime owns.
       const shared = label.startsWith("shared")
-      const nmTool = IS_MACHO ? "nm" : (["llvm-nm", "llvm-nm-18"].find(has) ?? "nm")
       const nm = spawnSync(
         nmTool,
         IS_MACHO ? ["-gU", library.file] : ["-g", "--defined-only", ...(shared ? ["-D"] : []), library.file],
@@ -8090,7 +8090,6 @@ int main(void) {
 }
 `
     )
-    const globalsNm = IS_MACHO ? "nm" : (["llvm-nm", "llvm-nm-18"].find(has) ?? "nm")
     await Promise.all(
       ["static", "shared"].map(async (kind) => {
         const { out, file, built } = await buildLibrary(`c-globals-${kind}`, kind, [], globalsLib)
@@ -8101,7 +8100,7 @@ int main(void) {
           `${shown(built)}\n${header}`
         )
         const flags = IS_MACHO ? ["-gU"] : ["-g", "--defined-only", ...(kind === "shared" ? ["-D"] : [])]
-        const nm = spawnSync(globalsNm, [...flags, file], limit)
+        const nm = spawnSync(nmTool, [...flags, file], limit)
         const variables = nm.stdout.split("\n").filter((l) => /\b_?(limit|level|origin)$/.test(l))
         check(
           `interop-lib c-globals-${kind}: the library exports the function and no C variable`,
