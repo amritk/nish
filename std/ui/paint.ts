@@ -168,6 +168,8 @@ export class Paint {
   private made: boolean = false
 
   /**
+   * Starts with an empty list, which the first `update` fills.
+   *
    * @param ui - the tree. Two `Paint`s of one tree do not disturb each other.
    */
   constructor(ui: Ui) {

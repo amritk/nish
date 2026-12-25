@@ -267,6 +267,7 @@ export class CpuPainter {
   private readonly outer: Round = new Round()
   private readonly inner: Round = new Round()
 
+  /** Starts with no picture: call `resize` before anything is drawn. */
   constructor() {
     rasterText(this.font, FONT_ACROSS, GLYPH_DOWN, NO_PIXEL, NO_PIXEL, WHITE, GLYPHS, WHITE)
   }

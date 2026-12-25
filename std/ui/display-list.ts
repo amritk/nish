@@ -117,6 +117,8 @@ export class Picture {
   readonly height: i32
 
   /**
+   * Holds the pixels it is given, without a copy.
+   *
    * @param pixels - `width * height` colours. A painter draws nothing for one that is missing.
    * @param width - the pixels across.
    * @param height - the pixels down.
