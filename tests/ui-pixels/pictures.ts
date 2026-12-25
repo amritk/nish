@@ -144,6 +144,26 @@ const roundClips = (list: DisplayList): void => {
   list.popClip()
 }
 
+// One op of each other kind across an edge that the clip makes soft.
+const softClips = (list: DisplayList): void => {
+  const s = new Shape()
+  list.pushClip(s.place(1, 1, 21, 14).round(7))
+  list.border(s.place(0, 0, 24, 16).round(0), 4, 4, 4, 4, RED)
+  list.popClip()
+  list.pushClip(s.place(25, 1, 21, 14).round(7))
+  list.shadow(s.place(25, 1, 21, 14), 4, BLACK)
+  list.popClip()
+  list.pushClip(s.place(2.5, 18.5, 18, 11))
+  list.arc(11, 24, 10, 3, 0, 360, BLUE)
+  list.popClip()
+  list.pushClip(s.place(26, 17, 19, 14).round(7))
+  const dot: u32[] = []
+  dot.push(BLUE)
+  list.image(s.place(24, 16, 24, 16).round(0), new Picture(dot, 1, 1))
+  list.glyphs(24, 16, 2, WHITE_PAINT, 'MM')
+  list.popClip()
+}
+
 const opacities = (list: DisplayList): void => {
   const s = new Shape()
   list.pushOpacity(0.5)
@@ -267,6 +287,9 @@ export const main = (): i32 => {
   list.clear()
   roundClips(list)
   show('clip-round', list)
+  list.clear()
+  softClips(list)
+  show('clip-soft', list)
   list.clear()
   opacities(list)
   show('opacity', list)

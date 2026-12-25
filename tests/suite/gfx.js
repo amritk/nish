@@ -92,6 +92,8 @@ export const gfxSections = () => {
 
 // `exp`, `sin` and `cos` are the C library's, and two libraries round them differently.
 const PIXEL_LEVELS = 1
+// That moves a pixel here and there. More than this many in one picture is the painter's own rounding.
+const PIXELS_ROUNDED = 8
 
 /** @returns {string} what is wrong with `got`, or "" when it is the picture in `file`. */
 const pictureDiffers = (file, got) => {
@@ -103,6 +105,7 @@ const pictureDiffers = (file, got) => {
     return `${got.width} by ${got.height} pixels, where the golden has ${want.width} by ${want.height}`
   }
   const off = []
+  let rounded = 0
   for (let at = 0; at < want.rgb.length; at += 3) {
     const [a, b] = [want.rgb.subarray(at, at + 3), got.rgb.subarray(at, at + 3)]
     if (a.some((level, channel) => Math.abs(level - b[channel]) > PIXEL_LEVELS)) {
@@ -110,7 +113,12 @@ const pictureDiffers = (file, got) => {
       off.push(
         `(${pixel % want.width}, ${Math.floor(pixel / want.width)}) is ${b.toString("hex")}, not ${a.toString("hex")}`
       )
+    } else if (!a.equals(b)) {
+      rounded++
     }
+  }
+  if (off.length === 0 && rounded > PIXELS_ROUNDED) {
+    return `${rounded} pixels differ by one level, where rounding explains ${PIXELS_ROUNDED}`
   }
   return off.length === 0 ? "" : `${off.length} pixels differ:\n${off.slice(0, 8).join("\n")}`
 }

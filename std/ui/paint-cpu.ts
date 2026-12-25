@@ -20,8 +20,9 @@
  *
  * **An edge is smoothed by distance.** The part of a pixel that a shape covers is
  * 0.5 less the distance from the pixel's centre to the shape's edge, held to 0 and
- * 1. So an edge on a whole pixel is sharp, and a shape thinner than a pixel comes
- * out heavier than its area. The distance to a round box follows Inigo Quilez's
+ * 1. So an edge on a whole pixel is sharp. A shape thinner than a pixel may come out
+ * heavier than its area, and a gap that thin, as a sweep of 359.99 degrees leaves in
+ * a ring, wider than it is. The distance to a round box follows Inigo Quilez's
  * published description, "2D distance functions", with each corner on its own so
  * that a radius may reach past the middle.
  *
@@ -351,7 +352,8 @@ export class CpuPainter {
   }
 
   /**
-   * Draws what changed in a tree since `paint.update` was called before.
+   * Draws what changed in a tree since `paint.update` was called before. It
+   * takes off any `limit` that was set, before it draws and after.
    *
    * @param paint - the tree's paint, after `update`.
    */

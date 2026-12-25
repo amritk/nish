@@ -4214,8 +4214,8 @@ page of its own, [Native UI](ui.md). [`nish/ui/app`](#nishuiapp) gives it the wi
 
 Runs a `nish/ui/node` tree in a window, on `nish/gfx`'s frame loop: a `UiApp`
 asks for a frame at the first change, so a program that waits for events sleeps
-until there is one. Your program draws the nodes in its `painter`. See
-[A tree in a window](ui.md#a-tree-in-a-window).
+until there is one. It draws the nodes too, unless your program sets a `painter`
+to do that. See [A tree in a window](ui.md#a-tree-in-a-window).
 
 ## `nish/ui/layout`
 

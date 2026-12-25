@@ -7,7 +7,9 @@
 // examples/ui/hud.ts never waits: every turn draws, and its bar is read off the
 // frame over the game's own sprite. Then both are built for wasm32 and drawn
 // in headless Chromium, and the todo list is driven through page-gfx.mjs's own
-// loop and input with a frame callback this file calls by hand.
+// loop and input with a frame callback this file calls by hand. A third program,
+// written here, has no painter: what it lends the page is read over windows of
+// several sizes, one of them past what a runner takes.
 //
 // The offscreen runs are the examples' own text with `main` swapped for one
 // that sets an offscreen size and prints what it reached, beside a copy of
@@ -516,17 +518,28 @@ const windowChecks = ({ has, check, skip, shown, root, buildDir }, kit, env) => 
   )
 }
 
+// Loads the module in `dir` as a page does, with `lent` as what takes a lent frame.
+const pageStart = (dir) => `import fs from "node:fs"
+import { loadSync } from ${JSON.stringify(pathToFileURL(path.join(dir, "main.mjs")).href)}
+
+const imports = { "nish/page/gfx": { nishPageGfxPresent: (...frame) => lent(...frame) } }
+const game = loadSync(fs.readFileSync(${JSON.stringify(path.join(dir, "main.wasm"))}), imports)
+`
+
 // Drives the todo list's module as a page does, through page-gfx.mjs's own
 // loop and input, but calls the frame callback itself, so that "nothing is
 // scheduled" is a fact to read and not a time to wait. It prints one line a
 // moment: the frames drawn, whether a callback is owed, and the tint of the
 // picked row (GFX_INSTANCES holds 16 floats a sprite, the tint its last four).
-const pageDriver = (root, dir) => `import fs from "node:fs"
-import { loadSync } from ${JSON.stringify(pathToFileURL(path.join(dir, "main.mjs")).href)}
+const pageDriver = (root, dir) => `${pageStart(dir)}
 import { createGfxInput, createGfxLoop } from ${JSON.stringify(pathToFileURL(path.join(root, "runtime", "page-gfx.mjs")).href)}
 import { ringOver } from ${JSON.stringify(pathToFileURL(path.join(root, "runtime", "page.mjs")).href)}
 
-const game = loadSync(fs.readFileSync(${JSON.stringify(path.join(dir, "main.wasm"))}))
+// The painter draws sprites, so a frame lent here would be the runner's mistake.
+const lent = () => {
+  console.log("lent")
+  return 1
+}
 let owed = null
 let clock = 0
 let tint = "none"
@@ -614,31 +627,95 @@ const RELEASE_LINES = [
 const ASKS_WHEN_FULL =
   "      if (ringFree(GFX_INPUT) < GFX_EVENT_WORDS) {\n        requestRedraw()\n      }\n"
 
-/** Runs `pageDriver` over the module in `dir`. */
-const drivePage = (root, dir) => {
+// A red node at the top left of a blue window, and no painter.
+const LENDS = `import { Rt } from "nish/signals"
+import { UiApp } from "nish/ui/app"
+import { makeUi } from "nish/ui/node"
+
+const APPS = new Array<UiApp | null>(1)
+
+export const start = (): void => {
+  const app = new UiApp(makeUi(new Rt()))
+  app.paint.backdrop = 0x0000ff
+  app.ui.row().width(100).height(50).background(0xff0000)
+  APPS[0] = app
+}
+
+export const draw = (scale: f64): void => {
+  const app = APPS[0]
+  if (app !== null) {
+    app.ui.viewport(-1, -1, scale)
+    app.draw()
+  }
+}
+`
+
+// Up, down, past the cap at one scale and at another, and back.
+const LENT = [
+  { canvas: [1200, 700, 1], line: "1200 700 true ff0000 0000ff 100" },
+  { canvas: [1201, 700, 1], line: "1201 700 true ff0000 0000ff 100" },
+  { canvas: [3840, 2048, 1], line: "3840 2048 true ff0000 0000ff 100" },
+  { canvas: [3840, 2160, 1], line: "3739 2103 true ff0000 0000ff 97" },
+  { canvas: [3840, 2160, 2], line: "3739 2103 true ff0000 0000ff 195" },
+  { canvas: [1200, 700, 1], line: "1200 700 true ff0000 0000ff 100" },
+]
+const LENT_LINES = LENT.map(({ line }) => line)
+
+// Draws the module in `dir` as a page does over canvases of several sizes, and prints
+// what each frame lent: its sides, whether the runner takes that many pixels (4096 by
+// 1920, which is GFX_FRAMEBUFFER_MAX_LENT), its first and last pixel, and how far the node goes.
+const lendDriver = (root, dir) => `${pageStart(dir)}
+import { writeWindowSize } from ${JSON.stringify(pathToFileURL(path.join(root, "runtime", "page-gfx.mjs")).href)}
+
+let said = "nothing"
+const lent = (ptr, at, n, width, height) => {
+  const count = width * height
+  const pixels = new Int32Array(game.memory.buffer, ptr + at * 4, count)
+  const hex = (pixel) => pixel.toString(16).padStart(6, "0")
+  const red = pixels.subarray(0, width).lastIndexOf(0xff0000) + 1
+  said = [width, height, n >= count && count <= 4096 * 1920, hex(pixels[0]), hex(pixels[count - 1]), red].join(" ")
+  return 1
+}
+game.start()
+for (const [width, height, scale] of ${JSON.stringify(LENT.map(({ canvas }) => canvas))}) {
+  writeWindowSize(game.memory, game.layout.GFX_FRAMEBUFFER_WINDOW, width, height)
+  said = "nothing"
+  game.draw(scale)
+  console.log(said)
+}
+`
+
+// The factor a mutant drops so that a picture is as large as its window.
+const SHRINKS = " * shrink"
+
+/** Runs what `driver` writes for the module in `dir`. */
+const drivePage = (root, dir, driver) => {
   const script = path.join(dir, "drive.mjs")
-  fs.writeFileSync(script, pageDriver(root, dir))
+  fs.writeFileSync(script, driver(root, dir))
   return spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8", timeout: 60000 })
 }
 
-/**
- * Runs `pageDriver` over the todo list and the runner in one file, with
- * `dropped` taken out. Answers no status when it is not there exactly once.
- */
-const drivePageMutant = (helpers, name, dropped) => {
+/** Builds `text` for a page as the program `name`, and runs what `driver` writes over it. */
+const driveText = (helpers, name, text, driver) => {
   const { root, buildDir } = helpers
-  const example = fs.readFileSync(path.join(root, "examples", "ui", "todos.ts"), "utf8")
-  const text = joined([runnerText(root), example.replace(APP_IMPORT, "")])
-  if (text.split(dropped).length !== 2) {
-    return { stdout: "", stderr: `${name}: the text to drop is not there exactly once` }
-  }
-  const copy = path.join(buildDir, `gfx-ui-web-${name}-src`)
-  fs.rmSync(copy, { recursive: true, force: true })
-  fs.mkdirSync(copy, { recursive: true })
-  fs.writeFileSync(path.join(copy, "todos.ts"), text.replace(dropped, ""))
+  const from = path.join(buildDir, `gfx-ui-web-${name}-src`)
+  fs.rmSync(from, { recursive: true, force: true })
+  fs.mkdirSync(from, { recursive: true })
+  fs.writeFileSync(path.join(from, "app.ts"), text)
   const dir = path.join(buildDir, `gfx-ui-web-${name}`)
-  const built = buildWasm(helpers, path.join(copy, "todos.ts"), dir)
-  return built.status === 0 ? drivePage(root, dir) : built
+  const built = buildWasm(helpers, path.join(from, "app.ts"), dir)
+  return built.status === 0 ? drivePage(root, dir, driver) : built
+}
+
+/**
+ * Runs `driver` over `program` and the runner in one file, with `was` made
+ * `is`. Answers no status when `was` is not there exactly once.
+ */
+const drivePageMutant = (helpers, name, program, driver, was, is) => {
+  const text = joined([runnerText(helpers.root), program.replace(APP_IMPORT, "")])
+  return text.split(was).length === 2
+    ? driveText(helpers, name, text.replace(was, is), driver)
+    : { stdout: "", stderr: `${name}: the text to change is not there exactly once` }
 }
 
 /** What Chromium answered for `frames` frames of the module in `dir`. */
@@ -673,7 +750,7 @@ const browserChecks = (helpers) => {
     }
     dirs[name] = dir
   }
-  const driven = drivePage(root, dirs.todos)
+  const driven = drivePage(root, dirs.todos, pageDriver)
   check(
     "gfx: in a page, nish/ui/app draws the event's frame and the painter's mark, and owes no frame between",
     driven.status === 0 && driven.stdout.startsWith(`${PAGE_LINES.join("\n")}\n`),
@@ -684,13 +761,14 @@ const browserChecks = (helpers) => {
     driven.status === 0 && driven.stdout.endsWith(`\n${RELEASE_LINES.join("\n")}\n`),
     shown(driven)
   )
-  const spun = drivePageMutant(helpers, "spins", WAITS)
+  const todos = fs.readFileSync(path.join(root, "examples", "ui", "todos.ts"), "utf8")
+  const spun = drivePageMutant(helpers, "spins", todos, pageDriver, WAITS, "")
   check(
     "gfx: in a page, a mutant of examples/ui/todos.ts that does not wait for events owes a frame when idle",
     spun.status === 0 && spun.stdout.includes("idle frames 2 owed true "),
     shown(spun)
   )
-  const stuck = drivePageMutant(helpers, "stuck", ASKS_WHEN_FULL)
+  const stuck = drivePageMutant(helpers, "stuck", todos, pageDriver, ASKS_WHEN_FULL, "")
   check(
     "gfx: in a page, a mutant of nish/ui/app that asks for no frame when the ring is full never takes the release",
     stuck.status === 0 &&
@@ -698,6 +776,19 @@ const browserChecks = (helpers) => {
       stuck.stdout.includes("filled frames 4 owed false ") &&
       stuck.stdout.endsWith("\nunsent 7\n"),
     shown(stuck)
+  )
+  const lends = driveText(helpers, "lends", LENDS, lendDriver)
+  check(
+    "gfx: in a page, nish/ui/app with no painter lends a picture as large as the canvas, or as large as the page takes",
+    lends.status === 0 && lends.stdout === `${LENT_LINES.join("\n")}\n`,
+    shown(lends)
+  )
+  const large = drivePageMutant(helpers, "uncapped", LENDS, lendDriver, SHRINKS, "")
+  check(
+    "gfx: in a page, a mutant of nish/ui/app that makes no picture smaller lends nothing to a canvas past what the page takes",
+    large.status === 0 &&
+      large.stdout.startsWith(`${LENT_LINES.slice(0, 3).join("\n")}\nnothing\nnothing\n`),
+    shown(large)
   )
   const list = drawInChromium(helpers, dirs.todos, 1)
   if (list.skip !== undefined || list.adapter === false) {

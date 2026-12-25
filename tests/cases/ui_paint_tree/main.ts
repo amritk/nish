@@ -153,6 +153,6 @@ export const main = (): i32 => {
   }
   t.eqI32('no frame differs from one drawn from nothing', wrong, -1)
   t.ok('most frames drew less than the window', small > STEPS / 2)
-  t.ok('ranges that nothing uses are taken out', most < 300)
+  t.ok('the list stays about as long as the tree', most < 300)
   return t.done()
 }

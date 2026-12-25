@@ -182,21 +182,23 @@ export class Paint {
    *
    * @param width - the window's width in device pixels.
    * @param height - the window's height in device pixels.
+   * @param shrink - how large the picture is for each device pixel. Below 1 for a picture smaller than its window, whose own `width` and `height` are then given.
    */
-  update(width: i32, height: i32): void {
+  update(width: i32, height: i32, shrink: f64 = 1): void {
     const { ui } = this
+    const scale = ui.scale * shrink
     const { frames, laidOut, painted } = ui.dirty
     const isSame =
       this.width === width &&
       this.height === height &&
-      this.scale === ui.scale &&
+      this.scale === scale &&
       this.behind === this.backdrop
     const isNext = frames === this.frames + 1
     const isSeen = frames === this.frames
     this.frames = frames
     this.width = width
     this.height = height
-    this.scale = ui.scale
+    this.scale = scale
     this.behind = this.backdrop
     this.damageCount = 0
     if (isSame && isSeen) {
@@ -589,11 +591,13 @@ export class Paint {
     const { list, scale, box, ui } = this
     const { id } = n
     const { layout } = ui
-    // The layout put each edge on a device pixel, and dividing by the scale may have moved it off by a rounding.
+    // The layout put each edge on a device pixel, which is off a pixel of a picture that was shrunk.
+    // At full size, dividing by the scale may have moved it off by a rounding.
     const x = Math.round(n.x() * scale)
     const y = Math.round(n.y() * scale)
-    const w = Math.round(n.w() * scale)
-    const h = Math.round(n.h() * scale)
+    // From the far edges, so that two nodes that touch still do in a picture that was shrunk.
+    const w = Math.round((n.x() + n.w()) * scale) - x
+    const h = Math.round((n.y() + n.h()) * scale) - y
     this.left = 0
     this.top = 0
     this.right = 0

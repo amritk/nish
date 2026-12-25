@@ -343,7 +343,8 @@ drew 10,10 to 30,30, the dot is 65280
 - **`opacity` makes each thing in a node fainter on its own**, its children
   included. Where two of them overlap, the lower one shows through.
 - **Text is drawn in one small font**, scaled to the `fontSize`. It has the
-  characters of ASCII, and draws one `?` for each byte of any other character.
+  printable characters of ASCII, and draws one `?` for each byte of any other
+  character, a tab or a line break included.
 - **An image is not drawn yet**, and `checked` and `pressed` change nothing you
   can see.
 
@@ -549,7 +550,12 @@ run a program in a web page, where the page calls the exported `start` and `draw
 - **Leave `painter` unset and the tree is drawn for you**, as
   [`Paint` draws it](#drawing-a-tree), over white. Give the bar a height and a
   `background` and this program needs no `paint` of its own.
-  `app.paint.backdrop` is the colour behind the tree.
+  `app.paint.backdrop` is the colour behind the tree. A viewport with no
+  area draws nothing: that frame is left empty.
+- **A very large window is drawn smaller and stretched to fit.** This
+  starts above 7,864,320 pixels: a window of 3840 x 2160 is drawn at 3739 x 2103.
+  The layout, and the numbers in `event.x` and `event.y`, stay those of the
+  window.
 - **Keep one `Camera2D` and one `SpriteBatch`**, and set the batch's `count` to 0
   to start a frame. A new camera for each frame keeps its memory until the
   program ends.

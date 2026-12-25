@@ -127,6 +127,7 @@ const many = (t: Suite): void => {
     dot.background(0x00ff00)
   }
   t.eqStr('nine are the whole window', frame(paint), '0,0,100,60')
+  t.ok('and the eight of the frame before are gone', paint.damageRight(1) === 0 && paint.damageBottom(1) === 0)
 }
 
 const joins = (t: Suite): void => {
@@ -157,6 +158,9 @@ const joins = (t: Suite): void => {
     }
   }
   t.eqI32('nothing of a node with no opacity is walked', ops, 1)
+  t.ok('the one op walked is past the first of the list', paint.spanStart(0) > 0)
+  paint.walk(7)
+  t.ok('a walk of no rectangle finds nothing, and nothing of the walk before', paint.spanCount === 0 && paint.spanStart(0) === 0 && paint.spanLength(0) === 0)
 }
 
 // Nodes that need more ops, and text that needs more bytes, move to the end of

@@ -38,7 +38,7 @@
  */
 
 import { requestRedraw } from "../gfx/clock"
-import { GFX_FRAMEBUFFER_WINDOW, gfxPresentPixels } from "../gfx/framebuffer"
+import { GFX_FRAMEBUFFER_MAX_LENT, GFX_FRAMEBUFFER_WINDOW, gfxPresentPixels } from "../gfx/framebuffer"
 import { GFX_EVENT_WORDS, GFX_INPUT, gfxReadInput } from "../gfx/input"
 import { ringFree } from "../host/ring"
 import { rasterFrame } from "../raster"
@@ -81,6 +81,25 @@ const sidePixels = (asked: i32, scale: f64, window: i32): i32 => {
   const side = Math.round(toF64(asked) * scale)
   return window > 0 && side > toF64(window) ? window : toI32(side)
 }
+
+/**
+ * How much smaller a picture is than its window. The runner takes
+ * `GFX_FRAMEBUFFER_MAX_LENT` pixels and stretches them over the window, so a
+ * larger window (3840 by 2160 is one) shows a smaller picture and not an empty
+ * frame. The layout and the events still count the window's own pixels.
+ *
+ * @param across - the window's width in device pixels.
+ * @param down - the window's height in device pixels.
+ * @returns the picture's side for each pixel of the window's, 1 when the runner takes them all.
+ */
+const shrinkFor = (across: i32, down: i32): f64 => {
+  const most = toF64(GFX_FRAMEBUFFER_MAX_LENT)
+  const area = toF64(across) * toF64(down)
+  return area > most ? Math.sqrt(most / area) : 1
+}
+
+// Rounded down, so that the two sides together are never past what the runner takes.
+const shrunk = (side: i32, shrink: f64): i32 => toI32(Math.floor(toF64(side) * shrink))
 
 /** One `Ui`, on the frame loop. */
 export class UiApp {
@@ -174,12 +193,15 @@ export class UiApp {
    */
   private present(): void {
     const { ui, paint, pixels } = this
-    const width = sidePixels(ui.windowW, ui.scale, GFX_FRAMEBUFFER_WINDOW[0])
-    const height = sidePixels(ui.windowH, ui.scale, GFX_FRAMEBUFFER_WINDOW[1])
+    const across = sidePixels(ui.windowW, ui.scale, GFX_FRAMEBUFFER_WINDOW[0])
+    const down = sidePixels(ui.windowH, ui.scale, GFX_FRAMEBUFFER_WINDOW[1])
+    const shrink = shrinkFor(across, down)
+    const width = shrunk(across, shrink)
+    const height = shrunk(down, shrink)
     if (!pixels.resize(width, height)) {
       return
     }
-    paint.update(width, height)
+    paint.update(width, height, shrink)
     pixels.repaint(paint)
     const { frame } = pixels
     if (frame !== null) {

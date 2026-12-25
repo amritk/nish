@@ -230,7 +230,7 @@ export class DisplayList {
    */
   num(op: i32, i: i32): f64 {
     const { nums } = this
-    if (op < 0 || op >= OPS || i < 0 || i >= OP_NUMS) {
+    if (op < 0 || op >= this.length || op >= OPS || i < 0 || i >= OP_NUMS) {
       return NONE
     }
     const at = op * OP_NUMS + i
@@ -246,7 +246,7 @@ export class DisplayList {
    */
   colour(op: i32, i: i32): u32 {
     const { colours } = this
-    if (op < 0 || op >= OPS || i < 0 || i >= OP_COLOURS) {
+    if (op < 0 || op >= this.length || op >= OPS || i < 0 || i >= OP_COLOURS) {
       return BLANK
     }
     const at = op * OP_COLOURS + i
@@ -261,7 +261,7 @@ export class DisplayList {
    */
   kind(op: i32): Op {
     const { kinds } = this
-    return op >= 0 && op < toI32(kinds.length) ? kinds[op] : Op.ClipPop
+    return op >= 0 && op < this.length && op < toI32(kinds.length) ? kinds[op] : Op.ClipPop
   }
 
   /**
@@ -272,7 +272,7 @@ export class DisplayList {
    */
   picture(op: i32): Picture | null {
     const { pictures } = this
-    return op >= 0 && op < toI32(pictures.length) ? pictures[op] : null
+    return op >= 0 && op < this.length && op < toI32(pictures.length) ? pictures[op] : null
   }
 
   /**
@@ -283,7 +283,7 @@ export class DisplayList {
    */
   byte(i: i32): u8 {
     const { bytes } = this
-    return i >= 0 && i < toI32(bytes.length) ? bytes[i] : 0
+    return i >= 0 && i < this.byteLength && i < toI32(bytes.length) ? bytes[i] : 0
   }
 
   /**

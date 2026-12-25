@@ -52,6 +52,31 @@ const numbers = (t: Suite): void => {
   t.ok('an opacity is from 0 to 1', list.num(2, 0) === 1 && list.num(3, 0) === 0 && list.num(4, 0) === 0)
   t.ok('an op that is not there has no numbers', list.num(5, 0) === 0 && list.num(-1, 0) === 0 && list.colour(9, 0) === 0)
   t.ok('nor a picture, nor a byte', list.picture(9) === null && list.picture(0) === null && list.byte(0) === 0)
+}
+
+// The arrays keep what an op held once it is taken out, so each reader has to know that it is gone.
+const gone = (t: Suite): void => {
+  const s = new Shape()
+  const list = new DisplayList()
+  const none: u32[] = []
+  const last = (what: string): void => {
+    t.ok(`${what}, an op has no number, colour or kind`, list.num(1, 2) === 0 && list.colour(1, 0) === 0 && list.kind(1) === Op.ClipPop)
+    t.ok(`${what}, it has no picture and its text no bytes`, list.picture(1) === null && list.byte(0) === 0)
+  }
+  const fills = (): void => {
+    list.fill(s.place(1, 2, 3, 4).round(2), opaque(RED))
+    list.image(s.place(5, 6, 7, 8), new Picture(none, 4, 4))
+  }
+  fills()
+  list.clear()
+  last('after clear')
+  list.glyphs(1, 2, 3, opaque(RED), 'one')
+  list.glyphs(1, 2, 3, opaque(RED), 'two')
+  list.clear()
+  last('after a clear of text')
+  fills()
+  list.cut(1, 0)
+  last('after cut')
   list.clear()
   list.arc(8, 8, 6, 0, 0, 360, opaque(RED))
   t.ok('an op made where another was has none of its numbers', list.length === 1 && list.num(0, 6) === 0 && list.colour(0, 1) === 0)
@@ -178,6 +203,7 @@ const sizes = (t: Suite): void => {
 export const main = (): i32 => {
   const t = new Suite('ui_paint_list')
   numbers(t)
+  gone(t)
   stops(t)
   pairs(t)
   pictures(t)
