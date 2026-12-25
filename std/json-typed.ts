@@ -399,8 +399,10 @@
  * its `JSON_KEYWORD_*` constant. An integer bound is an `icmp`; an `f64`
  * bound fails unless the ordered test passes, so `NaN` fails every one; a
  * `JsonNumber` and `multipleOf` on a fraction are compared exactly on the
- * number's text. A length counts code points. A pattern is compiled on
- * each check and tested in time linear in the string. The checks are
+ * number's text. A length counts code points. A pattern is compiled
+ * once per decoder and tested in time linear in the string, and what the
+ * `multipleOf`s of one input divide in decimal is bounded by
+ * `JsonLimits.maxMultipleOfSteps`. The checks are
  * `nish/json-constraints`'s, linked only into a program with a class that
  * declares `constraints`.
  * A `null` in a `| null` field is not checked. Encoding checks nothing.
@@ -502,6 +504,8 @@ import {
   JSON_TOK_OBJECT_END,
   JSON_TOK_STRING,
   JSON_TOK_TRUE,
+  JsonCheckState,
+  JsonHeldPatterns,
   JsonLimits,
   JsonTokenizer,
 } from "nish/json-tokenizer"
@@ -780,12 +784,12 @@ export class JsonNumber {
   }
 
   /**
-   * The number's text.
-   *
-   * @returns A new string of the text, exactly as it was decoded or set.
+   * The number's text, exactly as it was decoded or set.
+   * @returns A new string, `""` when `count` was set outside `bytes`.
    */
   text(): string {
-    return String.fromBytes(this.bytes, 0, this.count)
+    const { bytes, count } = this
+    return count < 0 || count > toI32(bytes.length) ? "" : String.fromBytes(bytes, 0, count)
   }
 
   /**
@@ -1060,10 +1064,10 @@ const jsonNumericF64 = (src: u8[], from: i32, end: i32): f64 => {
 
 /**
  * One decoding: a tokenizer over the input and the sticky error. Make one per
- * connection and `reset` it per request. Besides what it decodes, a
- * `pattern`, `uniqueItems` or `multipleOf` constraint allocates in
- * `nish/json-constraints`: the regex and its match, the sorted copy, the
- * number's text.
+ * connection and `reset` it per request. Besides what it decodes, two
+ * constraints allocate in `nish/json-constraints`: a `pattern` the first time
+ * this decoder checks it, which `reset` keeps, and `uniqueItems` its sorted
+ * copy on each check.
  */
 export class JsonDecoder {
   /**
@@ -1113,8 +1117,9 @@ export class JsonDecoder {
   }
 
   /**
-   * Starts over on `src[off, off + len)`, keeping the limits, `ignoreUnknown`
-   * and `maxMapKeys`, and clearing any error and the count of map keys taken.
+   * Starts over on `src[off, off + len)`, keeping the limits, `ignoreUnknown`,
+   * `maxMapKeys` and the patterns compiled so far, and clearing any error, the
+   * count of map keys taken and the `multipleOf` steps spent.
    *
    * @param src The bytes that hold the next input.
    * @param off Where it starts in `src`.
@@ -1206,9 +1211,7 @@ export class JsonDecoder {
    *
    * @returns The token's text.
    *
-   * @internal Called by `nish/json-constraints`'s `jsonCheckMultipleOf`,
-   *   which the decoder the compiler writes for a class's `constraints`
-   *   calls.
+   * @internal Called by `JsonCoerceDecoder.string`.
    */
   tokenText(): string {
     const tok: JsonTokenizer = this.tok
@@ -1219,6 +1222,69 @@ export class JsonDecoder {
       return String.fromBytes(src, start, end)
     }
     return ""
+  }
+
+  /**
+   * What this decoder's `constraints` keep between inputs, made on the first
+   * call, before any step is spent, so the steps left are still the limit. It
+   * hangs off the tokenizer, which has the room and is what `reset` resets.
+   *
+   * @returns The state, the same one on every call.
+   */
+  private checkState(): JsonCheckState {
+    const tok: JsonTokenizer = this.tok
+    const made: JsonCheckState | null = tok.checks
+    if (made !== null) {
+      return made
+    }
+    const state = new JsonCheckState(tok.multipleOfStepsLeft)
+    tok.checks = state
+    return state
+  }
+
+  /**
+   * Spends `steps` of what this input has left of
+   * `JsonLimits.maxMultipleOfSteps`.
+   *
+   * @param steps How many digits a `multipleOf` check would divide.
+   * @returns `false`, spending none, when fewer than `steps` are left.
+   *
+   * @internal Called by `nish/json-constraints`'s `jsonCheckMultipleOf`.
+   */
+  takeMultipleOfSteps(steps: i32): boolean {
+    // Keeps the limit before any of it is spent, for `reset` to give back.
+    this.checkState()
+    const tok: JsonTokenizer = this.tok
+    const left: i32 = tok.multipleOfStepsLeft
+    if (steps < 0 || steps > left) {
+      return false
+    }
+    tok.multipleOfStepsLeft = left - steps
+    return true
+  }
+
+  /**
+   * The patterns this decoder has compiled, for `jsonCheckPattern`.
+   *
+   * @returns What `holdPatterns` was last given, or `null` before that.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/features/json/emit.ts.
+   */
+  heldPatterns(): JsonHeldPatterns | null {
+    return this.tok.checks?.patterns ?? null
+  }
+
+  /**
+   * Keeps `patterns`, which `jsonCheckPattern` answered, for the next check.
+   *
+   * @param patterns Every pattern this decoder has compiled.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/features/json/emit.ts.
+   */
+  holdPatterns(patterns: JsonHeldPatterns | null): void {
+    this.checkState().patterns = patterns
   }
 
   /**

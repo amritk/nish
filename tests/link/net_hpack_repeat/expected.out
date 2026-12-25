@@ -1,0 +1,72 @@
+PASS  a new one holds nothing
+PASS  it holds each field at its place
+PASS  and nothing past the last
+PASS  not at another place
+PASS  not with another value of the same length
+PASS  not with another name of the same length
+PASS  not with the octets split elsewhere
+PASS  cut leaves the first field and its bytes
+PASS  nothing is kept after stop, and its bytes stay
+PASS  until a cut, which drops the bytes past the fields kept
+PASS  forget keeps the bytes and no field
+PASS  cut to none empties it
+PASS  the 64th field is kept and the 65th is not
+PASS  1,024 octets are kept, the next is not, nor any field after it
+PASS  the first block
+PASS  the same again
+PASS  another date
+PASS  another last value
+PASS  one field more
+PASS  one field fewer
+PASS  another status
+PASS  a status the static table holds by name alone
+PASS  no date
+PASS  the program's own date
+PASS  a cookie, which is never kept
+PASS  the same cookie
+PASS  another cookie
+PASS  the fields around the cookie without it
+PASS  trailers
+PASS  the same head and trailers
+PASS  other trailers
+PASS  the first trailers again
+PASS  a request refused with 431
+PASS  and again
+PASS  a block after it
+PASS  a block past both caps
+PASS  the same
+PASS  a short one after it
+PASS  a repeated block that owes a table size update
+PASS  the block after it, which owes none
+PASS  a 431 that owes one
+PASS  the 431 after it
+PASS  all 28 were answered with a frame
+PASS  the block about to be repeated is sent
+PASS  a bad field after a repeated block is refused
+PASS  a repeated block with a name too many is refused
+PASS  and with a value too many
+PASS  and one that adds a value with a line break
+PASS  the refusals left the next block as it was
+PASS  a block is kept to be marked
+PASS  a field in the kept block is not checked again
+PASS  and the kept bytes are what goes out
+PASS  kept trailers go out as they are
+PASS  and so does a kept 431
+PASS  the field before authorization is kept
+PASS  authorization is not
+PASS  nor the field after it
+PASS  the field before proxy-authorization is kept
+PASS  proxy-authorization is not
+PASS  nor the field after it
+PASS  the field before cookie is kept
+PASS  cookie is not
+PASS  nor the field after it
+PASS  the field before set-cookie is kept
+PASS  set-cookie is not
+PASS  nor the field after it
+PASS  an open connection keeps its last head and trailers
+PASS  a closed one keeps no head
+PASS  nor trailers
+PASS  and the storage both were in is zeroed
+PASS  a restarted connection's first block
+hpack repeat: 71 passed, 0 failed, 0 skipped

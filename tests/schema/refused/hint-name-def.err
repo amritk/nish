@@ -1,0 +1,1 @@
+schema: refused/hint-name-def.json: #/$defs/A: class `this` is a name the language keeps for itself; --name #/$defs/A=<Name> settles it

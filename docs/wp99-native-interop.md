@@ -448,10 +448,19 @@ reached only through modules the build generates (D9).
   that does not match it, and only the memory facts are taken on trust, from
   Nish's review. A `u8[]` then crosses to `read` or `compress` with no copy
   and no C file. A function that keeps the pointer, or whose size is not one
-  parameter, stays opaque. So does a closer whose opener hands the handle
-  back through a pointer argument, as sqlite's do; `std/sqlite` owns those.
-  A buffer that must not share storage with another is marked, and a call
-  that passes one array as both stops before C runs.
+  parameter, stays opaque. A buffer that must not share storage with another
+  is marked, and a call that passes one array as both stops before C runs.
+- **S24**: `sqlite3_open_v2` returns its handle through a `sqlite3 **`
+  argument, which `ownership_returns` cannot mark. `annotate("nish:owns(T)")`
+  on that parameter does. The function becomes the constructor of S9's handle
+  class, through a companion C function that returns the handle and stores the
+  C result in the class's `status`. A handle C gave is owned whatever the
+  status, so a failed open is still closed. A function that uses the handle
+  and cannot be a method, such as `sqlite3_exec` with its callback, takes the
+  handle class itself as a parameter. For a handle type of Nish's own
+  annotations, only a library function whose prototype Nish reviewed is bound,
+  and the class's pointer is read only in its own module, so nothing that
+  frees the handle a second time is reachable.
 - **S13**: a `declare function`, `declare class` with fields, `declare const`
   or `declare let` that binds a C symbol outside a generated module is
   refused. There is no escape hatch. `std/sqlite.ts`, `std/gpu/sys.ts` and
@@ -623,8 +632,8 @@ What Nish lacks for this, measured against the 0.55.0 seed:
 Each stage is one pull request. The order is by dependency and by what it
 unlocks in §3's table. The stages are built in the order the plan lists them,
 which is not their number: S22 is first of the open ones, then S2, S5, S6, S7,
-S8, S9, S11, S12, S23 and S13, then the rest (decided by the owner on
-2026-12-22; S23 added on 2026-12-23).
+S8, S9, S25, S11, S12, S23, S24 and S13, then the rest (decided by the owner on
+2026-12-22; S23 and S24 added on 2026-12-23, S25 on 2026-12-24).
 
 | Stage | Unlocks | Depends on |
 | --- | --- | --- |
@@ -637,12 +646,14 @@ S8, S9, S11, S12, S23 and S13, then the rest (decided by the owner on
 | S6 unions, bitfields, packed, aligned, anonymous | `yaml.h`, most system structs | S5 |
 | S7 variadic calls; refuse the fixed-arity hole | 29 variadics; closes Apple arm64 UB | S5 |
 | S8 C globals | 14 variables | — |
-| S9 c-import handle classes from header ownership, callback parameters, macro and inline wrappers | 191 macros; no bare owned `CPtr`; #1997's callbacks from a header | S1, #1997 |
+| S9 c-import handle classes from header ownership, macro and inline wrappers | 191 macros; no bare owned `CPtr` | S1, S2 |
+| S25 callback parameters and C array globals from c-import | #1997's callbacks from a header; an array global as its address | S2, S8, S9, S22 |
 | S10 stored callbacks, function-pointer fields, `CFn` | the 95 not covered by #1997 | #1997, S5 |
 | S11 `nish.link` plumbing | real library builds | S1 |
-| S12 `nish.cImports`, `c:` modules generated at build time | declarations that match the linked header | S1, S9, S11 |
-| S23 reviewed annotations for libc, zlib, sqlite, OpenSSL | `u8[]` and `null` straight to the common libraries | S12 |
-| S13 C only through generated modules | no hand-written signature can drift | S6, S7, S8, S9, S12, S23 |
+| S12 `nish.cImports`, `c:` modules generated at build time | declarations that match the linked header | S1, S7, S9, S11, S25 |
+| S23 reviewed annotations for libc, zlib, sqlite, OpenSSL | `u8[]` and `null` straight to the common libraries | S12, S25 |
+| S24 owned handles returned through a pointer argument | sqlite connections and statements from `sqlite3.h` | S9, S12, S22, S23, S25 |
+| S13 C only through generated modules | no hand-written signature can drift | S6, S7, S8, S9, S12, S23, S24, S25 |
 | S14 `--lib static\|shared`, panic hook, thread check | Nish as a library | — |
 | S15 header coverage: enums, handles, structs, callbacks | complete C header | S14, S10 |
 | S16 `--emit-rust` and cargo | Rust hosts; Rust static libraries in Nish | S14, S15, S11 |
@@ -650,7 +661,7 @@ S8, S9, S11, S12, S23 and S13, then the rest (decided by the owner on
 | S18 `--emit-hpp` | C++ hosts | S15 |
 | S19 C++ subset in c-import | C++ libraries | S9, S11 |
 | S20 conformance on every CI target | the ABI on aarch64 and Apple arm64 | S5, S6, S7, S10 |
-| S21 typed wrapper layer and `--suggest` | `Result` errors, methods, factories | S9, S12, S22; S10 and S19 for their parts |
+| S21 typed wrapper layer and `--suggest` | `Result` errors, methods, factories | S9, S12, S22, S24; S10 and S19 for their parts |
 | S22 a child handle cannot outlive its parent | no C free of a parent before its child's | — |
 
 ## 9. Decisions for the owner
@@ -736,7 +747,8 @@ S8, S9, S11, S12, S23 and S13, then the rest (decided by the owner on
   parameter, with a warning); and `annotate("nish:…")`, which clang 18.1
   keeps on a parameter, field or function: `nish:count(n)`, `nish:size(n)`,
   `nish:out`, `nish:string`, `nish:string(n)`, `nish:strings`,
-  `nish:keeps(ctx)`, `nish:tag(field, VALUE)`, `nish:apart(p)`. clang's JSON
+  `nish:keeps(ctx)`, `nish:tag(field, VALUE)`, `nish:apart(p)`,
+  `nish:owns(T)`. clang's JSON
   dump leaves the text out, so c-import reads it from the text dump. An
   annotation counts in a header the library is built with: one on the
   system or `pkgConfig` include path, or a package header whose functions
@@ -790,6 +802,13 @@ code ships with its security record").
   the documentation it rests on, and a check that fails when a file in
   `runtime/c-annotations/` and the record disagree. A package cannot add to
   the set. Record: a new `docs/security/c-annotations.md`.
+- **S24 makes Nish the source of ownership facts.** A function wrongly
+  reviewed as leaving a handle open is a double free or a use after free. Its
+  row states "a handle type of Nish's annotations is taken only by functions
+  Nish reviewed" and cites the check that fails when one is bound without a
+  prototype in the file. Records:
+  `docs/security/c-annotations.md`, and `docs/security/c-import.md` for the
+  annotation in any other header, which is trusted as `ownership_takes` is.
 - **S9 writes C that the build compiles.** The companion file is generated
   from the header and the overrides; a macro body never runs at generation
   time. It is source the user reviews, like the module. Record:

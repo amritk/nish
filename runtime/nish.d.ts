@@ -2261,8 +2261,9 @@ declare function udpRecvFrom(fd: i32, buf: u8[], off: i32, len: i32, from: u8[],
  * `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at `addrs[addrOffs[i]]`. On Linux the
  * messages go 64 at a time in one `sendmmsg` each, message `i` cut by the kernel into datagrams of
  * `segs[i]` bytes when that is above 0, as `udpSendTo`'s `segment` is; on Darwin each goes in its
- * own `sendmsg`, and any `segs[i]` above 0 is Err(95) before anything is sent. At most 1,024
- * messages a call: a larger `n` is clamped to 1,024, and the count answered says how many went.
+ * own `sendmsg`, and any `segs[i]` or `ecns[i]` above 0 is Err(95) before anything is sent. At
+ * most 1,024 messages a call: a larger `n` is clamped to 1,024, and the count answered says how
+ * many went.
  * `n` of 0 is Ok(0) with no system call. Every range is checked before the first send, and a
  * refused one is Err(22) with nothing sent. The answer must be handled. Not `willreturn`, as
  * `udpSendTo`. Not callable in a `scope()` task or a parallel body. Refused at compile time on
@@ -2279,6 +2280,8 @@ declare function udpRecvFrom(fd: i32, buf: u8[], off: i32, len: i32, from: u8[],
  *   `readonly`.
  * @param segs at least `n` slots: message `i`'s datagram size when above 0, 0 for one datagram;
  *   outside 0..65535 is Err(22). May be `readonly`.
+ * @param ecns at least `n` slots: the ECN bits of message `i`, 0..3, on every datagram it is cut
+ *   into; anything else is Err(22). May be `readonly`.
  * @param n how many messages, from 0; a negative one is Err(22). One above 1,024 is clamped to
  *   1,024 before the slot and range checks, which then hold the arrays to the clamped count.
  * @returns Ok with the count of messages sent, short when the kernel took fewer or refused a later
@@ -2293,6 +2296,7 @@ declare function udpSendBatch(
   addrs: readonly u8[],
   addrOffs: readonly i32[],
   segs: readonly i32[],
+  ecns: readonly i32[],
   n: i32
 ): Result<i32, i32>;
 /**
@@ -3954,8 +3958,9 @@ declare module "nish:net" {
    * `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at `addrs[addrOffs[i]]`. On Linux the
    * messages go 64 at a time in one `sendmmsg` each, message `i` cut by the kernel into datagrams of
    * `segs[i]` bytes when that is above 0, as `udpSendTo`'s `segment` is; on Darwin each goes in its
-   * own `sendmsg`, and any `segs[i]` above 0 is Err(95) before anything is sent. At most 1,024
-   * messages a call: a larger `n` is clamped to 1,024, and the count answered says how many went.
+   * own `sendmsg`, and any `segs[i]` or `ecns[i]` above 0 is Err(95) before anything is sent. At
+   * most 1,024 messages a call: a larger `n` is clamped to 1,024, and the count answered says how
+   * many went.
    * `n` of 0 is Ok(0) with no system call. Every range is checked before the first send, and a
    * refused one is Err(22) with nothing sent. The answer must be handled. Not `willreturn`, as
    * `udpSendTo`. Not callable in a `scope()` task or a parallel body. Refused at compile time on
@@ -3972,6 +3977,8 @@ declare module "nish:net" {
    *   `readonly`.
    * @param segs at least `n` slots: message `i`'s datagram size when above 0, 0 for one datagram;
    *   outside 0..65535 is Err(22). May be `readonly`.
+   * @param ecns at least `n` slots: the ECN bits of message `i`, 0..3, on every datagram it is cut
+   *   into; anything else is Err(22). May be `readonly`.
    * @param n how many messages, from 0; a negative one is Err(22).
    * @returns Ok with the count of messages sent, short when the kernel took fewer, or Err with a
    *   positive errno when the first message failed: Err(11) when the send buffer is full.
@@ -3984,6 +3991,7 @@ declare module "nish:net" {
     addrs: readonly u8[],
     addrOffs: readonly i32[],
     segs: readonly i32[],
+    ecns: readonly i32[],
     n: i32
   ): Result<i32, i32>;
   /**

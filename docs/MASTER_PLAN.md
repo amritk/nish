@@ -301,6 +301,7 @@ work is its parent issue under the [Roadmap issue](https://github.com/amritk/nis
 | 72 | gRPC over the HTTP/2 server: `nish/net/protobuf`, trailers on the façade, unary calls in `nish/net/grpc` | [wp72](wp72-grpc.md) |
 | 73 | Brotli, measured first, then an encoder and `br` responses | [wp73](wp73-brotli.md) |
 | 79 | Windows as a target: `x86_64-w64-windows-gnu` through mingw-w64, cross-linked from Linux; what each runtime file and builtin becomes, what Windows refuses at compile time, and CI under Wine and on `windows-latest` | [wp79](wp79-windows-target.md) |
+| 108 | What a long-lived, compiler-shaped program needs: a language-server probe, a region for each lifetime, and closures across modules | [wp108](wp108-language-server-memory.md) |
 
 A package's plan said where its work would be done, which for everything up
 to WP19 was often stage0's `src/`, the TypeScript compiler R6 deleted. Each

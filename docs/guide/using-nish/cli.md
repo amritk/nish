@@ -45,44 +45,48 @@ argument 2: two
 argument 3: --help
 ```
 
-- **Flags before the file are the compiler's, everything after it is the
-  program's**, `--help` included. `nish run --number-mode f64 tool.ts x`
-  compiles in f64 mode and hands the program `x`.
-- **The program owns the terminal.** Its stdin, stdout and stderr are the
-  program's, and so is the exit status once it starts. Performance warnings
-  are not printed under `nish run`, because stderr belongs to the program; run
-  `nish tool.ts` without `run` to see them.
-- **Every run compiles, and a link happens only when something changed.**
-  The first run after an edit links the program (with the fast `debug`
-  profile, unless you pass `--profile`), and every run after that starts the
-  binary it already linked. Under `debug`, the link compiles only the modules
-  your edit changed: a one-line edit to a 5,000-line server rebuilds in about
-  a second and a half on four cores, against about five seconds for the
-  first link.
-- **What `nish run` caches**, under `$XDG_CACHE_HOME/nish`, or `~/.cache/nish`
-  when that is unset:
+**Flags before the file are the compiler's, everything after it is the
+program's**, `--help` included. `nish run --number-mode f64 tool.ts x`
+compiles in f64 mode and hands the program `x`.
 
-  | Directory | Holds | Kept for |
-  | --- | --- | --- |
-  | `run` | one linked binary per program | the same program, built the same way |
-  | `runtime` | the C runtime, compiled once per profile | every link with that profile |
-  | `module` | each module's object, `debug` profile only | the same module, unchanged |
+**The program owns the terminal.** Its stdin, stdout and stderr are the
+program's, and so is the exit status once it starts. Performance warnings
+are not printed under `nish run`, because stderr belongs to the program; run
+`nish tool.ts` without `run` to see them.
 
-  An entry is used only when everything it was built from is unchanged: the
-  compiler, the profile and its flags, the C compiler, and the code itself.
-  A package's modules are cached the same way, keyed by their code rather
-  than their version, so an edit under `node_modules` is rebuilt even when the
-  version stays the same. `nish app.ts --link app --profile debug` uses
-  `module` too, so a debug build after a small edit compiles only what
-  changed. The `speed` and `size` profiles (and `--link` without
-  `--profile debug`, which builds with `speed`) do not use `module`, so their
-  binaries are exactly what a build without a cache makes. Without an absolute
-  `XDG_CACHE_HOME` or `HOME`, or when `nish/module` cannot be made private to
-  you (mode 700, owned by you), the link skips `module` and compiles every
-  module, as the first link does.
-- **The cache is safe to delete.** Removing any of these directories costs
-  one rebuild and nothing else. Nothing prunes them, so delete `nish/module`
-  now and then if a program you edit often has grown it.
+**Every run compiles, and a link happens only when something changed.**
+The first run after an edit links the program (with the fast `debug`
+profile, unless you pass `--profile`), and every run after that starts the
+binary it already linked. Under `debug`, the link compiles only the modules
+your edit changed: a one-line edit to a 5,000-line server rebuilds in about
+a second and a half on four cores, against about five seconds for the
+first link.
+
+**What `nish run` caches**, under `$XDG_CACHE_HOME/nish`, or `~/.cache/nish`
+when that is unset:
+
+| Directory | Holds | Kept for |
+| --- | --- | --- |
+| `run` | one linked binary per program | the same program, built the same way |
+| `runtime` | the C runtime, compiled once per profile | every link with that profile |
+| `module` | each module's object, `debug` profile only | the same module, unchanged |
+
+An entry is used only when everything it was built from is unchanged: the
+compiler, the profile and its flags, the C compiler, and the code itself.
+A package's modules are cached the same way, keyed by their code rather
+than their version, so an edit under `node_modules` is rebuilt even when the
+version stays the same. `nish app.ts --link app --profile debug` uses
+`module` too, so a debug build after a small edit compiles only what
+changed. The `speed` and `size` profiles (and `--link` without
+`--profile debug`, which builds with `speed`) do not use `module`, so their
+binaries are exactly what a build without a cache makes. Without an absolute
+`XDG_CACHE_HOME` or `HOME`, or when `nish/module` cannot be made private to
+you (mode 700, owned by you), the link skips `module` and compiles every
+module, as the first link does.
+
+**The cache is safe to delete.** Removing any of these directories costs
+one rebuild and nothing else. Nothing prunes them, so delete `nish/module`
+now and then if a program you edit often has grown it.
 
 Flags that write a file the run would keep to itself — `-o`, `--link`,
 `--target`, the `--emit-*` sidecars and `--profile wasi` — are usage errors
@@ -102,45 +106,51 @@ watch: rebuilt in 412 ms
 listening on 8080
 ```
 
-- **What is watched** is the entry file and every module it imports, as far
-  as the last build got to load them, so a build that fails in an imported
-  module rebuilds when you fix that module. The standard library is left out, since an installed `nish` does not change
-  under you; run from a checkout of the compiler, `std/` is watched too.
-- **A failed build changes nothing.** Its diagnostics are printed, as plain
-  `nish run` prints them (one JSON object per line under `--json`), followed
-  by `watch: the build failed; the running program keeps running`, and the
-  program you had keeps running until the next edit builds. When no program
-  is running yet, the line ends `waiting for a change` instead.
-- **Edits are gathered, and the newest wins.** A change waits a tenth of a
-  second for the editor's next write before it builds, and an edit during a
-  build stops that build and starts a new one, so the program that runs is
-  always built from the files as they are.
-- **A server is started before the old one stops.** A program that uses the
-  network is taken for a server: the new build starts while the old one still
-  runs, and once the new one has lasted a moment the old one is sent SIGTERM,
-  then SIGKILL if it has not exited after five seconds. Listen with
-  `SO_REUSEPORT` (`tcpListenFlags(host, port, backlog, 1)`) so both can hold
-  the port at once, and answer SIGTERM by accepting what is queued and
-  finishing the connections you have accepted.
+**What is watched** is the entry file and every module it imports, as far
+as the last build got to load them, so a build that fails in an imported
+module rebuilds when you fix that module. The standard library is left out, since an installed `nish` does not change
+under you; run from a checkout of the compiler, `std/` is watched too.
 
-  On Linux, also turn on
-  `sudo sysctl -w net.ipv4.tcp_migrate_req=1` (Linux 5.14 and later): without
-  it, closing the old listener resets any connection the kernel queued on it
-  after the server's last accept, so an occasional request across a rebuild
-  fails with a reset. A server that does all three loses no request. A
-  server that does not set `SO_REUSEPORT` cannot bind beside the old one: the
-  new build exits as it starts, that is reported, and the old one keeps
-  serving the old code. A network client is taken for a server too, so for a
-  moment after each rebuild the old and the new copy both run.
-- **Any other program is stopped, then started again**, with the same
-  SIGTERM and SIGKILL, because two copies would write the same terminal and
-  files. A program that exits on its own leaves the watch waiting for an edit.
-- **Each run sees `NISH_WATCH=1`** in its environment, so a program can tell
-  it is being watched, and each build prints how long it took.
-- **Ctrl-C stops the watch and the program** and leaves nothing running.
-  The exit status is the one an interrupted program has (130 in a shell).
-  If the `nish run --watch` process itself is killed, the watch stops the
-  program and exits as a hangup does (129).
+**A failed build changes nothing.** Its diagnostics are printed, as plain
+`nish run` prints them (one JSON object per line under `--json`), followed
+by `watch: the build failed; the running program keeps running`, and the
+program you had keeps running until the next edit builds. When no program
+is running yet, the line ends `waiting for a change` instead.
+
+**Edits are gathered, and the newest wins.** A change waits a tenth of a
+second for the editor's next write before it builds, and an edit during a
+build stops that build and starts a new one, so the program that runs is
+always built from the files as they are.
+
+**A server is started before the old one stops.** A program that uses the
+network is taken for a server: the new build starts while the old one still
+runs, and once the new one has lasted a moment the old one is sent SIGTERM,
+then SIGKILL if it has not exited after five seconds. Listen with
+`SO_REUSEPORT` (`tcpListenFlags(host, port, backlog, 1)`) so both can hold
+the port at once, and answer SIGTERM by accepting what is queued and
+finishing the connections you have accepted.
+
+On Linux, also turn on
+`sudo sysctl -w net.ipv4.tcp_migrate_req=1` (Linux 5.14 and later): without
+it, closing the old listener resets any connection the kernel queued on it
+after the server's last accept, so an occasional request across a rebuild
+fails with a reset. A server that does all three loses no request. A
+server that does not set `SO_REUSEPORT` cannot bind beside the old one: the
+new build exits as it starts, that is reported, and the old one keeps
+serving the old code. A network client is taken for a server too, so for a
+moment after each rebuild the old and the new copy both run.
+
+**Any other program is stopped, then started again**, with the same
+SIGTERM and SIGKILL, because two copies would write the same terminal and
+files. A program that exits on its own leaves the watch waiting for an edit.
+
+**Each run sees `NISH_WATCH=1`** in its environment, so a program can tell
+it is being watched, and each build prints how long it took.
+
+**Ctrl-C stops the watch and the program** and leaves nothing running.
+The exit status is the one an interrupted program has (130 in a shell).
+If the `nish run --watch` process itself is killed, the watch stops the
+program and exits as a hangup does (129).
 
 `--watch` is a flag of `nish run`; `nish --watch app.ts` is a usage error
 (exit 2).
@@ -160,101 +170,114 @@ Without `run`, `nish` compiles the entry file and every module it imports.
 [Installation](../getting-started/installation.md). The flags you are most
 likely to add to it:
 
-- **`--profile speed|size|debug|wasi`** — `speed` (the default) is `-O3` with
-  link-time optimisation (its code generation spread over every core when
-  the link goes through lld) and a stripped binary; `size` optimises for
-  bytes; `debug` links fastest and keeps symbols; `wasi` builds a `wasm32-wasi`
-  module instead of a native binary.
-  `speed` hands clang `-O3`, link-time optimisation and `-DNDEBUG` (which
-  drops the C runtime's own asserts), and drops unused sections and unwind
-  tables. It targets the baseline CPU of your architecture and tunes for no
-  particular core, so the binary runs on every CPU of that architecture
-  (only `--cpu x86-64-v3` below changes that). No profile adds `-march` of
-  its own or a fast-math flag, and your program's bounds and overflow checks
-  stay in.
-  Every native profile links a hardened binary: position independent, with a
-  read-only GOT (full RELRO), a non-executable stack, stack-clash probes,
-  control-flow protection (CET on x86-64, BTI and pointer authentication on
-  arm64) and the stack protector in the C runtime.
+**`--profile speed|size|debug|wasi`** — `speed` (the default) is `-O3` with
+link-time optimisation (its code generation spread over every core when
+the link goes through lld) and a stripped binary; `size` optimises for
+bytes; `debug` links fastest and keeps symbols; `wasi` builds a `wasm32-wasi`
+module instead of a native binary.
+`speed` hands clang `-O3`, link-time optimisation and `-DNDEBUG` (which
+drops the C runtime's own asserts), and drops unused sections and unwind
+tables. It targets the baseline CPU of your architecture and tunes for no
+particular core, so the binary runs on every CPU of that architecture
+(only `--cpu x86-64-v3` below changes that). No profile adds `-march` of
+its own or a fast-math flag, and your program's bounds and overflow checks
+stay in.
+Every native profile links a hardened binary: position independent, with a
+read-only GOT (full RELRO), a non-executable stack, stack-clash probes,
+control-flow protection (CET on x86-64, BTI and pointer authentication on
+arm64) and the stack protector in the C runtime.
 
-  You do not need a flag for
-  it, and `node scripts/check-hardening.mjs <binary>` in a checkout reads the
-  protections back from a binary's headers.
-  On Linux every native binary also carries a GNU build id (an
-  `NT_GNU_BUILD_ID` note; `readelf -n app` shows it), which `perf`, `gdb` and
-  debuginfod use to match a binary with its debug information. The id is a
-  hash of the binary's bytes, so linking the same program twice gives the
-  same id, while two different builds (a `-g` link and a plain one, or two
-  profiles) give different ones.
-- **`--cpu x86-64-v3`** — compiles your program, the runtime and SQLite (when
-  your program uses it) for x86-64 CPUs with AVX2 (Intel Haswell, AMD
-  Excavator and later), which can make tight loops faster. It is the one level
-  `nish` accepts; anything else, and the flag with `--profile wasi` or a
-  non-x86-64 `--target`, is refused with exit 2. `--cpu native` is refused
-  too: on some CPUs (AMD Zen 2 to Zen 4, Intel Sapphire Rapids) the
-  constant-time check does not pass the code clang 18 makes for that CPU, so
-  `nish` does not build it. What your program computes does not change. A
-  binary built with it **crashes with `SIGILL` on a CPU without AVX2**, so use it only for binaries
-  that stay on machines you know; ship anything else without it.
-  A wasm module's counterparts, `--cpu simd128` and `--opt speed`, are
-  `scripts/build.sh` flags that `nish` does not take yet:
-  [Interop](interop.md#in-a-browser) covers them and SIMD's
-  browser requirement.
-- **`--debug-arena`** — links a runtime that catches a stale reference to
-  arena memory. Every allocation gets memory pages of its own, and when the
-  scope that made it ends, those pages are made unreadable and never handed
-  out again. A program that still reads such a value stops at that read
-  instead of seeing whatever was allocated there next:
+You do not need a flag for
+it, and `node scripts/check-hardening.mjs <binary>` in a checkout reads the
+protections back from a binary's headers.
+On Linux every native binary also carries a GNU build id (an
+`NT_GNU_BUILD_ID` note; `readelf -n app` shows it), which `perf`, `gdb` and
+debuginfod use to match a binary with its debug information. The id is a
+hash of the binary's bytes, so linking the same program twice gives the
+same id, while two different builds (a `-g` link and a plain one, or two
+profiles) give different ones.
 
-  ```log
-  nish: --debug-arena: stale arena reference at 0x00007e9a73001010: the memory was released by the scope that allocated it
-  ```
+**`--cpu x86-64-v3`** — compiles your program, the runtime and SQLite (when
+your program uses it) for x86-64 CPUs with AVX2 (Intel Haswell, AMD
+Excavator and later), which can make tight loops faster. It is the one level
+`nish` accepts; anything else, and the flag with `--profile wasi` or a
+non-x86-64 `--target`, is refused with exit 2. `--cpu native` is refused
+too: on some CPUs (AMD Zen 2 to Zen 4, Intel Sapphire Rapids) the
+constant-time check does not pass the code clang 18 makes for that CPU, so
+`nish` does not build it. What your program computes does not change. A
+binary built with it **crashes with `SIGILL` on a CPU without AVX2**, so use it only for binaries
+that stay on machines you know; ship anything else without it.
+A wasm module's counterparts, `--cpu simd128` and `--opt speed`, are
+`scripts/build.sh` flags that `nish` does not take yet:
+[Interop](interop.md#in-a-browser) covers them and SIMD's
+browser requirement.
 
-  and it dies of `SIGSEGV` (exit status 139 in a shell). The compiler's
-  escape rules mean a correct compiler never builds such a program, so this
-  is a mode for tests and fuzzing, to catch a compiler or runtime bug, not for
-  a binary you ship: each allocation takes at least a page and no address is
-  reused, so a program runs slower and uses more memory under it. It needs
-  `--link` or `nish run`, and is refused with `--profile wasi`.
-- **`-g`** — DWARF debug info, so `gdb` and `lldb` step through your `.ts`
-  source.
+**`--debug-arena`** — links a runtime that catches a stale reference to
+arena memory. Every allocation gets memory pages of its own, and when the
+scope that made it ends, those pages are made unreadable and never handed
+out again. A program that still reads such a value stops at that read
+instead of seeing whatever was allocated there next:
 
-  To ship a binary without its debug information and keep that information
-  beside it, split the `-g` build rather than linking twice, since a second
-  link would carry a different build id:
+```log
+nish: --debug-arena: stale arena reference at 0x00007e9a73001010: the memory was released by the scope that allocated it
+```
 
-  ```sh
-  nish app.ts --link app -g
-  objcopy --only-keep-debug app app.debug
-  strip -g app
-  objcopy --add-gnu-debuglink=app.debug app
-  ```
+and it dies of `SIGSEGV` (exit status 139 in a shell). The compiler's
+escape rules mean a correct compiler never builds such a program, so this
+is a mode for tests and fuzzing, to catch a compiler or runtime bug, not for
+a binary you ship: each allocation takes at least a page and no address is
+reused, so a program runs slower and uses more memory under it. It needs
+`--link` or `nish run`, and is refused with `--profile wasi`.
 
-  `app` and `app.debug` share one build id, so `gdb`, debuginfod or
-  `perf buildid-cache -a app.debug` match the shipped `app` with the DWARF
-  in `app.debug`, and source lines come back for it. (`strip -g` keeps the
-  symbol table, so function names resolve without the debug file.)
+**`-g`** — DWARF debug info, so `gdb` and `lldb` step through your `.ts`
+source.
 
-  A wasm module built with `-g` (`--profile wasi` here, and `scripts/build.sh
-  -g` with `wasm` or `wasm-host`) keeps its `name` section and its DWARF, so a
-  V8 CPU profile and the browser's devtools name each function instead of
-  showing `wasm-function[N]`. A module built without `-g` has neither:
-  [Profiling a wasm module](interop.md#profiling-a-wasm-module).
-- **`--number-mode f64`** — makes a bare `number` a 64-bit float rather than
-  the default `i32`. Code that spells its widths (`i32`, `f64`) means the same
-  thing in both modes. [`--compat`](compat.md) implies it.
-- **`--target <triple>` or `--target host`** — stamps the IR with a target's
-  data layout, for cross-compiling or for reading optimised IR by hand.
-  `--link` does not need it for the machine you are on. With `--link` and the
-  other Linux architecture's triple (`aarch64-unknown-linux-gnu` on x86-64,
-  `x86_64-unknown-linux-gnu` on ARM64), it links a binary for that machine,
-  given its C library in `NISH_SYSROOT` and `ld.lld` on `PATH`:
-  [Cross-compiling](cross-compiling.md).
-- **`--host <file.ts>`** — makes that file a host module: a TypeScript file
-  of the page's whose exported functions a `--target wasm32` build imports
-  from the page. Repeat it for each one; a root `package.json`'s
-  `"nish": { "host": [...] }` names them too. A native or WASI build that
-  imports one is refused.
+To ship a binary without its debug information and keep that information
+beside it, split the `-g` build rather than linking twice, since a second
+link would carry a different build id:
+
+```sh
+nish app.ts --link app -g
+objcopy --only-keep-debug app app.debug
+strip -g app
+objcopy --add-gnu-debuglink=app.debug app
+```
+
+`app` and `app.debug` share one build id, so `gdb`, debuginfod or
+`perf buildid-cache -a app.debug` match the shipped `app` with the DWARF
+in `app.debug`, and source lines come back for it. (`strip -g` keeps the
+symbol table, so function names resolve without the debug file.)
+
+A wasm module built with `-g` (`--profile wasi` here, and `scripts/build.sh
+-g` with `wasm` or `wasm-host`) keeps its `name` section and its DWARF, so a
+V8 CPU profile and the browser's devtools name each function instead of
+showing `wasm-function[N]`. A module built without `-g` has neither:
+[Profiling a wasm module](interop.md#profiling-a-wasm-module).
+
+**`--number-mode f64`** — makes a bare `number` a 64-bit float rather than
+the default `i32`. Code that spells its widths (`i32`, `f64`) means the same
+thing in both modes. [`--compat`](compat.md) implies it.
+
+**`--target <triple>` or `--target host`** — stamps the IR with a target's
+data layout, for cross-compiling or for reading optimised IR by hand.
+`--link` does not need it for the machine you are on. With `--link` and the
+other Linux architecture's triple (`aarch64-unknown-linux-gnu` on x86-64,
+`x86_64-unknown-linux-gnu` on ARM64), it links a binary for that machine,
+given its C library in `NISH_SYSROOT` and `ld.lld` on `PATH`:
+[Cross-compiling](cross-compiling.md).
+
+**`--host <file.ts>`** — makes that file a host module: a TypeScript file
+of the page's whose exported functions a `--target wasm32` build imports
+from the page. Repeat it for each one; a root `package.json`'s
+`"nish": { "host": [...] }` names them too. A native or WASI build that
+imports one is refused.
+
+**`--memories 1` or `--memories 2`** — how many memories a
+`--target wasm32` page module links with. `2`, the default (one under
+`--threads`), keeps the arena in a memory the page cannot reach; `1` is
+the module Safari runs, and the one the `wasm` profile links. Pass the
+same count to `build.sh`:
+[In a browser](interop.md#in-a-browser). Any other value exits 2.
 
 ### Optimizing a build with a profile
 
@@ -328,54 +351,60 @@ $ nish run version.ts
 3.54.1
 ```
 
-- **The first link that uses it is slower.** SQLite is about 9.6 MB of C. The
-  first link compiles it once, which takes about 1.5 s under `debug` (and
-  `nish run`) and about 18 s under `speed`. `nish` keeps the result in the
-  runtime cache, so every later link takes about as long as one without
-  SQLite.
-- **One thread, unless you build with `--threads`.** SQLite is compiled with
-  `SQLITE_THREADSAFE=0`, and with `=2` under `--threads`: multi-thread mode,
-  where no mutex guards a connection, so open one per thread and never share it.
-- **The defaults are most of SQLite's
-  [recommended options](https://sqlite.org/compile.html#recommended_compile_time_options).**
-  Two are left out. `SQLITE_OMIT_DECLTYPE` would remove
-  `sqlite3_column_decltype`, which reports a column's declared type.
-  `SQLITE_OMIT_AUTOINIT` would make any call before `sqlite3_initialize()`
-  undefined behaviour.
-- **`NISH_SQLITE_CFLAGS` adds compile-time options.** Its words are added to
-  SQLite's compile line, and a `-D` or `-U` for an option `nish` already sets
-  replaces it. For example, `NISH_SQLITE_CFLAGS="-DSQLITE_ENABLE_FTS5"` adds
-  full-text search. The cache keeps a separate copy for each value. Only the
-  first line is read, and it is split on whitespace: quotes are not removed,
-  so a word cannot hold a space. A relative `-I` path is taken from
-  `runtime/sqlite/`, where SQLite is compiled, so give an absolute one.
-- **`NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16` drops UTF-16 support.** It is
-  not a default because it changes what a program gets:
-  - the `sqlite3_*16` functions (`sqlite3_column_text16`,
-    `sqlite3_open16` and the rest; by an `nm` of the build, 20 of the 22,
-    with `sqlite3_column_bytes16` and `sqlite3_value_bytes16` kept) are gone,
-    so a program that declares one fails to link;
-  - SQLite takes every database file to be UTF-8, so a file stored as UTF-16
-    (one the default build or another tool wrote) is not read as UTF-16. The
-    case that is tested, a `UTF-16le` file with a table in it, fails a query
-    with `SQLITE_CORRUPT` (11). A `UTF-16be` file is untested, and so is a
-    UTF-16 file with no tables yet, which is expected not to be refused at
-    all.
+**The first link that uses it is slower.** SQLite is about 9.6 MB of C. The
+first link compiles it once, which takes about 1.5 s under `debug` (and
+`nish run`) and about 18 s under `speed`. `nish` keeps the result in the
+runtime cache, so every later link takes about as long as one without
+SQLite.
 
-  Statements and `nish/sqlite`'s cursors answer as they do without it. What
-  it saves is small: about 3 KB of a linked program's code (3,344 bytes of
-  `.text`, 0.3%, under `speed`; 2,192 bytes, 0.4%, under `size`), and it can
-  cost time: in `bench/sqlite` the `insert` workload's median was 6.3%
-  higher with it, though the copy of the same program rose 1.5% on
-  `insert` and the copy's `lookup` rose 4.9%, so how much it costs is not
-  settled. Use it for a program that
-  creates its own databases and declares no `*16` function.
-- **`scripts/build.sh --profile napi` links it with hidden visibility.** The addon uses SQLite
-  but does not export its functions to Node or to other addons.
-- **`--profile wasi` links it.** There SQLite locks a database with lock
-  files and has no WAL mode across processes. `scripts/build.sh --profile
-  wasm`, which links no C library, refuses a module that calls SQLite with
-  exit 2.
+**One thread, unless you build with `--threads`.** SQLite is compiled with
+`SQLITE_THREADSAFE=0`, and with `=2` under `--threads`: multi-thread mode,
+where no mutex guards a connection, so open one per thread and never share it.
+
+**The defaults are most of SQLite's
+[recommended options](https://sqlite.org/compile.html#recommended_compile_time_options).**
+Two are left out. `SQLITE_OMIT_DECLTYPE` would remove
+`sqlite3_column_decltype`, which reports a column's declared type.
+`SQLITE_OMIT_AUTOINIT` would make any call before `sqlite3_initialize()`
+undefined behaviour.
+
+**`NISH_SQLITE_CFLAGS` adds compile-time options.** Its words are added to
+SQLite's compile line, and a `-D` or `-U` for an option `nish` already sets
+replaces it. For example, `NISH_SQLITE_CFLAGS="-DSQLITE_ENABLE_FTS5"` adds
+full-text search. The cache keeps a separate copy for each value. Only the
+first line is read, and it is split on whitespace: quotes are not removed,
+so a word cannot hold a space. A relative `-I` path is taken from
+`runtime/sqlite/`, where SQLite is compiled, so give an absolute one.
+
+**`NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16` drops UTF-16 support.** It is
+not a default because it changes what a program gets:
+- the `sqlite3_*16` functions (`sqlite3_column_text16`,
+  `sqlite3_open16` and the rest; by an `nm` of the build, 20 of the 22,
+  with `sqlite3_column_bytes16` and `sqlite3_value_bytes16` kept) are gone,
+  so a program that declares one fails to link;
+- SQLite takes every database file to be UTF-8, so a file stored as UTF-16
+  (one the default build or another tool wrote) is not read as UTF-16. The
+  case that is tested, a `UTF-16le` file with a table in it, fails a query
+  with `SQLITE_CORRUPT` (11). A `UTF-16be` file is untested, and so is a
+  UTF-16 file with no tables yet, which is expected not to be refused at
+  all.
+
+Statements and `nish/sqlite`'s cursors answer as they do without it. What
+it saves is small: about 3 KB of a linked program's code (3,344 bytes of
+`.text`, 0.3%, under `speed`; 2,192 bytes, 0.4%, under `size`), and it can
+cost time: in `bench/sqlite` the `insert` workload's median was 6.3%
+higher with it, though the copy of the same program rose 1.5% on
+`insert` and the copy's `lookup` rose 4.9%, so how much it costs is not
+settled. Use it for a program that
+creates its own databases and declares no `*16` function.
+
+**`scripts/build.sh --profile napi` links it with hidden visibility.** The addon uses SQLite
+but does not export its functions to Node or to other addons.
+
+**`--profile wasi` links it.** There SQLite locks a database with lock
+files and has no WAL mode across processes. `scripts/build.sh --profile
+wasm`, which links no C library, refuses a module that calls SQLite with
+exit 2.
 
 <a id="writing-typescript---emit-ts" style="scroll-margin-top: 65px"></a>
 
@@ -683,7 +712,7 @@ target, or with a comment before it; or in a file that binds a name
 `toI32`, `toI8`, `toI16`, `toU8`, `toU16` or `toU32` of its own (a function, `const`,
 parameter, loop variable, field, method or import), which the edit would
 call instead of the conversion. The full list is NL8006's row in
-[the language reference](../../reference/language/semantics-decisions.md#diagnostics-and-debugging-flags).
+[the language reference](../../reference/language/semantics-decisions/diagnostics-and-debugging-flags.md).
 
 ## Colour, and when an agent runs `nish`
 
@@ -815,174 +844,26 @@ whole story.
 ## Generating typed JSON classes: `nish schema`
 
 `nish schema <schema.json> -o <file.ts>` reads a JSON Schema (draft 2020-12,
-or draft-07) and writes a Nish module of
-[typed JSON](standard-library.md#nishjson-typed) classes: one class per object
-schema, one field per property, ready for `jsonDecode` and `jsonEncode`.
+or draft-07, or the components of an OpenAPI 3.1 document) and writes a Nish
+module of [typed JSON](standard-library.md#nishjson-typed) classes: one class
+per object schema, one field per property, ready for `jsonDecode` and
+`jsonEncode`. A keyword it cannot carry is refused by its place in the schema,
+and nothing is written. [Classes from a JSON Schema](schema-classes.md) is the
+whole story.
 
-From this `user.schema.json`:
-
-```json
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "User",
-  "description": "A user of the service.",
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["id", "name", "tags"],
-  "properties": {
-    "id": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
-    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
-    "nickname": { "type": "string" },
-    "role": { "enum": ["admin", "member"], "default": "member" },
-    "tags": { "type": "array", "items": { "type": "string" }, "maxItems": 10, "uniqueItems": true }
-  }
-}
-```
-
-```sh
-nish schema user.schema.json -o user.ts
-```
-
-writes `user.ts`:
-
-```ts
-// Generated by nish schema from user.schema.json; do not edit.
-// Schema sha256: 0bff24596f2dea2b8b68bc436a78286567999e407926a598dc4a39080ff1ff44
-// Flags: (none)
-
-/**
- * User
- *
- * A user of the service.
- */
-export class User {
-  static readonly json = {
-    optional: ["nickname", "role"],
-    unknown: "error",
-    constraints: {
-      name: { minLength: 1, maxLength: 80 },
-      role: { enum: ["admin", "member"] },
-      tags: { maxItems: 10, uniqueItems: true },
-    },
-  };
-  id: u32 = 0;
-  name: string = "a";
-  /** Written by encode even when the input left it out. */
-  nickname: string = "";
-  /** @default "member" */
-  role: string = "member";
-  tags: string[];
-
-  constructor() {
-    this.tags = [];
-  }
-}
-```
-
-What it maps today:
-
-- `integer` is `i64`, or the first of `u32`, `i32`, `u64` and `i64` that holds
-  everything from its `minimum` to its `maximum`; a lone `minimum` of 0 or more
-  is a `u64`. `number` is `f64`. `--exact-numbers` makes both `JsonNumber`, so
-  no digit is lost. An `integer` field then gets `multipleOf: 1`, so `1.5`
-  still fails the decode. An `integer` array element or map value has nowhere
-  to put that check and is refused under the flag.
-- The validation keywords become the class's
-  [`constraints`](standard-library.md#nishjson-typed), which `jsonDecode`
-  checks: `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` and
-  `multipleOf` on a number; `minLength`, `maxLength`, `pattern` and `format` on
-  a string; `minItems`, `maxItems` and `uniqueItems` on an array;
-  `minProperties` and `maxProperties` on a map; `enum` and `const` on a string
-  or an integer. A bound the field's type already enforces is left out.
-  `format` is checked by default; `--formats-as-tags` keeps it as a `@format`
-  tag instead. A rule the class cannot check (`uniqueItems` on objects, an
-  `enum` of mixed types, a `pattern` `nish/regex` does not take, bounds no
-  value meets) is refused.
-- A machine integer reads integer spellings only: `1.0` and `1e2` fail the
-  decode with `JSON_DECODE_RANGE`, though JSON Schema calls them integers.
-  `--exact-numbers` reads them.
-- A `number` with a bound that is not exactly an `f64` (`0.01`) is a
-  `JsonNumber`, checked exactly. A program that decodes a `JsonNumber` with
-  bounds has to be compiled with `--allow-panics` for now.
-- `string`, `boolean`, and `array` with `items` of any of these or of an
-  object schema, which becomes a class of its own.
-- A property `required` does not list is optional, and `encode` writes it
-  either way. The field starts at the first of these that meets its
-  constraints: its `default`, its `const`, its first `enum` value, an entry of
-  its `examples`, or its type's zero moved inside them (`"a"` for a `minLength`
-  of 1). An optional field
-  for which none of these gives a valid value is refused; a required one starts
-  at its type's zero with a comment saying so, since a decode always replaces
-  it. A `default` the field cannot hold is a warning on
-  stderr naming its pointer; the run still writes the module. An `integer`
-  default is spelled in digits: `1E2` or `100.0` is refused.
-- `additionalProperties: false` makes an unknown key fail the decode in that
-  class; absent or `true`, the key is stepped over. An object whose only
-  members are an `additionalProperties` schema is a `Map<string, T>`.
-- A `$ref` to a pointer in the same document (`#`, `#/$defs/Name`,
-  `#/definitions/Name`, `#/components/schemas/Name`) is the type of the schema
-  it names; a schema named twice is one class, and every object schema in
-  `$defs` gets a class even when nothing names it. A class may reach itself through a
-  `| null` field, an array or a map; a `$ref` to another file or an `$anchor`
-  is refused.
-- `[T, "null"]`, OpenAPI's `nullable: true`, and `oneOf` or `anyOf` of `null`
-  and one schema make a `T | null` field (a nullable `boolean` is refused: a
-  string enum names its three states). `nullable: true` beside `allOf`,
-  `oneOf` or `anyOf` makes the merged class or the union nullable; beside a
-  `$ref` or at the root it is refused.
-- An OpenAPI document (an `openapi` key at the root) has no root class: each
-  `components.schemas` entry is a class named by its key.
-- A `oneOf` or `anyOf` of object schemas is a tagged union when one property
-  tells the branches apart: every branch gives it one value with `const` (or a
-  one-entry `enum`), or the schema carries an OpenAPI `discriminator` (its
-  `propertyName`, and `mapping` or each branch's name as the values). The union
-  is `type Pet = Cat | Dog`, an enum `PetTag`, and in each class a
-  `readonly kind` field whose typed-JSON `tag` is the branch's value, renamed
-  to the JSON key; `decode` picks the class by that key. A branch reached
-  twice, an untagged or optional union, and two tags that name the same enum
-  member are refused.
-- `allOf` of object schemas (a `$ref` to one among them) is one class with
-  every branch's properties and `required`; two branches that define the same
-  property or set the same class keyword are refused, and so is a branch
-  that sets `additionalProperties: false` while another adds properties. A
-  `$ref` branch that is closed keeps the merged class closed.
-- A nested object's `default` is kept only when it is what a new value of
-  its class already holds: `{}`, or members that each equal the default of
-  their field. Any other object default is a warning, and the field starts
-  as a new value of its class.
-- One schema writes at most 1000 classes; a schema that needs more is
-  refused.
-- `title`, `description`, `examples`, `deprecated`, `readOnly`, `writeOnly`,
-  `externalDocs` and `x-*` keywords become the class's or field's JSDoc;
-  `$comment` becomes a `//` line above it. One of the wrong kind (a
-  `title` that is not a string, a `deprecated` that is not a boolean,
-  `examples` that is not an array) is refused rather than dropped.
-
-Any other keyword (`not`, an untagged `oneOf`, `patternProperties`,
-`contains`, ...) is refused with its JSON Pointer, and nothing is
-written:
-
-```
-schema: user.schema.json: #/properties/name/not: `not` has no typed-JSON form
-```
-
-An annotation on the `items` of an array of scalars is refused too, since a
-field has nowhere to keep it, and so is an object class whose name a decoding
-program already has (`Error`, `Array`, `Map`, `Result`, `JsonNumber`, ...):
-give the class another name with `--root`, or `--name` for a nested one.
-
-A property whose name is not an identifier is renamed (`first-name` becomes
-`firstName`, `class` becomes `class_`) and the class's `rename` keeps its JSON
-key. The flags:
+The flags:
 
 | Flag | What it does |
 | --- | --- |
 | `--check` | write nothing; exit 1 if the module is missing or not what this run would write |
 | `--root <Name>` | the root class's name (else the schema's `title`, else the file name) |
+| `--defs-only` | no root class, only the classes of `$defs`; for a schema whose root is not an object. Not with `--root` |
 | `--name <#pointer>=<Name>` | the class or field name for the schema at a pointer, such as `--name '#/properties/home=Place'`; the last `=` ends the pointer, and a pointer named twice is a usage error |
 | `--omit <#pointer>` | leave out the property at a pointer, such as `--omit '#/properties/avatar'`; one in a class with `additionalProperties: false`, or that names no property, is refused |
 | `--exact-numbers` | `JsonNumber` for every number and integer |
+| `--presence` | a `hasX` field for each optional property with no `default`: whether the input gave its key |
 | `--camel` | `snake_case` properties as `camelCase` fields |
+| `--coerce` | mark every class `coerce: true`, so [`jsonDecodeCoerce`](standard-library.md#taking-what-can-be-read-coerce) repairs a bad value instead of failing |
 | `--allow-unknown <name>` | keep an unknown keyword as a JSDoc tag instead of refusing it |
 | `--drop-vendor` | leave `x-*` keywords out of the JSDoc |
 | `--formats-as-tags` | keep `format` as a `@format` tag in the JSDoc instead of checking it |
@@ -1012,180 +893,213 @@ signal.
 A few flags report on a program rather than build it; each but `--sandbox`
 leaves the IR unchanged.
 
-- **`--capabilities`** prints, on stderr, what the program can reach — files,
-  processes, the network, the environment, the clock and so on — and
-  `--allow <cap>` / `--deny <cap>` refuse a program that reaches more than you
-  grant. A call to a `nish:unsafe` function, in your code or in a
-  dependency's, shows up as `unsafe`, and `--deny unsafe` refuses it.
-  `nish run --capabilities hello.ts` prints
-  `capabilities: none (deterministic)` before the program's own output. See
-  [Capabilities](../../reference/language/builtins.md#capabilities).
-- **A dependency needs your grant** for `unsafe`, `ffi`, `net` and
-  `process.spawn`. A package under `node_modules` that reaches one of them,
-  itself or through anything it calls, stops the build until your
-  `package.json` names it:
+**`--capabilities`** prints, on stderr, what the program can reach — files,
+processes, the network, the environment, the clock and so on — and
+`--allow <cap>` / `--deny <cap>` refuse a program that reaches more than you
+grant. A call to a `nish:unsafe` function, in your code or in a
+dependency's, shows up as `unsafe`, and `--deny unsafe` refuses it.
+`nish run --capabilities hello.ts` prints
+`capabilities: none (deterministic)` before the program's own output. See
+[Capabilities](../../reference/language/builtins.md#capabilities).
 
-  ```json
-  { "nish": { "capabilities": { "dependencies": { "pkg_http": ["net"] } } } }
-  ```
+**A dependency needs your grant** for `unsafe`, `ffi`, `net` and
+`process.spawn`. A package under `node_modules` that reaches one of them,
+itself or through anything it calls, stops the build until your
+`package.json` names it:
 
-  Without it the build stops with exit code 1, and the error names the
-  grant to add and the calls that reach the capability:
+```json
+{ "nish": { "capabilities": { "dependencies": { "pkg_http": ["net"] } } } }
+```
 
-  ```log
-  node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which the root package does not grant it; grant it with "nish": { "capabilities": { "dependencies": { "pkg_http": ["net"] } } } — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
-  ```
+Without it the build stops with exit code 1, and the error names the
+grant to add and the calls that reach the capability:
 
-  Only your own `package.json` grants: `--allow` does not, and neither does
-  the dependency's. The standard library needs no grant. See
-  [A dependency's capabilities](../../reference/language/builtins.md#a-dependencys-capabilities).
-- **`--update-capability-lock`** writes `nish-capabilities.lock.json` beside
-  your `package.json`: every capability each dependency reaches, granted or
-  not. Commit it. While it exists, an upgrade that makes a dependency reach
-  something new stops the build with exit code 1, naming the dependency, the
-  capability and the calls, until you read the chain and run the flag again:
+```log
+node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which the root package does not grant it; grant it with "nish": { "capabilities": { "dependencies": { "pkg_http": ["net"] } } } — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
+```
 
-  ```log
-  node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which `nish-capabilities.lock.json` does not record for it; review the chain, then record it with `--update-capability-lock` — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
-  ```
+A grant is for one package: the one your own `package.json` resolves the
+name to. If a dependency brings its own copy, such as
+`node_modules/pkg_app/node_modules/pkg_http`, that copy has no grant, and the
+error names both directories. A name your package cannot resolve grants
+nothing, so add the package to your own dependencies to grant it.
 
-  A dependency that reaches less than its row records is fine. A build the
-  grants refuse writes no lockfile. `nish run` takes the flag; `--fix` and
-  `--emit-ast` do not. See
-  [The capability lockfile](../../reference/language/builtins.md#the-capability-lockfile).
-- **`--sandbox`** goes one step further on Linux: the built program asks the
-  kernel, before `main` runs, to refuse the files, processes and sockets its
-  `main` does not reach — C code it links included. It adds a few lines to the
-  IR. With it, `--allow fs.read=<dir>` and `--allow fs.write=<dir>` grant a
-  capability beneath one directory. See [The sandbox](sandbox.md).
-- **`--deterministic`** makes floats answer the same bits on every target:
-  natively on x86-64 and Arm, in a wasm build, and in the `--emit-ts`
-  reading under Node. `Math.sin`, `cos`, `exp`, `log`, `pow` and a float `%`
-  run the standard library's own versions instead of the platform's, and
-  `f64ToBits` gives one bit pattern for every NaN. `Number(s)`,
-  `parseFloat(s)` and `parseInt(s)` read a string the way the `--emit-ts`
-  reading does, so a hex float such as `"0x1p3"` is not read as 8. A program
-  that reads the clock, a random number, the environment, a file, the
-  network, another process, the terminal, C code or a page's host import is
-  refused, because those answer differently on every run. Exit code 1, naming
-  the call:
+A source file outside every package, such as one a workspace shares between
+packages, counts toward each dependency that uses it: a dependency needs a
+grant for what it names in that file, even when it only passes a function on.
 
-  ```log
-  main.ts:2:15: error: `main` reaches `clock`, which `--deterministic` refuses: the clock and the random source answer differently on every run; the chain that reaches it: main.ts:2:15 calls Date.now
-  ```
+A dependency linked from another directory finds its own imports from that
+directory, whether you import it by name or by a path into it.
+A file that is itself a symbolic link, or a linked directory with no
+`package.json` of its own, finds them from the first path that reaches it, so
+the order of your imports can decide which package it gets.
 
-  Use it for a simulation a server and a browser both run and must agree on
-  ([`--deterministic`](../../reference/language/builtins.md#--deterministic)).
-- **`--embed-tzdata`** compiles the IANA time zone database into the
-  program, so `nish/temporal` resolves a zone such as `Europe/Paris` without
-  reading the host's zone files. A `wasm32` build, which has no files to
-  read, and a `--deterministic` one, which may not read them, refuse a
-  program that reaches those files unless it is given.
-  `--embed-tzdata=named` embeds only the zones the source names in a string
-  or a `[...]` annotation. See
-  [Time zones](dates-and-times.md#time-zones).
-- **`--compat`** selects the compatibility dialect, which accepts more of
-  TypeScript than Nish does by default: a bare `number` is a 64-bit float, as
-  `--number-mode f64` makes it, and its features (`nullish`,
-  `optional-chaining`, `string-switch`, `for-of-string`, `optional-params`,
-  `overloads`) admit forms the strict dialect refuses.
-  `--compat=<feature>,...` allows only the features it names, and a
-  name that is no feature is a usage error (exit 2). `"compat"` in your
-  `package.json`'s `"nish"` field selects the dialect without the flag.
-  `nish run` and `--fix` take it too
-  ([The compatibility dialect](compat.md)).
-- **Every module of your package is held to no panic by default.** A panic
-  the compiler cannot prove away is an error that names the guard which
-  proves it, and `--emit-panics <file.json>` lists every site. The proof reads
-  a test that reaches the site, a `const` bound to an integer literal (never a
-  `let`), a mask `x & 255` or shift `x >>> 8`, the byte `charCodeAt`
-  answers, and a loop counting down from `s.length` under `end > 0`. A call to
-  `readCString` or `readStruct` from `nish:unsafe` is refused there: each
-  tests its pointer and panics with `ffi-null` on `NULL`, a check no proof
-  removes. So is a descriptor wait from `nish:async`
-  (`readable`, `writable` and their `Within` forms), which exits when the
-  system's poller fails
-  ([Errors and Result](../language/errors.md#when-failure-is-not-an-option-panic)).
-  `Map`, `Set`, `split` and most JSON reads pass, but the standard library is
-  not yet panic-free: a call such as `base64urlEncode` from
-  `nish/crypto/base64url` is refused too, for now
-  ([The no-panic scope](../../reference/language/semantics-decisions.md#the-no-panic-scope)).
-  Its count of panic sites only falls, and a `panic` it keeps on purpose
-  means the call broke a contract the function's doc states, such as an
-  index outside an array the caller sized
-  ([Panics the standard library keeps](../../reference/language/semantics-decisions.md#panics-the-standard-library-keeps)). A
-  function, arrow `const` or method that checks a window `(buf, off, len)`
-  with the one guard shape the compiler reads moves that check to each call,
-  and so does a *forwarder*, one whose first statement calls such a guard
-  with its own parameters, so a caller that has proved `off` and `len` inside `buf` calls it under the
-  default. A forwarder that passes a fixed count, `check(b, off, 4)`, leaves
-  only `off` to its caller, and `off >= 0 && off + 4 <= b.length` proves it;
-  after the guard's own call, the reads `b[off]` to `b[off + 3]` need no proof
-  of their own
-  ([Panic sites](../../reference/language/semantics-decisions.md#panic-sites),
-  `window`). So does a function or method whose first statements are
-  `if (…) { panic(m) }` guards comparing its own integer parameters with `0`,
-  each other, an array's or string's length (`toI32(b.length)`), a constant
-  (`p < C`, `p > C`, `p <= C`, `p >= C`, `p === C` or `p !== C`, either
-  side first, `C` a decimal literal no larger than `2147483647`, `toI32` of
-  one, or an `i32` module `const` whose value the compiler folds), or their
-  product with a constant: a call whose arguments you have
-  proved make each comparison false is accepted, once every call to it in
-  the program is. A constructor's guards count, and so does a leading call
-  that passes its own parameters on to another function with such guards.
-  Sizes you only know at run time prove a product guard when you test them
-  first, `if (w < 0 || h < 0 || toI64(w) * toI64(h) > toI64(limit)) { return … }`,
-  with `limit` no larger than the callee's
-  ([Panic sites](../../reference/language/semantics-decisions.md#panic-sites),
-  `contract`).
-- **`--allow-panics`** relaxes the default: only the modules a `"noPanic"`
-  list in your `package.json`'s `"nish"` field names are still held to no
-  panic, and with no list, none is. **`--deny-panics`** spells the default
-  out; of the two, the last one written wins, and neither changes the
-  program the compiler builds. `--emit-ast`, which stops before the check,
-  holds nothing to it and takes `--allow-panics` but not `--deny-panics`.
-- **`--deny-misuse`** refuses a `misuse` call from `nish:panic`, which the
-  default allows, wherever a module held to no panic reaches it, as it refuses
-  a `panic` ([Panicking on misuse](../language/panic-on-misuse.md)).
-- **`--explain-memory`** prints every loop and function that keeps the memory
-  it allocates past its arena scope, and why
-  ([Memory](../language/memory.md#what-you-do-have-to-think-about)). `nish run`
-  takes the flag; `--emit-ast`, `--json` and `--fix` do not.
-- **`--explain-layout`** prints one line for each class: whether the
-  compact-class rule picks it, or the first of the rule's five tests
-  that refuses it (test 3 names the saving it found too small, or a holder
-  whose saving does not count; test 4 says the class itself is not made in a
-  loop or recursion), with its size in bytes now and with its links narrowed
-  to 4 bytes ([Memory](../language/memory.md#a-tree-links-its-children-not-an-array-of-them)).
-  A generic class gets one line for each of its instantiations, named as
-  written in a type (`TNode<i32>`), at the generic class's declaration. An
-  instantiation from the standard library is marked `(std)`. A generic class
-  that nothing instantiates gets no line.
-  The flag changes no byte of the build: the picks it prints are the ones
-  the build makes either way.
-  Only a native executable can pick a class: a build with `--link`, or
-  `nish run`. Every other build refuses every class at the first test: IR
-  alone (`-o` with no `--link`), which a host may link; a wasm32 target;
-  `--emit-ts`, `--emit-header`, `--emit-napi`, `--emit-napi-async` and
-  `--emit-dts`; and a program that declares a C function. Under
-  `--emit-header` the line is the automatic rule's verdict
-  (`native: --emit-header`), not the layout an explicit `implements Compact`
-  class gets in the header build: that class still narrows its links
-  ([Compact classes](../language/compact-classes.md)). The report is
-  printed once the program checks cleanly and passes the build's own
-  refusals, so a program with errors prints none, and nor does one with no
-  `main` under `--link`, `--emit-ts`, `--sandbox` or `nish run`.
-  `nish run` takes the flag; `--emit-ast`, `--json` and `--fix` do not.
-- **`--compact on|off`** picks whether a native build compacts classes
-  ([Compact classes](../language/compact-classes.md#classes-the-compiler-picks-for-you)).
-  `on`, the default, compacts each class the rule picks and each written
-  `implements Compact`; `off` keeps every class's links full pointers, so the
-  IR is that of a program with no compact class. `--explain-layout` then
-  refuses every class with `off: --compact off`. `nish run` takes the flag.
-- **`--emit-ast`** and **`--emit-checked`** print what the compiler parsed and
-  what its checker recorded, one line per node.
+Only your own `package.json` grants: `--allow` does not, and neither does
+the dependency's. The standard library needs no grant. See
+[A dependency's capabilities](../../reference/language/builtins.md#a-dependencys-capabilities).
+
+**`--update-capability-lock`** writes `nish-capabilities.lock.json` beside
+your `package.json`: every capability each dependency reaches, granted or
+not. Commit it. While it exists, an upgrade that makes a dependency reach
+something new stops the build with exit code 1, naming the dependency, the
+capability and the calls, until you read the chain and run the flag again:
+
+```log
+node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which `nish-capabilities.lock.json` does not record for it; review the chain, then record it with `--update-capability-lock` — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
+```
+
+When the program loads two packages of one name, the one your own import of
+that name finds keeps the plain name. The other's row is `name@./path`, with
+its directory from your `package.json`.
+
+A dependency that reaches less than its row records is fine. A build the
+grants refuse writes no lockfile. `nish run` takes the flag; `--fix` and
+`--emit-ast` do not. See
+[The capability lockfile](../../reference/language/builtins.md#the-capability-lockfile).
+
+**`--sandbox`** goes one step further on Linux: the built program asks the
+kernel, before `main` runs, to refuse the files, processes and sockets its
+`main` does not reach — C code it links included. It adds a few lines to the
+IR. With it, `--allow fs.read=<dir>` and `--allow fs.write=<dir>` grant a
+capability beneath one directory. See [The sandbox](sandbox.md).
+
+**`--deterministic`** makes floats answer the same bits on every target:
+natively on x86-64 and Arm, in a wasm build, and in the `--emit-ts`
+reading under Node. `Math.sin`, `cos`, `exp`, `log`, `pow` and a float `%`
+run the standard library's own versions instead of the platform's, and
+`f64ToBits` gives one bit pattern for every NaN. `Number(s)`,
+`parseFloat(s)` and `parseInt(s)` read a string the way the `--emit-ts`
+reading does, so a hex float such as `"0x1p3"` is not read as 8. A program
+that reads the clock, a random number, the environment, a file, the
+network, another process, the terminal, C code or a page's host import is
+refused, because those answer differently on every run. Exit code 1, naming
+the call:
+
+```log
+main.ts:2:15: error: `main` reaches `clock`, which `--deterministic` refuses: the clock and the random source answer differently on every run; the chain that reaches it: main.ts:2:15 calls Date.now
+```
+
+Use it for a simulation a server and a browser both run and must agree on
+([`--deterministic`](../../reference/language/builtins.md#--deterministic)).
+
+**`--embed-tzdata`** compiles the IANA time zone database into the
+program, so `nish/temporal` resolves a zone such as `Europe/Paris` without
+reading the host's zone files. A `wasm32` build, which has no files to
+read, and a `--deterministic` one, which may not read them, refuse a
+program that reaches those files unless it is given.
+`--embed-tzdata=named` embeds only the zones the source names in a string
+or a `[...]` annotation. See
+[Time zones](dates-and-times.md#time-zones).
+
+**`--compat`** selects the compatibility dialect, which accepts more of
+TypeScript than Nish does by default: a bare `number` is a 64-bit float, as
+`--number-mode f64` makes it, and its features (`nullish`,
+`optional-chaining`, `string-switch`, `for-of-string`, `optional-params`,
+`overloads`) admit forms the strict dialect refuses.
+`--compat=<feature>,...` allows only the features it names, and a
+name that is no feature is a usage error (exit 2). `"compat"` in your
+`package.json`'s `"nish"` field selects the dialect without the flag.
+`nish run` and `--fix` take it too
+([The compatibility dialect](compat.md)).
+
+**Every module of your package is held to no panic by default.** A panic
+the compiler cannot prove away is an error that names the guard which
+proves it, and `--emit-panics <file.json>` lists every site. The proof reads
+a test that reaches the site, a `const` bound to an integer literal (never a
+`let`), a mask `x & 255` or shift `x >>> 8`, the byte `charCodeAt`
+answers, and a loop counting down from `s.length` under `end > 0`. A call to
+`readCString` or `readStruct` from `nish:unsafe` is refused there: each
+tests its pointer and panics with `ffi-null` on `NULL`, a check no proof
+removes. So is a descriptor wait from `nish:async`
+(`readable`, `writable` and their `Within` forms), which exits when the
+system's poller fails
+([Errors and Result](../language/errors.md#when-failure-is-not-an-option-panic)).
+`Map`, `Set`, `split` and most JSON reads pass, but the standard library is
+not yet panic-free: a call such as `base64urlEncode` from
+`nish/crypto/base64url` is refused too, for now
+([The no-panic scope](../../reference/language/semantics-decisions/the-no-panic-scope.md)).
+Its count of panic sites only falls, and a `panic` it keeps on purpose
+means the call broke a contract the function's doc states, such as an
+index outside an array the caller sized
+([Panics the standard library keeps](../../reference/language/semantics-decisions/panics-the-standard-library-keeps.md)). A
+function, arrow `const` or method that checks a window `(buf, off, len)`
+with the one guard shape the compiler reads moves that check to each call,
+and so does a *forwarder*, one whose first statement calls such a guard
+with its own parameters, so a caller that has proved `off` and `len` inside `buf` calls it under the
+default. A forwarder that passes a fixed count, `check(b, off, 4)`, leaves
+only `off` to its caller, and `off >= 0 && off + 4 <= b.length` proves it;
+after the guard's own call, the reads `b[off]` to `b[off + 3]` need no proof
+of their own
+([Panic sites](../../reference/language/semantics-decisions/panic-sites.md),
+`window`). So does a function or method whose first statements are
+`if (…) { panic(m) }` guards comparing its own integer parameters with `0`,
+each other, an array's or string's length (`toI32(b.length)`), a constant
+(`p < C`, `p > C`, `p <= C`, `p >= C`, `p === C` or `p !== C`, either
+side first, `C` a decimal literal no larger than `2147483647`, `toI32` of
+one, or an `i32` module `const` whose value the compiler folds), or their
+product with a constant: a call whose arguments you have
+proved make each comparison false is accepted, once every call to it in
+the program is. A constructor's guards count, and so does a leading call
+that passes its own parameters on to another function with such guards.
+Sizes you only know at run time prove a product guard when you test them
+first, `if (w < 0 || h < 0 || toI64(w) * toI64(h) > toI64(limit)) { return … }`,
+with `limit` no larger than the callee's
+([Panic sites](../../reference/language/semantics-decisions/panic-sites.md),
+`contract`).
+
+**`--allow-panics`** relaxes the default: only the modules a `"noPanic"`
+list in your `package.json`'s `"nish"` field names are still held to no
+panic, and with no list, none is. **`--deny-panics`** spells the default
+out; of the two, the last one written wins, and neither changes the
+program the compiler builds. `--emit-ast`, which stops before the check,
+holds nothing to it and takes `--allow-panics` but not `--deny-panics`.
+
+**`--deny-misuse`** refuses a `misuse` call from `nish:panic`, which the
+default allows, wherever a module held to no panic reaches it, as it refuses
+a `panic` ([Panicking on misuse](../language/panic-on-misuse.md)).
+
+**`--explain-memory`** prints every loop and function that keeps the memory
+it allocates past its arena scope, and why
+([Memory](../language/memory.md#what-you-do-have-to-think-about)). `nish run`
+takes the flag; `--emit-ast`, `--json` and `--fix` do not.
+
+**`--explain-layout`** prints one line for each class: whether the
+compact-class rule picks it, or the first of the rule's five tests
+that refuses it (test 3 names the saving it found too small, or a holder
+whose saving does not count; test 4 says the class itself is not made in a
+loop or recursion), with its size in bytes now and with its links narrowed
+to 4 bytes ([Memory](../language/memory.md#a-tree-links-its-children-not-an-array-of-them)).
+A generic class gets one line for each of its instantiations, named as
+written in a type (`TNode<i32>`), at the generic class's declaration. An
+instantiation from the standard library is marked `(std)`. A generic class
+that nothing instantiates gets no line.
+The flag changes no byte of the build: the picks it prints are the ones
+the build makes either way.
+Only a native executable can pick a class: a build with `--link`, or
+`nish run`. Every other build refuses every class at the first test: IR
+alone (`-o` with no `--link`), which a host may link; a wasm32 target;
+`--emit-ts`, `--emit-header`, `--emit-napi`, `--emit-napi-async` and
+`--emit-dts`; and a program that declares a C function. Under
+`--emit-header` the line is the automatic rule's verdict
+(`native: --emit-header`), not the layout an explicit `implements Compact`
+class gets in the header build: that class still narrows its links
+([Compact classes](../language/compact-classes.md)). The report is
+printed once the program checks cleanly and passes the build's own
+refusals, so a program with errors prints none, and nor does one with no
+`main` under `--link`, `--emit-ts`, `--sandbox` or `nish run`.
+`nish run` takes the flag; `--emit-ast`, `--json` and `--fix` do not.
+
+**`--compact on|off`** picks whether a native build compacts classes
+([Compact classes](../language/compact-classes.md#classes-the-compiler-picks-for-you)).
+`on`, the default, compacts each class the rule picks and each written
+`implements Compact`; `off` keeps every class's links full pointers, so the
+IR is that of a program with no compact class. `--explain-layout` then
+refuses every class with `off: --compact off`. `nish run` takes the flag.
+
+**`--emit-ast`** and **`--emit-checked`** print what the compiler parsed and
+what its checker recorded, one line per node.
 
 The reference for diagnostics and the flags that shape them is
-[Diagnostics and debugging flags](../../reference/language/semantics-decisions.md#diagnostics-and-debugging-flags);
+[Diagnostics and debugging flags](../../reference/language/semantics-decisions/diagnostics-and-debugging-flags.md);
 the exit codes and the caches are also described in
 [INSTALL.md](../../INSTALL.md#4-exit-codes).

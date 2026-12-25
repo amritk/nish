@@ -237,7 +237,7 @@ const writtenReceiver = (text: string, name: string): string =>
   text.substring(0, text.length - name.length - 1)
 
 /** Whether `node` reads as one operand where an operator's right side goes. */
-const atomic = (node: Node): boolean =>
+export const atomic = (node: Node): boolean =>
   node.kind === NodeKind.Ident ||
   node.kind === NodeKind.Number ||
   node.kind === NodeKind.Bigint ||

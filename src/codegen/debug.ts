@@ -309,7 +309,7 @@ export class DebugInfo {
     } else if (this.table.isArray(type)) {
       ref = this.pointerTo(this.arrayHeader(this.table.refOf(type), this.table.typeName(type)))
     } else if (this.table.isStruct(type)) {
-      const info = this.program.struct(this.table.nameOf(type))
+      const info = this.program.structByType(type)
       if (info === null) {
         process.exit(
           internalErrorFor(`debug: no struct recorded for \`${this.table.nameOf(type)}\``, this.table.json)

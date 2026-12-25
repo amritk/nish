@@ -1,0 +1,1 @@
+schema: refused/one-of-beside-any-of.json: #/properties/p/anyOf: `anyOf` beside `oneOf` has no typed-JSON form; keep one of them

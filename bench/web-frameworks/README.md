@@ -6,7 +6,7 @@ in its `<language>/<framework>/` layout. Every body is computed from its
 request, and nothing is cached by URL.
 
 It is written against upstream commit
-`84788f2e0abcf8be53f0472f298f1691200e64f7` (`develop`, 2026-12-09). The routes,
+`2041016e52e7fc5e1e0122539954e6b711383197` (`develop`, 2026-12-23). The routes,
 the answers and the refusals follow `SCENARIO.md` and `.spec/v2/*.feature` at
 that commit. A later upstream commit can change the contract, so re-read both
 before you submit against it.
@@ -37,7 +37,7 @@ repository's file-name lint refuses a capitalised one, as it does for
 
 ```sh
 git clone https://github.com/the-benchmarker/web-frameworks "$WF"
-git -C "$WF" checkout 84788f2e0abcf8be53f0472f298f1691200e64f7
+git -C "$WF" checkout 2041016e52e7fc5e1e0122539954e6b711383197
 cp -r bench/web-frameworks/nish "$WF/nish"
 mv "$WF/nish/nish.dockerfile" "$WF/nish/Dockerfile"
 ```
@@ -58,11 +58,16 @@ BENCHMARK_URL=http://127.0.0.1:3000 ENGINE=default LANGUAGE=nish FRAMEWORK=http-
 kill %1
 ```
 
-At the pinned commit, against a two-worker server built by the 0.61.0 seed
-(without `--profile speed`), it reported
-`382 scenarios (382 passed)` and `1615 steps (1615 passed)`. The suite was run
-with no other upstream step: no `bundle exec rake config`, no Docker build,
-and no load.
+At the pinned commit, against the entry's container, it reported
+`386 scenarios (386 passed)` and `1633 steps (1633 passed)`. The container
+ran Nish 0.74.0 with four workers on four cores, and exited 0 when it was
+stopped. `bundle exec rake config` rendered the `.Dockerfile.default` it was
+built from. Two things differed from
+[Submitting upstream](#submitting-upstream), because that machine reaches the
+network only through a proxy: the `ubuntu:24.04` base had the proxy's
+certificate and settings added, and the `docker build` and `docker run`
+commands of the generated `build` target were run by hand, the build with
+`--network host`. No load was run.
 
 `tests/link/web_frameworks_entry` checks the same contract inside this
 repository, in CI. It builds `server.ts`, starts one worker, and sends every
@@ -107,11 +112,15 @@ their own fork.
    The generated `test` target runs `bundle exec ruby .spec/run.rb`. To run
    it against a local server instead, use the command in
    [Running upstream's spec suite](#running-upstreams-spec-suite).
-   `unbuild` stops and removes the container. `CONTRIBUTING.md` also asks for
+   `unbuild` stops the container, and the `clean` target removes it.
+   `CONTRIBUTING.md` also asks for
    a target in `Makefile` and `neph.yaml` and an entry in `benchmarker.cr`;
    at the pinned commit there is no `neph.yaml` or `benchmarker.cr`, and the
-   root `Makefile` has only a `clean` target, so step 3's generated files are
-   all there is to add.
+   root `Makefile` has only a `clean` target, so there is nothing to add there.
+   The pull request holds only the files copied in step 2: upstream's
+   `.gitignore` covers what step 3 generates, but not the `cid-default.txt`
+   and `ip-default.txt` that `build` writes, so run the root `make clean`,
+   which deletes them, before you commit.
 5. Open the pull request against `develop`, with the title and body below.
 
 The title:

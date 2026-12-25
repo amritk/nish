@@ -258,10 +258,11 @@ $ node build.mjs
 `build.mjs` writes `dist/`, one directory to serve: `game.wasm`, its loader
 `game.mjs` and the loader's typings `game.d.ts`, `index.html`, and, under
 `dist/nish/`, `nish/page/game` and the files it imports: `page-frame.mjs`,
-`page-parts.mjs` and `page.mjs`, and `page-socket.mjs`, which a page downloads
-only when its game uses `nish/host/socket`. It finds the toolchain in the
-installed package (`node_modules/nish`) and the `nish` command in
-`node_modules/.bin`; `--nish <path>` names another compiler,
+`page-parts.mjs` and `page.mjs`, and three a page downloads only when its game
+uses them: `page-socket.mjs` for `nish/host/socket`, `page-datagram.mjs` for
+`nish/host/datagram` and `page-fetch.mjs` for `nish/host/fetch`. It finds the
+toolchain in the installed package (`node_modules/nish`) and the `nish` command
+in `node_modules/.bin`; `--nish <path>` names another compiler,
 `--out <dir>` another directory and `--memory <MiB>` the memory size. The
 build empties its output directory first, so `--out` must name a new or empty
 directory, or one an earlier build wrote; any other flag is refused. It runs two commands, which a build of
@@ -279,14 +280,20 @@ imports it from beside the `.wasm`. The link also writes
 not need it to run; passed to the loader as `imports: { sites }`, it makes a
 panic's message end `at path:line:col`. `--memory 16` fixes the module's memory at
 16 MiB, which the framebuffer, the sound samples and a game's own state fit in
-with room to spare: a fixed memory never moves, so the page reads the
-framebuffer in place every frame without copying it. A game that keeps its
+with room to spare: a fixed memory never moves, so the page's views of the
+framebuffer never go stale. The module has two memories, its own and the one
+the page reads, which holds a copy of the framebuffer and the rest of the
+game's storage, brought up to date as each call returns, plus 1 MiB through
+which a call's values cross (`--exchange <MiB>` sizes it); that one is
+about 3.5 MB on top of `--memory`. For Safari, which runs only one memory,
+pass `--memories 1` to both commands. A game that keeps its
 world in root storage needs room on top for the runtime to move it, several
 times the world's size when it is many small objects. The worst-case
 formula in [sizing](interop.md#keeping-objects-between-calls-root-storage) is
-the safe default; to size closer, measure the peak without `--memory` through
-the largest world the game reaches (the peak grows with it) and give about 1.5
-times that. The break director's kept heap, the arena's offset after a keep
+the safe default; to size closer, measure the peak in a build with
+`--memories 1` and no `--memory`, through the largest world the game reaches
+(the peak grows with it), and give about 1.5 times that. The break director's
+kept heap, the arena's offset after a keep
 rather than its live objects alone, reaches 3.26 MB in 3.34 MB of memory.
 
 ## The page
@@ -454,6 +461,250 @@ game-net-chat: http://127.0.0.1:8080/
 
 Open that address in two windows to see each one's cursor and lines in the
 other.
+
+### Asking a server first
+
+A game often needs one small answer before it connects: which server to join, or
+a token to join it with. `nish/host/fetch` makes one HTTP request at a time.
+Start it in one step and look for the answer in the steps that follow:
+
+<!-- nish:ok --target wasm32 -->
+```ts
+import { FETCH_DONE, FETCH_IDLE, fetchBody, fetchGet, fetchState, fetchStatus } from "nish/host/fetch";
+import { socketConnect } from "nish/host/socket";
+import { textRead } from "nish/host/text";
+import { JSON_TOK_END, JSON_TOK_KEY, JSON_TOK_STRING, JsonLimits, JsonTokenizer } from "nish/json-tokenizer";
+
+// The "room" of an answer such as {"room":"7"}, or null when the answer is too
+// long for `body`, is not JSON or has no such string in its outer object.
+const readRoom = (): string | null => {
+  const body: u8[] = new Array<u8>(4096);
+  const room: u8[] = new Array<u8>(256);
+  const length: i32 = fetchBody(body);
+  if (length < 0) {
+    return null;
+  }
+  const json = new JsonTokenizer(body, 0, length, new JsonLimits());
+  let roomLength: i32 = -1;
+  let token: i32 = json.next();
+  while (token > 0) {
+    if (token === JSON_TOK_KEY && json.depth === 1 && json.keyEquals("room") && json.next() === JSON_TOK_STRING) {
+      roomLength = json.stringInto(room, 0);
+    }
+    token = json.next();
+  }
+  return token === JSON_TOK_END ? textRead(room, roomLength) : null;
+};
+
+// One word: whether the answer has been read.
+const ANSWERED = new Int32Array(1);
+
+export const step = (nowMs: f64): void => {
+  if (fetchState() === FETCH_IDLE) {
+    fetchGet("session");
+  }
+  if (ANSWERED[0] === 0 && fetchState() === FETCH_DONE) {
+    ANSWERED[0] = 1;
+    const room: string | null = fetchStatus() === 200 ? readRoom() : null;
+    if (room !== null) {
+      // The game chooses the host. The server still chooses the rest of the URL.
+      socketConnect(`/play/${room}`);
+    }
+  }
+};
+
+export const main = (): void => {};
+```
+
+- **It ends in one of two states.** `FETCH_DONE` is an answer of any status, a
+  404 included, so read `fetchStatus()` too. `FETCH_FAILED` is no answer, and
+  `fetchFailure()` says why. The example stops there. A game that tries again
+  calls `fetchGet` once more, after a pause that it counts itself.
+- **An answer is at most 64 KiB.** A longer one is `FETCH_FAILED` with
+  `FETCH_TOO_LONG`. `fetchBody` answers -1 when your array is too short for the
+  body.
+- **A body may be incomplete.** The browser reports most broken answers, but not
+  every one that [stops early](standard-library.md#nishhostfetch). `readRoom`
+  answers null for JSON that is cut short.
+- **The URL is read against the page's own address.** On a page at
+  `/games/pong/`, `session` is `/games/pong/session` and `/session` is at the top
+  of the same host. A `<base href>` in the page does not change that. Another
+  host must allow the page with CORS headers, and gets none of the page's
+  cookies.
+- **Check what comes back.** The body is the server's. `JsonTokenizer` checks
+  that it is JSON, and what the values may be is for the game to check. A URL
+  taken whole from an answer would let the server choose the host. A room of
+  `../other` still leaves `/play/`.
+
+`fetchPost` sends up to 16 KiB with a content type. The
+[library page](standard-library.md#nishhostfetch) has every call and reason.
+
+In a `nish/gfx` program whose loop runs under `GFX_RUN_WAIT_EVENTS`, nothing
+wakes the loop when an answer arrives. Call `requestRedraw()` on every frame
+while a request is pending.
+
+The page's `fetch` option changes how it asks, and every field is optional:
+
+```js
+const game = await startGame(canvas, "./game.wasm", {
+  fetch: { base: "https://api.example.com/v1/", timeoutMs: 3000 },
+});
+```
+
+- `base` is the URL that the game's are read against, in place of the page's.
+- `timeoutMs` is how long the whole answer may take, in place of 8,000.
+- `fetch` is called in place of the browser's, for a test that hands the game a
+  fake.
+
+### Datagrams, when late is worthless
+
+On a WebSocket, one lost packet holds back every message behind it until it is
+sent again. A player's position is out of date by then. A game that imports
+[`nish/host/datagram`](standard-library.md#nishhostdatagram) sends such messages
+as WebTransport datagrams: each arrives soon or not at all, and none waits for
+another. Like the socket, it needs no import declared and no code in the page.
+
+Not every browser has WebTransport, and some networks block the UDP under it.
+The game then finds the state `DATAGRAM_CLOSED`, at the latest 8 seconds after
+it asked unless the page sets `timeoutMs`, and opens a WebSocket instead. Only
+the game can do that: it knows the other URL, and that its messages mean the
+same on both.
+
+If the game pins its server's certificate with a hash, think before it falls
+back. Anyone between the player and the server can block UDP and so force the
+WebSocket, which has no pin, only the browser's normal certificate check.
+
+<!-- nish:ok --target wasm32 -->
+```ts
+import {
+  DATAGRAM_CLOSED,
+  DATAGRAM_IDLE,
+  DATAGRAM_OPEN,
+  datagramConnect,
+  datagramReceive,
+  datagramSend,
+  datagramState,
+} from "nish/host/datagram";
+import {
+  SOCKET_IDLE,
+  SOCKET_OPEN,
+  socketConnect,
+  socketReceive,
+  socketSend,
+  socketState,
+} from "nish/host/socket";
+
+// One message, received or sent: longer than any the server sends.
+const MESSAGE = new Array<u8>(2048);
+
+// Asks for a session once, then for a socket once if there is no session.
+const connect = (): void => {
+  if (datagramState() === DATAGRAM_IDLE) {
+    // `[]`: no pinned certificate, the browser's normal check.
+    if (!datagramConnect("/play", []) && socketState() === SOCKET_IDLE) {
+      socketConnect("/ws");
+    }
+  } else if (datagramState() === DATAGRAM_CLOSED && socketState() === SOCKET_IDLE) {
+    socketConnect("/ws");
+  }
+};
+
+// Sends one position on whichever is open; `false` when neither took it.
+const send = (message: readonly u8[], n: i32): boolean => {
+  if (datagramState() === DATAGRAM_OPEN) {
+    return datagramSend(message, 0, n);
+  }
+  return socketState() === SOCKET_OPEN && socketSend(message, 0, n);
+};
+
+// The next message from either; below 0 when nothing waits.
+const receive = (message: u8[]): i32 => {
+  const n: i32 = datagramReceive(message, 0);
+  return n >= 0 ? n : socketReceive(message, 0);
+};
+
+export const step = (nowMs: f64): void => {
+  connect();
+  let n: i32 = receive(MESSAGE);
+  while (n >= 0) {
+    // MESSAGE[0] to MESSAGE[n - 1] is one message from the server.
+    n = receive(MESSAGE);
+  }
+  MESSAGE[0] = 1;
+  send(MESSAGE, 1);
+};
+
+export const main = (): void => {};
+```
+
+A burst is fine up to a limit: one step can send 16 KiB, counting 4 bytes more
+for each datagram, which is 13 datagrams of 1,200 bytes. In a `nish/gfx`
+program the steps of one frame share it. Past that `datagramSend` answers
+`false`. The server has a limit too: one written with `nish/net/webtransport`
+holds 8 datagrams for each connection until it reads them, so a burst of more
+can lose some. Send a large one over a few steps.
+
+What a step sends goes to the browser when the step ends. In Chrome, Edge,
+Firefox 160 and later and Safari 27.3 and later, the browser takes up to 64 at
+once, so a slow frame loses nothing. In Chrome that holds up to about 32
+datagrams a frame, at 30 ms a frame; with more, the page drops some and counts
+them. In Safari 26.4 to 27.2 and Firefox before 160, slow frames can lose
+datagrams. On a slow connection old datagrams make way for new ones. The browser
+drops what it has held too long. Past 64 datagrams the browser has not sent, the
+page drops what has waited over 50 ms, as soon as the game sends newer ones.
+`datagramDropped(DATAGRAM_SENT)` counts only what the page dropped or the
+browser refused, so 0 does not mean that all of them arrived. To know that, have
+the server answer with the number of the last message it got.
+
+In a `nish/gfx` program whose loop runs under `GFX_RUN_WAIT_EVENTS`, nothing
+wakes the loop when a session opens, fails or times out, or when a datagram
+arrives. Call `requestRedraw()` on every frame while the program connects or
+expects messages, or use the continuous mode.
+
+- **Number your messages.** A datagram may be lost, arrive twice, or arrive
+  after a newer one. Put a counter in each and ignore one older than the last
+  you used. Send the whole of what matters each time, not what changed since a
+  message that may never have arrived.
+- **What must arrive goes over the socket.** Chat, a score, the start of a
+  round: a datagram is never sent again. A game can hold a session and a socket
+  open together.
+- **Keep them small.** `datagramMaxSize()` is the longest datagram the path
+  takes now, usually 1,000 to 1,200 bytes, and a longer one is refused with
+  `DATAGRAM_TOO_LONG`. It can change while the session is open. Split a large
+  snapshot into datagrams that each make sense alone.
+- **Read everything, every step.** The page keeps only the newest 64 datagrams
+  that arrived since the last step. The older ones go, and
+  `datagramDropped(DATAGRAM_RECEIVED)` counts them. A datagram longer than the
+  array it is read into stays where it is and holds up the ones behind it, so
+  read into one as long as the longest your server sends.
+- **Closed has a reason.** `datagramCloseReason()` tells a browser without
+  WebTransport (`DATAGRAM_UNAVAILABLE`) from a server that refused
+  (`DATAGRAM_REFUSED`), one that never answered (`DATAGRAM_TIMED_OUT`), a
+  session one side closed (`DATAGRAM_ENDED`) and one that was lost
+  (`DATAGRAM_LOST`). From closed, `datagramConnect` starts again.
+
+The server is one that speaks WebTransport over HTTP/3, such as
+[`examples/relay`](https://github.com/amritk/nish/tree/main/examples/relay),
+and the page must itself be served over `https:` or from `localhost`. For a
+server with a self-signed certificate, pass the certificate's SHA-256 as 32
+bytes in place of the empty array: the browser then accepts that certificate
+and no other, if it is an ECDSA P-256 one valid for at most 14 days.
+
+The page's `datagram` option changes how it connects, and every field is
+optional:
+
+```js
+const game = await startGame(canvas, "./game.wasm", {
+  datagram: { url: "https://play.example.com:4433/play", timeoutMs: 3000 },
+});
+```
+
+- `url` is used in place of the URL the game asks for. The game's certificate
+  hash is then ignored, because it belongs to the game's own URL.
+- `certHash` is a `Uint8Array` of 32 bytes to pin in place of the game's.
+- `timeoutMs` is how long the server has to answer, in place of 8,000.
+- `WebTransport` is the constructor to use in place of the browser's, for a
+  test that hands the game a fake.
 
 ## Fallback tiers
 

@@ -15,10 +15,12 @@ draws its own pixels instead of sprites can still use the loop, through
 | keys, the mouse, touches and gamepads | [`gfxReadInput`](#input) |
 | a frame painted pixel by pixel | [`gfxPresent`, `gfxPresentPixels`](#a-frame-of-pixels) |
 | your own WGSL, into the scene and after it | [`gfxShader`, `gfxPass`, `gfxDraw`](#your-own-shaders) |
+| boxes, figures and other meshes in 3D | [`gfxMesh`, `gfxDrawMesh`](#meshes) |
 | the game in a browser | [`startGfx` from `nish/page/gfx`](#in-a-browser) |
 
 Its modules are `nish/gfx` (the loop), `nish/gfx/sprite`, `nish/gfx/texture`,
-`nish/gfx/input`, `nish/gfx/framebuffer`, `nish/gfx/pass` and `nish/gfx/clock`.
+`nish/gfx/input`, `nish/gfx/framebuffer`, `nish/gfx/pass`, `nish/gfx/mesh` and
+`nish/gfx/clock`.
 [`examples/gfx/sprites.ts`](https://github.com/amritk/nish/blob/main/examples/gfx/sprites.ts)
 is a whole game that uses the sprites, and
 [`examples/game-starter/native.ts`](https://github.com/amritk/nish/blob/main/examples/game-starter/native.ts)
@@ -180,7 +182,9 @@ size.
 them with no panic site.
 
 An input event the game does not read before the queue fills
-(`GFX_INPUT_EVENTS`, 256) is dropped, never written past it.
+(`GFX_INPUT_EVENTS`, 256) is dropped, never written past it. What would leave
+the game wrong for good is kept instead and read once there is room: a
+release, a change of the pointer's lock, and a locked mouse's motion.
 
 ### The wheel and the window's focus
 
@@ -198,27 +202,142 @@ native window that loses it releases every key, mouse button and finger it
 held, as a browser tab does, so a game never sees a key stuck down after the
 player switched away.
 
+### Mouse look
+
+A 3D camera turns with the mouse's motion, not with where its cursor is.
+`gfxLockPointer(true)` asks for the pointer: the player's next click in the
+window hides the cursor and holds it there, and from then on the mouse gives
+its motion.
+
+- `lookX` and `lookY` are the step's motion in the mouse's own pixels, summed,
+  and 0 on a step with none; `lookY` is positive moving the mouse down.
+- `locked` is true while the window has the pointer. While it is, `mouseX`
+  and `mouseY` stay where they were.
+- `gfxLateLook()` is the motion that has arrived since the last step. Read it
+  in the `App`'s `scene` hook, or in `draw`, and add it to the angle that frame
+  draws with.
+
+The late look is what makes a camera feel quick. At 60 steps a second on a 144
+Hz display, more than half the frames run no step, and a camera turned only in
+`step` would draw them where the last one was. `gfxLateLook` takes nothing
+away: the next step counts the same motion once in `lookX`, so add it to the
+drawn angle and never to the stored one.
+
+<!-- nish:ok -->
+```ts
+import { App, runApp } from "nish/gfx";
+import { gfxLateLook, gfxLockPointer, gfxReadInput, GFX_KEY_D, GFX_KEY_A } from "nish/gfx/input";
+import { Camera2D, SpriteBatch } from "nish/gfx/sprite";
+
+// The camera's yaw in radians, and its x.
+const CAMERA = new Float64Array(2);
+const RADIANS_PER_PIXEL: f64 = 0.002;
+const SPEED: f64 = 1.5;
+const VIEW_W: f64 = 640.0;
+const VIEW_H: f64 = 360.0;
+
+export const step = (): void => {
+  const input = gfxReadInput();
+  CAMERA[0] += input.lookX * RADIANS_PER_PIXEL;
+  if (input.isKeyDown(GFX_KEY_D)) {
+    CAMERA[1] += SPEED;
+  }
+  if (input.isKeyDown(GFX_KEY_A)) {
+    CAMERA[1] -= SPEED;
+  }
+};
+
+export const draw = (alpha: f64): void => {
+  // The step's yaw and the motion since: what the hand is doing now.
+  const yaw = CAMERA[0] + gfxLateLook().x * RADIANS_PER_PIXEL;
+  const batch = new SpriteBatch(new Camera2D(VIEW_W, VIEW_H));
+  batch.clear(0.0, 0.0, 0.1);
+  // A post 400 units ahead, which slides left as the camera turns right.
+  batch.rect(-400.0 * Math.tan(yaw) - CAMERA[1], 0.0, 8.0, 120.0, 1.0, 0.8, 0.2, 1.0);
+  batch.end();
+};
+
+export const start = (): i32 => {
+  const app = new App(draw);
+  app.step = step;
+  app.title = "look";
+  gfxLockPointer(true);
+  return runApp(app);
+};
+
+export const main = (): number => start();
+```
+
+Escape gives the pointer back, and so does a window that loses the focus.
+Read `locked` to show a pause menu then. The next click takes the pointer
+again while the game still asks for it, so a menu that needs the cursor calls
+`gfxLockPointer(false)`, which also gives a held pointer back. A browser may
+refuse a lock for about a second after Escape; the click after that takes it.
+Natively the end of `runApp` drops the ask, so a program that calls `runApp`
+again calls `gfxLockPointer(true)` again.
+
+In a browser the page asks for the mouse's raw motion, without the system's
+acceleration, and takes the accelerated kind where the system has no other. A
+finger never locks the pointer, and one on the screen under a lock stays a
+touch.
+
+### Keys by their place
+
+`isKeyDown(GFX_KEY_W)` is true while the key in the place of W on a US
+keyboard is held, whatever letter that key types, so W, A, S and D sit under
+the same fingers on a French keyboard. `wasKeyPressed(key)` is true for the
+step a key went down in, even if it was let go before the step ran; a key's
+repeats do not count. The `GFX_KEY_*` names in `nish/gfx/input` cover the
+letters, the digits, F1 to F12, the arrows, the numeric pad and both sides of
+Shift, Ctrl, Alt and Meta. For text, or a shortcut the player knows by its
+letter, use `isDown` and `step`, which follow the keyboard's layout.
+
+A window that loses the focus releases every held key. Do not make Ctrl or Alt
+a game key on a page: with W under the same hand, Ctrl+W closes the tab, and a
+page cannot prevent that.
+
+### A phone's orientation
+
+`orientation` is how a phone or tablet is held: `alpha`, `beta` and `gamma`,
+the raw angles of the browser's
+[`deviceorientation`](https://developer.mozilla.org/en-US/docs/Web/API/Window/deviceorientation_event)
+event in degrees, and `screen`, the screen's own rotation from the device's
+natural one in degrees. `known` is false, and the angles 0, until one has
+arrived. It keeps the newest angles, not a change.
+
+It is off until the page allows it:
+
+```js
+await startGfx(canvas, "look.wasm", { orientation: true });
+```
+
+An iPhone or iPad asks the player for permission at their first touch. If
+they refuse, `known` stays false, so give the game another way to turn. A
+native window has no orientation.
+
 ### Touch sticks and gestures
 
 `nish/gfx/touch` turns the step's touches into controls. Each is an object
 the game keeps and calls `update` on once a step, after `gfxReadInput`:
 
-- `new GfxStick(left, top, width, height, radius, deadZone)`, a floating
-  stick: a touch that lands in its region anchors the ring there. `x` and
-  `y` run from -1 to 1, 0 inside the dead zone (a fraction of the radius)
-  and 1 at the rim. The touch that took it keeps it until it lifts.
-- `new GfxPinch()`: while two fingers are down, `scale` is the change in
-  their spread since the last step (above 1 spreading) and `dx`, `dy` the
-  motion of their midpoint.
-- `new GfxDrag(slop, longPressMs)`, one finger: `dx` and `dy` move it once
-  it has gone past `slop` pixels. `tapped` is true for one step when it
-  lifts inside the slop before `longPressMs`, and `longPressed` for one step
-  once it has stayed that long. A second finger ends the drag with no tap:
-  from then on `dx` and `dy` read 0 and `moved` keeps its value, and no
-  finger starts a new one until every finger has lifted, so a pinch never
-  ends in a tap. A finger that lifts in the same step another lands, with a
-  third resting, never takes the count to 0, so the drag stays ended. Its
-  `update` takes the step's milliseconds.
+`new GfxStick(left, top, width, height, radius, deadZone)`, a floating
+stick: a touch that lands in its region anchors the ring there. `x` and
+`y` run from -1 to 1, 0 inside the dead zone (a fraction of the radius)
+and 1 at the rim. The touch that took it keeps it until it lifts.
+
+`new GfxPinch()`: while two fingers are down, `scale` is the change in
+their spread since the last step (above 1 spreading) and `dx`, `dy` the
+motion of their midpoint.
+
+`new GfxDrag(slop, longPressMs)`, one finger: `dx` and `dy` move it once
+it has gone past `slop` pixels. `tapped` is true for one step when it
+lifts inside the slop before `longPressMs`, and `longPressed` for one step
+once it has stayed that long. A second finger ends the drag with no tap:
+from then on `dx` and `dy` read 0 and `moved` keeps its value, and no
+finger starts a new one until every finger has lifted, so a pinch never
+ends in a tap. A finger that lifts in the same step another lands, with a
+third resting, never takes the count to 0, so the drag stays ended. Its
+`update` takes the step's milliseconds.
 
 ```ts
 import { GfxStick } from "nish/gfx/touch"
@@ -310,7 +429,7 @@ sprites, and after them in a chain of post passes that ends on the window.
   follows the scene's size divided by `divisor` (and is made again when the
   window is resized), and `gfxShader(wgsl, format)` a shader. Each answers
   an id, or -1 for a refused declaration. A game has at most 8 targets and
-  16 shaders, 64 KiB of WGSL in all, and a side of 1 to 16384.
+  32 shaders, 64 KiB of WGSL in all, and a side of 1 to 16384.
 - `app.scene` runs each frame after `draw`. Its passes draw into the scene
   or its own targets. When one of them draws into the scene, the sprites
   are drawn over what it left; when none does, the sprites clear the scene
@@ -337,6 +456,9 @@ bindings are fixed, in group 0:
 | 4 | the uniform block, `var<uniform> u: array<vec4<f32>, 4>`, or `array<vec4<f32>, 8>` in a shader that reads floats 16 to 31 |
 | 5 | a nearest sampler |
 | 6 | the storage `gfxStorageBind` names, `var<storage, read>` |
+| 7 | the frame's block that [`gfxFrameUniform`](#meshes) fills, `var<uniform> f: array<vec4<f32>, 64>` |
+| 8 | the depth `gfxBindDepth` names, `texture_depth_2d` |
+| 9 | the linear `sampler_comparison` that reads binding 8 |
 
 Its entries are `vs` and `fs`, and it writes the format it was declared
 with. A full-target triangle needs no vertex buffer:
@@ -462,6 +584,400 @@ A frame's records go into fixed tables, and the targets, pipelines and bind
 groups are made before the first frame, so the passes allocate nothing. In a
 browser, `nish/page/gfx` draws the same records on WebGPU and refuses the
 same frames.
+
+### Meshes
+
+`nish/gfx/mesh` draws indexed triangle meshes, many copies of one mesh in a
+single draw. `GfxShaderDesc` describes a shader that reads vertices, and three
+functions do the rest:
+
+```ts
+import { App, runApp } from "nish/gfx"
+import { GFX_CULL_BACK, GFX_MESH_INSTANCES, GFX_VERTEX_F32X3, GFX_VERTEX_F32X4, GfxShaderDesc, gfxDrawMesh, gfxFrameUniform, gfxMesh, gfxShaderFrom } from "nish/gfx/mesh"
+import { GFX_FORMAT_SCENE, GFX_LOAD_CLEAR, GFX_TARGET_SCENE, gfxPass } from "nish/gfx/pass"
+
+const TILES: string = `
+@group(0) @binding(7) var<uniform> f: array<vec4<f32>, 64>;
+@vertex fn vs(@location(0) corner: vec3<f32>, @location(1) at: vec4<f32>) -> @builtin(position) vec4<f32> {
+  return vec4<f32>(corner.xy * at.w + at.xy + f[0].xy, corner.z, 1.0);
+}
+@fragment fn fs() -> @location(0) vec4<f32> {
+  return vec4<f32>(0.9, 0.6, 0.2, 1.0);
+}
+`
+const IDS = new Int32Array(2)
+const COUNT: i32 = 10
+const BLACK: f64 = 0.0
+const OPAQUE: f64 = 1.0
+
+const draw = (alpha: f64): void => {}
+
+const setup = (): void => {
+  const tiles = new GfxShaderDesc(TILES)
+  tiles.format = GFX_FORMAT_SCENE
+  tiles.vertexStride = 12 // bytes from one vertex to the next
+  tiles.attribute(GFX_VERTEX_F32X3, 0, 0) // format, byte, @location
+  tiles.instanceStride = 16 // a place, and a size in w
+  tiles.instanceAttribute(GFX_VERTEX_F32X4, 0, 1)
+  tiles.cull = GFX_CULL_BACK
+  IDS[0] = gfxShaderFrom(tiles)
+  const quad: Float32Array = [-1.0, -1.0, 0.0, 1.0, -1.0, 0.0, 1.0, 1.0, 0.0, -1.0, 1.0, 0.0]
+  IDS[1] = gfxMesh(quad, [0, 1, 2, 0, 2, 3])
+}
+
+const scene = (alpha: f64): void => {
+  for (let i: i32 = 0; i < COUNT; i++) {
+    GFX_MESH_INSTANCES[i * 4] = toF32(toF64(i) * 0.18 - 0.8)
+    GFX_MESH_INSTANCES[i * 4 + 1] = toF32(0.0)
+    GFX_MESH_INSTANCES[i * 4 + 3] = toF32(0.07)
+  }
+  gfxFrameUniform(1, 0.25)
+  gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, BLACK, BLACK, BLACK, OPAQUE)
+  gfxDrawMesh(IDS[0], IDS[1], 0, COUNT)
+}
+
+export const main = (): number => {
+  const app = new App(draw)
+  app.setup = setup
+  app.scene = scene
+  return runApp(app)
+}
+```
+
+- `gfxMesh(vertices, indices)` copies a mesh into a pool every mesh shares and
+  answers its id. Call it in `setup`: a mesh declared later is never drawn. The
+  pool holds 256 meshes, 49,152 floats of vertices and 32,768 indices.
+- `GFX_MESH_INSTANCES` is an array of 65,536 floats. Fill it in place each
+  frame, four floats an instance in the shader above. The runner sends the part
+  the frame's draws read to the GPU in one write.
+- `gfxDrawMesh(shader, mesh, first, count)` draws `count` instances, starting
+  at instance `first`. It goes into the open pass, so `gfxPass`, `gfxBind` and
+  `gfxUniform` work as they do for `gfxDraw`, and it counts as one of the
+  frame's 64 draws.
+- `gfxFrameUniform(index, value)` sets float 0 to 255 of a block that every
+  draw of the frame shares: `@binding(7) var<uniform> f: array<vec4<f32>, 64>`.
+  Put the camera and the lights there.
+
+`cull` is `GFX_CULL_NONE` unless you set it. A triangle whose corners run
+counter-clockwise on the target faces the viewer: `GFX_CULL_BACK` skips the
+triangles that face away, which is half of a closed shape, and
+`GFX_CULL_FRONT` skips the ones that face the viewer. The descriptor's
+`format`, `blend` and `depth` take the values `gfxShaderDepth` takes, and
+`format` also takes `GFX_FORMAT_NONE`, for a shader that draws depth alone.
+`vertex` and `fragment` name the entries, `vs` and `fs` unless you set them.
+Two descriptors with the same WGSL share one compiled module, so a source can
+hold several pairs of entries.
+
+`gfxShaderFrom` answers -1 for an attribute that does not fit its stride, a
+location used twice, or a format or cull mode it does not know. `gfxMesh`
+answers -1 for an index below 0 or not below the number of floats in the
+vertices, and for a mesh the pool has no room for. It does not know the stride
+the mesh will be drawn with, so an index past the last vertex is `gfxDrawMesh`'s
+to refuse: it answers false, and the frame is not ready, for a mesh with fewer
+vertices at the shader's stride than its indices name, for a shader with no
+vertex layout or that did not compile, and for instances past
+`GFX_MESH_INSTANCES`.
+
+`bench/realtime/scene.ts` is a whole program: 450 boxes and 100 walking figures
+made of 8 meshes, in 20 instanced draws. Each is drawn twice, once for depth and
+once for colour, so a frame holds 40 draws.
+
+### Depth formats and a depth pre-pass
+
+A shader of `gfxShaderDepth` that tests depth always tests for less, in 24-bit
+depth cleared to 1.0. A descriptor chooses the format and the test, and
+`gfxPassDepth` the value a pass clears to. `GfxTargetDesc` describes a target,
+and `GfxShaderDesc` has fields for a shader's depth:
+
+| Field | Values |
+| --- | --- |
+| `GfxTargetDesc.depthFormat` | `GFX_FORMAT_DEPTH24`, `GFX_FORMAT_DEPTH32F`, or 0 for no depth |
+| `GfxTargetDesc.format` | a colour format, or `GFX_FORMAT_NONE` for depth alone |
+| `depthFormat` | the depth format of the target the shader draws into |
+| `depthCompare` | `GFX_COMPARE_LESS`, `EQUAL`, `LESS_EQUAL`, `GREATER`, `GREATER_EQUAL` or `ALWAYS`, against the depth already there |
+| `depthWrite` | whether a fragment that passes writes its depth |
+| `depthBias`, `depthBiasSlope` | added to each fragment's depth: a constant, and a multiple of the triangle's slope |
+| `fragment = ""` | no fragment entry: the shader draws depth and leaves colour alone |
+
+This program uses them for two common things at once. Its depth is reversed:
+1.0 is nearest and 0.0 is farthest, which with 32-bit depth keeps far surfaces
+from flickering through each other. `gfxPassDepth(0.0)`, called straight after
+`gfxPass`, clears the depth to the far end, and the compare is
+`GFX_COMPARE_GREATER`. It also draws the scene twice. The first draw is depth
+only. The second colours only the fragment that won, with `GFX_COMPARE_EQUAL`,
+so a costly fragment stage runs once a pixel however many shapes overlap there.
+
+```ts
+import { App, runApp } from "nish/gfx"
+import { GFX_MESH_INSTANCES, GFX_VERTEX_F32X3, GFX_VERTEX_F32X4, GfxShaderDesc, gfxDrawMesh, gfxMesh, gfxShaderFrom } from "nish/gfx/mesh"
+import { GFX_COMPARE_EQUAL, GFX_COMPARE_GREATER, GFX_FORMAT_DEPTH32F, GFX_LOAD_CLEAR, GfxTargetDesc, gfxPass, gfxPassDepth, gfxPassPresent, gfxTargetWith } from "nish/gfx/pass"
+
+const CARDS: string = `
+struct Out { @invariant @builtin(position) at: vec4<f32>, @location(0) shade: f32 }
+@vertex fn vs(@location(0) corner: vec3<f32>, @location(1) at: vec4<f32>) -> Out {
+  return Out(vec4<f32>(corner.xy * 0.3 + at.xy, at.z, 1.0), at.w);
+}
+@fragment fn fs(in: Out) -> @location(0) vec4<f32> {
+  return vec4<f32>(in.shade, 0.5, 1.0 - in.shade, 1.0);
+}
+`
+const IDS = new Int32Array(4)
+const COUNT: i32 = 5
+const FAR: f64 = 0.0
+const BLACK: f64 = 0.0
+const OPAQUE: f64 = 1.0
+
+const cards = (colour: boolean): i32 => {
+  const desc = new GfxShaderDesc(CARDS)
+  desc.vertexStride = 12
+  desc.attribute(GFX_VERTEX_F32X3, 0, 0)
+  desc.instanceStride = 16
+  desc.instanceAttribute(GFX_VERTEX_F32X4, 0, 1)
+  desc.depthFormat = GFX_FORMAT_DEPTH32F
+  desc.depthCompare = colour ? GFX_COMPARE_EQUAL : GFX_COMPARE_GREATER
+  desc.depthWrite = !colour
+  desc.fragment = colour ? "fs" : ""
+  return gfxShaderFrom(desc)
+}
+
+const draw = (alpha: f64): void => {}
+
+const setup = (): void => {
+  const target = new GfxTargetDesc() // the scene's size and format
+  target.depthFormat = GFX_FORMAT_DEPTH32F
+  IDS[0] = gfxTargetWith(target)
+  IDS[1] = cards(false)
+  IDS[2] = cards(true)
+  const quad: Float32Array = [-1.0, -1.0, 0.0, 1.0, -1.0, 0.0, 1.0, 1.0, 0.0, -1.0, 1.0, 0.0]
+  IDS[3] = gfxMesh(quad, [0, 1, 2, 0, 2, 3])
+}
+
+const scene = (alpha: f64): void => {
+  for (let i: i32 = 0; i < COUNT; i++) {
+    GFX_MESH_INSTANCES[i * 4] = toF32(toF64(i) * 0.25 - 0.5)
+    GFX_MESH_INSTANCES[i * 4 + 1] = toF32(0.0)
+    GFX_MESH_INSTANCES[i * 4 + 2] = toF32(0.9 - toF64(i) * 0.1) // the first is nearest
+    GFX_MESH_INSTANCES[i * 4 + 3] = toF32(toF64(i) * 0.2)
+  }
+  gfxPass(IDS[0], GFX_LOAD_CLEAR, BLACK, BLACK, BLACK, OPAQUE)
+  gfxPassDepth(FAR)
+  gfxDrawMesh(IDS[1], IDS[3], 0, COUNT) // depth alone
+  gfxDrawMesh(IDS[2], IDS[3], 0, COUNT) // colour where the depth is equal
+  gfxPassPresent(IDS[0])
+}
+
+export const main = (): number => {
+  const app = new App(draw)
+  app.setup = setup
+  app.scene = scene
+  return runApp(app)
+}
+```
+
+An equal compare needs both draws to work out the same depth to the last bit.
+Give the two shaders the same source and vertex entry, and mark the position
+`@invariant` as above. If one of them is not, parts of the shape go missing.
+
+A positive `depthBias` raises the depth. That is away from the viewer, or
+towards them in reversed depth, so a decal or a shadow map changes its sign.
+
+A target with no colour, for a shadow map or a pre-pass of its own, takes only
+shaders with `format = GFX_FORMAT_NONE` and `fragment = ""`. It has no colour
+to bind or present. With `sampled` set, its depth can be bound instead, as the
+next section shows.
+
+`gfxTargetWith` and `gfxShaderFrom` answer -1 for a format or compare they do
+not know, for a compare, write or bias with no `depthFormat`, for a
+`depthFormat` in a descriptor that also sets `depth`, and for a shader with
+neither a fragment entry nor depth. `gfxPassDepth` answers false, and the
+frame is not ready, for a value outside 0 to 1, for a target with no depth, for
+a pass opened with `GFX_LOAD_KEEP`, and after the pass's first draw. A draw is
+refused in the same way when the shader has a depth format that is not its
+target's. The older `depth` field stands for 24-bit depth: a shader that sets it
+to anything but `GFX_DEPTH_OFF` draws only into a `GFX_FORMAT_DEPTH24` target. A
+shader with no `depthFormat` and `depth` off draws into any target of its colour
+format, with depth or without, and neither tests nor writes that depth.
+
+### Shadows and an antialiased window
+
+A shadow map is the depth of the scene as the light sees it. Describe a target
+with a `depthFormat` and `sampled = true`, draw the shapes that cast shadows
+into it, then call `gfxBindDepth(target)` in a later pass. The draws after it
+read the map at two fixed bindings:
+
+```wgsl
+@group(0) @binding(8) var map: texture_depth_2d;
+@group(0) @binding(9) var nearer: sampler_comparison;
+```
+
+`textureSampleCompareLevel(map, nearer, uv, depth)` answers 1.0 where `depth` is
+no farther than the map's and 0.0 where something is nearer to the light. It
+compares four texels and blends the answers, so a shadow's edge is soft over
+one texel. `gfxBindDepth(-1)` takes the map away.
+
+The passes of the sections above end in a texture that the runner copies into
+the window. A pass on `GFX_TARGET_WINDOW` draws into the window itself, which
+saves that copy and can take four samples a pixel to smooth the edges of
+shapes. `App` says what the window has, and is read once, by `runApp`:
+
+| Field of `App` | Values |
+| --- | --- |
+| `windowSamples` | 1, or 4 to smooth edges |
+| `windowDepth` | `GFX_FORMAT_DEPTH24`, `GFX_FORMAT_DEPTH32F`, or 0 for no depth |
+| `windowSrgb` | true when the shaders write linear light, which the GPU then blends and encodes |
+
+A shader for the window sets `format = GFX_FORMAT_WINDOW`, and its `depthFormat`
+is `windowDepth` or 0. It leaves `samples` at 1: the runner fills in the
+window's own count.
+
+Not every GPU driver can encode for a native window. After `setup`, `runApp`
+sets `app.windowSrgb` to whether the GPU encodes what the window's shaders
+write, so where it reads false the shader has to encode the colour itself. A
+page's window can always encode. A native program that declares no shader for
+the window gets no encoding, and the colour its window pass clears to is stored
+as given.
+
+This program draws a floor and two boxes twice: from the sun into the map, then
+from the eye into the window. It exports `start` and its hooks, so the same file
+runs [in a browser](#in-a-browser).
+
+```ts
+import { App, runApp } from "nish/gfx"
+import { GFX_MESH_INSTANCES, GFX_VERTEX_F32X3, GfxShaderDesc, gfxDrawMesh, gfxMesh, gfxShaderFrom } from "nish/gfx/mesh"
+import { GFX_COMPARE_LESS, GFX_FORMAT_DEPTH32F, GFX_FORMAT_NONE, GFX_FORMAT_WINDOW, GFX_LOAD_CLEAR, GFX_TARGET_WINDOW, GfxTargetDesc, gfxBindDepth, gfxPass, gfxTargetWith } from "nish/gfx/pass"
+
+const BOXES: string = `
+@group(0) @binding(8) var map: texture_depth_2d;
+@group(0) @binding(9) var nearer: sampler_comparison;
+// Where the sun sees a point: straight down, sheared by the sun's slant.
+fn sunlit(p: vec3<f32>) -> vec4<f32> {
+  return vec4<f32>((p.xz + p.y * vec2<f32>(0.6, 0.3)) / 5.0, (4.0 - p.y) / 5.0, 1.0);
+}
+struct Out { @builtin(position) at: vec4<f32>, @location(0) world: vec3<f32>, @location(1) paint: vec3<f32> }
+@vertex fn sun(@location(0) corner: vec3<f32>, @location(1) middle: vec3<f32>, @location(2) half: vec3<f32>) -> @builtin(position) vec4<f32> {
+  return sunlit(middle + corner * half);
+}
+@vertex fn vs(@location(0) corner: vec3<f32>, @location(1) middle: vec3<f32>, @location(2) half: vec3<f32>, @location(3) paint: vec3<f32>) -> Out {
+  let world = middle + corner * half;
+  let q = world - vec3<f32>(0.0, 4.0, 6.0); // from the eye, which looks down at the middle
+  let far = -0.555 * q.y - 0.832 * q.z;
+  return Out(vec4<f32>(q.x, (0.832 * q.y - 0.555 * q.z) * 1.78, (far - 1.0) * 1.1, far), world, paint);
+}
+@fragment fn fs(in: Out) -> @location(0) vec4<f32> {
+  let s = sunlit(in.world);
+  let uv = vec2<f32>(0.5 + s.x * 0.5, 0.5 - s.y * 0.5);
+  let lit = textureSampleCompareLevel(map, nearer, uv, s.z - 0.01);
+  return vec4<f32>(in.paint * (0.25 + 0.75 * lit), 1.0);
+}
+`
+const IDS = new Int32Array(4)
+const FLOATS: i32 = 9
+const COUNT: i32 = 3
+/** The floor, then two boxes: the middle, the half sides and the colour of each. */
+const PLACES: readonly f64[] = [
+  0.0, -0.1, 0.0, 4.0, 0.1, 4.0, 0.6, 0.6, 0.55,
+  -1.0, 0.6, 0.0, 0.5, 0.6, 0.5, 0.8, 0.2, 0.1,
+  1.2, 1.4, 0.5, 0.7, 0.2, 0.4, 0.1, 0.3, 0.8,
+]
+
+const boxes = (sun: boolean): i32 => {
+  const desc = new GfxShaderDesc(BOXES)
+  desc.vertexStride = 12
+  desc.attribute(GFX_VERTEX_F32X3, 0, 0)
+  desc.instanceStride = FLOATS * 4
+  desc.instanceAttribute(GFX_VERTEX_F32X3, 0, 1)
+  desc.instanceAttribute(GFX_VERTEX_F32X3, 12, 2)
+  desc.instanceAttribute(GFX_VERTEX_F32X3, 24, 3)
+  desc.vertex = sun ? "sun" : "vs"
+  desc.fragment = sun ? "" : "fs"
+  desc.format = sun ? GFX_FORMAT_NONE : GFX_FORMAT_WINDOW
+  desc.depthFormat = GFX_FORMAT_DEPTH32F
+  desc.depthCompare = GFX_COMPARE_LESS
+  desc.depthWrite = true
+  return gfxShaderFrom(desc)
+}
+
+export const draw = (alpha: f64): void => {}
+
+export const setup = (): void => {
+  const map = new GfxTargetDesc()
+  map.width = 1024
+  map.height = 1024
+  map.format = GFX_FORMAT_NONE
+  map.depthFormat = GFX_FORMAT_DEPTH32F
+  map.sampled = true // so gfxBindDepth takes it
+  IDS[0] = gfxTargetWith(map)
+  IDS[1] = boxes(true)
+  IDS[2] = boxes(false)
+  // The corners of a box from -1 to 1, then two triangles a side.
+  const corners: Float32Array = [-1.0, -1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, -1.0, -1.0, 1.0, -1.0, -1.0, -1.0, 1.0, 1.0, -1.0, 1.0, 1.0, 1.0, 1.0, -1.0, 1.0, 1.0]
+  IDS[3] = gfxMesh(corners, [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 2, 6, 3, 6, 7, 0, 3, 7, 0, 7, 4, 1, 2, 6, 1, 6, 5])
+}
+
+export const scene = (alpha: f64): void => {
+  for (let i: i32 = 0; i < PLACES.length; i++) {
+    GFX_MESH_INSTANCES[i] = toF32(PLACES[i])
+  }
+  gfxPass(IDS[0], GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0) // the map: depth alone, from the sun
+  gfxDrawMesh(IDS[1], IDS[3], 0, COUNT)
+  gfxPass(GFX_TARGET_WINDOW, GFX_LOAD_CLEAR, 0.2, 0.4, 0.7, 1.0)
+  gfxBindDepth(IDS[0])
+  gfxDrawMesh(IDS[2], IDS[3], 0, COUNT)
+}
+
+export const start = (): i32 => {
+  const app = new App(draw)
+  app.windowSamples = 4
+  app.windowDepth = GFX_FORMAT_DEPTH32F
+  app.windowSrgb = true // the shader writes linear light
+  app.setup = setup
+  app.scene = scene
+  return runApp(app)
+}
+
+export const main = (): number => start()
+```
+
+The shader compares against `s.z - 0.01`, a little nearer to the sun than the
+surface. Without it a lit surface shades itself in stripes. `depthBias` and
+`depthBiasSlope` on the shader that draws the map do the same.
+
+A target with a size of its own keeps what it holds until a pass clears it, and
+a resized window does not change that. When nothing in the map moves, draw it in
+one frame and leave its pass out of the ones after. A target that follows the
+scene's size is made again, empty, when a resize changes that size. A frame that
+is not ready, or whose window is minimised, draws none of its passes, so a map
+recorded only then stays empty. Drawing it every frame, as here, is always safe.
+
+A frame that draws into the window has these limits:
+
+- Its first pass on `GFX_TARGET_WINDOW` clears. Later ones may keep, and draw
+  over what is there.
+- It does not draw into `GFX_TARGET_SCENE`, bind the scene or call
+  `gfxPassPresent`.
+- It is drawn at the window's full size, whatever `dynamicResolution` says. On a
+  page, a lower `maxPixelRatio` draws fewer pixels. Natively that setting does
+  nothing.
+- `gfxPassScale()` can still be below 1 in a frame that draws into the window, and
+  the scaled targets are then drawn at that scale.
+- Sprites and the overlay are drawn on top, and are not smoothed by the four
+  samples.
+- The scene's texture still takes its memory.
+
+An ordinary target takes four samples too, with `GfxTargetDesc.samples = 4` and
+the same `samples` on each shader that draws into it. Its colour can be bound
+and presented as usual. Its depth cannot be `sampled`.
+
+`runApp` answers 1 for a `windowSamples` or `windowDepth` it does not know. A
+native program then opens no window. A page still runs, with one sample in place
+of the unknown count and no depth in place of the unknown format.
+`gfxTargetWith` and `gfxShaderFrom` answer -1 for `samples` other than 1 or 4,
+and `gfxTargetWith` for `sampled` with no depth or with four samples.
+`gfxBindDepth` answers false, and the frame is not ready, for a target that is
+not `sampled`. A draw does the same when the depth it reads is its own pass's,
+when its shader's `samples` are not the target's, and when a shader of
+`GFX_FORMAT_WINDOW` draws into another target or another shader into the window.
+So does a call that breaks one of the first two limits above.
 
 ## Compute on the GPU
 
@@ -1263,6 +1779,22 @@ import { startGfx } from "nish/page/gfx";
 const game = await startGfx(document.querySelector("canvas"), "square.wasm");
 ```
 
+Link a game that draws a lot with `--opt speed --cpu simd128`:
+
+```console
+$ $NISH/scripts/build.sh ll/*.ll $NISH/runtime/runtime-wasm.c -o out/game.wasm \
+    --profile wasm-host --opt speed --cpu simd128
+```
+
+On a test scene of 450 boxes that culls with [`nish:simd`](../language/simd.md),
+this build prepared a frame in 10.05 and 8.6 µs in two runs, where the default
+build took 12.1 and 12.3 µs (Intel Xeon at 2.10 GHz, headless Chromium). The
+download grew by less than 1 kB, and the time to the first frame was about the
+same. `--cpu simd128` is the flag that makes `nish:simd` pay: without it the
+same scene, built for speed, was no faster than with a plain loop. [The
+WebAssembly page](interop.md#in-a-browser) says which browsers can load such a
+module.
+
 The page calls the module's `start` once, then its `step`, `update` and
 `draw` by their export names, at the clock described above. A `wasm32`
 module's loader does not export `main`, which is why the loop's entry is
@@ -1272,6 +1804,22 @@ to end the game and `request()` to ask for a frame. A module that does not impor
 `nish/gfx` keeps none of its storage, and `startGfx` rejects it before
 `start` runs, naming the first name it lacks (``the module keeps no
 `GFX_FRAME`; does it import nish/gfx?``).
+
+Unless it is linked with `--threads`, which keeps one shared memory, the
+module has two memories: its own, which `--memory <MiB>` pins, and the
+one the page reads, which holds a copy of every storage the game keeps
+(`nish/gfx`'s textures, sprite instances, sounds and the rest) plus the
+1 MiB exchange area through which a call's values cross (`--exchange <MiB>`
+sizes it). The page's footprint is `--memory` plus that second memory:
+7.7 MB more for [`sprites-game.ts`](https://github.com/amritk/nish/blob/main/examples/gfx/sprites-game.ts).
+For Safari, which runs only one memory, pass `--memories 1` to both
+commands; the storage then lives in the one memory and counts against
+`--memory`.
+
+On a machine with two GPUs, `startGfx` asks for the fast one. A page whose
+game would rather spare the battery says so with
+`startGfx(canvas, url, { powerPreference: "low-power" })`. Either is a
+request, which the browser may answer with the other GPU.
 
 ### When the browser cannot run it
 
@@ -1425,13 +1973,40 @@ if (voice !== GFX_NO_VOICE) {
 }
 ```
 
+`gfxPlaySoundWith` takes a rate and a cutoff as well, for a sound at another
+pitch, far off or behind a wall:
+
+```ts
+import { gfxMasterVolume, gfxPlaySoundWith } from "nish/gfx/audio"
+
+// Behind a wall: quieter, and muffled, fading out the more it is above 600 Hz.
+gfxPlaySoundWith(COIN, 0.5, 0.3, 1.0, 600.0)
+// An octave up, so over in half the time, with no filter.
+gfxPlaySoundWith(COIN, 0.8, 0.0, 2.0, 20000.0)
+// Everything at half its loudness, what already plays too.
+gfxMasterVolume(0.5)
+```
+
+The rate runs from 0.25 to 4 times the sound's own speed, and the cutoff of
+the low-pass filter from 20 to 20000 Hz, where 20000 is no filter. Both are
+set when the sound starts and hold until it ends. For distance, work out the
+volume and the cutoff from how far the sound is when you play it.
+
 The limits are fixed, and a sound past one is refused with `GFX_NO_SOUND`
 (-1): at most 64 sounds, 1048576 samples between them (about 22 s at 48
-kHz), at a rate from 8000 to 96000 Hz. Sixteen voices play at once; a play
+kHz), at a rate from 8000 to 96000 Hz. Twenty-four voices play at once; a play
 with all of them busy answers `GFX_NO_VOICE` (-1) and is dropped, as is a
 play of an id `gfxAddSound` never gave. A volume past 0 to 1 and a pan past
--1 to 1 are held to the nearest end, and a NaN is held to 0. A voice is busy
-until its sound ends or `gfxStopSound` frees it.
+-1 to 1 are held to the nearest end, and a NaN is held to 0. A rate or a
+cutoff out of range is held the same way, and a NaN there is the sound's own
+speed or no filter. A voice is busy until its sound ends, sooner at a higher
+rate, or until `gfxStopSound` frees it.
+
+Many loud sounds at once do not clip. The voices are added up, and a sum up to
+0.8 is left as it is; above that it is bent so that it never reaches 1. A sound in the centre is
+about 0.7 as loud on a page as natively, because the browser pans by power, so
+the same mix starts to bend a little later there. A filtered sound rings on for
+a moment after its last sample on a page, and stops at it natively.
 
 `gfxMute(true)` silences every sound, playing or to come, without changing
 what plays: a voice a muted play takes stays busy for the sound's length.

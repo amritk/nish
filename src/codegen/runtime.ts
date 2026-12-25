@@ -1184,7 +1184,7 @@ export class RuntimeTable {
     this.add(
       new RuntimeFunction(
         "nish_udp_send_batch",
-        `declare noundef i32 @nish_udp_send_batch(i32 noundef, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, i32 noundef)`,
+        `declare noundef i32 @nish_udp_send_batch(i32 noundef, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, ${NET_BUFFER} readonly, i32 noundef)`,
         attrs1("nounwind"),
         EFFECT_WRITE
       )

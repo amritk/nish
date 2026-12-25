@@ -98,6 +98,7 @@ import {
   emitParamRangeChecks,
   emitRangeEntry,
   isIdentifierBuiltinCall,
+  takesRange,
 } from "./builtins"
 import {
   callbackEntry,
@@ -249,6 +250,8 @@ import { StringMap, StringSet } from "../support/map"
 import { FLAG_USING, Node, NodeKind, bindsHiddenReceiver, nodeName } from "../syntax/nodes"
 import { compatMetadata } from "../features/compat/compat"
 import { Options } from "../driver/options"
+import { typedView } from "../interop/abi"
+import { wasmCarries } from "../interop/wasm"
 import { TbaaCache } from "./tbaa"
 import { irEscapeInto, StringBuilder } from "../support/strings"
 
@@ -292,24 +295,19 @@ import {
   accessAlign,
   isForeignBuffer,
   isHostWindow,
-  K_ARRAY,
-  T_F32,
-  T_F64,
   isNarrowSigned,
-  T_I16,
   T_I32,
-  T_I8,
-  T_I64,
   T_STRING,
-  T_U16,
-  T_U32,
-  T_U64,
-  T_U8,
   T_VOID,
   TypeTable,
 } from "../checker/types"
 import { PAGE_GFX_IMPORT_MODULE } from "../features/module-storage/page"
-import { buildsPageModule, isWasmBuild } from "../checker/visibility"
+import {
+  buildsPageModule,
+  buildsWasmModule,
+  isFreestandingWasmBuild,
+  isWasmBuild,
+} from "../checker/visibility"
 
 /**
  * Branch targets of an enclosing loop, for `break` and `continue`. A `switch`
@@ -359,47 +357,54 @@ export class LoopTarget {
 const captureParamName = (k: i32): string => `cap.${k}`
 
 /**
- * Whether this compile is for a two-memory wasm link (`NISH_WASM_MEMORIES=2`,
- * WP59 S2, `docs/wp59-wasm-arena-memory.md` §5): only then does the IR carry
- * the host-import crossings and the storage mirror lines, and the loader the
- * exchange-area code. `nish build` compiles and links in one environment, so
- * the same variable reaches `scripts/build.sh`; any other value leaves the
- * output as it was before WP59.
+ * Whether this compile is for a two-memory wasm link (WP59,
+ * `docs/wp59-wasm-arena-memory.md` §5): only then does the IR carry the
+ * host-import crossings and the storage mirror lines, and the loader the
+ * exchange-area code. `--memories 1|2` decides, then `NISH_WASM_MEMORIES`
+ * (empty is unset); `nish build` compiles and links in one environment, so the
+ * same variable reaches `scripts/build.sh`. With neither, a freestanding wasm
+ * compile without `--threads` crosses two (WP59 S3), as a `wasm-host` link
+ * does by default; any other compile keeps one, a host compile with
+ * `--emit-dts` included: its IR is the native build's too, which has no
+ * second memory, and a `wasm-host` link of IR that carries no
+ * `; nish.memories 2` mark links one by default, so the two agree.
  */
-export const crossesMemories = (): boolean => {
+export const crossesMemories = (opts: Options): boolean => {
+  if (opts.memories !== 0) {
+    return opts.memories === 2
+  }
   const flag: string | null = getenv("NISH_WASM_MEMORIES")
-  return flag !== null && flag === "2"
+  if (flag !== null && flag.length > 0) {
+    return flag === "2"
+  }
+  return isFreestandingWasmBuild(opts) && !opts.threads
 }
 
 /**
- * The element size in bytes of an exported array the page reads as a typed
- * array, 0 for any other type: the same element types `typedView` maps in
- * `src/interop/abi.ts`, spelled here so the emitter does not import the
- * interop modules into every program that compiles it.
+ * Whether the build writes a page module that crosses two memories, a
+ * no-target `--emit-dts` compile included: the one condition every marker,
+ * wrapper and lend of a crossing is emitted under, so a build has all of them
+ * or none.
  */
-const lentElemSize = (table: TypeTable, t: i32): i32 => {
-  if (table.kindOf(t) !== K_ARRAY) {
-    return 0
-  }
-  switch (table.kindOf(table.refOf(t))) {
-    case T_I8:
-    case T_U8:
-      return 1
-    case T_I16:
-    case T_U16:
-      return 2
-    case T_I32:
-    case T_U32:
-    case T_F32:
-      return 4
-    case T_I64:
-    case T_U64:
-    case T_F64:
-      return 8
-    default:
-      return 0
-  }
-}
+export const crossesPage = (opts: Options): boolean => buildsPageModule(opts) && crossesMemories(opts)
+
+/**
+ * WP59 S3: whether the loader lists `sig`: a function the build describes to
+ * its host (`FunctionSig.described`: the root package's own, so no std or
+ * dependency function) that is an external symbol (every one under
+ * `--no-strict-exports`: `privateAbi`), as `externalFunctions` in
+ * `src/interop/abi.ts` lists them.
+ */
+const listedToPage = (opts: Options, sig: FunctionSig): boolean =>
+  sig.described && !privateAbi(opts, sig.exported)
+
+/**
+ * WP59 S3: whether the loader carries `sig` to the page. It asks the loader's
+ * own rule (`wasmCarries` in `src/interop/wasm.ts`), so a module links the
+ * crossing helpers its loader calls and no others.
+ */
+const bridgesPage = (table: TypeTable, opts: Options, sig: FunctionSig): boolean =>
+  listedToPage(opts, sig) && wasmCarries(table, sig)
 
 export class Emitter {
   program: CheckedProgram
@@ -656,8 +661,17 @@ export class Emitter {
     // scripts/build.sh refuses to link it into a page that does not (or one
     // compiled without it into a page that does): its loader and its exports
     // would disagree on which memory a value crosses through.
-    if (crossesMemories() && (isWasmBuild(this.opts) || buildsPageModule(this.opts))) {
+    if (buildsWasmModule(this.opts) && crossesMemories(this.opts)) {
       this.declareGlobal("; nish.memories 2")
+    }
+    if (crossesPage(this.opts)) {
+      const crossing = this.crossingHelpers()
+      for (const name of crossing) {
+        this.declareGlobal(`; nish.crossing ${name}`)
+      }
+      if (crossing.length > 0 || this.exportTakesRange()) {
+        this.declareGlobal("; nish.arena")
+      }
     }
     // `%struct.X = type { ... }` for every class or interface the module can see.
     for (const decl of structTypeDeclarations(this)) {
@@ -1404,7 +1418,7 @@ export class Emitter {
     ) {
       return this.pageDefaultFor(sig)
     }
-    if (origin !== null && origin.host && this.panicSites !== null && crossesMemories()) {
+    if (origin !== null && origin.host && crossesPage(this.opts)) {
       return `${this.hostDeclarationFor(sig, origin.importModule)}\n${this.crossWrapperFor(sig)}`
     }
     return origin !== null && origin.host ? this.hostDeclarationFor(sig, origin.importModule) : declared
@@ -1415,7 +1429,7 @@ export class Emitter {
    * `__wrap_<name>` copies each string into the exchange area and lends each
    * window there, calls the import through `__real_<name>`, then syncs the
    * storage mirror and the windows back. It is emitted only for a two-memory
-   * build (`crossesMemories`), whose link names it by `-Wl,--wrap=<name>`
+   * build (`crossesPage`), whose link names it by `-Wl,--wrap=<name>`
    * from the `; nish.cross` line (`scripts/build.sh`). It is weak because
    * every module that calls the import defines it.
    */
@@ -1830,7 +1844,7 @@ export class Emitter {
   releasePass(loop: LoopTarget): void {
     const fn = this.fn
     releaseBuildersTo(this, loop.builderDepth)
-    if (crossesMemories() && (isWasmBuild(this.opts) || buildsPageModule(this.opts))) {
+    if (buildsWasmModule(this.opts) && crossesMemories(this.opts)) {
       const base = fn.emitValue(`ptrtoint i8* ${loop.markBuf} to i64`)
       const mark = fn.emitValue(`add i64 ${base}, ${loop.markOff}`)
       fn.emit(`call void ${this.useRuntime("nish_arena_release")}(i64 ${mark})`)
@@ -2004,24 +2018,85 @@ export class Emitter {
   }
 
   /**
+   * WP59 S3: the runtime's crossing helpers the loader calls for this module's
+   * exports, which `scripts/build.sh` exports and no others, so a module whose
+   * exports take and return only numbers links none of their code: a typed
+   * array argument is copied in (`nish_alloc_array_from`) and back
+   * (`nish_export_out`), a typed array result copied out (`nish_export_out`)
+   * and a string result too (`nish_string_out`). Only what the loader bridges
+   * counts (`bridgesPage`): a std module's own exports name no helper in a
+   * page that imports it.
+   */
+  crossingHelpers(): string[] {
+    let argIn = false
+    let arrayOut = false
+    let stringOut = false
+    for (const sig of this.program.functions) {
+      if (!bridgesPage(this.table, this.opts, sig)) {
+        continue
+      }
+      for (const type of sig.paramTypes) {
+        if (typedView(this.table, type) !== null) {
+          argIn = true
+        }
+      }
+      if (sig.returnType === T_STRING) {
+        stringOut = true
+      } else if (typedView(this.table, sig.returnType) !== null) {
+        arrayOut = true
+      }
+    }
+    const names: string[] = []
+    if (argIn) {
+      names.push("nish_alloc_array_from")
+    }
+    if (argIn || arrayOut) {
+      names.push("nish_export_out")
+    }
+    if (stringOut) {
+      names.push("nish_string_out")
+    }
+    // The exchange area's high-water mark, read only by a page that crosses
+    // values (tests/wasm-memories/drive.mjs).
+    if (names.length > 0) {
+      names.push("nish_exchange_high")
+    }
+    return names
+  }
+
+  /**
+   * WP59 S3: whether an export takes a ranged integer. Its loader names the
+   * arena even when no value crosses (`wasmBridged`'s `needsRuntime` in
+   * `src/interop/wasm.ts`): it hands out the resets, and brackets a call that
+   * a host import or shared storage can stop. The `; nish.arena` line tells
+   * `scripts/build.sh` to export the arena when the link does not name the
+   * runtime. Root storage, the other such reason, needs no line: its keep
+   * calls the runtime, which links it as one that is named.
+   */
+  exportTakesRange(): boolean {
+    const { table, opts } = this
+    return this.program.functions.some((sig) => listedToPage(opts, sig) && takesRange(table, sig))
+  }
+
+  /**
    * WP59 S2: an export that hands the page a string or a typed array names
-   * the value to the runtime as it returns, so `nish_string_out` and
-   * `nish_export_out` copy out that value and refuse any other pointer the
-   * page passes them. Only under two memories (`crossesMemories`), and only in
-   * a page module (`buildsPageModule`, a no-target `--emit-dts` compile too),
+   * the value to the runtime as it returns (`bridgesPage`), so
+   * `nish_string_out` and `nish_export_out` copy out that value and refuse any
+   * other pointer the page passes them. Only in a page module over two memories (`crossesPage`),
    * whose runtime is `runtime-wasm.c`. It comes after a `tail`
    * call, which only hints the call may be the last.
    */
   lendResult(sig: FunctionSig, type: i32, result: string): void {
-    if (!sig.exported || !buildsPageModule(this.opts) || !crossesMemories()) {
+    if (!crossesPage(this.opts) || !bridgesPage(this.table, this.opts, sig)) {
       return
     }
     let elem = 0
     if (type !== T_STRING) {
-      elem = lentElemSize(this.table, type)
-      if (elem === 0) {
+      const view = typedView(this.table, type)
+      if (view === null) {
         return
       }
+      elem = view.elemSize
     }
     const ty = this.llvm(type)
     const bytes = ty === "i8*" ? result : this.fn.emitValue(`bitcast ${ty} ${result} to i8*`)

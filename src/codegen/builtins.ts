@@ -480,10 +480,16 @@ const emitCtEq = (emitter: Emitter, expr: Node): string => {
  *
  * wasm32 has no wide multiply, and an `i128` there becomes a call to
  * compiler-rt's `__multi3`, which a wasm link does not carry. So the product
- * is built from four 32×32→64 products, in the order std's hand-written
- * helpers used (`a0 a1 b0 b1`, then `p00 p01 p10 p11`, then the middle
- * column), so a wasm build computes the same operations it did before. Every
- * step is a mask, shift, multiply or add, with no branch on either operand.
+ * is built from four 32×32→64 products. Of the two cross products only `p10`
+ * is split into halves; `p01` goes into the middle column whole:
+ *
+ *   mid  = (p00 >> 32) + (p10 & mask) + p01
+ *   high = p11 + (p10 >> 32) + (mid >> 32)
+ *
+ * `mid` cannot wrap. Each of its first two terms is at most 2^32 - 1, and
+ * `p01` at most (2^32 - 1)^2 = 2^64 - 2^33 + 1, which sum to 2^64 - 1. A second
+ * unmasked product would not fit. Every step is a mask, shift, multiply or
+ * add, with no branch on either operand.
  */
 const emitMulHigh = (emitter: Emitter, expr: Node): string => {
   const args = expr.children[1].children
@@ -506,16 +512,13 @@ const emitMulHigh = (emitter: Emitter, expr: Node): string => {
   const p10 = fn.emitValue(`mul i64 ${a1}, ${b0}`)
   const p11 = fn.emitValue(`mul i64 ${a1}, ${b1}`)
   const carry00 = fn.emitValue(`lshr i64 ${p00}, 32`)
-  const low01 = fn.emitValue(`and i64 ${p01}, 4294967295`)
   const low10 = fn.emitValue(`and i64 ${p10}, 4294967295`)
-  const midPart = fn.emitValue(`add i64 ${carry00}, ${low01}`)
-  const mid = fn.emitValue(`add i64 ${midPart}, ${low10}`)
-  const high01 = fn.emitValue(`lshr i64 ${p01}, 32`)
+  const midPart = fn.emitValue(`add i64 ${carry00}, ${low10}`)
+  const mid = fn.emitValue(`add i64 ${midPart}, ${p01}`)
   const high10 = fn.emitValue(`lshr i64 ${p10}, 32`)
   const midCarry = fn.emitValue(`lshr i64 ${mid}, 32`)
-  const sum1 = fn.emitValue(`add i64 ${p11}, ${high01}`)
-  const sum2 = fn.emitValue(`add i64 ${sum1}, ${high10}`)
-  return fn.emitValue(`add i64 ${sum2}, ${midCarry}`)
+  const upper = fn.emitValue(`add i64 ${p11}, ${high10}`)
+  return fn.emitValue(`add i64 ${upper}, ${midCarry}`)
 }
 
 // ---- Process, files and the arena ------------------------------------------------------

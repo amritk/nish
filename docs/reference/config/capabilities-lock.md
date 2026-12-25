@@ -42,7 +42,7 @@ The version of the file's format. `1` is the only one this compiler reads and wr
 
 **Required**
 
-One row per dependency the program loads, keyed by the package's name: the name you import it by, `@scope/name` for a scoped package. A row lists every capability the dependency reaches, gated or not, and `[]` records that it reaches nothing.
+One row per dependency the program loads, keyed by the package's name, `@scope/name` for a scoped package. When the program loads two packages of one name, the one your root `package.json` resolves the name to keeps the plain name, and any other is keyed `name@./path`, with its directory from the root `package.json`: `pkg_http@./node_modules/pkg_app/node_modules/pkg_http`. No package is held to another's row. A row lists every capability the dependency reaches, gated or not, and `[]` records that it reaches nothing.
 
 An entry is a capability's name when the dependency reaches it whole. When the root `package.json` grants the capability narrowed by an argument, the row records the argument instead, as `cap=arg`, one entry per argument, in the form the grant writes it: `fs.read=data`, `process.spawn=git`, `process.spawn=exec:make`, `net=127.0.0.1`. Widening a grant past what the row records is growth, like a new capability ([NL2593](../diagnostics/nl2xxx.md#nl2593)). That is a new directory, program or address, `exec:` before a program, or the capability whole. A row that records the capability whole accepts any argument.
 

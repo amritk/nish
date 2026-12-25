@@ -1,0 +1,1 @@
+schema: control-characters-discriminator.json: warning: #/properties/a\u001b[31m\u202e\u000ab/discriminator: `allOf` merges one class, which has no variants to tell apart, so it was not used

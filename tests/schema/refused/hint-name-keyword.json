@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "required": [
+    "a"
+  ],
+  "properties": {
+    "a": {
+      "type": "object",
+      "required": [
+        "n"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer"
+        }
+      },
+      "x-nish": {
+        "name": "default"
+      }
+    }
+  }
+}

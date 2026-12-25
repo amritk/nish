@@ -17,6 +17,8 @@ export const DECODE_TYPE = -20
 export const DECODE_RANGE = -21
 /** `JSON_DECODE_MISSING` of `nish/json-typed`: a field the object lacks. */
 export const DECODE_MISSING = -24
+/** `JSON_DECODE_TAG` of `nish/json-typed`: a union's tag that names no variant. */
+export const DECODE_TAG = -26
 /** `JSON_DECODE_CONSTRAINT` of `nish/json-typed`. */
 export const DECODE_CONSTRAINT = -27
 
@@ -48,15 +50,39 @@ const ENCODED_BYTES = 65536
 export const asciiJson = (text) =>
   text.replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)
 
+/** The flags in the `args` file of the directory `dir`, or none when it has no such file. */
+export const readFlags = (dir) => {
+  const file = path.join(dir, "args")
+  return fs.existsSync(file) ? fs.readFileSync(file, "utf8").split(/\s+/).filter(Boolean) : []
+}
+
+/** `nish schema input -o out ...flags` run in `cwd`; `text` is the module, or null when none was written. */
+export const runSchema = (nish, cwd, input, out, flags) => {
+  fs.rmSync(out, { force: true })
+  const run = spawnSync(nish, ["schema", input, "-o", out, ...flags], {
+    cwd,
+    encoding: "utf8",
+    timeout: 60_000,
+  })
+  return {
+    status: run.status,
+    stderr: run.stderr,
+    text: fs.existsSync(out) ? fs.readFileSync(out, "utf8") : null,
+  }
+}
+
 /** The driver: per class, one function that decodes a text and one that encodes a new instance. */
-const programText = (classes, documents) => {
+const programText = (modules, documents) => {
+  const classes = modules.filter((m) => m.strict === undefined).flatMap((m) => m.classes ?? [m.name])
+  const coerced = modules.filter((m) => m.strict !== undefined)
+  const also = coerced.length > 0 ? ["JsonCoerceDecoder", "jsonDecodeCoerce"] : []
   const lines = [
     'import { JsonLimits } from "nish/json-tokenizer"',
-    'import { JsonDecoder, jsonDecode, jsonEncode } from "nish/json-typed"',
+    `import { ${["JsonDecoder", "jsonDecode", "jsonEncode", ...also].join(", ")} } from "nish/json-typed"`,
     'import { JsonWriter } from "nish/json"',
   ]
-  for (const name of classes) {
-    lines.push(`import { ${name} } from "./${name}"`)
+  for (const { name, classes: exported } of modules) {
+    lines.push(`import { ${(exported ?? [name]).join(", ")} } from "./${name}"`)
   }
   lines.push(
     "const bytes = (s: string): u8[] => {",
@@ -90,6 +116,19 @@ const programText = (classes, documents) => {
       "}"
     )
   }
+  for (const { name, strict } of coerced) {
+    lines.push(
+      `const text${name} = (text: string): void => {`,
+      "  const src = bytes(text)",
+      "  const c = new JsonCoerceDecoder(src, 0, toI32(src.length), new JsonLimits())",
+      `  const out = new ${name}()`,
+      "  jsonDecodeCoerce(c, out)",
+      `  const w = new JsonWriter(new Array<u8>(${ENCODED_BYTES}), 0)`,
+      "  jsonEncode(w, out)",
+      `  decode${strict}(w.buf, w.end)`,
+      "}"
+    )
+  }
   lines.push("export const main = (): i32 => {")
   for (const { name, text } of documents) {
     lines.push(text === null ? `  initial${name}()` : `  text${name}(${JSON.stringify(text)})`)
@@ -102,13 +141,17 @@ const programText = (classes, documents) => {
  * Decode each document with its class, in one program.
  *
  * `modules` is `[{ name, text }]`: a root class and the module that exports
- * it. `documents` is `[{ name, text }]`, where a `text` of null stands for
+ * it, or a file's name, its text and the `classes` to import from it. A module
+ * with a `strict`, the name of another module's class, holds a
+ * coerce class: its document is decoded with `jsonDecodeCoerce` and encoded
+ * again, and the answer is what the strict class makes of that encoding.
+ * `documents` is `[{ name, text }]`, where a `text` of null stands for
  * what a new instance of the class encodes to. Returns `{ error, results }`,
  * one `{ failed, at, keyword, encoded }` per document, `encoded` being null
  * for one the writer had no room for; `error` is null, or
  * what the build or the run printed.
  */
-export const decodeDocuments = (nish, dir, modules, documents, flags = []) => {
+export const decodeDocuments = (nish, dir, modules, documents) => {
   fs.mkdirSync(path.join(dir, "ir"), { recursive: true })
   for (const { name, text } of modules) {
     fs.writeFileSync(path.join(dir, `${name}.ts`), text)
@@ -120,16 +163,10 @@ export const decodeDocuments = (nish, dir, modules, documents, flags = []) => {
   }
   const main = path.join(dir, "main.ts")
   const program = path.join(dir, "main")
-  fs.writeFileSync(
-    main,
-    programText(
-      modules.map((m) => m.name),
-      documents
-    )
-  )
+  fs.writeFileSync(main, programText(modules, documents))
   const built = spawnSync(
     nish,
-    [...flags, main, "--link", program, "--profile", "debug", "-o", `${path.join(dir, "ir")}${path.sep}`],
+    [main, "--link", program, "--profile", "debug", "-o", `${path.join(dir, "ir")}${path.sep}`],
     { encoding: "utf8", timeout: 300_000 }
   )
   if (built.status !== 0) {

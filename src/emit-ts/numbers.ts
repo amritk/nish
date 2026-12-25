@@ -59,7 +59,7 @@
 import { conversionTarget } from "../checker/builtins"
 import { ConstInfo } from "../checker/program"
 import { Operands, Walk } from "./edits"
-import { elementArguments, idxArguments } from "./records"
+import { atomic, elementArguments, idxArguments } from "./records"
 import { bigLiteral, hasFraction, isAssignmentOperator } from "../codegen/util"
 import { FLAG_POSTFIX, Node, NodeKind } from "../syntax/nodes"
 import {
@@ -595,6 +595,19 @@ const binaryRow = (walk: Walk, node: Node, operands: Operands): string | null =>
 }
 
 /**
+ * `b`, the right operand of `site`, where it is joined to an operator. An
+ * ordinary operation's source already has the parentheses it needs, but the
+ * right side of `x op= e` takes any expression bare, such as `x -= c ? 1 : 2`.
+ */
+const joined = (site: Node, b: string): string =>
+  site.kind !== NodeKind.Binary ||
+  !isCompound(site.text) ||
+  site.children[1].kind === NodeKind.Unary ||
+  atomic(site.children[1])
+    ? b
+    : `(${b})`
+
+/**
  * `a op b` at `type`, or `null` when JavaScript's operator already answers
  * what the native one does. `site` is the node the compiler keyed its overflow
  * proof to: the operation, the compound assignment or the `++`.
@@ -602,7 +615,7 @@ const binaryRow = (walk: Walk, node: Node, operands: Operands): string | null =>
 const operation = (walk: Walk, site: Node, op: string, type: i32, a: string, b: string): string | null => {
   if (type === T_F32) {
     return op === "+" || op === "-" || op === "*" || op === "/" || op === "%"
-      ? `Math.fround(${a} ${op} ${b})`
+      ? `Math.fround(${a} ${op} ${joined(site, b)})`
       : null
   }
   if (!isInteger(type)) {
@@ -621,10 +634,10 @@ const operation = (walk: Walk, site: Node, op: string, type: i32, a: string, b: 
     return arithmetic(walk, site, op, type, a, b)
   }
   if (op === "<<" || op === ">>" || op === ">>>") {
-    return shift(walk, op, type, a, b)
+    return shift(walk, site, op, type, a, b)
   }
   if ((op === "&" || op === "|" || op === "^") && type === T_U32) {
-    return wrapTo(type, `${a} ${op} ${b}`)
+    return wrapTo(type, `${a} ${op} ${joined(site, b)}`)
   }
   return null
 }
@@ -665,18 +678,18 @@ const arithmetic = (walk: Walk, site: Node, op: string, type: i32, a: string, b:
   if (op === "*" && (type === T_I32 || type === T_U32)) {
     return type === T_I32 ? `Math.imul(${a}, ${b})` : `(Math.imul(${a}, ${b}) >>> 0)`
   }
-  return wrapTo(type, `${a} ${op} ${b}`)
+  return wrapTo(type, `${a} ${op} ${joined(site, b)}`)
 }
 
-const shift = (walk: Walk, op: string, type: i32, a: string, b: string): string | null => {
+const shift = (walk: Walk, site: Node, op: string, type: i32, a: string, b: string): string | null => {
   if (type === T_I32) {
-    return op === ">>>" ? `((${a} >>> ${b}) | 0)` : null
+    return op === ">>>" ? `((${a} >>> ${joined(site, b)}) | 0)` : null
   }
   if (type === T_U32) {
-    return op === "<<" ? `((${a} << ${b}) >>> 0)` : `(${a} >>> ${b})`
+    return op === "<<" ? `((${a} << ${joined(site, b)}) >>> 0)` : `(${a} >>> ${joined(site, b)})`
   }
   if (type === T_U8 || type === T_U16) {
-    const count = `(${b} & ${type === T_U8 ? "7" : "15"})`
+    const count = `(${joined(site, b)} & ${type === T_U8 ? "7" : "15"})`
     return op === "<<" ? wrapTo(type, `${a} << ${count}`) : `(${a} >>> ${count})`
   }
   if (isNarrowSigned(type)) {

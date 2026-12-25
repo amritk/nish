@@ -49,7 +49,7 @@ closed in the carrier. H3-9, request resets the connection never counted
 | --- | --- |
 | `std/net/http3-frame.ts` | `h3ReadFrameHeader`, `h3ReadSettings` and `Http3Settings` (`take`, `unknown`), `h3ReadIdPayload`, `h3ReadVarint`, the writers (`h3PutVarint`, `h3PutFrameHeader`, `h3PutSettings`, `h3PutIdFrame`), `h3ReservedHttp2Frame`, `h3Greased` |
 | `std/net/http3.ts` | `http3ConfigFault`, `http3ShapeFault`; `Http3Connection`: `next`, `step`, `open`, `start`, `ownStream`, `uniStep`, `typed`, `controlStep`, `controlFrame`, `requestStep`, `requestFrame`, `fieldSection`, `copyFields`, `copyOf`, `ended`, `abandon`, `streamError`, `answerTooLarge`, `writable`, `drain`, `arm`, `writeHead`, `respond`, `writeTrailers`, `writeData`, `reset`, `goaway`, `restart` |
-| `std/net/http3-server.ts` | `openHttp3Server`; `Http3Server` (`receive`, `datagram`, `unowned`, `worthListening`, `takeAnswer`, `serve`, `refile`, `flush`, `release`, `tick`, `timeout`, `stop`), `Http3CidIndex`, `Http3Wheel` |
+| `std/net/http3-server.ts` | `openHttp3Server`; `Http3Server` (`receive`, `datagram`, `unowned`, `worthListening`, `takeAnswer`, `serve`, `refile`, `flush`, `queue`, `drain`, `send`, `release`, `tick`, `timeout`, `stop`), `sendBatch`, `Http3CidIndex`, `Http3Wheel` |
 | `std/net/quic-listener.ts` | `QuicListener.handleWindow` and what it answers with (`versionNegotiation`, `retry`, `retryTag`, `tokenMac`, `tokenValid`, `invalidToken`, `opens`, `statelessReset`, `randomByte`, `refill`), `QuicListenerAnswer`: for H3-3 only; the listener's rules are QUIC-4 and QUIC-5's in `docs/security/quic.md` |
 
 Out of scope: QPACK's decoder and encoder (`nish/net/qpack`), the field model
@@ -82,7 +82,7 @@ that its strings cannot become fields or frames it did not mean.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
-| H3-1 | Low | `std/net/http3-server.ts` (`unowned`, `serve`), through `std/net/quic.ts` and `std/net/tls.ts` | **Each new connection's handshake leaves memory in the arena.** The slot is built on the first Initial accepted into it (`build`, from `unowned`), kept, and `reset` for the next client, and nothing HTTP/3 does after the handshake allocates (this sentence and the one on lazy slots below are at `0fcab5c`, #779). **Slots are built lazily:** start-up costs about 232 bytes a slot in the fixed tables (the connection-ID index 184, the timer wheel 20, the other per-slot tables 28), 16,435,200 arena bytes for 65,536 slots with the receive buffer and scratch (`net_http3_server`, `startup.ts`, under `HTTP3_SERVER_START_BYTES`), and each slot built costs 111,528 bytes once (120 of them #474's ECN state, 64 the ephemeral key, x25519 and the ML-KEM draw) (`net_http3_server`, `startup.ts`, "building one Http3Server slot takes exactly HTTP3_SERVER_SLOT_BYTES"), where a client taking a slot released and kept costs none (`net_http3_server`, `loopback.ts`, the server's calls metered across chunks: "the first Initial into a slot never built keeps the slot in the arena", "a client taking the slot released keeps 0 bytes in the arena: the re-accept builds nothing"); so the pool's full footprint is reached at run time, one slot per accepted Initial a released slot does not take, and is still bounded by `size` times the per-slot cost; but the QUIC handshake kept 89,288 bytes of server calls a connection under this lane's test configuration, measured after #467 with `NqMeter`, which reads only the chunk a call ends in; read across every chunk, about 100 KB (#489: 100,216 to 103,768 bytes a connection over loopback). A client that connects in a loop drives it. **N9's QUIC stage** moved the QUIC handshake's state into the slot (QUIC-3's remainder in [quic.md](quic.md)): one `TlsServer` a slot, restarted; every level's keys derived in place into key slots the connection made once; the Initial secrets, reset tokens and connection IDs computed in arena blocks; the transport parameters encoded and parsed in place. Through one `QuicConnection` slot a connection now keeps 0 bytes where it kept 87,328 to 127,312 (`net_quic_memory`), `TlsServer`'s copy of the client's transport parameters included. **What remained after it** (`net_http3_server`, `loopback.ts`, every server call metered across chunks, five connections through a one-slot carrier with real entropy) was 10,912 to 11,040 bytes a handshake, none of it the QUIC connection's: (1) the CertificateVerify signature `serve` made with `tlsSignEcdsaP256`, 9,248 to 9,376 bytes as its DER length is 70 to 72, since `p256SignSha256` stores what it allocates and the compiler refuses an arena block around it (NL2424); and (2) the carrier's copy of the client's first Initial and the listener's parse of it (H3-3). **The signature is gone:** `serve` signs in the server's `TlsP256Signer`, which signs with `p256SignSha256Into` over a `P256SignScratch` the server made once and keeps nothing. That left 1,600 bytes a handshake, all of it (2), and over loopback 1,600 bytes a whole HTTP/3 or WebTransport connection, Initial to close, with 3,072 more in some as the listener answered what arrived around the close. **(2) is gone with H3-3:** the carrier hands the listener the first Initial where it lies in the receive buffer, the listener parses it in place and answers into the carrier's one `QuicListenerAnswer`, and the slot reads the same window. **What remains: nothing.** From the second connection through a slot on, a handshake keeps 0 bytes from the first Initial to the close (`net_http3_server`, five connections through a one-slot carrier with real entropy, "each handshake through the listener into the slot keeps 0 bytes"), and over loopback every HTTP/3 and WebTransport connection kept 0 bytes, Initial to close, in each of 20 runs of three connections a carrier (`net_loopback`, `lbHandshakeBand`). | **Closed.** About 100 KB a connection, then 1,600 bytes, now 0. The first connection into a slot builds it and fills what it made once; nothing grows after it. |
+| H3-1 | Low | `std/net/http3-server.ts` (`unowned`, `serve`), through `std/net/quic.ts` and `std/net/tls.ts` | **Each new connection's handshake leaves memory in the arena.** The slot is built on the first Initial accepted into it (`build`, from `unowned`), kept, and `reset` for the next client, and nothing HTTP/3 does after the handshake allocates (this sentence and the start-up figures of the next are at `0fcab5c`, #779). **Slots are built lazily:** start-up costs about 232 bytes a slot in the fixed tables (the connection-ID index 184, the timer wheel 20, the other per-slot tables 28), 16,435,200 arena bytes for 65,536 slots with the receive buffer and scratch (`net_http3_server`, `startup.ts`, under `HTTP3_SERVER_START_BYTES`), and each slot built costs 113,232 bytes once (120 of them #474's ECN state, 64 the ephemeral key, x25519 and the ML-KEM draw, 352 the two rings of streams with something to send and 1,352 the QPACK encoder's date table, the last two measured with WP109 S6) (`net_http3_server`, `startup.ts`, "building one Http3Server slot takes exactly HTTP3_SERVER_SLOT_BYTES"), where a client taking a slot released and kept costs none (`net_http3_server`, `loopback.ts`, the server's calls metered across chunks: "the first Initial into a slot never built keeps the slot in the arena", "a client taking the slot released keeps 0 bytes in the arena: the re-accept builds nothing"); so the pool's full footprint is reached at run time, one slot per accepted Initial a released slot does not take, and is still bounded by `size` times the per-slot cost; but the QUIC handshake kept 89,288 bytes of server calls a connection under this lane's test configuration, measured after #467 with `NqMeter`, which reads only the chunk a call ends in; read across every chunk, about 100 KB (#489: 100,216 to 103,768 bytes a connection over loopback). A client that connects in a loop drives it. **N9's QUIC stage** moved the QUIC handshake's state into the slot (QUIC-3's remainder in [quic.md](quic.md)): one `TlsServer` a slot, restarted; every level's keys derived in place into key slots the connection made once; the Initial secrets, reset tokens and connection IDs computed in arena blocks; the transport parameters encoded and parsed in place. Through one `QuicConnection` slot a connection now keeps 0 bytes where it kept 87,328 to 127,312 (`net_quic_memory`), `TlsServer`'s copy of the client's transport parameters included. **What remained after it** (`net_http3_server`, `loopback.ts`, every server call metered across chunks, five connections through a one-slot carrier with real entropy) was 10,912 to 11,040 bytes a handshake, none of it the QUIC connection's: (1) the CertificateVerify signature `serve` made with `tlsSignEcdsaP256`, 9,248 to 9,376 bytes as its DER length is 70 to 72, since `p256SignSha256` stores what it allocates and the compiler refuses an arena block around it (NL2424); and (2) the carrier's copy of the client's first Initial and the listener's parse of it (H3-3). **The signature is gone:** `serve` signs in the server's `TlsP256Signer`, which signs with `p256SignSha256Into` over a `P256SignScratch` the server made once and keeps nothing. That left 1,600 bytes a handshake, all of it (2), and over loopback 1,600 bytes a whole HTTP/3 or WebTransport connection, Initial to close, with 3,072 more in some as the listener answered what arrived around the close. **(2) is gone with H3-3:** the carrier hands the listener the first Initial where it lies in the receive buffer, the listener parses it in place and answers into the carrier's one `QuicListenerAnswer`, and the slot reads the same window. **What remains: nothing.** From the second connection through a slot on, a handshake keeps 0 bytes from the first Initial to the close (`net_http3_server`, five connections through a one-slot carrier with real entropy, "each handshake through the listener into the slot keeps 0 bytes"), and over loopback every HTTP/3 and WebTransport connection kept 0 bytes, Initial to close, in each of 20 runs of three connections a carrier (`net_loopback`, `lbHandshakeBand`). | **Closed.** About 100 KB a connection, then 1,600 bytes, now 0. The first connection into a slot builds it and fills what it made once; nothing grows after it. |
 | H3-2 | Low | `std/net/http3.ts` (`copyFields`, `copyOf`) | **A field section is copied, and the copies are kept.** `nish/net/http-fields` reads a section as one `u8[]` per name and value, and `nish/net/qpack` answers windows into one buffer, so each decoded name and value is copied into an array the connection keeps and reuses. Kept one per line, a client could grow every line's array in turn, request by request, to the section cap — about 16 MiB a connection at the default 16,384 — though no single request was large. They are kept by size class instead: class *j* holds arrays made with room for 2^*j* bytes, for strings at least half that long, and a section takes each class's arrays in order. A class grows only when one section needs more of its size than any before it, and since a section is at most `maxFieldSectionSize` bytes counting 32 per field (§4.2.2), the most it can ever hold is about 44 times the cap: 720 KiB at the default, reached only by a client that sends section after section shaped to fill each class. Seven sections, each with a 3,000-byte field on a different line, keep 0 bytes after the first (`net_http3`). | **Closed** (bounded). A decoder that wrote into storage the connection owns, and a field model that read windows, would remove the copies; neither module is this lane's. |
 | H3-3 | Low | `std/net/http3-server.ts` (`unowned`, `worthListening`, `takeAnswer`), through `std/net/quic-listener.ts` (`QuicListener.handleWindow`) | **What a datagram no slot owns could cost.** `QuicListener.handle` took a whole `u8[]` and allocated as it parsed and answered, so the carrier copied such a datagram and the listener kept memory for it: 3,128 bytes for one answered with a stateless reset, 1,720 for a Version Negotiation, 456 for one it parsed and dropped, and an Initial that took a free slot or was answered with a Retry allocated without a budget. The relay's soak (#488) measured 131 such answers over 2,500 sessions, about 116 bytes a session. **Now `QuicListener.handleWindow` reads the datagram where it lies**, `(buf, at, len)` in the carrier's receive buffer: the header is parsed in place into a `QuicHeader` the listener made once, the token and IDs are read as windows, and every answer — Version Negotiation, a Retry with its token and integrity tag, a stateless reset with its token, the INVALID_TOKEN close sealed under the Initial keys — is written into a `QuicListenerAnswer` the carrier made once with room for the largest (`QUIC_LISTENER_ANSWER_SIZE`, 1,200 bytes), its arrays refilled in that room. Every MAC, key and seal runs in scratch the listener made at start-up (`HkdfScratch`, two `QuicKeysSlot`s, the Retry key expanded once, the generator's block), and the reset token is `quicConnResetTokenInto`, the connection's own. The carrier still drops first, with no parse, what the listener would drop unanswered, and holds stateless resets and Version Negotiation to its budget of 16 at once and one per 100 ms, which now bounds CPU, not memory. A window outside its buffer, its length checked non-negative first, is dropped unread with no reply, where it panicked before examples-strict S8c (`net_quic_listener_bad_window`, which prints `drop` for an empty window past the end, for a negative length and for a window one byte longer than a 1,200-byte unknown-version datagram, and `version negotiation` for that datagram in its own window; the parser clamps a window's end to its array, so with the test removed the over-long window is answered with version negotiation and the case fails). | **Closed.** A thousand datagrams of each kind — reset-worthy short headers, an unknown version, ones parsed and dropped — leave `Arena.mark()` unmoved through the carrier, within the budget and past it (`net_http3_server`, `_f64`, "a thousand stateless resets…"), and through the listener alone a thousand each of those, Retries, Initials accepted on a valid token and INVALID_TOKEN closes (`net_quic_listener`, `_f64`), where a thousand through `handle`, which makes an answer each time, move it. `handleWindow` answers byte for byte what `handle` answers for each kind (`net_quic_listener`), and every refusal of `net_quic_lifecycle` holds through it. `handle` stays, over `handleWindow`, for callers that keep each answer. |
 | H3-4 | Low | `std/net/http3.ts` (`requestFrame`, `uniStep`, `controlStep`), `std/net/http3-server.ts` (`Http3CidIndex`) | **Work that costs only CPU, and the index's hash.** Frames of an unknown or reserved type (§9, §7.2.8), empty DATA frames, a unidirectional stream of an unknown type (asked to stop, then read and dropped, §6.2) and a stream that ends before its type each allocate nothing and are read once, so the work is in proportion to the bytes the client sends, which QUIC's flow control already bounds; none is counted. The connection-ID index hashes an ID with eight bytes of the listener's entropy mixed in, by shifts and exclusive-or, not by a keyed PRF: a client that learned the salt could choose original DCIDs that collide, and a probe run is at most every ID of every slot (five a slot). | **Accepted.** A budget per frame type would refuse conforming clients that grease; the program owns the loop and may close a connection that sends much and asks little. A SipHash over the ID is the follow-up if a measurement shows probe runs growing. |
@@ -106,9 +106,9 @@ exist; building `k` alone would put it at the wrong index, and the accept path
 available. A program that binds state to each slot's connection up front
 gets the connection the slot keeps for the whole run, which is why the call
 builds rather than answers null. The cost is the per-slot figure above,
-111,528 bytes of arena for each slot built, once: `connection(k)` on a fresh
+113,232 bytes of arena for each slot built, once: `connection(k)` on a fresh
 pool costs `k + 1` of them, and `connection(size() - 1)` on a 65,536-slot pool
-builds every slot, about 7.3 GB, which is why the arena (not a limit of this
+builds every slot, about 7.4 GB, which is why the arena (not a limit of this
 class) bounds it. It is bounded by `size` times the per-slot cost, the same
 bound as the H3-1 row, and a slot out of range names slot 0, so a caller cannot make
 it build more than the pool holds. The server's own accept path never calls
@@ -171,8 +171,10 @@ its stream's end (H3_FRAME_ERROR, §7.1); a client's GOAWAY push ID that rises,
 a MAX_PUSH_ID that falls, a CANCEL_PUSH past the push IDs allowed (H3_ID_ERROR,
 §5.2, §7.2.7, §7.2.3); SETTINGS past `H3_CONTROL_FRAME_MAX`
 (H3_EXCESSIVE_LOAD); a Set Dynamic Table Capacity above 0 or an Insert on the
-encoder stream (QPACK_ENCODER_STREAM_ERROR), a Section Acknowledgment or an
-Insert Count Increment on the decoder stream (QPACK_DECODER_STREAM_ERROR), and
+encoder stream (QPACK_ENCODER_STREAM_ERROR), a Section Acknowledgment for a
+stream with no section waiting for one, or an Insert Count Increment of 0 or
+past what this side inserted, on the decoder stream
+(QPACK_DECODER_STREAM_ERROR), and
 a field section with a Required Insert Count, a static index past 98 or no
 prefix (QPACK_DECOMPRESSION_FAILED).
 
@@ -228,7 +230,8 @@ is H3_CLOSED; a head past the client's SETTINGS_MAX_FIELD_SECTION_SIZE (as
 §4.2.2 counts it) or past a stream's buffer is H3_TOO_LARGE.
 
 `set-cookie`, `cookie`, `authorization` and `proxy-authorization` go as
-never-indexed literals (RFC 9204 §7.1.3), and the encoder never inserts.
+never-indexed literals (RFC 9204 §7.1.3) and never enter the encoder's dynamic
+table: the server's own `date` is the only field it inserts.
 
 **Back-pressure** (`net_http3`): a 200,000-byte POST in DATA frames of 50,000
 bytes reaches the program at most 16,384 bytes at a time while the client
@@ -261,6 +264,29 @@ whose handshake chose another ALPN closed with CRYPTO_ERROR
 no_application_protocol (0x0178) before any HTTP/3 byte, and its slot freed
 (RFC 9114 §3.1); an Initial when every slot is taken dropped and counted; the
 datagrams of H3-3 dropped, or answered, for nothing.
+
+**One batch carries every slot's datagrams, and no slot pays for another's**
+(`tests/link/net_http3_server`, `_f64`, `batch.ts`). `flush` writes the
+datagrams of every connection that has something to send into one buffer and
+hands them to the kernel up to eight messages a call. A message the kernel refuses stops such a
+call, so what it did not take is sent one message at a time, and a refused
+message costs only its own connection: with a client the kernel will not send to
+in a slot between two others, the slot below it and the slot above it both get
+their answers in the same flush. Each datagram goes to the address of its own
+connection. When the buffer has less room left than the longest flight the pacer
+allows (eleven datagrams), it is sent and starts empty again. So where a slot
+falls in the batch never changes what it sends: no flight is cut short, which
+would leave the pacer refusing the rest until a timer. Eight clients with 14,000
+bytes each, and eight with 10,600, all get everything in one flush.
+Every datagram keeps its connection's ECT(0) mark. A CONNECTION_CLOSE queued
+behind other clients' datagrams leaves in the same flush. A flush keeps 0 bytes
+of the arena (`loopback.ts`: a handshake into a slot taken before, and a client
+taking a slot released, each keep none). Congestion control, pacing and the amplification limit count a
+datagram when the connection hands it over, as before; the second and later
+flights of one connection are sent at once and not held, and the first
+one's result is known only when the batch leaves, so a connection whose address
+the kernel refuses, or that meets a full socket, has at most one more flight
+counted as sent, and lost, than one send a flight had.
 
 The connection-ID index keeps every ID found across removals in the middle of
 probe runs, never files one twice or one over 20 bytes; the timer wheel answers
@@ -295,9 +321,34 @@ field does, 65 bytes (RFC 9114 §4.2.2): a head that fits a limit of 107 bytes
 exactly without it is refused with `H3_TOO_LARGE` with it. The server's own 431
 counts 42 bytes bare and 107 with the date, so `answerTooLarge` sends it
 without the date to a client whose limit has room only for the bare one, rather
-than resetting the stream with H3_EXCESSIVE_LOAD. QPACK's dynamic table has
-capacity 0, so the field is a literal and the encoder's streams carry nothing
-for it. A bare `Http3Connection` is given no date and sends none.
+than resetting the stream with H3_EXCESSIVE_LOAD. The size counted is the
+field's whatever its encoding (RFC 9114 §4.2.2), so a date sent as an index
+counts the same 65 bytes. A bare `Http3Connection` is given no date and sends
+none.
+
+**The date is the one entry of a QPACK dynamic table** (`net_http3_file_date`
+and its `_f64` twin). `QpackEncoder` sends the date as a literal the first time
+it meets one, inserts it for the second response of the same second
+(`offerDate`), and names it with one byte once the client has acknowledged the
+insert (`holdsDate`). What the client controls is bounded:
+
+- **No stream is ever blocked.** A section names the entry only when the
+  client's Known Received Count covers every insert, so this side needs no
+  SETTINGS_QPACK_BLOCKED_STREAMS and never counts on one.
+- **The table is at most three dates**, 195 bytes, however large a capacity the
+  client allows (`QPACK_DATE_ROWS`), and off below 65 bytes.
+- **An entry in use is never evicted.** A client that does not acknowledge its
+  inserts or its sections keeps the table as it is: the next dates go out as
+  literals, and nothing waits. The state is fixed arrays: 128 sections waiting
+  for an acknowledgment (`QPACK_SECTIONS`), one a place, and a stream whose
+  place is taken sends a literal.
+- **An acknowledgment of nothing closes the connection**
+  (QPACK_DECODER_STREAM_ERROR): for a stream with no section waiting, or an
+  increment of 0 or past the inserts made.
+- **An insert is written whole or not at all**, and only with room on the
+  encoder stream, so a client that stops reading it gets literals.
+- **`restart` empties the table** (`QpackEncoder.reset`), so the slot's next
+  client starts with none.
 
 `Http3Server` points every slot at its one `HttpDate`, refreshed at
 `connection(slot)` and `ready()`, so a date is at most one turn of the
@@ -435,11 +486,9 @@ without the sites the prover discharges:
 | `std/net/http3-server.ts` | 153 | 3 | the constructor's three fault contracts, `http3ServerCheckSize(size)`, `http3ServerCheckTimeouts(config)` and, through `new QuicListener`, `quicWorkerCheck` (a fault contract since examples-strict S8c, `quicWorkerFault` its test), each passed on to the constructor's caller; `openHttp3Server` runs `http3ServerTimeoutFault` and `http3ServerSizeFault` first and answers an `Err` for either, and does not run `quicWorkerFault`; the two runtime exits when `crypto.getRandomValues` failed are gone (H3-10) |
 
 Every `panic` left checks an argument the program passes: a stream ID, or a
-server's slot size. None is reached by a byte a peer sends. The compiler counts
-each `nish:net` call that takes a buffer range as a `slice` site, proven or
-not (`src/analysis/panics.ts`), so the server's three sends stay on the
-list. Each is given `rx` or `tx` with a range inside it, and the server's own
-guards hold that. Its two `io-exit` sites, the runtime's exit when the
+server's slot size. None is reached by a byte a peer sends. The server's
+own guards prove every range it hands `udpRecvFrom` and `udpSendTo` inside its
+buffer, as told below. Its two `io-exit` sites, the runtime's exit when the
 system could not supply random bytes, are gone: the accept draws with
 `crypto.getRandomValues` and drops the Initial when it answers `Err` (H3-10). Every other site is
 either proven or now returns a result. Where an index or a length comes from
@@ -479,9 +528,10 @@ prints -32 for a window inside its buffer and -22 for one outside it, and
 -32 for both once the guard is removed). `http3-server.ts`'s
 receive now hands `udpRecvFrom` the whole of `rx`, and its guard refuses a
 length past `rx`'s 65,536 bytes, so its range is proven; `send` hands
-`udpSendTo` only `buf[0 .. len)`, `len` checked against `buf`, and windows of it
+`udpSendTo` only `buf[at .. at + len)`, checked against `buf`, and windows of it
 its datagram loop keeps inside that range, so those are proven too and the server
-counts no `slice` site, where it counted four.
+counts no `slice` site, where it counted four. The batch's windows are checked by
+the runtime, which answers an error for one outside `buf` and never panics.
 
 Where a guard cannot fail, a comment says why: the index is below a length
 read on the line before, or the slot is one the connection numbered. Where
@@ -617,5 +667,6 @@ is not on `main`): `Http3Connection.next`, `giveData` and `giveSection` in
 `Http3Server.stop` in `std/net/http3-server.ts` (the slot's give-back on release and stop). Not wiped: the decoder's buffer and the field
 copies, which are the slot's own and overwritten by the next section, and a
 pooled buffer while it is lent. A
-credential the server sends is never indexed, and the dynamic table is never
-used, so none sits in a compression table where a peer could probe it.
+credential the server sends is never indexed, and the only value the dynamic
+table ever holds is the server's own `date`, so none sits in a compression
+table where a peer could probe it.
