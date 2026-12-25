@@ -3,22 +3,26 @@
 `nish/credential` keeps a program's tokens and passwords between runs. Each
 one belongs to a service, which is your program, and an account, which is the
 name it was stored under. They live in files that only the user running the
-program can read, or in [the macOS Keychain](#the-macos-keychain), and go in and
-out as [`Secret`](standard-library.md#nishsecret) values.
+program can read, in [the macOS Keychain](#the-macos-keychain) or in
+[the Linux Secret Service](#the-linux-secret-service), and go in and out as
+[`Secret`](standard-library.md#nishsecret) values.
 
 **The files are not encrypted.** Any program running as the same user can read
-them, and so can a backup of the directory. The Keychain is encrypted, but a
-program running as the same user can still read a secret there while it is
-unlocked.
+them, and so can a backup of the directory. The Keychain and the Secret Service
+keep a secret for you, locked or unlocked as a whole, but a program running as the
+same user can still read it there while they are unlocked.
 
 | You need | Reach for |
 | --- | --- |
 | a store for your program | [`new CredentialStore(service, CRED_BACKEND_FILE)`](#storing-a-token) |
 | the same in the macOS Keychain | [`new CredentialStore(service, CRED_BACKEND_KEYCHAIN)`](#the-macos-keychain) |
+| the same in the Linux Secret Service | [`new CredentialStore(service, CRED_BACKEND_SECRET_SERVICE)`](#the-linux-secret-service) |
+| the system's own store, and files where there is none | [`new CredentialStore(service, CRED_BACKEND_AUTO)`](#letting-the-store-choose) |
 | to keep a secret | [`set(account, secret)`](#storing-a-token) |
 | to read it back | [`get(account)`](#storing-a-token), and `wipe` it after use |
 | to forget it | [`delete(account)`](#storing-a-token) |
 | the names that have one | `accounts()` |
+| where a secret is kept | [`backendOf(account)`](#letting-the-store-choose) |
 | what went wrong | [`code()` and `detail()`](#errors) |
 | to clear up after a killed program | [`breakLock()`](#when-the-store-is-locked) |
 
@@ -100,8 +104,8 @@ export const main = (): i32 => {
 
 The token comes from a file and not from an argument on purpose: every user of
 the machine can read a running program's arguments. The store puts no secret in
-one either: the program it starts for the Keychain reads the secret from its
-standard input.
+one either: the program it starts for the Keychain or the Secret Service reads
+the secret from its standard input.
 
 `set` borrows the secret it is given and `get` hands over a new one, so your
 program wipes both. An account's name is 1 to 100 bytes, of any kind, and a
@@ -154,8 +158,9 @@ above.
   secret while the keychain is unlocked.
 - **An account stays where it was first stored.** On macOS a store with either
   backend reads and deletes accounts of both, except that a Keychain store takes no
-  name with a control character. `set` on an account the other backend holds is
-  `CRED_E_STORE`. `delete` it first.
+  name with a control character. `set` on an account whose secret the other backend
+  holds is `CRED_E_STORE`: `delete` it first, or [let the store
+  choose](#letting-the-store-choose).
 - **The list of accounts is what counts.** If the directory above is removed, the
   secrets stay in the keychain, and `get` and `delete` answer `CRED_E_NOT_FOUND`.
   Remove them in the Keychain Access app.
@@ -170,6 +175,91 @@ On any other system a store made with `CRED_BACKEND_KEYCHAIN` keeps and reads
 nothing: its calls answer `CRED_E_STORE`, or `CRED_E_LOCATION` when its directory
 cannot be named either.
 
+## The Linux Secret Service
+
+On Linux, `CRED_BACKEND_SECRET_SERVICE` keeps the secrets in the desktop's own
+store, which GNOME Keyring and KWallet provide:
+
+<!-- nish:ok -->
+```ts
+import { CRED_BACKEND_SECRET_SERVICE, CRED_OK, CredentialStore } from "nish/credential"
+
+export function main(): number {
+  const store: CredentialStore = new CredentialStore("weather", CRED_BACKEND_SECRET_SERVICE)
+  console.log(store.delete("alice") === CRED_OK ? "deleted" : store.detail())
+  return 0
+}
+```
+
+The store runs `secret-tool` for each `get`, `set` and `delete`, and keeps its
+list of accounts in the directory above. `secret-tool` is a part of libsecret:
+the package is `libsecret-tools` on Debian and Ubuntu, and `libsecret` on Fedora
+and Arch.
+
+- **`secret-tool` comes from `PATH`.** The store looks in the absolute directories
+  there and skips the others, and runs the first `secret-tool` it finds. It gets
+  your secrets, so a directory in `PATH` that others can write to is a risk. With no
+  `secret-tool`, or no `PATH`, every call that needs it is `CRED_E_STORE`.
+- **A server often has no Secret Service.** It needs a session bus and a program
+  that answers on it, which a login over SSH or a container usually lacks. The
+  calls are then `CRED_E_STORE`.
+- **A secret is at most 6,129 bytes.** A longer one is `CRED_E_STORE`, and nothing
+  is stored.
+- **An account name has no control character**, as with the Keychain, and a service
+  or account name that is not ASCII needs a UTF-8 locale.
+- **A locked item is `CRED_E_STORE`**, not a missing secret. The store waits up to
+  a minute for an answer.
+- **Any program on the user's session bus can ask** for the secret while it is
+  unlocked.
+- **An account stays where it was first stored**, the list of accounts is what
+  counts, and `set` replaces what has the same name, all as with the Keychain. An
+  item left behind can be removed with
+  `secret-tool clear service weather account alice`.
+
+On any other system its calls answer `CRED_E_STORE`, or `CRED_E_LOCATION`, as the
+Keychain's do away from macOS.
+
+## Letting the store choose
+
+`CRED_BACKEND_AUTO` tries the Keychain on macOS and the Secret Service on Linux.
+When that store is not there or refuses the secret, for example one that is too
+long for it, **the secret goes in a file, which is not encrypted**, and `set`
+answers `CRED_OK`. `backendOf` tells you which one holds an account, so a program
+can warn its user:
+
+<!-- nish:ok -->
+```ts
+import { CRED_BACKEND_AUTO, CRED_BACKEND_FILE, CredentialStore } from "nish/credential"
+
+export const main = (): i32 => {
+  const store: CredentialStore = new CredentialStore("weather", CRED_BACKEND_AUTO)
+  const where: i32 = store.backendOf("alice")
+  if (where === CRED_BACKEND_FILE) {
+    console.log("alice's token is in a file that is not encrypted")
+  } else if (where < 0) {
+    console.error(store.detail())
+  }
+  return 0
+}
+```
+
+`backendOf` answers `CRED_BACKEND_FILE`, `CRED_BACKEND_KEYCHAIN` or
+`CRED_BACKEND_SECRET_SERVICE`, or an error code, which is below 0. It reads the
+store's list and does not ask the system.
+
+- **`get` and `delete` go to the one that holds the account**, whichever it is.
+- **`set` moves the secret** when the answer has changed. Once the Secret Service
+  works, the next `set` stores there and removes the file. When it stops taking the
+  secret, the new one goes in a file and the old item is removed. If the old item
+  cannot be read or removed, `set` is `CRED_E_STORE` and the old secret stays.
+- **A program that was stopped is not a refusal.** When `secret-tool` or `security`
+  does not finish, for example because nobody answered a password prompt for a
+  minute, the secret may have been stored. `set` is then `CRED_E_STORE`, and no file
+  is written.
+- **An account name has no control character**, as with the system's own store.
+
+To keep secrets out of files altogether, name the backend instead.
+
 ## Errors
 
 No call ends the program. `set`, `delete` and `breakLock` answer a code. After
@@ -182,15 +272,15 @@ secret.
 | `CRED_OK` | it worked |
 | `CRED_E_NOT_FOUND` | that account has no secret |
 | `CRED_E_LOCKED` | another program is changing the store: [try again](#when-the-store-is-locked) |
-| `CRED_E_STORE` | the store cannot be used: others can reach it, it is damaged, a file could not be read or written, the secret is over 65,536 bytes, or the Keychain is locked or refused |
+| `CRED_E_STORE` | the store cannot be used: others can reach it, it is damaged, a file could not be read or written, the secret is too long, or the Keychain or the Secret Service is missing, is locked or refused |
 | `CRED_E_LOCATION` | neither variable gives an absolute path, the service's name cannot name a directory, or the keychain's path is not absolute or has a control character |
-| `CRED_E_ACCOUNT` | the account's name is empty or over 100 bytes, or has a control character and the store uses the Keychain |
+| `CRED_E_ACCOUNT` | the account's name is empty or over 100 bytes, or has a control character and the store is not a file store |
 
 A `set` that fails leaves the account's old secret as it was, unless `detail()`
-says that `/usr/bin/security` did not finish: then either secret may be the one
-stored. With the Keychain, a new account whose `set` failed may be listed with no
-secret. A `delete` that
-answers `CRED_E_STORE` may already have removed the secret: it does that before it
+says that `security` or `secret-tool` did not finish, when either secret may be the
+one stored, or that an old copy may be left or could not be removed, when the new
+one is. With either of them, a new account whose `set` failed may be listed with
+no secret. A `delete` that answers `CRED_E_STORE` may already have removed the secret: it does that before it
 updates its list of accounts. Call `delete` again once the disk can be written:
 it finishes the work, and answers `CRED_E_NOT_FOUND` if the secret was already
 gone.
@@ -201,8 +291,8 @@ gone.
 each other's changes. `get` and `accounts` take none. A call that finds the
 lock held answers `CRED_E_LOCKED` at once, without waiting. With files the lock is
 held only while they are written, so trying again a moment later is usually
-enough. With the Keychain it is held until macOS answers, which can take a minute
-when it asks the user for a password.
+enough. With the Keychain or the Secret Service it is held until the system
+answers, which can take a minute when it asks the user for a password.
 
 A program killed in the middle of a write leaves its lock behind. The store
 never decides by itself that a lock is too old. `detail()` says how long it has

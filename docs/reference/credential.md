@@ -86,8 +86,10 @@ Keychain is unlocked.
 it the secret on its standard input, in the same form. The program is looked
 for in the absolute entries of `PATH` only. Its item has the attributes
 `service` and `account`. The tool keeps 8,192 bytes of what it is sent and
-drops the rest, so a secret there is at most 6,129 bytes. Any program on this
-user's session bus can read the item while its collection is unlocked.
+drops the rest, so a secret there is at most 6,129 bytes. It reads its
+arguments in the locale's encoding, so a service or account that is not ASCII
+needs a UTF-8 locale. Any program on this user's session bus can read the item
+while its collection is unlocked.
 
 </scalar-detail>
 
