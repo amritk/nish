@@ -313,7 +313,7 @@ const lengthCases = [
   ["a paragraph after a quote", { [PAGE]: `> word\n\n${words(121)}` }, [long(121, { line: 3 })]],
   ["an item whose first line is empty", { [PAGE]: `-\n  ${words(121, "  ")}` }, [item(121)]],
   ["a paragraph with CRLF line ends", { [PAGE]: words(121).replaceAll("\n", "\r\n") }, [long(121)]],
-  ...["<https://example.com/a>", "<name>"].map((line) => [
+  ...["<https://example.com/a>", "<name>", "<abbr>"].map((line) => [
     `a paragraph with a line that is only ${line}`,
     { [PAGE]: `${words(61)}\n${line}\n${words(61)}` },
     [long(123)],
@@ -329,6 +329,10 @@ const lengthCases = [
     ["two paragraphs around a rule", `${words(100)}\n* * *\n${words(100)}`],
     ["two paragraphs around a rule with CRLF line ends", `${words(100)}\n***\n${words(100)}`.replaceAll("\n", "\r\n")],
     ["a paragraph in a block of the docs site", `<scalar-callout type="info">\n${words(120)}\n</scalar-callout>`],
+    ...["<hr>", "<h2>Head</h2>", "<blockquote>", "<pre>", "</li>"].map((tag) => [
+      `two paragraphs around ${tag}`,
+      `${words(100)}\n${tag}\n${words(100)}`,
+    ]),
     ["two paragraphs around an anchor", `${words(100)}\n<a id="here"></a>\n${words(100)}`],
   ].map(([label, text]) => [label, { [PAGE]: text }, []]),
   ...[

@@ -150,7 +150,7 @@ docs/security/http2.md 6
 docs/security/http3.md 12
 docs/security/json.md 11
 docs/security/net-uring.md 22
-docs/security/oidc.md 4
+docs/security/oidc.md 5
 docs/security/outbound.md 2
 docs/security/package-link.md 6
 docs/security/postgres.md 15

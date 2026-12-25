@@ -8,7 +8,7 @@
 //
 // A list item is its bullet line and everything under it: continuation lines,
 // lazy ones too, and later paragraphs. An item nested in it is counted apart.
-// Code blocks, tables, headings, HTML and link definitions are not prose and are
+// Code blocks, tables, headings, HTML blocks and link definitions are not prose and are
 // not counted. A word is what stands between spaces, as in
 // scripts/flat-lists.mjs, and an item's marker is not one.
 import fs from "node:fs"
@@ -23,10 +23,16 @@ const FENCE = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/
 const RULE = /^ {0,3}([-*_])(?: *\1){2,} *$/
 const HEADING = /^ {0,3}#{1,6}(?: |$)/
 const COMMENT = /^ {0,3}<!--/
-const HTML = /^ {0,3}<\/?(?:details|div|dl|figure|p|picture|section|summary|table|ul|ol)(?=[\s/>])/i
+// The tags that end a paragraph and open a block of HTML: CommonMark's, and <picture>.
+const HTML_BLOCKS =
+  "address article aside base basefont blockquote body caption center col colgroup dd details dialog dir div dl dt " +
+  "fieldset figcaption figure footer form frame frameset h[1-6] head header hr html iframe legend li link main menu " +
+  "menuitem nav noframes ol optgroup option p param picture pre script search section style summary table tbody td " +
+  "textarea tfoot th thead title tr track ul"
+const HTML = new RegExp(`^ {0,3}</?(?:${HTML_BLOCKS.replaceAll(" ", "|")})(?=[\\s/>]|$)`, "i")
 // A line of nothing but anchors, which this repository puts above the text they
-// name, or tags of the docs site's own blocks (`<scalar-callout>`). Any other tag
-// or an autolink on a line of its own is part of its paragraph.
+// name, or tags of the docs site's own blocks (`<scalar-callout>`). An autolink or
+// a tag that is in neither this nor `HTML_BLOCKS` is part of its paragraph.
 const MARKUP = /^\s*(?:<\/?(?:a|scalar-[a-z-]+)(?=[\s/>])[^<>]*>\s*)+$/i
 const DEFINITION = /^ {0,3}\[(?!\^)[^\]]+\]: *\S+(?: +["'(].*)?$/
 const TABLE_DELIMITER = /^(?=.*\|)(?=.*-)[ |:-]+$/

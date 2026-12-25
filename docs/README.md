@@ -559,8 +559,9 @@ from. A guide page's list items keep the lower limit of 100 words above.
 
 **What it counts:** words are what stands between spaces. A list item is its
 bullet line and all its own text under it, later paragraphs included; an item
-nested in it is counted apart. Headings, tables and code blocks are not counted,
-nor is an HTML comment that starts a line. One in the middle of a line is.
+nested in it is counted apart. Headings, tables, code blocks, blocks of HTML and
+link definitions are not counted, nor is an HTML comment that starts a line. One
+in the middle of a line is.
 
 **The list of old breaches:** `scripts/long-paragraphs.txt` has a line for each
 file that broke the rule when it came in, with how many long paragraphs and
