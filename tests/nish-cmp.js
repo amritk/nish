@@ -16342,6 +16342,61 @@ const RETURNED_SORT_OR_WRAP_DECLARED = [
   })),
 ]
 
+const FETCH_H2_ALPN = "h2 negotiated by ALPN under fetchSync, FetchSyncClient and fetch"
+
+/**
+ * WP76 S2: `nish/net/fetch` offers h2 and speaks it, so every program that
+ * fetches reaches `nish/net/http2-client`, and the client, the frame module and
+ * HPACK answer a `Result` where they had panicked.
+ */
+const FETCH_H2_ALPN_DECLARED = [
+  ...[
+    "bench/std-release.ts",
+    "examples/http-get-json.ts",
+    "tests/link/net_fetch_async/main.ts",
+    "tests/link/net_fetch_async_coding/main.ts",
+    "tests/link/net_fetch_async_deadline/main.ts",
+    "tests/link/net_fetch_async_dns_slow/main.ts",
+    "tests/link/net_fetch_async_flat/main.ts",
+    "tests/link/net_fetch_async_https_flat/main.ts",
+    "tests/link/net_fetch_async_overlap/main.ts",
+    "tests/link/net_fetch_async_policy/main.ts",
+    "tests/link/net_fetch_gzip_split_header/main.ts",
+  ].map((program) => ({
+    program,
+    file: "http2-client.ll",
+    changelog: FETCH_H2_ALPN,
+    why: "nish/net/fetch speaks HTTP/2 when the server picks it, so the program reaches this module, which the reference's fetch does not import",
+  })),
+  ...["tests/link/net_fetch_async_coding/main.ts", "tests/link/net_fetch_gzip_split_header/main.ts"].flatMap(
+    (program) =>
+      ["fetch.ll", "main.ll", "main.h"].map((file) => ({
+        program,
+        file,
+        changelog: FETCH_H2_ALPN,
+        why: "HttpOptions gains http2 and the fetch clients keep an HTTP/2 connection, so their structs, the frames that hold them and the header that declares them grow",
+      }))
+  ),
+  ...["http2-client.ll", "std-net-http2-client.ll", "std-net-http2-client.h"].map((file) => ({
+    program: "bench/std-net-http2-client.ts",
+    file,
+    changelog: FETCH_H2_ALPN,
+    why: "the client writes its frames and field lines through functions that answer a Result, and holds a response's body length and the fields a fetch reads",
+  })),
+  {
+    program: "tests/link/net_http2_client/main.ts",
+    file: "checks.ll",
+    changelog: FETCH_H2_ALPN,
+    why: "Http2ClientConnection gains the fields a fetch reads, so its struct grows where the checks hold one",
+  },
+  ...["tests/link/net_hpack/main.ts", "tests/link/net_hpack_f64/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FETCH_H2_ALPN,
+    why: "the checks call hpackEncodeStaticField, which the reference's nish/net/hpack does not have",
+  })),
+]
+
 const DECLARED = [
   // CRYPTO S10 first: `declaredFor` takes the first match, and older entries
   // name sha256.ll for every program. The programs are the 564 that write
@@ -36447,6 +36502,7 @@ const DECLARED = [
     changelog: "a faster JSON writer",
     why: "std/json.ts's writer copies four bytes at a time through `wordAt` in loops the compiler does not count, so `JsonWriter.string`, `key`, `beginObject` and their siblings lose `willreturn` in this importer's declarations, and `keyQuoted`'s `quoted`, now handed to `copyText`, loses `nocapture`",
   })),
+  ...FETCH_H2_ALPN_DECLARED,
 ]
 
 /**
