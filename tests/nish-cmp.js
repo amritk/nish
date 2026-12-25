@@ -16362,20 +16362,31 @@ const FETCH_H2_ALPN_DECLARED = [
     "tests/link/net_fetch_async_overlap/main.ts",
     "tests/link/net_fetch_async_policy/main.ts",
     "tests/link/net_fetch_gzip_split_header/main.ts",
+    "tests/link/net_http_fetch/main.ts",
+    "tests/link/net_http_fetch_f64/main.ts",
+    "tests/link/net_outbound/main.ts",
+    "tests/link/net_outbound_f64/main.ts",
+    "tests/link/net_sse_fetch/main.ts",
+    "tests/link/std_fetch_cause/main.ts",
+    "tests/link/std_release_deny_panics/main.ts",
+    "tests/link/std_release_no_panics/main.ts",
   ].map((program) => ({
     program,
     file: "http2-client.ll",
     changelog: FETCH_H2_ALPN,
     why: "nish/net/fetch speaks HTTP/2 when the server picks it, so the program reaches this module, which the reference's fetch does not import",
   })),
-  ...["tests/link/net_fetch_async_coding/main.ts", "tests/link/net_fetch_gzip_split_header/main.ts"].flatMap(
-    (program) =>
-      ["fetch.ll", "main.ll", "main.h"].map((file) => ({
-        program,
-        file,
-        changelog: FETCH_H2_ALPN,
-        why: "HttpOptions gains http2 and the fetch clients keep an HTTP/2 connection, so their structs, the frames that hold them and the header that declares them grow",
-      }))
+  ...[
+    "tests/link/net_fetch_async_coding/main.ts",
+    "tests/link/net_fetch_gzip_split_header/main.ts",
+    "tests/link/net_sse_fetch/main.ts",
+  ].flatMap((program) =>
+    ["fetch.ll", "main.ll", "main.h"].map((file) => ({
+      program,
+      file,
+      changelog: FETCH_H2_ALPN,
+      why: "HttpOptions gains http2 and the fetch clients keep an HTTP/2 connection, so their structs, the frames that hold them and the header that declares them grow",
+    }))
   ),
   ...["http2-client.ll", "std-net-http2-client.ll", "std-net-http2-client.h"].map((file) => ({
     program: "bench/std-net-http2-client.ts",
@@ -16383,11 +16394,36 @@ const FETCH_H2_ALPN_DECLARED = [
     changelog: FETCH_H2_ALPN,
     why: "the client writes its frames and field lines through functions that answer a Result, and holds a response's body length and the fields a fetch reads",
   })),
-  {
-    program: "tests/link/net_http2_client/main.ts",
-    file: "checks.ll",
+  ...[
+    ["tests/link/net_http2_client/main.ts", "peer.ll"],
+    ["tests/link/net_http2_client_errors/main.ts", "net_http2_client_peer.ll"],
+    ["tests/link/net_http2_client_errors_f64/main.ts", "net_http2_client_peer.ll"],
+    ["tests/link/net_http2_client_f64/main.ts", "net_http2_client_peer.ll"],
+  ].flatMap(([program, peer]) => [
+    ...["checks.ll", peer, "main.h"].map((file) => ({
+      program,
+      file,
+      changelog: FETCH_H2_ALPN,
+      why: "Http2ClientConnection gains the fields a fetch reads, so its struct grows where the checks hold one and in the header that declares it",
+    })),
+    {
+      program,
+      file: "http2-client.ll",
+      changelog: FETCH_H2_ALPN,
+      why: "the client writes its frames and field lines through functions that answer a Result, and holds a response's body length and the fields a fetch reads",
+    },
+  ]),
+  ...["tests/link/net_http2_frame/main.ts", "tests/link/net_http2_frame_f64/main.ts"].map((program) => ({
+    program,
+    file: "exit",
     changelog: FETCH_H2_ALPN,
-    why: "Http2ClientConnection gains the fields a fetch reads, so its struct grows where the checks hold one",
+    why: "the checks call the http2Try functions, which the reference's nish/net/http2-frame does not have",
+  })),
+  {
+    program: "tests/link/net_http_fetch/main.ts",
+    file: "coding.ll",
+    changelog: FETCH_H2_ALPN,
+    why: "HttpOptions gains http2 and FetchSyncClient keeps an HTTP/2 connection, so both structs grow where the checks hold one",
   },
   ...["tests/link/net_hpack/main.ts", "tests/link/net_hpack_f64/main.ts"].map((program) => ({
     program,
