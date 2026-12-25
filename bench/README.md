@@ -3329,20 +3329,14 @@ cargo it is left out with a note.
   hardening flags.
 
 **The figures.** The same run as [the PostgreSQL tables](#postgresql) above,
-with rustc 1.100.1. CPU is µs per query of the client, min / median (IQR); its
-queries per second are in the table there.
+with rustc 1.100.1. CPU is µs per query of the client; the other sides, the
+noise band and queries per second are in the tables there.
 
-| Workload | Nish | C (libpq) | Rust (tokio-postgres) | Noise band | System, median, Nish / C / Rust |
-| --- | --- | --- | --- | --- | --- |
-| `pk` | 5.87 / 6.11 (0.14) | 7.33 / 7.51 (0.26) | 8.18 / 8.51 (0.23) | 0.03 | 5.23 / 5.11 / 4.49 |
-| `list` | 27.83 / 39.18 (5.63) | 41.84 / 53.13 (3.03) | 49.40 / 52.40 (2.27) | 0.09 | 15.32 / 15.81 / 14.32 |
-| `insert` | 13.09 / 14.24 (1.13) | 13.92 / 14.82 (1.19) | 15.74 / 16.93 (1.85) | 0.40 | 13.34 / 12.79 / 13.20 |
-
-| Workload | Nish − C | Rust − C | Nish − Rust |
-| --- | --- | --- | --- |
-| `pk` | −1.40 (−18.6 %), seen | +1.00 (+13.3 %), seen | −2.40 (−28.2 %), seen |
-| `list` | −13.95 (−26.3 %), seen | −0.72 (−1.4 %), inside the noise | −13.22 (−25.2 %), seen |
-| `insert` | −0.59 (−4.0 %), inside the noise | +2.11 (+14.2 %), seen | −2.70 (−15.9 %), seen |
+| Workload | Rust min / median (IQR) | Rust system, median | Rust − C, median | Nish − Rust, median |
+| --- | --- | --- | --- | --- |
+| `pk` | 8.18 / 8.51 (0.23) | 4.49 | +1.00 (+13.3 %), seen | −2.40 (−28.2 %), seen |
+| `list` | 49.40 / 52.40 (2.27) | 14.32 | −0.72 (−1.4 %), inside the noise | −13.22 (−25.2 %), seen |
+| `insert` | 15.74 / 16.93 (1.85) | 13.20 | +2.11 (+14.2 %), seen | −2.70 (−15.9 %), seen |
 
 "Seen" is the rule above: the median difference is larger than the noise band
 and than the IQR of both sides. On this run:
