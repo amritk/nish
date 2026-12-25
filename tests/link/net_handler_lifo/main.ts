@@ -5,10 +5,10 @@
 //      `oldestWaitMs` is the age of the head, 0 when nothing is queued.
 //   2. With a threshold: oldest first below it, newest first past it, and
 //      oldest first again once the old one is answered.
-//   3. A connection's pipelined requests are answered in their order. One read
-//      in full before the answer ahead of it does not count as the newest,
-//      also when that answer ends in a turn that reads more from its client;
-//      one whose last byte is read after that answer does.
+//   3. A connection's pipelined requests are answered in their order. One that
+//      an answer queues goes after the other connections' requests, also when
+//      that answer ends in a turn that reads more from its client; one that
+//      `wait` completes with no answer unsent ahead of it counts as the newest.
 //   4. A request whose client hung up while queued is never handed over, from
 //      either end of the queue, and does not grow the pool behind an old one.
 import { HandlerLimits, HttpRequest } from "nish/net/handler"
@@ -147,7 +147,7 @@ const behindLarge = (): Rig => {
   return rig
 }
 
-/** A request is as new as its last byte: its body completes it in a later read. */
+/** A request whose body completes it in a later read is queued by that read, as the newest. */
 const inTwoReads = (): Rig => {
   const rig = makeRig(20)
   queueOne(rig, 1, 1)
