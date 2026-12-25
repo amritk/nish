@@ -629,7 +629,8 @@ awk '
   function fmt(x) { return x == "" ? "-" : sprintf("%.2f", x) }
   END {
     # With --min-events every design is a label per batch size, and the
-    # overload policies have no epoll to save against, so the table gives each label a column in the order the rounds first ran them.
+    # overload policies have no epoll to save against, so the table gives each
+    # label a column in the order the rounds first ran them.
     if (batched) {
       printf "%-8s %5s", "C", "round"
       for (j = 1; j <= nl; j++) printf " %14s", labels[j]
