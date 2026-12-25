@@ -970,6 +970,9 @@ against, so a modified copy is caught.
 `rfcs/rfc3986.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc3986.txt>, notices intact.
 
+`rfcs/rfc9000.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc9000.txt>, notices intact.
+
 | RFC | Title | Stream | Copyright |
 | --- | --- | --- | --- |
 | 2046 | Multipurpose Internet Mail Extensions (MIME) Part Two: Media Types | IETF | none printed; published in 1996, before the IETF Trust |
@@ -991,6 +994,7 @@ against, so a modified copy is caught.
 | 9001 | Using TLS to Secure QUIC | IETF | © 2021 IETF Trust and the persons identified as the document authors |
 | 9636 | The Time Zone Information Format (TZif) | IETF | © 2024 IETF Trust and the persons identified as the document authors |
 | 3986 | Uniform Resource Identifier (URI): Generic Syntax | IETF | © The Internet Society (2005) |
+| 9000 | QUIC: A UDP-Based Multiplexed and Secure Transport | IETF | © 2021 IETF Trust and the persons identified as the document authors |
 
 They are redistributed under BCP 78 and the IETF Trust's Legal Provisions
 Relating to IETF Documents (<https://trustee.ietf.org/license-info>), §3.c.i:
@@ -1029,12 +1033,18 @@ RFC 2046, 3986, 4231, 4648, 5802, 5869, 6234, 6455, 6979, 7578, 7677, 7748,
 7914, 8017, 8032, 8439, 8446, 9001 and 9636; please reproduce this note if
 possible.
 
+Portions of the QUIC varint contract, spec and test are likewise derived from
+IETF RFC 9000; please reproduce this note if possible.
+
 `.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9636}.xml` are the `<reference>`
 elements kramdown-rfc fetched from the IETF BibXML Service
 (<https://bib.ietf.org/>), kept unedited so `scripts/build-spec.sh` builds
 offline; `specs/*.xml` embeds them in its back matter. Each is bibliographic
 metadata of the RFC it names and, where it reproduces that RFC's abstract, an
 excerpt under the Legal Provisions above.
+
+`.refcache/reference.RFC.9000.xml` is the same: the `<reference>` element for
+RFC 9000 from the IETF BibXML Service, kept unedited.
 
 ## Public-domain algorithms
 
