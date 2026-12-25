@@ -6070,7 +6070,7 @@ const normalizedGrant = (name: string, arg: string): string => `${name}=${normal
 const EXEC_GRANT: string = "exec:"
 
 /** Push `value` onto `list` unless it is there already. */
-const addOnce = (list: string[], value: string): void => {
+export const addOnce = (list: string[], value: string): void => {
   if (list.indexOf(value) < 0) {
     list.push(value)
   }

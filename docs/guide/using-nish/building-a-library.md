@@ -61,8 +61,10 @@ same as for any C host:
 ## Static or shared
 
 - **`--lib static`** writes one `.a`. The host links it with `-lm -pthread`,
-  and with each C library your program itself links (`--link-lib`, a package's
-  `nish.link`), because an archive does not record them.
+  and with each C library your program itself links (`--link-lib`, the
+  `libraries`, `libraryDirs`, `pkgConfig`, `frameworks` and `rpath` of a
+  package's `nish.link`), because an archive does not record them. A package's
+  `sources`, `staticLibraries` and `objects` are inside the archive.
 - **`--lib shared`** records what it needs itself, so the host names only the
   file. It carries its own file name as its `soname` (`@rpath/<name>` on
   macOS), so the loader has to find it: install it where the loader looks, or
