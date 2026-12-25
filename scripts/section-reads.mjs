@@ -97,7 +97,7 @@ export const BY_HAND = {
       "tests/typecheck.js",
       "tsconfig.json",
     ],
-    lists: [".", "docs", "skills"],
+    lists: [".", "skills"],
   },
   runtimeChecks: {
     reason: "gdb, lldb and LeakSanitizer cannot run a program under strace",
