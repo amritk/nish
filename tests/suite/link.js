@@ -8099,13 +8099,20 @@ export const stdJsonRecoverSections = async () => {
       const index = path.join(home, "config", "tool", "credentials.index")
       const hex = (text) => Buffer.from(text).toString("hex")
       const b64 = (text) => Buffer.from(text).toString("base64")
-      // MODE says how it fails: a comma-separated list of the words below.
+      // MODE says how it fails: a comma-separated list of the words below. The
+      // name of a command kills that command before it does anything. "moving"
+      // has another process move the secret to a file just before a lookup.
       const stub = `#!${process.execPath}
 const fs = require("node:fs")
 const [command, ...args] = process.argv.slice(2)
 const input = command === "store" ? fs.readFileSync(0) : Buffer.alloc(0)
 fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify({ command, args, input: input.toString("latin1") }) + "\\n")
 const mode = (process.env.MODE ?? "").split(",")
+if (mode.includes(command)) process.kill(process.pid, "SIGKILL")
+if (mode.includes("moving") && command === "lookup") {
+  const env = { ...process.env, MODE: "full" }
+  require("node:child_process").spawnSync(${JSON.stringify(exe)}, ["auto", "set", "alice", "new"], { env })
+}
 const file = ${JSON.stringify(items)}
 const items = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {}
 const save = () => fs.writeFileSync(file, JSON.stringify(items))
@@ -8135,9 +8142,20 @@ if (command === "store") {
 `
       const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, "config") }
       const options = { cwd: home, encoding: "utf8", timeout: 180000 }
+      const shim = path.join(home, "move.so")
+      // The MODE "moved" has another process store alice's secret anew, as auto
+      // does, once the call has read the index.
+      const moved = {
+        LD_PRELOAD: shim,
+        MOVE_AT: `/${hex("alice")}`,
+        MOVE: `'${exe}' auto set alice new >/dev/null`,
+      }
       // One call in a fresh process: its answer, where the account is then, and the detail.
       const call = (mode, ...args) => {
-        const r = spawnSync(exe, args, { ...options, env: { ...env, PATH: bin, MODE: mode } })
+        const r = spawnSync(exe, args, {
+          ...options,
+          env: { ...env, PATH: bin, MODE: mode, ...(mode === "moved" ? moved : {}) },
+        })
         return r.status === 0 ? r.stdout.replace(/\n$/, "") : shown(r)
       }
       const recorded = () =>
@@ -8179,6 +8197,7 @@ if (command === "store") {
       const tool = path.join(bin, "secret-tool")
       const inService = `secret-service ${hex("alice")}`
       const inFile = `file ${hex("alice")}`
+      const inBoth = `file+secret-service ${hex("alice")}`
       const OK_SERVICE = "OK secret-service\n"
       const OK_FILE = "OK file\n"
       const GONE = "NOT_FOUND NOT_FOUND\nno secret for that account"
@@ -8201,6 +8220,13 @@ if (command === "store") {
           { cwd: root, encoding: "utf8", timeout: 300000 }
         )
         check("credential-secret-service: the program builds", built.status === 0, shown(built))
+        const source = path.join(linkDir, "std_credential_secret_service", "move.c")
+        const cc = spawnSync(
+          "clang",
+          ["-O1", "-shared", "-fPIC", "-Wall", "-Werror", "-o", shim, source, "-ldl"],
+          { cwd: root, encoding: "utf8", timeout: 120000 }
+        )
+        check("credential-secret-service: the shim that moves a secret builds", cc.status === 0, shown(cc))
 
         story(
           "each call runs secret-tool with the attributes after --, and the secret on stdin alone",
@@ -8402,6 +8428,91 @@ if (command === "store") {
             return toFile && toService
           }
         )
+        story("a get finds a secret that a set moves to a file while it looks", [
+          ["", auto("set", "alice", "old"), OK_SERVICE, inService],
+          ["moving", auto("get", "alice"), "new file\n", inFile],
+        ])
+        story("a get finds a secret that a set moves to the service while it looks", [
+          ["full", auto("set", "alice", "old"), OK_FILE, inFile],
+          ["moved", auto("get", "alice"), "new secret-service\n", inService],
+        ])
+        story("backendOf and accounts do too", [
+          ["full", auto("set", "alice", "old"), OK_FILE, inFile],
+          ["moved", auto("where", "alice"), "secret-service secret-service\n", inService],
+          ["full", auto("set", "alice", "old"), OK_FILE, inFile],
+          ["moved", auto("accounts", "alice"), "alice secret-service\n", inService],
+        ])
+        const both = [
+          ["full", auto("set", "alice", "old"), OK_FILE, inFile],
+          ["killed,clear", auto("set", "alice", "new"), `STORE file\n${stopped}`, inBoth],
+        ]
+        const nothing = () => files().length === 0 && Object.keys(held()).length === 0
+        story(
+          "a delete removes an item that a stopped set left beside the file, or nothing",
+          [
+            ...both,
+            ["", auto("get", "alice"), "old file\n", inBoth],
+            ["clear", auto("delete", "alice"), `STORE file\n${stopped}`, inBoth],
+            ["", auto("get", "alice"), "old file\n", inBoth],
+            ["", auto("delete", "alice"), "OK NOT_FOUND\n", ""],
+          ],
+          nothing
+        )
+        const mayBeLeft = `the secret is in a file, and an old copy may be left: ${stopped}`
+        story(
+          "a delete removes an old item that a move to a file could not",
+          [
+            ["", auto("set", "alice", "old"), OK_SERVICE, inService],
+            ["full,clear", auto("set", "alice", "new"), `STORE secret-service\n${stopped}`, inService],
+            ["", auto("get", "alice"), "old secret-service\n", inService],
+            ["full,clear,search", auto("set", "alice", "new"), `STORE file\n${mayBeLeft}`, inBoth],
+            ["", auto("get", "alice"), "new file\n", inBoth],
+            ["", file("delete", "alice"), "OK NOT_FOUND\n", ""],
+          ],
+          nothing
+        )
+        story(
+          "a set over a file with an item beside it",
+          [
+            ...both,
+            ["", service("set", "alice", "x"), `STORE file\n${elsewhere}`, inBoth],
+            ["", file("set", "alice", "x"), OK_FILE, inBoth],
+            ["full", auto("set", "alice", "y"), OK_FILE, inBoth],
+            ["", auto("get", "alice"), "y file\n", inBoth],
+            ["", auto("set", "alice", "z"), OK_SERVICE, inService],
+            ["", auto("get", "alice"), "z secret-service\n", inService],
+          ],
+          () => files().length === 0
+        )
+        story("a refused set over a line whose file is gone still names the item", both, () => {
+          fs.rmSync(path.join(path.dirname(index), hex("alice")))
+          const refused = `STORE NOT_FOUND\n${tool} ended with status 1`
+          return call("full", ...service("set", "alice", "x")) === refused && listed() === inBoth
+        })
+        story(
+          "a delete answers for a file whose item is gone, and names a path it will not touch",
+          [["", auto("set", "alice", "x"), OK_SERVICE, inService]],
+          () => {
+            const at = path.join(path.dirname(index), hex("alice"))
+            fs.rmSync(items)
+            fs.writeFileSync(at, "old", { mode: 0o600 })
+            const removed = call("", ...auto("delete", "alice")) === "OK NOT_FOUND\n" && listed() === ""
+            const stored = call("", ...auto("set", "alice", "x")) === OK_SERVICE
+            fs.symlinkSync("elsewhere", at)
+            const refused = `STORE secret-service\n${at} is not a file only this user can reach`
+            const named = call("", ...auto("delete", "alice")) === refused && !(key in held())
+            fs.unlinkSync(at)
+            return removed && stored && named && call("", ...auto("delete", "alice")) === GONE && nothing()
+          }
+        )
+        story("a secret-tool that is a link is run", [], () => {
+          const target = path.join(bin, "target")
+          fs.renameSync(tool, target)
+          fs.symlinkSync("target", tool)
+          const stored = call("", ...service("set", "alice", "x")) === OK_SERVICE
+          fs.renameSync(target, tool)
+          return stored
+        })
 
         const needs = ["secret-tool", "gnome-keyring-daemon", "dbus-run-session"]
         const onPath = (name) =>
@@ -8442,10 +8553,15 @@ if (command === "store") {
             '"$1" service set locked other',
             '"$1" auto set locked other',
           ].join("\n")
-          const real = spawnSync(onPath("dbus-run-session"), ["--", "bash", "-c", session, "session", exe], {
+          // With a display, the daemon would ask the person there to unlock what
+          // the test locked. `timeout` stops everything the session started, the
+          // bus and the daemon included; spawnSync would stop its own child only.
+          const { DISPLAY: _display, WAYLAND_DISPLAY: _wayland, ...noDisplay } = env
+          const command = [onPath("dbus-run-session"), "--", "bash", "-c", session, "session", exe]
+          const real = spawnSync("timeout", ["-k", "5", "150", ...command], {
             ...options,
             env: {
-              ...env,
+              ...noDisplay,
               LC_ALL: "C.UTF-8",
               XDG_RUNTIME_DIR: runtime,
               XDG_DATA_HOME: path.join(home, "data"),

@@ -183,7 +183,20 @@ const elsewhere = (): i32 => {
   t.eqStr("where a file that is gone is", where(store, "alice"), "NOT_FOUND")
   t.eqStr("a new secret over its line", `${putText(file, "alice", "again")} ${takeText(file, "alice")}`, "OK again")
 
-  for (const line of ["secret-service ", "secret-service zz", "secret-service 6", "secret-service", "secret-services 61", "Secret-service 61", `secret-service ${hex("dave")}`]) {
+  // A file with an item that may be beside it, in a store that cannot be asked here.
+  const both: string = `nish-credential 1\nfile+keychain ${hex("alice")}\nend 1\n`
+  writeFileSync(index, both).isOk()
+  t.eqStr("a file beside an item", `${takeText(store, "alice")} ${where(store, "alice")} ${store.accounts().join("|")}`, "again file alice")
+  t.eqStr("delete of both", `${codeName(store.delete("alice"))} ${store.detail()}`, "STORE a macOS Keychain holds that account")
+  t.eqStr("auto over both", `${putText(store, "alice", "x")} ${store.detail()}`, held)
+  t.eqStr("a file store over the file", `${putText(file, "alice", "more")} ${takeText(file, "alice")}`, "OK more")
+  t.eqStr("the item is still named", textOf(index), both)
+  const beside: string = `nish-credential 1\nfile+secret-service ${hex("alice")}\nend 1\n`
+  writeFileSync(index, beside).isOk()
+  t.eqStr("auto over a file beside its own item", `${putText(store, "alice", "last")} ${takeText(store, "alice")}`, "OK last")
+  t.eqStr("that item is still named", textOf(index), beside)
+
+  for (const line of ["file+file 61", "file+ 61", "file+", "file+secret-service zz", "file+file+secret-service 61", "secret-service ", "secret-service zz", "secret-service 6", "secret-service", "secret-services 61", "Secret-service 61", `secret-service ${hex("dave")}`]) {
     writeFileSync(index, `nish-credential 1\nfile ${hex("dave")}\n${line}\nend 2\n`).isOk()
     t.eqStr(`the line "${line}"`, `${take(store, "dave")} ${store.detail()}`, `STORE ${index} is damaged`)
   }
@@ -253,7 +266,7 @@ const trips = (): i32 => {
   return t.done()
 }
 
-/** One call, `<backend> <call> <account> [<secret>]`, and what it came to. A secret "#9" is 9 bytes that are not text. */
+/** One call, `<backend> <call> <account> [<secret>]`, and what it came to; `accounts` ignores the account. A secret "#9" is 9 bytes that are not text. */
 const one = (): i32 => {
   const kind: string = process.argv[1]
   const call: string = process.argv[2]
@@ -267,6 +280,10 @@ const one = (): i32 => {
   let answer: string = ""
   if (call === "get") {
     answer = takeText(store, account)
+  } else if (call === "where") {
+    answer = where(store, account)
+  } else if (call === "accounts") {
+    answer = store.accounts().join("|")
   } else if (call === "delete") {
     answer = codeName(store.delete(account))
   } else {

@@ -211,10 +211,17 @@ and Arch.
   a minute for an answer.
 - **Any program on the user's session bus can ask** for the secret while it is
   unlocked.
+- **It may not be encrypted on the disk.** That depends on the service and on its
+  keyring having a password: GNOME Keyring keeps a keyring whose password is empty
+  in plain text.
 - **An account stays where it was first stored**, the list of accounts is what
   counts, and `set` replaces what has the same name, all as with the Keychain. An
   item left behind can be removed with
   `secret-tool clear service weather account alice`.
+- **Another program's item can match too.** `secret-tool` takes any item with this
+  service and account, whatever else it has. That command and `delete` remove it as
+  well, and while a newer one is there `get` is `CRED_E_STORE`. Choose a service name
+  that is your program's own.
 
 On any other system its calls answer `CRED_E_STORE`, or `CRED_E_LOCATION`, as the
 Keychain's do away from macOS.
@@ -224,8 +231,9 @@ Keychain's do away from macOS.
 `CRED_BACKEND_AUTO` tries the Keychain on macOS and the Secret Service on Linux.
 When that store is not there or refuses the secret, for example one that is too
 long for it, **the secret goes in a file, which is not encrypted**, and `set`
-answers `CRED_OK`. `backendOf` tells you which one holds an account, so a program
-can warn its user:
+answers `CRED_OK`. An account whose old secret is already in that store is
+different: when the old secret cannot be read or removed, `set` is `CRED_E_STORE`.
+`backendOf` tells you which one holds an account, so a program can warn its user:
 
 <!-- nish:ok -->
 ```ts
@@ -251,11 +259,13 @@ store's list and does not ask the system.
 - **`set` moves the secret** when the answer has changed. Once the Secret Service
   works, the next `set` stores there and removes the file. When it stops taking the
   secret, the new one goes in a file and the old item is removed. If the old item
-  cannot be read or removed, `set` is `CRED_E_STORE` and the old secret stays.
+  cannot be read, or refuses to be removed, `set` is `CRED_E_STORE` and the old secret
+  stays.
 - **A program that was stopped is not a refusal.** When `secret-tool` or `security`
   does not finish, for example because nobody answered a password prompt for a
-  minute, the secret may have been stored. `set` is then `CRED_E_STORE`, and no file
-  is written.
+  minute, the secret may have been stored. `set` is then `CRED_E_STORE`. The new
+  secret may be the one kept, or the old one, and `detail()` says when an old copy may
+  be left. `delete` removes every copy, or says that it could not.
 - **An account name has no control character**, as with the system's own store.
 
 To keep secrets out of files altogether, name the backend instead.

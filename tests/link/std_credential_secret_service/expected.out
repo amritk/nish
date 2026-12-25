@@ -24,6 +24,18 @@ PASS  none of them changed the index
 PASS  a control character in a line that names the service
 PASS  where a file that is gone is
 PASS  a new secret over its line
+PASS  a file beside an item
+PASS  delete of both
+PASS  auto over both
+PASS  a file store over the file
+PASS  the item is still named
+PASS  auto over a file beside its own item
+PASS  that item is still named
+PASS  the line "file+file 61"
+PASS  the line "file+ 61"
+PASS  the line "file+"
+PASS  the line "file+secret-service zz"
+PASS  the line "file+file+secret-service 61"
 PASS  the line "secret-service "
 PASS  the line "secret-service zz"
 PASS  the line "secret-service 6"
@@ -33,7 +45,7 @@ PASS  the line "Secret-service 61"
 PASS  the line "secret-service 64617665"
 PASS  a list that cannot be read has no backend
 PASS  no such backend
-credential: a system with no secret-tool: 35 passed, 0 failed, 0 skipped
+credential: a system with no secret-tool: 47 passed, 0 failed, 0 skipped
 PASS  the backend
 PASS  get
 PASS  set
@@ -60,6 +72,18 @@ PASS  none of them changed the index
 PASS  a control character in a line that names the service
 PASS  where a file that is gone is
 PASS  a new secret over its line
+PASS  a file beside an item
+PASS  delete of both
+PASS  auto over both
+PASS  a file store over the file
+PASS  the item is still named
+PASS  auto over a file beside its own item
+PASS  that item is still named
+PASS  the line "file+file 61"
+PASS  the line "file+ 61"
+PASS  the line "file+"
+PASS  the line "file+secret-service zz"
+PASS  the line "file+file+secret-service 61"
 PASS  the line "secret-service "
 PASS  the line "secret-service zz"
 PASS  the line "secret-service 6"
@@ -69,4 +93,4 @@ PASS  the line "Secret-service 61"
 PASS  the line "secret-service 64617665"
 PASS  a list that cannot be read has no backend
 PASS  no such backend
-credential: a system with no secret-tool: 35 passed, 0 failed, 0 skipped
+credential: a system with no secret-tool: 47 passed, 0 failed, 0 skipped
