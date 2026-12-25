@@ -283,12 +283,12 @@
     {
       "module": "std/net/http-server.ts",
       "function": "HttpServer.start",
-      "reason": "the request must be taken and unanswered, the status 200 to 599, the body length HTTP1_CHUNKED or more, and names beside values that are tokens and field text a carrier accepts; a caller sequencing and field contract like end and field"
+      "reason": "the request must be taken and unanswered, the status 200 to 599, the body length HTTP1_CHUNKED or more, and as many names as values; a caller sequencing contract like end and field (fields a carrier refuses are answered 500, HTTPSRV-40)"
     },
     {
       "module": "std/net/http-server.ts",
       "function": "HttpServer.trailers",
-      "reason": "trailers follow a started HTTP/2 response declared HTTP1_CHUNKED whose body is fully written, with names and values the carrier accepts; a caller sequencing and field contract like end"
+      "reason": "trailers follow a started HTTP/2 response declared HTTP1_CHUNKED whose body is fully written; a caller sequencing contract like end (fields the carrier refuses reset the stream, HTTPSRV-40)"
     },
     {
       "module": "std/net/http2-frame.ts",

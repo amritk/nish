@@ -125,13 +125,14 @@ const h2cChecks = (t: Suite, rig: Rig, key: Secret<u8[]>, long: boolean): void =
   for (const mode of [REFLECT_SEND, REFLECT_STREAM, REFLECT_STEP, REFLECT_TYPE, REFLECT_BOTH]) {
     aim(rig, mode, value)
     c.wire.headers(id, getOf("/reflect"), H2_FLAG_END_STREAM)
-    c.wire.headers(id + 2, getOf("/hello"), H2_FLAG_END_STREAM)
-    const got: string = h2cUntil(c, key, `DATA ${id + 2} 6 "hello\n" end`)
+    const got: string = h2cUntil(c, key, `HEADERS ${id} end :status=500 `)
     const label: string = `h2c, ${what}, ${modeName(mode)}`
-    t.ok(`${label}: 500 with no body`, got.indexOf(`HEADERS ${id} :status=500 `) >= 0 && got.indexOf(`DATA ${id} `) < 0)
+    t.ok(`${label}: 500 with no body`, got.indexOf(`HEADERS ${id} end :status=500 `) >= 0 && got.indexOf("DATA ") < 0)
     t.ok(`${label}: nothing of the value is sent`, got.indexOf("set-cookie") < 0 && got.indexOf("aaaa") < 0)
     t.eqI32(`${label}: HANDLER_REFUSED`, rig.reflectResult, HANDLER_REFUSED)
-    t.ok(`${label}: the connection serves the next request`, got.indexOf(`HEADERS ${id + 2} :status=200 `) >= 0)
+    c.wire.headers(id + 2, getOf("/hello"), H2_FLAG_END_STREAM)
+    const next: string = h2cUntil(c, key, `DATA ${id + 2} 6 "hello\n" end`)
+    t.ok(`${label}: the connection serves the next request`, next.indexOf(`HEADERS ${id + 2} :status=200 `) >= 0)
     id = id + 4
   }
   if (long) {
