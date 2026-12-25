@@ -15,6 +15,17 @@ export const declared = [
     changelog,
     why: "the header lists the structs of every module the program compiles, and those now include the SHA-3 ones",
   },
+  ...["tests/link/crypto_jwt_wycheproof/main.ts", "tests/link/crypto_jwt_wycheproof_f64/main.ts"].flatMap(
+    (program) => [
+      { program, file: "mldsa.ll", changelog, why },
+      ...["bytes.ll", "gzip.ll", "main.mjs"].map((file) => ({
+        program,
+        file,
+        changelog,
+        why: "the program compiles two more modules before this one, so the module number in the names of its constants and storage moves",
+      })),
+    ]
+  ),
   {
     program: "tests/link/crypto_jwt_refusals/main.ts",
     file: "exit",
