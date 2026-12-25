@@ -1427,6 +1427,7 @@ function compareBytes(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32
   callee +1:15 orderWalk -> @nish.orderWalk
 module std/net/fetch.ts [package nish]
 import base64EncodeIfFits from "nish/base64" -> function @nish.base64EncodeIfFits
+import equalBytes from "nish/bytes" -> function @nish.equalBytes
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import adler32Range from "nish/compress/checksum" -> function @nish.adler32Range
 import Crc32 from "nish/compress/checksum" -> struct Crc32
@@ -1537,6 +1538,8 @@ import TlsClientTrust from "nish/net/tls/verify" -> struct TlsClientTrust
 import tlsClientDistrustSpki from "nish/net/tls/verify" -> function @nish.tlsClientDistrustSpki
 import tlsClientTrust from "nish/net/tls/verify" -> function @nish.tlsClientTrust
 import tlsClientVerdict from "nish/net/tls/verify" -> function @nish.tlsClientVerdict
+import Array.prototype.map from "nish/array" -> generic function map
+import Array.prototype.sliceAll from "nish/array" -> generic function sliceAll
 import Error from "nish/failure" -> struct Error
 import Failure from "nish/failure" -> generic class Failure
 import FailureField from "nish/failure" -> struct FailureField
@@ -1569,8 +1572,8 @@ import Failure.errorTextEnum from "nish/failure" -> generic function failureErro
 import Failure.toLogJson from "nish/failure" -> generic function failureToLogJson
 import Failure.toPublic from "nish/failure" -> generic function failureToPublic
 import Failure.toPublicJson from "nish/failure" -> generic function failureToPublicJson
-unsafe import 174:10 wrappingAdd from "nish:unsafe"
-unsafe call 637:23 wrappingAdd (node 1510)
+unsafe import 189:10 wrappingAdd from "nish:unsafe"
+unsafe call 659:23 wrappingAdd (node 1538)
 const HTTP_E_NONE: i32 = 0 [exported]
 const HTTP_E_URL: i32 = 1 [exported]
 const HTTP_E_DNS: i32 = 2 [exported]
@@ -1651,7 +1654,7 @@ struct HttpBodyReader (class) size=16 align=8 exported
   constructor -> @nish.HttpBodyReader.constructor
   method read -> @nish.HttpBodyReader.read
   method readAll -> @nish.HttpBodyReader.readAll
-struct FetchSyncClient (class) size=192 align=8 exported
+struct FetchSyncClient (class) size=208 align=8 exported
   field options: HttpOptions index=0 offset=0
   field errorText: string index=1 offset=8 initialized
   field httpProxy: string index=2 offset=16 initialized
@@ -1663,35 +1666,38 @@ struct FetchSyncClient (class) size=192 align=8 exported
   field tls: TlsRecordClient | null index=8 offset=64 initialized
   field h2: HttpClientH2 | null index=9 offset=72 initialized
   field trust: TlsClientTrust | null index=10 offset=80 initialized
-  field ready: i32[] index=11 offset=88
-  field rbuf: u8[] index=12 offset=96
-  field plain: u8[] index=13 offset=104
-  field pend: u8[] index=14 offset=112
-  field sink: u8[] index=15 offset=120
-  field decoder: HttpClientDecoder | null index=16 offset=128 initialized
-  field deadline: i64 index=17 offset=136 initialized
-  field error: i32 index=18 offset=144 initialized
-  field fd: i32 index=19 offset=148 initialized
-  field loop: i32 index=20 offset=152 initialized
-  field watched: i32 index=21 offset=156 initialized
-  field watchedEvents: i32 index=22 offset=160 initialized
-  field generation: i32 index=23 offset=164 initialized
-  field bodyError: i32 index=24 offset=168 initialized
-  field pendOff: i32 index=25 offset=172 initialized
-  field pendLen: i32 index=26 offset=176 initialized
-  field reused: boolean index=27 offset=180 initialized
-  field gotByte: boolean index=28 offset=181 initialized
-  field lost: boolean index=29 offset=182 initialized
-  field unprocessed: boolean index=30 offset=183 initialized
-  field bodyOpen: boolean index=31 offset=184 initialized
-  field coded: boolean index=32 offset=185 initialized
-  field once: boolean index=33 offset=186 initialized
+  field trustPath: string | null index=11 offset=88 initialized
+  field trustHashes: u8[][] index=12 offset=96 initialized
+  field ready: i32[] index=13 offset=104
+  field rbuf: u8[] index=14 offset=112
+  field plain: u8[] index=15 offset=120
+  field pend: u8[] index=16 offset=128
+  field sink: u8[] index=17 offset=136
+  field decoder: HttpClientDecoder | null index=18 offset=144 initialized
+  field deadline: i64 index=19 offset=152 initialized
+  field error: i32 index=20 offset=160 initialized
+  field fd: i32 index=21 offset=164 initialized
+  field loop: i32 index=22 offset=168 initialized
+  field watched: i32 index=23 offset=172 initialized
+  field watchedEvents: i32 index=24 offset=176 initialized
+  field generation: i32 index=25 offset=180 initialized
+  field bodyError: i32 index=26 offset=184 initialized
+  field pendOff: i32 index=27 offset=188 initialized
+  field pendLen: i32 index=28 offset=192 initialized
+  field reused: boolean index=29 offset=196 initialized
+  field gotByte: boolean index=30 offset=197 initialized
+  field lost: boolean index=31 offset=198 initialized
+  field unprocessed: boolean index=32 offset=199 initialized
+  field bodyOpen: boolean index=33 offset=200 initialized
+  field coded: boolean index=34 offset=201 initialized
+  field once: boolean index=35 offset=202 initialized
   constructor -> @nish.FetchSyncClient.constructor
   method setProxies -> @nish.FetchSyncClient.setProxies
   method fetch -> @nish.FetchSyncClient.fetch
   method close -> @nish.FetchSyncClient.close
   method exchange -> @nish.FetchSyncClient.exchange
   method open -> @nish.FetchSyncClient.open
+  method trusted -> @nish.FetchSyncClient.trusted
   method loadTrust -> @nish.FetchSyncClient.loadTrust
   method secure -> @nish.FetchSyncClient.secure
   method tunnel -> @nish.FetchSyncClient.tunnel
@@ -1932,7 +1938,7 @@ function HttpBodyReader.constructor(this: HttpBodyReader, client: FetchSyncClien
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: client generation
   pointer this: size=16 writesThrough=true captured=false
-  pointer client: size=192 writesThrough=true captured=true
+  pointer client: size=208 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function HttpBodyReader.read(this: HttpBodyReader, buf: u8[], off: i32, n: i32): i32 -> @nish.HttpBodyReader.read [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -1961,24 +1967,25 @@ function FetchSyncClient.constructor(this: FetchSyncClient, options: HttpOptions
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.httpClientEnvProxies
   escaping: options
-  calls: nish.httpClientEnvProxies nish.httpClientParser
-  pointer this: size=192 writesThrough=true captured=false
+  calls: nish.httpClientEnvProxies nish.httpClientParser nish_alloc_struct
+  pointer this: size=208 writesThrough=true captured=false
   pointer options: size=72 writesThrough=true captured=true passedTo=nish.httpClientParser#0 nish.httpClientEnvProxies#0
   stackSites=0 stackLocals=0
   callee +0:19 httpClientParser -> @nish.httpClientParser
   local +6:11 proxies: string[] (const)
   callee +6:31 httpClientEnvProxies -> @nish.httpClientEnvProxies
 function FetchSyncClient.setProxies(this: FetchSyncClient, httpProxy: string, httpsProxy: string, noProxy: string): void -> @nish.FetchSyncClient.setProxies [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
   escaping: httpProxy httpsProxy noProxy
-  pointer this: size=192 writesThrough=true captured=false
+  calls: nish_str_eq
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function FetchSyncClient.fetch(this: FetchSyncClient, req: HttpRequest): HttpResponse | null -> @nish.FetchSyncClient.fetch [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.FetchSyncClient.drain nish.FetchSyncClient.drop nish.FetchSyncClient.exchange nish.FetchSyncClient.fail nish.FetchSyncClient.refuse nish.HttpClientHop.constructor nish.HttpResponse.header nish.httpClientDeadline nish.httpClientIsRedirect nish.httpClientRedirect nish.httpClientTarget
-  pointer this: size=192 writesThrough=true captured=true passedTo=nish.FetchSyncClient.drop#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.exchange#0 nish.FetchSyncClient.refuse#0 nish.FetchSyncClient.drain#0
+  pointer this: size=208 writesThrough=true captured=true passedTo=nish.FetchSyncClient.drop#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.exchange#0 nish.FetchSyncClient.refuse#0 nish.FetchSyncClient.drain#0
   pointer req: size=40 writesThrough=false captured=false
   stackSites=2 stackLocals=2
   callee +4:7 FetchSyncClient.drop -> @nish.FetchSyncClient.drop
@@ -2002,7 +2009,7 @@ function FetchSyncClient.close(this: FetchSyncClient): void -> @nish.FetchSyncCl
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.FetchSyncClient.drop nish_net_close
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.drop#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.drop#0
   stackSites=0 stackLocals=0
   callee -3:5 FetchSyncClient.drop -> @nish.FetchSyncClient.drop
 function FetchSyncClient.exchange(this: FetchSyncClient, url: Url, method: string, names: string[], values: string[], body: u8[] | null): HttpResponse | null -> @nish.FetchSyncClient.exchange [exported method]
@@ -2010,7 +2017,7 @@ function FetchSyncClient.exchange(this: FetchSyncClient, url: Url, method: strin
   sharedWrite: +0:7
   escaping: method
   calls: nish.FetchSyncClient.drop nish.FetchSyncClient.open nish.FetchSyncClient.send nish.httpClientIdempotent
-  pointer this: size=192 writesThrough=true captured=true passedTo=nish.FetchSyncClient.open#0 nish.FetchSyncClient.send#0 nish.FetchSyncClient.drop#0
+  pointer this: size=208 writesThrough=true captured=true passedTo=nish.FetchSyncClient.open#0 nish.FetchSyncClient.send#0 nish.FetchSyncClient.drop#0
   pointer url: size=64 writesThrough=false captured=false passedTo=nish.FetchSyncClient.open#1 nish.FetchSyncClient.send#1
   pointer names: size=0 writesThrough=true captured=false passedTo=nish.FetchSyncClient.send#3
   pointer values: size=0 writesThrough=false captured=false passedTo=nish.FetchSyncClient.send#4
@@ -2026,18 +2033,19 @@ function FetchSyncClient.exchange(this: FetchSyncClient, url: Url, method: strin
 function FetchSyncClient.open(this: FetchSyncClient, url: Url): boolean -> @nish.FetchSyncClient.open [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.FetchSyncClient.dial nish.FetchSyncClient.drop nish.FetchSyncClient.fail nish.FetchSyncClient.loadTrust nish.FetchSyncClient.quiet nish.FetchSyncClient.secure nish.FetchSyncClient.tunnel nish.Http1ResponseParser.tunnelBytes nish.httpClientParser nish.httpClientRoute nish.httpClientSamePolicy nish_str_eq
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.quiet#0 nish.FetchSyncClient.drop#0 nish.FetchSyncClient.loadTrust#0 nish.FetchSyncClient.dial#0 nish.FetchSyncClient.tunnel#0 nish.FetchSyncClient.drop#0 nish.FetchSyncClient.secure#0 nish.FetchSyncClient.drop#0
+  calls: nish.FetchSyncClient.dial nish.FetchSyncClient.drop nish.FetchSyncClient.fail nish.FetchSyncClient.loadTrust nish.FetchSyncClient.quiet nish.FetchSyncClient.secure nish.FetchSyncClient.trusted nish.FetchSyncClient.tunnel nish.Http1ResponseParser.tunnelBytes nish.httpClientParser nish.httpClientRoute nish.httpClientSamePolicy nish_str_eq
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.trusted#0 nish.FetchSyncClient.quiet#0 nish.FetchSyncClient.drop#0 nish.FetchSyncClient.loadTrust#0 nish.FetchSyncClient.dial#0 nish.FetchSyncClient.tunnel#0 nish.FetchSyncClient.drop#0 nish.FetchSyncClient.secure#0 nish.FetchSyncClient.drop#0
   pointer url: size=64 writesThrough=false captured=false passedTo=nish.httpClientRoute#0
   stackSites=1 stackLocals=1
-  local -23:11 fault: HttpClientFault (const)
-  local -22:11 way: HttpClientRoute | null (const)
-  callee -22:41 httpClientRoute -> @nish.httpClientRoute
-  callee -13:7 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
-  local -10:11 proxy: Url | null (const)
-  local -9:11 port: i32 (const)
-  local -8:11 route: string (const)
-  callee -4:7 httpClientSamePolicy -> @nish.httpClientSamePolicy
+  local -24:11 fault: HttpClientFault (const)
+  local -23:11 way: HttpClientRoute | null (const)
+  callee -23:41 httpClientRoute -> @nish.httpClientRoute
+  callee -14:7 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
+  local -11:11 proxy: Url | null (const)
+  local -10:11 port: i32 (const)
+  local -9:11 route: string (const)
+  callee -5:7 httpClientSamePolicy -> @nish.httpClientSamePolicy
+  callee -3:29 FetchSyncClient.trusted -> @nish.FetchSyncClient.trusted
   callee -2:7 FetchSyncClient.quiet -> @nish.FetchSyncClient.quiet
   callee +3:5 FetchSyncClient.drop -> @nish.FetchSyncClient.drop
   callee +6:36 FetchSyncClient.loadTrust -> @nish.FetchSyncClient.loadTrust
@@ -2051,21 +2059,33 @@ function FetchSyncClient.open(this: FetchSyncClient, url: Url): boolean -> @nish
   callee +25:23 httpClientParser -> @nish.httpClientParser
   callee +27:12 FetchSyncClient.secure -> @nish.FetchSyncClient.secure
   callee +28:9 FetchSyncClient.drop -> @nish.FetchSyncClient.drop
+function FetchSyncClient.trusted(this: FetchSyncClient): boolean -> @nish.FetchSyncClient.trusted [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.httpClientSameHashes nish_str_eq
+  pointer this: size=208 writesThrough=false captured=false
+  stackSites=1 stackLocals=0
+  local +0:11 path: string | null (const)
+  local +1:11 last: string | null (const)
+  local +2:11 samePath: boolean (const)
+  callee +6:7 httpClientSameHashes -> @nish.httpClientSameHashes
 function FetchSyncClient.loadTrust(this: FetchSyncClient): boolean -> @nish.FetchSyncClient.loadTrust [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.FetchSyncClient.fail nish.httpClientLoadTrust
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0
-  stackSites=1 stackLocals=1
+  calls: nish.FetchSyncClient.fail nish.FetchSyncClient.trusted nish.httpClientLoadTrust nish.map$arr.u8$arr.u8$fn.37.nish.FetchSyncClient.loadTrust$arrow0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.trusted#0 nish.FetchSyncClient.fail#0
+  stackSites=2 stackLocals=1
+  callee -4:9 FetchSyncClient.trusted -> @nish.FetchSyncClient.trusted
   local -1:11 fault: HttpClientFault (const)
   callee +0:18 httpClientLoadTrust -> @nish.httpClientLoadTrust
   callee +2:7 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
+  callee +7:24 map<u8[], u8[], (hash) => ...> -> @nish.map$arr.u8$arr.u8$fn.37.nish.FetchSyncClient.loadTrust$arrow0
+  callee +7:78 sliceAll<u8> -> @nish.sliceAll$u8
 function FetchSyncClient.secure(this: FetchSyncClient, host: string, early: u8[]): boolean -> @nish.FetchSyncClient.secure [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: host
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.flushTls nish.FetchSyncClient.receiveTls nish.HttpClientH2.constructor nish.TlsClient.alpn nish.httpClientTlsOpening nish.httpClientTlsStart nish.httpClientTlsVerify nish_alloc_struct nish_str_eq
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.receiveTls#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.receiveTls#0
   pointer early: size=0 writesThrough=false captured=false passedTo=nish.httpClientTlsStart#1
   stackSites=1 stackLocals=1
   local -11:11 trust: TlsClientTrust | null (const)
@@ -2087,7 +2107,7 @@ function FetchSyncClient.tunnel(this: FetchSyncClient, host: string, port: i32, 
   sharedWrite: +0:5
   escaping: host port
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.head nish.FetchSyncClient.pump nish.FetchSyncClient.writeAll nish.Http1ResponseParser.expect nish.httpClientConnectHead nish.httpClientHostText nish_str_concat nish_str_from_i32
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.writeAll#0 nish.FetchSyncClient.head#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.pump#0 nish.FetchSyncClient.pump#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.writeAll#0 nish.FetchSyncClient.head#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.pump#0 nish.FetchSyncClient.pump#0
   pointer proxy: size=64 writesThrough=false captured=false passedTo=nish.httpClientConnectHead#2
   stackSites=1 stackLocals=1
   local -6:11 fault: HttpClientFault (const)
@@ -2108,7 +2128,7 @@ function FetchSyncClient.send(this: FetchSyncClient, url: Url, method: string, n
   sharedWrite: +0:5
   escaping: method
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.head nish.FetchSyncClient.sendH2 nish.FetchSyncClient.writeAll nish.Http1ResponseParser.expect nish.HttpBodyReader.constructor nish.HttpClientDecoder.begin nish.HttpResponse.constructor nish.httpClientBodyCap nish.httpClientCoding nish.httpClientRequestHead nish.httpClientUrlText nish_alloc_struct nish_array_grow nish_str_at nish_str_eq
-  pointer this: size=192 writesThrough=true captured=true passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.sendH2#0 nish.FetchSyncClient.writeAll#0 nish.FetchSyncClient.writeAll#0 nish.FetchSyncClient.head#0 nish.HttpBodyReader.constructor#1
+  pointer this: size=208 writesThrough=true captured=true passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.sendH2#0 nish.FetchSyncClient.writeAll#0 nish.FetchSyncClient.writeAll#0 nish.FetchSyncClient.head#0 nish.HttpBodyReader.constructor#1
   pointer url: size=64 writesThrough=false captured=false passedTo=nish.httpClientRequestHead#0 nish.FetchSyncClient.sendH2#2 nish.httpClientUrlText#0
   pointer names: size=0 writesThrough=true captured=false passedTo=nish.httpClientRequestHead#2 nish.FetchSyncClient.sendH2#4
   pointer values: size=0 writesThrough=false captured=false passedTo=nish.httpClientRequestHead#3 nish.FetchSyncClient.sendH2#5
@@ -2144,7 +2164,7 @@ function FetchSyncClient.sendH2(this: FetchSyncClient, h2: HttpClientH2, url: Ur
   sharedWrite: +0:5
   escaping: method
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.fill nish.FetchSyncClient.flushH2 nish.Http2ClientConnection.wantsWrite nish.HttpClientH2.settle nish.httpClientH2Begin nish.httpClientH2Unsent
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.flushH2#0 nish.FetchSyncClient.fill#0 nish.FetchSyncClient.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.flushH2#0 nish.FetchSyncClient.fill#0 nish.FetchSyncClient.fail#0
   pointer h2: size=96 writesThrough=true captured=false passedTo=nish.httpClientH2Begin#0 nish.FetchSyncClient.flushH2#1 nish.HttpClientH2.settle#0 nish.httpClientH2Begin#0
   pointer url: size=64 writesThrough=false captured=false passedTo=nish.httpClientH2Begin#1 nish.httpClientH2Begin#1 nish.httpClientH2Unsent#1
   pointer names: size=0 writesThrough=true captured=false passedTo=nish.httpClientH2Begin#3 nish.httpClientH2Begin#3
@@ -2165,7 +2185,7 @@ function FetchSyncClient.flushH2(this: FetchSyncClient, h2: HttpClientH2): boole
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.FetchSyncClient.writeAll
   calls: nish.FetchSyncClient.writeAll nish.Http2ClientConnection.consume nish.Http2ClientConnection.wantsWrite nish.httpClientH2Pending
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.writeAll#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.writeAll#0
   pointer h2: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 conn: Http2ClientConnection (const)
@@ -2178,7 +2198,7 @@ function FetchSyncClient.pumpH2(this: FetchSyncClient, h2: HttpClientH2): i32 ->
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.fill nish.FetchSyncClient.flushH2 nish.Http2ClientConnection.wantsWrite nish.HttpClientH2.next nish.httpClientH2Fault
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.flushH2#0 nish.FetchSyncClient.fill#0 nish.FetchSyncClient.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.flushH2#0 nish.FetchSyncClient.fill#0 nish.FetchSyncClient.fail#0
   pointer h2: size=96 writesThrough=true captured=false passedTo=nish.HttpClientH2.next#0 nish.FetchSyncClient.flushH2#1 nish.HttpClientH2.next#0 nish.httpClientH2Fault#0
   stackSites=1 stackLocals=1
   local -1:9 event: i32 (let)
@@ -2194,7 +2214,7 @@ function FetchSyncClient.head(this: FetchSyncClient): i32 -> @nish.FetchSyncClie
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.FetchSyncClient.pump
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.pump nish_str_concat nish_str_from_i32
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.pump#0 nish.FetchSyncClient.pump#0 nish.FetchSyncClient.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.pump#0 nish.FetchSyncClient.pump#0 nish.FetchSyncClient.fail#0
   stackSites=0 stackLocals=0
   local +0:9 event: i32 (let)
   callee +0:22 FetchSyncClient.pump -> @nish.FetchSyncClient.pump
@@ -2204,7 +2224,7 @@ function FetchSyncClient.pump(this: FetchSyncClient): i32 -> @nish.FetchSyncClie
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.fill nish.FetchSyncClient.pumpH2 nish.Http1ResponseParser.next nish.httpClientParserFault
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.pumpH2#0 nish.FetchSyncClient.fill#0 nish.FetchSyncClient.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.pumpH2#0 nish.FetchSyncClient.fill#0 nish.FetchSyncClient.fail#0
   stackSites=1 stackLocals=1
   local -13:11 h2: HttpClientH2 | null (const)
   callee -11:14 FetchSyncClient.pumpH2 -> @nish.FetchSyncClient.pumpH2
@@ -2219,7 +2239,7 @@ function FetchSyncClient.fill(this: FetchSyncClient): boolean -> @nish.FetchSync
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.FetchSyncClient.failTls nish.FetchSyncClient.flushTls nish.FetchSyncClient.overdue nish.FetchSyncClient.readRaw nish.FetchSyncClient.receiveTls nish.Http1ResponseParser.feed nish.Http1ResponseParser.finish nish.HttpClientH2.feed nish.HttpClientH2.finish nish.TlsRecordClient.read
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.overdue#0 nish.FetchSyncClient.readRaw#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.receiveTls#0 nish.FetchSyncClient.failTls#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.overdue#0 nish.FetchSyncClient.readRaw#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.receiveTls#0 nish.FetchSyncClient.failTls#0
   stackSites=0 stackLocals=0
   callee -7:9 FetchSyncClient.overdue -> @nish.FetchSyncClient.overdue
   local -4:11 conn: TlsRecordClient | null (const)
@@ -2242,7 +2262,7 @@ function FetchSyncClient.readRaw(this: FetchSyncClient, want: i32): i32 -> @nish
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:18
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.failWait nish.FetchSyncClient.readDeadline nish.FetchSyncClient.wait nish_net_read nish_panic_slice nish_str_concat nish_str_from_i32 nish_str_from_i64
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.readDeadline#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.wait#0 nish.FetchSyncClient.failWait#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.readDeadline#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.wait#0 nish.FetchSyncClient.failWait#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0
   stackSites=0 stackLocals=0
   local -9:11 until: i64 (const)
   callee -9:24 FetchSyncClient.readDeadline -> @nish.FetchSyncClient.readDeadline
@@ -2258,7 +2278,7 @@ function FetchSyncClient.receiveTls(this: FetchSyncClient, conn: TlsRecordClient
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.FetchSyncClient.fail
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.readRaw nish.TlsRecordClient.abort nish.TlsRecordClient.end nish.TlsRecordClient.receive nish.TlsRecordClient.space
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.readRaw#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.readRaw#0
   pointer conn: size=192 writesThrough=true captured=false passedTo=nish.TlsRecordClient.space#0 nish.TlsRecordClient.abort#0 nish.TlsRecordClient.end#0 nish.TlsRecordClient.receive#0
   stackSites=0 stackLocals=0
   local +0:11 room: i32 (const)
@@ -2274,7 +2294,7 @@ function FetchSyncClient.flushTls(this: FetchSyncClient, conn: TlsRecordClient):
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.writeRaw nish.TlsRecordClient.abort nish.TlsRecordClient.consume nish.httpClientTlsPending
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.writeRaw#0 nish.FetchSyncClient.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.writeRaw#0 nish.FetchSyncClient.fail#0
   pointer conn: size=192 writesThrough=true captured=false passedTo=nish.httpClientTlsPending#0 nish.TlsRecordClient.abort#0 nish.TlsRecordClient.consume#0 nish.httpClientTlsPending#0 nish.TlsRecordClient.abort#0
   stackSites=0 stackLocals=0
   local -11:9 len: i32 (let)
@@ -2289,7 +2309,7 @@ function FetchSyncClient.failTls(this: FetchSyncClient, conn: TlsRecordClient): 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.FetchSyncClient.fail
   calls: nish.FetchSyncClient.fail nish.httpClientTlsFault
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0
   pointer conn: size=192 writesThrough=false captured=false passedTo=nish.httpClientTlsFault#0
   stackSites=1 stackLocals=1
   local +0:11 fault: HttpClientFault (const)
@@ -2300,7 +2320,7 @@ function FetchSyncClient.writeAll(this: FetchSyncClient, bytes: u8[], off: i32, 
   sharedWrite: +0:9
   escaping: len off
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.failTls nish.FetchSyncClient.flushTls nish.FetchSyncClient.writeRaw nish.TlsRecordClient.write nish.httpClientWindowEnd
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.writeRaw#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.failTls#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.flushTls#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.writeRaw#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.failTls#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.flushTls#0
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.FetchSyncClient.writeRaw#1 nish.TlsRecordClient.write#1 nish.httpClientWindowEnd#0
   stackSites=0 stackLocals=0
   local -23:11 conn: TlsRecordClient | null (const)
@@ -2320,7 +2340,7 @@ function FetchSyncClient.writeRaw(this: FetchSyncClient, bytes: u8[], off: i32, 
   sharedWrite: +0:9
   escaping: len off
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.failWait nish.FetchSyncClient.overdue nish.FetchSyncClient.readDeadline nish.FetchSyncClient.wait nish.httpClientWindowEnd nish_net_write nish_panic_slice nish_str_concat nish_str_from_i32 nish_str_from_i64
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.overdue#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.wait#0 nish.FetchSyncClient.readDeadline#0 nish.FetchSyncClient.failWait#0 nish.FetchSyncClient.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.overdue#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.wait#0 nish.FetchSyncClient.readDeadline#0 nish.FetchSyncClient.failWait#0 nish.FetchSyncClient.fail#0
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.httpClientWindowEnd#0 nish.httpClientWindowEnd#0
   stackSites=0 stackLocals=0
   local -33:11 end: i32 (const)
@@ -2342,7 +2362,7 @@ function FetchSyncClient.dial(this: FetchSyncClient, host: string, port: i32): i
   sharedWrite: via nish_monotonic_nanos
   escaping: host port
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.failWait nish.FetchSyncClient.unwatch nish.FetchSyncClient.wait nish.httpClientAfter nish.httpClientResolve nish.tryCopyBytes nish_connect_result nish_monotonic_nanos nish_net_close nish_str_concat nish_str_from_i32 nish_str_from_i64 nish_tcp_connect
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.wait#0 nish.FetchSyncClient.unwatch#0 nish.FetchSyncClient.failWait#0 nish.FetchSyncClient.unwatch#0 nish.FetchSyncClient.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.wait#0 nish.FetchSyncClient.unwatch#0 nish.FetchSyncClient.failWait#0 nish.FetchSyncClient.unwatch#0 nish.FetchSyncClient.fail#0
   stackSites=1 stackLocals=1
   local +0:11 start: i64 (const)
   local +1:11 budget: i32 (const)
@@ -2372,7 +2392,7 @@ function FetchSyncClient.wait(this: FetchSyncClient, fd: i32, events: i32, until
   sharedWrite: +0:26
   escaping: code events fd until
   calls: nish.FetchSyncClient.watch nish.httpClientWaitMs nish_monotonic_nanos nish_poll_wait
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.watch#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.watch#0
   stackSites=0 stackLocals=0
   callee -12:10 FetchSyncClient.watch -> @nish.FetchSyncClient.watch
   local -9:9 end: i64 (let)
@@ -2386,13 +2406,13 @@ function FetchSyncClient.watch(this: FetchSyncClient, fd: i32, events: i32): boo
   sharedWrite: +0:7
   escaping: events fd
   calls: nish_poll_add nish_poll_create nish_poll_modify nish_poll_remove
-  pointer this: size=192 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function FetchSyncClient.quiet(this: FetchSyncClient): boolean -> @nish.FetchSyncClient.quiet [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.FetchSyncClient.leftover nish.FetchSyncClient.quietH2 nish.FetchSyncClient.watch nish_poll_wait
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.quietH2#0 nish.FetchSyncClient.leftover#0 nish.FetchSyncClient.watch#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.quietH2#0 nish.FetchSyncClient.leftover#0 nish.FetchSyncClient.watch#0
   stackSites=0 stackLocals=0
   local -4:11 h2: HttpClientH2 | null (const)
   local -3:11 conn: TlsRecordClient | null (const)
@@ -2404,7 +2424,7 @@ function FetchSyncClient.quietH2(this: FetchSyncClient, h2: HttpClientH2, conn: 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:18
   calls: nish.FetchSyncClient.flushH2 nish.FetchSyncClient.flushTls nish.FetchSyncClient.receiveTls nish.FetchSyncClient.watch nish.HttpClientH2.feed nish.HttpClientH2.settle nish.TlsRecordClient.read nish_poll_wait
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.flushH2#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.watch#0 nish.FetchSyncClient.receiveTls#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.flushH2#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.watch#0 nish.FetchSyncClient.receiveTls#0
   pointer h2: size=96 writesThrough=true captured=false passedTo=nish.HttpClientH2.settle#0 nish.FetchSyncClient.flushH2#1 nish.HttpClientH2.feed#0
   pointer conn: size=192 writesThrough=true captured=false passedTo=nish.TlsRecordClient.read#0 nish.FetchSyncClient.flushTls#1 nish.FetchSyncClient.receiveTls#1
   stackSites=0 stackLocals=0
@@ -2420,7 +2440,7 @@ function FetchSyncClient.quietH2(this: FetchSyncClient, h2: HttpClientH2, conn: 
 function FetchSyncClient.leftover(this: FetchSyncClient): boolean -> @nish.FetchSyncClient.leftover [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Http1ResponseParser.buffered
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 conn: TlsRecordClient | null (const)
   callee +4:12 Http1ResponseParser.buffered -> @nish.Http1ResponseParser.buffered
@@ -2428,13 +2448,13 @@ function FetchSyncClient.unwatch(this: FetchSyncClient, fd: i32): void -> @nish.
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish_poll_remove
-  pointer this: size=192 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function FetchSyncClient.readDeadline(this: FetchSyncClient): i64 -> @nish.FetchSyncClient.readDeadline [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_monotonic_nanos
   calls: nish.httpClientAfter nish_monotonic_nanos
-  pointer this: size=192 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 ms: i32 (const)
   callee +1:21 httpClientAfter -> @nish.httpClientAfter
@@ -2442,7 +2462,7 @@ function FetchSyncClient.drop(this: FetchSyncClient): void -> @nish.FetchSyncCli
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.FetchSyncClient.unwatch nish.httpClientH2Close nish.httpClientTlsClose nish_net_close
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.unwatch#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.unwatch#0
   stackSites=0 stackLocals=0
   local -5:11 conn: TlsRecordClient | null (const)
   local -3:13 h2: HttpClientH2 | null (const)
@@ -2453,7 +2473,7 @@ function FetchSyncClient.drain(this: FetchSyncClient): void -> @nish.FetchSyncCl
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.FetchSyncClient.drop nish.FetchSyncClient.readBody nish.FetchSyncClient.scratch
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.scratch#0 nish.FetchSyncClient.readBody#0 nish.FetchSyncClient.drop#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.scratch#0 nish.FetchSyncClient.readBody#0 nish.FetchSyncClient.drop#0
   stackSites=0 stackLocals=0
   local -12:11 sink: u8[] (const)
   callee -12:24 FetchSyncClient.scratch -> @nish.FetchSyncClient.scratch
@@ -2464,14 +2484,14 @@ function FetchSyncClient.drain(this: FetchSyncClient): void -> @nish.FetchSyncCl
 function FetchSyncClient.scratch(this: FetchSyncClient): u8[] -> @nish.FetchSyncClient.scratch [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  pointer this: size=192 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function FetchSyncClient.readContent(this: FetchSyncClient, generation: i32, buf: u8[], off: i32, n: i32): i32 -> @nish.FetchSyncClient.readContent [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.FetchSyncClient.readBody
   escaping: generation n off
   calls: nish.FetchSyncClient.failBody nish.FetchSyncClient.readBody nish.FetchSyncClient.scratch nish.HttpClientDecoder.endInput nish.HttpClientDecoder.feed nish.HttpClientDecoder.read nish.HttpClientDecoder.room nish.httpClientDecodeCode nish.httpClientDecodeText nish.httpClientNegate
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.readBody#0 nish.FetchSyncClient.scratch#0 nish.FetchSyncClient.readBody#0 nish.FetchSyncClient.failBody#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.readBody#0 nish.FetchSyncClient.scratch#0 nish.FetchSyncClient.readBody#0 nish.FetchSyncClient.failBody#0
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.FetchSyncClient.readBody#2 nish.HttpClientDecoder.read#1 nish.HttpClientDecoder.read#1
   stackSites=0 stackLocals=0
   local +0:11 decoder: HttpClientDecoder | null (const)
@@ -2498,7 +2518,7 @@ function FetchSyncClient.readBody(this: FetchSyncClient, generation: i32, buf: u
   sharedWrite: +0:9
   escaping: n off
   calls: nish.FetchSyncClient.kept nish.FetchSyncClient.pump nish.FetchSyncClient.release nish.HttpClientH2.body nish.HttpClientH2.bodyLen nish.HttpClientH2.bodyOff nish.httpClientNegate nish.httpClientWindowEnd nish.tryCopyBytes
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.pump#0 nish.FetchSyncClient.release#0 nish.FetchSyncClient.kept#0 nish.FetchSyncClient.release#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.pump#0 nish.FetchSyncClient.release#0 nish.FetchSyncClient.kept#0 nish.FetchSyncClient.release#0
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.tryCopyBytes#0
   stackSites=0 stackLocals=0
   callee -6:14 httpClientNegate -> @nish.httpClientNegate
@@ -2521,7 +2541,7 @@ function FetchSyncClient.kept(this: FetchSyncClient): boolean -> @nish.FetchSync
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.FetchSyncClient.flushH2 nish.FetchSyncClient.leftover nish.Http1ResponseParser.keepAlive nish.HttpClientH2.reusable
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.leftover#0 nish.FetchSyncClient.flushH2#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.leftover#0 nish.FetchSyncClient.flushH2#0
   stackSites=0 stackLocals=0
   local -9:11 h2: HttpClientH2 | null (const)
   callee -5:14 Http1ResponseParser.keepAlive -> @nish.Http1ResponseParser.keepAlive
@@ -2533,7 +2553,7 @@ function FetchSyncClient.release(this: FetchSyncClient): void -> @nish.FetchSync
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.FetchSyncClient.close
   calls: nish.FetchSyncClient.close nish.FetchSyncClient.drop
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.close#0 nish.FetchSyncClient.drop#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.close#0 nish.FetchSyncClient.drop#0
   stackSites=0 stackLocals=0
   callee +0:7 FetchSyncClient.close -> @nish.FetchSyncClient.close
   callee +2:7 FetchSyncClient.drop -> @nish.FetchSyncClient.drop
@@ -2541,7 +2561,7 @@ function FetchSyncClient.refuseBody(this: FetchSyncClient, limit: i32): void -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.FetchSyncClient.failBody
   calls: nish.FetchSyncClient.failBody nish_str_concat nish_str_from_i32
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.failBody#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.failBody#0
   stackSites=0 stackLocals=0
   callee +0:5 FetchSyncClient.failBody -> @nish.FetchSyncClient.failBody
 function FetchSyncClient.failBody(this: FetchSyncClient, code: i32, text: string): void -> @nish.FetchSyncClient.failBody [exported method]
@@ -2549,7 +2569,7 @@ function FetchSyncClient.failBody(this: FetchSyncClient, code: i32, text: string
   sharedWrite: +0:5
   escaping: code text
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.release
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.release#0 nish.FetchSyncClient.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.release#0 nish.FetchSyncClient.fail#0
   stackSites=0 stackLocals=0
   callee -2:5 FetchSyncClient.release -> @nish.FetchSyncClient.release
   callee -1:5 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
@@ -2557,7 +2577,7 @@ function FetchSyncClient.overdue(this: FetchSyncClient): boolean -> @nish.FetchS
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_monotonic_nanos
   calls: nish.FetchSyncClient.failWait nish_monotonic_nanos
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.failWait#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.failWait#0
   stackSites=0 stackLocals=0
   callee +0:7 FetchSyncClient.failWait -> @nish.FetchSyncClient.failWait
 function FetchSyncClient.failWait(this: FetchSyncClient, code: i32, text: string): void -> @nish.FetchSyncClient.failWait [exported method]
@@ -2565,7 +2585,7 @@ function FetchSyncClient.failWait(this: FetchSyncClient, code: i32, text: string
   sharedWrite: via nish.FetchSyncClient.fail
   escaping: code text
   calls: nish.FetchSyncClient.fail nish.httpClientWaitText
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0
   stackSites=0 stackLocals=0
   callee +0:5 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
   callee +0:21 httpClientWaitText -> @nish.httpClientWaitText
@@ -2574,7 +2594,7 @@ function FetchSyncClient.refuse(this: FetchSyncClient, code: i32, text: string):
   sharedWrite: via nish.FetchSyncClient.drop
   escaping: code text
   calls: nish.FetchSyncClient.drop nish.FetchSyncClient.fail
-  pointer this: size=192 writesThrough=true captured=false passedTo=nish.FetchSyncClient.drop#0 nish.FetchSyncClient.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.FetchSyncClient.drop#0 nish.FetchSyncClient.fail#0
   stackSites=0 stackLocals=0
   callee +0:5 FetchSyncClient.drop -> @nish.FetchSyncClient.drop
   callee +1:5 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
@@ -2583,7 +2603,7 @@ function FetchSyncClient.fail(this: FetchSyncClient, code: i32, text: string): v
   sharedWrite: +0:5
   escaping: code
   calls: nish.httpErrorName nish_str_concat
-  pointer this: size=192 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +1:25 httpErrorName -> @nish.httpErrorName
 function fetchSync(req: HttpRequest, options: HttpOptions): HttpResponse | null -> @nish.fetchSync [exported]
@@ -3122,6 +3142,15 @@ function httpClientLoadTrust(options: HttpOptions, fault: HttpClientFault): TlsC
   local +9:14 hash: u8[] (const)
   callee +10:10 tlsClientDistrustSpki -> @nish.tlsClientDistrustSpki
   callee +11:7 HttpClientFault.fail -> @nish.HttpClientFault.fail
+function httpClientSameHashes(a: u8[][], b: u8[][]): boolean -> @nish.httpClientSameHashes
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.equalBytes
+  pointer a: size=0 writesThrough=true captured=false
+  pointer b: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:12 i: i32 (let)
+  local +1:11 size: i32 (const)
+  callee +2:41 equalBytes -> @nish.equalBytes
 function httpClientTlsStart(host: string, early: u8[], http2: boolean, fault: HttpClientFault): TlsRecordClient | null -> @nish.httpClientTlsStart
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_random_fill
@@ -4335,6 +4364,12 @@ function fetch(url: string, init: RequestInit | null): Result<FetchResponse, Fet
   callee +2:43 httpClientFetchAsync -> @nish.httpClientFetchAsync
   callee +4:16 new FetchError -> @nish.FetchError.constructor
   callee +4:46 httpErrorName -> @nish.httpErrorName
+function (hash) => ...(hash: u8[]): u8[] -> @nish.FetchSyncClient.loadTrust$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.sliceAll$u8
+  pointer hash: size=0 writesThrough=false captured=false passedTo=nish.sliceAll$u8#0
+  stackSites=0 stackLocals=0
+  callee +0:78 sliceAll<u8> -> @nish.sliceAll$u8
 module std/base64.ts [package nish]
 const BASE64_ALPHABET: string = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 const BASE64_PAD: i32 = 61
@@ -12900,6 +12935,23 @@ function http2WriteContinuation(out: u8[], at: i32, streamId: i32, src: u8[], of
   stackSites=0 stackLocals=0
   callee +0:10 http2FrameWritePadded -> @nish.http2FrameWritePadded
 module std/array.ts [package nish]
+function sliceAll<u8>(xs: readonly u8[]): u8[] -> @nish.sliceAll$u8 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: u8[] (const)
+  local +3:9 n: i32 (const)
+  local +4:12 i: i32 (let)
+function map<u8[], u8[], (hash) => ...>(xs: readonly u8[][], f: void): u8[][] -> @nish.map$arr.u8$arr.u8$fn.37.nish.FetchSyncClient.loadTrust$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.FetchSyncClient.loadTrust$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: u8[][] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (hash) => ... -> @nish.FetchSyncClient.loadTrust$arrow0
 function some<Http2ClientStream, (s) => ...>(xs: readonly Http2ClientStream[], pred: void): boolean -> @nish.some$$Http2ClientStream$fn.49.nish.Http2ClientConnection.windowPassesMax$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Http2ClientConnection.windowPassesMax$arrow0
