@@ -3403,6 +3403,13 @@ signals as one step, and a `Scope` that frees everything made inside it. Only
 what a change reaches runs again. It has a page of its own,
 [Signals](signals.md).
 
+## `nish/font/ttf` and `nish/font/raster`
+
+A TrueType font, read from the bytes of its file: the glyph of a character, how
+far it moves the pen, how a pair is kerned, and its outline, which
+`coverGlyph` turns into a bitmap. `nish` ships no font, so a program loads its
+own. See [Text in your own font](ui-text.md#read-a-font-without-a-tree).
+
 ## `nish/ui/node` and `nish/ui/dirty`
 
 A tree of rows, columns and texts that you build once: each property is set to a

@@ -1033,6 +1033,12 @@ const FIXED_KEY = "fixed-key.so"
  */
 const PINNED_THREADS = "1"
 
+/** The font bench/std-font.ts reads, placed in `dir`, where the program runs. */
+const fontFile = (dir) => {
+  fs.copyFileSync(path.join(root, "tests", "fonts", "roboto-subset.ttf"), path.join(dir, "font.ttf"))
+  return {}
+}
+
 /**
  * The store bench/std-credential.ts reads, planted in `dir` as
  * std/credential.ts lays one out, and the environment that names it. The
@@ -1259,6 +1265,11 @@ const STD_COUNTED = [
   {
     name: "std-ui-paint",
     what: "a panel of 8 bordered rows over nish/ui/paint and nish/ui/paint-cpu: one row recoloured and its rectangle redrawn a round, a text one round in 8 and the panel's gap one in 64",
+  },
+  {
+    name: "std-font",
+    what: "nish/font/ttf and nish/font/raster over a Roboto subset: a line measured with its kerning and a glyph drawn a round, and the font read again one round in 32",
+    fixture: fontFile,
   },
   {
     name: "await-all-nowait",

@@ -566,6 +566,19 @@ package.
 Fixtures from Taffy at 6552ae5 (https://github.com/DioxusLabs/taffy). Copyright (c) 2018 Visly Inc., (c) 2026 Taffy Authors. Used under the MIT License; see tests/cases/LICENSE-taffy.
 ```
 
+### `tests/fonts/LICENSE-roboto`
+
+[Roboto](https://github.com/googlefonts/roboto) Regular, version 2.137,
+Copyright 2011 Google Inc., under the Apache License, Version 2.0. The licence
+text and the font come from the `roboto-fontface` npm package at 0.10.0. The
+file here is modified: it is cut to 116 glyphs, its hinting is removed, and its
+name table says so. [`tests/fonts/README.md`](tests/fonts/README.md) has the
+steps. The font tests and the fuzz corpus read it, and it ships in no package.
+
+```notice
+Roboto Regular 2.137 (https://github.com/googlefonts/roboto). Copyright 2011 Google Inc. Modified: cut to 116 glyphs, with the hinting removed. Used under the Apache License, Version 2.0; see tests/fonts/LICENSE-roboto.
+```
+
 ### `tests/json-suite/LICENSE-jsontestsuite`
 
 [JSONTestSuite](https://github.com/nst/JSONTestSuite)'s parsing corpus,
@@ -931,6 +944,7 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/cases/ui_layout_measure/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 27 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_mixed/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 35 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_sizes/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 49 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/fonts/roboto-subset.ttf` | Roboto Regular 2.137, `Roboto-Regular`: cut to 116 glyphs, with the hinting removed | Apache-2.0 | `tests/fonts/LICENSE-roboto` |
 | `playground/llvm/build.sh` | YoWASP/clang `build.sh` at `944dd7c`, with the changes its header lists | Apache-2.0 | `playground/llvm/LICENSE-yowasp-clang.txt` |
 
 ## IETF RFCs

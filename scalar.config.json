@@ -449,6 +449,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/ui" }]
                 }
               },
+              "/ui-text": {
+                "type": "page",
+                "title": "Text in your own font",
+                "filepath": "docs/guide/using-nish/ui-text.md",
+                "head": {
+                  "title": "Text in your own font · Nish",
+                  "meta": [{ "property": "og:title", "content": "Text in your own font" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/ui-text" }]
+                }
+              },
               "/credentials": {
                 "type": "page",
                 "title": "Stored credentials",
@@ -2062,6 +2072,42 @@
                     "type": "group",
                     "title": "Graphics and sound",
                     "children": {
+                      "/font": {
+                        "type": "group",
+                        "title": "font",
+                        "children": {
+                          "/raster": {
+                            "type": "page",
+                            "title": "raster",
+                            "filepath": "docs/reference/font/raster.md",
+                            "head": {
+                              "title": "raster · font · Nish",
+                              "meta": [{ "property": "og:title", "content": "raster · font" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/font/raster"
+                                }
+                              ]
+                            }
+                          },
+                          "/ttf": {
+                            "type": "page",
+                            "title": "ttf",
+                            "filepath": "docs/reference/font/ttf.md",
+                            "head": {
+                              "title": "ttf · Nish",
+                              "meta": [{ "property": "og:title", "content": "ttf" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/font/ttf"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
                       "/gfx": {
                         "type": "group",
                         "title": "gfx",
@@ -2466,8 +2512,8 @@
                         "title": "raster",
                         "filepath": "docs/reference/raster.md",
                         "head": {
-                          "title": "raster · Nish",
-                          "meta": [{ "property": "og:title", "content": "raster" }],
+                          "title": "raster · Graphics and sound · Nish",
+                          "meta": [{ "property": "og:title", "content": "raster · Graphics and sound" }],
                           "links": [
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/raster" }
                           ]

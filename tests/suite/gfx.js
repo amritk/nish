@@ -190,21 +190,27 @@ const uiPixelChecks = () => {
 }
 
 export const uiProgramsSections = () => {
-  // --- WP92 S3, S4, S6 and S7: std/ui/node, std/ui/dirty, std/ui/app, std/ui/layout and std/ui/paint ---
-  // Each `tests/cases/ui_app_*/`, `ui_bind_*/`, `ui_layout_*/`, `ui_paint_*/` and `ui_scenario_*/` is one
-  // program, a directory because it imports `nish/ui/node`. The entry's IR is pinned as `expected.ll`,
+  // --- WP92 S3, S4 and S6 to S8: std/ui/node, dirty, app, layout, paint, atlas and text, and std/font ---
+  // Each `tests/cases/ui_app_*/`, `ui_atlas_*/`, `ui_bind_*/`, `ui_layout_*/`, `ui_paint_*/`,
+  // `ui_scenario_*/`, `ui_text_*/` and `font_*/` is one program, a directory because it
+  // imports `nish/ui/node` or `nish/font/ttf`. The entry's IR is pinned as `expected.ll`,
   // every module it brings in is given to llvm-as, and it prints the same in both
-  // number modes, because a setter takes i32 pixels whatever a bare literal is.
+  // number modes, because a setter takes i32 pixels whatever a bare literal is. It
+  // runs in the root, where a program finds `tests/fonts/`, and an `args` file beside
+  // `main.ts` holds the flags a program needs, one a line.
   if (dealtHere("uiPrograms")) {
     const programs = fs
       .readdirSync(casesDir)
       .filter(
         (name) =>
-          /^ui_(app|bind|layout|paint|scenario)_/.test(name) &&
+          /^(ui_(app|atlas|bind|layout|paint|scenario|text)|font)_/.test(name) &&
           fs.existsSync(path.join(casesDir, name, "main.ts"))
       )
       .filter((name) => !only || name.includes(only))
-    if (!only || "ui_app_ ui_bind_ ui_layout_ ui_paint_ ui_scenario_".includes(only)) {
+    if (
+      !only ||
+      "ui_app_ ui_atlas_ ui_bind_ ui_layout_ ui_paint_ ui_scenario_ ui_text_ font_".includes(only)
+    ) {
       check("ui: there are bindings and scenarios to run", programs.length > 0, `none under ${casesDir}`)
     }
     if (selects("ui_paint")) {
@@ -215,11 +221,15 @@ export const uiProgramsSections = () => {
       const out = path.join(buildDir, "ui", name)
       fs.rmSync(out, { recursive: true, force: true })
       fs.mkdirSync(out, { recursive: true })
+      const argsFile = path.join(at, "args")
+      const flags = fs.existsSync(argsFile)
+        ? fs.readFileSync(argsFile, "utf8").split("\n").filter(Boolean)
+        : []
       const run = (mode) => {
         const exe = path.join(out, `run-${mode}`)
         const ll = path.join(out, mode)
         const built = spawnNish(
-          [path.join(at, "main.ts"), "-o", `${ll}/`, "--link", exe, "--number-mode", mode],
+          [path.join(at, "main.ts"), "-o", `${ll}/`, "--link", exe, "--number-mode", mode, ...flags],
           {
             cwd: root,
             encoding: "utf8",
@@ -255,7 +265,7 @@ export const uiProgramsSections = () => {
         } else if (selects("ui_") || programs.includes(name)) {
           skip(`${name}: llvm-as is not installed`)
         }
-        return spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
+        return spawnSync(exe, [], { cwd: root, encoding: "utf8", timeout: 120000 })
       }
       const ran = run("i32")
       if (ran === null) {

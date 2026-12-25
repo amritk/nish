@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 35 modules.
+Drawing into a frame of pixels and making short sounds: 37 modules.
 
 </scalar-card>
 
@@ -182,6 +182,8 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 
 | Module | |
 | --- | --- |
+| [`nish/font/raster`](font/raster.md) | Draws the outline of a glyph as a bitmap of how much of each pixel it covers. |
+| [`nish/font/ttf`](font/ttf.md) | Reads a TrueType font: which glyph shows a character, how far it moves the pen, how a pair is kerned, and the outline of each glyph. |
 | [`nish/gfx`](gfx.md) | The game loop: a game is three hooks and its settings, and `runApp` runs them in a window until it closes. |
 | [`nish/gfx.wasm32`](gfx.wasm32.md) | `nish/gfx` in the browser: what a wasm32 build compiles in place of `std/gfx.ts` (the two export the same names and signatures, `src/features/module-storage/twins.ts`). |
 | [`nish/gfx/actions`](gfx/actions.md) | Named actions a `nish/gfx` game reads instead of keys: "jump" rather than space, the south button and a click, and "move" rather than the arrows, the left stick and a touch stick. |

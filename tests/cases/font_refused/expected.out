@@ -1,0 +1,108 @@
+the font: read, kern -77
+nothing: font: not a TrueType font
+a letter: font: not a TrueType font
+OTTO: font: OTTO, a font with CFF outlines, is not read: use a TrueType one
+ttcf: font: a collection of fonts is not read: use a file with one font
+true: read, kern -77
+version 2: font: not a TrueType font
+the most bytes: font: not a TrueType font
+a byte more: font: over FONT_MAX_BYTES
+no head: font: no usable head, hhea or maxp table
+head of 53 bytes: font: no usable head, hhea or maxp table
+head one byte past the end: font: no usable head, hhea or maxp table
+no hhea: font: no usable head, hhea or maxp table
+hhea of 35 bytes: font: no usable head, hhea or maxp table
+hhea one byte past the end: font: no usable head, hhea or maxp table
+no maxp: font: no usable head, hhea or maxp table
+maxp of 5 bytes: font: no usable head, hhea or maxp table
+maxp one byte past the end: font: no usable head, hhea or maxp table
+no hmtx: font: no usable hmtx table
+hmtx of 15 bytes: font: no usable hmtx table
+hmtx one byte past the end: font: no usable hmtx table
+no loca: font: no usable loca or glyf table
+loca of 25 bytes: font: no usable loca or glyf table
+loca one byte past the end: font: no usable loca or glyf table
+no glyf: font: no usable loca or glyf table
+glyf of 0 bytes: read, kern -77
+glyf one byte past the end: font: no usable loca or glyf table
+no cmap: font: no usable cmap table
+cmap of 3 bytes: font: no usable cmap table
+cmap one byte past the end: font: no usable cmap table
+no kern: read, kern 0
+kern of 3 bytes: font: malformed kern table
+kern one byte past the end: font: malformed kern table
+em head+18=15: font: bad unitsPerEm in head
+em head+18=16: read, kern -77
+em head+18=16384: read, kern -77
+em head+18=16385: font: bad unitsPerEm in head
+offsets head+50=2: font: bad indexToLocFormat in head
+no glyphs maxp+4=0: font: bad number of glyphs in maxp or hhea
+no widths hhea+34=0: font: bad number of glyphs in maxp or hhea
+more widths than glyphs hhea+34=13: font: bad number of glyphs in maxp or hhea
+platform cmap+4=1: font: no usable cmap table
+symbols cmap+6=0: font: no usable cmap table
+Unicode cmap+4=0: read, kern -77
+format cmap+12=6: font: no usable cmap table
+no segments cmap+18=0: font: no usable cmap table
+odd segments cmap+18=7: font: no usable cmap table
+segments past the end cmap+18=14: font: no usable cmap table
+no Unicode but format 4 cmap+20=1: read, kern -77
+groups past the end cmap+90=3: font: no usable cmap table
+more groups than bytes cmap+88=32768: font: no usable cmap table
+version kern+0=1: read, kern 0
+subtables past the end kern+2=4: font: malformed kern table
+size kern+6=5: font: malformed kern table
+pairs past the end kern+30=6: font: malformed kern table
+format 2 kern+28=513: read, kern -7
+across the line kern+28=5: read, kern -7
+300 subtables: font: malformed kern table
+256 subtables: read, kern 0
+the table GPOS+2=0: read, kern -33
+version GPOS+0=2: font: malformed GPOS table
+no scripts GPOS+10=0: read, kern -77
+scripts past the end GPOS+4=60000: read, kern -77
+no default language GPOS+18=0: read, kern -77
+another feature GPOS+32=0: read, kern -77
+language past the end GPOS+18=60000: font: malformed GPOS table
+feature past the end GPOS+36=60000: font: malformed GPOS table
+two lookups GPOS+40=2: read, kern -33
+lookups past the end GPOS+8=60000: font: malformed GPOS table
+lookup of another kind GPOS+48=4: read, kern -77
+subtables past the end GPOS+52=2: font: malformed GPOS table
+extension of another kind GPOS+58=4: read, kern -77
+extension that is not there GPOS+54=60000: font: malformed GPOS table
+extension past the end GPOS+62=60000: font: malformed GPOS table
+pairs of format 3 GPOS+64=3: font: malformed GPOS table
+sets past the end GPOS+72=60000: font: malformed GPOS table
+coverage past the end GPOS+66=60000: read, kern 0
+set past the end GPOS+74=60000: read, kern 0
+more pairs than bytes GPOS+76=60000: read, kern 0
+256 subtables of pairs: read, kern 0
+257 subtables of pairs: font: malformed GPOS table
+65536 names of lookups: read, kern -77
+65538 names of lookups: font: malformed GPOS table
+the square: 4 points, 1 contours
+contours: font: malformed glyph
+instructions past the end: font: malformed glyph
+one point more: font: malformed glyph
+all the points: font: malformed glyph
+contour ends that go down: font: malformed glyph
+a longer packed one: font: malformed glyph
+a part that is not there: font: malformed glyph
+a third part: font: malformed glyph
+a point to put on past the end: font: malformed glyph
+a point to put past the end: font: malformed glyph
+the same with words: font: malformed glyph
+the other with words: font: malformed glyph
+the end of a glyph past the table: font: malformed glyph
+a glyph that ends before it starts: font: malformed glyph
+no contours: 0 points, 0 contours
+a header of 8 bytes: font: malformed glyph
+one point: 1 points, 1 contours
+the most points: 65536 points, 1 contours
+the most points in a part: 65536 points, 1 contours
+twice the most points: font: malformed glyph
+the most parts: 1024 points, 256 contours
+a part more: font: malformed glyph
+the most depth: 4 points, 1 contours
+one deeper: font: malformed glyph
