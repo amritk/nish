@@ -173,6 +173,12 @@ const opensJson = (line: string, i: i32): boolean => {
   return c === 34 || c === 91 || c === 123
 }
 
+/** Where the value of the tag `line` starts when its key is `name`, or -1. */
+const tagValueAt = (line: string, name: string): i32 => {
+  const lead = `@${schemaDocText(name)} `
+  return line.startsWith(lead) ? lead.length : -1
+}
+
 /**
  * Reads a tag whose key is an `--allow-unknown` one, of `allowed`, an `x-` one
  * or the schema's own. A key may hold spaces, so where it ends is a guess that
@@ -182,10 +188,10 @@ const opensJson = (line: string, i: i32): boolean => {
 const readKeyTag = (parts: DocParts, line: string, allowed: string[]): boolean => {
   let tries = 0
   for (const name of allowed) {
-    const lead = `@${schemaDocText(name)} `
-    if (tries < TAG_TRIES && line.startsWith(lead)) {
+    const at = tries < TAG_TRIES ? tagValueAt(line, name) : -1
+    if (at >= 0 && at <= line.length) {
       tries++
-      const value = tagJson(line.substring(lead.length))
+      const value = tagJson(line.substring(at))
       if (value.length > 0) {
         parts.tag(name, value)
         return true
@@ -662,12 +668,18 @@ export class SchemaWriter {
     for (let i = 0; i < classes.length && i < gen.classes.length; i++) {
       const fields = classes[i].fields
       const made = gen.classes[i].fields
-      for (let j = classes[i].tag.length > 0 ? 1 : 0; j >= 0 && j < fields.length && j < made.length; j++) {
+      // A variant's tag field comes first, and has no value of the schema's.
+      const first = classes[i].tag.length > 0 ? 1 : 0
+      for (let j = 0; j < fields.length && j < made.length; j++) {
+        if (j < first) {
+          continue
+        }
         const f = fields[j]
+        const again = made[j]
         const written = f.doc.indexOf(WRITTEN_NOTE) >= 0
         const tagged = hasDefaultTag(f.doc)
-        const moved = f.init !== plainText(made[j].init, true)
-        if (f.optional && !written && !tagged && made[j].doc.indexOf(WRITTEN_NOTE) >= 0) {
+        const moved = !startsAs(f, again.init)
+        if (f.optional && !written && !tagged && again.doc.indexOf(WRITTEN_NOTE) >= 0) {
           f.carried = "default"
         } else if (moved && !isPlaceholder(f)) {
           f.carried = written || tagged ? "example" : "default"
@@ -709,6 +721,9 @@ export class SchemaWriter {
 
 const hasDefaultTag = (doc: string[]): boolean =>
   doc.some((line: string): boolean => line.startsWith("@default "))
+
+/** Whether `f` starts at `init`, a value as the generator holds it: the module has it escaped. */
+const startsAs = (f: ReadField, init: string): boolean => f.init === plainText(init, true)
 
 /** Whether `f` starts as a value its own schema refuses, which its comment says. */
 const isPlaceholder = (f: ReadField): boolean =>

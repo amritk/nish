@@ -755,10 +755,6 @@ export class SchemaGen {
   classes: SchemaClass[] = []
   /** The first refusal, `#<pointer>: <message>`, or "". */
   failure: string = ""
-  /** `--emit-schema` looks for the defaults a schema lacks, so a field with no valid one is kept. */
-  probe: boolean = false
-  /** Whether the document is an OpenAPI one, which has no root class. */
-  openapi: boolean = false
   warnings: string[] = []
   schemaId: string = ""
   nameUsed: boolean[] = []
@@ -806,6 +802,10 @@ export class SchemaGen {
   /** The schemas a `$ref` names, each once: `findVariants` has still to read those past `refsScanned`. */
   refTargets: i32[] = []
   refsScanned: i32 = 0
+  /** `--emit-schema` looks for the defaults a schema lacks, so a field with no valid one is kept. */
+  probe: boolean = false
+  /** Whether the document is an OpenAPI one, which has no root class. */
+  openapi: boolean = false
 
   constructor(doc: JsonDocument, options: SchemaOptions) {
     this.doc = doc
@@ -1272,13 +1272,13 @@ export class SchemaGen {
     } else {
       const object = kind === JSON_VALUE_OBJECT
       out.add(object ? "{" : "[")
-      for (let i = 0; i < doc.length(v); i++) {
+      const n = doc.length(v)
+      for (let i = 0; i < n; i++) {
         if (i > 0) {
           out.add(",")
         }
         if (object) {
-          addJsonQuoted(out, doc.keyAt(v, i))
-          out.add(":")
+          this.addKey(out, v, i, ":")
         }
         this.addJson(out, doc.at(v, i))
       }
@@ -1302,7 +1302,7 @@ export class SchemaGen {
         out.add("  ")
       }
       if (kind === JSON_VALUE_OBJECT) {
-        this.prettyKey(out, v, i)
+        this.addKey(out, v, i, ": ")
       }
       this.pretty(out, doc.at(v, i), depth + 1)
     }
@@ -1313,10 +1313,10 @@ export class SchemaGen {
     out.add(kind === JSON_VALUE_ARRAY ? "]" : "}")
   }
 
-  /** The `i`th key of the object at `v`, quoted, and its `: `. */
-  prettyKey(out: StringBuilder, v: i32, i: i32): void {
+  /** The `i`th key of the object at `v`, quoted, then `colon`. */
+  addKey(out: StringBuilder, v: i32, i: i32, colon: string): void {
     addJsonQuoted(out, this.doc.keyAt(v, i))
-    out.add(": ")
+    out.add(colon)
   }
 
   /**
@@ -4066,6 +4066,12 @@ const importsJsonNumber = (classes: SchemaClass[]): boolean => {
   return false
 }
 
+/** The `--presence` field of `f`, below its note. */
+const addPresence = (out: StringBuilder, f: SchemaField): void => {
+  out.add(`${presenceNote(f.name)}\n`)
+  out.add(`  ${f.presence}: boolean = false;\n`)
+}
+
 /**
  * The module for `gen`'s classes, headed with the schema's file name, `$id`,
  * hash and the flags that shaped it (§9.3). Every name in it is an ASCII
@@ -4106,8 +4112,7 @@ export const emitSchema = (gen: SchemaGen, file: string, sha256: string, flags: 
         out.add(`  ${f.readonly ? "readonly " : ""}${f.name}: ${f.type} = ${f.init};\n`)
       }
       if (f.presence.length > 0) {
-        out.add(`${presenceNote(f.name)}\n`)
-        out.add(`  ${f.presence}: boolean = false;\n`)
+        addPresence(out, f)
       }
     }
     if (assigned > 0) {

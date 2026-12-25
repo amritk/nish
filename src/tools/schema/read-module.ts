@@ -53,7 +53,6 @@ export class ReadField {
 /** One class, or one union of them. */
 export class ReadClass {
   name: string = ""
-  isUnion: boolean = false
   /** A union's variants, in its branches' order. */
   variants: string[] = []
   comments: string[] = []
@@ -61,6 +60,7 @@ export class ReadClass {
   fields: ReadField[] = []
   /** A variant's wire value as a JSON string, or "". */
   tag: string = ""
+  isUnion: boolean = false
   unknownError: boolean = false
   coerce: boolean = false
 }
@@ -157,31 +157,32 @@ class LineScan {
   }
 }
 
-/** The words of a header's `Flags:` line, or an empty list when a quote is left open. */
+/** The words of a header's `Flags:` line, or an empty list when a quote or a `\\` is left open. */
 const flagWords = (text: string): string[] => {
   const words: string[] = []
   let word = new StringBuilder()
   let quoted = false
-  let i = 0
-  while (i >= 0 && i < text.length) {
+  let escaped = false
+  for (let i = 0; i < text.length; i++) {
     const c = text.charCodeAt(i)
-    if (c === 39) {
+    if (escaped) {
+      word.addChar(c)
+      escaped = false
+    } else if (c === 39) {
       quoted = !quoted
     } else if (quoted) {
       word.addChar(c)
     } else if (c === 32) {
       words.push(word.toText())
       word = new StringBuilder()
-    } else if (c === 92 && i + 1 < text.length) {
-      i++
-      word.addChar(text.charCodeAt(i))
+    } else if (c === 92) {
+      escaped = true
     } else {
       word.addChar(c)
     }
-    i++
   }
   words.push(word.toText())
-  return quoted ? [] : words
+  return quoted || escaped ? [] : words
 }
 
 /** The flags whose next word is their value. */
@@ -320,9 +321,12 @@ export class ModuleReader {
 
   /** The `//` comment and the JSDoc at `indent`, either of which may be absent. */
   notes(indent: string, comments: string[], doc: string[]): boolean {
-    while (this.line().startsWith(`${indent}//`)) {
+    const lines = this.lines.length
+    const slashes = `${indent}//`
+    const comment = `${slashes} `
+    for (let k = this.at; k < lines && this.line().startsWith(slashes); k++) {
       const line = this.line()
-      if (line !== `${indent}//` && !line.startsWith(`${indent}// `)) {
+      if (line !== slashes && !line.startsWith(comment)) {
         return this.refuse("nish schema writes a space after `//`")
       }
       comments.push(line.substring(indent.length + 3))
@@ -337,13 +341,20 @@ export class ModuleReader {
       return true
     }
     this.at += 1
-    while (this.line() !== `${indent} */`) {
+    const star = `${indent} *`
+    const text = `${star} `
+    const end = `${star}/`
+    let ours = true
+    for (let k = this.at; k < lines && ours && this.line() !== end; k++) {
       const line = this.line()
-      if (this.atEnd() || (line !== `${indent} *` && !line.startsWith(`${indent} * `))) {
-        return this.refuse("this is not a line of a JSDoc comment nish schema writes")
+      ours = !this.atEnd() && (line === star || line.startsWith(text))
+      if (ours) {
+        doc.push(line.substring(text.length))
+        this.at += 1
       }
-      doc.push(line.substring(indent.length + 3))
-      this.at += 1
+    }
+    if (!ours) {
+      return this.refuse("this is not a line of a JSDoc comment nish schema writes")
     }
     this.at += 1
     return true
@@ -387,7 +398,7 @@ export class ModuleReader {
     if (!this.expect(`export enum ${cls.name}Tag {`)) {
       return false
     }
-    while (textBetween(this.line(), "  ", ",").length > 0) {
+    for (let k = this.at; k < this.lines.length && textBetween(this.line(), "  ", ",").length > 0; k++) {
       this.at += 1
     }
     if (!this.expect("}")) {
@@ -431,7 +442,7 @@ export class ModuleReader {
     const presence = new ReadPairs()
     const limitNames: string[] = []
     const limits: ReadPairs[] = []
-    while (this.line() !== "  };") {
+    for (let k = this.at; k < this.lines.length && this.line() !== "  };"; k++) {
       const line = this.line()
       let known = true
       if (line.startsWith("    rename: ")) {
