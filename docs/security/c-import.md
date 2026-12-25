@@ -433,6 +433,7 @@ and shared, with and without `--threads`), so `<library>` is one of four.
 | `nish_init` ends a host whose `NISH_LIB_ABI` is another. | `nish_init` | `interop-lib <library>: nish_init refuses a host with another NISH_LIB_ABI, through the hook` |
 | `nish_init` ends a host whose `NISH_THREADS` setting is another, which would read the arena at the wrong address. | `nish_init` | `interop-lib <library>: nish_init refuses a host whose NISH_THREADS differs, before any export runs` |
 | The library exports the functions its header declares and `nish_` names `nish.h` declares, and no others, so a dependency's function is not callable and does not clash with the host's. | the export list in `scripts/build.sh` | `` interop-lib <library>: exports the header's functions, nish_ names, and nothing else `` and `interop-lib <library>: every nish_ name it exports is one nish.h declares` |
+| No library is written without the header, whose checks refuse an export C cannot call: a `Builder` in a signature, a class with a union field, or two exports with one C name. | `libraryProblem` in `src/compile.ts` | `interop-lib: nish --link libno.a --lib static is refused (--lib needs --emit-header <file.h>)` |
 
 Not tested: when two threads panic at once only the first to claim the panic
 reaches the hook. That is read from `nish_panic_claim`, whose order no test

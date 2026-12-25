@@ -21,9 +21,10 @@ export const total = (xs: readonly f64[]): f64 => {
 $ nish stats.ts --link libstats.a --lib static --emit-header stats.h
 ```
 
-`--emit-header` writes the prototypes the host includes. They include
-`nish.h`, which is in `$NISH/runtime`, so the host's compile names that
-directory with `-I`:
+`--emit-header` writes the prototypes the host includes, and `--lib` without
+it exits 2: the header is how the compiler checks that C can call what the
+library exports. The prototypes include `nish.h`, which is in
+`$NISH/runtime`, so the host's compile names that directory with `-I`:
 
 ```c
 #include <stdio.h>

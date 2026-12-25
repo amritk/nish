@@ -40,7 +40,7 @@ link a native binary; the entry exports main
 
 <scalar-field name="--lib" type="static|shared">
 
-make --link write a library for a C host
+--link writes a C library; needs --emit-header
 
 </scalar-field>
 

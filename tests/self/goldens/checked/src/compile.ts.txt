@@ -13775,7 +13775,7 @@ function commandMain(): i32 -> @commandMain
   callee +1087:7 writeTextFile -> @writeTextFile
   local +1095:9 anySidecar: boolean (const)
   local +1100:9 fns: ExternalFunction[] (const)
-  callee +1100:71 externalFunctions -> @externalFunctions
+  callee +1100:48 externalFunctions -> @externalFunctions
   callee +1101:22 acceptsSidecars -> @acceptsSidecars
   callee +1101:56 cDeclared -> @cDeclared
   callee +1102:5 report -> @report

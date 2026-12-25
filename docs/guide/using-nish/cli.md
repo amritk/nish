@@ -268,7 +268,8 @@ given its C library in `NISH_SYSROOT` and `ld.lld` on `PATH`:
 
 **`--lib static` or `--lib shared`** — makes `--link <file>` write a library
 for a C host, a `.a` or a `.so`/`.dylib`, that shows only the program's
-exported functions and the runtime's `nish_` entry points:
+exported functions and the runtime's `nish_` entry points. It needs
+`--emit-header <file.h>` too, and exits 2 without it:
 [Building a library for C](building-a-library.md).
 
 **`--host <file.ts>`** — makes that file a host module: a TypeScript file

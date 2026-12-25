@@ -482,7 +482,8 @@ of the root package (S11):
     startup with a message, not with corrupt TLS.
   - A host can scope the arena per call (`nish_arena_mark`/`release`).
   - Landed as `nish <file> --link <out> --lib static|shared`: the compiler has
-    no `build` subcommand, so `--lib` says what `--link` writes.
+    no `build` subcommand, so `--lib` says what `--link` writes. It needs
+    `--emit-header`, whose checks decide what C can call.
 - **Panic policy at an export (D5, decided).** The host installs a hook
   (`nish_set_panic_hook`) that runs with the message before the process
   aborts. Recoverable errors are `Result`s. Nish does not unwind into the

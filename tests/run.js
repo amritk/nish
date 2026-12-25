@@ -74936,17 +74936,24 @@ export const twice = (n: number): number => n + n;
   const target = path.join(refused, "libno.a")
   const none = path.join(refused, "none.ts")
   fs.writeFileSync(none, "const id = (n: number): number => n;\nconsole.log(`${id(1)}`);\n")
+  const header = ["--emit-header", path.join(refused, "no.h")]
+  // C cannot hold a `Builder`. Only the header's checks say so, so the line
+  // without a header is refused before it could export one.
+  const builder = path.join(refused, "builder.ts")
+  fs.writeFileSync(builder, 'import { Builder, builder } from "nish:string";\n\nexport const lines = (): Builder[] => [builder()];\n')
   const cli = [
-    [[lib, "--lib", "static"], 2, "--lib needs --link <file>"],
+    [[builder, "--link", target, "--lib", "static"], 2, "--lib needs --emit-header <file.h>"],
+    [[builder, "--link", target, "--lib", "static", ...header], 1, "`lines` takes or answers a `Builder`"],
+    [[lib, "--lib", "static", ...header], 2, "--lib needs --link <file>"],
     [[lib, "--link", target, "--lib"], 2, "--lib needs `static` or `shared`"],
     [[lib, "--link", target, "--lib", "object"], 2, "object"],
-    [[lib, "--link", target, "--lib", "static", "--profile", "wasi"], 2, "--lib writes a native library"],
-    [[lib, "--link", target, "--lib", "static", "--target", "wasm32"], 2, "--lib writes a native library"],
-    [[lib, "--link", target, "--lib", "static", "--target", "x86_64-w64-windows-gnu"], 2, "--lib does not write a library for x86_64-w64-windows-gnu yet"],
-    [[lib, "--link", target, "--lib", "static", "--sandbox"], 2, "`--sandbox` cannot be used with --lib"],
-    [[lib, "--link", target, "--lib", "static", "--pgo-generate", path.join(refused, "p")], 2, "--pgo-generate"],
+    [[lib, "--link", target, "--lib", "static", ...header, "--profile", "wasi"], 2, "--lib writes a native library"],
+    [[lib, "--link", target, "--lib", "static", ...header, "--target", "wasm32"], 2, "--lib writes a native library"],
+    [[lib, "--link", target, "--lib", "static", ...header, "--target", "x86_64-w64-windows-gnu"], 2, "--lib does not write a library for x86_64-w64-windows-gnu yet"],
+    [[lib, "--link", target, "--lib", "static", ...header, "--sandbox"], 2, "`--sandbox` cannot be used with --lib"],
+    [[lib, "--link", target, "--lib", "static", ...header, "--pgo-generate", path.join(refused, "p")], 2, "--pgo-generate"],
     [[lib, "--lib", "static", "--emit-ts", refused], 2, "`--lib` cannot be used with --emit-ts"],
-    [[none, "--link", target, "--lib", "static"], 1, "--lib: the program exports no function a C host can call"]
+    [[none, "--link", target, "--lib", "static", ...header], 1, "--lib: the program exports no function a C host can call"]
   ]
   for (const [args, status, message] of cli) {
     const r = spawnNish(args, { ...limit, cwd: refused })

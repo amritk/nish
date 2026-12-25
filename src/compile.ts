@@ -651,7 +651,9 @@ const pgoProblem = (
  * Why a `--lib` line is refused, without the `compile: ` prefix, or `""` (WP99
  * S14). `--lib` says what `--link` writes, and a library is native code that a
  * C program links, so what builds no native link, or shapes a process's own
- * `main`, does not go with it.
+ * `main`, does not go with it. The header is required because the checks on
+ * what C can call (`acceptsSidecars`, `src/interop/abi.ts`) run for the file
+ * that declares it; the line that lacks only that is told so last.
  */
 const libraryProblem = (link: string, profile: string, opts: Options, pgo: boolean): string => {
   if (opts.emitTs.length > 0) {
@@ -669,7 +671,12 @@ const libraryProblem = (link: string, profile: string, opts: Options, pgo: boole
   if (opts.sandbox !== 0) {
     return "`--sandbox` cannot be used with --lib: a library has no `main`, and the process that loads it is not the compiler's to confine"
   }
-  return pgo ? "`--lib` cannot be used with --pgo-generate or --pgo-use, which train a program" : ""
+  if (pgo) {
+    return "`--lib` cannot be used with --pgo-generate or --pgo-use, which train a program"
+  }
+  return opts.emitHeader.length === 0
+    ? "--lib needs --emit-header <file.h>, which declares the functions the library exports"
+    : ""
 }
 
 /** The byte that separates the names of one `--allow` or `--deny` value. */
@@ -1945,7 +1952,7 @@ const commandMain = (): number => {
     opts.emitDts.length > 0 ||
     opts.emitNapi.length > 0 ||
     opts.emitNapiAsync.length > 0
-  const fns: ExternalFunction[] = anySidecar || opts.lib.length > 0 ? externalFunctions(compilation) : []
+  const fns: ExternalFunction[] = anySidecar ? externalFunctions(compilation) : []
   if (anySidecar && !acceptsSidecars(compilation, fns, cDeclared(compilation, fns))) {
     report(compilation, json)
     return 1
