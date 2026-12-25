@@ -94,6 +94,7 @@ import { runFfiAbiChecks } from "./ffi-abi.js"
 import { runFfiBufferChecks } from "./ffi-buffer.js"
 import { runGfxChecks } from "./gfx.js"
 import { runGfxWindowsChecks } from "./gfx/windows.js"
+import { checkGlob } from "./glob/check.js"
 import { runFfiHandleChecks } from "./ffi-handle.js"
 import { runFfiStringChecks } from "./ffi-string.js"
 import { runFfiStructChecks } from "./ffi-struct.js"
@@ -5446,61 +5447,116 @@ if (dealtHere("fnref")) {
       `${shown(built)}\n${text}`
     )
   }
-  // §4.4: no reference call leaks. Each program runs at 1000x and 10000x its
+  // §4.4: no reference call leaks. Each program runs at 1000x and 100000x its
   // loop length (`new P(i % 8)` keeps its sums in range) for its peak resident
   // set. `fnref_place_set` and the half of `fnref_escape_join` that calls
   // through the set that keeps nothing must peak alike; the half that calls
   // `slot.use`, whose set keeps `p`, grows the arena as a direct call of
   // `keepIt` does, so it is pinned to that direct call instead. Each check
-  // bounds growth only: the second peak may not exceed the first by one arena
-  // chunk (128 KB), the smallest step a leak can take. A leak only raises the
-  // second peak, so a second peak lower than the first is measurement noise
-  // and passes.
+  // bounds growth only: the second peak may not reach 128 KB over the first.
+  // Linux moves a process's resident-page count in steps of 32 pages, or of
+  // twice the CPU count from 17 CPUs up, so with 4 KB pages 128 KB is the
+  // least a reading moves by when a leak takes one more arena chunk (64 KB). A
+  // leak only raises the second peak, so a second peak lower than the first
+  // passes.
+  //
+  // One reading can be a whole step out either way: address randomisation
+  // moves a program across a step's edge, and a move to another CPU leaves
+  // part of the count behind. So each program is built once and run
+  // `PEAK_RUNS` times, on one CPU with randomisation off where the host has
+  // `setarch` and `taskset`, and the lowest reading is its peak. The lowest
+  // alone is not enough: it picks out the readings a CPU move left short.
   const rssExe = path.join(fnrefDir, "rss")
   const rssBuilt = spawnSync("clang", ["-O2", path.join(root, "bench", "rss.c"), "-o", rssExe], { encoding: "utf8" })
+  const PEAK_RUNS = 5
+  const procStatus = fs.existsSync("/proc/self/status") ? fs.readFileSync("/proc/self/status", "utf8") : ""
+  const firstCpu = /^Cpus_allowed_list:\s*(\d+)/m.exec(procStatus)?.[1] ?? "0"
+  const pinned = ["setarch", "-R", "taskset", "-c", firstCpu]
+  const steady = spawnSync(pinned[0], [...pinned.slice(1), "true"]).status === 0
+  const [peakCmd, ...peakArgs] = steady ? [...pinned, rssExe] : [rssExe]
+  // -1 when any run failed or printed no number, with that run's output.
+  const lowestPeak = (runs) => {
+    const readings = runs.map((r) => (r.status === 0 ? Number(r.stdout.trim()) : -1))
+    const bad = readings.findIndex((kb) => !(kb > 0))
+    return bad === -1
+      ? { kb: Math.min(...readings), detail: `readings ${readings.join(" ")}` }
+      : { kb: -1, detail: `run ${bad + 1} of ${runs.length}: ${shown(runs[bad])}` }
+  }
   const peakOf = (label, source) => {
     const ts = path.join(fnrefDir, `${label}.ts`)
     const exe = path.join(fnrefDir, label)
     fs.writeFileSync(ts, source)
     const linked = spawnNish([ts, "--link", exe], { cwd: root, encoding: "utf8" })
-    const r = linked.status === 0 ? spawnSync(rssExe, [exe], { encoding: "utf8" }) : linked
-    return { kb: r.status === 0 ? Number(r.stdout.trim()) : -1, detail: shown(r) }
+    if (linked.status !== 0) return { kb: -1, detail: shown(linked) }
+    return lowestPeak(
+      Array.from({ length: PEAK_RUNS }, () => spawnSync(peakCmd, [...peakArgs, exe], { encoding: "utf8" }))
+    )
   }
   const scaled = (name, bound, times, edit = (t) => t) =>
     edit(fs.readFileSync(path.join(casesDir, `${name}.ts`), "utf8"))
       .replace(`while (i < ${bound})`, `while (i < ${bound * times})`)
       .replaceAll("new P(i)", "new P(i % 8)")
-  const flat = (label, few, many) =>
+  // `leaks` turns the check round for the controls below, which must grow.
+  const flat = (label, few, many, leaks = false) =>
     check(
       label,
-      rssBuilt.status === 0 && few.kb > 0 && many.kb > 0 && many.kb - few.kb < 128,
+      rssBuilt.status === 0 && few.kb > 0 && many.kb > 0 && (many.kb - few.kb >= 128) === leaks,
       `peak ${few.kb} KB and ${many.kb} KB\n${rssBuilt.stderr}${few.detail}\n${many.detail}`
     )
   flat(
-    "fnref_place_set: 10x the loop peaks where 1x does",
+    "fnref_place_set: 100x the loop peaks where 1x does",
     peakOf("place_set_1x", scaled("fnref_place_set", 9, 1000)),
-    peakOf("place_set_10x", scaled("fnref_place_set", 9, 10000))
+    peakOf("place_set_100x", scaled("fnref_place_set", 9, 100000))
   )
   // WP51 stage 2: the same loop through an argument, a nullable element and
   // a `Map` value.
   for (const variant of ["arg", "nullable", "map"]) {
     flat(
-      `fnref_place_set_${variant}: 10x the loop peaks where 1x does`,
+      `fnref_place_set_${variant}: 100x the loop peaks where 1x does`,
       peakOf(`place_set_${variant}_1x`, scaled(`fnref_place_set_${variant}`, 9, 1000)),
-      peakOf(`place_set_${variant}_10x`, scaled(`fnref_place_set_${variant}`, 9, 10000))
+      peakOf(`place_set_${variant}_100x`, scaled(`fnref_place_set_${variant}`, 9, 100000))
     )
   }
   const keepless = (t) => t.replace(/\n\s*sum = sum \+ slot\.use\(new P\(i\), k\)/, "")
   flat(
-    "fnref_escape_join: 10x the loop through the set that keeps nothing peaks where 1x does",
+    "fnref_escape_join: 100x the loop through the set that keeps nothing peaks where 1x does",
     peakOf("escape_join_1x", scaled("fnref_escape_join", 4, 1000, keepless)),
-    peakOf("escape_join_10x", scaled("fnref_escape_join", 4, 10000, keepless))
+    peakOf("escape_join_100x", scaled("fnref_escape_join", 4, 100000, keepless))
   )
   const direct = (t) => t.replace("slot.use(new P(i), k)", "keepIt(new P(i), k)")
   flat(
-    "fnref_escape_join: at 10x, the call through the keeping set peaks where a direct call of `keepIt` does",
-    peakOf("escape_join_direct", scaled("fnref_escape_join", 4, 10000, direct)),
-    peakOf("escape_join_10x_keep", scaled("fnref_escape_join", 4, 10000))
+    "fnref_escape_join: at 100x, the call through the keeping set peaks where a direct call of `keepIt` does",
+    peakOf("escape_join_direct", scaled("fnref_escape_join", 4, 100000, direct)),
+    peakOf("escape_join_100x_keep", scaled("fnref_escape_join", 4, 100000))
+  )
+  // The controls: `fnref_place_set` made to keep an object, 8 bytes, on every
+  // pass and on every fourth. A reading can hide a step at each length, so a
+  // control that grows by less than two steps over the bound proves nothing on
+  // this host and is skipped: with 4 KB pages, from about 100 CPUs up.
+  const pageKb = Number(spawnSync("getconf", ["PAGESIZE"], { encoding: "utf8" }).stdout) / 1024
+  const stepKb = Math.max(32, 2 * os.cpus().length) * pageKb
+  const leaky = (every) => (t) =>
+    t.replace("    i = i + 1", `    if (i % ${every} === 0) sum = sum + keepIt(new P(i), k)\n    i = i + 1`)
+  for (const every of [1, 4]) {
+    const label = `fnref_place_set: a leak on 1 pass in ${every} is reported as growing`
+    const leakKb = (9 * (100000 - 1000) * 8) / every / 1024
+    if (!(leakKb >= 128 + 2 * stepKb)) {
+      skip(`${label}: it grows by ${Math.floor(leakKb)} KB, too little where a reading moves by ${stepKb} KB`)
+      continue
+    }
+    flat(
+      label,
+      peakOf(`place_set_leak${every}_1x`, scaled("fnref_place_set", 9, 1000, leaky(every))),
+      peakOf(`place_set_leak${every}_100x`, scaled("fnref_place_set", 9, 100000, leaky(every))),
+      true
+    )
+  }
+  const ran = (status, stdout) => ({ status, stdout, stderr: "" })
+  const spoiled = [ran(1, "1248\n"), ran(0, ""), ran(0, "none\n")].map((r) => lowestPeak([ran(0, "1248\n"), r]))
+  check(
+    "fnref peaks: one run that fails or prints no number spoils the lowest of its runs",
+    spoiled.every((p) => p.kb === -1 && p.detail.startsWith("run 2 of 2")),
+    JSON.stringify(spoiled)
   )
 
   const speedLl = path.join(casesDir, "fnref_debug_check.ll")
@@ -35511,7 +35567,7 @@ export const main = (): i32 => {
     const lockCopy = (name) => {
       const dir = path.join(capsDir, "lock", name)
       fs.rmSync(dir, { recursive: true, force: true })
-      fs.cpSync(path.join(linkDir, name), dir, { recursive: true })
+      fs.cpSync(path.join(linkDir, name), dir, { recursive: true, verbatimSymlinks: true })
       return dir
     }
     const lockBuild = (dir, extra) =>
@@ -35631,6 +35687,457 @@ export const main = (): i32 => {
         hitRun.status === 1 &&
         hitRun.stderr.includes(`which \`${lockName}\` does not record for it`),
       `cache entries: ${cached}\n${shown(firstRun)}\n${shown(secondRun)}\n${shown(hitRun)}`
+    )
+
+    // CAPS-22: a module's package is its real place, so each case answers from
+    // inside its linked package, and from a directory of it, as from the root.
+    const fromPackage = (name, dir) => {
+      const cwd = path.join(linkDir, name, "packages", dir)
+      const entry = path.relative(cwd, path.join(linkDir, name, "main.ts"))
+      return spawnNish([entry, "-o", path.join(capsDir, "from-package") + path.sep], { cwd, encoding: "utf8" })
+    }
+    for (const [name, dir, status] of [
+      ["caps_same_name_instance", "pkg_http", 1],
+      ["caps_same_name_sibling", "pkg_http", 1],
+      ["caps_same_name_linked", "pkg_http", 0],
+      ["caps_same_name_linked", path.join("pkg_http", "src"), 0],
+      ["caps_same_name_root_module", path.join("pkg_http", "src"), 0],
+      ["caps_same_name_root_shared", path.join("pkg_http", "src"), 0],
+    ]) {
+      const run = fromPackage(name, dir)
+      const refusal = status === 0 ? "" : fs.readFileSync(path.join(linkDir, name, "expected.err"), "utf8").trim()
+      check(
+        `capabilities: ${name} is ${status === 0 ? "accepted" : "refused"} from its packages/${dir.split(path.sep).join("/")}`,
+        run.status === status && run.stderr.includes(refusal),
+        shown(run)
+      )
+    }
+
+    // CAPS-22: the lockfile's rows follow the package directory as the grants
+    // do, and the file that is written is one the next build accepts.
+    for (const name of ["caps_same_name_narrow_lock", "caps_same_name_lock_own", "caps_same_name_lock_row"]) {
+      const lockDir = lockCopy(name)
+      fs.rmSync(path.join(lockDir, lockName))
+      const wrote = lockBuild(lockDir, ["--allow-panics", "--update-capability-lock"])
+      const rowsOf = (dir) =>
+        fs.existsSync(path.join(dir, lockName))
+          ? Object.entries(JSON.parse(fs.readFileSync(path.join(dir, lockName), "utf8")).packages)
+              .map(([key, reached]) => `${key}: ${reached.join(" ")}`)
+              .sort()
+              .join("\n")
+          : "no lockfile"
+      const held = lockBuild(lockDir, ["--allow-panics"])
+      check(
+        `capability lock: --update-capability-lock writes the rows ${name} commits, and the next build accepts them`,
+        wrote.status === 0 && rowsOf(lockDir) === rowsOf(path.join(linkDir, name)) && held.status === 0,
+        `${rowsOf(lockDir)}\n${shown(wrote)}\n${shown(held)}`
+      )
+    }
+
+    // CAPS-22: a dependency's own link to the root package is that package at
+    // the root's directory, `.`, which the root's grants do not name. The link
+    // is made here because a walk of `tests/` would follow it round.
+    const linkBack = lockCopy("caps_same_name_unresolved")
+    const backAt = path.join(linkBack, "node_modules", "pkg_app", "node_modules", "pkg_http")
+    fs.cpSync(path.join(backAt, "src"), path.join(linkBack, "src"), { recursive: true })
+    fs.rmSync(backAt, { recursive: true })
+    fs.symlinkSync(path.join("..", "..", ".."), backAt)
+    const backManifest = JSON.parse(fs.readFileSync(path.join(linkBack, "package.json"), "utf8"))
+    backManifest.exports = { ".": { nish: "./src/index.ts" } }
+    fs.writeFileSync(path.join(linkBack, "package.json"), JSON.stringify(backManifest))
+    const backRun = lockBuild(linkBack, [])
+    check(
+      "capabilities: a dependency's link to the root package is refused at the root's directory, named `.`",
+      backRun.status === 1 &&
+        backRun.stderr.includes("the dependency `pkg_http` at `.` (the root package resolves no `pkg_http`) reaches `net`"),
+      shown(backRun)
+    )
+    fs.rmSync(linkBack, { recursive: true, force: true })
+
+    // CAPS-22: an entry whose path goes through a linked directory. Both cases
+    // are accepted by their own path, so both are by this one.
+    const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), "nish-caps-"))
+    fs.symlinkSync(linkDir, path.join(elsewhere, "link"))
+    for (const name of ["caps_same_name_no_manifest", "caps_same_name_linked_source"]) {
+      const run = spawnNish(
+        [path.join(elsewhere, "link", name, "main.ts"), "-o", path.join(elsewhere, "out") + path.sep],
+        { cwd: root, encoding: "utf8" }
+      )
+      check(`capabilities: ${name} is accepted through a linked directory`, run.status === 0, shown(run))
+    }
+
+    // CAPS-22: with the grant gone and the package loaded by a relative import,
+    // the same two are refused by that path: the module is the package's
+    // although neither the path to the program nor the one to its source is real.
+    for (const name of ["caps_same_name_no_manifest", "caps_same_name_linked_source"]) {
+      const dir = path.join(elsewhere, "ungranted")
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.cpSync(path.join(linkDir, name), dir, { recursive: true, verbatimSymlinks: true })
+      fs.writeFileSync(path.join(dir, "package.json"), '{ "name": "ungranted", "private": true }\n')
+      const mainAt = path.join(dir, "main.ts")
+      const relative = fs.readFileSync(mainAt, "utf8").replace('"pkg_http"', '"./node_modules/pkg_http/src/index"')
+      fs.writeFileSync(mainAt, relative)
+      const linked = path.join(elsewhere, "ungranted_link")
+      fs.rmSync(linked, { force: true })
+      fs.symlinkSync(dir, linked)
+      for (const from of [dir, linked]) {
+        const run = spawnNish([path.join(from, "main.ts"), "-o", path.join(elsewhere, "out") + path.sep], {
+          cwd: root,
+          encoding: "utf8",
+        })
+        check(
+          `capabilities: ${name} without its grant is refused by a relative import${from === linked ? " through a linked directory" : ""}`,
+          run.status === 1 && run.stderr.includes("the dependency `pkg_http` reaches `net` through `fetchText`"),
+          shown(run)
+        )
+      }
+    }
+
+    // CAPS-22: what a package is charged for of a module in no package is one
+    // answer for every order of the imports, wherever a `package.json` is. The
+    // root package is moved beside the packages, so `shared` is not below it.
+    /** A program's `text` with its first two import lines, one after the other, swapped. */
+    const swapFirstImports = (text) => {
+      const [first, second] = text.match(/^import .*$/gm)
+      const swapped = text.replace(`${first}\n${second}`, `${second}\n${first}`)
+      if (swapped === text) {
+        throw new Error("the first two imports are not on adjacent lines, or are the same")
+      }
+      return swapped
+    }
+    const besidePackages = (name, layout, swapped, { edits = [], flags = [] } = {}) => {
+      const dir = path.join(elsewhere, "beside")
+      fs.rmSync(dir, { recursive: true, force: true })
+      const from = path.join(linkDir, name)
+      const app = path.join(dir, "app")
+      fs.mkdirSync(path.join(app, "node_modules"), { recursive: true })
+      fs.cpSync(path.join(from, "packages"), path.join(dir, "packages"), { recursive: true })
+      fs.copyFileSync(path.join(from, "package.json"), path.join(app, "package.json"))
+      if (fs.existsSync(path.join(from, "data"))) {
+        fs.cpSync(path.join(from, "data"), path.join(app, "data"), { recursive: true })
+      }
+      for (const linked of fs.readdirSync(path.join(from, "node_modules"))) {
+        fs.symlinkSync(path.join("..", "..", "packages", linked), path.join(app, "node_modules", linked))
+      }
+      if (layout !== "one of its own") {
+        fs.rmSync(path.join(dir, "packages", "shared", "package.json"), { force: true })
+      }
+      if (layout === "one above it") {
+        fs.writeFileSync(path.join(dir, "package.json"), '{ "name": "workspace" }\n')
+      }
+      const mainAt = path.join(app, "main.ts")
+      fs.writeFileSync(
+        mainAt,
+        fs.readFileSync(path.join(from, "main.ts"), "utf8").replace('"./packages/', '"../packages/')
+      )
+      let found = true
+      for (const [file, find, put] of edits) {
+        const before = fs.readFileSync(path.join(dir, file), "utf8")
+        found = found && before.includes(find)
+        fs.writeFileSync(path.join(dir, file), before.replace(find, () => put))
+      }
+      const text = fs.readFileSync(mainAt, "utf8")
+      const main = swapped ? swapFirstImports(text) : text
+      fs.writeFileSync(mainAt, main)
+      const out = path.join(elsewhere, "out") + path.sep
+      fs.rmSync(out, { recursive: true, force: true })
+      const run = spawnNish([mainAt, ...flags, "-o", out], { cwd: root, encoding: "utf8" })
+      const ir = fs.existsSync(`${out}main.ll`) ? fs.readFileSync(`${out}main.ll`, "utf8") : ""
+      return { run, moved: found && swapped === (main !== text), narrowed: ir.includes("@.sandbox.read = ") }
+    }
+    for (const name of ["shared", "shared_two", "shared_both", "shared_value", "shared_narrow", "inside_other"]) {
+      const wanted = path.join(linkDir, `caps_same_name_${name}`, "expected.err")
+      const refusal = fs.existsSync(wanted) ? fs.readFileSync(wanted, "utf8").trim() : ""
+      for (const layout of name === "inside_other" ? ["none"] : ["none", "one above it", "one of its own"]) {
+        const inOrder = besidePackages(`caps_same_name_${name}`, layout, false)
+        const swapped = besidePackages(`caps_same_name_${name}`, layout, true)
+        check(
+          `capabilities: caps_same_name_${name} has one answer in both import orders (package.json for the shared module: ${layout})`,
+          [inOrder, swapped].every(
+            ({ run, moved }) =>
+              moved && run.status === (refusal.length > 0 ? 1 : 0) && run.stderr.includes(refusal)
+          ),
+          `${shown(inOrder.run)}\n--- swapped\n${shown(swapped.run)}`
+        )
+      }
+    }
+
+    // CAPS-22: a function of a module in no package that a dependency hands
+    // the root is the root's own use of it, so the sandbox keeps what it
+    // reaches as the root has it. Every other user of it leaves the program
+    // held to the grant: each edit below adds one, or makes it unknown.
+    const http = "packages/pkg_http/src/index.ts"
+    const shared = "packages/shared/src/index.ts"
+    const handOut = "(): ((path: string) => i32) => measure;"
+    const useIt = "return f(path);"
+    const measured = "=> lengthOf(path);"
+    const applies = [
+      [
+        shared,
+        "export const measure ",
+        "export const apply = (f: (path: string) => i32, path: string): i32 => f(path);\n\nexport const measure ",
+      ],
+      ["app/main.ts", "{ pick }", "{ apply, pick }"],
+    ]
+    // Linked, because only a whole program may export a function that takes or
+    // returns a function reference.
+    const handedFlags = ["--allow-panics", "--sandbox", "--link", path.join(elsewhere, "handed")]
+    if (!HAS_CLANG) {
+      skip("sandbox: clang not on PATH, so a program whose dependency hands the root a function cannot link")
+    }
+    for (const [what, narrowed, edits] of !HAS_CLANG ? [] : [
+      ["the root calls it", false, []],
+      ["the dependency calls it too", true, [[http, handOut, `${handOut}\n\nexport const early = (): i32 => measure("data/page.txt");`]]],
+      [
+        "it carries captures",
+        true,
+        [
+          [shared, "export const measure ", "export const measureIn = (dir: string): ((path: string) => i32) => (path) => lengthOf(`${dir}/${path}`);\n\nexport const measure "],
+          [http, "{ measure }", "{ measureIn }"],
+          [http, "=> measure;", '=> measureIn("data");'],
+        ],
+      ],
+      [
+        "it calls a value that carries captures",
+        true,
+        [
+          [shared, "export const measure ", "const measureIn = (dir: string): ((path: string) => i32) => (path) => lengthOf(`${dir}/${path}`);\n\nexport const measure "],
+          [shared, measured, '=> {\n  const f = measureIn("data");\n  return f(path);\n};'],
+        ],
+      ],
+      [
+        "its module keeps state",
+        true,
+        [
+          [shared, "export const pick ", "const seen = new Array<i32>(1);\n\nexport const pick "],
+          [shared, measured, "=> {\n  seen[0] = lengthOf(path);\n  return seen[0];\n};"],
+        ],
+      ],
+      [
+        "a function of its module calls it",
+        true,
+        [
+          ...applies,
+          ["app/main.ts", useIt, "return apply(f, path);"],
+        ],
+      ],
+      [
+        "a function of its module and the root both call it",
+        true,
+        [
+          ...applies,
+          ["app/main.ts", useIt, "return f(path) | apply(f, path);"],
+        ],
+      ],
+      [
+        "the root gives it to a function of the standard library",
+        true,
+        [
+          [
+            "app/main.ts",
+            '{ pick } from "../packages/shared/src/index";',
+            '{ measure, pick } from "../packages/shared/src/index";\nimport { map } from "nish/array";',
+          ],
+          ["app/main.ts", useIt, "return map([path], f)[0];"],
+        ],
+      ],
+      [
+        "it is a method of an object",
+        true,
+        [
+          [shared, "export const measure ", "export class Meter {\n  extra: i32;\n  constructor(extra: i32) {\n    this.extra = extra;\n  }\n  size(path: string): i32 {\n    return lengthOf(path) + this.extra;\n  }\n}\n\nexport const measure "],
+          [http, "{ measure }", "{ Meter }"],
+          [http, handOut, "(): Meter => new Meter(1);"],
+          ["app/main.ts", useIt, "return f.size(path);"],
+        ],
+      ],
+    ]) {
+      const runs = [false, true].map((swapped) =>
+        besidePackages("caps_same_name_handed", "none", swapped, { edits, flags: handedFlags })
+      )
+      check(
+        `sandbox: a function a dependency hands the root ${narrowed ? "is held to the grant" : "is the root's own"} in both import orders when ${what}`,
+        runs.every((one) => one.run.status === 0 && one.moved && one.narrowed === narrowed),
+        runs.map((one) => `narrowed: ${one.narrowed}\n${shown(one.run)}`).join("\n--- swapped\n")
+      )
+    }
+
+    // CAPS-22: a linked directory is one package however it is reached first:
+    // its imports are found from its real directory, with a `package.json` or
+    // without one, and a file two packages have asks for both link grants. A
+    // directory asks for its own once, under one name, whatever paths and
+    // names it is reached by, and a relative entry gives a relative place.
+    const swapImports = (name, swapped, edit) => {
+      const dir = path.join(elsewhere, "swapped")
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.cpSync(path.join(linkDir, name), dir, { recursive: true, verbatimSymlinks: true })
+      const mainAt = path.join(dir, "main.ts")
+      const text = edit(dir, fs.readFileSync(mainAt, "utf8"))
+      fs.writeFileSync(mainAt, swapped ? swapFirstImports(text) : text)
+      return spawnNish(["main.ts", "--link", path.join(elsewhere, "swapped-bin")], { cwd: dir, encoding: "utf8" })
+    }
+    const reachesNet = "the dependency `pkg_http` at `packages/node_modules/pkg_http`"
+    /** `pkg_app` links a C library and reaches nothing. */
+    const appLinks = (dir) => {
+      const app = path.join(dir, "packages", "pkg_app")
+      const manifest = JSON.parse(fs.readFileSync(path.join(app, "package.json"), "utf8"))
+      manifest.nish = { link: { libraries: ["c"] } }
+      fs.writeFileSync(path.join(app, "package.json"), JSON.stringify(manifest))
+      fs.writeFileSync(path.join(app, "src", "twice.ts"), "export const twice = (port: i32): i32 => port | 1;\n")
+    }
+    for (const [name, what, wanted, edit] of [
+      ["caps_same_name_linked_path", "", [reachesNet], (_, text) => text],
+      [
+        "caps_same_name_linked_path",
+        " without its package.json",
+        [reachesNet],
+        (dir, text) => {
+          fs.rmSync(path.join(dir, "packages", "pkg_app", "package.json"))
+          return text.replace('"pkg_app"', '"./packages/pkg_app/src/index"')
+        },
+      ],
+      [
+        "caps_same_name_linked_path",
+        " linked from outside node_modules",
+        [reachesNet],
+        (dir, text) => {
+          fs.symlinkSync(path.join("packages", "pkg_app"), path.join(dir, "vendored"))
+          return text.replace("./node_modules/pkg_app/", "./vendored/")
+        },
+      ],
+      [
+        "caps_same_name_linked_path",
+        " that links a C library",
+        ["the dependency `pkg_app` links the C library `c`"],
+        (dir, text) => {
+          appLinks(dir)
+          return text
+        },
+      ],
+      [
+        "caps_same_name_linked_path",
+        " that links a C library and has two names",
+        ["the dependency `pkg_also` links the C library `c`"],
+        (dir, text) => {
+          appLinks(dir)
+          fs.symlinkSync(path.join("..", "packages", "pkg_app"), path.join(dir, "node_modules", "pkg_also"))
+          return text.replace('{ twice } from "./node_modules/pkg_app/src/twice"', '{ page as twice } from "pkg_also"')
+        },
+      ],
+      [
+        "link_same_name_linked_file",
+        "",
+        [
+          "\nnode_modules/pkg_a/package.json:",
+          "\nnode_modules/pkg_b/package.json:",
+          "the dependency `pkg_a` links the C library `a`",
+          "the dependency `pkg_b` links the C library `b`",
+        ],
+        (_, text) => text,
+      ],
+    ]) {
+      const runs = [false, true].map((swapped) => swapImports(name, swapped, edit))
+      check(
+        `capabilities: ${name}${what} is refused alike in both import orders`,
+        runs.every((run) => run.status === 1 && wanted.every((line) => `\n${run.stderr}`.split(line).length === 2)),
+        runs.map(shown).join("\n--- swapped\n")
+      )
+    }
+
+    // The root package reached through a link stays as it is spelled.
+    const realRoot = path.join(elsewhere, "real-root")
+    fs.mkdirSync(realRoot)
+    fs.writeFileSync(path.join(realRoot, "package.json"), '{ "name": "real-root" }\n')
+    fs.writeFileSync(path.join(realRoot, "deep.ts"), "export const deep = (): i32 => missing;\n")
+    fs.writeFileSync(path.join(realRoot, "near.ts"), 'import { deep } from "./deep";\n\nexport const near = (): i32 => deep();\n')
+    fs.writeFileSync(path.join(realRoot, "main.ts"), 'import { near } from "./near";\n\nexport const main = (): i32 => near();\n')
+    fs.symlinkSync("real-root", path.join(elsewhere, "linked-root"))
+    const throughLink = spawnNish(["linked-root/main.ts", "-o", "out/"], { cwd: elsewhere, encoding: "utf8" })
+    check(
+      "capabilities: a file of a root package reached through a link is reported at the path that was given",
+      throughLink.status === 1 && `\n${throughLink.stderr}`.includes("\nlinked-root/deep.ts:"),
+      shown(throughLink)
+    )
+
+    // So does an entry given by a path through a link: its imports are found
+    // from the directory it was given in.
+    const linkedEntry = path.join(elsewhere, "linked-entry")
+    fs.mkdirSync(path.join(linkedEntry, "node_modules"), { recursive: true })
+    fs.mkdirSync(path.join(linkedEntry, "packages", "tool"), { recursive: true })
+    fs.writeFileSync(path.join(linkedEntry, "package.json"), '{ "name": "linked-entry" }\n')
+    fs.symlinkSync(path.join("..", "packages", "tool"), path.join(linkedEntry, "node_modules", "tool"))
+    fs.writeFileSync(
+      path.join(linkedEntry, "packages", "tool", "main.ts"),
+      'import { which } from "../which";\n\nexport const main = (): i32 => which();\n'
+    )
+    for (const [at, answer] of [["node_modules", 11], ["packages", 22]]) {
+      fs.writeFileSync(path.join(linkedEntry, at, "which.ts"), `export const which = (): i32 => ${answer};\n`)
+    }
+    const entryRun = spawnNish(["node_modules/tool/main.ts", "-o", "out/"], { cwd: linkedEntry, encoding: "utf8" })
+    const whichAt = path.join(linkedEntry, "out", "which.ll")
+    const whichIr = fs.existsSync(whichAt) ? fs.readFileSync(whichAt, "utf8") : ""
+    check(
+      "capabilities: an entry reached through a link finds its imports from the path that was given",
+      entryRun.status === 0 && whichIr.includes("ret i32 11"),
+      `${shown(entryRun)}\n${whichIr}`
+    )
+
+    // A private class two packages declare is named for its package, in either
+    // import order, so two whose paths spell one qualifier stay two types.
+    const boxes = path.join(elsewhere, "boxes")
+    fs.mkdirSync(path.join(boxes, "app", "node_modules"), { recursive: true })
+    fs.writeFileSync(path.join(boxes, "app", "package.json"), '{ "name": "app" }\n')
+    for (const [name, dir, field, value] of [
+      ["one", "box-a", "i32", "7"],
+      ["two", "box_a", "string", '"four"']
+    ]) {
+      const at = path.join(boxes, dir)
+      fs.mkdirSync(at)
+      const manifest = { name, version: "1.0.0", exports: { ".": { nish: "./index.ts" } } }
+      fs.writeFileSync(path.join(at, "package.json"), JSON.stringify(manifest))
+      const text = `class Box {\n  held: ${field};\n  constructor(held: ${field}) {\n    this.held = held;\n  }\n}\n\n`
+      const read = field === "string" ? ".held.length" : ".held"
+      fs.writeFileSync(path.join(at, "index.ts"), `${text}export const get = (): i32 => new Box(${value})${read};\n`)
+      fs.symlinkSync(path.join("..", "..", dir), path.join(boxes, "app", "node_modules", name))
+    }
+    const boxImports = [
+      'import { get as pathA } from "../box-a/index";\nimport { get as pathB } from "../box_a/index";\n',
+      'import { get as nameA } from "one";\nimport { get as nameB } from "two";\n'
+    ]
+    const boxRuns = [boxImports, [...boxImports].reverse()].map((imports) => {
+      const body = "export const main = (): i32 => pathA() * 10 + pathB() + nameA() - nameB();\n"
+      fs.writeFileSync(path.join(boxes, "app", "main.ts"), `${imports.join("")}\n${body}`)
+      const exe = path.join(boxes, "boxes-bin")
+      fs.rmSync(exe, { force: true })
+      const built = spawnNish(["main.ts", "--link", exe], { cwd: path.join(boxes, "app"), encoding: "utf8" })
+      return { built, status: built.status === 0 ? spawnSync(exe).status : null }
+    })
+    check(
+      "capabilities: a private class two linked packages declare is each package's own in both import orders",
+      boxRuns.every((run) => run.status === 77),
+      boxRuns.map((run) => `${shown(run.built)}\nexit ${run.status}`).join("\n--- swapped\n")
+    )
+    fs.rmSync(elsewhere, { recursive: true, force: true })
+
+    // CAPS-22: the sandbox is narrowed by the grants of the package directory.
+    const grantedData = path.join(linkDir, "caps_same_name_sandbox", "data")
+    const sandboxOut = path.join(capsDir, "same-name-sandbox") + path.sep
+    const sandboxed = spawnNish(
+      [
+        path.join(linkDir, "caps_same_name_sandbox", "main.ts"),
+        "--allow-panics",
+        "--sandbox",
+        "-o",
+        sandboxOut,
+      ],
+      { cwd: root, encoding: "utf8" }
+    )
+    const sandboxIr = fs.existsSync(`${sandboxOut}main.ll`) ? fs.readFileSync(`${sandboxOut}main.ll`, "utf8") : ""
+    check(
+      "sandbox: a grant for the package the root links under a name narrows the program to its directory",
+      sandboxed.status === 0 &&
+        /^@\.sandbox\.read = .*$/m.exec(sandboxIr)?.[0].includes(`c"${grantedData}\\00`) === true,
+      `${shown(sandboxed)}\n${/^@\.sandbox.*$/m.exec(sandboxIr)?.[0] ?? "no @.sandbox"}`
     )
 
     // A program that will not run gets the refusal alone: the line is promised
@@ -64809,6 +65316,72 @@ if (!only || "std_regex_node".includes(only) || only.startsWith("std_regex_node"
   )
 }
 
+// WP70 S6: `nish/glob` against fast-glob 3.2.12 and minimatch 3.1, whose
+// answers `scripts/gen-glob-fixtures.mjs` committed, and the limits of a
+// compile and of a walk (tests/glob/check.js), and the driver as `--emit-ts`
+// writes it, over the same patterns. Then two properties of the compiled code:
+// `std_glob/main.ts` answers under Node what it answers natively, and no
+// function a match can reach calls out of the module, so no allocator either.
+if (!only || "std_glob".includes(only) || only.startsWith("std_glob")) {
+  const source = path.join(linkDir, "std_glob")
+  const run = runUnderPrelude(path.join(source, "main.ts"), [], "main", { timeout: 60000 })
+  const out = fs.readFileSync(path.join(source, "expected.out"), "utf8")
+  check(
+    "glob: std_glob/main.ts under Node prints the native golden",
+    run.status === 0 && run.stdout === out,
+    shown(run)
+  )
+  if (!HAS_CLANG || process.platform === "win32") {
+    skip("glob: the fixtures and the limits of a walk: no clang, or a host without POSIX links and modes")
+  } else {
+    const dir = fs.mkdtempSync(path.join(buildDir, "glob-"))
+    const driver = path.join(dir, "driver")
+    const options = { cwd: root, encoding: "utf8", timeout: 300000 }
+    const built = spawnNish([path.join(source, "driver.ts"), "--link", driver], options)
+    if (check("glob: the driver compiles and links", built.status === 0, shown(built))) {
+      // The same driver as TypeScript, for Node to run.
+      const outDir = path.join(dir, "emitted")
+      const wrote = spawnNish([path.join(source, "driver.ts"), "--emit-ts", outDir], options)
+      check("glob: the driver is written as TypeScript", wrote.status === 0, shown(wrote))
+      const emitted = ["node", [...emitTsNodeFlags, path.join(outDir, "entry.ts")]]
+      checkGlob({ check, skip, driver, emitted, dir })
+    }
+    const irDir = path.join(dir, "ir") + path.sep
+    const emitted = spawnNish([path.join(source, "driver.ts"), "-o", irDir], options)
+    const ir = emitted.status === 0 ? fs.readFileSync(path.join(irDir, "glob.ll"), "utf8") : ""
+    const bodies = new Map([...ir.matchAll(/^define [^@]*@([\w.$]+)\([\s\S]*?^}/gm)].map((m) => [m[1], m[0]]))
+    // The functions `names` reach that the module does not define.
+    const reachedOutside = (names) => {
+      const outside = new Set()
+      const seen = new Set(names)
+      for (const name of seen) {
+        const body = bodies.get(name)
+        if (body === undefined) {
+          outside.add(name)
+          continue
+        }
+        for (const call of body.matchAll(/call [^@\n]*@([\w.$]+)/g)) {
+          seen.add(call[1])
+        }
+      }
+      return [...outside]
+    }
+    const match = reachedOutside(["nish.Glob.matches", "nish.Glob.viable"])
+    check(
+      "glob: a match calls no function outside the module, so it allocates nothing",
+      match.length === 0,
+      emitted.status === 0 ? match.join(" ") : shown(emitted)
+    )
+    const compile = reachedOutside(["nish.globCompile"])
+    check(
+      "glob: the same walk over globCompile finds the allocator",
+      compile.includes("nish_arena_grow"),
+      compile.join(" ")
+    )
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 // WP34 N11: `JsonWriter` from `nish/json` against JavaScript's own
 // `JSON.stringify`. `tests/link/std_json_writer/node.ts` writes each of these
 // values, one line apiece and in this order, and is ASCII, so its
@@ -64958,6 +65531,171 @@ if (!only || "std_json_writer".includes(only)) {
     )
   } else {
     skip("skipped: link/std_json_writer: no clang, so node.ts is not built natively")
+  }
+}
+
+// `JsonWriter` packs four bytes of a string into a `u32`, which is a number under
+// Node, where `toU8` clamps instead of taking the low byte. The case's own
+// program is run there too, against the expected.out its native build prints.
+if (!only || "std_json_writer_plain".includes(only)) {
+  const dir = path.join(linkDir, "std_json_writer_plain")
+  const run = runUnderPrelude(path.join(dir, "main.ts"), [])
+  check(
+    "link/std_json_writer_plain: main.ts under Node prints expected.out",
+    run.status === 0 && run.stdout === fs.readFileSync(path.join(dir, "expected.out"), "utf8"),
+    shown(run)
+  )
+
+  // A code unit past 255 has no byte. Under Node each path clamps it to 255, as
+  // `toU8` does, so one never comes out as a raw quote (0x122 & 255 is 0x22).
+  // A native `charCodeAt` answers bytes, so expected.out cannot hold this.
+  const wideEntry = path.join(buildDir, "json_writer_wide_unit.ts")
+  fs.writeFileSync(
+    wideEntry,
+    `import { JsonWriter } from "nish/json"
+export const main = (): number => {
+  for (const s of ["\\u20ac", "\\u0122", "\\u0122bcd", "abcd\\u0122fghi", "\\n\\u0122bcdefg"]) {
+    const w = new JsonWriter(new Array<number>(64).fill(0), 0)
+    w.beginObject()
+    w.keyQuoted(s, '"' + s + '":')
+    w.string(s)
+    console.log(w.buf.slice(0, w.end).join(" "))
+  }
+  return 0
+}
+`
+  )
+  const wide = runUnderPrelude(wideEntry, [])
+  const wideText = ["\u20ac", "\u0122", "\u0122bcd", "abcd\u0122fghi", "\n\u0122bcdefg"]
+  const clamped = (s) => [...s].map((c) => Math.min(c.charCodeAt(0), 255))
+  const wideExpected = wideText
+    .map((s) => ["{", '"', s, '"', ":", '"', s.replace("\n", "\\n"), '"'].flatMap(clamped).join(" "))
+    .join("\n")
+  check(
+    "link/std_json_writer_plain: a code unit past 255 is written as 255 under Node",
+    wide.status === 0 && wide.stdout.trim() === wideExpected,
+    `${shown(wide)}\nexpected:\n${wideExpected}`
+  )
+
+  // expected.ir names a call anywhere in the module, so it cannot say which
+  // body makes it. These are the short cuts whose loss changes no output byte.
+  const irDir = path.join(buildDir, "json_writer_paths")
+  fs.mkdirSync(irDir, { recursive: true })
+  const built = spawnNish([path.join(dir, "main.ts"), "-o", irDir + path.sep], { cwd: root, encoding: "utf8" })
+  const jsonIr = built.status === 0 ? fs.readFileSync(path.join(irDir, "json.ll"), "utf8") : ""
+  for (const [fn, wants] of [
+    ["JsonWriter.i32", ["putI32"]],
+    ["JsonWriter.u32", ["putI32", "putDecimalI64"]],
+    ["JsonWriter.i64", ["putI32", "putDecimalI64"]],
+    ["copyText", ["wordAt", "trySetU32LE"]],
+    ["putPlain", ["wordAt", "wordEscapes", "trySetU32LE"]],
+    ["putEscaped", ["wordAt", "wordEscapes", "trySetU32LE"]],
+    ["JsonWriter.keyQuoted", ["copyText"]],
+    ["jsonWriterPutText", ["copyText"]],
+  ]) {
+    const start = jsonIr.split("\n").findIndex((l) => l.startsWith("define ") && l.includes(` @nish.${fn}(`))
+    const lines = start < 0 ? [] : jsonIr.split("\n").slice(start)
+    const body = lines.slice(0, lines.indexOf("}")).join("\n")
+    const missing = wants.filter((callee) => !body.includes(` @nish.${callee}(`))
+    check(
+      `link/std_json_writer_plain: @nish.${fn} calls ${wants.join(", ")}`,
+      body !== "" && missing.length === 0,
+      `missing: ${missing.join(", ") || "none"}\n${built.stderr}\n${body}`
+    )
+  }
+
+  // `putPlain` and `putI32` turn work down to a slower function that writes the
+  // same bytes, so a guard that turns everything down changes no output either.
+  // Here both slower functions trap: a plain string, a plain key and an integer
+  // of one to three digits must reach neither, and the two runs that ask for
+  // one must die, which is what says the traps are in place.
+  const trapDir = path.join(buildDir, "json_writer_traps")
+  fs.mkdirSync(trapDir, { recursive: true })
+  const trapEntry = path.join(trapDir, "short_cuts.ts")
+  fs.writeFileSync(
+    trapEntry,
+    `import { JsonWriter } from "nish/json"
+export const main = (): number => {
+  const w = new JsonWriter(new Array<u8>(256), 0)
+  w.beginArray()
+  for (const s of ["", "a", "abc", "abcd", "abcdefg", "abcdefgh", "abcdefghijklm"]) {
+    w.string(s)
+  }
+  for (const v of [0, 9, 10, 99, 100, 999]) {
+    w.i32(v)
+  }
+  w.beginObject()
+  w.key("id")
+  w.i32(7)
+  w.key("message")
+  w.string("plain")
+  w.endObject()
+  if (process.argv.length > 1) {
+    if (process.argv[1] === "integer") {
+      w.i32(1000)
+    } else {
+      w.string("a\\nb")
+    }
+  }
+  w.endArray()
+  console.log(String.fromBytes(w.buf, 0, w.end))
+  return 0
+}
+`
+  )
+  const trapBuilt = spawnNish([trapEntry, "-o", trapDir + path.sep], { cwd: root, encoding: "utf8" })
+  let trapped = 0
+  for (const [file, fn] of trapBuilt.status === 0
+    ? [
+        ["json.ll", "putEscaped"],
+        ["bytes.ll", "putDecimalI32"],
+      ]
+    : []) {
+    const ll = path.join(trapDir, file)
+    const lines = fs.readFileSync(ll, "utf8").split("\n")
+    const at = lines.findIndex((l) => l.startsWith("define ") && l.includes(` @nish.${fn}(`))
+    if (at >= 0 && lines[at + 1] === "entry:") {
+      lines.splice(at + 2, 0, "  call void @llvm.trap()")
+      lines.push("declare void @llvm.trap()", "")
+      fs.writeFileSync(ll, lines.join("\n"))
+      trapped++
+    }
+  }
+  const trapExe = path.join(trapDir, "short_cuts")
+  const trapLinked = spawnSync(
+    "bash",
+    [
+      path.join(root, "scripts", "build.sh"),
+      ...fs
+        .readdirSync(trapDir)
+        .filter((f) => f.endsWith(".ll"))
+        .map((f) => path.join(trapDir, f)),
+      path.join(root, "runtime", "runtime.c"),
+      "-o",
+      trapExe,
+      "--profile",
+      "debug",
+    ],
+    { cwd: root, encoding: "utf8" }
+  )
+  const trapRun = (args) => spawnSync(trapExe, args, { encoding: "utf8" })
+  const shortCuts = trapRun([])
+  check(
+    "link/std_json_writer_plain: plain strings, plain keys and one to three digits take the short cuts",
+    trapped === 2 &&
+      trapLinked.status === 0 &&
+      shortCuts.status === 0 &&
+      shortCuts.stdout ===
+        '["","a","abc","abcd","abcdefg","abcdefgh","abcdefghijklm",0,9,10,99,100,999,{"id":7,"message":"plain"}]\n',
+    `${trapped} traps\n${trapBuilt.stderr}\n${trapLinked.stderr}\n${shown(shortCuts)}`
+  )
+  for (const slow of ["integer", "string"]) {
+    const died = trapRun([slow])
+    check(
+      `link/std_json_writer_plain: the trap in the slower ${slow} path is in place`,
+      died.signal !== null && died.stdout === "",
+      `signal ${died.signal}\n${shown(died)}`
+    )
   }
 }
 
@@ -68951,12 +69689,16 @@ if (!only || "schema".includes(only)) {
   // The generated checks against documents: one compiled program per harness.
   for (const [label, script] of [
     [
-      "schema: each tests/schema-corpus family decodes its valid instances and refuses the others at their pinned offsets",
+      "schema: each tests/schema-corpus family and document decodes its valid instances and refuses the others at their pinned offsets",
       path.join(root, "tests", "schema-corpus", "corpus.js"),
     ],
     [
       "schema: the JSON Schema Test Suite's typed groups agree with upstream, and left-out.txt lists the rest",
       path.join(root, "tests", "json-schema-suite", "drive.js"),
+    ],
+    [
+      "schema: each command and program of the guide page, run in an empty directory, gives what the page shows",
+      path.join(root, "tests", "schema", "guide.js"),
     ],
   ]) {
     const run = spawnSync(process.execPath, [script, "--nish", NISH], { encoding: "utf8", timeout: 300_000 })
@@ -69135,7 +69877,8 @@ if (!only || "schema".includes(only)) {
   // unions unions.json writes. schema_discriminator decodes the OpenAPI
   // discriminator discriminator.json writes and the flat class all-of.json
   // writes. schema_coerce repairs what the classes `--coerce` writes from
-  // coerce.json read.
+  // coerce.json read. schema_presence reads the flags `--presence` writes from
+  // presence.json.
   const beside = (file) =>
     fs.existsSync(path.join(fixtures, file)) ? fs.readFileSync(path.join(fixtures, file), "utf8") : ""
   for (const [linkCase, input, module] of [
@@ -69146,6 +69889,7 @@ if (!only || "schema".includes(only)) {
     ["schema_discriminator", "discriminator", "pets"],
     ["schema_discriminator", "all-of", "doc"],
     ["schema_coerce", "coerce", "order"],
+    ["schema_presence", "presence", "user"],
   ]) {
     const flags = beside(`${input}.args`).split(/\s+/).filter(Boolean)
     const linked = schema(
@@ -69319,8 +70063,8 @@ if (!only || "schema".includes(only)) {
     [["in.json", "-o", "new.ts", "--name", "a"], "--name needs <#pointer>=<Name>"],
     [["in.json", "-o", "new.ts", "--name", "#/properties/a=a-b"], "--name #/properties/a=a-b: the name is not an identifier"],
     [["in.json", "-o", "new.ts", "--allow-unknown"], "--allow-unknown needs a keyword"],
-    [["in.json", "-o", "new.ts", "--presence"], "--presence lands in a later stage of nish schema"],
-    [["in.json", "-o", "new.ts", "--defs-only"], "--defs-only lands in a later stage of nish schema"],
+    [["in.json", "-o", "new.ts", "--root", "A", "--defs-only"], "--root names the class --defs-only leaves out; give one of them"],
+    [["in.json", "-o", "new.ts", "--defs-only", "--root", "A"], "--root names the class --defs-only leaves out; give one of them"],
     [["in.json", "-o", "new.ts", "--before-constraints"], "unknown flag --before-constraints"],
     [["in.json", "--bogus", "-o", "new.ts"], "unknown flag --bogus"],
     [["in.json", "other.json", "-o", "new.ts"], "one schema file at most"],
