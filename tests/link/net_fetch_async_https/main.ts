@@ -17,7 +17,7 @@ import { spawn as spawnProcess } from "nish:process"
 import { HTTP_E_BLOCKED, HTTP_E_BODY_TOO_LARGE, HTTP_E_CERTIFICATE, HTTP_E_PROTOCOL, HTTP_E_READ_TIMEOUT, HTTP_E_TLS, FetchResponse, FetchSyncClient, HttpOptions, HttpRequest, HttpResponse, RequestInit, fetch, httpErrorName } from "nish/net/fetch"
 import { OutboundPolicy } from "nish/net/outbound"
 import { strangerRootPem, trustedRootPem } from "../net_http_fetch_tls/certs"
-import { H2_BIG } from "../net_http_fetch_tls/h2-site"
+import { H2_BIG, echoed } from "../net_http_fetch_tls/h2-site"
 import { Servers, Site, Tally, parsePort, selfPath } from "../net_http_fetch_tls/servers"
 
 /** What a fetch answered: a response, or its error's code and text. */
@@ -80,15 +80,6 @@ const same = (o: Outcome, url: string, options: HttpOptions, code: i32): boolean
     console.log(`  async ${o.code} "${o.text}"; fetchSync ${client.error} "${want}"`)
   }
   return ok
-};
-
-/** What the HTTP/2 site answers a request whose body is `sent`. */
-const echoed = (method: string, path: string, sent: u8[]): string => {
-  let sum: i32 = 0
-  for (let i: i32 = 0; i < toI32(sent.length); i++) {
-    sum = (sum + toI32(sent[i])) % 1000003
-  }
-  return `${method} ${path} HTTP/2 ${toI32(sent.length)} bytes sum ${sum}`
 };
 
 async function post(url: string, sent: u8[], options: HttpOptions): Promise<Outcome> {

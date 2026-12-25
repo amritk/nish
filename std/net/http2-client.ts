@@ -503,6 +503,11 @@ export class Http2ClientConnection {
   stream: i32 = 0
   /** The status of the last `H2_CLIENT_RESPONSE`, 100 to 999. */
   status: i32 = 0
+  /**
+   * How many body bytes the last final response says it has: 0 for one with no
+   * body, whatever its `content-length`, and -1 when it does not say.
+   */
+  bodyLength: i64 = -1
   /** Where the body bytes of the last `H2_CLIENT_DATA` start in `data`. */
   dataStart: i32 = 0
   /** How many body bytes the last `H2_CLIENT_DATA` has. */
@@ -1285,6 +1290,7 @@ export class Http2ClientConnection {
       // These have no body, and a content-length is about the one a GET would have had (§8.1.1).
       s.contentLength = 0
     }
+    this.bodyLength = s.contentLength
     if (this.endStream) {
       if (s.contentLength > toI64(0)) {
         return this.streamError(s, H2_PROTOCOL_ERROR)

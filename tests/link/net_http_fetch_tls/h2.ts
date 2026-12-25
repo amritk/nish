@@ -4,7 +4,7 @@
 
 import { HTTP_E_BLOCKED, HTTP_E_BODY_TOO_LARGE, HTTP_E_CERTIFICATE, HTTP_E_IO, HTTP_E_PROTOCOL, HTTP_E_READ_TIMEOUT, HTTP_E_TLS, HTTP_E_TOTAL_TIMEOUT, FetchSyncClient, HttpOptions, HttpRequest, HttpResponse } from "nish/net/fetch";
 import { OutboundPolicy } from "nish/net/outbound";
-import { H2_BIG, H2_WIDE } from "./h2-site";
+import { H2_BIG, H2_WIDE, echoed } from "./h2-site";
 import { bodyOf, conn, fails, get, rootKey, trusting } from "./client";
 import { Tally } from "./servers";
 import { trustedRootPem } from "./certs";
@@ -16,15 +16,6 @@ const pattern = (n: i32): u8[] => {
     out.push(toU8(i % 253));
   }
   return out;
-};
-
-/** What the site answers a request to `path` whose body is `body`. */
-const echoed = (method: string, path: string, body: u8[]): string => {
-  let sum: i32 = 0;
-  for (let i: i32 = 0; i < toI32(body.length); i++) {
-    sum = (sum + toI32(body[i])) % 1000003;
-  }
-  return `${method} ${path} HTTP/2 ${toI32(body.length)} bytes sum ${sum}`;
 };
 
 const send = (method: string, url: string, body: u8[]): HttpRequest => {
@@ -206,8 +197,7 @@ const failures = (t: Tally, site: string, trusted: string): void => {
 };
 
 /** A kept connection is used again only under the trust, the proxy and the policy it was opened under. */
-const reuse = (t: Tally, port: i32, good: string, proxy: i32, trusted: string, stranger: string): void => {
-  const site: string = `https://localhost:${port}`;
+const reuse = (t: Tally, site: string, proxy: i32, trusted: string, stranger: string): void => {
   const options: HttpOptions = trusting(trusted);
   const client: FetchSyncClient = new FetchSyncClient(options);
   const a: HttpResponse | null = client.fetch(get(`${site}/a`));
@@ -273,5 +263,5 @@ export const runH2 = (t: Tally, port: i32, goodPort: i32, proxy: i32, trusted: s
   requests(t, site, good, trusted);
   fields(t, site, trusted);
   failures(t, site, trusted);
-  reuse(t, port, good, proxy, trusted, stranger);
+  reuse(t, site, proxy, trusted, stranger);
 };

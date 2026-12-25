@@ -164,6 +164,7 @@ class Http2ClientConnection
 | --- | --- |
 | `new Http2ClientConnection(given: Http2ClientConfig)` | A connection that has sent nothing yet. Every buffer it keeps is allocated here. |
 | `active: i32` | How many streams are open. |
+| `bodyLength: i64` | How many body bytes the last final response says it has: 0 for one with no body, whatever its `content-length`, and -1 when it does not say. |
 | `data: u8[]` | The bytes `dataStart` and `dataLength` point into, the input buffer, until the next `feed`. |
 | `dataLength: i32` | How many body bytes the last `H2_CLIENT_DATA` has. |
 | `dataStart: i32` | Where the body bytes of the last `H2_CLIENT_DATA` start in `data`. |

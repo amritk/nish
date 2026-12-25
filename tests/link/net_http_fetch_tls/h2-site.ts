@@ -53,6 +53,15 @@ const numberOf = (path: string): i32 => {
   return n;
 };
 
+/** What the site answers a request to `path` whose body is `body`. */
+export const echoed = (method: string, path: string, body: u8[]): string => {
+  let sum: i32 = 0;
+  for (let i: i32 = 0; i < toI32(body.length); i++) {
+    sum = (sum + toI32(body[i])) % 1000003;
+  }
+  return `${method} ${path} HTTP/2 ${toI32(body.length)} bytes sum ${sum}`;
+};
+
 const text = (b: u8[]): string => String.fromBytes(b, 0, toI32(b.length));
 
 /** What one connection is answering: its client sends one request at a time. */
@@ -216,19 +225,16 @@ export class H2Site {
       return true;
     }
     this.refused = false;
-    if (path === "/cut" || path === "/reset") {
+    if (path === "/cut" || path === "/reset" || path === "/stall") {
       this.head(conn, s, 200, "content-length", "10", false);
       conn.writeData(s.stream, httpFieldBytes("half."), 0, 5, false);
       if (path === "/cut") {
         return false;
       }
-      this.server.flush(slot);
-      conn.reset(s.stream, INTERNAL_ERROR);
-      return true;
-    }
-    if (path === "/stall") {
-      this.head(conn, s, 200, "content-length", "10", false);
-      conn.writeData(s.stream, httpFieldBytes("half."), 0, 5, false);
+      if (path === "/reset") {
+        this.server.flush(slot);
+        conn.reset(s.stream, INTERNAL_ERROR);
+      }
       return true;
     }
     if (path === "/late-end" || path === "/unmodified") {

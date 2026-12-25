@@ -2669,12 +2669,8 @@ const httpClientPathQuery = (url: Url): string => {
 }
 
 /** `url` without its userinfo and fragment, as a response names it. */
-const httpClientUrlText = (url: Url): string => {
-  const host: string = httpClientHostText(url.host)
-  const authority: string = url.port >= 0 ? `${host}:${url.port}` : host
-  const query: string | null = url.query
-  return `${url.scheme}://${authority}${url.path === "" ? "/" : url.path}${query !== null ? "?" + query : ""}`
-}
+const httpClientUrlText = (url: Url): string =>
+  `${url.scheme}://${httpClientAuthority(url)}${httpClientPathQuery(url)}`
 
 /**
  * A URL as an error may name it, built from its parsed scheme, host, port and
@@ -3300,10 +3296,7 @@ class HttpClientH2 {
   private outBody: u8[] | null = null
   /** Why the response failed. */
   errorText: string = ""
-  /** Whether the request is a HEAD. */
-  private isHead: boolean = false
-  /** The most body bytes the response may carry, and how many more it still may. */
-  private limit: i64 = 0
+  /** How many more body bytes the response may carry. */
   private left: i64 = 0
   private inOff: i32 = 0
   private inLen: i32 = 0
@@ -3428,11 +3421,10 @@ class HttpClientH2 {
 
   /**
    * Starts a request with the header section `names` and `values` and the
-   * body `body`, whose response may carry at most `limit` body bytes; `isHead`
-   * says its method is HEAD, whose response has a length but no body. Answers
+   * body `body`, whose response may carry at most `limit` body bytes. Answers
    * what `Http2ClientConnection.request` does: a stream above 0, or why not.
    */
-  begin(names: u8[][], values: u8[][], body: u8[] | null, isHead: boolean, limit: i64): i32 {
+  begin(names: u8[][], values: u8[][], body: u8[] | null, limit: i64): i32 {
     const length: i32 = body !== null ? toI32(body.length) : HTTP_CLIENT_ZERO
     const id: i32 = this.conn.request(names, values, length === 0)
     if (id <= 0) {
@@ -3441,8 +3433,6 @@ class HttpClientH2 {
     this.stream = id
     this.outBody = length > 0 ? body : null
     this.outAt = 0
-    this.isHead = isHead
-    this.limit = limit
     this.left = limit
     this.interims = 0
     this.status = 0
@@ -3484,26 +3474,24 @@ class HttpClientH2 {
         ? this.fail("too many interim responses")
         : HTTP1_NEED_MORE
     }
+    const fields: HttpFields = conn.fields
+    if (toI32(fields.names.length) > HTTP_CLIENT_MAX_HEADERS) {
+      return this.fail("too many header fields")
+    }
     const names: string[] = []
     const values: string[] = []
-    const fields: HttpFields = conn.fields
     for (let i: i32 = 0; i < toI32(fields.names.length) && i < toI32(fields.values.length); i += 1) {
       const name: u8[] = fields.names[i]
       const value: u8[] = fields.values[i]
       names.push(http1Text(name, HTTP_CLIENT_ZERO, toI32(name.length), false))
       values.push(http1Text(value, HTTP_CLIENT_ZERO, toI32(value.length), false))
     }
-    if (toI32(names.length) > HTTP_CLIENT_MAX_HEADERS) {
-      return this.fail("too many header fields")
-    }
-    const status: i32 = conn.status
-    const bodyless: boolean = this.isHead || status === 204 || status === 304
-    this.status = status
+    this.status = conn.status
     this.names = names
     this.values = values
     if (conn.endStream) {
       this.complete()
-    } else if (!bodyless && fields.contentLength > this.limit) {
+    } else if (conn.bodyLength > this.left) {
       return this.overLimit()
     }
     return HTTP1_HEAD
@@ -3647,20 +3635,7 @@ const httpClientH2Drops = (name: string, value: string): boolean =>
   (httpClientNameIs(name, "te") && value !== "trailers")
 
 /** `value` as an HTTP/2 field value: without the spaces and tabs around it, which an HTTP/1.1 server drops. */
-const httpClientH2Value = (value: string): u8[] => {
-  const length: i32 = toI32(value.length)
-  let from: i32 = length
-  let to: i32 = length
-  for (let i: i32 = 0; i < length; i++) {
-    if (!httpClientIsBlank(toI32(value.charCodeAt(i)))) {
-      from = from === length ? i : from
-      to = i + 1
-    }
-  }
-  return httpFieldBytes(value.substring(from, to))
-}
-
-const httpClientIsBlank = (c: i32): boolean => c === 32 || c === 9
+const httpClientH2Value = (value: string): u8[] => httpFieldBytes(httpClientTrim(value))
 
 /**
  * Starts a request on `h2` with the fields `httpClientRequestHead` would
@@ -3717,7 +3692,7 @@ const httpClientH2Begin = (
     sendNames.push(httpFieldBytes("content-length"))
     sendValues.push(httpFieldBytes(`${body.length}`))
   }
-  return h2.begin(sendNames, sendValues, body, method === "HEAD", httpClientBodyCap(options))
+  return h2.begin(sendNames, sendValues, body, httpClientBodyCap(options))
 }
 
 /** The sentence for a failed wait: the total timeout and a broken poll loop have fixed ones, anything else `text`. */
