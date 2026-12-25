@@ -59,8 +59,6 @@ const setters = (rt: Rt): void => {
   expect('the font at 16, the text black and no background', plain.fontPx === 16 && plain.ink === 0 && plain.fill === -1)
   plain.background(0)
   expect('a black background is a background', plain.fill === 0)
-  plain.background(-0x20)
-  expect('and a negative one is none', plain.fill === -1)
   expect('with neither look and no text', !plain.isChecked && !plain.isPressed && plain.shown() === '')
   tree.frame()
   same('a second frame has nothing to do', tree.frame(), NONE)

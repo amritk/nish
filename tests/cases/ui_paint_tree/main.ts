@@ -51,7 +51,7 @@ const change = (ui: Ui, n: UiNode): void => {
       n.background(colour())
       break
     case 4:
-      n.background(-1)
+      n.background(-0x20)
       break
     case 5:
     case 6:

@@ -8,8 +8,9 @@ frame redoes only that.
 `nish/ui/layout` works out where each box goes, by the rules of CSS flexbox.
 
 Those three modules have no window of their own and draw nothing, which is also
-what a test of a screen needs. A fourth, `nish/ui/app`, gives the tree
-[a window](#a-tree-in-a-window), where your program draws the nodes itself.
+what a test of a screen needs. `nish/ui/app` gives the tree
+[a window](#a-tree-in-a-window) and draws it there, and
+[`nish/ui/paint` and `nish/ui/paint-cpu`](#drawing-a-tree) draw it into memory.
 
 | You need | Reach for |
 | --- | --- |
@@ -22,11 +23,16 @@ what a test of a screen needs. A fourth, `nish/ui/app`, gives the tree
 | where a box ended up | [`x`, `y`, `w` and `h`](#where-each-box-goes) |
 | to end the bindings of a part of the screen | [a `Scope`](#ending-a-binding) |
 | a window that sleeps until something changes | [`UiApp`](#a-tree-in-a-window) from `nish/ui/app` |
+| a tree's pixels, with no window | [`Paint` and `CpuPainter`](#drawing-a-tree) |
+| a shape, a shadow or a gradient of your own | [a `DisplayList`](#a-list-of-your-own) |
 
 Every declaration is in the library reference, under
 [`nish/ui/node`](../../reference/ui/node.md),
-[`nish/ui/dirty`](../../reference/ui/dirty.md) and
-[`nish/ui/layout`](../../reference/ui/layout.md). The state comes from
+[`nish/ui/dirty`](../../reference/ui/dirty.md),
+[`nish/ui/layout`](../../reference/ui/layout.md),
+[`nish/ui/paint`](../../reference/ui/paint.md),
+[`nish/ui/paint-cpu`](../../reference/ui/paint-cpu.md) and
+[`nish/ui/display-list`](../../reference/ui/display-list.md). The state comes from
 [`nish/signals`](signals.md), so read that page first.
 
 ## A tree that follows its state
@@ -277,6 +283,114 @@ What to expect that differs from a browser:
   children, images and empty rows too. Keep the one that was there in a field of an
   object of yours, and call it for the nodes you do not measure yourself.
 
+## Drawing a tree
+
+`Paint` turns a tree into a list of things to draw, and a `CpuPainter` draws the
+list into memory. A `UiApp` does both for you, so use them for a picture with no
+window: a test, an image file, a terminal.
+
+<!-- nish:ok -->
+```ts picture.ts
+import { Rt, signal } from "nish/signals";
+import { makeUi } from "nish/ui/node";
+import { Paint } from "nish/ui/paint";
+import { CpuPainter } from "nish/ui/paint-cpu";
+
+const damage = (paint: Paint): string =>
+  `${paint.damageLeft(0)},${paint.damageTop(0)} to ${paint.damageRight(0)},${paint.damageBottom(0)}`;
+
+export const main = (): i32 => {
+  const rt = new Rt();
+  const ui = makeUi(rt);
+  const dot = signal(rt, 0xff0000);
+  const light = ui.row().width(20).height(20).bindBackground(dot.ref);
+  ui.row().width(200).height(60).padding(10).gap(10).background(0xf0f0f0)
+    .child(light)
+    .child(ui.text("Recording"));
+
+  const paint = new Paint(ui);
+  const painter = new CpuPainter();
+  if (!painter.resize(200, 60)) {
+    return 1;
+  }
+
+  ui.dirty.frame();
+  paint.update(200, 60);
+  painter.repaint(paint);
+  console.log(`drew ${damage(paint)}, the dot is ${painter.pixel(15, 15)}`);
+
+  dot.set(0x00ff00);
+  ui.dirty.frame();
+  paint.update(200, 60);
+  painter.repaint(paint);
+  console.log(`drew ${damage(paint)}, the dot is ${painter.pixel(15, 15)}`);
+  rt.close();
+  return 0;
+};
+```
+
+```console
+$ nish run picture.ts
+drew 0,0 to 200,60, the dot is 16711680
+drew 10,10 to 30,30, the dot is 65280
+```
+
+- **A node draws** its background, its border and its text. The border has the
+  colour of the text. A node with no `background`, or with one below 0, shows
+  what is under it.
+- **Children are drawn over their parent**, in order. One that is larger than its
+  parent is not cut off.
+- **`opacity` makes each thing in a node fainter on its own**, its children
+  included. Where two of them overlap, the lower one shows through.
+- **Text is drawn in one small font**, scaled to the `fontSize`. It has the
+  characters of ASCII, and draws one `?` for each byte of any other character.
+- **An image is not drawn yet**, and `checked` and `pressed` change nothing you
+  can see.
+
+`update` also works out the **damage**: the rectangles whose pixels may have
+changed since the last `update`, at most 8 of them. `repaint` draws only those.
+`damageCount` says how many there are.
+
+### A list of your own
+
+A `DisplayList` takes more than a node draws: round corners, gradients, shadows,
+arcs, images and clips. Its lengths are in pixels, and its colours have an alpha
+in front, `0xAARRGGBB`:
+
+<!-- nish:ok -->
+```ts card.ts
+import { DisplayList, opaque, Shape } from "nish/ui/display-list";
+import { CpuPainter } from "nish/ui/paint-cpu";
+
+export const main = (): i32 => {
+  const list = new DisplayList();
+  const card = new Shape().place(10, 10, 80, 40).round(8);
+  list.shadow(card, 12, 0x60000000);
+  list.fill(card, opaque(0xffffff));
+  list.gradient(new Shape().place(20, 20, 60, 6).round(3), 90);
+  list.stop(0, opaque(0x3366cc));
+  list.stop(1, opaque(0xcc3366));
+
+  const painter = new CpuPainter();
+  if (!painter.resize(100, 60)) {
+    return 1;
+  }
+  painter.clear(0xe0e0e0);
+  painter.draw(list);
+  console.log(painter.pixel(50, 40) === 0xffffff);   // the card
+  console.log(painter.pixel(11, 11) === 0xffffff);   // outside its round corner
+  console.log(painter.pixel(50, 53) < 0xe0e0e0);     // its shadow
+  return 0;
+};
+```
+
+```console
+$ nish run card.ts
+true
+false
+true
+```
+
 ## Ending a binding
 
 A binding belongs to the [`Scope`](signals.md#freeing-what-you-made) that is
@@ -429,21 +543,27 @@ run a program in a web page, where the page calls the exported `start` and `draw
   given as a press of a `MOUSE_WHEEL_*` button. How far it turned, `wheelX` and
   `wheelY`, is not given.
 - **`painter` draws every node, each frame.** [`x`, `y`, `w` and `h`](#where-each-box-goes)
-  say where each one is. Nothing draws text yet, so the program does.
+  say where each one is.
   `ui.dirty.laidOut` and `ui.dirty.painted` are the nodes that changed, so keep
   what you read from the others and read only those again.
+- **Leave `painter` unset and the tree is drawn for you**, as
+  [`Paint` draws it](#drawing-a-tree), over white. Give the bar a height and a
+  `background` and this program needs no `paint` of its own.
+  `app.paint.backdrop` is the colour behind the tree.
 - **Keep one `Camera2D` and one `SpriteBatch`**, and set the batch's `count` to 0
   to start a frame. A new camera for each frame keeps its memory until the
   program ends.
 
-One frame does its work in this order: the events, the layout, the painter. A
-change the painter makes comes too late for its own frame, so it asks for the
+One frame does its work in this order: the events, the layout, the drawing. A
+change `painter` makes comes too late for its own frame, so it asks for the
 next one.
 
 ### Over a game
 
 A game keeps the loop's own mode, which draws all the time. It draws itself first
-and calls `UiApp.draw` last, and the tree lands on top, in the same frame. Leave
+and calls `UiApp.draw` last, and the tree lands on top, in the same frame. It
+needs a `painter` for that: the picture `UiApp` draws by itself has no see-through
+parts, and it is under the frame's sprites. Leave
 `onEvent` unset in a game that reads its own input: an event is read once, so the
 two would each see some of them.
 

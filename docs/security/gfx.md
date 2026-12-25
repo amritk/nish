@@ -27,7 +27,7 @@ open ([Findings](#findings)).
 | `runtime/gfx/nish-gfx.c` | The `nishgfx_*` functions: handles over wgpu-native's objects, the device's error ring, a window's event ring, the pipeline and bind group builders, the offscreen target and its readback |
 | `runtime/gfx/nish-gfx.h` | Their declarations, which `nish c-import` binds |
 | `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts` | `nish/gfx` (WP89 S8): the game loop, sprite batch, texture table, input ring and framebuffer over std/gpu, which stage what the program and the window system hand them into fixed module arrays |
-| `std/ui/app.ts` | `nish/ui/app` (WP92 S4): runs a `nish/ui/node` tree on that game loop, and hands the program the events of its input ring |
+| `std/ui/app.ts` | `nish/ui/app` (WP92 S4): runs a `nish/ui/node` tree on that game loop, hands the program the events of its input ring, and gives the loop a picture of the tree |
 | `runtime/page-gfx.mjs` | `nish/page/gfx` (WP89 S8): the page that runs a `nish/gfx` game on WebGPU, turning the browser's key, pointer, touch and gamepad input into ring records and the module's sprite runs into draws |
 | `runtime/page-gfx-sprite.mjs` | The page's sprite half (WP111 S15), imported once a game makes a `SpriteBatch`: the sprite pipelines, the upload of the instances and the texture table out of the module's memory, and the draws |
 | `runtime/page-gfx-mesh.mjs` | The page's mesh half (WP111 S3), imported for a module that links `nish/gfx/mesh`: the vertex layouts, culling and entry points of its shaders, the upload of its meshes and of each frame's instances out of the module's memory, and the indexed draws |
@@ -1198,12 +1198,16 @@ more than 128.
 `std/ui/app.ts` runs a `nish/ui/node` tree on the game loop. It adds no new
 reader of the network, the terminal or another process: the events it hands to
 the program are the ones `gfxReadInput` already holds, which the
-[game input](#game-input-wp101-s2) section bounds, and it calls no host
-function. What it can get wrong is a frame: one that is never drawn, so a
+[game input](#game-input-wp101-s2) section bounds. It calls one
+host function, through `gfxPresentPixels`: with no `painter` set, each frame
+lends the runner the picture that `nish/ui/paint` and `nish/ui/paint-cpu` drew.
+The picture holds only what the program put in its tree, and `gfxPresentPixels`
+refuses a size its buffer does not fill. What it can get wrong is a frame: one that is never drawn, so a
 window stays stale, or one asked for with no change, so an idle window spends
 the processor. The checks below are in `tests/gfx/checks/ui.js`, over
-`examples/ui/todos.ts` and `examples/ui/hud.ts`, or in the two programs
-`tests/cases/ui_app_frame` and `tests/cases/ui_app_events`.
+`examples/ui/todos.ts` and `examples/ui/hud.ts`, or in the three programs
+`tests/cases/ui_app_frame`, `tests/cases/ui_app_events` and
+`tests/cases/ui_app_present`.
 
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |
@@ -1214,10 +1218,14 @@ the processor. The checks below are in `tests/gfx/checks/ui.js`, over
 | An app that waits for events spends nothing while nothing changes: at most 100 ms of CPU over 10 idle seconds, the bound `bench/gfx-idle` pins | `examples/ui/todos.ts` on `GFX_RUN_WAIT_EVENTS` | "gfx: examples/ui/todos.ts: a waiting nish/ui app spends at most 100 ms of CPU over 10 idle seconds" and "gfx: nish/ui/app: a turn in which nothing changed waits and draws nothing", against "gfx: examples/ui/todos.ts: a mutant that does not wait for events fails the idle check" and "gfx: nish/ui/app: a mutant where the todo list does not wait for events fails its check" |
 | A game under a tree keeps its rate, and the tree is drawn over it in the same frame | `examples/ui/hud.ts` | "gfx: examples/ui/hud.ts draws a frame every turn, whether or not the HUD changed" and "gfx: examples/ui/hud.ts draws its bar over the game's own sprite, in the same frame", against "gfx: nish/ui/app: a mutant where the HUD's game waits for events fails its check" and "gfx: nish/ui/app: a mutant where the HUD is drawn before the game fails its check" |
 | A `draw` called from `painter` or `onEvent` answers `false` and draws nothing, so a hook cannot recurse until the stack ends | the `drawing` test in `UiApp.draw` | "an event cannot draw the frame it is in" (`tests/cases/ui_app_events`) and "a painter cannot draw the frame it is in" (`tests/cases/ui_app_frame`) |
+| The picture is no larger than the window, which the runner would refuse and so leave blank, whatever viewport and scale the program set | `sidePixels` (`std/ui/app.ts`) | "a viewport larger than the window is cut to it" and "a viewport is presented in device pixels" (`tests/cases/ui_app_present`) |
+| The picture is given to the runner in each frame, one in which nothing changed included, because the runner starts each frame empty | `UiApp.present` | "a frame that changed nothing presents the same picture" (`tests/cases/ui_app_present`) |
 
-What no mutant in the check file fails is GFX-33. (1) Two things are held by
-the two programs above and by no mutant. The `drawing` test is held by both, and
-the constructor's look at what is marked already by `ui_app_frame` alone. Each
+What no mutant in the check file fails is GFX-33. (1) Four things are held by
+the three programs above and by no mutant. The `drawing` test is held by
+`ui_app_frame` and `ui_app_events`, the constructor's look at what is marked
+already by `ui_app_frame` alone, and the picture's size and its presenting in
+each frame by `ui_app_present`. Each
 program named failed when its line was removed once by hand. (2) The two latency checks, "gfx: examples/ui/todos.ts: a key
 press reaches its presented frame within 100 ms" and "gfx:
 examples/ui/todos.ts: a mark the painter makes reaches its presented frame

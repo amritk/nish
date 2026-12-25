@@ -847,7 +847,7 @@ sw.case.2:
   br label %sw.end
 
 sw.case.3:
-  %7 = call %struct.UiNode* @nish.UiNode.background(%struct.UiNode* %n, i32 -1)
+  %7 = call %struct.UiNode* @nish.UiNode.background(%struct.UiNode* %n, i32 -32)
   br label %sw.end
 
 sw.case.4:

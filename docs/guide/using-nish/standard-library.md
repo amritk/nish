@@ -4224,6 +4224,14 @@ Where the boxes of that tree go, by the rules of CSS flexbox: `grow`, `shrink`,
 a node then answers `x()`, `y()`, `w()` and `h()`. The page is the same,
 [Native UI](ui.md#where-each-box-goes).
 
+## `nish/ui/paint`, `nish/ui/paint-cpu` and `nish/ui/display-list`
+
+The picture of that tree, which is what a `UiApp` with no `painter` shows. A
+`Paint` makes a `DisplayList` of what the nodes draw and works out which parts
+changed, and a `CpuPainter` draws the list into memory, with no window. A list
+can also hold round corners, gradients, shadows, arcs, images and clips of your
+own. See [Drawing a tree](ui.md#drawing-a-tree).
+
 ## `nish/credential`
 
 A program's tokens and passwords, kept between runs: a `CredentialStore` with

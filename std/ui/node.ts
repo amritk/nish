@@ -230,7 +230,7 @@ export class UiNode {
   fontPx: i32 = 16
   /** The colour of the text. */
   ink: i32 = 0
-  /** The colour behind the content, or -1 when what is under the node shows there. */
+  /** The colour behind the content. Below 0, what is under the node shows there. */
   fill: i32 = -1
   /** @internal */
   readonly id: i32
@@ -1147,9 +1147,8 @@ export class UiNode {
    * @returns the node.
    */
   background(v: i32): UiNode {
-    const fill = atLeast(-1, v)
-    if (fill !== this.fill) {
-      this.fill = fill
+    if (v !== this.fill) {
+      this.fill = v
       this.ui.dirty.paint(this)
     }
     return this
