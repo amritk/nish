@@ -54,6 +54,8 @@ export class pool {
 
 export const twice_inline_: i32 = 1
 
+export declare let arg0: i32
+
 declare function pool_new_inline(used: i32): CPtr | null
 declare function pool_free_inline(p: CPtr): void
 declare function pool_used_inline(p: CPtr): i32
@@ -69,7 +71,6 @@ export declare function ADD_ARG0_macro(arg0: i32): i32
 export declare function puts_macro(arg0: i32): i32
 
 /* Not bound:
- *   arg0: a variable, which the generator does not bind
  *   NEVER_NULL: not an integer constant
  *   NOT_NULL: not an integer constant
  *   NN: not an integer constant

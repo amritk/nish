@@ -2,6 +2,7 @@
 // Target: x86_64-unknown-linux-gnu
 // Data model: LP64
 // Plain char: signed
+// Companion: survey.c, which defines functions this module declares. List it in nish.link.sources.
 // Regenerate: nish c-import survey.h --target x86_64-unknown-linux-gnu -o survey.ts
 
 declare class OutPtr {
@@ -56,6 +57,7 @@ export declare function survey_sum_f64(xs: CPtr | null, n: u64): f64
 export declare function survey_exec_argv(argv: CPtr | null): i32
 export declare function survey_num_get(n: CPtr): i32
 export declare function survey_flags_get(f: CPtr): i32
+export declare function survey_twice_inline(x: i32): i32
 
 /* Not bound:
  *   struct survey_db: stays a `CPtr`: `survey_open` takes a pointer to a pointer to it, which only a `CPtr` can stand for
@@ -68,7 +70,6 @@ export declare function survey_flags_get(f: CPtr): i32
  *   survey_printf: variadic
  *   survey_vprintf: parameter `ap` is a `va_list`
  *   SURVEY_OPEN: a function-like macro
- *   survey_twice: has no symbol to link (static or inline)
  *   survey_on_event: parameter `cb` is a function pointer
  *   survey_current: returns a function pointer
  */

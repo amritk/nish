@@ -98,6 +98,9 @@ export const four_inline: i32 = 1
 export const FIVE_macro: i32 = 2
 export const three_inline: i32 = 3
 
+export declare let two_inline: i32
+export declare let box_ender: CPtr | null
+
 declare function box_new(): CPtr | null
 declare function p(b: CPtr): void
 declare function box_name(b: CPtr, name: string | null): i32
@@ -143,8 +146,6 @@ export declare function SIX_macro_(arg0: i32): i32
  *   both_new: returns an owned pointer, which needs a handle class: a struct tag and a typedef both name `both`
  *   cafe_new: returns a pointer to a type the generator cannot read
  *   cafe_free: parameter `c` is a pointer to a type the generator cannot read
- *   two_inline: a variable, which the generator does not bind
  *   box_destroy: its text names `p`, which takes the pointer the handle class `box` frees
- *   box_ender: a variable, which the generator does not bind
  *   box_copy: parameter `with` is a function pointer
  */
