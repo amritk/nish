@@ -721,6 +721,7 @@ class HpackDecoder
 | Member | |
 | --- | --- |
 | `new HpackDecoder(settingsLimit: i32, maxHeaderListSize: i32)` | A decoder with an empty table, holding no working storage until the first `decode`. |
+| `copyFloor: i64` | Octets a block may always have copied, whatever `HPACK_COPY_FACTOR` allows it. 0 by default. A field's copies cost at most twice its size, so at twice the header-list limit no list within it is ever refused for its copies. |
 | `maxHeaderListSize: i32` | The header-list limit, in octets counted as RFC 9113 §6.5.2 counts them: the field that takes the block's running total past it, and every one after, is dropped and `decode` answers `HPACK_LIST_TOO_LARGE`. |
 | `names: u8[][]` | The names of the last block's fields, in order: the fields before the list passed its limit, and none after a negative answer. Each array is the decoder's, valid until the next `decode`. |
 | `neverIndexed: boolean[]` | Whether each field of the last block came never indexed (§6.2.3), by the same position as `names`. |

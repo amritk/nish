@@ -96,7 +96,8 @@ which it cannot once a response head, interim or final, has arrived),
 - `H2_CLIENT_GOAWAY` (the server is going away: `lastStreamId`; every open
 stream above it is answered next as an `H2_CLIENT_RESET`, with
 `notProcessed` unless the server had answered it),
-- and `H2_CLIENT_ERROR`, final: the connection broke a rule, a GOAWAY with
+- and `H2_CLIENT_ERROR`, final: the connection broke a rule, or a header
+section a limit (`headersTooLarge`, `headersTooManyFrames`); a GOAWAY with
 `errorCode` is queued, every stream still open is lost, and every later
 `next` answers it again.
 
@@ -163,7 +164,7 @@ class Http2ClientConnection
 
 | Member | |
 | --- | --- |
-| `new Http2ClientConnection(given: Http2ClientConfig)` | A connection that has sent nothing yet. Every buffer it keeps is allocated here. |
+| `new Http2ClientConnection(given: Http2ClientConfig)` | A connection that has sent nothing yet. Every buffer it keeps is allocated here; only the one for header blocks grows later, towards `maxHeaderBlock`, and only as a larger block comes. |
 | `active: i32` | How many streams are open. |
 | `bodyLength: i64` | How many body bytes the last final response says it has: 0 for a HEAD, a 204 or a 304, whatever its `content-length`, and -1 when it does not say, which one that ends with its head need not: `endStream` tells those apart. |
 | `data: u8[]` | The bytes `dataStart` and `dataLength` point into, the input buffer, until the next `feed`. |
@@ -173,6 +174,7 @@ class Http2ClientConnection
 | `errorCode: i64` | The error code of an `H2_CLIENT_RESET`, `H2_CLIENT_GOAWAY` or `H2_CLIENT_ERROR`; a peer may send any 32 bits. |
 | `fields: HttpFields` | The last response head or trailers, until the next header block on any stream is read. |
 | `headersTooLarge: boolean` | Whether the last `H2_CLIENT_RESET` or `H2_CLIENT_ERROR` was for a header section past `maxHeaderListSize` or `maxHeaderBlock`. Its `errorCode` is ENHANCE_YOUR_CALM, as other excesses' is. |
+| `headersTooManyFrames: boolean` | Whether the last `H2_CLIENT_ERROR` was for a header block cut into more than 64 frames and one more for every 1024 bytes of it. Its `errorCode` is ENHANCE_YOUR_CALM. |
 | `lastActive: i64` | When bytes last moved for the connection, in `monotonicNanos`. `begin` starts it; set it to the current time whenever you have read or written bytes, since the connection reads no clock. Left alone, `idleTimeout` runs from `begin` however busy the connection is. |
 | `lastStreamId: i32` | The highest stream the server says it may have acted on, from the last `H2_CLIENT_GOAWAY`. |
 | `notProcessed: boolean` | Whether the stream of the last `H2_CLIENT_RESET` was never acted on: the server refused it with REFUSED_STREAM, or its GOAWAY left it out, and no response head, not even an interim one, had come. Such a request may be sent again on another connection, whatever its method (§8.7). Go by this and not by `errorCode`, which is REFUSED_STREAM for an answered request too. |

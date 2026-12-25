@@ -234,8 +234,8 @@ fetch to the same place reuses it once the last body has been read to its
 end; a fetch while a body is unread closes it, and the old reader answers an
 error. "The same place" is the origin, the proxy with its credentials, and
 for https the trust roots and distrusted keys the server was checked against:
-a fetch that differs in any of them, or in its outbound policy, opens its
-own. A reused connection the server closed while it sat idle is the one
+a fetch that differs in any of them, in its outbound policy or in
+`maxHeaderBytes` or `maxBodyBytes`, opens its own. A reused connection the server closed while it sat idle is the one
 failure a client cannot avoid, so a request with an idempotent method that
 fails on it before any response byte arrives is sent once more on a fresh
 connection (RFC 9110 §9.2.2). A POST is sent twice only when an HTTP/2
