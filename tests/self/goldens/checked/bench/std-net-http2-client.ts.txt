@@ -838,13 +838,14 @@ function hpackGiveBack(work: HpackWork, list: u8[][]): void -> @nish.hpackGiveBa
   callee +1:15 HpackWork.classOf -> @nish.HpackWork.classOf
   callee +2:5 hpackEmpty -> @nish.hpackEmpty
 function HpackEncoder.constructor(this: HpackEncoder, maxSize: i32): void -> @nish.HpackEncoder.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: maxSize
-  calls: nish.HpackHuffman.constructor nish.HpackTable.constructor nish_alloc_struct
+  calls: nish.HpackHuffman.constructor nish.HpackTable.constructor nish.HpackTable.resize nish_alloc_struct
   pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:18 new HpackTable -> @nish.HpackTable.constructor
-  callee +1:20 new HpackHuffman -> @nish.HpackHuffman.constructor
+  callee +1:5 HpackTable.resize -> @nish.HpackTable.resize
+  callee +2:20 new HpackHuffman -> @nish.HpackHuffman.constructor
 function HpackEncoder.setMaxTableSize(this: HpackEncoder, maxSize: i32): void -> @nish.HpackEncoder.setMaxTableSize [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
