@@ -33,8 +33,9 @@
  * `lib.es2022`'s**, which a program is checked against: a second declaration
  * would clash with it, so the interfaces at the foot of this file merge into
  * lib's, adding Nish's documentation and no signature narrower than lib's.
- * `nish`'s surface is lib's less what it defers — no `entries`, no `for...of`
- * over a `Map` itself — with `keys()` and `values()` admitted
+ * `nish`'s surface is lib's less what it refuses — no `entries`, no `for...of`
+ * over a `Map` itself, since `forEach((value, key) => ...)` walks keys with
+ * values — with `keys()` and `values()` admitted
  * only as the iterable of a `for...of`, and `get`'s `V | undefined` only as a
  * `const`'s initialiser, the left of `??` or an operand of `=== undefined`,
  * none of which `tsc` can know (docs/LANGUAGE.md -> `Map` and `Set`).
@@ -7181,15 +7182,18 @@ interface StringConstructor {
  * arguments in this version"); the type arguments are written out, except that
  * a `const` or `let` annotated with the type takes them from the annotation,
  * and a bare `new Map()` is refused: "`Map` is generic: it must be written with
- * its type arguments". The members are JavaScript's, less `entries` (there
- * is no destructuring); `forEach(f)` is the `for...of` walk with `f`, an arrow
+ * its type arguments". The members are JavaScript's, less `entries`;
+ * `forEach(f)` is the `for...of` walk with `f`, an arrow
  * or a top-level function of the value and optionally the key, inlined;
  * anything else is refused as if it did not exist. `set` answers the receiver,
  * so calls chain.
  *
  * `keys()` and `values()` are iterators, admitted only as the iterable of a
  * `for...of`: stored, passed, returned or dropped, they are refused (NL2372,
- * NL2373, NL2374, NL2358), and `for (const e of m)` needs `entries()` (NL2375).
+ * NL2373, NL2374, NL2358), and `for (const e of m)` over a `Map` is refused (NL2375):
+ * `forEach((value, key) => ...)` visits each key with its value, and a walk
+ * that has to stop early walks `keys()` and calls `get`, since a `forEach`
+ * callback cannot `break`, or `return` from the function around it.
  * The walk visits entries in insertion order, skips a deleted key not yet
  * reached, visits a key set during the walk later in the same walk, and keeps a
  * re-set key in its place, as JavaScript's does.

@@ -1480,10 +1480,10 @@ export const checkMemberAssignment = (ctx: CheckContext, expr: Node, scope: Scop
  * WP32: a member of the global `Map` or `Set` that a program may not name, in
  * a module other than `std/collections.ts` (docs/wp32-map.md §4.2, §7).
  * Answers true when it reported one. What a program sees is JavaScript's
- * surface less what this version defers: `keys()` and `values()` are
- * iterators, legal only as the iterable of a `for...of` (`checkWalkIterable`),
- * and `entries` waits for destructuring. A call of `get` is not a method of
- * the class at all (`checkMapGet`), and neither is one of `forEach`
+ * surface less what Nish refuses: `keys()` and `values()` are iterators,
+ * legal only as the iterable of a `for...of` (`checkWalkIterable`), and there
+ * is no `entries`, as `forEach` walks keys with values. A call of `get` is not
+ * a method of the class at all (`checkMapGet`), and neither is one of `forEach`
  * (`checkCollectionForEach`). Every other member is the table's own and
  * is refused as if it did not exist, which under `tsc` it does not.
  */
@@ -1516,7 +1516,7 @@ const refuseCollectionMember = (ctx: CheckContext, info: StructInfo, at: Node, c
   if (name === "entries") {
     ctx.errorAtProperty(
       at,
-      `\`entries\` is not available on \`${shown}\`: a \`Map\` or \`Set\` in this version has no \`entries\`, because a \`[key, value]\` pair is a two-type tuple; \`forEach((value, key) => ...)\` visits each key with its value`
+      `\`entries\` is not available on \`${shown}\`: a \`Map\` or \`Set\` has no \`entries\`; \`forEach((value, key) => ...)\` visits each key with its value`
     )
     return true
   }

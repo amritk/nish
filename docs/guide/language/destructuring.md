@@ -93,9 +93,11 @@ export const main = (): i32 => {
 };
 ```
 
-This prints `14`. The walk must be over an array; a `Map`'s entries are
-`[key, value]` pairs of two types, which Nish does not have, so walk `keys()`
-and call `get` instead ([Maps and sets](maps-and-sets.md)).
+This prints `14`. The walk must be over an array. For a `Map`, call
+`m.forEach((value, key) => ...)`, which visits each key with its value; a walk
+that has to stop early walks `keys()` and calls `get`, because a `forEach`
+callback cannot `break`, or `return` from the function around it
+([Maps and sets](maps-and-sets.md)).
 
 ## What is not supported
 

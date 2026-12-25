@@ -4818,9 +4818,11 @@ and every decision below are [wp32-map.md](https://github.com/amritk/nish/blob/m
 (`tests/cases/map_key_str`, `set_str`). `size` cannot be assigned:
 `` `size` of `Map<string, i32>` is read-only `` (`reject_map_size_assign`).
 What `get` answers, and the iterators `keys()` and `values()`, have rules of
-their own, below. There is no `entries`, because a `[key, value]` pair is a
-two-type tuple (`reject_map_entries`, `reject_map_iter_entries_call`):
-`m.forEach((value, key) => ...)` visits each key with its value.
+their own, below. A `Map` or `Set` has no `entries`
+(`reject_map_entries`, `reject_map_iter_entries_call`):
+`m.forEach((value, key) => ...)` visits each key with its value. A walk that
+has to stop early walks `m.keys()` and calls `m.get(k)`, since a `forEach`
+callback cannot `break`, or `return` from the function around it.
 
 **`forEach` is the `for...of` walk with the callback inlined.**
 The checker rewrites the call to a template of `std/collections.ts`
@@ -5171,10 +5173,11 @@ the iterable of a `for...of` are refused, naming the place:
 | a `return`, or a concise arrow body | ` cannot be returned` | `reject_map_iter_returned` (NL2374) |
 | anywhere else, a dropped result or an uncalled `m.keys` included | `` can only be the iterable of a `for...of` `` | `reject_map_iter_statement`, `reject_map_iter_uncalled`, `reject_map_values` (NL2358) |
 
-`for (const e of m)` over a `Map` itself would walk `entries()`, whose
-`[key, value]` pairs are two-type tuples:
-`` `for...of` over `Map<string, i32>` needs `entries()` ``, with the
-rewrite, `for (const k of m.keys())` (`reject_map_iter_entries`, NL2375).
+`for...of` over a `Map` itself is refused:
+`` `for...of` over `Map<string, i32>` is refused ``, with every rewrite,
+`for (const k of m.keys())`, a walk of `values()`, or
+`forEach((value, key) => ...)`, which visits each key with its value
+(`reject_map_iter_entries`, NL2375).
 It reports once: the variable is an error that its body reads without a
 second report (`reject_map_iter_recovery`). A spread is refused as it is
 in any array literal (`reject_map_iter_spread`, NL2237), `for...in` is Phase 0's NL1056 as it is over
