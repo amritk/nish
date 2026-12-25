@@ -976,8 +976,8 @@ const pgAsyncStartup = async (
       const doubled: i64 = toI64(size) * toI64(2) < cap ? toI64(size) * toI64(2) : cap
       const need: i64 = toI64(handshake.need)
       const grown: u8[] = pgAsyncZeroed(toI32(doubled > need ? doubled : need))
-      for (let i: i32 = 0; i < size && i < toI32(grown.length); i++) {
-        grown[i] = input[i]
+      if (!tryCopyBytes(grown, 0, input, 0, handshake.inputEnd())) {
+        return false
       }
       input = grown
     }

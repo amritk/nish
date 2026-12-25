@@ -217,9 +217,10 @@ import {
   setI32BE,
   setI64BE,
   setU16BE,
+  tryCopyBytes,
 } from "nish/bytes"
 import { base64StdPadDecode, base64StdPadEncode, base64StdPadEncodeInto } from "nish/crypto/base64url"
-import { timingSafeEqual } from "nish/crypto/ct"
+import { ditEnter, ditLeave, timingSafeEqual } from "nish/crypto/ct"
 import { hmacCopySha256 } from "nish/crypto/hmac"
 import {
   scramSha256ClientProof,
@@ -924,10 +925,13 @@ export class PgScramScratch {
     proof: u8[],
     signature: u8[]
   ): boolean {
+    // Data-independent timing, as `nish/crypto/hmac` runs its own computations.
+    const entered: boolean = ditEnter()
     const made: boolean =
       exposeWith(password, this, pgScramKey) &&
       this.derive(salt, iterations) &&
       this.sign(authMessage, proof, signature)
+    ditLeave(entered)
     pgWipeHasher(this.inner)
     pgWipeHasher(this.outer)
     pgWipeHasher(this.work)
@@ -1195,7 +1199,8 @@ const pgFieldsFill = (b: u8[], body: i32, end: i32): boolean => {
  * a caller that wants the socket and not a `PgConnection`. Its fields are
  * numbers: the buffers, the password and the ServerSignature stay the
  * caller's locals, so the memory of a handshake is given back when the
- * caller returns, and wiping the signature is the caller's to do.
+ * caller returns. The signature is wiped here once it has been checked; on
+ * every other way out, wiping it is the caller's to do.
  * @internal Used by `pgAsyncStartup` in std/net/postgres-async.ts.
  */
 export class PgHandshake {
@@ -3091,17 +3096,11 @@ export class PgConnection {
 
   private putBytes(bytes: u8[]): void {
     const n: i32 = toI32(bytes.length)
-    let k: i32 = this.outEnd
+    const k: i32 = this.outEnd
     this.reserve(toI64(k) + toI64(n))
-    const b: u8[] = this.out
-    if (k < 0) {
-      return
+    if (tryCopyBytes(this.out, k, bytes, 0, n)) {
+      this.outEnd = toI32(toI64(k) + toI64(n))
     }
-    for (let i: i32 = 0; i < n && i < toI32(bytes.length) && k < toI32(b.length); i++) {
-      b[k] = bytes[i]
-      k++
-    }
-    this.outEnd = k
   }
 
   /** Starts a message of `type`; answers where, for `endMessage`. */

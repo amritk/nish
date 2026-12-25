@@ -3899,6 +3899,23 @@ export const netStartupSections = () => {
             bodies.set(m[1], m[0])
           }
         }
+        // As `nish/crypto/hmac` does: every computation keyed by the password lies
+        // between the two halves of the pair, read before `opt` can inline it.
+        const proveBody =
+          failure === ""
+            ? (/^define [^\n]*@nish\.PgScramScratch\.prove\([\s\S]*?\n\}/m.exec(
+                fs.readFileSync(path.join(dir, "postgres.ll"), "utf8")
+              )?.[0] ?? "")
+            : ""
+        const calls = [...proveBody.matchAll(/call [^\n]*?@"?(nish\.[\w.$]+)"?\(/g)].map((m) => m[1])
+        const keyed = [".pgScramKey", ".derive", ".sign"].map((end) =>
+          calls.findIndex((name) => name.endsWith(end))
+        )
+        check(
+          "std_postgres_async: PgScramScratch.prove computes between ditEnter and ditLeave",
+          calls[0] === "nish.ditEnter" && keyed.every((at) => at > 0 && at < calls.indexOf("nish.ditLeave")),
+          failure || `prove calls: ${calls.join(", ")}`
+        )
         // None of these functions recurses.
         const wipesUnder = (symbol) => {
           const body = bodies.get(symbol) ?? ""
