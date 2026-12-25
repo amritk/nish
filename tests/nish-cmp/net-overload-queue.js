@@ -12,6 +12,6 @@ export const declared = [
     program: "tests/link/net_serve_slow_handlers/main.ts",
     file,
     changelog,
-    why: "HandlerLimits gains lifoAfterMs and shedAfterMs, HttpRequest gains queuedAt and HttpHandler keeps the limits, the shed answer and its count, so the three structs grow and the module that lays them out moves",
+    why: "HandlerLimits gains lifoAfterMs and shedAfterMs, HttpRequest gains queuedAt and HttpHandler keeps the limits, the shed answer and its count and two HandlerQueue rings where it had one array, so the three structs grow, a fourth is new and the module that lays them out moves",
   })),
 ]

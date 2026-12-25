@@ -27,6 +27,10 @@ export class Rig {
   text: u8[]
   port: i32 = 0
   failures: i32 = 0
+  /** What `check` said, printed by `report` once the attempt counts. */
+  lines: string[] = []
+  /** Whether this machine stalled past a limit the case had to stay inside, so the attempt says nothing. */
+  slow: boolean = false
 
   constructor(limits: HandlerLimits) {
     const router = new Router(new RouterLimits())
@@ -38,9 +42,16 @@ export class Rig {
   }
 
   check(name: string, ok: boolean): void {
-    console.log(ok ? `PASS  ${name}` : `FAIL  ${name}`)
+    this.lines.push(ok ? `PASS  ${name}` : `FAIL  ${name}`)
     if (!ok) {
       this.failures += 1
+    }
+  }
+
+  /** Marks the attempt slow unless less than `ms` has passed since `from`. */
+  within(from: i64, ms: i32): void {
+    if (monotonicNanos() - from >= toI64(ms) * toI64(1000000)) {
+      this.slow = true
     }
   }
 
@@ -105,6 +116,11 @@ export class Rig {
     if (r === null) {
       return -1
     }
+    return this.answer(r)
+  }
+
+  /** Answers a request `take` gave out with its number, which it returns. */
+  answer(r: HttpRequest): i32 {
     const id: i32 = r.paramDecimal(ZERO)
     const body: u8[] = ascii(`${id}`)
     this.h.send(r, 200, this.text, body, ZERO, toI32(body.length))
@@ -121,6 +137,27 @@ export class Rig {
     }
     return all
   }
+}
+
+/**
+ * Runs a case until an attempt is not `slow`, five times at most and starting
+ * none after `PATIENCE`, and prints the last: a stall the case cannot tell
+ * from the queue's own wait is tried again rather than failed. Answers its
+ * failures.
+ */
+export const attempt = (run: () => Rig): i32 => {
+  const deadline: i64 = monotonicNanos() + PATIENCE
+  let rig: Rig = run()
+  for (let k: i32 = 1; k < 5 && rig.slow && monotonicNanos() < deadline; k++) {
+    rig = run()
+  }
+  if (rig.slow) {
+    rig.check("an attempt stays inside its limits", false)
+  }
+  for (const line of rig.lines) {
+    console.log(line)
+  }
+  return rig.failures
 }
 
 /** A client: its socket, and what it has read and not yet consumed. */
@@ -144,9 +181,23 @@ export class Client {
     netClose(loop)
   }
 
-  /** Sends `GET /n/<id>`, which a fresh socket's buffer always holds whole. */
+  /** Sends `GET /n/<id>`. */
   ask(id: i32): void {
-    const bytes: u8[] = ascii(`GET /n/${id} HTTP/1.1\r\nHost: t\r\n\r\n`)
+    this.pipeline(id, 1)
+  }
+
+  /** Sends `n` requests numbered from `id` in one write, which a fresh socket's buffer holds whole. */
+  pipeline(id: i32, n: i32): void {
+    let text: string = ""
+    for (let k: i32 = 0; k < n; k++) {
+      text = `${text}GET /n/${id + k} HTTP/1.1\r\nHost: t\r\n\r\n`
+    }
+    this.write(text)
+  }
+
+  /** Sends `text`, which a fresh socket's buffer holds whole. */
+  write(text: string): void {
+    const bytes: u8[] = ascii(text)
     if (netWrite(this.fd, bytes, ZERO, toI32(bytes.length)) !== toI32(bytes.length)) {
       panic("short write")
     }
@@ -154,6 +205,13 @@ export class Client {
 
   close(): void {
     netClose(this.fd)
+  }
+
+  /** Reads and drops everything that has arrived. */
+  drain(): void {
+    while (netRead(this.fd, this.buf, ZERO, toI32(this.buf.length)) > 0) {
+      this.length = 0
+    }
   }
 
   /** Where `text` first appears in what was read, or -1. */

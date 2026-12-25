@@ -595,20 +595,24 @@ off, by default:
 
 - `HandlerLimits.lifoAfterMs`: while the oldest queued request has waited
   longer than this, `h.take()` gives out the newest one. Below it, the oldest
-  goes first as always.
-- `HandlerLimits.shedAfterMs`: a request queued longer than this is answered
-  `503` with `Retry-After: 1` by `h.wait()`, and the program never sees it.
-  `h.shed()` counts them.
+  goes first as always. The requests a connection pipelines are not newer than
+  the rest of the queue: only the first of a burst is, and the others wait
+  behind the other connections' requests.
+- `HandlerLimits.shedAfterMs`: before it returns, `h.wait()` answers `503` with
+  `Retry-After: 1` to every request queued longer than this, and those are not
+  handed to the program. `h.shed()` counts them.
 
 Set `shedAfterMs` above `lifoAfterMs` whenever you set the latter. Newest
 first alone leaves an old request waiting while newer ones keep arriving.
 
-They act only on requests left queued from one `h.wait()` to the next. A
-program that empties the queue every turn, as `while (h.ready())` does, sees
-no difference, however slow each request is: what arrives while it works
-waits in the kernel, where the handler cannot see its age. To use them, take a
-bounded number of requests a turn, and call `h.wait(0)` while `h.ready()` is
-true so the wait does not block with requests queued. `h.oldestWaitMs()` is
+Both compare a request's age as of the last `h.wait()`, and only `h.wait()`
+sheds, so a request that passes the limit after it can still be handed over.
+Time spent in the kernel before the handler read the request does not count.
+To use them, take a bounded number of requests a turn, and call `h.wait(0)`
+instead of a longer wait while `h.ready()` is true: a wait that blocks with a
+request queued can shed it when it returns. Ask `h.ready()` after the last
+answer of the turn, because an answer can queue its connection's next
+request. `h.oldestWaitMs()` is
 the age of the oldest queued request, which is worth exporting as a metric
 either way. One connection's answers always go out in the order it asked.
 

@@ -1,3 +1,4 @@
+PASS  both limits default to 0
 PASS  a request waits 100 ms
 PASS  by default it is served all the same
 PASS  two requests are queued
@@ -17,7 +18,11 @@ PASS  the second is served: 2
 PASS  the answers come in the order asked
 PASS  a client hangs up while queued
 PASS  its request is neither shed nor handed over
-PASS  a queue emptied every turn is never old, at 20 ms a request
+PASS  a request queued by an answer 300 ms into the turn is not overdue
+PASS  and is served
+PASS  one queued after the last ready() is shed by a wait that blocks
+PASS  behind the first's answer
+PASS  requests answered in the turn that read them are never old, at 20 ms each
 PASS  so all are served and none is shed: 12
 limits: HttpHandler: lifoAfterMs -1 and shedAfterMs 0 need at least 0
 limits: HttpHandler: lifoAfterMs 0 and shedAfterMs -1 need at least 0

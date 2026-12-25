@@ -28,11 +28,14 @@ before the fix (HANDLER-9 to HANDLER-12): a draining connection that kept
 reading pipelined requests, a listener that spun the loop when an accept
 failed for want of descriptors, length checks that missed bytes still
 pending, and `sendJson` sending a value no `json()` began. Newest-first
-order under overload, off by default, came with two more, fixed the same way:
-an old request left waiting behind newer ones (HANDLER-20), and a queue that
-grew with the clients that hung up behind it (HANDLER-21).
+order and shedding under overload, both off by default, came with four more,
+fixed the same way: an old request left waiting behind newer ones
+(HANDLER-20), a queue that grew with the clients that hung up behind it
+(HANDLER-21), a pipelining connection served its whole buffer ahead of
+everyone (HANDLER-22), and a request shed for time it had not waited
+(HANDLER-23).
 
-A fifth, a body trickled a byte at a time inside the carrier's idle timeout,
+A body trickled a byte at a time inside the carrier's idle timeout,
 holds a slot no longer than `bodyTimeout` (HANDLER-5). None is left open. Three
 properties are the program's, by design, and are recorded as accepted: how many
 taken requests it holds unanswered (HANDLER-7), what it does with a
@@ -56,7 +59,7 @@ is no bomb risk but leaves the decoding to the program.
 
 | File | Functions |
 | --- | --- |
-| `std/net/handler.ts` | `HandlerLimits` (`listen`); `HttpRequest` (`methodIs`, `pathIs`, `tryParamStart`, `tryParamEnd`, `paramIs`, `param`, `paramDecimal`, `paramAt`, `query`, `hasQuery`, `queryIndex`, `header`, `tryValueStart`, `tryValueEnd`, `headerIs`); `HttpHandler` (`watch`, `fired`, `wait`, `deferSends`, `flush`, `sends`, `owable`, `settle`, `expireBodies`, `drain`, `shed`, `oldestWaitMs`, `queued`, `dequeue`, `oldest`, `queuedFor`, `newestFirst`, `shedOverdue`, `makeRoom`, `acceptAll`, `endAcceptRest`, `drive`, `roomy`, `begin`, `route`, `gather`, `whole`, `decode`, `enqueue`, `resume`, `pushPending`, `finish`, `obtain`, `release`, `releaseReading`, `closeSlot`, `forget`, `sweep`, `ready`, `take`, `before`, `after`, `field`, `live`, `pooled`, `connections`, `resting`, `start`, `write`, `put`, `keep`, `end`, `send`, `sendFields`, `empty`, `json`, `sendJson`, `problem`, `writeProblem`, `writeProblemObject`, `refuse`, `allowFor`, `heldBytes`, `holdBody`); the helpers `handlerAllowAppend`, `handlerWithAdded`, `handlerGrown`, `handlerSpanIs`, `handlerDecimal`, `handlerFormByte`, `handlerFormIs`, `handlerFormDecode` |
+| `std/net/handler.ts` | `HandlerLimits` (`listen`); `HttpRequest` (`methodIs`, `pathIs`, `tryParamStart`, `tryParamEnd`, `paramIs`, `param`, `paramDecimal`, `paramAt`, `query`, `hasQuery`, `queryIndex`, `header`, `tryValueStart`, `tryValueEnd`, `headerIs`); `HttpHandler` (`watch`, `fired`, `wait`, `deferSends`, `flush`, `sends`, `owable`, `settle`, `expireBodies`, `drain`, `shed`, `oldestWaitMs`, `waiting`, `endOf`, `source`, `queued`, `dequeue`, `oldest`, `queuedFor`, `newestFirst`, `shedOverdue`, `makeRoom`, `acceptAll`, `endAcceptRest`, `drive`, `roomy`, `begin`, `route`, `gather`, `whole`, `decode`, `enqueue`, `resume`, `pushPending`, `finish`, `obtain`, `release`, `releaseReading`, `closeSlot`, `forget`, `sweep`, `ready`, `take`, `before`, `after`, `field`, `live`, `pooled`, `connections`, `resting`, `start`, `write`, `put`, `keep`, `end`, `send`, `sendFields`, `empty`, `json`, `sendJson`, `problem`, `writeProblem`, `writeProblemObject`, `refuse`, `allowFor`, `heldBytes`, `holdBody`); the helpers `handlerAllowAppend`, `handlerWithAdded`, `handlerGrown`, `handlerSpanIs`, `handlerDecimal`, `handlerFormByte`, `handlerFormIs`, `handlerFormDecode` |
 
 Out of scope: the carrier (`std/net/http1-server.ts`, `std/net/http1-codec.ts`;
 `docs/security/http1-codec.md`), which has refused a malformed or oversized head,
@@ -88,7 +91,7 @@ with the reason in `whyRefused()`, and sends nothing (#2399;
 Rows HANDLER-1 to HANDLER-6 are the shapes an attacker's traffic can take,
 each checked and found to hold; they are recorded so that the audit can see
 what was tried. HANDLER-7 and HANDLER-8 are accepted. HANDLER-9 to
-HANDLER-12, HANDLER-20 and HANDLER-21 were fixed before merge and are counted
+HANDLER-12 and HANDLER-20 to HANDLER-23 were fixed before merge and are counted
 as fixed in the index; none is open. HANDLER-16 and HANDLER-19 hold; HANDLER-17 is accepted.
 
 | Id | Severity | Where | Description | Disposition |
@@ -113,16 +116,18 @@ as fixed in the index; none is open. HANDLER-16 and HANDLER-19 hold; HANDLER-17 
 | HANDLER-18 | Low if it failed | `wait`, `handlerLimitsFault`, `HandlerLimits` | A batched wait (`minEvents` above 1 with `maxWaitMs` above 0, WP63's ring batch) holds a turn open after its first event, so every deadline `wait` enforces, the body deadline (HANDLER-5) and the accept rest (HANDLER-10) among them, is heard that much later, and a turn that must not block must not wait at all. A `maxWaitMs` without a bound would delay them without limit. | **Holds.** `handlerLimitsFault` refuses a `minEvents` under 1 and a `maxWaitMs` over `HANDLER_MAX_WAIT_MS` (1000, the interval `expireBodies` already checks at), and a `maxWaitMs` under 0, which batches nothing and can only be a mistake: `new HttpHandler` panics with the message and `openHttpHandler` answers it as an `Err`. `tests/link/net_handler_batch_limits` opens a handler at each of `minEvents` 0 and -5 and `maxWaitMs` -1 and 1001, and prints the refusal for each; a line of its `expected.out` turns to `opened` and fails without the matching test. `wait` calls `pollWaitBatch` only with both limits set and a `timeout` other than 0, and makes the timeout 0 while a deferred handler holds a queued request; the runtime batches only on a loop a ring source joined, while one ring set is live (`nr_batch` in `runtime/runtime-net.c`). `tests/run.js`'s `net_handler_batch` check ("net_handler: minEvents and maxWaitMs batch a ring wait, and minEvents 1, wait(0), a deferred queue, epoll and two live ring sets do not wait") answers 40 requests at `minEvents` 64, sees a lone pending request held 300 ms or more at `maxWaitMs` 400, and fails if `minEvents` 1 holds it too. At `minEvents` 64 and `maxWaitMs` 400 it then needs every turn under 200 ms while a request arrives, for `wait(0)`, for `wait(3000)` after `deferSends` with a request queued, for a descriptor listener beside a live ring set, and for a ring listener beside a second live set. Each fails without its guard, in runs recorded on 2026-12-07: with `wait`'s `timeout !== 0` dropped, `zero` printed "a turn took 400 ms, not under 200" and exited 1, and so did `defer` run alone (the program stops at the first failure, and the deferred queue reaches the batch through the same guard, since `wait` makes its timeout 0); with `nr_batch`'s `held` check dropped, `epoll` printed the same; and with its one-set rule dropped, `twoSets` did. Unmutated, the summary line printed a longest guarded turn of 0 ms in each of three runs. The 200 ms ceiling is half the 400 ms window, so a guarded turn would have to slow by 200 ms to fail and an unguarded one finish 200 ms early to pass. |
 | HANDLER-19 | Medium if it failed | `holdBody`, `heldBytes`, `release` | The count of body bytes held for clients must come off on every way a response ends, or the bound that reads it (STATIC-16 in [static.md](static.md)) would refuse for good. | **Holds.** `holdBody` adds to the request and to the total, and `release`, the one way a request returns to the pool, takes the request's share off: a response sent whole, a closed connection, `idleTimeout` and a drain all reach it. A count of 0 or below, or for a request already back in the pool, adds nothing. `link/net_static_slow_reader` pins each ending. |
 | HANDLER-20 | Medium | `take`, `ready`, `wait`, `shedOverdue`, `HandlerLimits` | With `lifoAfterMs` set, `take` gives out the newest request while the oldest has waited longer than that. A peer that keeps the queue behind with newer requests then keeps another peer's request waiting, with no answer, until `http.idleTimeout` closes its connection, or for longer if bytes keep moving on it. | **Fixed by `shedAfterMs`; the program's choice without it.** `wait` answers 503 with `Retry-After` to every request queued longer than `shedAfterMs` before it returns, oldest first, so the bound is the first `wait` to return after that age: a program that blocks in its own code, or in a `wait` with requests queued, stretches it by that long. The answer is built once, in the constructor, and touches no buffer a program writes. A shed request is never handed over, and its connection stays open. `lifoAfterMs` alone keeps the wait above, which its doc comment and the guide say; both limits are 0, off, by default. `link/net_handler_shed` pins the bound, and `link/net_handler_lifo` the order. A connection has at most one request in the queue, so neither limit reorders its answers; both cases pipeline two. |
-| HANDLER-21 | Medium | `enqueue`, `makeRoom` | A request whose client hung up while queued leaves the queue only when it is reached. Taken newest first, an old request at the head kept every such request behind it, so a peer that queued a request and reset its connection, over and over, grew the ring and the pool past `slots` for as long as the old one waited. | **Fixed.** A full ring first hands back the requests whose connection closed, and doubles only when the open ones, at most one a slot, fill over half of it. `link/net_handler_lifo` resets forty connections behind an old request and pins the pool within the ring's 16 places and the one in hand. |
+| HANDLER-21 | Medium | `enqueue`, `makeRoom` | A request whose client hung up while queued leaves the queue only when it is reached. Taken newest first, an old request at the head kept every such request behind it, so a peer that queued a request and reset its connection, over and over, grew the ring and the pool past `slots` for as long as the old one waited. | **Fixed.** A full ring first hands back the requests whose connection closed, and doubles only when the open ones, at most one a slot, fill over half of it; the same holds for each of the two queues HANDLER-22 adds. `link/net_handler_lifo` resets forty connections behind an old request and pins the pool within the ring's 16 places and the one in hand. |
+| HANDLER-22 | Medium | `take`, `enqueue`, `wait` | With `lifoAfterMs` set and the queue behind, a connection's next pipelined request joined the queue as the newest as soon as the one before it was answered, so `take` gave out one peer's whole buffered pipeline ahead of every older request. With `shedAfterMs` set too, the others were answered 503 while that pipeline was served. | **Fixed.** A request counts as new only when its connection had no answer under way before the read that completed it (`arriving`). One that an answer lets in joins a second queue, `behind`, which `take` gives out oldest first and only once no new request is queued. A peer that opens more connections, or sends each request after the answer before it, still has the newest one; that is the policy, and `shedAfterMs` bounds what it costs the others. `link/net_handler_lifo` sends forty requests in one write behind an older one: before the fix all forty came first, and now one does. It also queues one behind a 33 MB answer in a turn that reads from the same connection. |
+| HANDLER-23 | Low | `enqueue`, `shedOverdue` | A request that an answer let into the queue between two `wait`s was stamped with the time of the last one, so the time the program had just spent on the request before it counted as its own wait. With `shedAfterMs` set it was answered 503 by the next `wait`, having waited for nothing. | **Fixed.** `enqueue` stamps the clock's time outside `wait`, and the turn's inside it. `link/net_handler_shed` works 300 ms over the first of a pipelined pair with a 200 ms limit: the second was shed before the fix and is served now. |
 
 **The constructor's limit check is proven where `openHttpHandler` makes the
 handler** (#2296). `new HttpHandler` hands its `limits` to
-`handlerCheckLimits` (`std/net/handler.ts:965:5`), a fault guard over
+`handlerCheckLimits` (`std/net/handler.ts:987:5`), a fault guard over
 `handlerLimitsFault` ([`fault`](../reference/language/semantics-decisions/panic-sites.md)),
-so the guard's `panic` (`std/net/handler.ts:2981:5`) is proven and each
+so the guard's `panic` (`std/net/handler.ts:3039:5`) is proven and each
 construction is a `fault` site of its own. `openHttpHandler` runs
-`handlerLimitsFault(limits)` (`std/net/handler.ts:2954:25`) and returns its
-`Err` before `new HttpHandler` (`2962:13`); the failed-`pollCreate` return
+`handlerLimitsFault(limits)` (`std/net/handler.ts:3012:25`) and returns its
+`Err` before `new HttpHandler` (`3020:13`); the failed-`pollCreate` return
 between them is an `if` that only leaves, so that site is proven.
 `tests/link/fault_contract_proven` and `fault_contract_early_exit` are the
 same shapes on a two-module program, each pinned by its `expected.panics`,
@@ -248,7 +253,7 @@ not taken while it is unread", "the answer before it is read whole", "then
 the parked body is answered", "decoded, as gzip"; "under maxDecoded 0 a deflate body is taken",
 "undecoded, with decodedFrom identity".
 
-**Overload** (HANDLER-20, HANDLER-21): lines of
+**Overload** (HANDLER-20 to HANDLER-23): lines of
 `tests/link/net_handler_shed/expected.out` and
 `tests/link/net_handler_lifo/expected.out`, which
 `link/net_handler_shed: exits with 0 and stdout matches expected.out` and its
@@ -257,11 +262,16 @@ it turn after turn", "until it is shed, never handed over", "no wait returned
 with it still queued past shedAfterMs", "its client reads the 503"; "the
 connection stays open for the next request"; "the first of a pipelined pair is
 shed", "the answers come in the order asked"; "its request is neither shed nor
-handed over", for a client that hung up; and "limits:" lines refusing each
+handed over", for a client that hung up; "a request queued by an answer 300 ms
+into the turn is not overdue"; "one queued after the last ready() is shed by a
+wait that blocks"; and "limits:" lines refusing each
 limit below 0. Order: "by default the oldest goes first: 1 2 3", "past it the
 newest goes first: 4 3", "whose answers come in the order asked", "the newest
 one's client hung up, so the next is handed over: 20", "forty more hang up
-behind it, and the pool stays within the queue's places: true".
+behind it, and the pool stays within the queue's places: true"; "an older
+request waits for one of a burst, not all of it", "and take turns", for two
+bursts. Both cases open their default handler from a `HandlerLimits` nobody
+set either limit on, and check that "both limits default to 0".
 
 **Batched waits** (HANDLER-18): every line of
 `tests/link/net_handler_batch_limits/expected.out`, which

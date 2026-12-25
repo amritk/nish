@@ -5,11 +5,14 @@
 //      `oldestWaitMs` is the age of the head, 0 when nothing is queued.
 //   2. With a threshold: oldest first below it, newest first past it, and
 //      oldest first again once the old one is answered.
-//   3. A connection's pipelined requests are answered in their order.
+//   3. A connection's pipelined requests are answered in their order, and only
+//      the first of a burst counts as the newest, also when an answer ends in
+//      a turn that reads more from its client.
 //   4. A request whose client hung up while queued is never handed over, from
 //      either end of the queue, and does not grow the pool behind an old one.
-import { HandlerLimits } from "nish/net/handler"
-import { Client, Rig } from "./rig"
+import { HandlerLimits, HttpRequest } from "nish/net/handler"
+import { ZERO } from "../net_tls_record_common/bytes"
+import { attempt, Client, PATIENCE, Rig } from "./rig"
 
 const makeRig = (lifoAfterMs: i32): Rig => {
   const limits = new HandlerLimits()
@@ -28,8 +31,12 @@ const queueOne = (rig: Rig, id: i32, n: i32): Client => {
   return c
 }
 
-const byDefault = (): i32 => {
-  const rig = makeRig(0)
+/** A `HandlerLimits` nobody set a queue limit on, so a default other than 0 fails here. */
+const byDefault = (): Rig => {
+  const limits = new HandlerLimits()
+  limits.slots = 32
+  const rig = new Rig(limits)
+  rig.check("both limits default to 0", limits.lifoAfterMs === 0 && limits.shedAfterMs === 0)
   rig.check("an empty queue has waited 0 ms", rig.h.oldestWaitMs() === 0)
   queueOne(rig, 1, 1)
   queueOne(rig, 2, 2)
@@ -38,32 +45,122 @@ const byDefault = (): i32 => {
   const order: string = rig.order()
   rig.check(`by default the oldest goes first: ${order}`, order === "1 2 3")
   rig.check("and an emptied queue has waited 0 ms", rig.h.oldestWaitMs() === 0)
-  return rig.failures
+  return rig
 }
 
-const threshold = (): i32 => {
-  const rig = makeRig(1500)
+/** A threshold nothing here reaches: oldest first, whichever way each request joined the queue. */
+const below = (): Rig => {
+  const rig = makeRig(1000000)
+  const c = new Client(rig)
+  c.pipeline(1, 2)
+  if (!rig.queued(1)) {
+    rig.check("a pipelined pair queues one request", false)
+  }
+  queueOne(rig, 3, 2)
+  const first: i32 = rig.serve()
+  queueOne(rig, 4, 3)
+  const order: string = rig.order()
+  rig.check(`below the threshold the oldest goes first: ${first} ${order}`, first === 1 && order === "3 2 4")
+  return rig
+}
+
+const threshold = (): Rig => {
+  const rig = makeRig(200)
   queueOne(rig, 1, 1)
   queueOne(rig, 2, 2)
+  rig.check("the queue ages past the threshold", rig.aged(200))
   queueOne(rig, 3, 3)
-  const first: i32 = rig.serve()
-  rig.check(`below the threshold the oldest goes first: ${first}`, first === 1)
-  rig.check("the queue ages past the threshold", rig.aged(1500))
-  queueOne(rig, 4, 3)
+  queueOne(rig, 4, 4)
   const a: i32 = rig.serve()
   const b: i32 = rig.serve()
   rig.check(`past it the newest goes first: ${a} ${b}`, a === 4 && b === 3)
-  rig.check("the oldest is still the one measured", rig.h.oldestWaitMs() > 1500)
-  const last: i32 = rig.serve()
-  rig.check(`the oldest is answered once the queue catches up: ${last}`, last === 2)
+  rig.check("the oldest is still the one measured", rig.h.oldestWaitMs() > 200)
+  const rest: string = rig.order()
+  rig.check(`the oldest is answered once the queue catches up: ${rest}`, rest === "2 1")
+  const from: i64 = monotonicNanos()
   queueOne(rig, 5, 1)
   queueOne(rig, 6, 2)
   const order: string = rig.order()
+  rig.within(from, 200)
   rig.check(`and then the oldest goes first again: ${order}`, order === "5 6")
-  return rig.failures
+  return rig
 }
 
-const pipelined = (): i32 => {
+/** One write of forty requests is one place in the queue, not forty of the newest. */
+const burst = (): Rig => {
+  const rig = makeRig(20)
+  queueOne(rig, 1, 1)
+  const a = new Client(rig)
+  a.pipeline(100, 40)
+  rig.check("a burst queues one request", rig.queued(2) && rig.aged(20))
+  let want: string = "100 1"
+  for (let id: i32 = 101; id < 140; id++) {
+    want = `${want} ${id}`
+  }
+  const order: string = rig.order()
+  rig.check(`an older request waits for one of a burst, not all of it: ${order}`, order === want)
+
+  a.pipeline(200, 3)
+  rig.queued(1)
+  const b = new Client(rig)
+  b.pipeline(300, 3)
+  rig.check("two bursts queue one request each", rig.queued(2) && rig.aged(20))
+  const turns: string = rig.order()
+  rig.check(`and take turns: ${turns}`, turns === "300 200 301 201 302 202")
+  return rig
+}
+
+/**
+ * A request behind an answer that fills more than half the output waits for it
+ * to drain, and is queued by a turn that sends. Its client sends a byte before
+ * every turn, so that turn reads from the connection too, and the request is
+ * still not new. The output is larger than both sockets' buffers, so it cannot
+ * drain before a turn.
+ */
+const behindLarge = (): Rig => {
+  const limits = new HandlerLimits()
+  limits.slots = 32
+  limits.lifoAfterMs = 20
+  limits.http.outputSize = 33554432
+  const rig = new Rig(limits)
+  queueOne(rig, 1, 1)
+  const c = new Client(rig)
+  c.pipeline(100, 2)
+  rig.check("a pair joins an old request", rig.queued(2) && rig.aged(20))
+  const r: HttpRequest | null = rig.h.take()
+  if (r === null) {
+    rig.check("the pair's first is taken", false)
+    return rig
+  }
+  const body: u8[] = new Array<u8>(33000000)
+  rig.h.send(r, 200, rig.text, body, ZERO, toI32(body.length))
+  rig.check("its answer does not go out at once", rig.h.wait(toI32(0)) === 1)
+  c.write("GET /n/102 HTTP/1.1\r\nX: ")
+  const deadline: i64 = monotonicNanos() + PATIENCE
+  while (rig.h.wait(toI32(0)) === 1 && monotonicNanos() < deadline) {
+    c.drain()
+    c.write("a")
+  }
+  const order: string = rig.order()
+  rig.check(`the request behind it goes after the old one: ${order}`, order === "1 101")
+  return rig
+}
+
+/** A request is as new as its last byte: its body completes it in a later read. */
+const inTwoReads = (): Rig => {
+  const rig = makeRig(20)
+  queueOne(rig, 1, 1)
+  const c = new Client(rig)
+  c.write("GET /n/2 HTTP/1.1\r\nHost: t\r\nContent-Length: 1\r\n\r\n")
+  rig.check("a request waits for its body", rig.aged(20) && rig.h.wait(toI32(0)) === 1)
+  c.write("x")
+  rig.check("which queues it", rig.queued(2))
+  const order: string = rig.order()
+  rig.check(`as the newest: ${order}`, order === "2 1")
+  return rig
+}
+
+const pipelined = (): Rig => {
   const rig = makeRig(20)
   const a = new Client(rig)
   a.ask(11)
@@ -77,7 +174,7 @@ const pipelined = (): i32 => {
   rig.check(`the other connection's newer request overtakes the pair: ${order}`, order === "13 11 12")
   rig.check("whose answers come in the order asked", a.reads(rig, "\r\n\r\n11") && a.reads(rig, "\r\n\r\n12"))
   rig.check("and the other's is its own", b.reads(rig, "\r\n\r\n13"))
-  return rig.failures
+  return rig
 }
 
 /** Sends `GET /n/<id>` on `c` and turns the handler until the queue has it. */
@@ -107,7 +204,7 @@ const hangUp = (rig: Rig, id: i32, open: i32): void => {
   }
 }
 
-const hungUp = (): i32 => {
+const hungUp = (): Rig => {
   const rig = makeRig(20)
   const old = new Client(rig)
   askQueued(rig, old, 20)
@@ -127,29 +224,45 @@ const hungUp = (): i32 => {
   rig.check(`forty more hang up behind it, and the pool stays within the queue's places: ${pooled <= 17}`, pooled <= 17)
   const order: string = rig.order()
   rig.check(`only the open one is handed over: ${order}`, order === "21")
-  return rig.failures
+  return rig
 }
 
 /** The oldest hangs up: neither its age nor its request is left. */
-const oldestHungUp = (): i32 => {
-  const rig = makeRig(20)
+const oldestHungUp = (measured: boolean): Rig => {
+  const rig = makeRig(200)
   const c = new Client(rig)
   askQueued(rig, c, 40)
   rig.serve()
   askQueued(rig, c, 41)
-  rig.check("the head waits past the threshold", rig.aged(20))
+  rig.check("the head waits past the threshold", rig.aged(200))
   c.close()
   rig.check("its client leaves", rig.connected(0))
-  rig.check("and it no longer counts as waiting", rig.h.oldestWaitMs() === 0)
-  queueOne(rig, 42, 1)
-  queueOne(rig, 43, 2)
+  if (measured) {
+    rig.check("and it no longer counts as waiting", rig.h.oldestWaitMs() === 0)
+  }
+  const from: i64 = monotonicNanos()
+  const before: i32 = rig.h.wait(toI32(0))
+  queueOne(rig, 42, before + 1)
+  queueOne(rig, 43, before + 2)
+  // `take` meets the closed request itself unless `oldestWaitMs` dropped it.
   const order: string = rig.order()
-  rig.check(`nor is it handed over: ${order}`, order === "42 43")
-  return rig.failures
+  rig.within(from, 200)
+  rig.check(`nor is it handed over, or its age compared: ${order}`, order === "42 43")
+  return rig
 }
 
 export const main = (): i32 => {
-  const failures: i32 = byDefault() + threshold() + pipelined() + hungUp() + oldestHungUp()
+  const failures: i32 =
+    attempt(byDefault) +
+    attempt(below) +
+    attempt(threshold) +
+    attempt(pipelined) +
+    attempt(burst) +
+    attempt(behindLarge) +
+    attempt(inTwoReads) +
+    attempt(hungUp) +
+    attempt(() => oldestHungUp(true)) +
+    attempt(() => oldestHungUp(false))
   console.log(failures === 0 ? "ok" : `${failures} failed`)
   return failures === 0 ? 0 : 1
 }
