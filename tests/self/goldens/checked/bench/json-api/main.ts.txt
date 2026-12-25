@@ -5327,6 +5327,7 @@ const JSON_NUMBER_ERR_SYNTAX: i32 = -10 [exported]
 const JSON_NUMBER_ERR_EXPONENT: i32 = -11 [exported]
 const JSON_NUMBER_ERR_DIVISOR: i32 = -12 [exported]
 const JSON_NUMBER_ERR_GAP: i32 = -13 [exported]
+const JSON_NUMBER_ERR_NAN: i32 = -14 [exported]
 const JSON_NUMBER_MAX_EXPONENT: i64 = 1000000000000000 [exported]
 const JSON_NUMBER_MAX_STEPS: i64 = 1048576 [exported]
 const JSON_NUMBER_SMALL_DIVISOR: i32 = 18
@@ -5492,19 +5493,46 @@ function jsonNumberSign(p: JsonNumberParts<JsonNumberString>): i32 -> @nish.json
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer p: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function infinitySign(text: string): i32 -> @nish.infinitySign
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0
+function compareRefused(a: string, b: string, code: i32): i32 -> @nish.compareRefused
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: a b code
+  calls: nish.infinitySign nish.isNumberText nish_str_eq
+  stackSites=0 stackLocals=0
+  local +0:9 x: i32 (const)
+  callee +0:18 infinitySign -> @nish.infinitySign
+  local +1:9 y: i32 (const)
+  callee +1:18 infinitySign -> @nish.infinitySign
+  local +2:9 nan: boolean (const)
+  callee +7:8 isNumberText -> @nish.isNumberText
+  callee +7:28 isNumberText -> @nish.isNumberText
+function isNumberText(text: string): boolean -> @nish.isNumberText
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: text
+  calls: nish.JsonNumberParts$$JsonNumberString.constructor nish.JsonNumberString.constructor nish.infinitySign nish_str_eq
+  stackSites=2 stackLocals=1
+  callee +0:26 infinitySign -> @nish.infinitySign
+  local +3:9 source: JsonNumberString (const)
+  callee +3:18 new JsonNumberString -> @nish.JsonNumberString.constructor
+  callee +4:10 new JsonNumberParts<JsonNumberString> -> @nish.JsonNumberParts$$JsonNumberString.constructor
 function jsonNumberCompare(a: string, b: string): i32 -> @nish.jsonNumberCompare [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: a b
-  calls: nish.JsonNumberParts$$JsonNumberString.constructor nish.JsonNumberString.constructor nish.jsonNumberCompareSize nish.jsonNumberSign
+  calls: nish.JsonNumberParts$$JsonNumberString.constructor nish.JsonNumberString.constructor nish.compareRefused nish.jsonNumberCompareSize nish.jsonNumberSign
   stackSites=4 stackLocals=4
   local +0:9 aText: JsonNumberString (const)
   callee +0:17 new JsonNumberString -> @nish.JsonNumberString.constructor
   local +1:9 x: JsonNumberParts<JsonNumberString> (const)
   callee +1:13 new JsonNumberParts<JsonNumberString> -> @nish.JsonNumberParts$$JsonNumberString.constructor
+  callee +3:12 compareRefused -> @nish.compareRefused
   local +5:9 bText: JsonNumberString (const)
   callee +5:17 new JsonNumberString -> @nish.JsonNumberString.constructor
   local +6:9 y: JsonNumberParts<JsonNumberString> (const)
   callee +6:13 new JsonNumberParts<JsonNumberString> -> @nish.JsonNumberParts$$JsonNumberString.constructor
+  callee +8:12 compareRefused -> @nish.compareRefused
   local +10:9 sx: i32 (const)
   callee +10:19 jsonNumberSign -> @nish.jsonNumberSign
   local +11:9 sy: i32 (const)
