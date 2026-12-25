@@ -1,0 +1,51 @@
+PASS  both limits default to 0
+PASS  an empty queue has waited 0 ms
+PASS  the head's age grows from turn to turn
+PASS  by default the oldest goes first: 1 2 3
+PASS  and an emptied queue has waited 0 ms
+PASS  below the threshold the oldest goes first: 1 3 2 4
+PASS  the queue ages past the threshold
+PASS  past it the newest goes first: 4 3
+PASS  the oldest is still the one measured
+PASS  the oldest is answered once the queue catches up: 2 1
+PASS  and then the oldest goes first again: 5 6
+PASS  the pair waits past the threshold
+PASS  the other connection's newer request overtakes the pair: 13 11 12
+PASS  whose answers come in the order asked
+PASS  and the other's is its own
+PASS  a burst queues one request
+PASS  an older request waits for one of a burst, not all of it: 100 1 101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116 117 118 119 120 121 122 123 124 125 126 127 128 129 130 131 132 133 134 135 136 137 138 139
+PASS  two bursts queue one request each
+PASS  and take turns: 300 200 301 201 302 202
+PASS  a pair joins an old request
+PASS  its answer does not go out at once
+PASS  the request behind it goes after the old one: 1 101
+PASS  a request waits for its body
+PASS  which queues it
+PASS  as the newest: 2 1
+PASS  a pair whose second lacks its body queues one
+PASS  which is answered with the second still unread
+PASS  until its last byte comes
+PASS  after that answer, so it is the newest: 5 3
+PASS  a pair queues one request
+PASS  and another pair
+PASS  whose first is the newest: 3
+PASS  both seconds are left, past the threshold
+PASS  and go oldest first: 2 4
+PASS  a burst is served
+PASS  forty requests are handed over once each, in order: 1 3 5 7 9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 2 4 6 8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40
+PASS  one request waits past the threshold
+PASS  the newest one's client hung up, so the next is handed over: 20
+PASS  which its client reads
+PASS  another waits past the threshold
+PASS  forty more hang up behind it, and the pool stays within the queue's places: true
+PASS  only the open one is handed over: 21
+PASS  the head waits past the threshold
+PASS  its client leaves
+PASS  and it no longer counts as waiting
+PASS  nor is it handed over, or its age compared: 42 43
+PASS  and its place in the pool is used again: 2
+PASS  the head waits past the threshold
+PASS  its client leaves
+PASS  nor is it handed over, or its age compared: 42 43
+ok
