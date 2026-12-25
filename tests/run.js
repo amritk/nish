@@ -18527,7 +18527,7 @@ exec clang "$@"
   -print-prog-name=*) echo true; exit 0 ;;
 esac
 printf '%s\\n' "$@" > "$(mktemp "$SHIM_CALLS/call.XXXXXX")"
-case " $* " in *" -E "*) echo "void nish_init(void);" ;; esac
+case " $* " in *" -E "*) seq -f "void nish_init%.0f(void);" "\${SHIM_ENTRIES-1}" ;; esac
 while [ $# -gt 0 ]; do
   if [ "$1" = -o ]; then : > "$2"; fi
   shift
@@ -18599,6 +18599,14 @@ done
         ["-E", "-r", "-dynamiclib"].every((flag) => dylib.argvs.some((a) => a.includes(flag))) &&
         dylib.argvs.every((a) => a.includes(`--target=${intel}`) && a[a.indexOf("-isysroot") + 1] === sdk),
       `${detail(dylib.r)}\n${dylib.argvs.map((a) => a.join(" ")).join("\n")}`
+    )
+    // The stand-in's empty objects define nothing, and grep reads no input when its pattern file
+    // is empty: more names than a pipe holds stop a writer piped into it, with status 141.
+    const wide = shimmed("wide", ["--profile", "speed", "--target", intel, "--lib", "shared"], { SHIM_ENTRIES: "30000" })
+    check(
+      "cross_link: scripts/build.sh --lib shared links when nish.h names 30000 functions and the objects define none",
+      wide.r.status === 0 && wide.argvs.some((a) => a.includes("-dynamiclib")),
+      detail(wide.r)
     )
     const untargeted = shimmed("native", ["--profile", "speed"], { SHIM_SDK: "" })
     check(

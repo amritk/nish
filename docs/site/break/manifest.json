@@ -17,7 +17,7 @@
     "runtime/page.mjs": "18c0fc4870d63962206a453b1b7b448b41970cac02c6b8a8314d59779dbe8ebd",
     "runtime/runtime-wasm.c": "366d83698bdeb2cfe57d757adbb103fe9bc0588ea31694169db4756b5170dcee",
     "runtime/wasm-memories.mjs": "8c29d6287196835d2a4e40c8279c6a343c020269fbb1851a5120d793b997a6ef",
-    "scripts/build.sh": "4275099a3605288cc2c1bebe91556d2040c631b1b03db89fd72273b13d2f55eb",
+    "scripts/build.sh": "b325d29fbe2ef14352c75019bf91663d6ee2b8f844425b375d53b4f14c642ca5",
     "src/break/director.ts": "e217824eb3fd42e204f1cba62e6d2f401eb95d60b878fadf49449098dbedb213",
     "src/break/game.ts": "0b9cb923e334047270395067fd4bb6ee7d0e88e88f3046de89adec0d1cece20d",
     "src/break/gfx.ts": "07e11877e0d811e218d972b69b95eb48e3191b2545fc7f90a6473bdfd220ef21",
@@ -37,7 +37,7 @@
     "std/term.ts": "d676c66ab1c2c7e2205af5d7268b4b061238a64fc1e619cbb82511747eae0229"
   },
   "outputs": {
-    "game.wasm": "80171cbb1ce5db4b6ea657b0513ea945b6cd58a6ed6eb6fc3ebd8df59f3df17a",
+    "game.wasm": "84ce67e28b71f4c99a63be686a911a89df30b8b65e08c3c42ee51cca25136d7b",
     "game.mjs": "9a99e8ce1f3da6fdbb457893276465e4db06e3bbeeb3670f02e1a51ff5deb14c",
     "break.mjs": "1d16818b69c2dda8f13369dc7d2995d7cd7f3af6f0208dc7edfa35cc2db79f60",
     "shell.mjs": "006ec54746ab12b1636b8a7e70dd78a8f818a5edc0ffef65026912a0066abd32",

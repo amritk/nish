@@ -1431,7 +1431,10 @@ build_library() {
   if [ "$darwin" = 1 ]; then sed 's/^_//' "$work/defined" > "$work/plain"; mv "$work/plain" "$work/defined"; fi
   name=$(grep -vxFf "$work/defined" "$work/exports" | head -n 1 || true)
   [ -z "$name" ] || { echo "error: --lib-exports names '$name', which no input defines" >&2; exit 1; }
-  sort -u "$work/exports" "$work/entries" | { grep -xFf "$work/defined" || true; } > "$work/keep"
+  # Not a pipe: grep reads none of its input when `$work/defined` is empty, and
+  # pipefail would then fail the build on the SIGPIPE that stops sort.
+  sort -u "$work/exports" "$work/entries" > "$work/names"
+  grep -xFf "$work/defined" "$work/names" > "$work/keep" || true
   if [ "$darwin" = 1 ]; then
     sed 's/^/_/' "$work/keep" > "$work/plain"; mv "$work/plain" "$work/keep"
     "$CC" ${flags[@]+"${flags[@]}"} -r -nostdlib "-Wl,-exported_symbols_list,$work/keep" "$work/all.o" -o "$work/library.o" || exit 1
