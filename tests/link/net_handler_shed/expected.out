@@ -1,0 +1,24 @@
+PASS  a request waits 100 ms
+PASS  by default it is served all the same
+PASS  two requests are queued
+PASS  both are shed once they are overdue
+PASS  and neither is handed over
+PASS  each client reads a 503 with Retry-After
+PASS  the connection stays open for the next request
+PASS  which is not counted
+PASS  an old request waits past lifoAfterMs
+PASS  newer requests overtake it turn after turn
+PASS  until it is shed, never handed over
+PASS  no wait returned with it still queued past shedAfterMs
+PASS  its client reads the 503
+PASS  the first of a pipelined pair is shed
+PASS  which queues the second, not overdue
+PASS  the second is served: 2
+PASS  the answers come in the order asked
+PASS  a client hangs up while queued
+PASS  its request is neither shed nor handed over
+PASS  a queue emptied every turn is never old, at 20 ms a request
+PASS  so all are served and none is shed: 12
+limits: HttpHandler: lifoAfterMs -1 and shedAfterMs 0 need at least 0
+limits: HttpHandler: lifoAfterMs 0 and shedAfterMs -1 need at least 0
+ok

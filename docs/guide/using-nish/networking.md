@@ -589,6 +589,29 @@ one 4-vCPU box at 30,000 requests a second, `minEvents` 64 with
 run-to-run noise, and added about 2 ms to the median latency at both
 ([the benchmarks](../../BENCHMARKS.md#batched-ring-waits-minevents-and-maxwaitms)).
 
+Two more limits say what `HttpHandler` does when requests arrive faster than
+the program answers them. Both are in milliseconds, and both are 0, which is
+off, by default:
+
+- `HandlerLimits.lifoAfterMs`: while the oldest queued request has waited
+  longer than this, `h.take()` gives out the newest one. Below it, the oldest
+  goes first as always.
+- `HandlerLimits.shedAfterMs`: a request queued longer than this is answered
+  `503` with `Retry-After: 1` by `h.wait()`, and the program never sees it.
+  `h.shed()` counts them.
+
+Set `shedAfterMs` above `lifoAfterMs` whenever you set the latter. Newest
+first alone leaves an old request waiting while newer ones keep arriving.
+
+They act only on requests left queued from one `h.wait()` to the next. A
+program that empties the queue every turn, as `while (h.ready())` does, sees
+no difference, however slow each request is: what arrives while it works
+waits in the kernel, where the handler cannot see its age. To use them, take a
+bounded number of requests a turn, and call `h.wait(0)` while `h.ready()` is
+true so the wait does not block with requests queued. `h.oldestWaitMs()` is
+the age of the oldest queued request, which is worth exporting as a metric
+either way. One connection's answers always go out in the order it asked.
+
 A loop that holds nothing but one ring listener's connections, and at most
 `signalFd()`, waits on the ring itself on Linux 5.11 and later, with either
 call, while the listener uses one ring (rings it reserved and has not

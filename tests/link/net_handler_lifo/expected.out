@@ -1,0 +1,25 @@
+PASS  an empty queue has waited 0 ms
+PASS  the head's age grows from turn to turn
+PASS  by default the oldest goes first: 1 2 3
+PASS  and an emptied queue has waited 0 ms
+PASS  below the threshold the oldest goes first: 1
+PASS  the queue ages past the threshold
+PASS  past it the newest goes first: 4 3
+PASS  the oldest is still the one measured
+PASS  the oldest is answered once the queue catches up: 2
+PASS  and then the oldest goes first again: 5 6
+PASS  the pair waits past the threshold
+PASS  the other connection's newer request overtakes the pair: 13 11 12
+PASS  whose answers come in the order asked
+PASS  and the other's is its own
+PASS  one request waits past the threshold
+PASS  the newest one's client hung up, so the next is handed over: 20
+PASS  which its client reads
+PASS  another waits past the threshold
+PASS  forty more hang up behind it, and the pool stays within the queue's places: true
+PASS  only the open one is handed over: 21
+PASS  the head waits past the threshold
+PASS  its client leaves
+PASS  and it no longer counts as waiting
+PASS  nor is it handed over: 42 43
+ok
