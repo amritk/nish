@@ -8,7 +8,7 @@ stages:
   - id: queue-age
     title: Overload S1 — queue age and the newest-first policy in HttpHandler
     goal: HttpHandler records when each request was queued, reports the oldest queued request's age, and with HandlerLimits.lifoAfterMs set takes the newest request while the oldest has waited longer than that.
-    verification: node tests/run.js net_handler && npm run check && npm run lint && npm run lint:dead && node scripts/gen-reference.mjs --check && node docs/check-links.mjs
+    verification: node tests/run.js net_handler && npm run check && npm run lint && npm run lint:dead && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node docs/check-links.mjs
     status: pending
     issue: 2050
     todos:
@@ -37,12 +37,12 @@ stages:
   - id: queue-measure
     title: Overload S3 — measure the policy at and past saturation
     goal: docs/BENCHMARKS.md has an interleaved A/B of FIFO against newest-first (and shedding) on the handler-ring server at the saturated thinks, reporting req/s, p50, p99, p99.9 and lost per round over 5 or more interleaved rounds, with each side's median and spread, the A-vs-A band, the CPU model and a commit main can reach, and the guide says when to turn it on.
-    verification: bash bench/handler-ring/run.sh with the policy flag at the saturated thinks, then node docs/check-links.mjs
+    verification: bash bench/handler-ring/run.sh --quick --designs "fifo lifo lifo-shed" && npm run check && npm run lint && node docs/check-links.mjs
     status: pending
     issue: 2052
     todos:
       - id: bench-flag
-        content: Add a --lifo-after and --shed-after option to bench/handler-ring/server.ts and run.sh so the same build runs every policy — see Overload S3
+        content: Add --lifo-after, --shed-after and --take options to bench/handler-ring/server.ts and run.sh so the same build runs every policy, with a bounded take so the backlog is in the handler's queue — see Overload S3
         status: pending
       - id: bench-run
         content: Run FIFO, newest-first and newest-first with shedding interleaved at the 1.6 s and 2 s thinks and one light load, 5 or more rounds, plus a fifo-against-fifo A-vs-A run, and record the table in docs/BENCHMARKS.md with each side's median and spread, the band, the CPU model and a commit main can reach — see Overload S3
@@ -80,15 +80,43 @@ Nothing in [`.claude/plans/`](.) or the open issues covers it. The only LIFO in 
 - **Threshold on the oldest request's age, not the queue length.** Queue length depends on the route mix; age is what the client sees. The age is measured from `turnAt` at enqueue, so it costs no extra clock read.
 - **Shedding bounds the starvation.** Pure newest-first can leave one request queued for the whole overload. `shedAfterMs` answers it 503 with `Retry-After` instead. That is a bound a peer can rely on, and it belongs in the security record.
 
+## Where the backlog is (checked 2026-12-25, main @ c84ac3eb)
+
+The policy can only reorder requests that are in the handler's queue, and in the loop the module documents they are not. `wait` takes at most `maxEvents` events (64 a wait on the ring, `NISH_POLL_CHUNK`), and `while (take() !== null)` then empties the queue before the next `wait`. The rest of the backlog waits in the kernel, where the handler has not read it. Every request in the queue was stamped by the same turn, so an age measured from `turnAt` is always 0 and `lifoAfterMs` never fires.
+
+A probe with 900 connections, each with a request sent, `maxEvents` 64 and 50 µs of work a request showed both cases:
+
+| loop | turns | most queued after a `wait` | turns that left requests queued |
+| --- | ---: | ---: | ---: |
+| take until null (`bench/handler-ring/server.ts` today) | 15 | 64 | 0 |
+| take at most 16, then `wait(0)` | 57 | 688 | 56 |
+
+So a program that takes a bounded number a turn moves the backlog into the queue, where its age is real, with no change to the handler's API. What follows:
+
+- S1 and S2 stay as written. Their doc comments and the guide say that the policy acts on requests left queued from one turn to the next, and that a program that empties the queue every turn sees no difference.
+- A program that leaves requests queued calls `wait(0)` while `ready()` is true. `wait` with a longer timeout blocks although requests are queued (`std/net/handler.ts`, the `deferring` comment in `wait`).
+- S3 measures with a bounded take. Without it, the A/B would compare FIFO with itself and record a decline that says nothing about the policy.
+- S4's admission bound in `serve` may have the same gap: `serve` also takes until empty each turn. See Overload S4.
+
 ## Overload S1 — queue age and the newest-first policy in HttpHandler
+
+S1 and S2 are built by one worker in one PR, which fixes #2050 and #2051. S2 cannot start before S1's queue code exists, and the two change the same lines of `std/net/handler.ts`.
+
+**Owns:** `std/net/handler.ts`, `tests/link/net_handler_lifo/**`, `tests/link/net_handler_shed/**`, `tests/nish-cmp/net-overload-queue.js`, `tests/std-panics.json`, `docs/security/handler.md`, `docs/security/README.md`, `docs/guide/using-nish/networking.md`
+
+The shared numbered registry is the `HANDLER-n` finding ids (the last is HANDLER-19).
+
 
 - `HttpRequest.queuedAt: i64`, set in `enqueue` from `this.turnAt` (the turn's `monotonicNanos`).
 - `HttpHandler.oldestWaitMs(): i32` is the age of the live head (skipping dead entries as `ready()` does), or 0 when the queue is empty. It is public, so a program can export it as a metric.
 - `HandlerLimits.lifoAfterMs: i32 = 0`. In `take()`: if it is above 0 and the live head's age exceeds it, pop the live tail (`(queueStart + queueCount - 1) % size`) instead of the head. `ready()` must then skip dead entries at the tail as well as the head; factor the liveness walk into one helper used from both ends.
 - The doc comment, its `@param`/`@returns` and the module's header paragraph change with it, then run `node scripts/gen-reference.mjs`.
+- The guide's [networking page](../../docs/guide/using-nish/networking.md) names both limits where it describes `minEvents`, with the condition above. The measured trade-off is S3's.
 - Test: add a case beside [`tests/link/net_handler`](../../tests/link/net_handler). It opens N connections, sends one request each, holds the program back past the threshold, and pins the routes `take` gives out in order (FIFO below the threshold, newest-first above). Mirror that case's client harness.
 
 ## Overload S2 — shedding requests older than a bound
+
+Built in S1's PR, under S1's Owns line.
 
 - `HandlerLimits.shedAfterMs: i32 = 0` (off). During `wait`, after the turn's events, walk the queue from the head while the head is older than the bound. Answer each such request 503 with `Retry-After: 1` through the same path as `problem`, release it, and count it in a new `shed()` counter.
 - [`docs/security/handler.md`](../../docs/security/handler.md) gets a finding row. The issue: under `lifoAfterMs` without `shedAfterMs`, a peer's request can wait unboundedly while newer ones are served. The fix: a pinned test that a request older than `shedAfterMs` is answered 503 within one turn. Update its count in [`docs/security/README.md`](../../docs/security/README.md).
@@ -96,12 +124,27 @@ Nothing in [`.claude/plans/`](.) or the open issues covers it. The only LIFO in 
 
 ## Overload S3 — measure the policy at and past saturation
 
-- [`bench/handler-ring/server.ts`](../../bench/handler-ring/server.ts) reads `--lifo-after MS` and `--shed-after MS`; [`run.sh`](../../bench/handler-ring/run.sh) passes them as part of a design name, so one build runs as `fifo`, `lifo` and `lifo-shed`, interleaved.
+Starts once S1 and S2 are on `main`.
+
+**Owns:** `bench/handler-ring/server.ts`, `bench/handler-ring/run.sh`, `bench/handler-ring/base-source.sh`, `docs/BENCHMARKS.md`, `docs/guide/using-nish/api-server.md`
+
+
+- [`bench/handler-ring/server.ts`](../../bench/handler-ring/server.ts) reads `--lifo-after MS`, `--shed-after MS` and `--take N` (at most N requests a turn, then `wait(0)` while requests are left; 0 empties the queue as today); [`run.sh`](../../bench/handler-ring/run.sh) passes them as part of a design name, so one build runs as `fifo`, `lifo` and `lifo-shed`, interleaved, all three with the same `--take`. The existing `ring` design (take until null) runs beside them, so the cost of the bounded take is reported apart from the policy's effect. Print how many takes were newest-first in each round: a round with none did not measure the policy.
 - Run at the thinks that saturate the box (2 s and 1.6 s at 90,000 connections, or the equivalent on the host used) and one light load as a control. Report req/s, p50, p99, p99.9, `lost` and the shed count, for at least 5 interleaved rounds (`run.sh`'s default `--rounds 5`; never `--quick`, which runs one), with each side's median and spread (min to max), the A-vs-A band from a `fifo` against `fifo` run on the same build, and the CPU model string and `taskset` CPUs. Name the commit the bench code ran at: one `main` can reach (the PR's squash commit), never a branch commit a squash drops. A table missing any of these is not S3's evidence (CLAUDE.md → "A measurement table states its own evidence"). The p99 noise there is up to 11.8× across rounds (BENCHMARKS.md, same section), so the verdict reads which side is lower in each round, not the digits.
 - What counts as a win: a lower p50 and p99 in every round at saturation, no req/s loss outside the A-vs-A band, and no change at the light load. Shed and `lost` are reported beside it, never folded into the percentiles.
 - Then [`docs/guide/using-nish/api-server.md`](../../docs/guide/using-nish/api-server.md) gains a short "When the server falls behind" section with the measured trade-off. If the A/B shows no gain, record the decline in BENCHMARKS.md, mark S2/S3's guide todo cancelled with the reason, and leave the flags documented only in the reference.
 
 ## Overload S4 — the same policy for serve and the async Postgres pool
+
+Starts once S3's verdict is on `main`.
+
+**Owns:** `std/net/serve.ts`, `std/net/postgres-async.ts`, `tests/link/net_serve_shed/**`, `tests/link/std_postgres_async/**`, `tests/link/std_postgres_async_lifo/**`, `tests/nish-cmp/net-overload-serve.js`, `tests/std-panics.json`, `docs/BENCHMARKS.md`, `docs/security/serve.md`, `docs/security/postgres.md`, `docs/security/README.md`, `docs/guide/using-nish/postgres.md`, `docs/guide/using-nish/api-server.md`
+
+Two things to know before writing code:
+
+- `serve` takes until its queue is empty each turn, so a request may never be old when it is admitted. Write the failing test first: a request older than the bound at admission. If no program can produce one, the bound would do nothing; open the PR with that evidence on its `Blocked:` line instead of shipping a field that never acts.
+- `pgAsyncClaim`'s waiters are not a list. They all park on one wake and race for the freed connection, so newest-first needs an order that does not exist today. Keep the pool writable by a spawned task (numbers only).
+
 
 [`std/net/serve.ts`](../../std/net/serve.ts) does not queue in the handler. Each turn it spawns a task for every ready request until its task slots run out, then answers 503 (`serveFreeSlot`, `std/net/serve.ts:712`). Its backlog therefore lives in the executor and in [`pgAsyncClaim`](../../std/net/postgres-async.ts)'s waiters, not in a ring that `take` reorders. Applying the policy there means ordering the claim waiters newest-first past a wait threshold, and that is a different change.
 
@@ -123,6 +166,17 @@ Nothing in [`.claude/plans/`](.) or the open issues covers it. The only LIFO in 
 
 - New `tests/link/net_handler_*` case for take order (S1) and for the 503 shed within one turn (S2), with `expected` stdout like the existing `net_handler` cases.
 - `tests/link/net_handler` keeps passing unchanged, which pins that the default is still FIFO.
+
+## Acceptance criteria
+
+Derived from this plan's goals; the owner did not write them separately.
+
+1. A program that leaves requests queued past `lifoAfterMs` is given the newest one first. Below the threshold, and with the default of 0, it is given the oldest first.
+2. `oldestWaitMs()` answers the age of the oldest live queued request, and 0 for an empty queue.
+3. With `shedAfterMs` set, a queued request older than it is answered 503 with `Retry-After` by the next `wait`, is never handed to the program, and is counted by `shed()`. With 0, nothing is shed.
+4. A connection's answers still go out in request order with both limits set, and a request whose client hung up while queued is never handed over.
+5. `docs/BENCHMARKS.md` has S3's table with everything Overload S3 lists, taken in rounds where the policy fired, and states a verdict. The API server guide agrees with it.
+6. If the verdict is a gain, `pgAsyncClaim` and `serve` have the policy with a test each. If it is not, the decline is recorded beside the table and neither module changed.
 
 ## Verification
 
