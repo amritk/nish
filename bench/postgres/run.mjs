@@ -181,9 +181,27 @@ const asPostgres = (cmd, args) =>
   process.getuid?.() === 0 ? ["runuser", ["-u", "postgres", "--", cmd, ...args]] : [cmd, args]
 
 const pgConfig = (flag) => run("pg_config", [flag], `pg_config ${flag}`).trim()
-const libpq = unix ? 0 : Number(/^PostgreSQL (\d+)/.exec(pgConfig("--version"))?.[1])
-if (!unix && !(libpq >= 17)) {
-  fail(`libpq ${libpq}: twin.c needs 17 or later (PQsendPipelineSync); run bench/postgres/setup.sh`)
+const libpqFlags = unix ? [] : ["-I", pgConfig("--includedir"), "-L", pgConfig("--libdir"), "-lpq"]
+fs.mkdirSync(outDir, { recursive: true })
+/**
+ * The libpq a program linked as the twin is loads, as PQlibVersion answers it
+ * (190000 is 19.0). `pg_config --version` can name another release: on Debian
+ * it is the installed server's, while libpq5 comes from the newest one.
+ */
+const libpqVersion = () => {
+  const src = path.join(outDir, "libpq-version.c")
+  const probe = path.join(outDir, "libpq-version")
+  fs.writeFileSync(
+    src,
+    '#include <libpq-fe.h>\n#include <stdio.h>\nint main(void) { printf("%d", PQlibVersion()); }\n'
+  )
+  run(cc, [src, ...libpqFlags, "-o", probe], `${cc} libpq-version`)
+  return Number(run(probe, [], "libpq-version"))
+}
+const libpq = unix ? 0 : libpqVersion()
+const libpqName = `${Math.floor(libpq / 10000)}.${libpq % 10000}`
+if (!unix && !(libpq >= 170000)) {
+  fail(`libpq ${libpqName}: twin.c needs 17 or later (PQsendPipelineSync); run bench/postgres/setup.sh`)
 }
 const data = path.join(pgDir, "data")
 if (!fs.existsSync(path.join(pgDir, "seeded"))) {
@@ -201,7 +219,6 @@ if (unix) {
   }
 }
 
-fs.mkdirSync(outDir, { recursive: true })
 const exe = path.join(outDir, "nish")
 const copy = path.join(outDir, "nish-copy")
 const twin = path.join(outDir, "twin")
@@ -229,19 +246,7 @@ if (!fs.readFileSync(exe).equals(fs.readFileSync(copy))) {
 if (!unix) {
   run(
     cc,
-    [
-      ...CFLAGS,
-      ...HARDEN,
-      ...LDFLAGS,
-      "-I",
-      pgConfig("--includedir"),
-      path.join(here, "twin.c"),
-      "-L",
-      pgConfig("--libdir"),
-      "-lpq",
-      "-o",
-      twin,
-    ],
+    [...CFLAGS, ...HARDEN, ...LDFLAGS, path.join(here, "twin.c"), ...libpqFlags, "-o", twin],
     `${cc} twin`
   )
   const lacks = unhardened(twin)
@@ -456,10 +461,7 @@ if (unix) {
   }
   process.exit(0)
 }
-console.log(
-  `postgres: ${timed} rounds; PostgreSQL ${server},` +
-    ` libpq ${pgConfig("--version").replace(/^PostgreSQL /, "")}; ${os.cpus().length} cores`
-)
+console.log(`postgres: ${timed} rounds; PostgreSQL ${server}, libpq ${libpqName}; ${os.cpus().length} cores`)
 if (rustVersions !== null) {
   console.log(`  Rust: ${rustVersions}, current-thread runtime`)
 }
