@@ -1,14 +1,15 @@
 // `nish/crypto/ed25519` in a program compiled with `--number-mode f64`, where
 // every bare `number` and every unannotated literal is an `f64`. The module
 // spells its widths, so its answers must not move: every vector of RFC 8032
-// §7.1 and two refusals, an S of L or more and a tampered message.
-// `crypto_ed25519` has the rest, and the adapter and vectors both programs
-// share.
+// §7.1, two refusals, an S of L or more and a tampered message, and every
+// case of Wycheproof's ed25519_test.json. `crypto_ed25519` has the rest, and
+// the adapter, vectors and Wycheproof run both programs share.
 import { Suite } from "nish/testing";
 import { ed25519Verify } from "nish/crypto/ed25519";
 import { fromHex, toHex } from "../crypto_x25519/hex";
 import { publicKeyPlain, signPlain } from "../crypto_ed25519/plain";
 import { RfcVector, rfcVectors } from "../crypto_ed25519/rfc";
+import { wycheproofEd25519 } from "../crypto_ed25519/wycheproof";
 
 export const main = (): i32 => {
   const t = new Suite("ed25519 (f64 mode)");
@@ -38,6 +39,8 @@ export const main = (): i32 => {
   );
   const v2: RfcVector = vectors[1];
   t.ok("another message is refused", !ed25519Verify(fromHex(v2.pub), fromHex(v1.msg), fromHex(v2.sig)));
+
+  wycheproofEd25519(t);
 
   return t.done();
 };
