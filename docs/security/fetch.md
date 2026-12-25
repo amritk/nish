@@ -254,19 +254,22 @@ have a server of this repository's own on the other end.
 
 | A server may | What holds | Check |
 | --- | --- | --- |
-| send DATA without end | `maxBodyBytes`, or the outbound policy's where that is lower, resets the stream: `HTTP_E_BODY_TOO_LARGE`. A `content-length` past it is refused from the head. Unread DATA is at most the 1 MiB window | `h2: maxBodyBytes ends a body with no length`, `h2: another policy opens its own, and its maxBodyBytes holds` (sync), `h2: whose maxBodyBytes holds` (async) |
+| send DATA without end | `maxBodyBytes`, or the outbound policy's where that is lower, ends the fetch: `HTTP_E_BODY_TOO_LARGE`, and the connection is closed. A `content-length` past it is refused from the head. Unread DATA is at most the 1 MiB window | `h2: maxBodyBytes ends a body with no length`, `h2: another policy opens its own, and its maxBodyBytes holds` (sync), `h2: whose maxBodyBytes holds` (async) |
 | send a small body that decodes to a large one | the decoded bytes are counted as in HF-14 | `h2: maxBodyBytes counts the decoded bytes` |
 | end a body early, by RST_STREAM or by closing | an error, never a short body | `h2: a stream reset in a body is an error, not a short body`, `h2: a connection dropped in a body is an error, not a short body` |
-| never answer, or keep the stream open with PING frames, interim heads or a dripped body | `readTimeoutMs` between reads and `totalTimeoutMs` over the whole fetch; interim heads stop at `HTTP1_MAX_INFORMATIONAL` | `h2: a server that never answers is a read timeout`, `h2: totalTimeoutMs ends a body the server stopped sending`, `h2: 32 interim responses are skipped`, `h2: and one more is an error` |
-| send a large or long head | `maxHeaderBytes` for the block and for the decoded list, and `HTTP_CLIENT_MAX_HEADERS` fields | `h2: a head of 256 fields is taken`, `h2: and one of 257 is an error`, `h2: a long field value is read whole`, `h2: a head past maxHeaderBytes is an error` |
+| never answer, or keep the stream open with PING frames, interim heads or a dripped body | Silence: `readTimeoutMs`. Anything that keeps bytes coming: only `totalTimeoutMs`, which is 0 (none) by default, because every read starts `readTimeoutMs` again, a PING's included. Interim heads also stop at `HTTP1_MAX_INFORMATIONAL` | `h2: a server that never answers is a read timeout`, `h2: PINGs hold a fetch past readTimeoutMs, until totalTimeoutMs`, `h2: totalTimeoutMs ends a body the server stopped sending`, `h2: 32 interim responses are skipped`, `h2: and one more is an error` |
+| send a large or long head | `maxHeaderBytes` for the section, counted as HTTP/1.1 writes it, and `HTTP_CLIENT_MAX_HEADERS` fields, for a head and for trailers; the error names the limit. The connection's own limits, on the compressed block and on the decoded list, are 8,256 bytes above it, the 32 bytes HTTP/2 counts for each field | `h2: a head of 256 fields is taken`, `h2: and one of 257 is an error`, `h2: a long field value is read whole`, `h2: a head near maxHeaderBytes is taken however many fields it is in`, `h2: and one past it is an error that names it`, `h2: a head past maxHeaderBytes is an error`, `h2: so is one the connection does not decode`, `h2: and one it does not gather`, `h2: and a trailer section past it` |
 | send trailers | they end the body and reach the program nowhere, so none can stand in for a field of the head | `h2: trailers end the body and are not fields` |
 | answer before the request body is sent | the answer is given, and the rest of the body is not sent: the stream is reset with CANCEL | `h2: a response that comes before the body is sent is the answer`, `h2: and the next fetch is answered` |
-| say it did not process a request (REFUSED_STREAM, or a GOAWAY below its stream) | the request is sent once more, whatever its method, and no more than once. Without that word from the server the HTTP/1.1 rule stands: only an idempotent request on a reused connection that closed with no byte of an answer | `h2: a POST the server says it did not process is sent once more`, `h2: and no more than once` |
+| say it did not process a request (REFUSED_STREAM, or a GOAWAY below its stream) | the request is sent once more, whatever its method, and no more than once. Without that word from the server the HTTP/1.1 rule stands: only an idempotent request on a reused connection that closed with no byte of an answer | `h2: a POST the server says it did not process is sent once more`, `h2: and no more than once: the server saw two requests` |
 
 **What is sent.** The head passes `http1RequestHead` before the stream opens,
 so what HTTP/1.1 refuses is refused here with the same code. `:authority` is
 the caller's `Host`, or the URL's, and no `host` field is sent (`h2: the URL's
-host is :authority, and no host field is sent`). A `content-length` or
+host is :authority, and no host field is sent`, `h2: a Host the caller set is
+:authority instead`). A head of any length goes out, as over HTTP/1.1: the
+connection's output buffer grows to hold it (`h2: a head longer than the output
+is sent whole`). A `content-length` or
 `transfer-encoding` of the caller's own is refused there, as over HTTP/1.1.
 `connection`, `keep-alive`, `proxy-connection`, `upgrade` and a `te` other than
 `trailers` are left out, since HTTP/2 forbids them (`h2: the fields of an
@@ -283,8 +286,9 @@ another proxy user opens a tunnel of their own`, `h2: and no proxy is a
 connection of its own`, `h2: is not used under one that refuses its address`,
 `h2: another policy opens its own, and its maxBodyBytes holds` and `h2: and not
 used once http2 is cleared`. Before each reuse the client reads what the server
-sent while idle, so a GOAWAY is seen before a request is written (`h2: and the
-next fetch opens a connection`); a server that keeps it reading longer than
+sent while idle, so a GOAWAY is seen before a request is written (`h2: a
+GOAWAY comes while a connection is idle`, `h2: and no request is written to that
+connection`); a server that keeps it reading longer than
 `HTTP_CLIENT_IDLE_READS` reads loses the connection instead. The async `fetch`
 opens an https connection for each fetch and keeps none.
 
@@ -299,15 +303,18 @@ Against another implementation, the `fetch-node-h2:` checks of
 `http2.createSecureServer`: a GET, a POST, a streamed body, trailers and a
 followed redirect, over connections Node reports as `h2` and without an error.
 
-The body that `totalTimeoutMs` ends above is one the server stops sending. No
-check drips one over HTTP/2; the `overdue` that ends it is the one HF-9 pins
-over HTTP/1.1.
+No check drips a body over HTTP/2: the `overdue` that would end it is the one
+the PING check above reaches, and HF-9 pins a drip over HTTP/1.1.
 
 ## Fuzzing
 
-Not fuzzed. The one thing on the wire the module parses itself is the two-byte
+Not fuzzed, and over HTTP/2 the path from the server's bytes to the response is
+not fuzzed as a whole either: the checks above and those of
+[http2-client.md](http2-client.md) are what it rests on. The one thing on the
+wire the module parses itself is the two-byte
 header and four-byte trailer of a zlib body under `decodeContent`, pinned by
-the checks under [Content codings](#content-codings). The rest of the response goes
+the checks under [Content codings](#content-codings). The rest of an
+HTTP/1.1 response goes
 through `Http1ResponseParser`, which `tests/fuzz/targets/http1-client.ts`
 fuzzes, and the URL and `Location` through `urlParse` and `urlResolve`, which
 `url.md` covers. What else it parses is trusted configuration: the proxy
@@ -499,10 +506,11 @@ new one, a POST included (`the close is seen before a GET is sent, and it goes
 on a fresh connection`, `and so does a POST, which no retry could send`).
 
 One the server closes under a request, before a byte of the answer, is retried
-once on a new connection for an idempotent method and never for a POST (`a GET
+once on a new connection for an idempotent method and never for a POST, unless
+the server said over HTTP/2 that it did not process it ([HTTP/2](#http2)): `a GET
 a kept connection closes under, before any byte of answer, is sent again on a
 new one`, the same for a PUT and a DELETE, `a POST is not sent twice: it fails
-with HTTP_E_IO`); a request whose answer was cut off part way, or that a kept
+with HTTP_E_IO`; a request whose answer was cut off part way, or that a kept
 connection never answers, is not sent again (`a GET whose answer was cut off
 part way is not sent again`, `nor one a kept connection never answers: it is
 HTTP_E_READ_TIMEOUT`).

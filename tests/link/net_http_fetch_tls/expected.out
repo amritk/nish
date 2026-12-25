@@ -56,28 +56,39 @@ PASS  h2: the length of a body is
 PASS  h2: the URL's host is :authority, and no host field is sent
 PASS  h2: a field's name is sent in lower case, its value as it is
 PASS  h2: the fields of an HTTP/1.1 connection are not sent
+PASS  h2: a Host the caller set is :authority instead
 PASS  h2: te: trailers is sent
 PASS  h2: a head with no room beside the preface waits for it to be sent
-PASS  h2: and one with no room even then is refused
+PASS  h2: a head longer than the output is sent whole
+PASS  h2: and again on the same connection
 PASS  h2: a POST the server says it did not process is sent once more
-PASS  h2: and no more than once
+PASS  h2: and no more than once: the server saw two requests
 PASS  h2: a stream reset in a body is an error, not a short body
 PASS  h2: a connection dropped in a body is an error, not a short body
 PASS  h2: a response that comes before the body is sent is the answer
 PASS  h2: and the next fetch is answered
 PASS  h2: a response before a GOAWAY is read whole
 PASS  h2: and the next fetch opens a connection
+PASS  h2: a GOAWAY comes while a connection is idle
+PASS  h2: and no request is written to that connection
+PASS  h2: a server that closes instead of answering is an error
 PASS  h2: a response the server drops the connection after is read whole
 PASS  h2: and that connection is not used again
 PASS  h2: maxBodyBytes ends a body with no length
 PASS  h2: a server that never answers is a read timeout
 PASS  h2: totalTimeoutMs ends a body the server stopped sending
+PASS  h2: PINGs hold a fetch past readTimeoutMs, until totalTimeoutMs
 PASS  h2: 32 interim responses are skipped
 PASS  h2: and one more is an error
 PASS  h2: a head of 256 fields is taken
 PASS  h2: and one of 257 is an error
 PASS  h2: a long field value is read whole
+PASS  h2: a head near maxHeaderBytes is taken however many fields it is in
+PASS  h2: and one past it is an error that names it
 PASS  h2: a head past maxHeaderBytes is an error
+PASS  h2: so is one the connection does not decode
+PASS  h2: and one it does not gather
+PASS  h2: and a trailer section past it
 PASS  h2: with http2 cleared h2 is not offered, so a server with nothing else refuses
 PASS  h2: a connection is kept
 PASS  h2: other roots are asked of the server again
@@ -94,4 +105,4 @@ PASS  h2: is not used under one that refuses its address
 PASS  h2: a POST under a policy that permits it
 PASS  h2: the same policy uses the connection again
 PASS  h2: another policy opens its own, and its maxBodyBytes holds
-http fetch tls: 96 passed, 0 failed, 0 skipped
+http fetch tls: 107 passed, 0 failed, 0 skipped

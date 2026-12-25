@@ -14,10 +14,10 @@ import { awaitAll } from "nish:async"
 import { writeFileSync } from "nish:fs"
 import { netClose, netLocalPort, tcpListen } from "nish:net"
 import { spawn as spawnProcess } from "nish:process"
-import { HTTP_E_BLOCKED, HTTP_E_BODY_TOO_LARGE, HTTP_E_CERTIFICATE, HTTP_E_PROTOCOL, HTTP_E_READ_TIMEOUT, HTTP_E_REQUEST, HTTP_E_TLS, FetchResponse, FetchSyncClient, HttpOptions, HttpRequest, HttpResponse, RequestInit, fetch, httpErrorName } from "nish/net/fetch"
+import { HTTP_E_BLOCKED, HTTP_E_BODY_TOO_LARGE, HTTP_E_CERTIFICATE, HTTP_E_IO, HTTP_E_PROTOCOL, HTTP_E_READ_TIMEOUT, HTTP_E_TLS, HTTP_E_TOTAL_TIMEOUT, FetchResponse, FetchSyncClient, HttpOptions, HttpRequest, HttpResponse, RequestInit, fetch, httpErrorName } from "nish/net/fetch"
 import { OutboundPolicy } from "nish/net/outbound"
 import { strangerRootPem, trustedRootPem } from "../net_http_fetch_tls/certs"
-import { H2_BIG, H2_HEAD_ROOM, H2_OPENING, echoed, headFill } from "../net_http_fetch_tls/h2-site"
+import { H2_BIG, H2_HEAD_ROOM, H2_LONG_HEAD, echoed, headFill } from "../net_http_fetch_tls/h2-site"
 import { Servers, Site, Tally, parsePort, selfPath } from "../net_http_fetch_tls/servers"
 
 /** What a fetch answered: a response, or its error's code and text. */
@@ -128,12 +128,16 @@ async function h2Checks(t: Tally, port: i32, goodPort: i32, trusted: string): Pr
   const once: Outcome = await post(`${site}/refuse-once`, sent, options)
   t.check(body(once) === echoed("POST", "/refuse-once", sent), "h2: a POST the server says it did not process is sent once more")
   const refuseUrl: string = `${site}/refuse`
+  await get(`${site}/refusals`, options)
   const refused: Outcome = await get(refuseUrl, options)
-  t.check(same(refused, refuseUrl, options, HTTP_E_PROTOCOL), "h2: and no more than once, failing as fetchSync does")
+  const refusals: Outcome = await get(`${site}/refusals`, options)
+  t.check(body(refusals) === "2" && same(refused, refuseUrl, options, HTTP_E_PROTOCOL), "h2: and no more than once, failing as fetchSync does")
   const reset: Outcome = await get(`${site}/reset`, options)
   t.check(reset.res === null && reset.code === HTTP_E_PROTOCOL, "h2: a stream reset in a body is an error, not a short body")
   const cut: Outcome = await get(`${site}/cut`, options)
-  t.check(cut.res === null && cut.code !== 0, "h2: a connection dropped in a body is an error, not a short body")
+  t.check(cut.res === null && cut.code === HTTP_E_TLS, "h2: a connection dropped in a body is an error, not a short body")
+  const shut: Outcome = await get(`${site}/shut`, options)
+  t.check(same(shut, `${site}/shut`, options, HTTP_E_IO), "h2: a server that closes instead of answering is an error, as from fetchSync")
   const early: Outcome = await post(`${site}/early`, sent, options)
   t.check(body(early) === "early", "h2: a response that comes before the body is sent is the answer")
 
@@ -142,9 +146,17 @@ async function h2Checks(t: Tally, port: i32, goodPort: i32, trusted: string): Pr
   const waited = await fetch(`${site}/head-room`, filled)
   t.check(waited.isOk() && waited.value.status === 200, "h2: a head with no room beside the preface waits for it to be sent")
   const overfilled: RequestInit = initFor(options)
-  overfilled.header("X-Fill", headFill(H2_HEAD_ROOM + H2_OPENING))
-  const unsent = await fetch(`${site}/head-room`, overfilled)
-  t.check(!unsent.isOk() && unsent.error.code === HTTP_E_REQUEST, "h2: and one with no room even then is refused")
+  overfilled.header("X-Fill", headFill(H2_LONG_HEAD))
+  const sentWhole = await fetch(`${site}/long-head`, overfilled)
+  t.check(sentWhole.isOk() && sentWhole.value.status === 200, "h2: a head longer than the output is sent whole")
+  const named: RequestInit = initFor(options)
+  named.header("Host", "other.example:8443")
+  const authority = await fetch(`${site}/fields`, named)
+  t.check(authority.isOk() && authority.value.text().startsWith(":authority=other.example:8443\n"), "h2: a Host the caller set is :authority")
+  const heavy: Outcome = await get(`${site}/heavy-200`, options)
+  t.check(heavy.res !== null, "h2: a head near maxHeaderBytes is taken however many fields it is in")
+  const heavier: Outcome = await get(`${site}/heavy-210`, options)
+  t.check(heavier.text.indexOf("over maxHeaderBytes (65536)") > 0 && same(heavier, `${site}/heavy-210`, options, HTTP_E_PROTOCOL), "h2: and one past it is an error that names it, as from fetchSync")
 
   const limited: HttpOptions = trusting(trusted)
   limited.maxBodyBytes = toI64(H2_BIG - 1)
@@ -158,6 +170,11 @@ async function h2Checks(t: Tally, port: i32, goodPort: i32, trusted: string): Pr
   hasty.readTimeoutMs = 300
   const silent: Outcome = await get(`${site}/silent`, hasty)
   t.check(silent.res === null && silent.code === HTTP_E_READ_TIMEOUT, "h2: a server that never answers is a read timeout")
+  const pinged: HttpOptions = trusting(trusted)
+  pinged.readTimeoutMs = 1000
+  pinged.totalTimeoutMs = 2500
+  const held: Outcome = await get(`${site}/pings`, pinged)
+  t.check(held.res === null && held.code === HTTP_E_TOTAL_TIMEOUT, "h2: PINGs hold a fetch past readTimeoutMs, until totalTimeoutMs")
   const old: HttpOptions = trusting(trusted)
   old.http2 = false
   const without: Outcome = await get(`${site}/a`, old)

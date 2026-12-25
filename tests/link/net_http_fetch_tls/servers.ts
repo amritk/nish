@@ -392,6 +392,7 @@ export class Servers {
         return 99;
       }
       const count: i32 = pollWait(this.loop, ready, 20);
+      this.h2.tick();
       for (let i: i32 = 0; i < count; i++) {
         const token: i32 = ready[i * 2];
         const events: i32 = ready[i * 2 + 1];

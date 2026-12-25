@@ -16,9 +16,17 @@
 // `/silent` never answers and `/stall` stops in the middle of its body.
 // `/late-end`, for a HEAD, and `/unmodified`, a 304, have a length of 1234 and
 // end with an empty DATA frame instead of with their head.
-// `/interims-N` sends N 103s first, `/many-N` a head of N fields and `/wide` one
-// of `H2_WIDE` bytes.
+// `/interims-N` sends N 103s first, `/many-N` a head of N fields, `/wide` one
+// of `H2_WIDE` bytes, `/wide-trailers` a trailer section of as many and
+// `/heavy-N` a head of N fields of `H2_HEAVY` bytes each.
+// `/refusals` answers how many requests to `/refuse` came since the last time.
+// `/pings` never answers and sends a PING every 50 ms. `/idle` is answered as
+// usual, and `/goodbye`, on another connection, first sends the one that asked
+// for `/idle` the GOAWAY of a graceful shutdown (RFC 9113 §6.8), which names no
+// last stream yet, so a request written after it is still answered. `/shut`
+// closes the connection, close_notify included, instead of answering.
 
+import { monotonicNanos } from "nish:process";
 import { netLocalPort, pollAdd, pollModify, tcpListen } from "nish:net";
 import { Secret, secret, wipe } from "nish:secret";
 import { DEFLATE_FAST, compressBound } from "nish/compress/deflate";
@@ -39,15 +47,16 @@ export const H2_SLOT: i32 = 2000;
 export const H2_BIG: i32 = 3000000;
 /** The size of the value `/wide` sends in its head. */
 export const H2_WIDE: i32 = 8000;
+/** The size of each value `/heavy-N` sends. */
+const H2_HEAVY: i32 = 310;
 /**
  * The size of one field of a GET of `/head-room` whose head fits the
- * client's output only once the preface, SETTINGS and WINDOW_UPDATE a new
- * connection starts with are sent, and the size of those three frames. A
- * head `H2_OPENING` bytes longer fits no output, which is what shows that
- * this one is in that window.
+ * client's output of 65536 bytes only once the preface, SETTINGS and
+ * WINDOW_UPDATE a new connection starts with, 76 bytes, are sent, and of one
+ * whose head fits it at no time.
  */
 export const H2_HEAD_ROOM: i32 = 65165;
-export const H2_OPENING: i32 = 76;
+export const H2_LONG_HEAD: i32 = 100000;
 
 /** A field value of `n` bytes, which Huffman coding would only lengthen. */
 export const headFill = (n: i32): string => {
@@ -105,6 +114,10 @@ export class H2Site {
   goodPort: i32;
   connections: i32 = 0;
   refused: boolean = false;
+  /** How many requests to `/refuse` came since `/refusals` was last asked for. */
+  refusals: i32 = 0;
+  /** When the last PINGs were sent. */
+  pinged: i64 = toI64(0);
 
   constructor(loop: i32, goodPort: i32) {
     const none: u8[] = [];
@@ -121,9 +134,10 @@ export class H2Site {
     this.listener = tcpListen("127.0.0.1", 0, 8);
     this.port = netLocalPort(this.listener);
     const settings: Http2Config = new Http2Config();
-    // Room for a request's head that fills all of the client's output (`H2_HEAD_ROOM`).
-    settings.maxHeaderListSize = 70000;
-    settings.maxHeaderBlock = 70000;
+    // Room for a request's head of `H2_LONG_HEAD` and for a response's of `/heavy-210`.
+    settings.maxHeaderListSize = 120000;
+    settings.maxHeaderBlock = 120000;
+    settings.outputSize = 120000;
     this.server = new Http2TlsServer(config, settings, this.listener, H2_SLOTS);
     this.slots = [];
     for (let i: i32 = 0; i < H2_SLOTS; i++) {
@@ -180,6 +194,27 @@ export class H2Site {
       return;
     }
     pollModify(this.loop, this.server.fd(slot), wants & 3, H2_SLOT + slot);
+  }
+
+  /** Sends `frame` on a slot's connection behind the HTTP/2 server's back, for what it has no call to send. */
+  raw(slot: i32, frame: u8[]): void {
+    this.server.flush(slot);
+    this.server.tls.connection(slot).write(frame, 0, toI32(frame.length));
+    this.server.tls.flush(slot);
+  }
+
+  /** Sends a PING on every connection that asked for `/pings`, at most once in 50 ms. */
+  tick(): void {
+    const now: i64 = monotonicNanos();
+    if (now - this.pinged < toI64(50000000)) {
+      return;
+    }
+    this.pinged = now;
+    for (let slot: i32 = 0; slot < H2_SLOTS; slot++) {
+      if (this.server.holds(slot) && this.slots[slot].path === "/pings") {
+        this.raw(slot, [0, 0, 8, 6, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8]);
+      }
+    }
   }
 
   /** Writes what the windows and the output take of the response owed; whether that was anything. */
@@ -242,8 +277,17 @@ export class H2Site {
   /** The request on `s` is whole: answers it; false when the connection is to be dropped. */
   whole(slot: i32, s: H2Slot, conn: Http2Connection): boolean {
     const path: string = s.path;
-    if (path === "/silent") {
+    if (path === "/silent" || path === "/pings") {
       return true;
+    }
+    if (path === "/shut") {
+      this.server.flush(slot);
+      this.server.tls.connection(slot).close();
+      this.server.tls.flush(slot);
+      return true;
+    }
+    if (path === "/refuse") {
+      this.refusals += 1;
     }
     if (path === "/refuse" || (path === "/refuse-once" && !this.refused)) {
       this.refused = true;
@@ -251,6 +295,11 @@ export class H2Site {
       return true;
     }
     this.refused = false;
+    for (let i: i32 = 0; path === "/goodbye" && i < H2_SLOTS; i++) {
+      if (this.server.holds(i) && this.slots[i].path === "/idle") {
+        this.raw(i, [0, 0, 8, 7, 0, 0, 0, 0, 0, 127, 255, 255, 255, 0, 0, 0, 0]);
+      }
+    }
     if (path === "/cut" || path === "/reset" || path === "/stall") {
       this.head(conn, s, 200, "content-length", "10", false);
       conn.writeData(s.stream, httpFieldBytes("half."), 0, 5, false);
@@ -278,6 +327,24 @@ export class H2Site {
       this.head(conn, s, 200, "trailer", "x-after", false);
       conn.writeData(s.stream, httpFieldBytes("before"), 0, 6, false);
       conn.writeTrailers(s.stream, [httpFieldBytes("x-after")], [httpFieldBytes("late")]);
+    } else if (path === "/wide-trailers") {
+      const wide: u8[] = new Array<u8>(H2_WIDE);
+      wide.fill(toU8(97));
+      this.head(conn, s, 200, "trailer", "x-after", false);
+      conn.writeTrailers(s.stream, [httpFieldBytes("x-after")], [wide]);
+    } else if (path === "/refusals") {
+      this.reply(conn, s, httpFieldBytes(`${this.refusals}`));
+      this.refusals = 0;
+    } else if (path.startsWith("/heavy-")) {
+      const heavy: u8[] = new Array<u8>(H2_HEAVY);
+      heavy.fill(toU8(97));
+      const names: u8[][] = [];
+      const values: u8[][] = [];
+      for (let i: i32 = 0; i < numberOf(path); i++) {
+        names.push(httpFieldBytes("x"));
+        values.push(heavy);
+      }
+      conn.respond(s.stream, 200, names, values, true);
     } else if (path === "/gzip") {
       const plain: u8[] = new Array<u8>(100000);
       plain.fill(toU8(97));

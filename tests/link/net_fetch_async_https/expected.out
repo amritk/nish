@@ -24,12 +24,17 @@ PASS  h2: a POST the server says it did not process is sent once more
 PASS  h2: and no more than once, failing as fetchSync does
 PASS  h2: a stream reset in a body is an error, not a short body
 PASS  h2: a connection dropped in a body is an error, not a short body
+PASS  h2: a server that closes instead of answering is an error, as from fetchSync
 PASS  h2: a response that comes before the body is sent is the answer
 PASS  h2: a head with no room beside the preface waits for it to be sent
-PASS  h2: and one with no room even then is refused
+PASS  h2: a head longer than the output is sent whole
+PASS  h2: a Host the caller set is :authority
+PASS  h2: a head near maxHeaderBytes is taken however many fields it is in
+PASS  h2: and one past it is an error that names it, as from fetchSync
 PASS  h2: maxBodyBytes ends a body with no length
 PASS  h2: decodeContent decodes a gzip body
 PASS  h2: a server that never answers is a read timeout
+PASS  h2: PINGs hold a fetch past readTimeoutMs, until totalTimeoutMs
 PASS  h2: with http2 cleared h2 is not offered, as from fetchSync
 PASS  h2: through a CONNECT proxy
 PASS  h2: which was asked for the origin's authority
@@ -39,4 +44,4 @@ PASS  h2: whose maxBodyBytes holds
 good: GET /beside HTTP/1.1
 silent: io
 PASS  the silent handshake fails only once its listener closes, and the good fetch beside it answered first
-fetch async https: 39 passed, 0 failed, 0 skipped
+fetch async https: 44 passed, 0 failed, 0 skipped

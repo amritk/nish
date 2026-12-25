@@ -814,7 +814,7 @@ const quietChecks = (t: Suite): void => {
   b.wire.settings([H2_SETTINGS_INITIAL_WINDOW_SIZE], [toI64(65536)]);
   t.eqStr("a closed stream's window cannot overflow", b.outcome(), " | SETTINGS ack");
 
-  // The encoder's table goes to the size the server allows, which the next block says first (RFC 7541 §4.2).
+  // A header table size from the server is answered by a size update at the start of the next block (RFC 7541 §4.2).
   const c: Scripted = waiting();
   c.wire.settings([H2_SETTINGS_HEADER_TABLE_SIZE], [toI64(0)]);
   c.outcome();

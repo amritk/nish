@@ -230,7 +230,7 @@ TypeScript uses `fetchSync`.
 | `connectTimeoutMs` | 10,000 | The lookup and the connect, across every address the name has |
 | `readTimeoutMs` | 30,000 | Each wait for the server to send or take a byte |
 | `totalTimeoutMs` | 0 (none) | The whole fetch, redirects and body included |
-| `maxHeaderBytes` | 65,536 | The status line, and the header section |
+| `maxHeaderBytes` | 65,536 | The status line, and the header section, counted the same over HTTP/1.1 and HTTP/2 |
 | `maxBodyBytes` | 256 MiB | Any body, however it is framed |
 | `followRedirects` | false | Whether a 3xx with a `Location` is followed |
 | `maxRedirects` | 5 | How many hops |
@@ -244,7 +244,9 @@ TypeScript uses `fetchSync`.
 | `dns` | null | The resolver settings a name is looked up with, a `DnsConfig` as `dnsParseResolvConf` fills it, in place of `/etc/resolv.conf`; `/etc/hosts` is read either way |
 
 A server that sends its body a byte at a time, each inside `readTimeoutMs`,
-holds a fetch until `totalTimeoutMs`: set it when the server is not yours.
+holds a fetch until `totalTimeoutMs`, and so does one that sends HTTP/2 PING
+frames and no answer. `totalTimeoutMs` is off by default: set it when the
+server is not yours.
 The addresses a name has are tried one after another inside
 `connectTimeoutMs`: an address that drops the connection attempt without an
 answer uses up the whole budget, so the addresses after it are not tried and

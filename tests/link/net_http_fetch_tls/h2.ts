@@ -2,12 +2,21 @@
 // the site of `h2-site.ts`, which speaks nothing but HTTP/2. What each path
 // answers is described there.
 
-import { HTTP_E_BLOCKED, HTTP_E_BODY_TOO_LARGE, HTTP_E_CERTIFICATE, HTTP_E_IO, HTTP_E_PROTOCOL, HTTP_E_READ_TIMEOUT, HTTP_E_REQUEST, HTTP_E_TLS, HTTP_E_TOTAL_TIMEOUT, FetchSyncClient, HttpOptions, HttpRequest, HttpResponse } from "nish/net/fetch";
+import { netClose, pollCreate, pollWait } from "nish:net";
+import { HTTP_E_BLOCKED, HTTP_E_BODY_TOO_LARGE, HTTP_E_CERTIFICATE, HTTP_E_IO, HTTP_E_PROTOCOL, HTTP_E_READ_TIMEOUT, HTTP_E_TLS, HTTP_E_TOTAL_TIMEOUT, FetchSyncClient, HttpOptions, HttpRequest, HttpResponse } from "nish/net/fetch";
 import { OutboundPolicy } from "nish/net/outbound";
-import { H2_BIG, H2_HEAD_ROOM, H2_OPENING, H2_WIDE, echoed, headFill } from "./h2-site";
+import { H2_BIG, H2_HEAD_ROOM, H2_LONG_HEAD, H2_WIDE, echoed, headFill } from "./h2-site";
 import { bodyOf, conn, fails, get, rootKey, trusting } from "./client";
 import { Tally } from "./servers";
 import { trustedRootPem } from "./certs";
+
+/** Wait `ms` milliseconds. */
+const pause = (ms: i32): void => {
+  const loop: i32 = pollCreate();
+  const ready: i32[] = new Array<i32>(2);
+  pollWait(loop, ready, ms);
+  netClose(loop);
+};
 
 /** `n` bytes that differ from one place to the next. */
 const pattern = (n: i32): u8[] => {
@@ -118,18 +127,27 @@ const fields = (t: Tally, site: string, trusted: string): void => {
   const req: HttpRequest = get(`${site}/fields`);
   req.header("X-Mixed-Case", "Kept As Is");
   req.header("Connection", "keep-alive");
+  req.header("Proxy-Connection", "keep-alive");
   req.header("Keep-Alive", "timeout=5");
   req.header("Upgrade", "websocket");
   req.header("TE", "gzip");
   const seen: string = bodyOf(client.fetch(req));
   t.check(seen.startsWith(`:authority=${site.slice(8)}\n`) && seen.indexOf("\nhost=") < 0, "h2: the URL's host is :authority, and no host field is sent");
   t.check(seen.indexOf("\nx-mixed-case=Kept As Is\n") > 0, "h2: a field's name is sent in lower case, its value as it is");
-  t.check(seen.indexOf("\nconnection=") < 0 && seen.indexOf("\nkeep-alive=") < 0 && seen.indexOf("\nupgrade=") < 0 && seen.indexOf("\nte=") < 0, "h2: the fields of an HTTP/1.1 connection are not sent");
+  t.check(seen.indexOf("\nconnection=") < 0 && seen.indexOf("\nproxy-connection=") < 0 && seen.indexOf("\nkeep-alive=") < 0 && seen.indexOf("\nupgrade=") < 0 && seen.indexOf("\nte=") < 0, "h2: the fields of an HTTP/1.1 connection are not sent");
+  const named: HttpRequest = get(`${site}/fields`);
+  named.header("Host", "other.example:8443");
+  const asked: string = bodyOf(client.fetch(named));
+  t.check(asked.startsWith(":authority=other.example:8443\n") && asked.indexOf("\nhost=") < 0, "h2: a Host the caller set is :authority instead");
   const trailing: HttpRequest = get(`${site}/fields`);
   trailing.header("TE", "trailers");
   t.check(bodyOf(client.fetch(trailing)).indexOf("\nte=trailers\n") > 0, "h2: te: trailers is sent");
   client.close();
 };
+
+/** Whether a fetch failed because a header section was over a `maxHeaderBytes` of `limit`. */
+const tooLong = (client: FetchSyncClient, res: HttpResponse | null, limit: i32): boolean =>
+  fails(client, res, HTTP_E_PROTOCOL) && client.errorText.indexOf(`over maxHeaderBytes (${limit})`) > 0;
 
 /** A head that has no room beside what a new connection sends first waits for that to go out. */
 const waits = (t: Tally, site: string, trusted: string): void => {
@@ -139,20 +157,23 @@ const waits = (t: Tally, site: string, trusted: string): void => {
   t.check(bodyOf(fits.fetch(req)) === "GET /head-room HTTP/2", "h2: a head with no room beside the preface waits for it to be sent");
   fits.close();
   const over: FetchSyncClient = new FetchSyncClient(trusting(trusted));
-  const longer: HttpRequest = get(`${site}/head-room`);
-  longer.header("X-Fill", headFill(H2_HEAD_ROOM + H2_OPENING));
-  t.check(fails(over, over.fetch(longer), HTTP_E_REQUEST), "h2: and one with no room even then is refused");
+  const longer: HttpRequest = get(`${site}/long-head`);
+  longer.header("X-Fill", headFill(H2_LONG_HEAD));
+  t.check(bodyOf(over.fetch(longer)) === "GET /long-head HTTP/2", "h2: a head longer than the output is sent whole");
+  t.check(bodyOf(over.fetch(longer)) === "GET /long-head HTTP/2", "h2: and again on the same connection");
   over.close();
 };
 
 const failures = (t: Tally, site: string, trusted: string): void => {
   const client: FetchSyncClient = new FetchSyncClient(trusting(trusted));
   t.check(bodyOf(client.fetch(send("POST", `${site}/refuse-once`, pattern(100)))) === echoed("POST", "/refuse-once", pattern(100)), "h2: a POST the server says it did not process is sent once more");
-  t.check(fails(client, client.fetch(get(`${site}/refuse`)), HTTP_E_PROTOCOL), "h2: and no more than once");
+  bodyOf(client.fetch(get(`${site}/refusals`)));
+  const refused: boolean = fails(client, client.fetch(get(`${site}/refuse`)), HTTP_E_PROTOCOL);
+  t.check(refused && bodyOf(client.fetch(get(`${site}/refusals`))) === "2", "h2: and no more than once: the server saw two requests");
   const reset: HttpResponse | null = client.fetch(get(`${site}/reset`));
   t.check(reset !== null && bodyOf(reset) === "<null>" && client.error === HTTP_E_PROTOCOL, "h2: a stream reset in a body is an error, not a short body");
   const cut: HttpResponse | null = client.fetch(get(`${site}/cut`));
-  t.check(cut !== null && bodyOf(cut) === "<null>" && client.error !== 0, "h2: a connection dropped in a body is an error, not a short body");
+  t.check(cut !== null && bodyOf(cut) === "<null>" && client.error === HTTP_E_TLS, "h2: a connection dropped in a body is an error, not a short body");
 
   const early: string = bodyOf(client.fetch(send("POST", `${site}/early`, pattern(2500000))));
   t.check(early === "early", "h2: a response that comes before the body is sent is the answer");
@@ -163,6 +184,18 @@ const failures = (t: Tally, site: string, trusted: string): void => {
   t.check(bodyOf(last) === "GET /last HTTP/2", "h2: a response before a GOAWAY is read whole");
   const fresh: HttpResponse | null = client.fetch(get(`${site}/fresh`));
   t.check(bodyOf(fresh) === "GET /fresh HTTP/2" && conn(fresh) !== lastConn, "h2: and the next fetch opens a connection");
+  // The server still answers what is written after its GOAWAY, so only a client
+  // that reads before it writes leaves the connection alone. Nagle holds the
+  // GOAWAY until this side's delayed ACK, which Linux sends within 200 ms.
+  const idle: HttpResponse | null = client.fetch(get(`${site}/idle`));
+  const idleConn: string = conn(idle);
+  const other: FetchSyncClient = new FetchSyncClient(trusting(trusted));
+  t.check(bodyOf(idle) === "GET /idle HTTP/2" && bodyOf(other.fetch(get(`${site}/goodbye`))) === "GET /goodbye HTTP/2", "h2: a GOAWAY comes while a connection is idle");
+  other.close();
+  pause(400);
+  const moved: HttpResponse | null = client.fetch(get(`${site}/moved-on`));
+  t.check(bodyOf(moved) === "GET /moved-on HTTP/2" && conn(moved) !== idleConn, "h2: and no request is written to that connection");
+  t.check(fails(client, client.fetch(get(`${site}/shut`)), HTTP_E_IO), "h2: a server that closes instead of answering is an error");
   t.check(bodyOf(client.fetch(get(`${site}/drop`))) === "GET /drop HTTP/2", "h2: a response the server drops the connection after is read whole");
   t.check(bodyOf(client.fetch(get(`${site}/again`))) === "GET /again HTTP/2", "h2: and that connection is not used again");
   client.close();
@@ -187,6 +220,13 @@ const failures = (t: Tally, site: string, trusted: string): void => {
   t.check(half !== null && half.body.readAll(10) === null && stalled.error === HTTP_E_TOTAL_TIMEOUT, "h2: totalTimeoutMs ends a body the server stopped sending");
   stalled.close();
 
+  const pinged: HttpOptions = trusting(trusted);
+  pinged.readTimeoutMs = 1000;
+  pinged.totalTimeoutMs = 2500;
+  const held: FetchSyncClient = new FetchSyncClient(pinged);
+  t.check(fails(held, held.fetch(get(`${site}/pings`)), HTTP_E_TOTAL_TIMEOUT), "h2: PINGs hold a fetch past readTimeoutMs, until totalTimeoutMs");
+  held.close();
+
   const heads: FetchSyncClient = new FetchSyncClient(trusting(trusted));
   t.check(bodyOf(heads.fetch(get(`${site}/interims-32`))) === "GET /interims-32 HTTP/2", "h2: 32 interim responses are skipped");
   t.check(fails(heads, heads.fetch(get(`${site}/interims-33`)), HTTP_E_PROTOCOL), "h2: and one more is an error");
@@ -196,11 +236,19 @@ const failures = (t: Tally, site: string, trusted: string): void => {
   const wide: HttpResponse | null = heads.fetch(get(`${site}/wide`));
   const wideValue: string | null = wide === null ? null : wide.header("x-wide");
   t.check(wideValue !== null && toI32(wideValue.length) === H2_WIDE, "h2: a long field value is read whole");
+  const heavy: HttpResponse | null = heads.fetch(get(`${site}/heavy-200`));
+  t.check(heavy !== null && toI32(heavy.names.length) >= 200, "h2: a head near maxHeaderBytes is taken however many fields it is in");
+  t.check(tooLong(heads, heads.fetch(get(`${site}/heavy-210`)), 65536), "h2: and one past it is an error that names it");
   heads.close();
   const narrow: HttpOptions = trusting(trusted);
   narrow.maxHeaderBytes = 1000;
   const tight: FetchSyncClient = new FetchSyncClient(narrow);
-  t.check(fails(tight, tight.fetch(get(`${site}/wide`)), HTTP_E_PROTOCOL), "h2: a head past maxHeaderBytes is an error");
+  t.check(tooLong(tight, tight.fetch(get(`${site}/wide`)), 1000), "h2: a head past maxHeaderBytes is an error");
+  t.check(tooLong(tight, tight.fetch(get(`${site}/heavy-40`)), 1000), "h2: so is one the connection does not decode");
+  t.check(tooLong(tight, tight.fetch(get(`${site}/heavy-210`)), 1000), "h2: and one it does not gather");
+  const trailed: HttpResponse | null = tight.fetch(get(`${site}/wide-trailers`));
+  const after: string = bodyOf(trailed);
+  t.check(trailed !== null && tooLong(tight, after === "<null>" ? null : trailed, 1000), "h2: and a trailer section past it");
   tight.close();
 
   const old: HttpOptions = trusting(trusted);

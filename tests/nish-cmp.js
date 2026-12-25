@@ -16353,6 +16353,8 @@ const FETCH_H2_ALPN_DECLARED = [
   ...[
     "bench/std-release.ts",
     "examples/http-get-json.ts",
+    "tests/link/crypto_jwt_wycheproof/main.ts",
+    "tests/link/crypto_jwt_wycheproof_f64/main.ts",
     "tests/link/net_fetch_async/main.ts",
     "tests/link/net_fetch_async_coding/main.ts",
     "tests/link/net_fetch_async_deadline/main.ts",
@@ -16390,6 +16392,13 @@ const FETCH_H2_ALPN_DECLARED = [
       why: "HttpOptions gains http2 and the fetch clients keep an HTTP/2 connection, so their structs, the frames that hold them and the header that declares them grow",
     }))
   ),
+  // The two programs hold no fetch struct, so only the module itself moves.
+  ...["tests/link/crypto_jwt_wycheproof/main.ts", "tests/link/crypto_jwt_wycheproof_f64/main.ts"].map((program) => ({
+    program,
+    file: "fetch.ll",
+    changelog: FETCH_H2_ALPN,
+    why: "HttpOptions gains http2 and the fetch clients keep an HTTP/2 connection, so the module's structs and the functions over them grow",
+  })),
   ...["http2-client.ll", "std-net-http2-client.ll", "std-net-http2-client.h"].map((file) => ({
     program: "bench/std-net-http2-client.ts",
     file,

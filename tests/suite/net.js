@@ -2653,9 +2653,10 @@ export const netTlsTcpSections = async () => {
         "--profile",
         "debug",
       ],
-      { cwd: root, encoding: "utf8" }
+      { cwd: root, encoding: "utf8", timeout: 300000, killSignal: "SIGKILL" }
     )
-    const openssl = (args) => spawnSync("openssl", args, { cwd: dir, encoding: "utf8" })
+    const openssl = (args) =>
+      spawnSync("openssl", args, { cwd: dir, encoding: "utf8", timeout: 30000, killSignal: "SIGKILL" })
     const p256 = ["-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes"]
     fs.writeFileSync(path.join(dir, "leaf.ext"), "subjectAltName=DNS:localhost\nbasicConstraints=CA:FALSE\n")
     // A CA and a leaf it signs for `localhost`, valid for two days.
@@ -2676,7 +2677,7 @@ export const netTlsTcpSections = async () => {
       check(
         "fetch-node-h2: the program builds and openssl makes its certificates",
         ready,
-        built.stderr + pki.map((r) => r.stderr).join("\n")
+        [built, ...pki].map((r) => `${r.error?.message ?? ""}${r.stderr}`).join("\n")
       )
     ) {
       /** What `node-h2.ts` posts. */
@@ -2684,6 +2685,7 @@ export const netTlsTcpSections = async () => {
       /** The ALPN choice of each connection, in the order they came. */
       const protocols = []
       const faults = []
+      const sessions = []
       const server = http2.createSecureServer({
         key: fs.readFileSync(path.join(dir, "leaf.key")),
         cert: fs.readFileSync(path.join(dir, "leaf.pem")),
@@ -2692,6 +2694,7 @@ export const netTlsTcpSections = async () => {
       server.on("sessionError", (error) => faults.push(`session: ${error.message}`))
       server.on("session", (session) => {
         protocols.push(session.alpnProtocol)
+        sessions.push(session)
         const from = `c${protocols.length}`
         session.on("stream", (stream, headers) => {
           stream.on("error", (error) => faults.push(`${headers[":path"]}: ${error.message}`))
@@ -2729,20 +2732,39 @@ export const netTlsTcpSections = async () => {
           }
         })
       })
-      await new Promise((resolve) => server.listen(0, "localhost", resolve))
-      const child = spawn(exe, [String(server.address().port), path.join(dir, "ca.pem")], {
-        cwd: dir,
-        env: { ...process.env, HTTPS_PROXY: "", ...snakeKeys({ httpsProxy: "" }) },
-        stdio: ["ignore", "pipe", "pipe"],
-      })
+      /** Whether `start` called back within ten seconds. */
+      const within = (start) =>
+        new Promise((resolve) => {
+          const late = setTimeout(() => resolve(false), 10000)
+          start(() => {
+            clearTimeout(late)
+            resolve(true)
+          })
+        })
+      server.on("error", (error) => faults.push(`server: ${error.message}`))
+      const listening = await within((done) => server.listen(0, "localhost", done))
+      check("fetch-node-h2: the server listens within ten seconds", listening, JSON.stringify(faults))
       let out = ""
       let err = ""
-      child.stdout.on("data", (chunk) => (out += chunk))
-      child.stderr.on("data", (chunk) => (err += chunk))
-      const killer = setTimeout(() => child.kill("SIGKILL"), 30000)
-      const status = await new Promise((resolve) => child.on("close", (code) => resolve(code)))
-      clearTimeout(killer)
-      await new Promise((resolve) => server.close(resolve))
+      let status = null
+      if (listening) {
+        const child = spawn(exe, [String(server.address().port), path.join(dir, "ca.pem")], {
+          cwd: dir,
+          env: { ...process.env, HTTPS_PROXY: "", ...snakeKeys({ httpsProxy: "" }) },
+          stdio: ["ignore", "pipe", "pipe"],
+        })
+        child.stdout.on("data", (chunk) => (out += chunk))
+        child.stderr.on("data", (chunk) => (err += chunk))
+        const killer = setTimeout(() => child.kill("SIGKILL"), 30000)
+        status = await new Promise((resolve) => child.on("close", (code) => resolve(code)))
+        clearTimeout(killer)
+        // `close` waits for every open session, so it has a deadline of its own.
+        const closed = await within((done) => server.close(done))
+        check("fetch-node-h2: the server closes within ten seconds", closed)
+        for (const session of closed ? [] : sessions) {
+          session.destroy()
+        }
+      }
       /** The five lines of `who`, whose fetches came on the connections `on`. */
       const lines = (who, on) => [
         `${who} /get 200 c${on[0]} GET https localhost:PORT by nish`,
