@@ -219,6 +219,15 @@ export const sanitizersSections = () => {
       .map((f) => f.slice(0, -3))
       .sort()
     const probe = sanitizerProbe(["-fsanitize=fuzzer,address,undefined"])
+    const replay = (target, env) =>
+      probe === null
+        ? spawnSync("bash", ["scripts/fuzz.sh", "--replay", target], {
+            cwd: root,
+            encoding: "utf8",
+            env: { ...process.env, NISH, ...env },
+            maxBuffer: 1 << 26,
+          })
+        : { status: 1, stdout: "", stderr: probe.error }
     for (const target of targets) {
       const name = `fuzz: ${target} builds and replays its corpus and regressions without a crash`
       const corpus = path.join(root, "tests", "fuzz", "corpus", target)
@@ -236,15 +245,7 @@ export const sanitizersSections = () => {
         skip(`${name} (${probe.skip})`)
         continue
       }
-      const r =
-        probe === null
-          ? spawnSync("bash", ["scripts/fuzz.sh", "--replay", target], {
-              cwd: root,
-              encoding: "utf8",
-              env: { ...process.env, NISH, FUZZ_OUT: path.join(buildDir, "fuzz") },
-              maxBuffer: 1 << 26,
-            })
-          : { status: 1, stdout: "", stderr: probe.error }
+      const r = replay(target, { FUZZ_OUT: path.join(buildDir, "fuzz") })
       check(
         name,
         r.status === 0 && seeds > 0,
@@ -262,7 +263,6 @@ export const sanitizersSections = () => {
     // `panic` ends in `exit(1)`, which its atexit handler reports by itself.
     const crashed = 77
     const selftest = path.join("tests", "fuzz", "selftest")
-    const selftestInputs = path.join(selftest, "corpus", "panics")
     const selftestOut = path.join(buildDir, "fuzz-selftest")
     const replayName =
       "fuzz: scripts/fuzz.sh --replay exits with libFuzzer's crash status on a target that panics"
@@ -270,15 +270,7 @@ export const sanitizersSections = () => {
       skip(`${replayName} (${probe.skip})`)
     } else {
       fs.rmSync(selftestOut, { recursive: true, force: true })
-      const replayed =
-        probe === null
-          ? spawnSync("bash", ["scripts/fuzz.sh", "--replay", "panics"], {
-              cwd: root,
-              encoding: "utf8",
-              env: { ...process.env, NISH, FUZZ_DIR: selftest, FUZZ_OUT: selftestOut },
-              timeout: 300_000,
-            })
-          : { status: 1, stdout: "", stderr: probe.error }
+      const replayed = replay("panics", { FUZZ_DIR: selftest, FUZZ_OUT: selftestOut })
       check(replayName, replayed.status === crashed, shown(replayed))
       for (const [input, status] of [
         ["none", 0],
@@ -289,13 +281,13 @@ export const sanitizersSections = () => {
       ]) {
         const ran = spawnSync(
           path.join(selftestOut, "bin", "panics"),
-          [`-artifact_prefix=${selftestOut}${path.sep}`, path.join(selftestInputs, input)],
+          [`-artifact_prefix=${selftestOut}${path.sep}`, path.join(selftest, "corpus", "panics", input)],
           { cwd: root, encoding: "utf8", timeout: 60_000 }
         )
         check(
           `fuzz: the self-test target exits ${status} on its \`${input}\` input`,
           ran.status === status,
-          `${ran.signal ?? ""} ${shown(ran)}`
+          shown(ran)
         )
       }
     }
