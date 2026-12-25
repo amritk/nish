@@ -440,8 +440,12 @@ const http2FramePriority = (frame: Http2Frame, buf: u8[], at: i32): i32 => {
  *   with, `H2_FRAME_SIZE_ERROR` or `H2_PROTOCOL_ERROR`.
  */
 export const http2ParseFrame = (frame: Http2Frame, buf: u8[], off: i32, maxFrameSize: i32): i32 => {
-  http2FrameCheckWindow("http2ParseFrame", buf, off, toI64(H2_FRAME_HEADER_SIZE) + toI64(frame.length))
-  return http2TryParseFrame(frame, buf, off, maxFrameSize)
+  const error: i32 = http2TryParseFrame(frame, buf, off, maxFrameSize)
+  // A frame not all inside `buf` is always answered with this code, so no other answer needs the check.
+  if (error === H2_FRAME_SIZE_ERROR) {
+    http2FrameCheckWindow("http2ParseFrame", buf, off, toI64(H2_FRAME_HEADER_SIZE) + toI64(frame.length))
+  }
+  return error
 }
 
 /**

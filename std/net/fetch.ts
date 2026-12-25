@@ -986,14 +986,13 @@ export class FetchSyncClient {
     values: string[],
     body: u8[] | null
   ): boolean {
-    let id: i32 = httpClientH2Begin(h2, url, method, names, values, body, this.options)
+    const request: HttpClientH2Request = httpClientH2Request(url, method, names, values, body, this.options)
+    let id: i32 = h2.begin(request)
     while (id === H2_CLIENT_AGAIN) {
       if (!(h2.conn.wantsWrite() ? this.flushH2(h2) : this.fill())) {
         return false
       }
-      id = h2.settle()
-        ? httpClientH2Begin(h2, url, method, names, values, body, this.options)
-        : H2_CLIENT_CLOSED
+      id = h2.settle() ? h2.begin(request) : H2_CLIENT_CLOSED
     }
     if (id > 0) {
       return true
@@ -3420,20 +3419,20 @@ class HttpClientH2 {
   }
 
   /**
-   * Starts a request with the header section `names` and `values` and the
-   * body `body`, whose response may carry at most `limit` body bytes. Answers
-   * what `Http2ClientConnection.request` does: a stream above 0, or why not.
+   * Starts `request`. Answers what `Http2ClientConnection.request` does: a
+   * stream above 0, or why not.
    */
-  begin(names: u8[][], values: u8[][], body: u8[] | null, limit: i64): i32 {
+  begin(request: HttpClientH2Request): i32 {
+    const body: u8[] | null = request.body
     const length: i32 = body !== null ? toI32(body.length) : HTTP_CLIENT_ZERO
-    const id: i32 = this.conn.request(names, values, length === 0)
+    const id: i32 = this.conn.request(request.names, request.values, length === 0)
     if (id <= 0) {
       return id
     }
     this.stream = id
     this.outBody = length > 0 ? body : null
     this.outAt = 0
-    this.left = limit
+    this.left = request.limit
     this.interims = 0
     this.status = 0
     this.names = []
@@ -3626,6 +3625,22 @@ const httpClientH2Unsent = (id: i32, url: Url, method: string, fault: HttpClient
   return false
 }
 
+/** A request as `HttpClientH2.begin` takes it, built once however often it has to be tried. */
+class HttpClientH2Request {
+  names: u8[][]
+  values: u8[][]
+  body: u8[] | null
+  /** The most body bytes the response may carry. */
+  limit: i64
+
+  constructor(names: u8[][], values: u8[][], body: u8[] | null, limit: i64) {
+    this.names = names
+    this.values = values
+    this.body = body
+    this.limit = limit
+  }
+}
+
 /** Whether HTTP/2 has no place for the field `name`, which speaks of an HTTP/1.1 connection (RFC 9113 §8.2.2). */
 const httpClientH2Drops = (name: string, value: string): boolean =>
   httpClientNameIs(name, "connection") ||
@@ -3637,21 +3652,31 @@ const httpClientH2Drops = (name: string, value: string): boolean =>
 /** `value` as an HTTP/2 field value: without the spaces and tabs around it, which an HTTP/1.1 server drops. */
 const httpClientH2Value = (value: string): u8[] => httpFieldBytes(httpClientTrim(value))
 
+/** `name` as an HTTP/2 field name: with A to Z lower-cased (RFC 9113 §8.2). */
+const httpClientH2Name = (name: string): u8[] => {
+  const field: u8[] = httpFieldBytes(name)
+  for (let i: i32 = 0; i < toI32(field.length); i += 1) {
+    const c: i32 = toI32(field[i])
+    if (c >= 65 && c <= 90) {
+      field[i] = toU8(c + 32)
+    }
+  }
+  return field
+}
+
 /**
- * Starts a request on `h2` with the fields `httpClientRequestHead` would
- * send, which has already accepted them: `Host` becomes `:authority`, and
- * what speaks of an HTTP/1.1 connection is left out. Answers what
- * `HttpClientH2.begin` does.
+ * The request with the fields `httpClientRequestHead` would send, which has
+ * already accepted them: `Host` becomes `:authority`, and what speaks of an
+ * HTTP/1.1 connection is left out.
  */
-const httpClientH2Begin = (
-  h2: HttpClientH2,
+const httpClientH2Request = (
   url: Url,
   method: string,
   names: string[],
   values: string[],
   body: u8[] | null,
   options: HttpOptions
-): i32 => {
+): HttpClientH2Request => {
   let authority: string = httpClientAuthority(url)
   for (let i: i32 = 0; i < toI32(names.length) && i < toI32(values.length); i += 1) {
     if (httpClientNameIs(names[i], "host")) {
@@ -3680,7 +3705,7 @@ const httpClientH2Begin = (
       !httpClientH2Drops(name, value)
     ) {
       hasAccept = hasAccept || httpClientNameIs(name, "accept-encoding")
-      sendNames.push(httpFieldBytes(httpClientLower(name)))
+      sendNames.push(httpClientH2Name(name))
       sendValues.push(httpClientH2Value(value))
     }
   }
@@ -3692,7 +3717,7 @@ const httpClientH2Begin = (
     sendNames.push(httpFieldBytes("content-length"))
     sendValues.push(httpFieldBytes(`${body.length}`))
   }
-  return h2.begin(sendNames, sendValues, body, httpClientBodyCap(options))
+  return new HttpClientH2Request(sendNames, sendValues, body, httpClientBodyCap(options))
 }
 
 /** The sentence for a failed wait: the total timeout and a broken poll loop have fixed ones, anything else `text`. */
@@ -4531,15 +4556,21 @@ const httpClientSendH2Async = async (
   url: Url,
   hop: HttpClientHop
 ): Promise<boolean> => {
-  let id: i32 = httpClientH2Begin(h2, url, hop.method, hop.names, hop.values, hop.body, conn.options)
+  const request: HttpClientH2Request = httpClientH2Request(
+    url,
+    hop.method,
+    hop.names,
+    hop.values,
+    hop.body,
+    conn.options
+  )
+  let id: i32 = h2.begin(request)
   while (id === H2_CLIENT_AGAIN) {
     const turned = await httpClientTurnH2Async(conn, h2)
     if (!turned) {
       return false
     }
-    id = h2.settle()
-      ? httpClientH2Begin(h2, url, hop.method, hop.names, hop.values, hop.body, conn.options)
-      : H2_CLIENT_CLOSED
+    id = h2.settle() ? h2.begin(request) : H2_CLIENT_CLOSED
   }
   if (id > 0) {
     return true
