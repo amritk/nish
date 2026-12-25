@@ -1030,7 +1030,7 @@ export const simdSections = () => {
           return { ok: r.status === 0, definitions, got, why: r.stderr }
         }
         const hostRuns = irOf(source, path.join(freeDir, "host"), [])
-        const wasmRuns = irOf(source, path.join(freeDir, "wasm32"), ["--target", "wasm32"])
+        const wasmRuns = irOf(source, path.join(freeDir, "wasm32"), ["--target", "wasm32", "--memories", "1"])
         const kinds = [
           ["for the host", linkFree(hostRuns, [], "host")],
           ["with --target wasm32", linkFree(wasmRuns, [], "wasm32")],

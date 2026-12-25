@@ -16,6 +16,8 @@ import {
   WASM_PLAIN_DIGESTS,
   WASM_THREADS_CODE_BUDGETS,
   WASM_THREADS_CODE_FLAGS,
+  WASM_TWO_MEMORY_OVERHEAD,
+  WASM_TWO_MEMORY_PAGE_OVERHEAD,
 } from "../runtime-budgets.js"
 import { withAllowPanics } from "../allow-panics.js"
 import {
@@ -6983,7 +6985,15 @@ int main(void) {
         const minmaxLl = path.join(buildDir, "math_minmax_float_wasm.ll")
         const minmaxWasm = path.join(buildDir, "math_minmax_float.wasm")
         const mc = spawnNish(
-          [path.join(casesDir, "math_minmax_float.ts"), "--target", "wasm32-unknown-unknown", "-o", minmaxLl],
+          [
+            path.join(casesDir, "math_minmax_float.ts"),
+            "--target",
+            "wasm32-unknown-unknown",
+            "--memories",
+            "1",
+            "-o",
+            minmaxLl,
+          ],
           { cwd: root }
         )
         const ml =
@@ -7841,15 +7851,120 @@ export const sizeBudgetsSections = () => {
               { encoding: "utf8", env: bare }
             ).stderr
           )
+        // A module whose string or array exports are all ones the loader skips passes no value
+        // to the page, so it is held to the page ceiling, 1,024 bytes as the owner set it (#1953),
+        // with runtime-wasm.c named and without. The compiler must ask the loader's own rule
+        // (`wasmSkipReason`) for that: a signature only one of them counts links the crossing
+        // runtime for nothing. `plain` is the export the loader does carry. `skip-class-new`
+        // allocates, so in either mode it links only with runtime-wasm.c, which holds the arena.
+        const point = "export class Point {\n  x: i32\n  constructor(x: i32) {\n    this.x = x\n  }\n}\n"
+        for (const [stem, what, source, allocates = false] of [
+          [
+            "skip-class-in",
+            "a class parameter beside an array",
+            `${point}export const shift = (p: Point, xs: i32[]): i32 => (xs.length > 0 ? xs[0] : p.x)\n`,
+          ],
+          [
+            "skip-class-out",
+            "a class result",
+            `${point}export const wrap = (xs: i32[], p: Point, q: Point): Point => (xs.length > 0 ? p : q)\n`,
+          ],
+          [
+            "skip-class-new",
+            "a new class result",
+            `${point}export const wrap = (xs: i32[]): Point => new Point(xs.length)\n`,
+            true,
+          ],
+          [
+            "skip-null-array",
+            "a `T[] | null` result",
+            "export const pick = (xs: i32[]): i32[] | null => (xs.length > 0 ? xs : null)\n",
+          ],
+          [
+            "skip-null-string",
+            "a `string | null` parameter beside an array",
+            "export const named = (xs: i32[], s: string | null): i32 => (s === null ? xs.length : s.length)\n",
+          ],
+          [
+            "skip-callback",
+            "a callback parameter beside an array",
+            "export const apply = (xs: i32[], f: (n: i32) => i32): i32 => f(xs.length)\n",
+          ],
+        ]) {
+          const at = (name) => path.join(dir, `${stem}${name}`)
+          fs.writeFileSync(at(".ts"), `export const plain = (n: i32): i32 => n\n${source}`)
+          const compiled = ["1", "2"].map((m) =>
+            spawnNish(
+              [
+                at(".ts"),
+                "--target",
+                "wasm32",
+                "--memories",
+                m,
+                "--emit-dts",
+                at(`.${m}.d.ts`),
+                "-o",
+                at(`.${m}.ll`),
+              ],
+              { cwd: root, encoding: "utf8", timeout: 120000 }
+            )
+          )
+          const failed = compiled.find((r) => r.status !== 0)
+          for (const [how, named] of [
+            ["named", ["runtime/runtime-wasm.c"]],
+            ...(allocates ? [] : [["not named", []]]),
+          ]) {
+            const linked =
+              failed === undefined
+                ? ["1", "2"].map((m) =>
+                    link(
+                      [at(`.${m}.ll`), ...named],
+                      ["-o", at(`.${m}.wasm`), "--profile", "wasm-host", "--memories", m],
+                      stubbed(true)
+                    )
+                  )
+                : [failed]
+            const bad = linked.find((r) => r.status !== 0)
+            const [one, two] =
+              bad === undefined
+                ? ["1", "2"].map((m) => fs.readFileSync(at(`.${m}.wasm`)))
+                : [Buffer.alloc(0), Buffer.alloc(0)]
+            const names =
+              bad === undefined
+                ? WebAssembly.Module.exports(new WebAssembly.Module(two)).map((e) => e.name)
+                : []
+            // The loader's side: it writes `plain` and not the skipped export.
+            const loader = bad === undefined ? fs.readFileSync(at(".2.mjs"), "utf8") : ""
+            const skips = /\bplain\b/.test(loader) && !/\b(?:shift|wrap|pick|named|apply)\b/.test(loader)
+            check(
+              `wasm-size: a module whose only array export has ${what} grows ${two.length - one.length} bytes over its one-memory ${one.length}, runtime-wasm.c ${how}, at most 1024`,
+              bad === undefined &&
+                skips &&
+                names.includes("nish_memory_bytes") &&
+                !names.includes("nish_exchange") &&
+                two.length - one.length <= 1024,
+              bad === undefined ? `loader skips it: ${skips}\nexports: ${names.join(", ")}` : shown(bad)
+            )
+          }
+        }
         let checkedSwitch = false
-        for (const { src, runtime, host: hostModule, memory, ...ceilings } of WASM_HOST_SIZE_BUDGETS) {
+        for (const {
+          src,
+          runtime,
+          host: hostModule,
+          modules: several = false,
+          memory,
+          crosses,
+          ...ceilings
+        } of WASM_HOST_SIZE_BUDGETS) {
           const stem = path.basename(src, ".ts")
           // The directory outlives a run: a sidecar an older build left must not pass for this one's.
           fs.rmSync(path.join(dir, `${stem}.wasm.sites.json`), { force: true })
           fs.rmSync(stubLog, { force: true })
-          // A row with a host module is a program of several modules (examples/wasm-arena):
-          // one .ll each, linked together as build.mjs links them.
-          const lls = hostModule === undefined ? null : path.join(dir, `${stem}-ll`)
+          // A row with a host module (examples/wasm-arena) or `modules` is a program of
+          // several modules: one .ll each, linked together as build.mjs links them.
+          const hostArgs = hostModule === undefined ? [] : ["--host", hostModule]
+          const lls = several || hostModule !== undefined ? path.join(dir, `${stem}-ll`) : null
           if (lls !== null) {
             fs.rmSync(lls, { recursive: true, force: true })
           }
@@ -7862,17 +7977,21 @@ export const sizeBudgetsSections = () => {
                     ...optOutArgs(src),
                     "--target",
                     "wasm32",
-                    "--host",
-                    hostModule,
+                    "--memories",
+                    "1",
+                    ...hostArgs,
                     "--emit-dts",
                     path.join(dir, `${stem}.d.ts`),
                     "-o",
                     `${lls}/`,
                   ],
-                  { cwd: root, encoding: "utf8" }
+                  { cwd: root, encoding: "utf8", timeout: 120000 }
                 )
           const compiledTo = compiled?.status === 0 ? lls : null
-          const ll = lls === null ? wasmHostCompile(dir, stem) : compiledTo
+          // The ceilings and main's digests are of the one-memory module (the Safari
+          // fallback), which --memories 1 keeps; the two-memory default's own cost is
+          // held against WASM_TWO_MEMORY_OVERHEAD below.
+          const ll = lls === null ? wasmHostCompile(dir, stem, ["--memories", "1"]) : compiledTo
           const modules = (from) =>
             fs
               .readdirSync(from)
@@ -7884,7 +8003,15 @@ export const sizeBudgetsSections = () => {
           const inputs = runtime ? [...sources, "runtime/runtime-wasm.c"] : sources
           // A row with `memory` links with `--memory`, as the page it measures ships.
           const memoryFlags = memory === undefined ? [] : ["--memory", String(memory)]
-          const hostFlags = (name) => ["-o", path.join(dir, name), "--profile", "wasm-host", ...memoryFlags]
+          const hostFlags = (name) => [
+            "-o",
+            path.join(dir, name),
+            "--profile",
+            "wasm-host",
+            "--memories",
+            "1",
+            ...memoryFlags,
+          ]
           const built =
             ll === null
               ? null
@@ -7919,8 +8046,125 @@ export const sizeBudgetsSections = () => {
               "shrink it, or raise WASM_HOST_SIZE_BUDGETS in tests/runtime-budgets.js with the measurement and why"
             )
           }
+          // The same program under the two-memory default (WP59 S3): compiled and linked
+          // with no --memories, it is the one-memory module and at most
+          // WASM_TWO_MEMORY_OVERHEAD raw bytes more, or WASM_TWO_MEMORY_PAGE_OVERHEAD
+          // for a module that crosses no value.
+          {
+            const twoDir = path.join(dir, `${stem}-two`)
+            fs.rmSync(twoDir, { recursive: true, force: true })
+            fs.mkdirSync(twoDir, { recursive: true })
+            const twoCompiled = spawnNish(
+              [
+                src,
+                ...optOutArgs(src),
+                "--target",
+                "wasm32",
+                ...hostArgs,
+                "--emit-dts",
+                path.join(twoDir, `${stem}.d.ts`),
+                "-o",
+                `${twoDir}/out/`,
+              ],
+              { cwd: root, encoding: "utf8", timeout: 120000 }
+            )
+            const twoInputs =
+              twoCompiled.status === 0
+                ? [...modules(path.join(twoDir, "out")), ...(runtime ? ["runtime/runtime-wasm.c"] : [])]
+                : []
+            const twoWasm = path.join(twoDir, `${stem}.wasm`)
+            const twoLinked =
+              twoCompiled.status === 0
+                ? link(
+                    twoInputs,
+                    [
+                      "-o",
+                      twoWasm,
+                      "--profile",
+                      "wasm-host",
+                      ...memoryFlags,
+                      "--inline",
+                      path.join(twoDir, `${stem}.bytes.mjs`),
+                    ],
+                    stubbed(true)
+                  )
+                : twoCompiled
+            // nish_memory_bytes is exported by a two-memory link only (scripts/build.sh).
+            const twoExports =
+              twoLinked.status === 0
+                ? WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(twoWasm))).map(
+                    (e) => e.name
+                  )
+                : []
+            const twoMemories = twoExports.includes("nish_memory_bytes")
+            const [ceilingName, overhead] = crosses
+              ? ["WASM_TWO_MEMORY_OVERHEAD", WASM_TWO_MEMORY_OVERHEAD]
+              : ["WASM_TWO_MEMORY_PAGE_OVERHEAD", WASM_TWO_MEMORY_PAGE_OVERHEAD]
+            const oneBytes = fs.readFileSync(path.join(dir, `${stem}.wasm`))
+            const one = oneBytes.length
+            const two = twoLinked.status === 0 ? fs.statSync(twoWasm).size : -1
+            const withinOverhead = (bytes) => twoMemories && bytes - one <= overhead
+            check(
+              `wasm-size: ${src} under the two-memory default is two memories and ${two - one} bytes over its one-memory ${one}, at most ${overhead}`,
+              withinOverhead(two),
+              twoLinked.status === 0
+                ? `exports nish_memory_bytes: ${twoMemories}; shrink it to fit ${ceilingName}, which the owner set on #1953 (tests/runtime-budgets.js)`
+                : shown(twoLinked)
+            )
+            // The limits the owner set on #1953, written out here so that raising the
+            // constant fails: one byte past the limit must be refused, and exactly the
+            // limit accepted. The one-memory module is what is padded, so that a two-memory
+            // one close under its limit leaves no room too small for a custom section.
+            if (twoMemories) {
+              const limit = crosses ? 2200 : 1024
+              // `total` bytes of custom section: id 0, its size as a three-byte LEB128,
+              // a one-byte name length, the name "pad", then zeros.
+              const padded = (total) => {
+                const n = total - 4
+                const head = Buffer.from([
+                  0,
+                  (n & 0x7f) | 0x80,
+                  ((n >>> 7) & 0x7f) | 0x80,
+                  n >>> 14,
+                  3,
+                  ...Buffer.from("pad"),
+                ])
+                return Buffer.concat([oneBytes, head, Buffer.alloc(total - head.length)])
+              }
+              const [atLimit, past] = [padded(limit), padded(limit + 1)]
+              check(
+                `wasm-size: ${src} padded to ${atLimit.length - one} bytes over its one-memory build passes the ${ceilingName} ceiling, and to ${past.length - one} fails it`,
+                WebAssembly.validate(atLimit) &&
+                  WebAssembly.validate(past) &&
+                  withinOverhead(atLimit.length) &&
+                  !withinOverhead(past.length),
+                `one-memory ${one}, limit ${limit}, ${ceilingName} ${overhead}`
+              )
+            }
+            // The default build is what a page ships, so its three files have ceilings of
+            // their own (the row's `two`), as the --memories 1 fallback's have above.
+            for (const [part, file] of [
+              ["wasm", `${stem}.wasm`],
+              ["loader", `${stem}.mjs`],
+              ["inline", `${stem}.bytes.mjs`],
+            ]) {
+              const at = path.join(twoDir, file)
+              const measured =
+                twoLinked.status === 0 && fs.existsSync(at)
+                  ? sizes(at)
+                  : [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY]
+              const ceiling = ceilings.two[part]
+              check(
+                `wasm-size: ${file} under the two-memory default is ${measured.join(" / ")}, at most ${ceiling.join(" / ")} bytes raw / gzip -9 / brotli`,
+                measured.every((n, i) => n <= ceiling[i]),
+                twoLinked.status === 0
+                  ? "shrink it, or raise the row's `two` in WASM_HOST_SIZE_BUDGETS (tests/runtime-budgets.js) with the measurement and why"
+                  : shown(twoLinked)
+              )
+            }
+          }
           if (lls !== null) {
-            // The plain-bytes and no-imports checks below are of a program with no host module.
+            // The plain-bytes and no-imports checks below are of a program of one module.
             continue
           }
           const bareLinks = !clangFindsWasmOpt(ll)

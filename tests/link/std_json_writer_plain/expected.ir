@@ -1,0 +1,6 @@
+call i1 @nish.putPlain(%struct.JsonWriter* %this, i8* %name, i32
+call i1 @nish.putPlain(%struct.JsonWriter* %w, i8* %s, i32 0, i32 0)
+call i32 @nish.copyText(
+call i32 @nish.wordEscapes(
+call i32 @nish.putI32(
+call i1 @nish.putEscaped(%struct.JsonWriter* %this, i8* %name)

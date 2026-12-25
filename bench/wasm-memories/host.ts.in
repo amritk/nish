@@ -1,0 +1,7 @@
+// The host module of bench/wasm-memories/sweep.ts.in: `tick` answers its
+// argument, so `chatter` sums 0..999 and the bench can check the answer.
+import type { i32 } from "nish"
+
+export function tick(i: i32): i32 {
+  return i
+}

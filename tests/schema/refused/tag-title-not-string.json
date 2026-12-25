@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "T",
+  "type": "object",
+  "properties": {
+    "p": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Cat"
+        },
+        {
+          "$ref": "#/$defs/Dog"
+        }
+      ]
+    }
+  },
+  "required": [
+    "p"
+  ],
+  "$defs": {
+    "Cat": {
+      "type": "object",
+      "properties": {
+        "k": {
+          "const": "cat",
+          "title": 1
+        }
+      },
+      "required": [
+        "k"
+      ]
+    },
+    "Dog": {
+      "type": "object",
+      "properties": {
+        "k": {
+          "const": "dog"
+        }
+      },
+      "required": [
+        "k"
+      ]
+    }
+  }
+}

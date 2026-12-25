@@ -50,7 +50,7 @@ function sizeOf(xs: i32[] | null): i32 -> @sizeOf
 function secondNext(n: Node | null): i32 -> @secondNext
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Node.after
-  pointer n: size=16 writesThrough=false captured=false passedTo=Node.after#0
+  pointer n: size=16 writesThrough=false captured=false passedTo=Node.after#0 Node.after#0
   stackSites=0 stackLocals=0
   callee +0:45 Node.after -> @Node.after
   callee +0:45 Node.after -> @Node.after

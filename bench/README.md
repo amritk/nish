@@ -467,7 +467,8 @@ a browser game draws and plays through, `std-temporal-arith`, `std-temporal-form
 `std-json-value-reuse` and `std-json-value-read` for a `nish/json-value` document grown from
 empty, grown again in place and read back node by node, `std-yaml-json-load` for
 `YamlJsonLoader` filling a fresh document from anchored and merged YAML, `std-regex` for
-`nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, `std-collate` for
+`nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, `std-glob` for
+`nish/glob`'s compile and match in both dialects, `std-collate` for
 `nish/collate`'s `collateCompare` over ASCII, accented, out-of-order and contracted names, and `std-text`
 for `nish/text`'s `splitLines`, `trim` and `indexOfAny`, `std-failure` for
 `nish/failure`'s error chains, `temporal-tzif` for `nish/temporal-tzif`'s TZif reader, and `json-feed` for twenty-object feeds written
@@ -1366,18 +1367,20 @@ change to `serve` or `Router` that the TechEmpower entries in
 
 ```
 bash bench/serve-plain/run.sh --base <checkout of the base>/build/nish
-bash bench/serve-plain/run.sh --base build/nish          # the A-vs-A band
 ```
 
-Each round runs base and then head on each path, with a fresh server each
-time pinned to CPU 0 and wrk (64 connections, 5 s after a 1 s warm-up) on
-the other CPUs. Peak RSS is `VmHWM` once wrk stops. After the rounds, each
-side runs once under callgrind while wrk runs for 10 s, and its instructions
-are divided by the responses wrk counted.
+Each round runs the base, the base again and the head on each path, starting
+one side later each round, with a fresh server each time pinned to CPU 0 and
+wrk (64 connections, 5 s after a 1 s warm-up) on the other CPUs. The band is
+the gap between the base's two medians, taken in the same rounds as the
+head's. Peak RSS is `VmHWM` once wrk stops. After the rounds, the base and
+the head each run once under callgrind while wrk runs for 10 s, and each side's
+instructions are divided by the responses wrk counted.
 
 WP49 stage 6, on an Intel Xeon Processor @ 2.10GHz with 4 CPUs, 5 rounds.
 Base is `main` at e0a77ddde; head is the branch commit 3052c8194 of the PR
-that adds this section, whose `bench/serve-plain/run.sh` printed both tables.
+that adds this section, whose `bench/serve-plain/run.sh` printed both tables:
+it ran no second base then, so its A-vs-A column is a run of its own.
 That commit is on the PR's branch, which a squash merge drops: the squash
 commit `main` reaches also carries the `main` commits the branch merged
 after e0a77ddde, so it is not the tree measured, and the measured change is
@@ -1447,6 +1450,23 @@ per-function counts need, and `-g` moves the code (16 bytes of `.text` on
 checkout was at (`-dirty` when it had edits), or "no git checkout". A program
 whose name contains `db` gets its own throwaway Postgres, pinned as run.sh
 pins it. The script's header lists every option.
+
+`--costs` adds where a request's time goes, for each side:
+
+```
+bash bench/serve-plain/tfb-ab.sh --base build/nish --base-program main.ts \
+  --program async-main.ts --path /plaintext --conns 1024 --callgrind-rounds 1 --costs
+```
+
+- **user, kernel and softirq µs a request**: the server's `utime` and
+  `stime` from `/proc/<pid>/stat`, and its CPU's softirq time, over each
+  timed round's wrk window, divided by the responses wrk counted;
+- **I1, D1 and L2 misses a request**: callgrind's cache simulation with this
+  machine's L1 and L2 sizes, over the requests handled. It models user space
+  only, with no prefetcher and no kernel evicting lines, so read it as one
+  side against the other, not as this CPU's own count. It needs
+  `--callgrind-rounds`; `<side>-c<n>.misses` lists the functions with the
+  most D1 misses.
 
 ## The HTTP/1.1 request parser
 

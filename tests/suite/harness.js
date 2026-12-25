@@ -269,9 +269,18 @@ let passes = 0
  * tools were missing, so a reader -- or an agent -- can tell the two apart.
  */
 const skipped = []
+// Where `npm run ci:local` wants each skip with the calls that led to it, to
+// name its section by (scripts/ci-local.mjs). Taken out of the environment, so
+// a suite that a section starts does not report into this one's.
+export const SKIP_REPORT = process.env.NISH_SKIP_REPORT
+delete process.env.NISH_SKIP_REPORT
 export const skip = (reason) => {
   console.log(`SKIP  ${reason}`)
   skipped.push(reason)
+  if (SKIP_REPORT) {
+    Error.stackTraceLimit = 100
+    fs.appendFileSync(SKIP_REPORT, `${JSON.stringify({ reason, stack: new Error("skipped").stack })}\n`)
+  }
 }
 /**
  * Checks this run handed to another job of the same CI run, each with the job
@@ -675,6 +684,20 @@ export const caseArgs = (name) => {
 }
 
 /**
+ * The flags a case compiles with: its `.args`, and `--memories 1` for a wasm32
+ * case that names no count. A case's golden `.ll` pins the one-memory lowering:
+ * the two-memory default (WP59) is pinned by the `wasm-memories` checks, and the
+ * goldens keep reading the lowering each case was written for.
+ */
+export const caseCompileArgs = (name) => {
+  const named = caseArgs(name)
+  const wasmCase = named.some((arg) => arg.startsWith("wasm32"))
+  return wasmCase && !named.includes("--threads") && !named.includes("--memories")
+    ? [...named, "--memories", "1"]
+    : named
+}
+
+/**
  * `<name>.env`: one `NAME=value` per line, layered over the environment the
  * harness inherited. A case that reads the environment (`getenv`, WP19 R1)
  * cannot pin the answer itself — the language has no `setenv` — so the runner
@@ -854,7 +877,7 @@ export const { compileOf: caseCompile, llOf: caseLl } = caseReaders({
   made: caseCompiles,
   dir: buildDir,
   compile: (name, ll) =>
-    spawnNish([path.join(casesDir, `${name}.ts`), "-o", ll, ...caseArgs(name)], { cwd: root }),
+    spawnNish([path.join(casesDir, `${name}.ts`), "-o", ll, ...caseCompileArgs(name)], { cwd: root }),
   writesNone: (name) => ["err", "stdout"].some((ext) => fs.existsSync(path.join(casesDir, `${name}.${ext}`))),
   lost: (name, r) =>
     check(
@@ -2172,8 +2195,12 @@ export const unroutedCompiles = (files) => {
 // module, the loader's `loadSync` instantiates them without awaiting, and `nish/vite`
 // puts the three together for a page. `wasm-host` covers the link and the loader,
 // `vite` the plugin, `wasm-size` the bytes a page ships.
-/** Compile examples/<stem>.ts for wasm32 with its loader into <dir>; the IR's path, or null. */
-export const wasmHostCompile = (dir, stem) => {
+/**
+ * Compile examples/<stem>.ts for wasm32 with its loader into <dir>, with <flags> after
+ * the target (`["--memories", "1"]` for a check that pins the one-memory module); the
+ * IR's path, or null.
+ */
+export const wasmHostCompile = (dir, stem, flags = []) => {
   fs.mkdirSync(dir, { recursive: true })
   const ll = path.join(dir, `${stem}.ll`)
   const r = spawnNish(
@@ -2182,18 +2209,24 @@ export const wasmHostCompile = (dir, stem) => {
       ...optOutArgs(`examples/${stem}.ts`),
       "--target",
       "wasm32",
+      ...flags,
       "--emit-dts",
       path.join(dir, `${stem}.d.ts`),
       "-o",
       ll,
     ],
-    { cwd: root, encoding: "utf8" }
+    { cwd: root, encoding: "utf8", timeout: 120000 }
   )
   return r.status === 0 ? ll : null
 }
 /** scripts/build.sh on <inputs> with <flags>; the spawn result. */
-export const wasmHostLink = (inputs, flags) =>
-  spawnSync("bash", ["scripts/build.sh", ...inputs, ...flags], { cwd: root, encoding: "utf8" })
+export const wasmHostLink = (inputs, flags, env = process.env) =>
+  spawnSync("bash", ["scripts/build.sh", ...inputs, ...flags], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 300000,
+    env,
+  })
 export const wasmHostTools = () =>
   has("wasm-ld") ? null : "wasm-ld not installed: --profile wasm-host is not linked"
 

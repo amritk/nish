@@ -70,6 +70,7 @@ entry:
   %Point.obj = alloca %struct.Point, align 8
   %q.addr = alloca %struct.Point*, align 8
   %Point.obj.1 = alloca %struct.Point, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 16)
   %1 = bitcast i8* %0 to %struct.Base*
   %2 = getelementptr inbounds %struct.Base, %struct.Base* %1, i32 0, i32 0
@@ -169,6 +170,7 @@ entry:
   %77 = call i8* @nish_str_from_i32(i32 %76)
   %78 = call i8* @nish_str_concat(i8* %73, i8* %77)
   call void @nish_print(i8* %78)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

@@ -208,7 +208,7 @@ In a listed module, every unproven site is an error, [NL2457](../diagnostics/nl2
 
 An entry that names no module of the program is [NL3031](../diagnostics/nl3xxx.md#nl3031), so a typo cannot leave the module it meant outside the scope without a word. A `noPanic` that is not an array is NL3036.
 
-`uncheckedGet` and `uncheckedSet` imported from `nish:unsafe` are allowed in the scope, because the import is the module's own statement that its indexes are in range. The [language specification](../language/semantics-decisions.md#the-no-panic-scope) lists every kind of panic site.
+`uncheckedGet` and `uncheckedSet` imported from `nish:unsafe` are allowed in the scope, because the import is the module's own statement that its indexes are in range. The [language specification](../language/semantics-decisions/the-no-panic-scope.md) lists every kind of panic site.
 
 ```json
 {

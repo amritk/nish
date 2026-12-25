@@ -7,6 +7,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { BAND_EDGE, judge as judgeTwinRun, readAcross, sideOf } from "../../bench/par-reading.mjs"
+import * as ciLocal from "../../scripts/ci-local.mjs"
 import {
   DEFAULT_ROUNDS,
   canonical as jsonCompareCanonical,
@@ -17,6 +18,7 @@ import {
   HAS_CLANG,
   HOST_TRIPLE,
   NISH,
+  SKIP_REPORT,
   buildDir,
   caseLl,
   casesDir,
@@ -1276,18 +1278,30 @@ export const benchSections = async () => {
   // build/nish-test compiling src/compile.ts to IR (the `self-compile` row, the compiler's own speed), and a count above
   // bench/instructions.json by more than its tolerance fails. The counts are x86-64
   // Linux's, so anywhere else, or without valgrind, the check is a counted skip.
+  // So is it in `npm run ci:local` on a host whose glibc or valgrind is not CI's,
+  // which leaves the counts to CI; any other run there still compares them.
   // bench/README.md ("Instruction counts") has the determinism measurements and
   // the procedure for raising a baseline.
   if (dealtHere("bench") && (!only || "instructions".includes(only))) {
     const counts = JSON.parse(fs.readFileSync(path.join(root, "bench", "instructions.json"), "utf8"))
     const host = `${process.platform}-${process.arch}`
+    const apart = SKIP_REPORT || process.env.GITHUB_ACTIONS === "true" ? ciLocal.countsApart() : null
     if (host !== counts.platform) {
       skip(`instructions: the baseline is counted on ${counts.platform}, not ${host}`)
     } else if (!has("valgrind")) {
       skip("instructions: valgrind is not on PATH, so no benchmark's instruction count is checked")
     } else if (!HAS_CLANG) {
       skip("instructions: clang is not on PATH, so the benchmarks cannot be linked")
+    } else if (SKIP_REPORT && apart !== null) {
+      skip(`instructions: ${apart}`)
     } else {
+      if (process.env.GITHUB_ACTIONS === "true") {
+        check(
+          "instructions: this runner is the CI_HOST scripts/ci-local.mjs compares a machine with",
+          apart === null,
+          apart ?? ""
+        )
+      }
       const bench = path.join(root, "bench", "run.mjs")
       const counted = spawnSync(
         "node",

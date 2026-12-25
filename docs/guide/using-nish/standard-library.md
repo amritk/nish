@@ -273,6 +273,7 @@ shown).
 | [`nish/testing`](#nishtesting) | `Suite`, a test runner whose report is the exit code |
 | [`nish/text`](#nishtext) | `split`, `splitLines`, `splitWhitespace`, `trim`, `trimStart`, `trimEnd`, `contains`, `replaceAll`, `asciiUpper`, `asciiLower`, `padStart`, `padEnd`, `firstDifference`, `codePointLength`, `indexOfAny`, `splitLimit`, `toFixed` |
 | [`nish/regex`](#nishregex) | `regexCompile`: JavaScript-syntax regular expressions, matched in time linear in the input |
+| [`nish/glob`](#nishglob) | `globCompile` and `minimatchCompile`: glob patterns in fast-glob's or minimatch's dialect; `globExpand` for the files they stand for |
 | [`nish/collate`](#nishcollate) | `collateCompare`: puts strings in the order people expect of words, with accents and case in their places |
 | [`nish/json`](#nishjson) | `jsonField` and `jsonFields` to read the fields of one flat JSON object; `JsonWriter` to write JSON into a byte buffer, minified or indented, with an optional strict mode for NaN and the infinities |
 | [`nish/json-tokenizer`](#nishjson-tokenizer) | `JsonTokenizer`, which checks any JSON text and reads it one token at a time, with limits |
@@ -459,7 +460,7 @@ compiled program and UTF-16 units under Node, so on text that is not ASCII
 the two differ: `padStart("é", 3, " ")` is `" é"` compiled and `"  é"` under
 Node. `--warn-portability` does not flag a pad call, because the length it
 reads is read inside the library and the result is a string
-([portability warnings](../../reference/language/semantics-decisions.md#diagnostics-and-debugging-flags)),
+([portability warnings](../../reference/language/semantics-decisions/diagnostics-and-debugging-flags.md)),
 so pad only ASCII text, or work out the width with `codePointLength`. A
 `fill` that is not ASCII is cut only where a character starts, so the result
 can fall short of `width` rather than end in half a character.
@@ -682,6 +683,103 @@ sort together as one letter, as some in Tibetan and Indic scripts do. A
 program that calls `collateCompare` grows by about 274 KB, 259 KB of it the
 order's tables; one that does not call it carries none of them.
 
+## `nish/glob`
+
+Glob patterns, and the files they stand for. `globCompile(pattern)` reads the
+dialect of fast-glob 3.2 with `dot: true`. `minimatchCompile(pattern,
+matchBase)` reads minimatch 3's, where `matchBase` lets a pattern with no slash
+match a file's name in any directory. Each answers a `Result`: the `Glob`, or
+the reason the pattern is refused.
+
+<!-- nish:ok -->
+```ts
+import { globCompile, minimatchCompile } from "nish/glob";
+
+export const main = (): i32 => {
+  const sources = globCompile("src/**/*.{ts,tsx}");
+  const specs = minimatchCompile("*.yaml", true);
+  if (sources.isErr() || specs.isErr()) {
+    return 1;
+  }
+  console.log(`${sources.value.matches("src/a/b.tsx")}`);
+  console.log(`${sources.value.matches("lib/a.ts")}`);
+  console.log(`${specs.value.matches("api/v1/openapi.yaml")}`);
+  const bad = globCompile("");
+  if (bad.isErr()) {
+    console.log(bad.error);
+  }
+  return 0;
+};
+```
+
+```console
+$ nish run glob.ts
+true
+false
+true
+glob: the pattern is empty
+```
+
+A pattern may hold `*`, `?`, `[a-z]`, `[!a]`, `**` as a whole path segment,
+`{a,b}`, `{1..3}`, the groups `?(…)`, `*(…)`, `+(…)`, `@(…)` and `!(…)`, a
+backslash before a character that stands for itself, and a leading `!` that
+inverts the answer. The dialects differ in two ways you are likely to meet:
+
+- A name that starts with a dot is matched by `*` in fast-glob's, and in
+  minimatch's only where the pattern spells the dot.
+- `{1..12}` is the numbers 1 to 12 in minimatch's. In fast-glob's it is the
+  characters `[1-12]`, which are `1` and `2`; write the numbers out there.
+
+Both differ from the libraries they follow in a few patterns. The ones you may
+meet: `?` and `[...]` match one character, where JavaScript's match half of an
+emoji (and so does `nish/glob` where Node runs your source rather than what
+`nish --emit-ts` writes); and in fast-glob's dialect `\d`,
+`\w`, `\s` and `\x41` are the letter after the backslash, not a kind of
+character. The [reference page](../../reference/glob.md) lists the rest.
+
+A match takes time linear in the path and allocates nothing. A pattern of more
+than 10,000 bytes (UTF-16 units where Node runs your source) or states, or with
+groups more than 32 deep, is refused.
+In minimatch's dialect, braces inside `[...]`, inside a group such as `@(…)`, or
+after a `!(…)` in the same path segment are written out in full and count
+towards the 10,000, so `x!(a){b,c}{d,e}…` runs out after about ten sets. (At the
+very start of a pattern, `!` negates the whole pattern instead.)
+
+`globExpand(patterns, root)` answers the absolute paths of the files the
+patterns stand for:
+
+<!-- nish:ok -->
+```ts
+import { globExpand } from "nish/glob";
+
+export const main = (): i32 => {
+  const files = globExpand(["src/**/*.ts", "!**/*.d.ts"], ".");
+  if (files.isErr()) {
+    console.error(files.error);
+    return 1;
+  }
+  for (const file of files.value) {
+    console.log(file);
+  }
+  return 0;
+};
+```
+
+A pattern that is the path of a file is that file. A `!` pattern takes its files
+out, wherever it stands in the list. Each file comes once, in the order of the
+patterns and then of the walk, which reads each directory in the byte order of
+its names; sort the answer for another order. The walk follows links to
+directories and does not loop on one that leads back to a directory above it. It
+stops with an error after 1,000,000 directories, which can take about a minute
+where links make many paths to one directory; `globExpandWithin` takes another
+limit. A directory that cannot be read, or a `root` that is a file, is an error
+too. A link that leads nowhere, or round to itself, is left out. Where `root` is
+itself a link, the files are answered under the directory it leads to.
+
+Expanding needs the `fs.read` [capability](../../reference/language/builtins.md#capabilities), and matching needs
+none. `root` is where relative patterns start and not a fence: a pattern may lead
+out of it with `..`, with a leading `/` or through a link.
+
 ## `nish/json`
 
 `jsonField(object, name)` answers the value of one field of a flat JSON
@@ -859,30 +957,34 @@ document answers a negative `JSON_TOK_ERR_*` code instead; the code stays in
 answers it again. Nothing in the input can make it panic or read outside the
 window you gave it.
 
-- **Strings.** `stringInto(out, at)` copies the current key or string into
-  your array with its escapes decoded, and `keyEquals(name)` compares it
-  without copying. Strings must be valid UTF-8, and a `\u` escape of half a
-  surrogate pair on its own is refused, so what you copy out is always valid
-  UTF-8.
-- **Numbers.** `numberF64()` reads the current number as `JSON.parse` would,
-  correctly rounded. `isInteger()` and `numberI64()` read one that fits in an
-  `i64`, and `isU64()` and `numberU64()` read one written in digits alone, with
-  no minus sign, that fits in a `u64`, up to `18446744073709551615`.
-  Those go by how the number is written, so `1.0` and `1e2` are not
-  integers to them. `isIntegral()` asks whether the value is whole however it
-  is written: `1.0`, `1e2`, `100e-2` and `1e400` are, `1.5` and `10e-2` are
-  not. That is JSON Schema's "integer". It reads the text, not a double, so it
-  holds at any size and any exponent.
-- **Skipping.** `skipValue()` steps over whatever value comes next, however
-  deeply it nests: use it for a field you do not want.
-- **Limits.** `JsonLimits` caps nesting depth (128), the bytes in one string
-  (1 MiB), in one number (256) and in the whole input (16 MiB). Each of
-  the four has its own error code, and you can lower or raise each field
-  before you make the tokenizer. A fifth, `maxMultipleOfSteps`, is for a class's
-  [`constraints`](#checking-values-as-they-are-read-constraints), and a value
-  past it fails with `JSON_DECODE_CONSTRAINT`.
-- **Duplicate keys.** `{"a":1,"a":2}` is two keys. The tokenizer reports
-  both, and what to do with the second is your decision.
+**Strings.** `stringInto(out, at)` copies the current key or string into
+your array with its escapes decoded, and `keyEquals(name)` compares it
+without copying. Strings must be valid UTF-8, and a `\u` escape of half a
+surrogate pair on its own is refused, so what you copy out is always valid
+UTF-8.
+
+**Numbers.** `numberF64()` reads the current number as `JSON.parse` would,
+correctly rounded. `isInteger()` and `numberI64()` read one that fits in an
+`i64`, and `isU64()` and `numberU64()` read one written in digits alone, with
+no minus sign, that fits in a `u64`, up to `18446744073709551615`.
+Those go by how the number is written, so `1.0` and `1e2` are not
+integers to them. `isIntegral()` asks whether the value is whole however it
+is written: `1.0`, `1e2`, `100e-2` and `1e400` are, `1.5` and `10e-2` are
+not. That is JSON Schema's "integer". It reads the text, not a double, so it
+holds at any size and any exponent.
+
+**Skipping.** `skipValue()` steps over whatever value comes next, however
+deeply it nests: use it for a field you do not want.
+
+**Limits.** `JsonLimits` caps nesting depth (128), the bytes in one string
+(1 MiB), in one number (256) and in the whole input (16 MiB). Each of the
+four has its own error code, and you can lower or raise each field before you
+make the tokenizer. A fifth, `maxMultipleOfSteps`, is for a class's
+[`constraints`](#checking-values-as-they-are-read-constraints), and a value past
+it fails with `JSON_DECODE_CONSTRAINT`.
+
+**Duplicate keys.** `{"a":1,"a":2}` is two keys. The tokenizer reports
+both, and what to do with the second is your decision.
 
 Its security record is [docs/security/json.md](../../security/json.md).
 
@@ -901,6 +1003,9 @@ field type is refused at the call (NL2485), an `f32`, a `Set` and a `Map` whose
 keys are not strings among them, and so is a value that is neither a class
 nor such a union (NL2486). `jsonEncode` writes a union you hand it directly;
 reading one back takes `jsonDecodeUnion`, [below](#tagged-unions).
+
+If you already have a JSON Schema, `nish schema` writes the classes and the
+options below from it: [Classes from a JSON Schema](schema-classes.md).
 
 <!-- nish:ok -->
 ```ts
@@ -2029,16 +2134,19 @@ export const main = (): i32 => {
 ```
 
 `jsonEqual(da, a, db, b)` compares a value of one document with a value of
-another, or of the same one (a document's handles last until it parses again, so two parsed texts take two documents); a handle that names no value is equal to
-nothing. `jsonEqualFirstDuplicate(doc, array)` is the position of the first
+another, or of the same one; a handle that names no value is equal to nothing.
+A document's handles last until it parses again, so two parsed texts take two
+documents. `jsonEqualFirstDuplicate(doc, array)` is the position of the first
 element equal to an earlier one, `-1` when there is none, so `uniqueItems`
 holds exactly when it is `-1`.
 
 `jsonEqualCanonical` is a text that is the same for exactly the values
 `jsonEqual` calls equal, which makes it a key for a `Map` or `Set` of JSON
-values; it is not JSON. `jsonEqualHash` is a 64-bit FNV-1a hash of it. The
-hash is not keyed, so anyone can make values that collide: use the canonical
-text, not the hash, as a table's key when the values come from someone else.
+values; it is not JSON. The exception is a NaN that `nonFinite` loaded: two of
+them share a text and are not equal, nor are two values that hold one.
+`jsonEqualHash` is a 64-bit FNV-1a hash of the text. The hash is not keyed, so
+anyone can make values that collide: use the canonical text, not the hash, as a
+table's key when the values come from someone else.
 
 A number past the exponent bound of `nish/json-number` is equal only to the
 same text. None of the functions recurses, so a document as deep as its
@@ -2311,9 +2419,9 @@ answers the root, with every value's range (`start`, `end`) and every key's
 
 A scalar is typed by the core schema: `0x1F` and `0o17` load as the exact
 decimal numbers `31` and `15`, and `.inf`, `-.inf` and `.nan`, which JSON
-cannot hold, are refused. An alias loads as a copy of its anchor's value, a
+cannot hold, are refused by default. An alias loads as a copy of its anchor's value, a
 `<<` merge key adds the merged maps' keys the map does not have itself, and a
-key that is not a string loads as its source text (`1`, `[ a, b ]`).
+key that is not a string loads as its source text (`1`, `[ a, b ]`) by default.
 
 Because the ranges are byte offsets into the text either way, one
 `YamlLineIndex` turns them into `line:column` whether the document came from
@@ -2351,12 +2459,49 @@ It prints `json 3:11, yaml 2:7`.
 **A load fails whole.** A negative answer is a code, also in `failed`, with
 the range it is about in `errorStart` and `errorEnd`, and the document is left
 empty; `yamlJsonErrorName` names it. A document with a YAML error is
-`YAML_JSON_ERR_YAML`, a non-finite number `YAML_JSON_ERR_NOT_FINITE`, and
+`YAML_JSON_ERR_YAML`, a non-finite number `YAML_JSON_ERR_NOT_FINITE` unless
+`nonFinite` is set, and
 nesting past `maxDepth` (64) `YAML_JSON_ERR_DEPTH`. **An alias bomb is refused
 before anything is built**: the values the aliases expand to are counted
 first, and past the document's `maxValues` the load is
 `YAML_JSON_ERR_EXPANSION` at the alias; copies whose text passes the
 document's `JsonLimits.maxTotalBytes` are refused the same way.
+
+**Two options load YAML as a JavaScript program sees it**, both `false` on a
+new loader:
+
+- `loader.nonFinite = true` loads `.inf`, `-.inf` and `.nan` as numbers.
+  `doc.isFinite(v)` is `false` for them and `doc.f64(v)` is the infinity or
+  NaN. `isI64` and `isIntegral` are `false`. `jsonEqual` finds `Infinity` equal
+  to itself and NaN equal to nothing. `stringify` writes `null`, as
+  `JSON.stringify` does, and `stringifyYaml` writes `.inf`, `-.inf` and `.nan`.
+- `loader.resolvedKeys = true` spells a number, boolean or null key as
+  JavaScript's `String()` of its value: `0x10` is `"16"`, `1.0` is `"1"`,
+  `.inf` is `"Infinity"` and `~` is `"null"`. An integer keeps every digit.
+  Two keys with one value, such as `0x10` and `16`, are then a repeated key.
+  `parseYaml` still refuses keys that repeat in the default spelling, such as
+  `1.0` and `"1.0"`, unless `uniqueKeys` is off in its options.
+
+<!-- nish:ok -->
+```ts
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDocument } from "nish/json-value";
+import { parseYaml } from "nish/yaml";
+import { YamlJsonLoader } from "nish/yaml-json";
+
+export const main = (): i32 => {
+  const doc = new JsonDocument(new JsonLimits());
+  const loader = new YamlJsonLoader();
+  loader.nonFinite = true;
+  loader.resolvedKeys = true;
+  const root = loader.load(parseYaml("0x10: .inf\n1.0: 2\n"), 0, doc);
+  console.log(doc.stringify(root));
+  console.log(`${doc.isFinite(doc.get(root, "16"))}`);
+  return root < 0 ? 1 : 0;
+};
+```
+
+It prints `{"16":null,"1":2}` and `false`.
 
 ### Writing YAML
 
@@ -3392,7 +3537,8 @@ the same calls give the same samples on every run.
 
 `nish/host/game` is the memory a game built with `--target wasm32` shares with
 the page that runs it. Each piece is module storage, which the page reads and
-writes in place through the loader's `views().storage`:
+writes through the loader's `views().storage` (in a two-memory module, a copy
+brought up to date at the edges of each call):
 
 | Storage | Written by | Holds |
 | --- | --- | --- |
@@ -3422,6 +3568,9 @@ To run on a page, compile with `--target wasm32` and link with
 which exports the storage for the loader. Pin the memory with `--memory <MiB>`
 so the page's views of it never go stale: the storage alone is about 2.5 MB
 (the frame is 2 MB), so give it at least 4 MiB plus what the game allocates.
+A two-memory module (the default) also exports the memory the page reads, which
+holds a copy of that storage and the exchange area (`--exchange`, 1 MiB unless
+you pass it), so the page's footprint is `--memory` plus about 3.5 MB.
 The `GAME_*` names are the keys the page reads, so keep them for this module.
 When two modules declare storage of one name, the later one's is keyed by its
 symbol instead, and a program's own `GAME_FRAME` could move this module's off

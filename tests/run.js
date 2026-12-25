@@ -77,6 +77,7 @@ import {
   linkSpecimensSize0Sections,
   cImportSections,
   stdJsonValueRangesSections,
+  yamlJsonOptionsNodeSections,
   stdJsonRecoverSections,
 } from "./suite/link.js"
 import {
@@ -173,6 +174,7 @@ import {
   differentialSections,
   faultEvalSections,
   arrowCorpusSections,
+  gatheredGuardSections,
 } from "./suite/selfhost.js"
 import { ciScopeSections, workflowPermissionsSections } from "./suite/ci.js"
 import {
@@ -200,7 +202,7 @@ await memAwfySections()
 portabilitySections()
 const linkDealtAway = linkTests.filter((name) => (!only || name.includes(only)) && linkShard(name) !== SHARD)
 await poolLinkSelectedSections()
-selfHostingSections()
+await selfHostingSections()
 
 // The end of a sharded run's split: shard 1 names the link programs it dealt
 // away, and every other shard names everything after this point and stops.
@@ -324,6 +326,8 @@ wp68BeLoadSections()
 pageSizesSections()
 await realtimeBenchSections()
 gfxPageScopeSections()
+yamlJsonOptionsNodeSections()
+gatheredGuardSections()
 await stdJsonRecoverSections()
 netHttp2TlsClockSections()
 

@@ -46,6 +46,13 @@
  * attacker sends to a validator. A JSON Schema validator reports a refused
  * comparison as the instance failing, and says why.
  *
+ * **YAML's three other numbers.** A document `nish/yaml-json` loads with its
+ * `nonFinite` option holds `.inf`, `-.inf` and `.nan` as numbers, and
+ * `jsonNumberCompare` alone reads those texts: `.inf` is above every other
+ * number, `-.inf` below, each equals itself, and `.nan` is
+ * `JSON_NUMBER_ERR_NAN` against anything, itself included. They are not JSON
+ * numbers, so every other function here refuses them as it refuses any text.
+ *
  * Every answer is an `i32`, so a program reads them the same under
  * `--number-mode f64`; a refusal is a `JSON_NUMBER_ERR_*` code, each below
  * `-1`, so that it is never one of `jsonNumberCompare`'s answers.
@@ -59,6 +66,8 @@ export const JSON_NUMBER_ERR_EXPONENT: i32 = -11
 export const JSON_NUMBER_ERR_DIVISOR: i32 = -12
 /** `jsonNumberMultipleOf` would take more than `JSON_NUMBER_MAX_STEPS` steps. */
 export const JSON_NUMBER_ERR_GAP: i32 = -13
+/** `jsonNumberCompare` was asked about `.nan`, which is not below, equal to or above any number. */
+export const JSON_NUMBER_ERR_NAN: i32 = -14
 
 /** The largest exponent, in size, a text may write: 10^15, so a sum of two stays far inside `i64`. */
 export const JSON_NUMBER_MAX_EXPONENT: i64 = 1000000000000000
@@ -428,11 +437,55 @@ const jsonNumberSign = (p: JsonNumberParts<JsonNumberString>): i32 => {
   return p.negative ? -1 : 1
 }
 
+/** `1` for `.inf`, `-1` for `-.inf`, else `0`. */
+const infinitySign = (text: string): i32 => {
+  if (text === ".inf") {
+    return 1
+  }
+  return text === "-.inf" ? -1 : 0
+}
+
+/**
+ * `jsonNumberCompare` of a pair at least one of which `JsonNumberParts`
+ * refused with `code`: the answer when one is `.inf`, `-.inf` or `.nan` and the
+ * other is a number, else the refusal.
+ */
+const compareRefused = (a: string, b: string, code: i32): i32 => {
+  const x: i32 = infinitySign(a)
+  const y: i32 = infinitySign(b)
+  const nan: boolean = a === ".nan" || b === ".nan"
+  if (!nan && x === 0 && y === 0) {
+    return code
+  }
+  // The other text is still held to being a number, though one past the exponent bound has a place here.
+  if (!isNumberText(a) || !isNumberText(b)) {
+    return JSON_NUMBER_ERR_SYNTAX
+  }
+  if (nan) {
+    return JSON_NUMBER_ERR_NAN
+  }
+  if (x === y) {
+    return 0
+  }
+  return x < y ? -1 : 1
+}
+
+/** Whether `text` is a JSON number, of any exponent, or `.inf`, `-.inf` or `.nan`. */
+const isNumberText = (text: string): boolean => {
+  if (text === ".nan" || infinitySign(text) !== 0) {
+    return true
+  }
+  const source = new JsonNumberString(text)
+  return new JsonNumberParts<JsonNumberString>(source).code !== JSON_NUMBER_ERR_SYNTAX
+}
+
 /**
  * `-1`, `0` or `1` as the value of the JSON number text `a` is below, equal
  * to or above that of `b`, exactly: `1`, `1.0`, `1e0` and `10e-1` are equal,
  * and `-0` equals `0`. A text that is not a number, or whose exponent is past
  * `JSON_NUMBER_MAX_EXPONENT`, is that `JSON_NUMBER_ERR_*` code, `a`'s first.
+ * `.inf` is above and `-.inf` below every other number, whatever its exponent,
+ * and `.nan` is `JSON_NUMBER_ERR_NAN` (the module header says where they come from).
  * Linear in the two lengths; allocates two small records.
  *
  * @param a - the first JSON number text.
@@ -444,12 +497,12 @@ export const jsonNumberCompare = (a: string, b: string): i32 => {
   const aText = new JsonNumberString(a)
   const x = new JsonNumberParts<JsonNumberString>(aText)
   if (x.code !== 0) {
-    return x.code
+    return compareRefused(a, b, x.code)
   }
   const bText = new JsonNumberString(b)
   const y = new JsonNumberParts<JsonNumberString>(bText)
   if (y.code !== 0) {
-    return y.code
+    return compareRefused(a, b, y.code)
   }
   const sx: i32 = jsonNumberSign(x)
   const sy: i32 = jsonNumberSign(y)
@@ -468,7 +521,8 @@ export const jsonNumberCompare = (a: string, b: string): i32 => {
  * the last digit, so `1.50`, `15e-1` and `0.015e2` are all `15e-1`, and `100`
  * is `1e2`. Two texts have the same canonical text exactly when
  * `jsonNumberCompare` calls them equal, which makes it a key for a set or a
- * hash. `""` for a text that is not a number or whose exponent is past
+ * hash. `""` for a text that is not a JSON number (`.inf`, `-.inf` and `.nan`
+ * included) or whose exponent is past
  * `JSON_NUMBER_MAX_EXPONENT`. Allocates the answer.
  *
  * @param text - a JSON number text.

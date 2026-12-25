@@ -220,6 +220,16 @@ export const cryptoBenchSections = async () => {
         if (line.startsWith("note: ") || / unproved \(/.test(line) || / did not run /.test(line)) {
           console.log(`      ${line}`)
         }
+        // Off CI's runner a twin or a proof this machine could not run is passed
+        // over above, so it is a skip and not only a note. `rust-soft` is the one
+        // proof CI does not demand either.
+        if (
+          !strict &&
+          (/ did not run |: skipped \(needs loopback\)$/.test(line) ||
+            (/ unproved \(/.test(line) && !line.includes(" rust-soft: ")))
+        ) {
+          skip(`crypto-bench: ${line}`)
+        }
       }
       // --validate fails, not only passes: a copy of the curves family, read
       // through --families, passes as committed and fails once one line of its

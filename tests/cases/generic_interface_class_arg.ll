@@ -9,6 +9,8 @@
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
 declare void @nish_free_arena() #0
+declare noundef i64 @nish_arena_mark() #0
+declare void @nish_arena_release(i64 noundef) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #0
 
 define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #4 {
@@ -38,6 +40,7 @@ slow:
 define void @nish_main() #0 {
 entry:
   %a.addr = alloca %struct.Named*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 8)
   %1 = bitcast i8* %0 to %struct.A*
   %2 = getelementptr inbounds %struct.A, %struct.A* %1, i32 0, i32 0
@@ -68,6 +71,7 @@ entry:
   %20 = getelementptr inbounds %struct.Named, %struct.Named* %19, i32 0, i32 0
   %21 = load i8*, i8** %20, align 8
   call void @nish_print(i8* %21)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

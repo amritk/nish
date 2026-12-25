@@ -148,7 +148,7 @@ stages:
         content: Refuse a fixed-arity declaration of a name c-import or src/capabilities/c-symbols.ts knows is variadic with a new diagnostic and its tests/link negative — see WP99 S7
         status: pending
       - id: s7-nish-cmp
-        content: Add file exit DECLARED entries to tests/nish-cmp.js for each corpus program the refusal flips — see WP99 S7
+        content: Add file exit DECLARED entries in a file of its own under tests/nish-cmp/ for each corpus program the refusal flips — see WP99 S7
         status: pending
       - id: s7-c-import-docs
         content: Bind variadics in c-import, update LANGUAGE.md, the guide and docs/security/c-import.md — see WP99 S7
@@ -1047,7 +1047,7 @@ What has to move first, in this PR:
 
 `std/` is compiled by the built compiler, so it may use `c:` imports at once. The `c:` names of `std/` go in the table S12 reads from inside `std/`. `std/crypto/` and `std/net/` are sensitive paths, so this PR ends reviewed and green, waiting for a person to merge it. `src/` declares no C functions and is unaffected by the rolling freeze. `std/` line moves follow CLAUDE.md's pin rules (`tests/link/*/expected.caps.json`, `expected.panics`, diagnostics docs).
 
-This flips compiling programs to refused, so it is `feat!` and moves the 0.x minor. It adds `file: "exit"` `DECLARED` entries to `tests/nish-cmp.js` for each corpus program it flips, and greps `docs/LANGUAGE.md` ("Calling C"), `docs/guide/`, `docs/AI.md`, `docs/wp27-ffi.md`, `docs/wp53-ffi-buffers-handles.md`, `docs/wp66-c-headers.md`, `docs/MASTER_PLAN.md` and `tests/**` comments for the old wording. The S7 refusal of a fixed-arity declaration of a variadic becomes unreachable once every declaration is generated; its negative stays, rewritten as a header whose override tries to drop the `...`.
+This flips compiling programs to refused, so it is `feat!` and moves the 0.x minor. It adds `file: "exit"` `DECLARED` entries in a file of its own under `tests/nish-cmp/` for each corpus program it flips, and greps `docs/LANGUAGE.md` ("Calling C"), `docs/guide/`, `docs/AI.md`, `docs/wp27-ffi.md`, `docs/wp53-ffi-buffers-handles.md`, `docs/wp66-c-headers.md`, `docs/MASTER_PLAN.md` and `tests/**` comments for the old wording. The S7 refusal of a fixed-arity declaration of a variadic becomes unreachable once every declaration is generated; its negative stays, rewritten as a header whose override tries to drop the `...`.
 
 ## WP99 S14 — nish build --lib static or shared, a panic hook at exports, and a thread-mode check
 
@@ -1163,7 +1163,7 @@ A C library whose child free reads its parent (`vkDestroyBuffer(device, buffer)`
 
 The rule errs toward refusing: a child that does not in fact need its lender (a file opened from a directory handle that the C library does not tie) is still refused while it escapes. There is no opt-out: a refused child is restructured so it closes inside its lender's scope.
 
-**Sweep.** The rule may refuse programs that compile today. Grep `std/`, `examples/` and `tests/` for handle constructors and factories with a lent handle parameter, fix each one that escapes, and add `file: "exit"` `DECLARED` entries to `tests/nish-cmp.js` for each corpus program it flips. A refusal of a compiling program is breaking, so it moves the 0.x minor.
+**Sweep.** The rule may refuse programs that compile today. Grep `std/`, `examples/` and `tests/` for handle constructors and factories with a lent handle parameter, fix each one that escapes, and add `file: "exit"` `DECLARED` entries in a file of its own under `tests/nish-cmp/` for each corpus program it flips. A refusal of a compiling program is breaking, so it moves the 0.x minor.
 
 Tests: a `tests/link` negative with an `expected.err` per refused route (the `leak` above, a field, an array, a capture, a wider `using`, a transitive tie), and positives for each legal shape with their close order in `expected.out`. Docs: the rule in `docs/LANGUAGE.md`'s handle-class section, a sentence on its guide page, and a `docs/security/c-import.md` row stating "a child handle is never closed after the handle it was opened from", citing the negatives.
 

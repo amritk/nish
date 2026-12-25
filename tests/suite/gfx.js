@@ -180,7 +180,7 @@ export const uiThereAreBindingsSections = () => {
             refused.length === 0,
             refused.map((one) => `${one.file}: ${shown(one.run)}`).join("\n")
           )
-        } else {
+        } else if (selects("ui_") || programs.includes(name)) {
           skip(`${name}: llvm-as is not installed`)
         }
         return spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })

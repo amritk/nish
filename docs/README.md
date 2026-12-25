@@ -90,7 +90,7 @@ An open package's work is its parent issue under the
 | [wp59-wasm-arena-memory.md](wp59-wasm-arena-memory.md) | Proposed, design only. The wasm arena in a second, unexported memory: what WH-10 leaves standing, every place the page or loader reads the module's memory today, why LLVM 18 can load and store only memory 0 (so the page's memory is the one added, after `wasm-ld`), module storage mirrored at the edges of a call, the copy each crossing costs, the engine table and Safari fallback, and four stages ending in the security record. |
 | [wp60-dyn-dispatch.md](wp60-dyn-dispatch.md) | Proposed, designed and measured. Dynamic dispatch over interfaces: `Dyn<I>` from `nish:dyn`, a class tag and a pointer (two registers in a local, one tagged word when stored) whose method call lowers to a per-place `switch` of direct calls (WP51's machinery with classes as members), measured against a hand `kind` switch, a discriminated union, a WP51 table and a vtable: on the surface stage 2 can write, 0.72x the hand program in geomean but 2.21x on a set of two chosen at random per call; stored, 1.11x (1.18x on arrays); the escape-join refusal with `this` as an argument; ships interface method signatures (stage 1) now, with stages 2 and 3 each gated on its own build's timing. |
 | [wp61-json-typed-checks.md](wp61-json-typed-checks.md) | Proposed, design only. Typed JSON, constraints and coercion in one pass: a `constraints` option in the class literal checked straight after each field's read with `JSON_DECODE_CONSTRAINT` at the value, patterns through the non-backtracking `nish/regex`; an opt-in `coerce` mode in which `jsonDecode` always answers `OK` with a correct instance (an exact lossless conversion table, otherwise the class's own defaults; malformed JSON and limits stop reading but do not fail; `reason` and `errorAt` stay readable); a per-field converted/defaulted record whose default is settled by measurement; byte-identical IR for a class without either; three stages ending in the guide page and Bun/Node benchmarks. The schema-to-class generator is WP62. |
-| [wp62-json-schema-classes.md](wp62-json-schema-classes.md) | Proposed, design only. Nish classes from a JSON Schema: `nish schema` reads a draft 2020-12 schema or OpenAPI 3.1 components and writes typed JSON classes, every keyword typed, checked through WP61's `constraints` literal, kept as JSDoc, or refused with its JSON Pointer; defaults as initializers and how they meet `required`, names and `rename`, a deterministic file with a header and `--check`, the round trip and a vendored corpus test, a first stage of two typed JSON prerequisites (constructor-assigned optional defaults, per-class unknown keys), and five stages. |
+| [wp62-json-schema-classes.md](wp62-json-schema-classes.md) | Landed except the reverse generator (`--emit-schema`), which is design only. Nish classes from a JSON Schema: `nish schema` reads a draft 2020-12 schema or OpenAPI 3.1 components and writes typed JSON classes, every keyword typed, checked through WP61's `constraints` literal, kept as JSDoc, or refused with its JSON Pointer; defaults as initializers and how they meet `required`, names and `rename`, a deterministic file with a header and `--check`, the round trip and a vendored corpus test, a first stage of two typed JSON prerequisites (constructor-assigned optional defaults, per-class unknown keys), and the stages. |
 | [wp65-lexer-surface.md](wp65-lexer-surface.md) | Proposed, design only. The surface a table-driven lexer port asked for: constant tables, already built, and the docs that point a lexer author to them; `indexOf(x, fromIndex)` on arrays, lowered to `memchr` on byte arrays, with `indexOfByte`, `equalBytes` and `compareBytes` in `std/bytes`; `withCapacity` and `grow` in `std/array`, and a zero fill dropped where a counted loop overwrites it (never an uninitialised `length`); field initializers that are not literals, run before the constructor body; and an open question on `toString()` for numbers. |
 | [wp66-c-headers.md](wp66-c-headers.md) | Landed: S1 to S8 built, S6 a top-level function passed to C as a callback under the owner's decided rules (registering thread only, never after the registering call returns, a panic aborts). C libraries from their headers: `nish c-import` reads a header through clang and writes `declare function`s, `declare class`es and constants, measured on four real headers; the `zeroext` fix it needs first; and the language stages that bind the rest (opaque classes, array fields, named buffer counts, callbacks, linking a library). |
 | [wp67-error-causes.md](wp67-error-causes.md) | Landed: S1 to S7 built, and S8, the compiler's own causes, closed with nothing to change (`src/` converts no `Result` error). Error as the base and every error keeps its cause: an inventory of std's 159 `Err(` lines and of where the guard would fire, preconditions P1 to P12 answered against the 0.53.0 compiler, TypeScript's `Error` reached by `implements`, the built-in `Failure<C>` and its mapping from the TypeScript sketch, the class tag, the chain `expect` prints, the guard, std adoption and the compiler stage. |
@@ -162,6 +162,11 @@ who write programs in Nish. A page there follows these rules:
   written out together, each at its path, and the last is compiled with its
   marker, so only it may be `nish:err`; each other `.ts` fence must also
   compile alone.
+- **A list holds short items.** On a phone a list item is a narrow column
+  about six words wide, so no item is over 100 words. Longer items are
+  paragraphs, each opening with a bold lead, and steps that need numbers carry
+  them in their headings (`### 1. Link it`). `node tests/run.js guide` fails a
+  longer item.
 - **A shown error or log is fenced `log`.** What the compiler, a program or
   a tool prints as a diagnostic, a panic, a refusal, a status line or a log
   line goes in a ` ```log ` block, which the site highlights as a log. A
@@ -397,10 +402,20 @@ checked.
   card for the language specification, the builtins, each area of the
   standard library, the command line and the diagnostics, then lists every
   module, the standard library's grouped by area.
+- **Long lists.** A list with an item over 100 words is written as paragraphs
+  on every generated page (`scripts/flat-lists.mjs`), so a source may keep its
+  bullets. A numbered list that long fails the run: number the headings instead.
 - **The language specification.** `language.md` is the text of
   `docs/LANGUAGE.md` before its first `##` heading, with a card per
   section; each `##` section is `language/<slug>.md`, its headings raised
-  one level so the section's is the page's title. Every link into the spec
+  one level so the section's is the page's title. A section too long to read
+  as one page is listed in `scripts/language-pages.mjs`, and each of its `###`
+  subsections becomes `language/<section>/<slug>.md`, or `language/<slug>.md`
+  for one listed beside its section, as the memory model is. Such a page starts
+  for a reader who knows nothing of the topic: one sentence that says what it
+  is, which is also its card on the section's page, then a small program that
+  compiles and what it prints, then a table of the common cases, and the exact
+  rules last, under headings. Every link into the spec
   is rewritten to the page that holds its heading, and a heading whose ID on
   the page differs from its ID in the whole file gets an `<a id>` with the
   old one, so no anchor breaks.

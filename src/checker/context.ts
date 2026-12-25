@@ -801,6 +801,27 @@ export class CheckContext {
     return false
   }
 
+  /**
+   * The function `name` is bound to where it is a function parameter of a
+   * function around the arrow being checked, or `null` where it is anything
+   * else. A local of any of those functions wins over a function parameter,
+   * in the order `capturesOuter` looks.
+   */
+  outerFunction(name: string): FunctionSig | null {
+    for (const scope of this.arrowOuterScopes) {
+      if (scope.lookup(name) !== null) {
+        return null
+      }
+    }
+    for (const bindings of this.arrowOuterFunctions) {
+      const bound = bindings.get(name)
+      if (bound !== null) {
+        return bound
+      }
+    }
+    return null
+  }
+
   /** The `CAPTURE_*` mode of the innermost arrow being checked, or `CAPTURE_NONE` (0) outside any. */
   arrowMode(): i32 {
     const depth = this.arrowModes.length

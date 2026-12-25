@@ -392,6 +392,13 @@ below. `jsonWriterPutString` (`:1696`) runs a byte loop over a `string`'s
 below is its. No shipped caller runs the byte loop over a window of 16 bytes
 or more.
 
+The paragraph above describes `jsonWriterPutString` as this bench found it.
+Since WP109 S7 it tests and copies four bytes of a `string` at a time. It goes
+a byte at a time only through a group of four that holds an escape, the last
+one to three bytes of a string that has one, and the end of a buffer with less
+than four bytes of room. The sides here are copies this bench keeps, so its
+figures did not move.
+
 | Strings, escaped | twin (band) | `runs` | `builder` |
 | --- | ---: | ---: | ---: |
 | empty, a million | 0.873–0.914 | 1.187–1.244, slower | 23.21–23.35 |
@@ -642,8 +649,8 @@ the point of sharing.
   declarations out of its gaps.
 - **nish-cmp `DECLARED`.** Moving a helper changes the IR of every corpus
   program that calls it. Each stage runs `node tests/nish-cmp.js` and adds
-  narrow `DECLARED` entries (program + file) in `tests/nish-cmp.js`, with the
-  PR's release-note words. The squash subject keeps those words.
+  narrow `DECLARED` entries (program + file) in a file of its own under
+  `tests/nish-cmp/`, with the PR's release-note words. The squash subject keeps those words.
 - **Goldens.** Each stage changes `std/` and, where `src/` calls the copy,
   `src/`, so it regenerates `tests/self/goldens/checked/` with
   `node tests/self/goldens.js --update`, and `docs/reference/` with

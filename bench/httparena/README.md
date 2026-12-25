@@ -112,24 +112,28 @@ server holds, less what TLS on 8081 takes past half of it: 62,500 a worker on Ht
 headroom is for uneven shares: the kernel picks a connection's worker by a
 hash of its addresses, which spreads many connections over every worker, but
 not equally.
-Each worker pins itself to its CPU rather than setting prefork's `pin`, which
-also steers by CPU: steered, a connection went to the worker numbered like the
-CPU it arrived on, and a load generator busy on few CPUs left the other workers
-idle. `PreforkConfig.steer` turns that off, but the released compiler
-`nish.dockerfile` installs has no such field yet.
-A slot not yet used costs about 40 bytes (a worker given
-1,048,576 slots idles at 87,344 kB of RSS, one given 16,384 at 47,264 kB). The
-h2c-only process on 8082 keeps 16,384 slots.
+No worker is pinned to a CPU, and nothing steers connections by CPU. A pinned
+worker whose CPU another process is using waits for it while other CPUs sit
+idle. Steered, a connection went to the worker numbered like the CPU it arrived
+on, and a load generator busy on few CPUs left the other workers idle.
+A cleartext slot gets its arrays when it takes its first connection, so one
+never used has none. The h2c-only process on 8082 keeps 16,384 slots.
+That holds for the `std/` in this repository. `nish.dockerfile` installs Nish
+0.74.0, whose HTTP server still builds every slot and request at listen, so
+HttpArena's image holds that memory until `NISH_VERSION` names a release with
+slots made on first use.
 
 h2c by preface on 8080 shares the HTTP/1.1 slots. A slot gets its 24-byte
 preface buffer on its first sniff and its HTTP/2 stream table only once those
 bytes are the preface, and gives the table back on close, so a held HTTP/1.1
-connection holds no HTTP/2 stream table. What every slot still carries is six small
-per-slot arrays the HTTP/2 side indexes by slot, 22 bytes a slot.
+connection holds no HTTP/2 stream table. The six small arrays the HTTP/2 side
+indexes by slot, 22 bytes a slot, grow only to the highest slot that has spoken
+HTTP/2.
 HttpArena's gRPC check and load call 8080 with prior knowledge, so the entry
 keeps h2c there.
 
-`held-rss.sh` measures it: one worker holding 1,048,576 slots, TLS off, its
+`held-rss.sh` measures it. The table is from before slots were made on first
+use, when every slot was built at listen: one worker holding 1,048,576 slots, TLS off, its
 RSS idle and while `wrk` holds 16,000 keep-alive connections on
 `/baseline11`. The sides were this entry (**h2c**), a byte-identical copy of it
 (**h2c-copy**, whose gap from h2c is the noise band), the entry with no h2c
@@ -148,7 +152,7 @@ each round; medians, with the range in brackets:
 
 h2c against h2c-copy, round by round, is at most 124 kB idle and 3,824 kB
 holding. h2c costs 23,620 kB idle over none (about 23 bytes a slot, the
-22-byte arrays above) and 24,796 kB holding, against 887,688 kB idle before.
+22-byte arrays above, which every slot then had) and 24,796 kB holding, against 887,688 kB idle before.
 These are a 4-CPU cloud container's figures (Linux 6.18, node v22.23.5,
 16 GB), not HttpArena's server's; `wrk`'s request rates on this box are
 noise and are not a claim. `docs/BENCHMARKS.md` names the commit.
@@ -164,9 +168,8 @@ is on `0.0.0.0` too, and the same idle timeouts hold. One server holds
 the same `arenaSlots` count as 8080, at most half of that, and 8080 keeps its
 count where the two fit, the rest where they do not: 62,500 each a worker on
 64 CPUs, 524,288 each for one to four workers. A TLS slot builds its
-connection and handshake state on first use, so an unused one costs about
-88 bytes (below). HTTP/2 over TLS on 8443 keeps 16,384 slots,
-because its stream tables are allocated up front, as h2c's are. At about
+connection and handshake state on first use. HTTP/2 over TLS on 8443 keeps
+16,384 slots, h2c's count. At about
 168 KB a held session (below), the entry's memory, not its slots, sets how
 many sessions it holds under HttpArena's 96 GiB cap: near 578,000, so its
 step ramp would stop by the 601,024 step ([Under HttpArena's
@@ -227,7 +230,8 @@ million was not held here, and these figures are not a measurement of one.
 That is RSS only: the kernel's socket memory is not in it. Under HttpArena's
 96 GiB cap that is a ceiling near 578,000 sessions ([below](#under-httparenas-cap)).
 
-An unused TLS slot costs about 88 bytes. With one worker and `slots` 0, the
+An unused TLS slot cost about 88 bytes, measured before slots were made on
+first use. With one worker and `slots` 0, the
 entry's summed RSS at rest was 175,584–175,632 kB with 524,288 TLS slots and
 131,912–131,964 kB with 16,384 (3 runs each, a build with only the TLS count
 changed): 43,620–43,720 kB less for 507,904 fewer slots, 87.9–88.1 bytes
@@ -246,8 +250,9 @@ connections fail or whose p99 goes over 1 s (`CONN_RAMP_P99`,
 `scripts/lib/profiles.sh:111-116`), and scored on how many were held. The steps are 1,024, 101,024, and so
 on to 1,000,000.
 
-The entry's idle memory at 64 workers is bounded here, not measured: this
-machine has 4 CPUs and `nish/net/prefork` refuses more workers than CPUs.
+The entry's idle memory at 64 workers is bounded here, not measured: the
+machine had 4 CPUs, and the entry then pinned its workers, which refuses more
+workers than CPUs. These runs too are from before slots were made on first use.
 The shipped entry sizes h2c, and HTTP/2 over TLS with it
 (`arenaH2TlsSlots`), from `slots` when it is above 0, so `slots` 62,500 alone
 would give both 62,500. A scratch build that changed only h2c's count to a

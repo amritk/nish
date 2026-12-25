@@ -13,6 +13,7 @@ import { typeCheckProject } from "../typecheck.js"
 import * as releaseLock from "../../scripts/release-lock.mjs"
 import { hardeningProblems } from "../../scripts/check-hardening.mjs"
 import { rewrite as arrowify } from "../../scripts/arrowify.mjs"
+import { longLists, MAX_ITEM_WORDS } from "../../scripts/flat-lists.mjs"
 import {
   copyInto,
   diagnosticWords,
@@ -224,6 +225,19 @@ export const releaseChecksSections = async () => {
           // function (`why.wrap(code, ...)` on a `string`), so each instance's
           // code is checked; tsc knows `wrap` and `wrapPublic` only on `Failure`.
           "`wrap`/`wrapPublic` on a `string` in a generic is nish-only, as in failure_core_wrap (docs/LANGUAGE.md)",
+        ],
+        [
+          "error_wrap_returned.ts",
+          // The same divergence as failure_core_wrap: the case returns what
+          // `wrap` and `wrapPublic` answer on a class error and on a string,
+          // the receivers the call itself makes the cause of its answer.
+          "`wrap`/`wrapPublic` on a class error or a `string` is nish-only, as in failure_core_wrap (docs/LANGUAGE.md)",
+        ],
+        [
+          "error_wrap_loop_kept.ts",
+          // The same divergence as failure_core_wrap: the case keeps what `wrap`
+          // answers on a class error past the pass of the loop that made it.
+          "`wrap` on a class error is nish-only, as in failure_core_wrap (docs/LANGUAGE.md)",
         ],
         [
           "failure_core_generic_from.ts",
@@ -1363,6 +1377,12 @@ export const releaseChecksSections = async () => {
         )
       }
 
+      {
+        const suite = "scripts/flat-lists.test.mjs"
+        const r = spawnSync(process.execPath, [path.join(root, suite)], { cwd: root, encoding: "utf8" })
+        check(`docs: node ${suite} passes`, r.status === 0, r.stdout + r.stderr)
+      }
+
       for (const page of docPages) {
         const rel = path.relative(root, page).split(path.sep).join("/")
         const text = fs.readFileSync(page, "utf8")
@@ -1390,6 +1410,15 @@ export const releaseChecksSections = async () => {
             `${rel} marks an example for compilation`,
             snippets.length > 0,
             "no fence under a <!-- nish: --> marker"
+          )
+        }
+        if (rel.startsWith("docs/guide/")) {
+          // A reference page is flattened as it is generated; a guide page is written flat.
+          const nested = longLists(text)
+          check(
+            `${rel}: no list item is over ${MAX_ITEM_WORDS} words`,
+            nested.length === 0,
+            `the list at line ${nested.join(", ")}: write its items as paragraphs, or under headings`
           )
         }
         const prefix = rel.slice(0, -3).replace(/[/-]/g, "_")
@@ -5810,7 +5839,8 @@ export const releaseChecksSections = async () => {
       commit(
         "perf(codegen): hoist the array header out of element loops (#12)\n\n" +
           "The header load moved out of the loop, so the body indexes a register.\n\n" +
-          "Measured: 1.58x on an element loop\n"
+          "Measured: 1.58x on an element loop\n" +
+          `Checked-Locally: v1 tree=${"0".repeat(40)} node=26 tests=all rest=none\n`
       )
       commit("more wip")
       g("checkout", "-q", "main")
@@ -5843,6 +5873,14 @@ export const releaseChecksSections = async () => {
 
       const md = run("--version", "0.1.0")
       check("changelog: the generator succeeds over the fixture", md.status === 0, md.stderr)
+      const recorded = run("--version", "0.1.0", "--stdout", "json")
+      check(
+        "changelog: a receipt's trailer is in neither the record nor the page",
+        recorded.status === 0 &&
+          recorded.stdout.includes("The header load moved") &&
+          !/Checked-Locally/i.test(recorded.stdout + md.stdout),
+        shown(recorded)
+      )
       const headings = [...md.stdout.matchAll(/^### (.+)$/gm)].map((m) => m[1])
       check(
         "changelog: only the conventional commits become entries",

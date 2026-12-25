@@ -9,6 +9,7 @@ import {
   JSON_NUMBER_ERR_DIVISOR,
   JSON_NUMBER_ERR_EXPONENT,
   JSON_NUMBER_ERR_GAP,
+  JSON_NUMBER_ERR_NAN,
   JSON_NUMBER_ERR_SYNTAX,
   JSON_NUMBER_MAX_EXPONENT,
   JSON_NUMBER_MAX_STEPS,
@@ -136,6 +137,17 @@ comparison as the instance failing, and says why.
 
 </scalar-detail>
 
+<scalar-detail title="YAML's three other numbers">
+
+A document `nish/yaml-json` loads with its
+`nonFinite` option holds `.inf`, `-.inf` and `.nan` as numbers, and
+`jsonNumberCompare` alone reads those texts: `.inf` is above every other
+number, `-.inf` below, each equals itself, and `.nan` is
+`JSON_NUMBER_ERR_NAN` against anything, itself included. They are not JSON
+numbers, so every other function here refuses them as it refuses any text.
+
+</scalar-detail>
+
 Every answer is an `i32`, so a program reads them the same under
 `--number-mode f64`; a refusal is a `JSON_NUMBER_ERR_*` code, each below
 `-1`, so that it is never one of `jsonNumberCompare`'s answers.
@@ -149,7 +161,8 @@ too), else an optional `-`, the significant digits, `e` and the exponent of
 the last digit, so `1.50`, `15e-1` and `0.015e2` are all `15e-1`, and `100`
 is `1e2`. Two texts have the same canonical text exactly when
 `jsonNumberCompare` calls them equal, which makes it a key for a set or a
-hash. `""` for a text that is not a number or whose exponent is past
+hash. `""` for a text that is not a JSON number (`.inf`, `-.inf` and `.nan`
+included) or whose exponent is past
 `JSON_NUMBER_MAX_EXPONENT`. Allocates the answer.
 
 ```ts
@@ -174,6 +187,8 @@ the canonical text of its value, or `""` when `text` is refused.
 to or above that of `b`, exactly: `1`, `1.0`, `1e0` and `10e-1` are equal,
 and `-0` equals `0`. A text that is not a number, or whose exponent is past
 `JSON_NUMBER_MAX_EXPONENT`, is that `JSON_NUMBER_ERR_*` code, `a`'s first.
+`.inf` is above and `-.inf` below every other number, whatever its exponent,
+and `.nan` is `JSON_NUMBER_ERR_NAN` (the module header says where they come from).
 Linear in the two lengths; allocates two small records.
 
 ```ts
@@ -415,6 +430,14 @@ The text's exponent is larger in size than `JSON_NUMBER_MAX_EXPONENT`.
 `JSON_NUMBER_ERR_GAP: i32`
 
 `jsonNumberMultipleOf` would take more than `JSON_NUMBER_MAX_STEPS` steps.
+
+</scalar-card>
+
+<scalar-card title="-14" icon="phosphor/regular/hash">
+
+`JSON_NUMBER_ERR_NAN: i32`
+
+`jsonNumberCompare` was asked about `.nan`, which is not below, equal to or above any number.
 
 </scalar-card>
 
