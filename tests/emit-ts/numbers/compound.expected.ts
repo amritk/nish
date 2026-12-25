@@ -3,6 +3,9 @@
 // writing it as `x = x op e` has to add parentheses the source does not have,
 // except where `e` is an argument of a helper call. Every operator runs over
 // each numeric type, then over a field, an element and what an arrow captures.
+// Only a row whose operator is joined to `e` in the emitted text can catch the
+// missing parentheses. The rest (all of f64, and the operators that stay `op=`
+// or become a helper call) hold those paths to the same answers.
 
 // The rows of the report: 3, 9 and 8.
 import { checkedMul, idiv, irem, shlI64, ashrI64, lshrI64, shlU64, lshrU64, setIdx, updIdx, idx } from "nish/runtime"
