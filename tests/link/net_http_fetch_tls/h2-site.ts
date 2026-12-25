@@ -13,7 +13,9 @@
 // way through a body and `/reset` resets the stream there; `/refuse` resets
 // every request with REFUSED_STREAM and `/refuse-once` only the first since
 // a request that was answered; `/early` answers a request before its body;
-// `/silent` never answers.
+// `/silent` never answers and `/stall` stops in the middle of its body.
+// `/interims-N` sends N 103s first, `/many-N` a head of N fields and `/wide` one
+// of `H2_WIDE` bytes.
 
 import { netLocalPort, pollAdd, pollModify, tcpListen } from "nish:net";
 import { Secret, secret, wipe } from "nish:secret";
@@ -33,10 +35,21 @@ export const H2_LISTEN: i32 = 30;
 export const H2_SLOT: i32 = 2000;
 /** How many bytes `/big` is: more than any window the client gives out. */
 export const H2_BIG: i32 = 3000000;
+/** The size of the value `/wide` sends in its head. */
+export const H2_WIDE: i32 = 8000;
 
 const H2_SLOTS: i32 = 16;
 const REFUSED_STREAM: i32 = 7;
 const INTERNAL_ERROR: i32 = 2;
+
+/** The number a path ends in after `-`, 0 for none. */
+const numberOf = (path: string): i32 => {
+  let n: i32 = 0;
+  for (let i: i32 = path.indexOf("-") + 1; i > 0 && i < toI32(path.length); i++) {
+    n = (n * 10 + path.charCodeAt(i) - 48) % 100000;
+  }
+  return n;
+};
 
 const text = (b: u8[]): string => String.fromBytes(b, 0, toI32(b.length));
 
@@ -211,6 +224,11 @@ export class H2Site {
       conn.reset(s.stream, INTERNAL_ERROR);
       return true;
     }
+    if (path === "/stall") {
+      this.head(conn, s, 200, "content-length", "10", false);
+      conn.writeData(s.stream, httpFieldBytes("half."), 0, 5, false);
+      return true;
+    }
     if (s.method === "HEAD") {
       this.head(conn, s, 200, "content-length", "1234", true);
     } else if (path === "/empty") {
@@ -236,6 +254,19 @@ export class H2Site {
         big[i] = toU8(i % 251);
       }
       this.reply(conn, s, big);
+    } else if (path.startsWith("/many-")) {
+      const names: u8[][] = [];
+      const values: u8[][] = [];
+      for (let i: i32 = 0; i < numberOf(path); i++) {
+        // One is the date, which the server otherwise adds.
+        names.push(httpFieldBytes(i === 0 ? "date" : "x"));
+        values.push(httpFieldBytes("1"));
+      }
+      conn.respond(s.stream, 200, names, values, true);
+    } else if (path === "/wide") {
+      const wide: u8[] = new Array<u8>(H2_WIDE);
+      wide.fill(toU8(97));
+      conn.respond(s.stream, 200, [httpFieldBytes("x-wide")], [wide], true);
     } else if (path === "/fields") {
       let list: string = `:authority=${text(conn.fields.authority)}\n`;
       for (let i: i32 = 0; i < toI32(conn.fields.names.length); i++) {
@@ -244,6 +275,9 @@ export class H2Site {
       this.reply(conn, s, httpFieldBytes(list));
     } else {
       if (path === "/interim") {
+        this.head(conn, s, 103, "link", "</a.css>", false);
+      }
+      for (let i: i32 = 0; path.startsWith("/interims-") && i < numberOf(path); i++) {
         this.head(conn, s, 103, "link", "</a.css>", false);
       }
       const body: string = s.received > 0 ? ` ${s.received} bytes sum ${s.sum}` : "";

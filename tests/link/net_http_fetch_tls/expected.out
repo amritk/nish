@@ -66,6 +66,13 @@ PASS  h2: a response the server drops the connection after is read whole
 PASS  h2: and that connection is not used again
 PASS  h2: maxBodyBytes ends a body with no length
 PASS  h2: a server that never answers is a read timeout
+PASS  h2: totalTimeoutMs ends a body the server stopped sending
+PASS  h2: 32 interim responses are skipped
+PASS  h2: and one more is an error
+PASS  h2: a head of 256 fields is taken
+PASS  h2: and one of 257 is an error
+PASS  h2: a long field value is read whole
+PASS  h2: a head past maxHeaderBytes is an error
 PASS  h2: with http2 cleared h2 is not offered, so a server with nothing else refuses
 PASS  h2: a connection is kept
 PASS  h2: other roots are asked of the server again
@@ -82,4 +89,4 @@ PASS  h2: is not used under one that refuses its address
 PASS  h2: a POST under a policy that permits it
 PASS  h2: the same policy uses the connection again
 PASS  h2: another policy opens its own, and its maxBodyBytes holds
-http fetch tls: 84 passed, 0 failed, 0 skipped
+http fetch tls: 91 passed, 0 failed, 0 skipped

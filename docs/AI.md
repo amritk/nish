@@ -2516,7 +2516,8 @@ Readiness: `pollCreate()`, `pollAdd(loop, fd, events, token)`, `pollModify`
 (the same), `pollRemove(loop, fd)`, `pollWait(loop, ready, timeoutMs)` (0 is a
 timeout **or a signal**), `pollWaitBatch`, `pollWaitBatchUs`; or
 `await readable(fd)` / `await writable(fd)` from `nish:async`. Above them:
-`fetchSync` / `FetchSyncClient` ([`nish/net/fetch`](../std/net/fetch.ts)),
+`fetch` / `fetchSync` / `FetchSyncClient` ([`nish/net/fetch`](../std/net/fetch.ts);
+https speaks HTTP/2 when the server picks it, unless `HttpOptions.http2` is false),
 `DnsClient` / `resolveHost` ([`nish/net/dns`](../std/net/dns.ts)),
 `PreforkConfig` / `preforkListener` ([`nish/net/prefork`](../std/net/prefork.ts)).
 Worked loops:

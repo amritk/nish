@@ -41,10 +41,10 @@ it gets RST_STREAM FLOW_CONTROL_ERROR ("A held stream's window", below).
 | File | Functions |
 | --- | --- |
 | `std/net/http-fields.ts` | `httpFieldNameValid`, `httpFieldValueValid`, `httpFieldConnectionSpecific`, `httpFieldSensitive`, `httpFieldsCheckOutgoing`, `HttpFields` (`readSection`, `takePseudo`, `readRequest`, `readResponse`, `readTrailers`) |
-| `std/net/http2-frame.ts` | `http2ReadHeader`, `http2ParseFrame` and its helpers (`http2FrameUnpad`, `http2FramePriority`), `http2SettingError`, the eleven writers |
+| `std/net/http2-frame.ts` | `http2ReadHeader`, `http2ParseFrame` and its helpers (`http2FrameUnpad`, `http2FramePriority`), `http2SettingError`, the eleven writers, and the forms that answer false or an error code where those panic (`http2TryReadHeader`, `http2TryParseFrame`, `http2TryWriteHeader`, `http2TryPut32`) |
 | `std/net/http2.ts` | `Http2Connection`: `feed`, `next`, `handleFrame` and the handler of each type, `gather`, `endBlock`, `trailers`, `tooLarge`, `credit`, `creditStream`, `settleOwed`, `settleCredit`, `hold`, `consumeBody`, `streamWindow`, `streamError`, `resetStream`, `fail`, `sendHead`, `respond`, `writeData`, `writeTrailers`, `reset`, `goaway`, `restart`, and the borrowed buffers: `lender`, `holdInput`, `holdOutput`, `holdBlock`, `giveInput`, `giveOutput`, `giveBlock`, `rest`, `drop`, `inputTail`, `received`, `consume`, `wantsWrite`; `Http2Pools` |
 | `std/net/http2-tls.ts` | `Http2TlsServer`: `accept`, `readable`, `writable`, `signP256`, `next`, `flush`, `refused`, `close`, `rest` |
-| `std/net/hpack.ts` | the integer, string and Huffman codecs, `HpackCursor`, `HpackTable`, `HpackWork`, `HpackDecoder` and `HpackEncoder`: every index, slice, overflow, divide and array-length site, the window checks, the malformed blocks refused, and the memory a decoded block leaves |
+| `std/net/hpack.ts` | the integer, string and Huffman codecs, `HpackCursor`, `HpackTable`, `HpackWork`, `HpackDecoder`, `HpackEncoder` and `hpackEncodeStaticField`: every index, slice, overflow, divide and array-length site, the window checks, the malformed blocks refused, and the memory a decoded block leaves |
 
 Out of scope: everything about `nish/net/hpack` its row above does not name,
 which no record covers yet, such as what its compression gives away about a

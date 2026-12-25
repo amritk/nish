@@ -2,9 +2,9 @@
 // the site of `h2-site.ts`, which speaks nothing but HTTP/2. What each path
 // answers is described there.
 
-import { HTTP_E_BLOCKED, HTTP_E_BODY_TOO_LARGE, HTTP_E_CERTIFICATE, HTTP_E_IO, HTTP_E_PROTOCOL, HTTP_E_READ_TIMEOUT, HTTP_E_TLS, FetchSyncClient, HttpOptions, HttpRequest, HttpResponse } from "nish/net/fetch";
+import { HTTP_E_BLOCKED, HTTP_E_BODY_TOO_LARGE, HTTP_E_CERTIFICATE, HTTP_E_IO, HTTP_E_PROTOCOL, HTTP_E_READ_TIMEOUT, HTTP_E_TLS, HTTP_E_TOTAL_TIMEOUT, FetchSyncClient, HttpOptions, HttpRequest, HttpResponse } from "nish/net/fetch";
 import { OutboundPolicy } from "nish/net/outbound";
-import { H2_BIG } from "./h2-site";
+import { H2_BIG, H2_WIDE } from "./h2-site";
 import { bodyOf, conn, fails, get, rootKey, trusting } from "./client";
 import { Tally } from "./servers";
 import { trustedRootPem } from "./certs";
@@ -163,6 +163,29 @@ const failures = (t: Tally, site: string, trusted: string): void => {
   const waiting: FetchSyncClient = new FetchSyncClient(hasty);
   t.check(fails(waiting, waiting.fetch(get(`${site}/silent`)), HTTP_E_READ_TIMEOUT), "h2: a server that never answers is a read timeout");
   waiting.close();
+
+  const late: HttpOptions = trusting(trusted);
+  late.totalTimeoutMs = 300;
+  const stalled: FetchSyncClient = new FetchSyncClient(late);
+  const half: HttpResponse | null = stalled.fetch(get(`${site}/stall`));
+  t.check(half !== null && half.body.readAll(10) === null && stalled.error === HTTP_E_TOTAL_TIMEOUT, "h2: totalTimeoutMs ends a body the server stopped sending");
+  stalled.close();
+
+  const heads: FetchSyncClient = new FetchSyncClient(trusting(trusted));
+  t.check(bodyOf(heads.fetch(get(`${site}/interims-32`))) === "GET /interims-32 HTTP/2", "h2: 32 interim responses are skipped");
+  t.check(fails(heads, heads.fetch(get(`${site}/interims-33`)), HTTP_E_PROTOCOL), "h2: and one more is an error");
+  const most: HttpResponse | null = heads.fetch(get(`${site}/many-256`));
+  t.check(most !== null && toI32(most.names.length) === 256, "h2: a head of 256 fields is taken");
+  t.check(fails(heads, heads.fetch(get(`${site}/many-257`)), HTTP_E_PROTOCOL), "h2: and one of 257 is an error");
+  const wide: HttpResponse | null = heads.fetch(get(`${site}/wide`));
+  const wideValue: string | null = wide === null ? null : wide.header("x-wide");
+  t.check(wideValue !== null && toI32(wideValue.length) === H2_WIDE, "h2: a long field value is read whole");
+  heads.close();
+  const narrow: HttpOptions = trusting(trusted);
+  narrow.maxHeaderBytes = 1000;
+  const tight: FetchSyncClient = new FetchSyncClient(narrow);
+  t.check(fails(tight, tight.fetch(get(`${site}/wide`)), HTTP_E_PROTOCOL), "h2: a head past maxHeaderBytes is an error");
+  tight.close();
 
   const old: HttpOptions = trusting(trusted);
   old.http2 = false;
