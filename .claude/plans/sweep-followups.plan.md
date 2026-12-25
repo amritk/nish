@@ -74,7 +74,6 @@ stages:
     goal: The rule for spreading a private field into a target that declares it is decided, written in docs/LANGUAGE.md and pinned by a positive or negative test.
     verification: node tests/run.js obj_spread && node tests/run.js link && node scripts/gen-diagnostic-codes.mjs --check && npm run lint
     status: pending
-    labels: [needs-decision]
     issue: 1938
     todos:
       - id: s6-decide
@@ -158,7 +157,7 @@ stages:
         content: Fix the stale bench README and the ephemeral-port overlap in bench/http.mjs, and give the 413 answer a problem+json body with a check that reads it, from 1123 — see SWEEP S11 — server-stack-1 non-blocking follow-ups
         status: pending
       - id: s11-release-yml
-        content: Make the Total row of docs/security/README.md (line 93) the sum of its rows, and add a check to scripts/security-scope.mjs that fails when the Total differs from the row sums, with a self-test that a row changed without the Total fails; the release.yml module-count item is already met (the gate counts from scripts/std-module-paths.mjs) — see SWEEP S11 — server-stack-1 non-blocking follow-ups
+        content: The Total row of docs/security/README.md (line 102) equals the sum of its rows on main at c84ac3eb, so leave it; add a check to scripts/security-scope.mjs that fails when the Total differs from the row sums, with a self-test that a row changed without the Total fails; the release.yml module-count item is already met (the gate counts from scripts/std-module-paths.mjs) — see SWEEP S11 — server-stack-1 non-blocking follow-ups
         status: pending
   - id: s12-fuzz-panic-test
     title: SWEEP S12 — test that a panicking fuzz target is reported as a crash
@@ -201,15 +200,15 @@ stages:
     title: SWEEP S15 — stale initializer lines in the WP61 and WP62 notes
     goal: The WP61 and WP62 notes no longer say a class field initializer must be a literal.
     verification: node docs/check-links.mjs && npm run lint
-    status: pending
+    status: done
     issue: 1961
     todos:
       - id: s15-wp61
         content: Correct the initializer-must-be-a-literal sentence at docs/wp61-json-typed-checks.md lines 138 to 139 — see SWEEP S15 — stale initializer lines in the WP61 and WP62 notes
-        status: pending
+        status: done
       - id: s15-wp62
         content: Correct the same sentence at docs/wp62-json-schema-classes.md line 103 and its docs/LANGUAGE.md:3017 citation — see SWEEP S15 — stale initializer lines in the WP61 and WP62 notes
-        status: pending
+        status: done
   - id: s16-pki-26
     title: SWEEP S16 — the two transient net_http3 test failures from #1463
     goal: The transient clang crash and performance diagnostics are reproduced and fixed, or recorded on #1463 as not reproducible with the loop count; PKI-26 and PKI-28 are left to CRYPTO S8 (#1028).
@@ -226,7 +225,6 @@ stages:
     verification: node tests/run.js reject_secret_alias && npm run lint
     status: pending
     issue: 661
-    labels: [needs-decision]
     todos:
       - id: s17-pin
         content: Apply the decision on the declarator_moved exemption in the pin in tests/run.js, renaming the case out of the reject_secret_alias_ set if chosen — see SWEEP S17 — the secret-alias mutation pin
@@ -240,6 +238,62 @@ stages:
 
 ## Context
 No roadmap page. Stages SWEEP S1 to S15 come from #1821, a collection issue; it is linked from the parent issue rather than attached to any one stage. #1821 is now closed as superseded by this plan. #1463 and #661 are the issues of S16 and S17. The item numbers below are the trackers each line came from; #1821 says none of it was re-checked against `main` beyond what the line says, so each stage begins by checking its own claim.
+
+## Run 1 (2026-12-25), refined against main @ c84ac3eb7
+
+What moved since the plan was approved, checked on `main`:
+
+- **S15 is done.** #3626 (0ddf8bd1) corrected both notes. Its sub-issue closes without a pull request.
+- **S5 and S6 are one stage, `spread`.** Both change `checkSpreadSource` (`src/checker/members.ts:1049`) and the same `docs/LANGUAGE.md` section. Its pull request closes #1935 and #1938.
+- **S1, S2, S3, S4, S10 and S16 check `main` and change no file.** Each is a session that pushes nothing and posts one report on the tracking issue. The lead files what fails. #1463 stays open after S16, because CRYPTO S8 (#1028) holds its other half.
+- **S11's Total row is already right** (3 / 25 / 133 / 295 fixed, 0 / 1 / 7 / 134 open over 75 rows). Only the check that keeps it right is left.
+- S7 and S13 are `deferred` and not in this run.
+
+**Shared (append-only):** none. `tests/run.js` is edited by one stage at a time.
+
+**Generated (regenerate, never hand-edit):** `docs/reference/**`, the reference routes in `scalar.config.json`, `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/site/break/**`, `examples/break-web/help.ts`, `docs/IR_COOKBOOK.md`.
+
+**Pull requests wait for room.** The owner decided on 2026-12-24, for the runs then in flight, that no new stage starts until 15 or fewer pull requests are open, not counting the release PR. This run applies the same limit to the stages that open one, and a deadline that passes only because of it moves by as much. If #4016 has split `tests/run.js` when a stage starts, `tests/suite/**` stands for it, and a new top-level block is named in `AREAS` in `scripts/split-suite.mjs`.
+
+| stage | issues | opens a PR | starts after |
+|---|---|---|---|
+| s1-accept-destructuring | #1878 | no | nothing |
+| s2-accept-wp39 | #1894 | no | nothing |
+| s3-accept-wp50 | #1930 | no | nothing |
+| s4-accept-soundness-fuzz | #1932 | no | nothing |
+| s10-server-stack-slices | #1949 | no | a free slot |
+| s16-pki-26 | #1463 | no | a free slot |
+| s12-fuzz-panic-test | #1954 | yes | room |
+| s14-stale-fuzz-lines | #1960 | yes | room, #3996 and #3763 |
+| s9-yaml-perf | #1946 | yes | room, #3763, #3836, #4032 and #3527 |
+| s11-server-stack-nits | #1952 | yes | room, s12, s14 (http1-codec.md), s9 (bench/README.md), #3682, #3838, #4025 |
+| spread | #1935, #1938 | yes | room, #3924, #3822 and #3649 |
+| s8-destructuring-notes | #1943 | yes | spread |
+| s17-secret-pin | #661 | yes, merged by the owner (it edits `CLAUDE.md`) | s8, s11 |
+
+### Owns
+
+- **s9-yaml-perf** Owns: `std/yaml*.ts` · `bench/yaml-compare/**` · `bench/README.md` · `bench/instructions.json` · `docs/BENCHMARKS.md` · `docs/security/yaml.md` · `tests/link/*yaml*/**`
+- **s11-server-stack-nits** Owns: `docs/guide/using-nish/cli.md` · `docs/security/crypto-jwt.md` · `docs/security/README.md` · `docs/security/runtime.md` · `docs/security/http1-codec.md` · `docs/security/handler.md` · `docs/wp7-runtime.md` · `docs/wp51-function-references.md` · `docs/wp67-error-causes.md` · `docs/wp68-shared-libraries.md` · `tests/link/crypto_jwt*/**` · `tests/link/net_http1_server*/**` · `tests/link/net_handler*/**` · `src/driver/watch.ts` · `runtime/runtime-os.c` · `runtime/nish.h` · `runtime/nish.d.ts` · `src/capabilities/c-symbols.ts` · `tests/runtime-budgets.js` · `std/net/http1-server.ts` · `std/net/handler.ts` · `bench/http.mjs` · `bench/README.md` · `scripts/security-scope.mjs` · `tests/run.js`
+- **s12-fuzz-panic-test** Owns: `tests/fuzz/**` · `scripts/fuzz.sh` · `tests/run.js`
+- **s14-stale-fuzz-lines** Owns: `docs/security/http1-codec.md` · `docs/security/tls.md`
+- **spread** Owns: `src/checker/members.ts` · `src/checker/program.ts` · `src/checker/structs.ts` · `src/syntax/parser.ts` · `src/analysis/attributes.ts` · `src/diagnostics/codes.ts` · `docs/LANGUAGE.md` · `docs/guide/language/classes-and-interfaces.md` · `tests/cases/*obj*spread*` · `tests/link/*spread*/**` · `tests/wordings/**` · `tests/nish-cmp/**` · `tests/runner-costs.json` · `tests/shard-costs.json`
+- **s8-destructuring-notes** Owns: `src/features/parallel/parallel.ts` · `src/syntax/nodes.ts` · `src/diagnostics/codes.ts` · `docs/LANGUAGE.md` · `docs/wp92-signals.md` · `tests/cases/**` · `tests/wordings/**` · `tests/nish-cmp/**` · `tests/runner-costs.json` · `tests/shard-costs.json`
+- **s17-secret-pin** Owns: `CLAUDE.md` · `docs/LANGUAGE.md` · `docs/security/secret.md` · `tests/cases/reject_secret*` · `tests/runner-costs.json` · `tests/shard-costs.json` · `tests/run.js`
+
+### Acceptance criteria
+Derived from the plan and its issues, not given separately. Each is settled on merged `main`.
+
+1. The trackers #1576, #1433, #1270 and #883 each have a posted table with a verdict for every one of their criteria, and every criterion that failed has an issue.
+2. #1114's `s5-postgres` and `s10-bcrypt-pool` slices are each recorded as covered, naming the code and test, or have an issue. The `net_http3` loop's count, load and result are recorded for #1463.
+3. `{ ...a, ...b }` compiles when `b` supplies a field whose type in `a` does not fit, agrees with Node, and its IR does not copy the overridden field. The same program with no later supplier is still refused with NL2708.
+4. Spreading an instance into a type that declares its `private` field is refused with a new code whose message says to set the public fields by name, and `docs/LANGUAGE.md` states the rule.
+5. `using s = scope(), [a] = xs` is refused with a message that names the destructuring declarator and the separate `const`, and that no longer says only `scope()`, `lock()` and `arena()` can be used.
+6. `bench/yaml-compare/run.mjs --base <compiler>` runs, `docs/BENCHMARKS.md` has a yaml row naming its commit and noise band, and the row shows `std/yaml` at least 2x faster than `@amritk/yaml`.
+7. Cancelling a build under `nish run --watch` leaves none of the builder's processes running. A carrier-made 413 has an `application/problem+json` body. A valid ES384 token verifies in the JWT test. `node scripts/security-scope.mjs` exits non-zero when one row of `docs/security/README.md` changes and its Total does not.
+8. A fuzz target that panics on purpose is reported as a crash by exit status, by a check in the `fuzz` section.
+9. `docs/security/http1-codec.md` and `docs/security/tls.md` name successful libFuzzer runs for `websocket-client` and `tls-server-flight`, and say no longer that they have not run.
+10. The secret-alias mutation pin covers every `reject_secret_alias_*` case with no exemption by name, and `CLAUDE.md`'s Security section holds the line the owner adopted.
 
 ## SWEEP S1 — run the destructuring-declarations acceptance pass on main
 From tracker #1576, 11 criteria, merged as #1593. A verification pass by a session that builds `main`, not a code change; file what fails. The cases are named `destructure_*`, so the filter is `destructur` (`destructuring` selects nothing).
