@@ -1225,13 +1225,14 @@ export class Http2ClientConnection {
       this.headersTooLarge = true
       return false
     }
-    // One past the last count allowed at most, and that is below 2^22.
-    this.blockFragments = toI32(toI64(this.blockFragments) + toI64(1))
-    if (toI64(this.blockFragments) > toI64(H2_CLIENT_MAX_FRAGMENTS) + (need >> toI64(10))) {
+    // `need` is an i32, so the limit stays under 2^22: that bound refuses nothing itself, and proves the count.
+    const frames: i32 = this.blockFragments
+    if (frames >= 4194304 || toI64(frames) - toI64(H2_CLIENT_MAX_FRAGMENTS) >= need >> toI64(10)) {
       this.fail(H2_ENHANCE_YOUR_CALM)
       this.headersTooManyFrames = true
       return false
     }
+    this.blockFragments = frames + 1
     const held: i64 = toI64(toI32(this.block.length))
     if (need > held) {
       // Doubled, so a block in many frames is copied a bounded number of times; `most` keeps it an i32.

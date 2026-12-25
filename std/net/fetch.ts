@@ -556,8 +556,7 @@ export class FetchSyncClient {
   private route: string = ""
   /** The outbound policy `fd` was dialled under; a connection is reused only under the same one. */
   private routePolicy: OutboundPolicy | null = null
-  /** The limits the open connection reads responses under. */
-  private openHeaderBytes: i32 = 0
+  /** `maxBodyBytes`, or the policy's where lower, as it was when the connection opened. */
   private openBodyBytes: i64 = 0
   private parser: Http1ResponseParser
   /** The TLS connection over `fd` to an https origin; null over plain http. */
@@ -583,6 +582,8 @@ export class FetchSyncClient {
   private deadline: i64 = 0
   /** The last failure's `HTTP_E_*` code; `HTTP_E_NONE` after a fetch that answered. */
   error: i32 = 0
+  /** `maxHeaderBytes` as it was when the connection opened. */
+  private openHeaderBytes: i32 = 0
   private fd: i32 = -1
   /** The fd registered in `loop`, and for what. */
   private loop: i32 = -1
@@ -3332,7 +3333,7 @@ class HttpClientH2 {
   private stream: i32 = 0
   private interims: i32 = 0
   /** How many fields the final response's head had. */
-  private headFields: i64 = 0
+  private headFields: i32 = 0
   /** The final response's status. */
   status: i32 = 0
   /** Whether the server has sent anything for this request. */
@@ -3500,9 +3501,9 @@ class HttpClientH2 {
    * the line HTTP/1.1 has for it. `before` is how many fields count with its
    * own: the head's, for trailers, as they do over HTTP/1.1.
    */
-  private headersFit(before: i64): boolean {
+  private headersFit(before: i32): boolean {
     const fields: HttpFields = this.conn.fields
-    if (before + toI64(toI32(fields.names.length)) > toI64(HTTP_CLIENT_MAX_HEADERS)) {
+    if (toI64(before) + toI64(toI32(fields.names.length)) > toI64(HTTP_CLIENT_MAX_HEADERS)) {
       return false
     }
     // Unsigned: it counts bytes the connection holds, far below 2^64. The empty line ends the section.
@@ -3525,7 +3526,7 @@ class HttpClientH2 {
   /** A response's header section: `HTTP1_HEAD` for the final one, `HTTP1_NEED_MORE` for an interim one. */
   private head(): i32 {
     const conn: Http2ClientConnection = this.conn
-    if (!this.headersFit(toI64(0))) {
+    if (!this.headersFit(0)) {
       return this.overHeaders()
     }
     if (conn.status < 200) {
@@ -3544,7 +3545,7 @@ class HttpClientH2 {
       values.push(http1Text(value, HTTP_CLIENT_ZERO, toI32(value.length), false))
     }
     this.status = conn.status
-    this.headFields = toI64(toI32(names.length))
+    this.headFields = toI32(names.length)
     this.names = names
     this.values = values
     if (conn.endStream) {
