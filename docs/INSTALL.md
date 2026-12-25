@@ -281,33 +281,35 @@ nish: no prebuilt compiler for freebsd/x64
 compiler.** What is left for them is building one from source, and that needs
 one thing this page cannot hand you: a compiler that already runs on the
 machine. It does not have to be built *for* the machine, only to run *on* it,
-so the practical routes are
+so there are three practical routes.
 
-- a glibc container or host to build in, when the target is musl. Build
-  `build/nish` there with `NISH_BOOTSTRAP=<released nish> scripts/bootstrap.sh`
-  ([building from source](https://github.com/amritk/nish/blob/main/CONTRIBUTING.md#building-the-compiler-from-source)),
-  and then **emit the IR in the container and link it on the musl host**:
+**Build in a glibc container or host**, when the target is musl. Build
+`build/nish` there with `NISH_BOOTSTRAP=<released nish> scripts/bootstrap.sh`
+([building from source](https://github.com/amritk/nish/blob/main/CONTRIBUTING.md#building-the-compiler-from-source)),
+and then **emit the IR in the container and link it on the musl host**:
 
-  ```bash
-  # in the glibc container, where build/nish runs
-  build/nish app.ts -o app.ll
-  # on the musl host, with its own clang and the runtime from this repository
-  clang app.ll runtime/runtime.c runtime/runtime-text.c runtime/runtime-os.c runtime/runtime-parallel.c \
-    runtime/runtime-cross.c runtime/runtime-host.c runtime/runtime-net.c runtime/runtime-uring.c \
-    runtime/runtime-simd.c runtime/runtime-aes.c runtime/runtime-sha256.c runtime/runtime-chacha20.c \
-    runtime/runtime-term.c runtime/runtime-bytes.c runtime/runtime-checksum.c runtime/runtime-sandbox.c \
-    runtime/runtime-shm.c runtime/runtime-region.c -ffp-contract=off -lm -o app
-  ```
+```bash
+# in the glibc container, where build/nish runs
+build/nish app.ts -o app.ll
+# on the musl host, with its own clang and the runtime from this repository
+clang app.ll runtime/runtime.c runtime/runtime-text.c runtime/runtime-os.c runtime/runtime-parallel.c \
+  runtime/runtime-cross.c runtime/runtime-host.c runtime/runtime-net.c runtime/runtime-uring.c \
+  runtime/runtime-simd.c runtime/runtime-aes.c runtime/runtime-sha256.c runtime/runtime-chacha20.c \
+  runtime/runtime-term.c runtime/runtime-bytes.c runtime/runtime-checksum.c runtime/runtime-sandbox.c \
+  runtime/runtime-shm.c runtime/runtime-region.c -ffp-contract=off -lm -o app
+```
 
-  `--link`ing inside the container is the mistake to avoid: it shells out to the
-  container's `clang` and hands you a glibc binary, which is the one thing the
-  musl host cannot run. The split works because the compiler's output is
-  target-neutral text — the C toolchain that compiles `runtime.c` and links is
-  what decides the libc, not the compiler that wrote the IR;
-- `--profile wasi`, which compiles the compiler itself into a single WASI module
-  that runs anywhere Node does (`web/compile.mjs` drives one). This is not a
-  shipped artefact and there is no supported install path for it;
-- a target this project does build, if one will do.
+`--link`ing inside the container is the mistake to avoid: it shells out to the
+container's `clang` and hands you a glibc binary, which is the one thing the
+musl host cannot run. The split works because the compiler's output is
+target-neutral text — the C toolchain that compiles `runtime.c` and links is
+what decides the libc, not the compiler that wrote the IR.
+
+**Compile the compiler to WASI** with `--profile wasi`, a single module that
+runs anywhere Node does (`web/compile.mjs` drives one). This is not a
+shipped artefact and there is no supported install path for it.
+
+**Use a target this project does build**, if one will do.
 
 If you need one of these to be a first-class install, that is the conversation
 to have on the issue tracker rather than a workaround to discover here.
@@ -384,8 +386,8 @@ no assets behind it.
 Unpack it and run `bin/nish` from wherever you like; put that on `PATH` if you
 want it there. Keep the directory intact rather than moving the binary out of
 it: `--link` runs `scripts/build.sh` and compiles the C runtime
-(`runtime/runtime.c`, `runtime/runtime-text.c`, the strings and number
-formatting, `runtime/runtime-os.c`, the system-call half, and the rest), and the
+(`runtime/runtime.c`, `runtime/runtime-text.c`, the strings, number
+formatting and string builders, `runtime/runtime-os.c`, the system-call half, and the rest), and the
 compiler finds all of them relative to its own location — `bin/nish` alone in a
 directory can still emit IR with `-o`, but `--link` will tell you it cannot
 find `scripts/build.sh`.
@@ -427,8 +429,8 @@ clang app.ll runtime/runtime.c runtime/runtime-text.c runtime/runtime-os.c runti
 ```
 
 `runtime.c` is the part every program touches — the arena, arrays, the
-panics — `runtime-text.c` holds strings and number formatting, and
-`runtime-os.c` wraps the system calls: files, directories, subprocesses,
+panics — `runtime-text.c` holds strings, number formatting and
+string builders, and `runtime-os.c` wraps the system calls: files, directories, subprocesses,
 `getenv`, the monotonic clock.
 
 `-ffp-contract=off` keeps clang from fusing a C `a*b+c` into one rounding

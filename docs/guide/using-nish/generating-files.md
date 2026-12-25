@@ -8,8 +8,9 @@ has ever written. This page shows three ways to write such a program, starting
 with the one to use by default, and how to check that memory stays flat.
 
 The reference sections are
-[Memory model](../../reference/language/semantics-decisions.md#memory-model),
-[`using a = arena()`](../../reference/language/builtins.md#using-a--arena) and
+[Memory model](../../reference/language/memory-model.md),
+[`using a = arena()`](../../reference/language/builtins.md#using-a--arena),
+[Builders: `nish:string`](../../reference/language/builtins.md#builders-nishstring) and
 [Regions: `nish:region`](../../reference/language/builtins.md#regions-nishregion).
 
 ## Two shapes that keep every file
@@ -28,7 +29,8 @@ Strings do not change once made, so each `+` makes a new string holding
 everything so far and leaves the old one behind. A file of a thousand lines
 copies its first line a thousand times. The compiler warns
 ([NL9002](../../reference/diagnostics/nl9xxx.md#nl9002)) and names the fix, which is to
-collect the pieces in a `string[]` and `join` them after the loop.
+collect the pieces in a `string[]` and `join` them after the loop. A builder,
+which the next section uses, does the same with less memory.
 
 The second collects finished files in an array that outlives the loop:
 
@@ -53,6 +55,7 @@ TypeScript file for each.
 
 <!-- nish:ok -->
 ```ts
+import { builder } from "nish:string";
 import { JsonLimits } from "nish/json-tokenizer";
 import { JsonDecoder, jsonDecode } from "nish/json-typed";
 
@@ -76,13 +79,13 @@ const bytesOf = (text: string): u8[] => {
 
 // One file: 0, or the error code of the write.
 const writeModel = (model: Model): i32 => {
-  const parts: string[] = [];
-  parts.push(`export interface ${model.name} {\n`);
+  const out = builder();
+  out.append(`export interface ${model.name} {\n`);
   for (const field of model.fields) {
-    parts.push(`  ${field}: string;\n`);
+    out.append(`  ${field}: string;\n`);
   }
-  parts.push("}\n");
-  const wrote = writeFileSync(`${model.name}.ts`, parts.join(""));
+  out.append("}\n");
+  const wrote = writeFileSync(`${model.name}.ts`, out.toString());
   return wrote.isErr() ? wrote.error : 0;
 };
 
@@ -115,27 +118,32 @@ export interface Pet {
 }
 ```
 
-`parts` belongs to `writeModel`, and the joined text goes to the file and no
-further. The function answers an `i32`, which is copied, so nothing it
-allocated can be reached once it returns, and the loop in `main` releases the
-memory of each call before it starts the next.
+`builder()` makes a string builder, which collects text outside the arena.
+Appending a template adds its parts one after another, so no string is built
+for the line itself. A part whose value has to be computed as a string first,
+such as a call that answers one, still makes that string. `toString` makes the
+whole text once. A builder is freed with the memory of the call that made it, so
+there is nothing to close.
+
+`out` belongs to `writeModel`, and its text goes to the file and no further.
+The function answers an `i32`, which is copied, so nothing it allocated can be
+reached once it returns: each call releases its own memory as it returns, before
+the loop in `main` starts the next.
 
 Compile with
-[`--explain-memory`](../../reference/language/semantics-decisions.md#explaining-kept-memory)
-to see what the compiler decided. It reports the function and the loop inside
-it, and says nothing about the loop in `main`, which is the one that matters:
+[`--explain-memory`](../../reference/language/semantics-decisions/explaining-kept-memory.md)
+to see what the compiler decided. It names each loop or function that keeps
+memory it allocated, and here there is none to name:
 
 ```log
-generate.ts:23:1: memory: `writeModel` keeps what it allocates until the memory of its caller is released, because an allocation it makes is held where this analysis does not prove it dead when it returns (a local assigned more than once, an array of its own, or a callee that keeps its argument); the first allocation it holds is on line 25
-generate.ts:26:3: memory: this loop keeps what each pass allocates until the memory of `writeModel`'s caller is released, because line 27 grows `parts`, an array older than the pass
-explain-memory: 1 of 2 allocating loops keep what a pass allocates past the pass; 1 of 2 allocating functions with a scalar result keep what they allocate past the call
+explain-memory: 0 of 0 allocating loops keep what a pass allocates past the pass; 0 of 2 allocating functions with a scalar result keep what they allocate past the call
 ```
 
-So the pieces of one file stay until that file is written. The steps of
-building each piece and the smaller tables `parts` outgrew stay with them, and
-`join` makes the whole text once more, so a file costs several times its own
-size while it is being written. What the program holds beyond its input is
-therefore set by its largest file, however many files there are.
+The loop inside `writeModel` is not counted, because its appends allocate
+nothing in the arena. While a file is being written the program holds its text
+twice: once in the builder, whose storage doubles as it grows, and once in the
+string `toString` makes. What the program holds beyond its input is therefore
+set by its largest file, however many files there are.
 
 Keep the function's result a number, a `boolean` or an `enum`. One that
 answers the text hands the memory to its caller, and you are back to deciding
@@ -239,6 +247,7 @@ default build refuses a program that reaches one.
 <!-- nish:ok --allow-panics -->
 ```ts
 import { Region, enterWith, free, regionWith } from "nish:region";
+import { Builder, builder } from "nish:string";
 import { JsonLimits } from "nish/json-tokenizer";
 import { JsonDecoder, jsonDecode } from "nish/json-typed";
 
@@ -260,34 +269,26 @@ const bytesOf = (text: string): u8[] => {
   return out;
 };
 
-// A copy made where it is called: inside a region, the copy is the region's.
-const copyOf = (text: string): string => {
-  const bytes = bytesOf(text);
-  return String.fromBytes(bytes, 0, bytes.length);
+// The region's root: one module's text, its header first.
+const open = (tag: string): Builder => {
+  const out = builder();
+  out.append(`// ${tag}\n`);
+  return out;
 };
 
-// The region's root: one module's parts, its header first.
-const open = (tag: string): string[] => {
-  const parts: string[] = [];
-  parts.push(`// ${copyOf(tag)}\n`);
-  return parts;
-};
-
-const addImport = (parts: string[], model: Model): i32 => {
-  const name = copyOf(model.name);
-  parts.push(`import { ${name} } from "./${name}.js";\n`);
+const addImport = (out: Builder, model: Model): i32 => {
+  out.append(`import { ${model.name} } from "./${model.name}.js";\n`);
   return 0;
 };
 
-const addReader = (parts: string[], model: Model): i32 => {
-  const name = copyOf(model.name);
-  parts.push(`export const read${name} = (text: string): ${name} => JSON.parse(text);\n`);
+const addReader = (out: Builder, model: Model): i32 => {
+  out.append(`export const read${model.name} = (text: string): ${model.name} => JSON.parse(text);\n`);
   return 0;
 };
 
-// Runs inside the region, because the joined text may not leave it.
-const save = (parts: string[], tag: string): i32 => {
-  const wrote = writeFileSync(`${tag}.ts`, parts.join(""));
+// Runs inside the region, because the text may not leave it.
+const save = (out: Builder, tag: string): i32 => {
+  const wrote = writeFileSync(`${tag}.ts`, out.toString());
   return wrote.isErr() ? wrote.error : 0;
 };
 
@@ -302,7 +303,7 @@ export const main = (): i32 => {
     return 1;
   }
   const tags = ["pets", "people"];
-  const targets: Region<string[]>[] = [];
+  const targets: Region<Builder>[] = [];
   for (const tag of tags) {
     targets.push(regionWith(tag, open));
   }
@@ -346,20 +347,20 @@ export const readToy = (text: string): Toy => JSON.parse(text);
 Four things make it work:
 
 - `regionWith(tag, open)` makes the region, and what `open` answers, the
-  `parts` array, is its root. `enterWith` hands that array back on every pass,
-  and what a pass pushes is allocated in the region.
-- `copyOf` copies the model's name into the region. A region may not point at
-  memory outside it, and the compiler counts a string built from an outside
-  string as pointing there, so a template over `model.name` itself is refused
-  ([NL2610](../../reference/diagnostics/nl2xxx.md#nl2610)). Numbers need no copy.
-- `save` joins and writes inside the region, because `enter` and `enterWith`
-  cannot answer a string
+  builder, is its root. `enterWith` hands that builder back on every pass.
+- `append` copies the text into the builder. A region may not point at memory
+  outside it, so an array of strings would need its own copy of `model.name`
+  ([NL2610](../../reference/diagnostics/nl2xxx.md#nl2610)); a builder keeps
+  bytes, not strings, and needs none.
+- `save` makes the text and writes it inside the region, because `enter` and
+  `enterWith` cannot answer a string
   ([NL2611](../../reference/diagnostics/nl2xxx.md#nl2611)). It answers the error code.
-- `free` gives back the parts, the copies and the joined text together. Free
+- `free` gives back the builder's bytes and the text together. Free
   each target as soon as it is written, not after the last one.
 
-`--explain-memory` lists the loops around `enterWith` as keeping what they
-allocate. For those loops that memory is the region's, and `free` returns it.
+`--explain-memory` lists one loop here, the one that makes the regions, because
+it grows `targets`. What that loop keeps is the array of regions, one entry per
+target, and none of the text.
 
 ## Checking that memory stays flat
 
@@ -370,6 +371,7 @@ only once is made, and compare the marks around many more runs:
 
 <!-- nish:ok -->
 ```ts
+import { builder } from "nish:string";
 import { JsonLimits } from "nish/json-tokenizer";
 import { JsonDecoder, jsonDecode } from "nish/json-typed";
 
@@ -393,13 +395,13 @@ const bytesOf = (text: string): u8[] => {
 
 // One file: 0, or the error code of the write.
 const writeModel = (model: Model): i32 => {
-  const parts: string[] = [];
-  parts.push(`export interface ${model.name} {\n`);
+  const out = builder();
+  out.append(`export interface ${model.name} {\n`);
   for (const field of model.fields) {
-    parts.push(`  ${field}: string;\n`);
+    out.append(`  ${field}: string;\n`);
   }
-  parts.push("}\n");
-  const wrote = writeFileSync(`${model.name}.ts`, parts.join(""));
+  out.append("}\n");
+  const wrote = writeFileSync(`${model.name}.ts`, out.toString());
   return wrote.isErr() ? wrote.error : 0;
 };
 
@@ -446,7 +448,8 @@ calls to `Arena.mark()` outside the loop that does the work, because a function
 that reads the mark gets no automatic release of its own passes. Memory in a
 region is not in the arena, so this checks the first two shapes, and for the
 third that nothing leaked out of the regions; it does not notice a region you
-forgot to free.
+forgot to free. A builder's bytes are not in the arena either; they are freed
+with the memory of the call that made the builder.
 
 ## Which one to use
 

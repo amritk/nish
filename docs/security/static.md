@@ -9,8 +9,9 @@ test that pins each property. It is written with the code rather than after
 an audit, so that the audit of the HTTP application layer starts from
 evidence.
 
-Anchors are function names in `std/net/static.ts` at `481f58c6`, the last
-commit to change it on the head that merges this record.
+Anchors are function names in `std/net/static.ts` at the commit that bounds the
+static file bytes waiting to be sent, the last to change it on the head that
+merges this record.
 
 **Result.** A request path is served only when it decodes cleanly, has no
 empty, dot-led, backslash or control-byte segment, and resolves, symbolic
@@ -22,8 +23,10 @@ reads to the root as well (STATIC-4). A `Range`, `If-None-Match`,
 length is read inside its span and answers 200, 206, 304 or 416, never more
 than the file (STATIC-5, STATIC-6). The cache's memory is bounded by limits
 the program sets, and a file whose size or modification time moved is read
-again (STATIC-7, STATIC-8). One Low finding was fixed: a cache limit past
-2^30 could overflow the slot's size (STATIC-13). Four Low findings are left
+again (STATIC-7, STATIC-8). The file bytes that responses hold at one time are
+bounded (STATIC-16, Medium, fixed); the buffers they leave behind are not
+(STATIC-17, Medium, open). One Low finding was fixed: a cache limit past 2^30
+could overflow the slot's size (STATIC-13). Four Low findings are left
 open: a file that shrinks, or whose read fails, while it is sent, its
 missing bytes sent as zeros (STATIC-9), a link swapped
 between the check and the open (STATIC-10), a change of the same size within
@@ -34,7 +37,7 @@ panics (STATIC-12).
 
 | File | Functions |
 | --- | --- |
-| `std/net/static.ts` | `StaticLimits`; `StaticFiles` (`serve`, `serveHandler`, `staticPlan`, `staticResolve`, `staticAccept`, `staticSecond`, `staticTag`, `staticSameTag`, `staticNoneMatch`, `staticIfRange`, `staticRange`, `staticLoad`, `staticFill`, `staticClose`, `staticBodyLength`, `staticFields`); `staticContentType`; the helpers `staticLower`, `staticIs`, `staticSpace`, `staticDigits`, `staticTwo`, `staticDate`, `staticNumber`, `staticQ`, `staticCut` |
+| `std/net/static.ts` | `StaticLimits`; `StaticFiles` (`serve`, `serveHandler`, `tryServeHandler`, `staticPlan`, `staticResolve`, `staticAccept`, `staticSecond`, `staticTag`, `staticSameTag`, `staticNoneMatch`, `staticIfRange`, `staticRange`, `staticLoad`, `staticFill`, `staticClose`, `staticBodyLength`, `staticFields`); `staticContentType`; the helpers `staticLower`, `staticIs`, `staticSpace`, `staticDigits`, `staticTwo`, `staticDate`, `staticNumber`, `staticQ`, `staticCut` |
 
 Out of scope: the carriers that parse the request and frame the answer
 (`docs/security/http-server.md`, `handler.md`, `http1-codec.md`, `http2.md`,
@@ -60,14 +63,14 @@ limits are the program's: out of range, they fail closed.
 
 STATIC-1 to STATIC-8 are the shapes an attacker's request can take, each
 checked and found to hold; they are recorded so that the audit can see what
-was tried, and are not counted in the index. STATIC-9 to STATIC-12 are open;
-STATIC-13 to STATIC-15 are fixed.
+was tried, and are not counted in the index. STATIC-9 to STATIC-12
+and STATIC-17 are open; STATIC-13 to STATIC-16 are fixed.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
 | STATIC-1 | High if it failed | `staticResolve` | A path must not climb out of the root by `..`, in any spelling: raw, percent-encoded in either case, behind an encoded `/` or `\`, or after a NUL. | **Holds.** The span is decoded once, strictly (`percentDecode` refuses `%00` and a bad escape), then split on `/`; a segment that is empty, starts with `.` (so `.`, `..` and every dotfile), or holds a byte below 32, 127 or `\` refuses the whole path. An encoded `/` decodes to a separator before the split, so it is checked like a raw one. |
-| STATIC-2 | High if it failed | `staticResolve` | A symbolic link inside the root that points out of it must not be followed out, nor a precompressed sibling that is one. | **Holds.** The joined path is resolved by `realpathSync` and served only when the result starts with the root's own real path and a `/`; so is each `.br` and `.gz` sibling before it replaces the file. A link out answers `STATIC_NOT_FOUND` with `refused` set. |
-| STATIC-3 | Medium if it failed | `staticResolve`, `fileOpen` | A path that names a directory, a FIFO or a device must not hang or serve it. | **Holds.** `fileOpen` hands out only a regular file (a directory is `Err(21)`, a FIFO or a device `Err(22)`, a socket `Err(6)`, and `O_NONBLOCK` stops a FIFO from hanging the open), which is a 404. A path that ends in `/` serves that directory's `index.html` when `index` is on, and is a 404 otherwise. |
+| STATIC-2 | High if it failed | `staticResolve` | A symbolic link inside the root that points out of it must not be followed out, nor a precompressed sibling that is one. | **Holds.** The joined path is resolved by `realpathSync` and served only when the result starts with the root's own real path and a `/`; so is each `.br` and `.gz` sibling before it replaces the file. Every request asks again: no answer is remembered from an earlier one, for a cached file either. A link out answers `STATIC_NOT_FOUND` with `refused` set; a sibling that leads out is passed over, for the other coding or the file as it is. |
+| STATIC-3 | Medium if it failed | `staticResolve`, `fileOpen` | A path that names a directory, a FIFO or a device must not hang or serve it. | **Holds.** `fileOpen` hands out only a regular file (a directory is `Err(21)`, a FIFO or a device `Err(22)`, a socket `Err(6)`, and `O_NONBLOCK` stops a FIFO from hanging the open), which is a 404. A `.br` or `.gz` sibling does not get round it: the file it stands in for is opened too, and one `fileOpen` refuses is a 404. A path that ends in `/` serves that directory's `index.html` when `index` is on, and is a 404 otherwise. |
 | STATIC-4 | High if it failed | the sandbox, `fs.read=<root>` | A program built with `--sandbox --allow fs.read=<root>` must not read beside its root even when told to serve there. | **Holds** where the kernel has Landlock: the same binary pointed at a directory beside its grant answers 404 for a file there. Without Landlock the sandbox cannot hold reads to a path (`sandbox.md`), and STATIC-1 and STATIC-2 are what remain. |
 | STATIC-5 | Medium if it failed | `staticRange`, `staticNumber`, `staticIfRange` | A `Range` must not make the module read or send past the file, nor overflow: a start past the end, a last before the first, an empty suffix, a number of 19 digits, not a number, another unit, several ranges. | **Holds.** One `bytes=` range answers 206 with `from` and `to` clamped inside the file; a number longer than 18 digits, not a number, a start at or past the size, a last before the first, an empty suffix or a range of an empty file answers 416 with `bytes */<size>`. A list or another unit is answered 200 whole. `If-Range` keeps the range only for an equal strong ETag, or for a date that parses to the file's `Last-Modified` second when the file has been unchanged for a second or more (RFC 9110 §13.1.5); STATIC-14 is the finding that added the second. |
 | STATIC-6 | Medium if it failed | `staticAccept`, `staticQ`, `staticNoneMatch`, `staticDate` | A malformed `Accept-Encoding`, `If-None-Match` or `If-Modified-Since` must not panic, read past its span, or choose a coding the client refused. | **Holds.** Each is read inside the `[start, end)` span its carrier gave. An `Accept-Encoding` element whose `q=` value is not a q-value, or with bytes after its token and no `;`, is skipped; a parameter other than `q=` is not read, so `gzip;foo=bar` counts as `gzip` at q=1; `q=0` refuses a coding and `*` stands for one not named. The file as it is is sent when no sibling is acceptable, even under `identity;q=0` or `*;q=0`: RFC 9110 §12.5.3 lets a server disregard the field rather than answer 406, and a 406 would leave the client with nothing. `If-Modified-Since` is read only in the IMF-fixdate form; any other text is ignored and the file is sent. |
@@ -80,11 +83,16 @@ STATIC-13 to STATIC-15 are fixed.
 | STATIC-13 | Low | `StaticFiles` (constructor), `staticLoad` | A program that set `maxCachedBytes` past 2^30 and served a file that large overflowed the `i32` doubling that sizes the slot, a panic. A program's limit, not a client's choice, but the client picks the file. | **Fixed.** The constructor takes `maxCachedBytes` from 0 to 2^30 only; past it the root is empty and nothing is served. Before: the limits were accepted. After: `limits out of range: a cache past 2^30, nothing served`. |
 | STATIC-14 | Low | `staticIfRange` | `If-Range` with the `Last-Modified` text kept the range for a file changed within the same second as that date, so a client resuming a download could join the bytes of two versions. | **Fixed.** A date is a validator only when it parses to the file's `Last-Modified` second and that second ended a second or more ago (RFC 9110 §13.1.5); otherwise the whole file is sent. Before: the range was sent. After: `If-Range with the date of a file changed this second: the whole file`. |
 | STATIC-15 | Low | `StaticFiles` (constructor) | The files kept the program's `StaticLimits` by reference, so raising `maxEntries` or `maxPath` after construction walked the cache past the arrays sized for the old values, a panic, and changing `precompressed` changed what was served. A program's change, not a client's. | **Fixed.** The constructor keeps a copy, within its ranges. Before: the cache indexed past its slots. After: `main` changes `maxEntries`, `maxPath` and `precompressed` after the files are made, and every check after it, `a tie goes to br` among them, still passes. |
+| STATIC-16 | Medium | `serve`, `tryServeHandler`, `staticPlan` | The file bytes that responses hold for clients which have not taken them must stay within a bound the program sets. | **Fixed.** Each response counts its whole body on its server from the moment it starts (`HttpServer.holdBody`, `HttpHandler.holdBody`), and the count comes off as its request goes back to the pool, however the response ended (HTTPSRV-37 in [http-server.md](http-server.md), HANDLER-19 in [handler.md](handler.md)). `staticPlan` answers 503, with the file closed unread, when a body would take the count past `StaticLimits.maxWaitingBytes` (256 MiB by default). With nothing counted a body of any length is sent, so the bound is the larger of the limit and one body. A `HEAD`, a 304, a 404, a 416 and the 503 itself count nothing. The count is the server's, so every `StaticFiles` it serves shares it. What this costs: clients that read slowly can keep the count at the limit, and other file requests are answered 503 until one of them ends; `idleTimeout` ends a client that takes nothing, on every version but HTTP/3 (HTTPSRV-38). Before: every request for a file was read and held, whatever was held already. After: `link/net_static_slow_reader`, on HTTP/1.1, on h2c and through `HttpHandler`; the lines are under "Properties verified". |
+| STATIC-17 | Medium | `serve`, `serveHandler`, `tryServeHandler` | The memory that sent bodies leave behind must be bounded too. | **Open.** STATIC-16 bounds the bytes held at one time, not the process's memory over its life: a request keeps the largest buffer it has had when it goes back to the pool, and a program has no way to free it, so once large files have gone out through many requests the memory kept can approach the pool (`HttpServerLimits.requests`, or the handler's `slots`) times the largest file, or twice that, since a reused buffer that is too small at least doubles. Measured with a limit of 64,000,000 bytes and files of 60,000,000: seven clients at once held 61 MiB, and seven rounds that each used another request ended at 465 MiB, with the count never past 60,420,000. A smaller pool, or keeping large files off the server, lowers it. |
 
 Recorded as decisions, not findings: a file of 2 GiB or more is a 404, since
 a carrier's body length is an `i32`; dotfiles are refused, `.well-known`
-among them, so a program that serves one routes it itself; and a multipart
-range is answered 200 whole, as RFC 9110 §14.2 allows.
+among them, so a program that serves one routes it itself; a multipart
+range is answered 200 whole, as RFC 9110 §14.2 allows; and with `precompressed`
+on, a request for a name that does not exist resolves up to three paths, its
+`.br`, its `.gz` and the file, when it offers both codings, and one when it
+offers neither.
 
 ## Properties verified
 
@@ -105,8 +113,15 @@ compares byte for byte. The example is driven by curl in `tests/run.js`.
 - **Links out** (STATIC-2): `net_static app: a symbolic link out of the directory is 404`;
   over the committed links in `tests/link/net_static/links`, `a symbolic link to a file beside it is followed, 200`
   and `a symbolic link out of the root is 404 and refused`.
+  Links that appear while the server runs: `swapped links: a cached file that becomes a link out of the root is 404 and refused`,
+  `swapped links: and so it is with br offered`, `swapped links: a cached file under a directory that leads out is 404 and refused`,
+  `swapped links: a .br that leads out of the root is not sent, the file is`, `swapped links: a .br that leads out is passed over for the .gz`,
+  `swapped links: a .br outside the root, beside a link back into it, is not sent`,
+  `swapped links: a .br linked within the root is sent`, `swapped links: a file under a directory linked within the root, as br`.
 - **Index** (STATIC-3): `a directory serves its index.html`,
   `a subdirectory's trailing slash serves its index.html`.
+- **Only a file** (STATIC-3): `a .br beside a directory of its name is not sent for it`,
+  `descriptors: none is left open by a .br that is not`, `descriptors: none is left open by a .br that is sent`.
 - **The sandbox** (STATIC-4): `net_static app: examples/http-app links under --sandbox --allow net,signal,clock,fs.read=<www>`,
   `net_static app: beside fs.read=<www>, Landlock refuses the directory and its file is 404`.
 - **Ranges** (STATIC-5): `Range bytes=5-9: 206 with its Content-Range`, `Range bytes=11-: to the end`,
@@ -125,7 +140,19 @@ compares byte for byte. The example is driven by curl in `tests/run.js`.
 - **Limits** (STATIC-7, STATIC-13, STATIC-15): `limits out of range: no entries, nothing served`,
   `limits out of range: a path past 4096, nothing served`, `limits out of range: a negative cache, nothing served`,
   `limits out of range: a cache past 2^30, nothing served`; STATIC-15 by the checks that run after `main` changes its limits.
+- **Bodies waiting to be sent** (STATIC-16): lines of
+  `tests/link/net_static_slow_reader/expected.out`, each for `HTTP/1.1`, `h2c` and `handler`:
+  `unread files are answered up to the limit`, `and 503 past it`, `and are what the program grew by`,
+  `a range one byte past the limit is 503`, `a HEAD is answered at the limit`, `and so is a 304`, `and neither is counted`,
+  `the whole file is 503`, `and was not read`, `a file longer than the limit is answered alone`,
+  `a second request for it is 503`, `the second is answered on the connection that got 503`;
+  and that the count comes off: `and gives its bytes back` when sent whole,
+  `when its client goes away, its bytes are given back`, `after idleTimeout, its bytes are given back`,
+  `TLS: after idleTimeout, its bytes are given back, though it went on sending`,
+  and for a drain `one is given back with its client`, `and is given back, its connection closed`;
+  for h2c also `a stream's file is counted until it is reset`, `after a connection error, its bytes are given back`.
 - **The cache** (STATIC-7, STATIC-8): `a file past the cache streams whole`, `data.json served, and cached`,
   `again from the cache`, `changed file: rewritten, the new bytes are served`, `changed file: with a new ETag`,
   `changed file: rewritten at the same size, the new bytes are served`, `changed file: at the same size, with a new ETag`,
-  `changed file: the old ETag no longer matches`, `changed file: removed, it is not found`.
+  `changed file: the old ETag no longer matches`, `changed file: removed, it is not found`,
+  `changed file: a .br rewritten at the same size is served new`.

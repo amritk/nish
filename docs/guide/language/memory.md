@@ -6,7 +6,7 @@ memory is reused, while it compiles the program; at run time there is nothing
 scanning for garbage and, unless you make a [region](regions.md), nothing for
 you to release. Most programs never need to think about memory at
 all. This page says why, and what the exceptions are. The reference sections
-are [Memory model](../../reference/language/semantics-decisions.md#memory-model) and
+are [Memory model](../../reference/language/memory-model.md) and
 [`using a = arena()`](../../reference/language/builtins.md#using-a--arena).
 
 ## What the compiler does for you
@@ -205,7 +205,7 @@ explain-memory: 1 of 4 allocating loops keep what a pass allocates past the pass
 Read it before you deploy a long-running program: a loop listed here
 allocates on every pass and gives nothing back until the line says it does.
 The flag does not change the program it builds. The rules are in
-[Explaining kept memory](../../reference/language/semantics-decisions.md#explaining-kept-memory).
+[Explaining kept memory](../../reference/language/semantics-decisions/explaining-kept-memory.md).
 
 ### A tree links its children, not an array of them
 
@@ -383,6 +383,10 @@ it outside the block.
 `arena()` is only ever the initialiser of a `using` declaration, and `a` is
 never read: it exists so that the block has something to release when it
 ends. Under Node, where the program runs as plain TypeScript, it does nothing.
+
+`using` takes only `arena()`, a [`scope()` or a `Mutex`'s
+`lock()`](../using-nish/threads.md), or an object of a class that owns a
+[native handle](../using-nish/interop.md).
 
 `Arena.release` and `Arena.reset`, the older way to do this, released memory
 without checking that nothing still pointed into it. They were removed before

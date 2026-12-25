@@ -1,0 +1,21 @@
+PASS  layout: sixteen control words
+PASS  layout: the URL's storage
+PASS  layout: the certificate hash's storage
+PASS  layout: the outbound ring
+PASS  layout: the inbound ring
+PASS  layout: the states
+PASS  layout: the errors
+PASS  layout: the first reasons
+PASS  layout: the last reasons
+PASS  layout: the ways
+PASS  layout: the receive answers
+PASS  fresh: idle
+PASS  fresh: no close code
+PASS  fresh: no reason
+PASS  fresh: no size is sendable
+PASS  fresh: nothing dropped
+PASS  fresh: no error yet
+PASS  fresh: nothing to receive
+PASS  fresh: a send is refused
+PASS  connect: answers
+datagram: 20 passed, 0 failed, 0 skipped

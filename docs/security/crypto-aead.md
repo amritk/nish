@@ -6,6 +6,12 @@ found, and which test now pins each property.
 
 ## Scope
 
+| File | What |
+| --- | --- |
+| `std/crypto/chacha20poly1305.ts` | ChaCha20, Poly1305, the AEAD built from them and its header mask: every function in the first list item below |
+| `std/crypto/aes.ts` | AES's key schedule and block, GHASH, AES-GCM and its header mask: every function in the second |
+| `runtime/runtime-aes.c` | the C kernels for AES-NI with PCLMULQDQ and for the ARMv8 AES and PMULL instructions |
+
 - `std/crypto/chacha20poly1305.ts`: `chacha20Poly1305Seal`,
   `chacha20Poly1305Open`, `chacha20`, `chacha20Block`, `chacha20QuarterRound`,
   `poly1305`, `poly1305KeyGen`, `chacha20HeaderMask`, and the private
@@ -27,7 +33,7 @@ found, and which test now pins each property.
   [ct-verification.md](ct-verification.md#the-runtimes-aes-kernels).
 - Since the lowering (at `c29cd40`): the branch `src/codegen/emit.ts` puts in front of
   each of those four calls (`isAesSeam`, `src/features/simd/kernels.ts:89`;
-  `emitKernelArm`, `src/codegen/emit.ts:1737` today), and its end-to-end test
+  `emitKernelArm`, `src/codegen/emit.ts:2648` today), and its end-to-end test
   `tests/link/crypto_aes_agree`. On the kernel path GHASH reads H and its
   powers from `AesKey.roundKeys`, where the bitsliced path, `ghashLengths` and
   a non-12-byte IV's J0 read `AesKey.h` (`h[0]:h[1]`). `aesKey` and `aesKeyInto` write both

@@ -36,6 +36,8 @@
  *   check to its last one, looked for after the golden cases' checks (from
  *   `PRE_LINK_STARTS`); one after them runs until the next section that
  *   shard ran starts, or its summary.
+ *   A group split off since the run is delegated by no shard, so it is found
+ *   in whichever shard printed its checks.
  * - `shardOne` is what only shard 1 runs: each stretch of its own checks
  *   after the link programs (`SHARD_ONE_STARTS`) until the next section or
  *   stretch starts, plus its job's steps after the suite less the ones that
@@ -87,6 +89,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
+import { suiteSource } from "../tests/suite-source.js"
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
 const argv = process.argv.slice(2)
@@ -291,7 +294,9 @@ const RECOGNIZERS = {
   nishRunner: /^tests\/nish\/run\.ts /,
   bench: /^bench: /,
   runtimeCache: /^runtime cache:/,
-  sqliteLink: /^sqlite-link:/,
+  sqliteObjects: /^sqlite-link:/,
+  crossLink: /^cross_link: /,
+  sqliteLink: /^windows: /,
   fileServer: /^file-server:/,
   differential: /^differential: native and Node/,
   p256Seams: /^p256/,
@@ -333,6 +338,7 @@ const RECOGNIZERS = {
   http2: /^net_http2_cleartext: /,
   tlsClient: /^net_tls_client_tcp: /,
   tlsRsa: /^net_tls_rsa_server: /,
+  netWindowS4: /^net_window_s4: /,
   diagnostics: /^(diagnostics|codes|union_scale|security-scope|dbg_locals|-g|objdump)[: ]/,
   performance: /^(performance|mem_loop_scope|perf_bounds_toi32_user)[: ]/,
   memAwfy: /^mem_awfy: /,
@@ -342,6 +348,13 @@ const RECOGNIZERS = {
   breakWeb: /^break-web: /,
   gfxDemos: /^gfx-demos: /,
   recordJson: /^record_json: /,
+  faultEval: /^fault-eval: /,
+  sqliteWalFull: /^sqlite_wal_full: /,
+  gfx: /^gfx: /,
+  hostSocket: /^host-socket: /,
+  netReadSplit: /^net_read_split: /,
+  jsonCoerceCorpus: /^json-coerce-corpus: /,
+  uiPrograms: /^ui: there are bindings and scenarios to run/,
 }
 /**
  * The check after the golden cases' own: a section before the link programs
@@ -351,12 +364,15 @@ const RECOGNIZERS = {
 const PRE_LINK_STARTS = /^native run limit: /
 /**
  * Where each stretch of what only shard 1 runs starts: its first check after
- * the stop, and, for a run from before the `tail` groups from `netLimits` to
- * `licences` were dealt, the first check of each stretch of shard 1's own
- * code those groups' blocks sat between (run 44481754425). In a run after
- * that every one of these prints after the first, so the stretches simply sum.
+ * the stop, and, for a run from before a `tail` group was dealt, the first
+ * check of each stretch of shard 1's own code that group's blocks sat between
+ * (run 44481754425 for `netLimits` to `licences`, run 50852382949 for
+ * `faultEval` to `netReadSplit`). In a run after that every one of these
+ * prints after the first, so the stretches simply sum.
  */
 const SHARD_ONE_STARTS = [
+  // The first of `ci-scope`'s checks; a run from before the deal had its own printed the second.
+  /^(the shards' deal: every section|ci-scope: every case that must run every lane)/,
   /^every program LINK_READ_LATER keeps in shard 1/,
   /^sandbox: /,
   /^unsafe_get_set: /,
@@ -364,6 +380,11 @@ const SHARD_ONE_STARTS = [
   /^cpu level: /,
   /^hardening: /,
   /^WP22 arrow-corpus: /,
+  /^link\/par_alloc: an allocating parallel body compiles with one NL9012/,
+  /^par_map_vector: opt -O3 vectorises/,
+  /^nish\/gfx\/mat4: no function allocates/,
+  /^json_tok_lanes: the lane program/,
+  /^nish\/net\/sse: only the constructor/,
 ]
 /**
  * The steps after the suite that the `test` job's shard 1 ran until they moved
@@ -373,8 +394,6 @@ const SHARD_ONE_STARTS = [
  */
 const MOVED_STEPS =
   /^##\[group\]Run (bash scripts\/smoke\.sh|bash docs\/cookbook\/regen\.sh --check|build\/nish examples\/add\.ts -o build\/add\.ll)/
-/** What a shard that stops prints for every section after the link programs it does not run. */
-const STOPPED = "every section after the tests/link programs that is not dealt"
 
 const fail = (message) => {
   console.error(`shard-costs: ${message}`)
@@ -382,37 +401,40 @@ const fail = (message) => {
 }
 
 /**
- * `DEALT_SECTIONS` as `tests/run.js` declares it: each key, the name a shard
+ * `DEALT_SECTIONS` as the suite declares it: each key, the name a shard
  * that does not run it delegates it by, whether it is `pinned`, and whether it
  * runs before the link programs. Read from the source so the table this writes
  * has exactly the keys the deal reads.
  */
 const sections = (() => {
-  const source = fs.readFileSync(path.join(root, "tests", "run.js"), "utf8")
-  const start = source.indexOf("const DEALT_SECTIONS = {")
-  const end = source.indexOf("\n}\n", start)
-  const pool = source.indexOf("await pool(linkSelected")
-  if (start < 0 || end < 0 || pool < 0) {
-    fail("tests/run.js no longer declares DEALT_SECTIONS or runs the link pool where this looks")
+  // In the order a run reaches them, whichever of the suite's files each is in.
+  const { statements } = suiteSource(root)
+  const table = statements
+    .flatMap((statement) => [...(statement.declarationList?.declarations ?? [])])
+    .find((declared) => declared.name.getText() === "DEALT_SECTIONS")
+  const pool = statements.findIndex((statement) => statement.getText().includes("await pool(linkSelected"))
+  if (table === undefined || pool < 0) {
+    fail("the suite no longer declares DEALT_SECTIONS or runs the link pool where this looks")
   }
-  const out = []
-  for (const m of source.slice(start, end).matchAll(/\n {2}(\w+): \{\s*name:\s*"([^"]+)",([^}]*)\}/g)) {
-    const at = source.indexOf(`dealtHere("${m[1]}")`)
+  const out = table.initializer.properties.map((entry) => {
+    const key = entry.name.getText()
+    const field = (name) => entry.initializer.properties.find((property) => property.name.getText() === name)
+    const at = statements.findIndex((statement) => statement.getText().includes(`dealtHere("${key}")`))
     if (at < 0) {
-      fail(`DEALT_SECTIONS.${m[1]} has no dealtHere("${m[1]}") block`)
+      fail(`DEALT_SECTIONS.${key} has no dealtHere("${key}") block`)
     }
-    if (RECOGNIZERS[m[1]] === undefined) {
-      fail(`DEALT_SECTIONS.${m[1]} has no recognizer: add the first check it prints to RECOGNIZERS`)
+    if (RECOGNIZERS[key] === undefined) {
+      fail(`DEALT_SECTIONS.${key} has no recognizer: add the first check it prints to RECOGNIZERS`)
     }
-    out.push({
-      key: m[1],
-      name: m[2],
-      pinned: /pinned:/.test(m[3]),
-      tail: /tail:/.test(m[3]),
+    return {
+      key,
+      name: field("name").initializer.text,
+      pinned: field("pinned") !== undefined,
+      tail: field("tail") !== undefined,
       at,
       beforeLink: at < pool,
-    })
-  }
+    }
+  })
   return out.sort((a, b) => a.at - b.at)
 })()
 
@@ -441,20 +463,30 @@ const parse = (log) => {
 
 const LINK = /^link\/([^:]+)[: ]/
 
-/** The pieces one shard's log measures, keyed as the table keys them. */
-const measureShard = (lines, shard, shards, linkCount) => {
+/** The name each section `lines` leaves to another shard is delegated by. */
+const delegations = (lines) =>
+  new Set(
+    lines.map((l) => /^DELEGATED {2}(.*) -- proved by /.exec(l.body)?.[1]).filter((n) => n !== undefined)
+  )
+
+/**
+ * The pieces one shard's log measures, keyed as the table keys them.
+ * `named` holds the names some shard of the run delegates: a group in none was
+ * split out of another since, so only the shard that prints its checks ran it.
+ */
+const measureShard = (lines, shard, shards, linkCount, named) => {
   const summary = lines.findIndex((l) => /^\d+ passed, \d+ failed/.test(l.body))
   if (summary < 0) {
     fail(`shard ${shard}/${shards} has no summary line; was the run green?`)
   }
   // A replayed program (tests/link-results.js) printed its checks without
   // building anything, so its gap is not what it costs. A pull request's run
-  // can replay; the push to main's never does, so measure those.
+  // can replay; the Release PR's dispatched run never does, so measure those.
   const replayed = lines.filter((l) => /^REPLAY link\//.test(l.body)).length
   if (replayed > 0) {
     fail(
       `shard ${shard}/${shards} replayed ${replayed} link program(s) from --link-results, so their seconds are not their cost; ` +
-        "measure runs of a push to main, which build every program"
+        "measure the Release PR's dispatched runs, which build every program"
     )
   }
   // A failed check can stop a section early, so a red run's seconds are not its cost.
@@ -462,9 +494,7 @@ const measureShard = (lines, shard, shards, linkCount) => {
   if (failed !== 0) {
     fail(`shard ${shard}/${shards} reports ${failed} failed; measure green runs only`)
   }
-  const delegated = new Set(
-    lines.map((l) => /^DELEGATED {2}(.*) -- proved by /.exec(l.body)?.[1]).filter((n) => n !== undefined)
-  )
+  const delegated = delegations(lines)
   const owned = sections.filter((s) => !delegated.has(s.name))
   const find = (re, start, to) => {
     for (let i = start; i < to; i++) {
@@ -483,9 +513,7 @@ const measureShard = (lines, shard, shards, linkCount) => {
   }
   const out = {}
   // Each section after the link programs, in the order they run: where it
-  // starts. A shard that stopped and ran a `tail` group under no name of its
-  // own is from a run before that group was dealt, when shard 1 ran it.
-  const stopped = delegated.has(STOPPED)
+  // starts.
   const after = []
   const starts = []
   // The golden cases print first, under their own names, and a case's name
@@ -494,7 +522,7 @@ const measureShard = (lines, shard, shards, linkCount) => {
   let from = Math.max(0, find(PRE_LINK_STARTS, 0, summary))
   for (const s of owned.filter((o) => !o.beforeLink)) {
     const i = find(RECOGNIZERS[s.key], from, summary)
-    if (i < 0 && s.tail && stopped && shard > 1) {
+    if (i < 0 && !named.has(s.name)) {
       continue
     }
     if (i < 0) {
@@ -631,9 +659,10 @@ const measureRun = (dir) => {
       counts.set(Number(m[2]), Number(m[1]))
     }
   }
+  const named = new Set(logs.flatMap((lines) => [...delegations(lines)]))
   const run = { link: {} }
   logs.forEach((lines, i) => {
-    const got = measureShard(lines, i + 1, shards, i === 0 ? undefined : (counts.get(i + 1) ?? 0))
+    const got = measureShard(lines, i + 1, shards, i === 0 ? undefined : (counts.get(i + 1) ?? 0), named)
     Object.assign(run.link, got.link)
     for (const [key, value] of Object.entries(got)) {
       if (key !== "link") {

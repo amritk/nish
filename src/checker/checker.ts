@@ -194,6 +194,7 @@ import {
   declaresCompact,
   declaresWide,
   declareStruct,
+  isOpaqueLayout,
   markTemplateImplements,
   noteStructTypes,
   referencedStructTypes,
@@ -305,6 +306,77 @@ export class Checker {
   }
 
   /**
+   * WP57 S3d: add one to `parties` for each class and interface name this
+   * module declares, generic or not, exported or not.
+   */
+  countStructNames(parties: StringMap): void {
+    for (const info of this.declared) {
+      parties.set(info.name, parties.get(info.name, 0) + 1)
+    }
+    for (const template of this.program.structTemplateList) {
+      parties.set(template.sourceName, parties.get(template.sourceName, 0) + 1)
+    }
+  }
+
+  /**
+   * WP57 S3d (`docs/wp57-module-scoped-names.md` §4): give each private class
+   * and interface whose name another module of the program also declares its
+   * own symbol, `<package prefix><module qualifier>$.<name>`, and with it its
+   * own type id. `parties` counts every module (`countStructNames`); every
+   * package counts, because a struct's name carries no package prefix.
+   *
+   * It runs before any annotation is resolved, so no other id is built on the
+   * bare one. The bare id keeps no mark of the struct that leaves it:
+   * `markClashingStructs` sets every mark again once each struct has its id,
+   * so neither depends on the order the modules were loaded in.
+   */
+  qualifyClashingStructs(parties: StringMap, entryPath: string): void {
+    if (!this.ctx.strictExports) {
+      return
+    }
+    const stem = `${this.program.symbolPrefix}${moduleSymbolQualifier(this.program.source.path, entryPath)}$.`
+    for (const info of this.declared) {
+      if (parties.get(info.name, 0) < 2) {
+        continue
+      }
+      this.ctx.table.setHandle(info.type, false)
+      this.ctx.table.setOpaque(info.type, false)
+      if (info.exported) {
+        continue
+      }
+      info.symbol = `${stem}${info.name}`
+      info.qualified = true
+      this.program.requalifyStruct(info, this.ctx.table.declaredStructOf(info.symbol, info.name))
+    }
+    for (const template of this.program.structTemplateList) {
+      if (parties.get(template.sourceName, 0) < 2) {
+        continue
+      }
+      template.clashes = true
+      if (template.exported) {
+        continue
+      }
+      template.symbol = `${stem}${template.sourceName}`
+    }
+  }
+
+  /** Mark each clashing struct's final id (`qualifyClashingStructs`) as its declaration says, and with its module. */
+  markClashingStructs(parties: StringMap): void {
+    for (const info of this.declared) {
+      if (parties.get(info.name, 0) < 2) {
+        continue
+      }
+      this.ctx.table.setHome(info.type, this.program.source.path)
+      if (info.handle) {
+        this.ctx.table.setHandle(info.type, true)
+      }
+      if (isOpaqueLayout(info)) {
+        this.ctx.table.setOpaque(info.type, true)
+      }
+    }
+  }
+
+  /**
    * WP48: marks this module's compact classes. The compilation runs it for
    * every module before any module's pass 1, since a class declared above `R`,
    * or in a module that imports `R`, may hold an `R` link and lays it out then.
@@ -314,7 +386,7 @@ export class Checker {
       info.compact = info.compact || declaresCompact(this.ctx, info.decl)
       info.wide = info.wide || declaresWide(this.ctx, info.decl)
       if (info.compact) {
-        this.ctx.compactNames.add(info.name)
+        this.ctx.compactNames.add(info.symbol)
       }
     }
   }
@@ -824,7 +896,15 @@ export class Checker {
       // signature annotation that names `Box<i32>` runs before it, and a
       // `new Box<i32>(v)` in a body runs long after. Qualifying it again would
       // spell the package twice.
-      if (sig.instance === null && !sig.foreign() && sig.definedIn(this.program.source)) {
+      // A member of a struct whose symbol is qualified (WP57 S3d) is spelled
+      // from that symbol, which starts with the prefix already.
+      const owner = sig.owner
+      if (
+        sig.instance === null &&
+        !sig.foreign() &&
+        sig.definedIn(this.program.source) &&
+        (owner === null || !owner.qualified)
+      ) {
         sig.name = `${prefix}${sig.name}`
       }
     }
@@ -1667,7 +1747,7 @@ export class Checker {
     }
     if (this.program.structByType(type) === null) {
       this.program.reachableStructs.push(this.program.structList.length)
-      this.program.addStruct(info.symbol, info)
+      this.program.addReachedStruct(info)
     }
     pending.push(info)
   }
@@ -1781,10 +1861,9 @@ export class Checker {
    * imported enum is the exporter's enum: the same record and the same type
    * id under the importer's local name, so `Kind.If` folds to the exporter's
    * integer here and a `Kind` value crosses the boundary as itself; an
-   * imported alias is the exporter's alias, and so the type it names. Unlike
-   * a class either may be renamed, because neither has a symbol for a name to
-   * be part of. `earlier` holds the imports written above this one that pass
-   * 1b will bind.
+   * imported alias is the exporter's alias, and so the type it names. Either
+   * may be renamed, as a class may. `earlier` holds the imports written above
+   * this one that pass 1b will bind.
    */
   claimTypeImport(imp: ImportBinding, exported: boolean, earlier: ImportBinding[]): boolean {
     // Reported, and bound all the same, as an unexported class is: the name
@@ -1982,9 +2061,10 @@ export class Checker {
   }
 
   /**
-   * An imported class or interface joins this module's registry under its own
-   * name: the LLVM type `%struct.<name>` and the method symbols are fixed by
-   * the exporter, so `import { P as Q }` cannot be honoured.
+   * An imported class or interface joins this module's registry under the name
+   * the import gives it, and only that one: after `import { P as Q }` the module
+   * can write `Q` and not `P`. The LLVM type `%struct.<name>` and the method
+   * symbols are the exporter's either way, because the type carries its symbol.
    */
   bindStructImport(index: i32, struct: StructInfo): void {
     const imp = this.program.imports[index]
@@ -1998,14 +2078,6 @@ export class Checker {
         `\`${imp.importedName}\` is declared in \`${imp.specifier}\` but not exported (add \`export\`)`
       )
     }
-    // A class the global `Temporal` binds keeps its dotted spelling (WP64 S2).
-    if (imp.localName !== imp.importedName && imp.localName !== `${TEMPORAL_GLOBAL}.${imp.importedName}`) {
-      const what = struct.kind === STRUCT_CLASS ? "Classes" : "Interfaces"
-      this.ctx.error(
-        imp.node,
-        `${what} cannot be renamed on import (\`${imp.importedName} as ${imp.localName}\`): the type name is part of the ABI`
-      )
-    }
     if (this.program.structs.has(imp.localName) || this.ctx.sigs.has(imp.localName)) {
       this.ctx.error(imp.node, `\`${imp.localName}\` is already declared in this module`)
       return
@@ -2013,11 +2085,6 @@ export class Checker {
     imp.struct = struct
     this.program.addStruct(imp.localName, struct)
     this.program.typeNames.add(imp.localName)
-    // `Temporal.PlainDate` is the class `PlainDate`, and a value's type is
-    // looked up by that name (`structOf`), so the class is also bound under it.
-    if (imp.localName !== imp.importedName) {
-      this.program.addStruct(imp.importedName, struct)
-    }
   }
 
   /**
@@ -2077,11 +2144,10 @@ export class Checker {
    * no layout — `Box` is not a type here any more than it is in the module that
    * wrote it, and `Box<i32>` is.
    *
-   * Unlike a declared class it *may* be renamed on import. The ABI a declared
-   * class pins is its own name; a template has no symbol at all, and the
-   * instantiation that does is named after the template's source name wherever
-   * the request came from, so `import { Box as B }` and `B<i32>` still name
-   * `%struct.Box$i32`.
+   * It may be renamed on import, as a declared class may. A template has no
+   * symbol at all, and the instantiation that does is named after the
+   * template's source name wherever the request came from, so
+   * `import { Box as B }` and `B<i32>` still name `%struct.Box$i32`.
    */
   bindStructTemplateImport(index: i32, template: StructTemplateInfo): void {
     const imp = this.program.imports[index]
@@ -3772,7 +3838,7 @@ const checkLoopCollection = (walk: PerfWalk, decl: Node): void => {
   }
   const type = ctx.program.nodeTypes[init.id]
   const info: StructInfo | null =
-    type >= 0 && ctx.table.isStruct(type) ? ctx.program.struct(ctx.table.nameOf(type)) : null
+    type >= 0 && ctx.table.isStruct(type) ? ctx.program.structByType(type) : null
   if (info === null || !isCollectionStruct(info)) {
     return
   }

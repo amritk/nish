@@ -437,6 +437,7 @@ export const isCLibrarySymbol = (name: string): boolean =>
   name === "funlockfile" ||
   name === "fwrite" ||
   name === "fwrite_unlocked" ||
+  name === "getauxval" ||
   name === "getc" ||
   name === "getc_unlocked" ||
   name === "getchar" ||

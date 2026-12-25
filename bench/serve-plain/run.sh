@@ -5,26 +5,27 @@
 # suspends once (/wait).
 #
 #   bash bench/serve-plain/run.sh --base /path/to/base/build/nish
-#   bash bench/serve-plain/run.sh --base build/nish        the A-vs-A band
 #   bash bench/serve-plain/run.sh --base B --rounds 7 --seconds 5 --callgrind-seconds 10
 #
 # --base names the "before" compiler, built in a checkout of the commit to
 # compare against (its own std/ and runtime/ come with it); the "after" side
-# is $NISH, else build/nish. Each round runs base then head on each path, a
-# fresh server each time, pinned to CPU 0 with wrk on the other CPUs:
+# is $NISH, else build/nish. Each round runs the base, the base again and the
+# head on each path, starting one side later each round, a fresh server each
+# time, pinned to CPU 0 with wrk on the other CPUs. The band is the gap between
+# the base's two medians, so it comes from the same rounds as the head's:
 #
 #   req/s      wrk, 64 connections, one request each in flight, --seconds
 #              long, after a 1 s warm-up
 #   peak RSS   VmHWM from /proc/<pid>/status once wrk stops
 #
-# After the rounds, each side runs once under
+# After the rounds, the base and the head run once each under
 # `valgrind --tool=callgrind --instr-atstart=no`, instrumented only while wrk
 # runs (--callgrind-seconds): instructions (Ir) per request, which divide the
 # window's total by the responses wrk counted, and so also count the at most
 # 64 requests sent but not answered when wrk stopped.
 #
 # Output: build/serve-plain/summary.md, each side's median and spread
-# (min to max) over the rounds, and the raw wrk files beside it. Needs wrk,
+# (min to max) over the rounds with the band, and the raw wrk files beside it. Needs wrk,
 # valgrind, callgrind_control, callgrind_annotate, curl, timeout and 2 CPUs.
 set -euo pipefail
 
@@ -79,6 +80,7 @@ build() {
 }
 build "$base" base
 build "$head" head
+cp "$out/base" "$out/base-again"
 
 port=18280
 pid=""
@@ -122,8 +124,13 @@ answered() { awk '/ requests in / { print $1 }' "$1"; }
 clean() { ! grep -qE 'Non-2xx|Socket errors' "$1"; }
 
 for round in $(seq "$rounds"); do
+  case $((round % 3)) in
+    1) order="base base-again head" ;;
+    2) order="base-again head base" ;;
+    *) order="head base base-again" ;;
+  esac
   for path in /hello /wait; do
-    for side in base head; do
+    for side in $order; do
       start "$out/$side" || { echo "run.sh: $side did not start" >&2; exit 1; }
       drive "$path" 1 >/dev/null
       file=$out/${side}${path//\//-}-$round.wrk
@@ -163,15 +170,19 @@ median() { cut -f "$2" "$1" | sort -n | awk '{ v[NR] = $1 } END { print NR % 2 ?
   printf '%s, %s CPUs, %s, %s; base %s, head %s; %s rounds of %s s, callgrind %s s\n\n' \
     "$(lscpu | awk -F: '/Model name/ { gsub(/^ +/, "", $2); print $2; exit }')" "$cpus" "$(date -u +%Y-%m-%d)" \
     "$(git rev-parse --short HEAD)" "$base" "$head" "$rounds" "$seconds" "$cgSeconds"
-  printf '| path | | base | head | head vs base |\n| --- | --- | ---: | ---: | ---: |\n'
+  printf '| path | | base | base again | head | band | head vs base |\n| --- | --- | ---: | ---: | ---: | ---: | ---: |\n'
   for path in /hello /wait; do
     b=$out/base${path//\//-}
+    a=$out/base-again${path//\//-}
     h=$out/head${path//\//-}
-    printf '| `%s` | req/s, median (min–max) | %s | %s | %s |\n' "$path" "$(stat "$b.tsv" 1)" "$(stat "$h.tsv" 1)" \
+    printf '| `%s` | req/s, median (min–max) | %s | %s | %s | %s | %s |\n' "$path" \
+      "$(stat "$b.tsv" 1)" "$(stat "$a.tsv" 1)" "$(stat "$h.tsv" 1)" \
+      "$(awk -v a="$(median "$b.tsv" 1)" -v b="$(median "$a.tsv" 1)" 'BEGIN { d = (b - a) / a * 100; printf "%.1f%%", d < 0 ? -d : d }')" \
       "$(awk -v a="$(median "$b.tsv" 1)" -v b="$(median "$h.tsv" 1)" 'BEGIN { printf "%+.1f%%", (b - a) / a * 100 }')"
-    printf '| `%s` | peak RSS KiB, median (min–max) | %s | %s | %s |\n' "$path" "$(stat "$b.tsv" 2)" "$(stat "$h.tsv" 2)" \
+    printf '| `%s` | peak RSS KiB, median (min–max) | %s | %s | %s | | %s |\n' "$path" \
+      "$(stat "$b.tsv" 2)" "$(stat "$a.tsv" 2)" "$(stat "$h.tsv" 2)" \
       "$(awk -v a="$(median "$b.tsv" 2)" -v b="$(median "$h.tsv" 2)" 'BEGIN { printf "%+.0f KiB", b - a }')"
-    printf '| `%s` | Ir per request (callgrind) | %s | %s | %+d |\n' "$path" "$(cat "$b.ir")" "$(cat "$h.ir")" \
+    printf '| `%s` | Ir per request (callgrind) | %s | | %s | | %+d |\n' "$path" "$(cat "$b.ir")" "$(cat "$h.ir")" \
       "$(($(cat "$h.ir") - $(cat "$b.ir")))"
   done
 } >"$out/summary.md"

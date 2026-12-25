@@ -121,10 +121,10 @@ fragment `tests/run.js` matches and the case that proves it.
 | `void expr` | `` `void` expressions are forbidden in Nish (no `undefined` value) `` | `reject_void_expression` |
 | `==`, `!=` | `Loose equality is forbidden; use === / !==` | `reject_loose_equality`, `reject_loose_inequality` |
 | `in` | `` `in` operator is forbidden in Nish (no dynamic property lookup) `` | `reject_in_operator`, `reject_in_newline` |
-| `a?.[i]` inside a chain ([the compatibility dialect](semantics-decisions.md#the-compatibility-dialect) admits it) | `` Optional chaining `?.` is forbidden in Nish (narrow with `!== null` instead) `` | `reject_optional_chain_element_inner` |
+| `a?.[i]` inside a chain ([the compatibility dialect](semantics-decisions/the-compatibility-dialect.md) admits it) | `` Optional chaining `?.` is forbidden in Nish (narrow with `!== null` instead) `` | `reject_optional_chain_element_inner` |
 | `a?.[i]` ending a chain, `f?.()` (in both dialects) | `` An element read cannot end a `?.` chain or be what a `?.` tests: past the end of the array JavaScript answers `undefined` and carries on, and the bounds check panics (test the index against `length`, or narrow the array with `!== null` and read the element into a `const`) ``; `` An optional call `f?.()` is not supported, with or without `--compat`: call `f()` directly, or narrow `f` with `!== null` first `` | `reject_optional_chain_element`, `reject_optional_call` |
-| `a?.b` outside a chain that is the left operand of `??` ([Nullable types](types.md#nullable-types); [the compatibility dialect](semantics-decisions.md#the-compatibility-dialect) admits a chain that is a statement) | `` `?.` is allowed only in a chain that ends in `??`, whose default stands in when a link is `null`: write `a?.b ?? d`, or narrow with `!== null` `` | `reject_optional_chain`, `reject_optional_chain_paren`, `reject_optional_chain_argument` |
-| `a ?? b`, unless `a` is a `T \| null` ([Nullable types](types.md#nullable-types)) or a `Map.get` result ([`Map` and `Set`](builtins.md#map-and-set)); [the compatibility dialect](semantics-decisions.md#the-compatibility-dialect) admits it | `` Nullish coalescing `??` is forbidden in Nish (narrow with `!== null` instead) `` | `reject_nullish` |
+| `a?.b` outside a chain that is the left operand of `??` ([Nullable types](types.md#nullable-types); [the compatibility dialect](semantics-decisions/the-compatibility-dialect.md) admits a chain that is a statement) | `` `?.` is allowed only in a chain that ends in `??`, whose default stands in when a link is `null`: write `a?.b ?? d`, or narrow with `!== null` `` | `reject_optional_chain`, `reject_optional_chain_paren`, `reject_optional_chain_argument` |
+| `a ?? b`, unless `a` is a `T \| null` ([Nullable types](types.md#nullable-types)) or a `Map.get` result ([`Map` and `Set`](builtins.md#map-and-set)); [the compatibility dialect](semantics-decisions/the-compatibility-dialect.md) admits it | `` Nullish coalescing `??` is forbidden in Nish (narrow with `!== null` instead) `` | `reject_nullish` |
 | `instanceof` | `` `instanceof` is forbidden in Nish (no prototype chain) `` | `reject_instanceof` |
 | comma expressions | `Comma expressions are forbidden in Nish (write separate statements)` | `reject_comma_expression` |
 | `typeof x` | `` `typeof` is forbidden in Nish (no runtime type tags) `` | `reject_typeof_operator` |
@@ -137,13 +137,14 @@ fragment `tests/run.js` matches and the case that proves it.
 | `x.prototype` | `` `.prototype` access is forbidden in Nish (no prototype chain) `` | `reject_prototype_access` |
 | `Object.assign/create/defineProperty/defineProperties/setPrototypeOf/getPrototypeOf` | `` `Object.assign` is forbidden in Nish (object layout is fixed at compile time) `` (and analogous) | `reject_object_assign`, `reject_object_define_property`, `reject_object_set_prototype` |
 | `o["x"]`, `` o[`x`] `` | `` String-keyed element access is forbidden in Nish; use `obj.name` (no dynamic property lookup) `` | `reject_string_key_access` |
-| `o[true]`, `o[{}]`, ... (non-numeric-shaped key) | `Element access requires a numeric index in Nish (no dynamic property lookup)` | `reject_non_numeric_index` |
+| `o[true]`, `o[{}]`, ... (non-numeric-shaped key) | `Element access requires a numeric index in Nish (no dynamic property lookup)` | `reject_non_numeric_index`, `reject_index_assignment` |
 | dynamic `import(...)` | `` Dynamic `import()` is forbidden in Nish (modules are resolved at compile time) `` | `reject_dynamic_import` |
 | `import.meta`, and a member access or a call through it (`import.foo` stays a syntax error, and `meta` is a name everywhere else: `tests/parser/names-meta.ts`) | `` `import.meta` is forbidden in Nish (a module has no runtime object; resolve paths at compile time) `` | `reject_import_meta`, `reject_import_meta_call` |
 
 "Numeric-shaped" index keys pass the validator (identifiers, numeric
-literals, parentheses, unary `+`/`-`, `+ - * / %` over those, calls,
-property and element access); the checker then requires a numeric type.
+literals, parentheses, unary `+`/`-`/`~`, `+ - * / %` and
+`& | ^ << >> >>>` over those, calls, property and element access); the checker
+then requires a numeric type.
 
 Each of these is parsed and refused by its rule, once: a module with several
 reports the first in source order (`reject_expr_forms_together`). `typeof`,

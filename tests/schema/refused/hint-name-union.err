@@ -1,0 +1,1 @@
+schema: refused/hint-name-union.json: #/properties/a: class `string` is a name the language keeps for itself; --name #/properties/a=<Name> settles it

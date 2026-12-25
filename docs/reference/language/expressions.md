@@ -43,19 +43,20 @@ widths an overflow branches to `nish_panic_overflow`
 check that branches to `nish_panic_div`
 ([Checked integer division](#checked-integer-division)).
 
-- *Lowering:* `add sub mul` / `fadd fsub fmul fdiv frem` (on `float` for an
-  `f32`, `double` for an `f64`); on a page module (above, `Math.sin`) or
-  under [`--deterministic`](builtins.md#--deterministic) a float `%` or `%=` is a call
-  to `std/math.ts`'s `fmodF64` in place of `frem`, whose libm `fmod` that
-  link lacks, an `f32` widened to `f64` and the exact result narrowed back;
-  on the signed integer widths `nsw` where proven to fit and otherwise
-  `llvm.s*.with.overflow` and a branch to `nish_panic_overflow`, plain
-  through a `nish:unsafe` `wrapping*` call, never `nuw`; integer `sdiv` / `srem` (`udiv` / `urem` on an unsigned type)
-  are preceded by a divisor check that branches to `nish_panic_div`.
-- *Tests:* `add`, `locals`, `i64_basic`, `f64_mode`, `div_checked`,
-  `ovf_checked`, `ovf_matrix`, `u_arith_wrap`, `u_udiv_urem`, `f32_arith`,
-  `wasm_math_rem`; `reject_type_mismatch`, `reject_u_mixed_signedness`,
-  `reject_f32_mixed`
+*Lowering:* `add sub mul` / `fadd fsub fmul fdiv frem` (on `float` for an
+`f32`, `double` for an `f64`); on a page module (above, `Math.sin`) or
+under [`--deterministic`](builtins.md#--deterministic) a float `%` or `%=` is a call
+to `std/math.ts`'s `fmodF64` in place of `frem`, whose libm `fmod` that
+link lacks, an `f32` widened to `f64` and the exact result narrowed back;
+on the signed integer widths `nsw` where proven to fit and otherwise
+`llvm.s*.with.overflow` and a branch to `nish_panic_overflow`, plain
+through a `nish:unsafe` `wrapping*` call, never `nuw`; integer `sdiv` / `srem` (`udiv` / `urem` on an unsigned type)
+are preceded by a divisor check that branches to `nish_panic_div`.
+
+*Tests:* `add`, `locals`, `i64_basic`, `f64_mode`, `div_checked`,
+`ovf_checked`, `ovf_matrix`, `u_arith_wrap`, `u_udiv_urem`, `f32_arith`,
+`wasm_math_rem`; `reject_type_mismatch`, `reject_u_mixed_signedness`,
+`reject_f32_mixed`
 
 **`+`** on two `string` gives a `string`.
 
@@ -310,30 +311,41 @@ divide with overflow` is simply unreachable on an unsigned type.
 
 ## `new`
 
-- `new C(args)` for a class: allocates `sizeof(C)` bytes in the arena, or
-  on the stack when the object provably does not escape
-  ([Memory model](semantics-decisions.md#memory-model)), and runs the constructor (or the inline
-  initializers) (`tests/cases/cls_point`, `mem_stack_struct`).
-- `new Array<T>(n)`: `n` zero-filled elements; `T` must be a scalar, a
-  `nish:simd` vector (every lane zero) or a
-  `U | null` (whose zero fill is `null`); type argument and length required
-  (`tests/cases/arr_new_zeroed`, `mem_nullable`, `simd_zero_fill`;
-  `reject_arr_new_string`: `` would zero-fill with null string values ``).
-  A length no array can hold panics with `array length out of range` before
-  anything is allocated: past 2^31 − 1 under `--number-mode i32`, past 2^53
-  under `f64`, a negative `i32` or `i64` (a ranged integer is read as an
-  `i32`, so it is checked as one), or a NaN. A narrower unsigned length and a
-  literal or named integer `const` from 0 to 2^31 − 1 are not checked (`tests/cases/cg_sec_new_array_guard`, `cg_sec_new_array_negative`,
-  `tests/link/cg_sec_new_array_*`; [docs/security/codegen.md](../../security/codegen.md), CG-1 and CG-2).
-- `new Int32Array(n)`, `new Float64Array(n)`, `new BigInt64Array(n)`: the
-  same as `new Array<i32>(n)`, `new Array<f64>(n)`, `new Array<i64>(n)`, with
-  the same lowering (`tests/cases/arr_typed_views`), and no `push` or `pop`
-  on the result ([Typed-array names have no `push` or `pop`](builtins.md#typed-array-names-have-no-push-or-pop)); a type argument is
-  `` `new Int32Array` takes no type argument ``
-  (`reject_arr_typed_view_typearg`).
-- Anything else is `` Unsupported `new X` `` / `` Unknown class `X` ``;
-  `new Function` and `new Proxy` are forbidden (`reject_new_function`,
-  `reject_proxy`).
+`new C(args)` for a class: allocates `sizeof(C)` bytes in the arena, or
+on the stack when the object provably does not escape
+([Memory model](memory-model.md)), and runs the constructor (or the inline
+initializers) (`tests/cases/cls_point`, `mem_stack_struct`).
+
+`new Array<T>(n)`: `n` zero-filled elements; `T` must be a scalar, a
+`nish:simd` vector (every lane zero) or a
+`U | null` (whose zero fill is `null`); type argument and length required
+(`tests/cases/arr_new_zeroed`, `mem_nullable`, `simd_zero_fill`;
+`reject_arr_new_string`: `` would zero-fill with null string values ``).
+A length no array can hold panics with `array length out of range` before
+anything is allocated: past 2^31 − 1 under `--number-mode i32`, past 2^53
+under `f64`, a negative `i32` or `i64` (a ranged integer is read as an
+`i32`, so it is checked as one), or a NaN. A narrower unsigned length and a
+literal or named integer `const` from 0 to 2^31 − 1 are not checked (`tests/cases/cg_sec_new_array_guard`, `cg_sec_new_array_negative`,
+`tests/link/cg_sec_new_array_*`; [docs/security/codegen.md](../../security/codegen.md), CG-1 and CG-2).
+The fill is left out where nothing can read it: for a number or boolean `T`,
+when the declaration `const a = new Array<T>(n)` is followed at once by
+`for (let i = 0; i < n; i++) a[i] = e` (`i < a.length`, `++i` and
+`i += 1` too, the body one store), and `e` names `a` nowhere and assigns
+nothing (`src/analysis/fill-dead.ts`; `tests/cases/arr_nofill`, with each refused
+shape in `arr_nofill_kept`). A pointer or record `T` keeps its fill.
+In `nish/array`, `withCapacity(xs, n)` fills nothing and `grow(xs, n)` fills
+only the new slots ([std/array](../array.md); `tests/cases/arr_with_capacity`, `arr_grow`, `arr_grow_bool`).
+
+`new Int32Array(n)`, `new Float64Array(n)`, `new BigInt64Array(n)`: the
+same as `new Array<i32>(n)`, `new Array<f64>(n)`, `new Array<i64>(n)`, with
+the same lowering (`tests/cases/arr_typed_views`), and no `push` or `pop`
+on the result ([Typed-array names have no `push` or `pop`](builtins.md#typed-array-names-have-no-push-or-pop)); a type argument is
+`` `new Int32Array` takes no type argument ``
+(`reject_arr_typed_view_typearg`).
+
+Anything else is `` Unsupported `new X` `` / `` Unknown class `X` ``;
+`new Function` and `new Proxy` are forbidden (`reject_new_function`,
+`reject_proxy`).
 
 ## Member access
 
@@ -553,10 +565,14 @@ that, for a local and a path alike:
     ternary, a `while`, a string path, a generic class and f64 mode);
   - an element store is judged where its check runs against the values it
     stores through. `a[i] op= v` checks before `v` runs and is judged there.
-    `a[i] = v` reads `a` and `i`, runs `v`, then checks, so it is proved only if
-    `v` leaves `i` and `a` alone: `xs[i] = (i = 0)` keeps its check
-    (`arr_bounds_store_rhs`, `arr_path_store_rhs`,
-    `arr_path_store_rhs_compound`). A field store evaluates its receiver before
+    `a[i] = v` reads `a` and the index, runs `v`, then checks, so it is proved
+    only if `v` leaves alone `a`, every local the index reads and any length it
+    is taken from: `xs[i] = (i = 0)`, `ring[n % 4] = n++` and
+    `xs[xs.length - 1] = shrink(xs)`, where `shrink` may resize `xs`, keep
+    their checks (`arr_bounds_store_rhs`, `arr_index_bitwise_rebound`,
+    `arr_index_bitwise_rewritten`, `arr_path_store_rhs`,
+    `arr_path_store_rhs_compound`). A callee known only to read `xs` leaves
+    the last one proven. A field store evaluates its receiver before
     its value, and `g.hs[i].n = (i = 0)` is judged that way round
     (`arr_path_store_rhs_field`);
   - a `for` update and a `do/while` condition are reached from the end of the
@@ -687,8 +703,21 @@ and makes an out-of-range index there undefined behaviour.
 String-keyed access is forbidden by the
 validator (`reject_string_key_access`, `reject_non_numeric_index`), and so
 is an index outside the "numeric-shaped" forms listed under
-[Forbidden constructs](forbidden-constructs-phase-0-validator.md): `a[k++]`
-and `a[--k]` are `Element access requires a numeric index` *(CLI only)*.
+[Forbidden constructs](forbidden-constructs-phase-0-validator.md). An index may
+use the bitwise operators: `a[i & 3]`, `a[(h >> 4) | 1]` and `a[~i]` compile as
+the same expression bound to a local does, and a mask or a shift that bounds the
+index drops the check as it does there (`arr_index_bitwise`). An index that is
+a write, `a[k = 1]`, `a[k++]` or `a[--k]`, or a conditional is
+`Element access requires a numeric index` *(CLI only)*, and so is one with such
+an operand to a binary operator or `~` (`reject_index_assignment`, and its
+`_postfix`, `_prefix`, `_left`, `_right`, `_not` and `_conditional` forms). The
+operand of a unary `-` and a call's arguments are not looked into, so
+`a[-(k = 1)]` is not refused as non-numeric. It is still an unproven index, so
+it needs `--allow-panics`. The array is read before the index, and a
+call in the index that may replace the array keeps the check. `a[i] = v` reads
+both before `v` and checks after it, so a call or a write in `v` that may change
+what was read keeps the check too (`arr_index_bitwise_rebound`,
+`arr_index_bitwise_rewritten`).
 
 ## Array literals
 
@@ -728,33 +757,34 @@ Three element kinds are **not** records and keep one pointer per slot:
 
 Three consequences, each of them a rule:
 
-- **A record put into an array is copied into the slot.** `ps.push(p)`,
-  `ps[i] = p` and `[p, q]` copy `sizeof` bytes, exactly as a C array of structs
-  does; afterwards `ps[i]` and `p` are two records, and writing one does not
-  change the other (`tests/cases/arr_struct_push_copy`).
-- **An element reference may not be held across a mutation of its array.**
-  `push` may move the block (`nish_array_grow` bumps a fresh one and copies)
-  and `pop` hands the slot back to the next `push`, so a pointer taken before
-  either names memory that is no longer the element. A `const` bound to `a[i]`
-  or `a.pop()`, and the variable of a `for (const p of a)`, are element
-  references; using one after a `push` or `pop` on the same array — or after a
-  call that could push through it, which is any call handed the array as a
-  non-`readonly` parameter — is
-  `` `p` refers to an element of `ps`, and `ps.push(...)` may move or reuse
-  that storage; index `ps` again afterwards rather than holding the element
-  across it `` (`reject_arr_element_across_push`,
-  `reject_arr_element_loop_push`). A second name for the element is one too:
-  `const q = p`, `q = p` (in a nested block as well, since `q` outlives it),
-  and either side of `c ? p : r` or `m ?? p` (`tests/cases/arr_ref_alias_*`);
-  a call's result is not, since a helper may return a copy
-  (`arr_ref_alias_clone`). A loop is checked as a whole, because a
-  `push` at the bottom of the body reaches a reference taken at the top on the
-  next pass. `ps.push(ps[i])` is refused for the same reason, in one message of
-  its own (`reject_arr_element_push_self`), and so are an element read as an
-  argument, element or property before a later one that pushes to its array,
-  `sum(ps[0], grow(ps))` (`reject_element_operand_order`), and a field store
-  into an element whose right side does, `ps[0].x = grow(ps)` (NL2848,
-  `reject_element_store_moves`).
+**A record put into an array is copied into the slot.** `ps.push(p)`,
+`ps[i] = p` and `[p, q]` copy `sizeof` bytes, exactly as a C array of structs
+does; afterwards `ps[i]` and `p` are two records, and writing one does not
+change the other (`tests/cases/arr_struct_push_copy`).
+
+**An element reference may not be held across a mutation of its array.**
+`push` may move the block (`nish_array_grow` bumps a fresh one and copies)
+and `pop` hands the slot back to the next `push`, so a pointer taken before
+either names memory that is no longer the element. A `const` bound to `a[i]`
+or `a.pop()`, and the variable of a `for (const p of a)`, are element
+references; using one after a `push` or `pop` on the same array — or after a
+call that could push through it, which is any call handed the array as a
+non-`readonly` parameter — is
+`` `p` refers to an element of `ps`, and `ps.push(...)` may move or reuse
+that storage; index `ps` again afterwards rather than holding the element
+across it `` (`reject_arr_element_across_push`,
+`reject_arr_element_loop_push`). A second name for the element is one too:
+`const q = p`, `q = p` (in a nested block as well, since `q` outlives it),
+and either side of `c ? p : r` or `m ?? p` (`tests/cases/arr_ref_alias_*`);
+a call's result is not, since a helper may return a copy
+(`arr_ref_alias_clone`). A loop is checked as a whole, because a
+`push` at the bottom of the body reaches a reference taken at the top on the
+next pass. `ps.push(ps[i])` is refused for the same reason, in one message of
+its own (`reject_arr_element_push_self`), and so are an element read as an
+argument, element or property before a later one that pushes to its array,
+`sum(ps[0], grow(ps))` (`reject_element_operand_order`), and a field store
+into an element whose right side does, `ps[0].x = grow(ps)` (NL2848,
+`reject_element_store_moves`).
 
 The rule rejects some programs that would have been safe — a call is taken to
 mutate every mutable array it is handed, because whether the callee pushes is a
@@ -783,52 +813,58 @@ what the conditions below guarantee.
 A field qualifies only when all of these hold, over every module of the
 program:
 
-- **Every assignment is a fresh array of a constant length**, as a statement of
-  its own (`x.f = e;`, never `y = x.f = e`): an array literal of `n` elements
-  (`[]` is one, with `n = 0`), `new Array<T>(n)` or a typed-array `new` with an
-  integer literal `n`, or a call to a top-level function that is proven to
-  return a fresh array whose length is a constant or one of its parameters,
-  passed a literal there. That function returns only `new Array<T>(p)`, a
-  literal, or a `const` local initialised with one, which it only indexes and
-  reads `.length` of (`filledBooleans(8)` in AWFY Queens,
-  `tests/cases/cls_inline_array_call`). The slot is sized for the largest
-  length `K` any assignment gives; the header still records the current length,
-  so `.length` answers what it always did.
-- **Nothing takes the field as a value.** `x.f[i]` (read, write, compound) and
-  `x.f.length` are the only uses. Reading it into a local, passing it to a
-  function, returning it, iterating it with `for ... of`, capturing it, or
-  calling any method on it — `push` and `pop` included — keeps today's layout
-  (`cls_inline_array_local`, `cls_inline_array_push`, `cls_inline_array_passed`).
-- **Every assignment's length is a literal.** A length the compiler does not
-  know cannot size a slot, and the field is boxed instead (below,
-  `cls_inline_array_dynamic`).
-- **No element access can reassign the field under itself.** `x.f[i]`
-  evaluates `x.f` before `i`, and `x.f[i] = v` before `v`; when the index or
-  the value calls something that can assign `f` (directly or through its own
-  calls), the access uses the array `f` held *before*, which a single set of
-  slots cannot be. Such a field keeps today's layout
-  (`tests/cases/arr_repeat_check_call`, `cls_inline_array_order`).
-- **No host can see the class's layout.** The class is not host-visible as
-  [`export`](declarations.md#export-and-import) decides it for a call (`hostVisible` in
-  `src/checker/visibility.ts`): an exported class keeps today's layout in every build
-  that is not a closed-world `--link`. And no build that describes or shares
-  layouts with code this compiler did not write inlines anything at all —
-  `--emit-header` (whose C structs list every class), `--emit-dts`,
-  `--emit-napi`, a wasm target, `--profile wasi`, or a module that declares a C
-  function (`cls_inline_array_header`, `tests/link/cls_inline_array_*`).
-- **It is a plain class**: not generic, not one that `implements` an interface,
-  and its element type is not a record (an [inline
-  record](#arrays-of-records-are-contiguous) would hand out interior pointers
-  into the object).
-- **`K` elements fit in 256 bytes** and `K` is at least 1. The cap bounds how
-  much an object grows, since every object of the class carries the slots
-  whether it uses them or not. It does not bound the cost of reassigning: a
-  literal or `new Array` writes the slots in place and allocates nothing, which
-  is faster than the pointer layout at every `K` measured, while an assignment
-  from a call still makes its array and then copies it, a cost that is about
-  the same at 8 slots as at 64. A field reassigned from a call and read fewer
-  than a few dozen times per assignment is therefore slower inline; the
-  measurement is in the header of `src/analysis/inline-arrays.ts`.
+**Every assignment is a fresh array of a constant length**, as a statement of
+its own (`x.f = e;`, never `y = x.f = e`): an array literal of `n` elements
+(`[]` is one, with `n = 0`), `new Array<T>(n)` or a typed-array `new` with an
+integer literal `n`, or a call to a top-level function that is proven to
+return a fresh array whose length is a constant or one of its parameters,
+passed a literal there. That function returns only `new Array<T>(p)`, a
+literal, or a `const` local initialised with one, which it only indexes and
+reads `.length` of (`filledBooleans(8)` in AWFY Queens,
+`tests/cases/cls_inline_array_call`). The slot is sized for the largest
+length `K` any assignment gives; the header still records the current length,
+so `.length` answers what it always did.
+
+**Nothing takes the field as a value.** `x.f[i]` (read, write, compound) and
+`x.f.length` are the only uses. Reading it into a local, passing it to a
+function, returning it, iterating it with `for ... of`, capturing it, or
+calling any method on it — `push` and `pop` included — keeps today's layout
+(`cls_inline_array_local`, `cls_inline_array_push`, `cls_inline_array_passed`).
+
+**Every assignment's length is a literal.** A length the compiler does not
+know cannot size a slot, and the field is boxed instead (below,
+`cls_inline_array_dynamic`).
+
+**No element access can reassign the field under itself.** `x.f[i]`
+evaluates `x.f` before `i`, and `x.f[i] = v` before `v`; when the index or
+the value calls something that can assign `f` (directly or through its own
+calls), the access uses the array `f` held *before*, which a single set of
+slots cannot be. Such a field keeps today's layout
+(`tests/cases/arr_repeat_check_call`, `cls_inline_array_order`).
+
+**No host can see the class's layout.** The class is not host-visible as
+[`export`](declarations.md#export-and-import) decides it for a call (`hostVisible` in
+`src/checker/visibility.ts`): an exported class keeps today's layout in every build
+that is not a closed-world `--link`. And no build that describes or shares
+layouts with code this compiler did not write inlines anything at all —
+`--emit-header` (whose C structs list every class), `--emit-dts`,
+`--emit-napi`, a wasm target, `--profile wasi`, or a module that declares a C
+function (`cls_inline_array_header`, `tests/link/cls_inline_array_*`).
+
+**It is a plain class**: not generic, not one that `implements` an interface,
+and its element type is not a record (an [inline
+record](#arrays-of-records-are-contiguous) would hand out interior pointers
+into the object).
+
+**`K` elements fit in 256 bytes** and `K` is at least 1. The cap bounds how
+much an object grows, since every object of the class carries the slots
+whether it uses them or not. It does not bound the cost of reassigning: a
+literal or `new Array` writes the slots in place and allocates nothing, which
+is faster than the pointer layout at every `K` measured, while an assignment
+from a call still makes its array and then copies it, a cost that is about
+the same at 8 slots as at 64. A field reassigned from a call and read fewer
+than a few dozen times per assignment is therefore slower inline; the
+measurement is in the header of `src/analysis/inline-arrays.ts`.
 
 **A field that fails only on its lengths is boxed.** When every condition
 holds except that some assignment's fresh array has a length the compiler does

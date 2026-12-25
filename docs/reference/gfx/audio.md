@@ -2,7 +2,7 @@
 
 # nish/gfx/audio
 
-The sounds a `nish/gfx` game plays: made once with `nish/synth` (or any samples from -1 to 1), added with `gfxAddSound`, and played by id with `gfxPlaySound` on one of `GFX_VOICES` voices, each with its own volume and pan.
+The sounds a `nish/gfx` game plays: made once with `nish/synth` (or any samples from -1 to 1), added with `gfxAddSound`, and played by id with `gfxPlaySound` on one of `GFX_VOICES` voices, each with its own volume and pan. `gfxPlaySoundWith` also sets how fast the sound runs and a low-pass filter, for a pitch or a sound behind a wall. The voices' sum is held within -1 to 1 by a soft limit that leaves one up to 0.8 as it is, and `gfxMasterVolume` scales it before that limit.
 
 ```ts
 import {
@@ -21,9 +21,11 @@ import {
   GFX_VOICE_TABLE,
   GFX_VOICE_WORDS,
   gfxAddSound,
+  gfxMasterVolume,
   gfxMute,
   gfxMuted,
   gfxPlaySound,
+  gfxPlaySoundWith,
   gfxSoundsPlayed,
   gfxSoundsSilent,
   gfxSoundsStopped,
@@ -36,6 +38,12 @@ import {
 <scalar-card title="gfx​Add​Sound" icon="phosphor/regular/function" href="#gfxaddsound">
 
 Adds a sound for `gfxPlaySound`: its samples are copied, held to -1 to 1 (NaN as 0), and kept for the rest of the run.
+
+</scalar-card>
+
+<scalar-card title="gfx​Master​Volume" icon="phosphor/regular/function" href="#gfxmastervolume">
+
+Sets how loud every voice together is, from the end of this step: those already playing too.
 
 </scalar-card>
 
@@ -53,7 +61,13 @@ Whether `gfxMute` muted the game.
 
 <scalar-card title="gfx​Play​Sound" icon="phosphor/regular/function" href="#gfxplaysound">
 
-Plays a sound from the end of this step on a free voice.
+Plays a sound from the end of this step on a free voice, at its own speed and with no filter.
+
+</scalar-card>
+
+<scalar-card title="gfx​Play​Sound​With" icon="phosphor/regular/function" href="#gfxplaysoundwith">
+
+`gfxPlaySound` at a speed and through a low-pass filter: a low `volume` and `cutoffHz` for a sound far off or behind a wall, a `rate` for its pitch.
 
 </scalar-card>
 
@@ -135,6 +149,21 @@ the sound's id from 0, or `GFX_NO_SOUND` for no samples, a rate out
 
 </scalar-field>
 
+### gfxMasterVolume
+
+Sets how loud every voice together is, from the end of this step: those
+already playing too. It is 1 until the first call.
+
+```ts
+const gfxMasterVolume: (volume: f64) => void
+```
+
+<scalar-field name="volume" type="f64" required>
+
+0 to 1; NaN is 0 and one past either end is held to it
+
+</scalar-field>
+
 ### gfxMute
 
 Mutes or unmutes every voice, from the end of this step. A play while
@@ -166,8 +195,9 @@ true while muted
 
 ### gfxPlaySound
 
-Plays a sound from the end of this step on a free voice. A voice is busy
-from its play until the sound ends or `gfxStopSound` stops it.
+Plays a sound from the end of this step on a free voice, at its own speed
+and with no filter. A voice is busy from its play until the sound ends or
+`gfxStopSound` stops it.
 
 ```ts
 const gfxPlaySound: (id: i32, volume: f64, pan: f64) => i32
@@ -188,6 +218,61 @@ its loudness, 0 to 1; NaN is 0 and one past either end is held to it
 <scalar-field name="pan" type="f64" required>
 
 where it sits, -1 left to 1 right; NaN is the middle
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the voice playing it, 0 to `GFX_VOICES - 1`, or `GFX_NO_VOICE`
+  when every voice is busy or `id` names no sound
+
+</scalar-field>
+
+### gfxPlaySoundWith
+
+`gfxPlaySound` at a speed and through a low-pass filter: a low `volume` and
+`cutoffHz` for a sound far off or behind a wall, a `rate` for its pitch.
+All four are set when the sound starts and hold until it ends.
+
+```ts
+const gfxPlaySoundWith: (
+  id: i32,
+  volume: f64,
+  pan: f64,
+  rate: f64,
+  cutoffHz: f64,
+) => i32
+```
+
+<scalar-field name="id" type="i32" required>
+
+a sound `gfxAddSound` answered
+
+</scalar-field>
+
+<scalar-field name="volume" type="f64" required>
+
+its loudness, 0 to 1; NaN is 0 and one past either end is held to it
+
+</scalar-field>
+
+<scalar-field name="pan" type="f64" required>
+
+where it sits, -1 left to 1 right; NaN is the middle
+
+</scalar-field>
+
+<scalar-field name="rate" type="f64" required>
+
+how many times its own speed it runs at, 0.25 to 4: 2 is an
+  octave up and half as long; NaN is 1 and one past either end is held to it
+
+</scalar-field>
+
+<scalar-field name="cutoffHz" type="f64" required>
+
+where the filter starts to cut, 20 to 20,000 Hz; 20,000, more
+  or NaN is no filter
 
 </scalar-field>
 
@@ -253,7 +338,7 @@ const gfxStopSound: (voice: i32) => boolean
 
 <scalar-field name="voice" type="i32" required>
 
-a voice `gfxPlaySound` answered
+a voice `gfxPlaySound` or `gfxPlaySoundWith` answered
 
 </scalar-field>
 
@@ -309,19 +394,20 @@ How many samples every sound added holds between them: about 21.8 s at 48 kHz.
 
 `GFX_AUDIO: Float64Array<ArrayBuffer>`
 
-The sound counts, the mute switch and the runner's counters.
+The sound counts, the mute switch, the master volume and the runner's counters.
 
 </scalar-card>
 
-<scalar-card title="8" icon="phosphor/regular/hash">
+<scalar-card title="9" icon="phosphor/regular/hash">
 
 `GFX_AUDIO_WORDS: i32`
 
 The words of `GFX_AUDIO`: [sounds, samples, muted, plays, stops, silent,
-loaded, asked]. `sounds`, `samples`, `muted` and `asked` are the module's:
-the sounds added, the samples they hold, the mute switch and the stops
-`gfxStopSound` made since the runner's last turn. The rest are the
-runner's: the plays it started, the stops it carried out, the plays nobody
+loaded, asked, lowered]. `sounds`, `samples`, `muted`, `asked` and `lowered`
+are the module's: the sounds added, the samples they hold, the mute switch,
+the stops `gfxStopSound` made since the runner's last turn, and 1 less the
+master volume, so that storage starting at 0 is full volume. The rest are
+the runner's: the plays it started, the stops it carried out, the plays nobody
 heard (muted, no device, or no gesture yet), and the sounds it has taken in.
 
 </scalar-card>
@@ -366,7 +452,7 @@ The words of a sound's record in `GFX_SOUND_TABLE`: [start, length, rate].
 
 </scalar-card>
 
-<scalar-card title="16" icon="phosphor/regular/hash">
+<scalar-card title="24" icon="phosphor/regular/hash">
 
 `GFX_VOICES: i32`
 
@@ -382,15 +468,16 @@ Each voice's record: `GFX_VOICE_WORDS` words per voice.
 
 </scalar-card>
 
-<scalar-card title="8" icon="phosphor/regular/hash">
+<scalar-card title="10" icon="phosphor/regular/hash">
 
 `GFX_VOICE_WORDS: i32`
 
 The words of a voice's record in `GFX_VOICE_TABLE`: [play, sound, volume,
-pan, stopped, busy, played, ended]. `play` counts the voice's plays from 1;
+pan, stopped, busy, played, ended, rate, cutoff]. `play` counts the voice's plays from 1;
 `stopped` is the `play` a `gfxStopSound` ended; `busy` is 1 from a play
 until the runner finds it done. `played` and `ended` are the runner's: the
-last `play` it started and the last it stopped.
+last `play` it started and the last it stopped. `rate` is how many times its
+own speed the sound runs at, and `cutoff` its low-pass filter's, in Hz.
 
 </scalar-card>
 

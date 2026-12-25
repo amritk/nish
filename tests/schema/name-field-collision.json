@@ -1,0 +1,38 @@
+{
+  "title": "NameFieldCollision",
+  "type": "object",
+  "required": [
+    "a-b",
+    "aB"
+  ],
+  "properties": {
+    "a-b": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "n"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer"
+        }
+      }
+    },
+    "aB": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "n"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

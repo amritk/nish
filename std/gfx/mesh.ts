@@ -1,0 +1,588 @@
+/**
+ * `nish/gfx/mesh` — indexed meshes, drawn many at a time: a shader with a
+ * vertex layout, a mesh in a shared pool, and one buffer of instances.
+ *
+ *     import { GFX_CULL_BACK, GFX_MESH_INSTANCES, GFX_VERTEX_F32X3, GFX_VERTEX_F32X4,
+ *       GfxShaderDesc, gfxDrawMesh, gfxMesh, gfxShaderFrom } from "nish/gfx/mesh"
+ *
+ *     app.setup = (): void => {
+ *       const s = new GfxShaderDesc(WORLD_WGSL)
+ *       s.vertexStride = 24 // a position, then a normal
+ *       s.attribute(GFX_VERTEX_F32X3, 0, 0)
+ *       s.attribute(GFX_VERTEX_F32X3, 12, 1)
+ *       s.instanceStride = 16
+ *       s.instanceAttribute(GFX_VERTEX_F32X4, 0, 2)
+ *       s.cull = GFX_CULL_BACK
+ *       IDS[0] = gfxShaderFrom(s)
+ *       IDS[1] = gfxMesh(BOX_VERTICES, BOX_INDICES)
+ *     }
+ *     app.scene = (t: f64): void => {
+ *       gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
+ *       // after filling GFX_MESH_INSTANCES[0 .. 4 * count)
+ *       gfxDrawMesh(IDS[0], IDS[1], 0, count)
+ *     }
+ *
+ * A mesh draw is a draw of `nish/gfx/pass`: it goes into the open pass,
+ * reads the bound targets and storage and the uniform block of binding 4,
+ * and counts against `GFX_MAX_DRAWS`. What it adds is where its vertices
+ * come from. `@location`s fed by `attribute` advance once a vertex, from the
+ * mesh; those fed by `instanceAttribute` advance once an instance, from
+ * `GFX_MESH_INSTANCES`, which a frame fills in place and the runner uploads,
+ * as far as the frame's draws read it, in one write.
+ *
+ * `gfxFrameUniform` fills a block every draw of the frame shares, at binding
+ * 7 (`array<vec4<f32>, 64>`): the camera and the lights go there, written
+ * once a frame, rather than into the 32 floats each draw has at binding 4.
+ *
+ * Every mesh is copied into one pool, so changing mesh changes no buffer. A
+ * triangle whose corners run counter-clockwise on the target faces the
+ * viewer; `GFX_CULL_BACK` drops the others, `GFX_CULL_FRONT` keeps only
+ * them.
+ */
+import {
+  GFX_COMPARE_LESS,
+  GFX_DEPTH_OFF,
+  GFX_DEPTH_TEST_WRITE,
+  GFX_FORMAT_DEPTH24,
+  GFX_FORMAT_NONE,
+  GFX_FORMAT_WINDOW,
+  GFX_MAX_INSTANCES,
+  GFX_MAX_SHADERS,
+  GFX_OP_MESH,
+  GFX_PASS_BYTES_AT,
+  GFX_PASS_MESHES_AT,
+  GFX_PASS_MESH_INDEX_WORDS_AT,
+  GFX_PASS_MESH_INSTANCE_FLOATS_AT,
+  GFX_PASS_MESH_VERTEX_WORDS_AT,
+  GFX_PASS_SHADERS,
+  GFX_PASS_STATE,
+  GFX_SHADER_CULL_AT,
+  GFX_SHADER_ENTRIES_AT,
+  GFX_SHADER_INTS,
+  GFX_SHADER_LAYOUT_AT,
+  gfxPassCompareKnown,
+  gfxPassCopyBytes,
+  gfxPassDraw,
+  gfxPassRefuse,
+  gfxPassDeclareShader,
+  gfxPassSamplesKnown,
+  gfxPassShaderDepthState,
+  gfxPassShaderSamples,
+} from "nish/gfx/pass"
+
+/** `GfxShaderDesc.cull`: both faces of a triangle are drawn, the default. */
+export const GFX_CULL_NONE: i32 = 0
+
+/** `GfxShaderDesc.cull`: triangles that face away from the viewer are not drawn. */
+export const GFX_CULL_BACK: i32 = 1
+
+/** `GfxShaderDesc.cull`: triangles that face the viewer are not drawn, which an outline hull uses. */
+export const GFX_CULL_FRONT: i32 = 2
+
+/** An attribute of one float, an `f32` in WGSL. */
+export const GFX_VERTEX_F32: i32 = 0x1c
+
+/** An attribute of two floats, a `vec2<f32>`. */
+export const GFX_VERTEX_F32X2: i32 = 0x1d
+
+/** An attribute of three floats, a `vec3<f32>`. */
+export const GFX_VERTEX_F32X3: i32 = 0x1e
+
+/** An attribute of four floats, a `vec4<f32>`. */
+export const GFX_VERTEX_F32X4: i32 = 0x1f
+
+/** The attributes one shader takes, vertex and instance together: what every WebGPU device allows. */
+export const GFX_MAX_ATTRIBUTES: i32 = 16
+
+/** The bytes a vertex or an instance takes at most: what every WebGPU device allows. */
+export const GFX_MAX_STRIDE: i32 = 2048
+
+/** The meshes a game declares at most. */
+export const GFX_MAX_MESHES: i32 = 256
+
+/** The floats every mesh's vertices take together at most, 192 KiB of the pool. */
+export const GFX_MAX_MESH_FLOATS: i32 = 49152
+
+/** The indices every mesh has together at most, the pool's other 64 KiB. */
+export const GFX_MAX_MESH_INDICES: i32 = 32768
+
+/** The floats of `GFX_MESH_INSTANCES`. */
+export const GFX_MAX_INSTANCE_FLOATS: i32 = 65536
+
+/** The floats of the block at binding 7. */
+export const GFX_FRAME_UNIFORM_FLOATS: i32 = 256
+
+/** The ints of one attribute's entry in `GFX_MESH_ATTRIBUTES`. */
+export const GFX_ATTRIBUTE_INTS: i32 = 4
+
+/** The ints of one mesh's entry in `GFX_MESH_TABLE`. */
+export const GFX_MESH_INTS: i32 = 6
+
+/**
+ * The instances the frame's `gfxDrawMesh` calls read, one record of the
+ * shader's `instanceStride` bytes after another. Fill it in place. The runner
+ * uploads it once a frame, after the frame's last draw is recorded, so give
+ * each draw of a frame records of its own: a record filled again after a draw
+ * reaches that draw too. It keeps its floats from frame to frame.
+ */
+export const GFX_MESH_INSTANCES = new Float32Array(65536)
+
+/** For a runner: the block at binding 7, as `gfxFrameUniform` filled it. */
+export const GFX_MESH_FRAME = new Float32Array(256)
+
+/** For a runner: every mesh's vertices, one mesh after another. */
+export const GFX_MESH_POOL = new Float32Array(49152)
+
+/** For a runner: every mesh's 16-bit indices, two an int, the first in the low half. */
+export const GFX_MESH_INDICES = new Int32Array(16384)
+
+/**
+ * For a runner: where each mesh sits. A mesh's first float in
+ * `GFX_MESH_POOL` and its number of floats, its first index in
+ * `GFX_MESH_INDICES` and its number of indices, its largest index, and 1
+ * once the runner has uploaded it.
+ */
+export const GFX_MESH_TABLE = new Int32Array(256 * 6)
+
+/**
+ * For a runner: each shader's attributes, `GFX_MAX_ATTRIBUTES` entries a
+ * shader: the `GFX_VERTEX_*` format, the byte offset, the location, and 1
+ * for an attribute read once an instance.
+ */
+export const GFX_MESH_ATTRIBUTES = new Int32Array(2048) // GFX_MAX_SHADERS * GFX_MAX_ATTRIBUTES * GFX_ATTRIBUTE_INTS
+
+/**
+ * What `gfxShaderFrom` makes a shader of. Each field starts as the value
+ * `gfxShader` uses, so a game sets only what it changes, and one descriptor
+ * can be changed and used again for the next shader. The attributes added to
+ * it stay, so shaders of different layouts take a descriptor each. Make it in
+ * `App.setup`: it is an ordinary object.
+ */
+export class GfxShaderDesc {
+  /** The WGSL source. Shaders of one source share its bytes and its module. */
+  wgsl: string
+  /** The name of the `@vertex` entry. */
+  vertex: string
+  /**
+   * The name of the `@fragment` entry, or "" for a shader that draws depth
+   * only: it writes the target's depth and leaves its colour as it was.
+   */
+  fragment: string
+  /** @internal The attributes kept, as `GFX_MESH_ATTRIBUTES` holds them. */
+  attributes: i32[]
+  /** What is added to each fragment's depth per unit of the triangle's depth slope. */
+  depthBiasSlope: f64
+  /**
+   * The format of the targets it draws into, as `gfxShader` takes it,
+   * `GFX_FORMAT_WINDOW` for the window, or `GFX_FORMAT_NONE` for targets with
+   * no colour, which takes a shader with no `fragment`.
+   */
+  format: i32
+  /** `GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or `GFX_BLEND_ADD`. A shader that draws depth only blends nothing. */
+  blend: i32
+  /** `GFX_DEPTH_OFF`, `GFX_DEPTH_TEST` or `GFX_DEPTH_TEST_WRITE`: `gfxShaderDepth`'s, for a shader that sets no `depthFormat`. */
+  depth: i32
+  /**
+   * The depth format of the targets it draws into, `GFX_FORMAT_DEPTH24` or
+   * `GFX_FORMAT_DEPTH32F`; 0 leaves the depth to `depth`. `depthCompare`,
+   * `depthWrite`, `depthBias` and `depthBiasSlope` need one: without it, a
+   * value other than their default is refused.
+   */
+  depthFormat: i32
+  /** The compare that keeps a fragment, a `GFX_COMPARE_*` value. */
+  depthCompare: i32
+  /**
+   * What is added to each fragment's depth, in the smallest steps the depth
+   * format tells apart. Positive is away from the viewer, and in reversed
+   * depth towards them.
+   */
+  depthBias: i32
+  /**
+   * The samples of the targets it draws into, 1 or 4: `GfxTargetDesc.samples`.
+   * A shader of `GFX_FORMAT_WINDOW` leaves it at 1 and draws with
+   * `App.windowSamples`.
+   */
+  samples: i32
+  /** `GFX_CULL_NONE`, `GFX_CULL_BACK` or `GFX_CULL_FRONT`. */
+  cull: i32
+  /** The bytes from one vertex to the next, a multiple of 4, or 0 for a shader `gfxDraw` draws. */
+  vertexStride: i32
+  /** The bytes from one instance to the next, a multiple of 4, or 0 for no instance records. */
+  instanceStride: i32
+  /** @internal The attributes asked for, which may be more than are kept. */
+  count: i32
+  /** Whether a kept fragment's depth becomes the target's. */
+  depthWrite: boolean
+
+  /**
+   * Describes a shader over `wgsl` with every other option at its default.
+   *
+   * @param wgsl the source, with a `@vertex` entry, and a `@fragment` one unless it draws depth only
+   */
+  constructor(wgsl: string) {
+    this.wgsl = wgsl
+    this.vertex = "vs"
+    this.fragment = "fs"
+    this.format = 0
+    this.blend = 0
+    this.depth = 0
+    this.depthFormat = 0
+    this.depthCompare = GFX_COMPARE_LESS
+    this.depthWrite = false
+    this.depthBias = 0
+    this.depthBiasSlope = 0.0
+    this.samples = 1
+    this.cull = GFX_CULL_NONE
+    this.vertexStride = 0
+    this.instanceStride = 0
+    this.count = 0
+    this.attributes = []
+  }
+
+  /**
+   * Feeds `@location(location)` from each vertex of the mesh.
+   *
+   * @param format a `GFX_VERTEX_*` value
+   * @param offset its byte in a vertex, a multiple of 4
+   * @param location the location in the shader, 0 to 15
+   */
+  attribute(format: i32, offset: i32, location: i32): void {
+    this.add(format, offset, location, 0)
+  }
+
+  /**
+   * Feeds `@location(location)` from each record of `GFX_MESH_INSTANCES`.
+   *
+   * @param format a `GFX_VERTEX_*` value
+   * @param offset its byte in a record, a multiple of 4
+   * @param location the location in the shader, 0 to 15
+   */
+  instanceAttribute(format: i32, offset: i32, location: i32): void {
+    this.add(format, offset, location, 1)
+  }
+
+  /** Keeps an attribute, and past `GFX_MAX_ATTRIBUTES` only counts it, which `gfxShaderFrom` refuses. */
+  private add(format: i32, offset: i32, location: i32, step: i32): void {
+    const kept: i32 = this.count
+    if (kept < 0 || kept >= GFX_MAX_ATTRIBUTES) {
+      this.count = GFX_MAX_ATTRIBUTES + 1
+      return
+    }
+    this.count = kept + 1
+    this.attributes.push(format)
+    this.attributes.push(offset)
+    this.attributes.push(location)
+    this.attributes.push(step)
+  }
+}
+
+/** The bytes of an attribute of `format`, or 0 for no `GFX_VERTEX_*` value. */
+const formatBytes = (format: i32): i32 =>
+  format >= GFX_VERTEX_F32 && format <= GFX_VERTEX_F32X4 ? (format - GFX_VERTEX_F32 + 1) * 4 : 0
+
+/** Whether a record can be `stride` bytes long. */
+const strideOk = (stride: i32): boolean => stride >= 0 && stride <= GFX_MAX_STRIDE && stride % 4 === 0
+
+/** Whether `desc`'s strides and attributes are a layout a device takes. */
+const layoutOk = (desc: GfxShaderDesc): boolean => {
+  if (!strideOk(desc.vertexStride) || !strideOk(desc.instanceStride)) {
+    return false
+  }
+  if (desc.count > GFX_MAX_ATTRIBUTES || (desc.vertexStride === 0 && desc.instanceStride > 0)) {
+    return false
+  }
+  const attributes = desc.attributes
+  let locations: i32 = 0
+  for (let k: i32 = 0; k < GFX_MAX_ATTRIBUTES && k < desc.count; k++) {
+    const i: i32 = k * GFX_ATTRIBUTE_INTS
+    if (i + 3 >= toI32(attributes.length)) {
+      return false
+    }
+    const bytes = formatBytes(attributes[i])
+    const offset: i32 = attributes[i + 1]
+    const location: i32 = attributes[i + 2]
+    const stride: i32 = attributes[i + 3] === 0 ? desc.vertexStride : desc.instanceStride
+    if (bytes < 4 || bytes > 16 || offset < 0 || offset >= GFX_MAX_STRIDE || offset % 4 !== 0) {
+      return false
+    }
+    if (offset + bytes > stride) {
+      return false
+    }
+    if (location < 0 || location >= GFX_MAX_ATTRIBUTES) {
+      return false
+    }
+    const bit: i32 = 1 << location
+    if ((locations & bit) !== 0) {
+      return false
+    }
+    locations = locations | bit
+  }
+  return true
+}
+
+/** The greatest finite `f32`, which a slope bias of either sign stays within. */
+const MAX_SLOPE: f64 = 340282346638528859811704183484516925440.0
+
+/** Whether `desc`'s depth fields agree with each other and with its colour format and fragment entry. */
+const depthOk = (desc: GfxShaderDesc): boolean => {
+  const none: boolean = desc.fragment === ""
+  if (
+    (desc.format === GFX_FORMAT_NONE && !none) ||
+    desc.depth < GFX_DEPTH_OFF ||
+    desc.depth > GFX_DEPTH_TEST_WRITE
+  ) {
+    return false
+  }
+  if (desc.depthFormat === 0) {
+    return (
+      desc.depthCompare === GFX_COMPARE_LESS &&
+      !desc.depthWrite &&
+      desc.depthBias === 0 &&
+      desc.depthBiasSlope === 0.0 &&
+      !(none && desc.depth === GFX_DEPTH_OFF)
+    )
+  }
+  return (
+    desc.depth === GFX_DEPTH_OFF &&
+    gfxPassCompareKnown(desc.depthCompare) &&
+    desc.depthBiasSlope >= -MAX_SLOPE &&
+    desc.depthBiasSlope <= MAX_SLOPE
+  )
+}
+
+/**
+ * Declares the shader `desc` describes. A second shader of the same WGSL
+ * neither stores nor compiles the source again; an entry name other than `vs`
+ * and `fs` is stored for each shader. Call it from `App.setup`.
+ *
+ * @param desc the description, which is read and not kept
+ * @returns the shader's id, or -1 for what `gfxShaderDepth` refuses, an
+ * unknown cull or attribute format, an attribute past its stride, a location
+ * past 15 or used twice, more than `GFX_MAX_ATTRIBUTES` attributes, a stride
+ * that is no multiple of 4 or past `GFX_MAX_STRIDE`, an instance stride with
+ * no vertex stride, or a vertex entry with no name; or, for its depth, a
+ * `depthFormat` with a `depth`, an unknown depth format or compare, a slope
+ * bias that is not a finite `f32`, a compare, write or bias with no
+ * `depthFormat`, no `fragment` and no depth, or `GFX_FORMAT_NONE` with a
+ * `fragment`; or `samples` other than 1 or 4, or other than 1 with
+ * `GFX_FORMAT_WINDOW`
+ */
+export const gfxShaderFrom = (desc: GfxShaderDesc): i32 => {
+  if (desc.cull < GFX_CULL_NONE || desc.cull > GFX_CULL_FRONT || !layoutOk(desc) || !depthOk(desc)) {
+    return -1
+  }
+  if (!gfxPassSamplesKnown(desc.samples) || (desc.format === GFX_FORMAT_WINDOW && desc.samples !== 1)) {
+    return -1
+  }
+  const used: f64 = GFX_PASS_STATE[GFX_PASS_BYTES_AT]
+  const vertexFrom: i32 = toI32(used)
+  const vertexTo = entryRow(desc.vertex, "vs")
+  const fragmentFrom: i32 = toI32(GFX_PASS_STATE[GFX_PASS_BYTES_AT])
+  const fragmentTo: i32 = desc.fragment === "" ? 0 : entryRow(desc.fragment, "fs")
+  const depth: i32 =
+    desc.depthFormat === 0 && desc.depth !== GFX_DEPTH_OFF ? GFX_FORMAT_DEPTH24 : desc.depthFormat
+  const id =
+    vertexTo < 0 || fragmentTo < 0
+      ? toI32(-1)
+      : gfxPassDeclareShader(desc.wgsl, desc.format, desc.blend, depth)
+  if (id < 0 || id >= GFX_MAX_SHADERS) {
+    GFX_PASS_STATE[GFX_PASS_BYTES_AT] = used
+    return -1
+  }
+  const at: i32 = id * GFX_SHADER_INTS
+  const entries: i32 = at + GFX_SHADER_ENTRIES_AT
+  const layout: i32 = at + GFX_SHADER_LAYOUT_AT
+  if (entries + 3 >= toI32(GFX_PASS_SHADERS.length) || layout + 2 >= toI32(GFX_PASS_SHADERS.length)) {
+    return -1
+  }
+  GFX_PASS_SHADERS[at + GFX_SHADER_CULL_AT] = desc.cull
+  if (vertexTo > 0) {
+    GFX_PASS_SHADERS[entries] = vertexFrom
+    GFX_PASS_SHADERS[entries + 1] = vertexTo
+  }
+  if (fragmentTo > 0) {
+    GFX_PASS_SHADERS[entries + 2] = fragmentFrom
+    GFX_PASS_SHADERS[entries + 3] = fragmentTo
+  } else if (desc.fragment === "") {
+    GFX_PASS_SHADERS[entries + 3] = -1
+  }
+  gfxPassShaderDepthState(
+    id,
+    desc.depthCompare,
+    desc.depthWrite || desc.depth === GFX_DEPTH_TEST_WRITE,
+    desc.depthBias,
+    f32ToBits(toF32(desc.depthBiasSlope))
+  )
+  gfxPassShaderSamples(id, desc.samples)
+  GFX_PASS_SHADERS[layout] = desc.vertexStride
+  GFX_PASS_SHADERS[layout + 1] = desc.instanceStride
+  GFX_PASS_SHADERS[layout + 2] = desc.count
+  const attributes = desc.attributes
+  let to: i32 = id * GFX_MAX_ATTRIBUTES * GFX_ATTRIBUTE_INTS
+  // The shader's own row: `attributes` can hold more than `count` says.
+  const end: i32 = to + GFX_MAX_ATTRIBUTES * GFX_ATTRIBUTE_INTS
+  for (const field of attributes) {
+    if (to >= 0 && to < end && to < 2048 && to < toI32(GFX_MESH_ATTRIBUTES.length)) {
+      GFX_MESH_ATTRIBUTES[to] = field
+      to++
+    }
+  }
+  return id
+}
+
+/** Stores an entry's name: its past-last byte, 0 for `usual`, which is not stored, or -1 when it does not fit. */
+const entryRow = (name: string, usual: string): i32 => {
+  if (name === usual) {
+    return 0
+  }
+  const to = gfxPassCopyBytes(name)
+  if (to > 0) {
+    GFX_PASS_STATE[GFX_PASS_BYTES_AT] = toF64(to)
+  }
+  return to
+}
+
+/**
+ * Copies a mesh of triangles into the pool. Call it from `App.setup`: the
+ * runner uploads the pool once `setup` returns.
+ *
+ * @param vertices the vertices, records of the stride of the shaders that draw it
+ * @param indices three indices a triangle, counted in vertices; one or two
+ * left over at the end draw nothing
+ * @returns the mesh's id, or -1 for no vertices or no indices, an index
+ * below 0 or not below the number of floats in `vertices`, `GFX_MAX_MESHES`
+ * meshes already, or a mesh past `GFX_MAX_MESH_FLOATS` or
+ * `GFX_MAX_MESH_INDICES` in all. An index past the vertices themselves is
+ * found by `gfxDrawMesh`, which knows the shader's stride and refuses the draw
+ */
+export const gfxMesh = (vertices: Float32Array, indices: Int32Array): i32 => {
+  const n: f64 = GFX_PASS_STATE[GFX_PASS_MESHES_AT]
+  const usedFloats: f64 = GFX_PASS_STATE[GFX_PASS_MESH_VERTEX_WORDS_AT]
+  const usedIndices: f64 = GFX_PASS_STATE[GFX_PASS_MESH_INDEX_WORDS_AT]
+  if (!(n >= 0.0) || !(usedFloats >= 0.0) || !(usedIndices >= 0.0)) {
+    return -1
+  }
+  const id: i32 = toI32(n)
+  const firstFloat: i32 = toI32(usedFloats)
+  const firstWord: i32 = toI32(usedIndices)
+  const floats: i32 = toI32(vertices.length)
+  const count: i32 = toI32(indices.length)
+  if (id < 0 || id >= GFX_MAX_MESHES || floats < 1 || count < 1) {
+    return -1
+  }
+  if (firstFloat < 0 || firstFloat > GFX_MAX_MESH_FLOATS || floats > GFX_MAX_MESH_FLOATS - firstFloat) {
+    return -1
+  }
+  if (firstWord < 0 || firstWord > 16384 || count > GFX_MAX_MESH_INDICES - firstWord * 2) {
+    return -1
+  }
+  let largest: i32 = 0
+  for (let i: i32 = 0; i < count && i < toI32(indices.length); i++) {
+    const index: i32 = indices[i]
+    // The stride is the shader's, so a draw checks the index against it; no
+    // stride is shorter than a float.
+    if (index < 0 || index >= floats) {
+      return -1
+    }
+    if (index > largest) {
+      largest = index
+    }
+  }
+  let to: i32 = firstFloat
+  for (const value of vertices) {
+    if (to >= 0 && to < GFX_MAX_MESH_FLOATS && to < toI32(GFX_MESH_POOL.length)) {
+      GFX_MESH_POOL[to] = value
+      to++
+    }
+  }
+  // Two indices an int; a last odd one leaves the high half 0.
+  let word: i32 = firstWord
+  for (let i: i32 = 0; i < GFX_MAX_MESH_INDICES && i < toI32(indices.length); i += 2) {
+    if (word >= 0 && word < 16384 && word < toI32(GFX_MESH_INDICES.length)) {
+      const high: i32 = i + 1 < toI32(indices.length) ? indices[i + 1] : 0
+      GFX_MESH_INDICES[word] = indices[i] | (high << 16)
+      word++
+    }
+  }
+  const at: i32 = id * GFX_MESH_INTS
+  if (at < 0 || at + 5 >= toI32(GFX_MESH_TABLE.length)) {
+    return -1
+  }
+  GFX_MESH_TABLE[at] = firstFloat
+  GFX_MESH_TABLE[at + 1] = floats
+  GFX_MESH_TABLE[at + 2] = firstWord * 2
+  GFX_MESH_TABLE[at + 3] = count
+  GFX_MESH_TABLE[at + 4] = largest
+  GFX_MESH_TABLE[at + 5] = 0
+  GFX_PASS_STATE[GFX_PASS_MESHES_AT] = n + 1.0
+  GFX_PASS_STATE[GFX_PASS_MESH_VERTEX_WORDS_AT] = toF64(to)
+  GFX_PASS_STATE[GFX_PASS_MESH_INDEX_WORDS_AT] = toF64(word)
+  return id
+}
+
+/**
+ * Sets float `index` of the block every draw of the frame reads at binding
+ * 7, `array<vec4<f32>, 64>`. The runner writes the block once, before the
+ * frame's passes, so a value set after a draw reaches that draw too. It
+ * keeps its floats from frame to frame.
+ *
+ * @param index the float, 0 to 255
+ * @param value its value
+ * @returns false for an index past 0 to 255, which sets nothing
+ */
+export const gfxFrameUniform = (index: i32, value: f64): boolean => {
+  if (index < 0 || index >= GFX_FRAME_UNIFORM_FLOATS || index >= toI32(GFX_MESH_FRAME.length)) {
+    return false
+  }
+  GFX_MESH_FRAME[index] = toF32(value)
+  return true
+}
+
+/**
+ * Draws `count` instances of a mesh into the open pass, reading instance
+ * `first` of `GFX_MESH_INSTANCES` first.
+ *
+ * @param shader a shader of `gfxShaderFrom` with a vertex stride
+ * @param mesh a mesh of `gfxMesh`
+ * @param first the first instance's record, counted in the shader's `instanceStride`
+ * @param count the instances, at least 1
+ * @returns false, and the frame is not ready, for each other refusal of
+ * `gfxDraw`, a shader with no vertex stride, a mesh `App.setup` did not declare, a mesh
+ * with an index past its vertices at the shader's stride, or instances past
+ * `GFX_MESH_INSTANCES`
+ */
+export const gfxDrawMesh = (shader: i32, mesh: i32, first: i32, count: i32): boolean => {
+  if (shader < 0 || shader >= GFX_MAX_SHADERS || mesh < 0 || mesh >= GFX_MAX_MESHES) {
+    return gfxPassRefuse()
+  }
+  if (toF64(mesh) >= GFX_PASS_STATE[GFX_PASS_MESHES_AT]) {
+    return gfxPassRefuse()
+  }
+  if (first < 0 || first > GFX_MAX_INSTANCES || count < 1 || count > GFX_MAX_INSTANCES) {
+    return gfxPassRefuse()
+  }
+  const layout: i32 = shader * GFX_SHADER_INTS + GFX_SHADER_LAYOUT_AT
+  const at: i32 = mesh * GFX_MESH_INTS
+  if (layout + 1 >= toI32(GFX_PASS_SHADERS.length) || at + 5 >= toI32(GFX_MESH_TABLE.length)) {
+    return gfxPassRefuse()
+  }
+  if (GFX_MESH_TABLE[at + 5] !== 1) {
+    return gfxPassRefuse()
+  }
+  // In f64, where neither product can overflow.
+  const vertexFloats: f64 = toF64(GFX_PASS_SHADERS[layout]) / 4.0
+  if ((toF64(GFX_MESH_TABLE[at + 4]) + 1.0) * vertexFloats > toF64(GFX_MESH_TABLE[at + 1])) {
+    return gfxPassRefuse()
+  }
+  const floats: f64 = ((toF64(first) + toF64(count)) * toF64(GFX_PASS_SHADERS[layout + 1])) / 4.0
+  if (floats > toF64(GFX_MESH_INSTANCES.length)) {
+    return gfxPassRefuse()
+  }
+  if (!gfxPassDraw(GFX_OP_MESH, shader, mesh, count, first)) {
+    return false
+  }
+  if (floats > GFX_PASS_STATE[GFX_PASS_MESH_INSTANCE_FLOATS_AT]) {
+    GFX_PASS_STATE[GFX_PASS_MESH_INSTANCE_FLOATS_AT] = floats
+  }
+  return true
+}

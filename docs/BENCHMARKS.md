@@ -1146,7 +1146,7 @@ Noise band (medians): 1.2%, 0.5%, 2.4%, 1.7%, 1.9%, 2.6%. `entry-cores` against 
 | | |
 | --- | --- |
 | Date | 2026-11-10 |
-| nish | `build/nish` at `da6472d` (nish 0.37.0 sources), `--link --profile speed` |
+| nish | `build/nish` at `da6472d` (nish 0.37.0 sources), a branch commit `main` cannot reach, `--link --profile speed`; [the stage 6 regate](#techempower-the-stage-6-regate-on-main-database-cells-included-wp49-stage-6) runs the same script on `main` |
 | CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 logical cores, 15 GiB |
 | OS | linux 6.18.44 (x64) |
 | Postgres | 16, a throwaway cluster in `build/tfb/pg`, `fsync=off`, TFB's `world` (10,000 rows) and `fortune` tables |
@@ -2874,12 +2874,12 @@ The async-db's peak RSS is 36.4 MiB before and 36.3 after on `/db`, against db-e
 
 ## TechEmpower: the gate after the in-place request read (WP49 stage 6)
 
-This re-runs the gate after design B (#1637, #2104): `lend` from `nish:async` lets a spawned task read its spawner's object in place, and `serveTask` in `std/net/serve.ts` now hands the handler `new Request(lend(st.reqs[k]))`, the connection's parsed request, instead of a copy of it. The [#1595 spike](https://github.com/amritk/nish/issues/1595) put that copy at about 370 instructions a request. The before is `main` at `56ce4256` (the branch's base), the after is the branch at `cf52d581` (#2104's work). Both were built and measured here, one after the other, with `bench/techempower/run.sh` and `profile.sh` unchanged (`git diff 56ce4256 cf52d581 -- bench` is empty).
+This re-runs the gate after design B (#1637, #2104): `lend` from `nish:async` lets a spawned task read its spawner's object in place, and `serveTask` in `std/net/serve.ts` now hands the handler `new Request(lend(st.reqs[k]))`, the connection's parsed request, instead of a copy of it. The [#1595 spike](https://github.com/amritk/nish/issues/1595) put that copy at about 370 instructions a request. The before is `main` at `56ce4256` (the branch's base), the after is the branch at `cf52d581` (#2104's work), a commit `main` cannot reach, because a squash merge drops it; [the stage 6 regate](#techempower-the-stage-6-regate-on-main-database-cells-included-wp49-stage-6) runs the same script on `main`. Both were built and measured here, one after the other, with `bench/techempower/run.sh` and `profile.sh` unchanged (`git diff 56ce4256 cf52d581 -- bench` is empty).
 
 | | |
 | --- | --- |
 | Date | 2026-11-21 |
-| nish | before: `build/nish` built from `main` at `56ce42566e3ab452d70dc5a11492364246543a21`; after: from the branch at `cf52d581ad19faba3230bd170f5e50e452b76282`; each `npm run build` from the 0.42.0 seed, `--link --profile speed` |
+| nish | before: `build/nish` built from `main` at `56ce42566e3ab452d70dc5a11492364246543a21`; after: from the branch at `cf52d581ad19faba3230bd170f5e50e452b76282` (a commit `main` cannot reach); each `npm run build` from the 0.42.0 seed, `--link --profile speed` |
 | CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 logical cores |
 | OS | linux 6.18.44 (x64) |
 | Postgres | 16 (Ubuntu's package), a throwaway cluster in each tree's `build/tfb/pg` |
@@ -2927,7 +2927,7 @@ Peak RSS is unchanged: the async entry 8.8 MiB at `/plaintext` 16,384 connection
 | | `plaintext` explicit | `plaintext` async | gap | `json` explicit | `json` async | gap |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | before (`56ce4256`) | 4,477 | 6,598 | 2,121 | 7,197 | 9,634 | 2,437 |
-| after (`cf52d581`) | 4,475 | 6,282 | 1,807 | 7,200 | 9,348 | 2,148 |
+| after (`cf52d581`, a commit `main` cannot reach) | 4,475 | 6,282 | 1,807 | 7,200 | 9,348 | 2,148 |
 | change | −2 | −316 (−4.8%) | −314 | +3 | −286 (−3.0%) | −289 |
 
 System calls a request (`strace -c`) are unchanged: 0.129 explicit and 0.135 async on `plaintext`, 2.027 and 2.109 on `json`, in both trees.
@@ -3219,7 +3219,7 @@ Fifteen cells moved by more than the after run's band: eleven toward the async s
 
 Peak RSS is unchanged between the runs: the async entry 40.1 MiB on `/plaintext` in both, the explicit entries 3.4; on `/json` 37.0 against 2.3; async-db 27.2 to 40.7 MiB on the database tests after, and 30.6 to 40.6 before, against db-entry's 67.9 to 68.5 in both.
 
-`bench/serve-plain` measures the same two changes on a plain `serve` and `Router` app: there `/hello` runs 221 fewer instructions a request and `/wait` 60 more ([bench/README.md](https://github.com/amritk/nish/blob/main/bench/README.md#a-plain-serve-and-router-app)). This run does not separate the two changes, and no `profile.sh` run was made for it; [the stage 6 regate](#techempower-the-gate-after-serves-depth-first-bursts-and-batched-sends-wp49-stage-6) records `profile.sh`'s counts.
+`bench/serve-plain` measures the same two changes on a plain `serve` and `Router` app: there `/hello` runs 221 fewer instructions a request and `/wait` 60 more ([bench/README.md](https://github.com/amritk/nish/blob/main/bench/README.md#a-plain-serve-and-router-app)). This run does not separate the two changes, and no `profile.sh` run was made for it; [the stage 6 regate](#techempower-the-stage-6-regate-on-main-database-cells-included-wp49-stage-6) records `profile.sh`'s counts.
 
 ## TechEmpower: the gate after serve's depth-first bursts and batched sends (WP49 stage 6)
 
@@ -3445,7 +3445,7 @@ Peak RSS in the `run.sh` runs at `a8751a4a2` (on `main`: [the stage 6 regate](#t
 
 ## TechEmpower: the stage 6 regate on `main`, database cells included (WP49 stage 6)
 
-[#3521](https://github.com/amritk/nish/issues/3521) regates WP49 stage 6 with the command its gate names, the unchanged `bench/techempower/run.sh`, database cells included. This section runs that script on `main` at `ac8934e0d28c4e7cb3df4176486b00846e06db93` for every `/plaintext`, `/json` and database cell. There is one side: the compiler built from that commit. The section also records #3371's interleaved round on `main` for `/plaintext` 256, `/db` 64 and `/fortunes` 64 with peak RSS, and #3372's `profile.sh` instruction counts. No code changed; `bench/techempower/` is as `main` has it.
+[#3521](https://github.com/amritk/nish/issues/3521) regates WP49 stage 6 with the command its gate names, the unchanged `bench/techempower/run.sh`, database cells included. This section runs that script on `main` at `ac8934e0d28c4e7cb3df4176486b00846e06db93` for every `/plaintext`, `/json` and database cell. There is one side: the compiler built from that commit. The section also records #3371's interleaved round on `main` for `/plaintext` 256, `/db` 64 and `/fortunes` 64 with peak RSS, and #3372's `profile.sh` instruction counts. No code changed; `bench/techempower/` is as `main` has it. The gate was run again after the clock cut, at 5 rounds by default, and [that regate](#techempower-the-stage-6-regate-after-the-clock-cut-against-its-merge-base-wp49-stage-6) is the current answer.
 
 **Outcome: the gate is not met, and #3292's sixth criterion is met.**
 
@@ -3552,6 +3552,379 @@ At `/plaintext` 16,384, the async entry had 1,114 read errors in one round of th
 The async entry runs 1,853 Ir a request more than the explicit one on `/plaintext` 256, 2,150 more on `/json` 64 and 2,179 more on `/db` 64. The plaintext pair agrees with the 5-round callgrind medians at `580b30b46` in "TechEmpower: the gate after serve's depth-first bursts and batched sends" (3,826 explicit and 5,676 async a request handled, at 256) to within 0.5%. The async entry's top frames by self Ir a request are `Http1Connection.nextRequest` (2,249.9, against the explicit entry's 2,174.7), `Router.match` (444.5), `ServeConns.send` (397.2) and `ServeConns.driveOn` (268.2).
 
 **Writes are not merged across requests.** Each `/updates` request sends its own `UPDATE ... FROM unnest(...)`. `nish/net/postgres` leaves merging different requests' writes into one statement to the program, because one request's failure would fail every request in that statement. The gain is expected mainly in the `/updates` shape, many small writes to one table at once; it was not measured.
+
+## TechEmpower: what #3550's slot records did to `/db` and `/fortunes` (WP49 stage 6)
+
+[#3583](https://github.com/amritk/nish/issues/3583) asks whether [#3550](https://github.com/amritk/nish/pull/3550) moved the two database cells at 64 connections. #3550 (`6e8a7f6c`) keeps each `io_uring` connection in its slot's 128-byte record. The after-run of #3518, taken before it, had `/db` 64 at +6.1% and `/fortunes` 64 at +1.1% against the explicit entry. The regate above, taken after it, had them at −8.3% and −8.5% in its 5-round run. This section runs #3550 against its parent, `0199e0c0`, in one container. No code changed.
+
+**Outcome: #3550 did not move either cell, and could not have through the code it changed.** It changed the `io_uring` path alone, which a listener takes only when its flags include 8. `bench/techempower/async-db-main.ts` and `db-main.ts` listen with flags 3 (2 under the supervisor), so neither measured program opens a ring. The run therefore shows only that nothing else in that build moved. The async entry reads −1.1% on `/db` 64 (band 5.1%) and +0.6% on `/fortunes` 64 (7.3%). The explicit entry reads −0.3% on `/fortunes` 64 (5.4%), and on `/db` 64 it reads +5.5% and −1.3% in two runs whose signs disagree. Both cells were already outside the explicit entry's band at #3550's parent. Nothing here attributes the fall between #3518's after-run and the later regate to #3550.
+
+| | |
+| --- | --- |
+| Date | 2026-12-22 |
+| nish | two compilers, built in their own worktrees with `npm run build`: `0199e0c0` (base) and `6e8a7f6c` (head) |
+| CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 CPUs, 15 GiB |
+| OS | linux 6.18.44 (x64) |
+| Postgres | 16.15 (Ubuntu's package), a throwaway cluster |
+| Client | wrk 4.1.0 (Debian 4.1.0-4build2), `-t 2` |
+| Pinning | server on CPU 0, Postgres on CPU 1, wrk on CPUs 2-3 |
+| Commands | with `PG_BIN=/usr/lib/postgresql/16/bin` exported and `<base>`, `<head>` the two `build/nish`: `NISH=<head> bash bench/serve-plain/tfb-ab.sh --base <base> --program async-db-main.ts --path /db --conns 64 --rounds 5 --seconds 10`, the same with `--path /fortunes`, and both again with `--program db-main.ts`; then `NISH=<base> bash bench/techempower/run.sh --only db --rounds 5` and the same with `NISH=<head>` |
+
+The interleaved run is the one that answers the question. Every round runs the base, a second copy of the base and the head, in rotated order, so all three see the same minutes of the machine. The band is the gap between the two base columns on medians. Figures are req/s, median (min–max) of 5 rounds of 10 s:
+
+| entry, path | base | base again | head | band | head vs base | peak RSS KiB, base / head |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| async, `/db` | 87,638 (85,716–90,584) | 92,095 (81,196–92,613) | 86,692 (85,633–91,539) | 5.1% | −1.1% | 11,208 / 11,204 |
+| async, `/fortunes` | 61,917 (59,719–65,126) | 66,434 (58,361–67,357) | 62,273 (56,551–68,163) | 7.3% | +0.6% | 10,740 / 10,732 |
+| explicit, `/db`, first run | 106,304 (15,905–117,133) | 108,869 (17,882–116,576) | 112,099 (106,295–114,052) | 2.4% | +5.5% | 68,904 / 68,848 |
+| explicit, `/db`, second run | 119,247 (113,472–121,188) | 120,406 (111,494–120,980) | 117,746 (21,306–121,914) | 1.0% | −1.3% | 68,888 / 68,844 |
+| explicit, `/fortunes` | 78,354 (70,934–85,619) | 82,558 (74,329–84,450) | 78,132 (74,045–86,117) | 5.4% | −0.3% | 68,764 / 68,716 |
+
+- **The async entry did not move** on either path: −1.1% against a 5.1% band and +0.6% against 7.3%.
+- **The explicit entry did not move on `/fortunes`** (−0.3% against 5.4%).
+- **The explicit entry on `/db` is past its band in both runs, in opposite directions.** The first run has one collapsed round in each base column (15,905 and 17,882 req/s), and the second has one in the head column (21,306). The runs disagree about the sign, so they show no move that belongs to #3550. They do show that this cell can lose a whole round to something other than the code under test. The cause was not looked for.
+
+`run.sh --only db --rounds 5`, unchanged, then ran once on each compiler. It compares the entries inside one build, and the two builds ran one after the other, 45 minutes apart, so a difference between the two tables includes whatever the machine did in between. Figures are req/s, median (min–max) of 5 rounds of 10 s, and the band is the gap between the two explicit columns.
+
+The parent, `0199e0c0`:
+
+| path | connections | explicit | explicit again | async | band | async vs explicit | verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `/db` | 16 | 18,635 (17,272–23,527) | 19,843 (17,608–86,071) | 48,556 (38,105–60,031) | 6.5% | +160.6% | inside |
+| `/db` | 64 | 118,826 (106,598–120,722) | 113,795 (111,696–118,625) | 112,744 (90,609–121,507) | 4.2% | −5.1% | outside |
+| `/db` | 256 | 107,067 (96,994–110,408) | 106,664 (62,038–113,141) | 125,118 (106,643–150,608) | 0.4% | +16.9% | inside |
+| `/queries?queries=20` | 16 | 19,927 (14,561–25,007) | 18,918 (14,976–23,448) | 20,620 (17,248–22,418) | 5.1% | +3.5% | inside |
+| `/queries?queries=20` | 64 | 24,931 (21,428–25,742) | 17,914 (15,693–22,013) | 23,765 (21,948–30,447) | 28.1% | −4.7% | inside |
+| `/queries?queries=20` | 256 | 35,458 (28,476–37,839) | 35,999 (19,936–38,025) | 22,071 (19,959–28,207) | 1.5% | −37.8% | outside |
+| `/updates?queries=20` | 16 | 6,539 (6,103–7,334) | 6,525 (6,085–7,371) | 7,234 (5,645–7,530) | 0.2% | +10.6% | inside |
+| `/updates?queries=20` | 64 | 7,383 (5,103–7,519) | 7,085 (6,811–7,426) | 8,758 (8,058–8,786) | 4.0% | +18.6% | inside |
+| `/updates?queries=20` | 256 | 8,440 (8,378–8,674) | 8,305 (6,461–8,475) | 9,804 (9,248–9,851) | 1.6% | +16.2% | inside |
+| `/fortunes` | 16 | 68,179 (65,478–74,931) | 72,260 (63,387–78,217) | 42,368 (39,865–48,931) | 6.0% | −37.9% | outside |
+| `/fortunes` | 64 | 82,892 (73,719–84,666) | 75,600 (69,337–82,458) | 67,130 (57,883–69,230) | 8.8% | −19.0% | outside |
+| `/fortunes` | 256 | 88,041 (72,135–88,842) | 80,382 (73,807–85,211) | 44,352 (34,512–45,940) | 8.7% | −49.6% | outside |
+| `/cached-queries?count=100` | 16 | 71,251 (70,793–73,878) | 72,326 (68,787–72,569) | 80,667 (73,342–81,599) | 1.5% | +13.2% | inside |
+| `/cached-queries?count=100` | 64 | 87,541 (83,650–90,822) | 79,958 (51,597–86,995) | 87,204 (78,881–95,230) | 8.7% | −0.4% | inside |
+| `/cached-queries?count=100` | 256 | 75,739 (60,155–81,552) | 76,044 (62,455–83,570) | 92,333 (81,687–98,208) | 0.4% | +21.9% | inside |
+
+#3550, `6e8a7f6c`:
+
+| path | connections | explicit | explicit again | async | band | async vs explicit | verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `/db` | 16 | 19,484 (17,070–23,532) | 20,652 (16,167–23,140) | 70,295 (52,347–73,477), 4 rounds | 6.0% | +260.8% | inside |
+| `/db` | 64 | 119,171 (16,165–123,720) | 119,866 (116,590–120,844) | 113,162 (93,156–124,804) | 0.6% | −5.0% | outside |
+| `/db` | 256 | 108,248 (54,121–118,736) | 102,655 (58,142–109,034) | 133,427 (119,882–150,777) | 5.2% | +23.3% | inside |
+| `/queries?queries=20` | 16 | 25,221 (22,358–26,085) | 24,868 (22,315–26,514) | 26,975 (22,349–27,418) | 1.4% | +7.0% | inside |
+| `/queries?queries=20` | 64 | 26,321 (25,396–27,290) | 26,480 (26,209–27,400) | 31,552 (31,393–32,081) | 0.6% | +19.9% | inside |
+| `/queries?queries=20` | 256 | 36,927 (31,733–38,771) | 36,676 (28,886–37,550) | 31,284 (29,795–32,072) | 0.7% | −15.3% | outside |
+| `/updates?queries=20` | 16 | 7,339 (6,356–7,515) | 6,671 (5,729–7,442) | 6,482 (5,892–7,556) | 9.1% | −11.7% | outside |
+| `/updates?queries=20` | 64 | 7,136 (6,616–7,402) | 7,385 (7,207–7,571) | 8,820 (8,632–9,151) | 3.5% | +23.6% | inside |
+| `/updates?queries=20` | 256 | 7,812 (7,024–8,471) | 8,283 (7,414–8,674) | 9,631 (9,124–9,835) | 6.0% | +23.3% | inside |
+| `/fortunes` | 16 | 73,547 (70,661–74,497) | 71,676 (67,244–73,883) | 46,870 (46,412–46,925) | 2.5% | −36.3% | outside |
+| `/fortunes` | 64 | 86,943 (66,736–88,147) | 85,860 (79,531–89,436) | 68,985 (67,708–69,874) | 1.2% | −20.7% | outside |
+| `/fortunes` | 256 | 85,760 (81,033–86,734) | 83,905 (82,190–85,618) | 45,806 (44,795–47,026) | 2.2% | −46.6% | outside |
+| `/cached-queries?count=100` | 16 | 75,485 (72,252–75,990) | 74,273 (73,618–75,491) | 82,680 (82,119–84,259) | 1.6% | +9.5% | inside |
+| `/cached-queries?count=100` | 64 | 78,552 (71,005–82,437) | 70,391 (67,805–79,381) | 97,438 (95,516–98,745) | 10.4% | +24.0% | inside |
+| `/cached-queries?count=100` | 256 | 87,282 (77,865–88,007) | 76,891 (63,536–84,913) | 113,050 (104,242–115,183) | 11.9% | +29.5% | inside |
+
+- **The verdict on both cells is the same before and after #3550.** `/db` 64 is outside at −5.1% and then −5.0%, and `/fortunes` 64 is outside at −19.0% and then −20.7%.
+- **Neither request rate moved between the tables by more than the wider of the two bands.** On `/db` 64 the async entry reads +0.4% and the explicit one +0.3%, against 4.2%. On `/fortunes` 64 they read +2.8% and +4.9%, against 8.8%.
+- No measurement in either run had a non-2xx answer or a socket error. One of the async entry's five `/db` 16 rounds on `6e8a7f6c` gave no figure (wrk printed 0.00 req/s), so that median is of four rounds. `run.sh` recorded it as `n/a`. The cause was not looked for.
+- Other cells differ more between the two tables: the async entry's `/queries` 256 reads 22,071 and then 31,284 req/s. No interleaved run covers those cells, so this section makes no claim about them.
+
+## TechEmpower: three cuts for the async entries, each measured alone (WP49 stage 6)
+
+[#1637](https://github.com/amritk/nish/issues/1637) asks for cuts that narrow stage 6's gap. This section takes three, in the order the time profile ranks them. The profile is in [WP49 §6](https://github.com/amritk/nish/blob/main/docs/wp49-async-server.md#where-the-time-goes-cpu-time-and-cache-misses-async-against-explicit). Cuts 1 and 3 were built on `main` at `90cb86d7` and measured against it, and cut 2 was built on cut 1 and measured against that, each in one container with `bench/serve-plain/tfb-ab.sh`; cut 1 was then measured again as it lands, against `main` at `b799229ca`. `bench/serve-plain/run.sh`, a plain `serve` and `Router` program, was run on cuts 1 and 2; cut 3 was dropped without it. A cut is kept only if a table shows a gain larger than the band and no cell worse by more than its band.
+
+**Outcome: cut 1 is kept, on an 11-round run of the cut as it lands, and cuts 2 and 3 are dropped.** Cut 1 changes `std/net/serve.ts` alone and reads the clocks once a turn and once a sent batch; only an answer sent on its own still reads them for its connection. Whether it brings a judged cell inside the explicit entry's band is for [the regate below](#techempower-the-stage-6-regate-after-the-clock-cut-against-its-merge-base-wp49-stage-6), not this section.
+
+| | |
+| --- | --- |
+| Date | 2026-12-22; the rerun of cut 1 and its run as it lands, 2026-12-23 |
+| nish | the base is the compiler, `std/` and `runtime/` of `main` at `90cb86d7`; cuts 1 and 3 are the same tree with the change their paragraphs describe, and cut 2 is cut 1's tree with its own. Cut 1 as it lands has `main` at `b799229ca` as its base, and that tree with the `std/net/serve.ts` of [#3857](https://github.com/amritk/nish/pull/3857) as its after side; the pull request's squash commit also carries later commits of `main` |
+| CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 CPUs, 15 GiB; the rerun of cut 1 and its run as it lands, Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, 15 GiB, since the container moved between the two |
+| OS | linux 6.18.44 (x64) |
+| Postgres | 16.15 (Ubuntu's package), a throwaway cluster |
+| Client | wrk 4.1.0 (Debian 4.1.0-4build2) |
+| Pinning | server on CPU 0. `/plaintext` and `/json`: wrk `-t 3` on CPUs 1-3. Database: Postgres on CPU 1, wrk `-t 2` on CPUs 2-3 |
+| Commands | `NISH=<cut> bash bench/serve-plain/tfb-ab.sh --base <base> --path <path> --conns <n> --rounds 5 --seconds 10`, with `--program async-db-main.ts` for a database path; `NISH=<cut> bash bench/serve-plain/run.sh --base <base>`; the rerun and the run as it lands with `--rounds 11` |
+
+Every figure is req/s, median (min–max). A `tfb-ab.sh` row is 5 interleaved rounds of 10 s, and its band is the gap between two copies of the base in the same rounds. A `run.sh` row (`/hello`, `/wait`) is 5 interleaved rounds of 5 s, and in the tables of 2026-12-22 its band comes from a separate run of the base against itself: 168,139 (146,297–178,019) against 171,515 (142,554–175,036) on `/hello`, 2.0%, and 126,793 (120,905–139,755) against 136,013 (125,615–141,936) on `/wait`, 7.3%. Such a band does not see the minutes its row ran in, and cut 2's rows borrow it although their base is cut 1. So a `run.sh` row with no `base again` beside it is a record of what was read, and settles nothing on its own.
+
+### Cut 1: one clock reading a turn
+
+`Http1Server.flush` lets go of the turn's held `Date` after the turn's first batched send, so every later answer in that turn reads the wall clock again. The async entry makes about 1.1 `clock_gettime` calls a request on `/plaintext` 1,024, against the explicit entry's 0.2. The cut takes both clock readings in `ServeConns.turn`, with `Http1Server.tick` and `HttpDate.pin`, and drops the `hold` and `unhold` pair.
+
+| cell | base | base again | cut 1 | band | cut 1 vs base | peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/plaintext` 1,024 | 1,276,958 (843,164–1,281,485) | 1,266,113 (1,107,495–1,299,240) | 1,325,089 (1,015,171–1,352,253) | 0.8% | +3.8% | 8,420 / 8,420 |
+| `/plaintext` 4,096 | 1,140,867 (1,120,592–1,167,284) | 1,145,929 (1,029,250–1,157,480) | 1,158,228 (1,098,383–1,182,721) | 0.4% | +1.5% | 9,600 / 9,596 |
+| `/json` 256, first run | 173,162 (150,402–175,268) | 172,400 (150,732–178,630) | 169,808 (145,954–181,770) | 0.4% | −1.9% | 7,232 / 7,228 |
+| `/json` 256, second run | 165,759 (160,950–199,634) | 184,807 (149,714–188,685) | 176,964 (148,078–196,282) | 11.5% | +6.8% | 7,224 / 7,232 |
+| `/db` 64 | 110,586 (100,473–121,283) | 118,261 (101,926–123,175) | 104,941 (95,893–129,752) | 6.9% | −5.1% | 11,160 / 11,192 |
+| `/fortunes` 256 | 45,841 (42,923–48,155) | 45,587 (37,975–46,330) | 46,423 (39,376–47,491) | 0.6% | +1.3% | 25,532 / 25,568 |
+| `/queries?queries=20` 256 | 30,243 (22,531–31,801) | 30,935 (27,137–32,013) | 30,154 (26,778–31,860) | 2.3% | −0.3% | 25,804 / 25,804 |
+| `run.sh` `/hello` | 168,795 (131,724–171,654) | | 158,009 (136,106–177,524) | 2.0% | −6.4% | 6,484 / 6,484 |
+| `run.sh` `/wait` | 132,134 (121,943–138,602) | | 135,175 (127,449–139,122) | 7.3% | +2.3% | 10,796 / 10,800 |
+
+The instruction count falls on both plain paths: 6,939 to 6,858 Ir a request on `/hello` and 8,108 to 8,038 on `/wait`.
+
+This run on its own does not pass the rule: `/json` 256 is 1.9% down against a band of 0.4%, and `/hello` 6.4% down against 2.0%. The same `/json` cell then read 6.8% up against 11.5%, and 11 rounds of the base against itself on `/hello` put the two copies at 201,757 (192,073–210,763) and 199,711 (183,201–211,209), each spanning more than 9% of its median. Five rounds do not settle either cell, so cut 1 was run again at 11 rounds, on the container's second CPU:
+
+| cell, 11 rounds | base | base again | cut 1 | band | cut 1 vs base | peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/plaintext` 256 | 1,268,758 (1,216,353–1,603,813) | 1,291,632 (1,221,516–1,565,201) | 1,336,181 (1,266,572–1,679,341) | 1.8% | +5.3% | 8,292 / 8,292 |
+| `/plaintext` 1,024 | 1,449,327 (1,239,212–1,630,010) | 1,346,912 (1,242,853–1,611,678) | 1,516,581 (1,310,100–1,712,028) | 7.1% | +4.6% | 8,412 / 8,412 |
+| `/json` 256 | 181,784 (153,840–218,858) | 156,892 (127,520–187,161) | 186,233 (154,862–228,241) | 13.7% | +2.4% | 7,224 / 7,220 |
+| `/fortunes` 64 | 73,426 (64,779–85,276) | 70,421 (65,098–84,488) | 73,218 (63,817–89,363) | 4.1% | −0.3% | 10,716 / 10,740 |
+| `run.sh` `/hello` | 157,656 (128,662–209,089) | | 174,602 (139,032–189,621) | 3.4% | +10.7% | 6,476 / 6,476 |
+| `run.sh` `/wait` | 133,638 (118,112–154,437) | | 137,450 (120,950–156,077) | 2.4% | +2.9% | 10,788 / 10,788 |
+
+The `run.sh` bands are again a separate run of the base against itself: 170,034 (139,706–200,325) against 175,773 (138,777–204,452) on `/hello`, and 140,281 (119,937–167,120) against 143,697 (120,017–169,950) on `/wait`. The base itself read 157,656 on `/hello` beside the cut and 170,034 and 175,773 in that separate run, a wider gap than the band, so the +10.7% is not shown to be a gain. Instructions fall again, 6,936 to 6,853 Ir a request on `/hello` and 8,115 to 8,037 on `/wait`.
+
+On that rerun `/plaintext` 256 gains 5.3% against a band of 1.8% (the first run did not measure that cell), and no cell is worse by more than its band. Neither loss of the first run repeated.
+
+**The cut changed in review, so it was measured again.** Both tables above are of the cut as it stood before review, with one monotonic reading for the whole pass. The handlers run in that pass after the turn, and review found that the reading went stale while they ran: a slow handler could cost a connection that had just been answered its keep-alive, or a partial head its timeout. As it lands, `ServeConns.turn` lets go of its monotonic reading before any handler runs, `ServeConns.flush` takes one of its own for each batch it sends, and the `Date` is read again after a full batch and after an answer sent on its own. `tests/link/net_serve_slow_handlers` holds the cases. A partial head behind an answer that fits the output buffer still loses the handler's time, as it did before the cut (SERVE-22 in [the serve record](security/serve.md)). The base of this last table is `main` at `b799229ca`, every row is interleaved with a second copy of the base, `run.sh` included, and the rounds won are out of 11, against the base and then against its second copy:
+
+| cell, 11 rounds | base | base again | cut 1 as it lands | band | cut 1 vs base | rounds won | peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/plaintext` 256 | 1,281,112 (930,269–1,494,855) | 1,271,464 (1,007,672–1,590,782) | 1,326,397 (903,837–1,585,624) | 0.8% | +3.5% | 5, 6 | 8,576 / 8,500 |
+| `/plaintext` 1,024 | 1,251,135 (1,113,437–1,473,381) | 1,284,298 (1,177,888–1,461,257) | 1,268,264 (1,138,784–1,480,571) | 2.7% | +1.4% | 6, 3 | 8,692 / 8,652 |
+| `/json` 16 | 107,642 (99,479–123,670) | 106,271 (103,475–124,312) | 110,465 (96,042–130,394) | 1.3% | +2.6% | 8, 7 | 4,284 / 4,284 |
+| `/json` 256 | 196,938 (137,637–217,856) | 194,195 (129,486–228,085) | 202,004 (140,752–224,160) | 1.4% | +2.6% | 7, 7 | 7,480 / 7,432 |
+| `/db` 64 | 131,695 (126,820–136,410) | 130,736 (124,817–134,562) | 133,014 (129,100–139,213) | 0.7% | +1.0% | 8, 9 | 11,532 / 11,532 |
+| `/fortunes` 64 | 82,077 (79,482–84,325) | 83,178 (80,158–85,364) | 83,087 (81,180–85,667) | 1.3% | +1.2% | 9, 8 | 11,036 / 11,024 |
+| `run.sh` `/hello` | 166,637 (146,830–189,021) | 146,789 (95,884–189,396) | 169,676 (133,452–204,290) | 11.9% | +1.8% | 5, 7 | 6,680 / 6,736 |
+| `run.sh` `/wait` | 126,914 (94,029–152,202) | 126,580 (106,180–150,556) | 136,957 (111,880–149,493) | 0.3% | +7.9% | 7, 6 | 11,060 / 11,024 |
+
+**Kept, and the gain in request rate is small.** `/plaintext` 256, `/json` 16 and 256, `/db` 64 and `/wait` gain more than their bands, and no cell reads below the base. The bands are thin against the rounds they come from: `/plaintext` 256 passes the rule on its medians and still won only 5 of 11 rounds against the base, and each side's rounds span 44% to 51% of their median. So the table shows that the cut costs nothing it can see, and does not size what the cut gives. Two counts do not depend on the machine's noise. Instructions fall from 6,934 to 6,881 a request on `/hello` and from 8,104 to 8,062 on `/wait`. `tests/link/net_serve_many_bursts` answers 640 requests with 261 wall-clock and 1,807 monotonic readings, client included, where the base makes 897 and 2,315.
+
+### Cut 2: one connection at a time
+
+The profile's largest gap in cache misses comes from reading and parsing every ready connection before any is answered, and then sending in batches of 32. The cut makes `ServeConns.turn` only poll, reads one ready connection, answers it and sends its burst before it reads the next. It was built on top of cut 1 as it stood before review, so its base here is that cut.
+
+| cell | cut 1 | cut 1 again | cut 2 | band | cut 2 vs cut 1 | peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/plaintext` 1,024 | 1,229,355 (1,025,904–1,263,312) | 1,216,373 (1,106,002–1,326,792) | 992,982 (668,638–1,082,672) | 1.1% | −19.2% | 8,420 / 2,328 |
+| `/json` 256 | 156,293 (144,771–165,141) | 165,301 (144,108–178,228) | 161,189 (151,491–169,883) | 5.8% | +3.1% | 7,228 / 2,224 |
+| `/db` 64 | 112,939 (93,090–126,659) | 98,617 (89,647–120,049) | 84,396 (75,374–117,711) | 12.7% | −25.3% | 11,268 / 8,832 |
+| `/fortunes` 256 | 43,792 (36,023–44,181) | 42,810 (37,722–46,647) | 42,241 (40,928–47,609) | 2.2% | −3.5% | 25,500 / 23,188 |
+| `/queries?queries=20` 256 | 29,305 (25,747–31,993) | 31,378 (29,910–32,553) | 31,160 (20,668–32,538) | 7.1% | +6.3% | 25,760 / 23,520 |
+| `run.sh` `/hello` | 176,828 (170,566–182,297) | | 161,858 (158,064–170,288) | 2.0% | −8.5% | 6,484 / 2,072 |
+| `run.sh` `/wait` | 137,345 (133,548–142,366) | | 146,914 (124,271–153,223) | 7.3% | +7.0% | 10,792 / 6,572 |
+
+**Dropped.** `/plaintext` 1,024, `/db` 64 and `/fortunes` 256 are all worse by more than their bands. The cut does return the memory the profile pointed at: peak RSS falls to 2.3 MiB on `/plaintext`, about the explicit entry's. The request rate did not follow, so holding every parsed request at once is what the memory costs and not what the time costs. Instructions barely move (6,860 to 6,834 Ir a request on `/hello`), so the loss is not in instructions executed. Its cause was not measured.
+
+### Cut 3: poll a wait before registering it
+
+An async database request waits on its socket by duplicating the descriptor, adding it to the epoll set and deleting it again. The cut, in `runtime/runtime-async.c`, keeps up to 64 new descriptor waits in an array that `poll(2)` reads. It registers a wait with epoll only when the wait outlives two blocks, so a reply that arrives at once costs no `epoll_ctl`. The descriptor is still duplicated, as ASYNC-4 in [the async record](security/async.md) requires. The unit's `.text` at `-Oz` grows from 4,350 to 4,907 bytes.
+
+| cell | base | base again | cut 3 | band | cut 3 vs base | peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/db` 64 | 119,712 (118,722–121,662) | 122,139 (120,131–123,557) | 128,701 (121,575–130,741) | 2.0% | +7.5% | 11,204 / 11,228 |
+| `/fortunes` 64 | 74,089 (72,969–75,975) | 72,954 (72,374–75,754) | 51,813 (40,878–59,467) | 1.5% | −30.1% | 10,704 / 10,720 |
+| `/fortunes` 256 | 46,574 (45,605–49,258) | 48,056 (46,291–49,322) | 48,330 (32,758–50,188) | 3.2% | +3.8% | 25,512 / 25,532 |
+
+**Dropped.** `/db` 64 and `/fortunes` 256 gain more than their bands, and `/fortunes` 64 loses 30.1% against 1.5%, with every one of its rounds below every base round. The cause of that loss was not measured.
+
+**The 16,384 cell has no table.** `tfb-ab.sh` stops a run at the first socket error. With `/plaintext` at 16,384 connections cut 1 stopped on 1,018 read errors in a round and cut 2 on 9,980. The async entry has read errors in that cell without any cut, in both runs of the regate on `ac8934e0d`.
+
+## TechEmpower: the stage 6 regate after the clock cut, against its merge base (WP49 stage 6)
+
+[#1637](https://github.com/amritk/nish/issues/1637) asks for a regate of WP49 stage 6 after the cuts in the section above. This section runs the unchanged `bench/techempower/run.sh` twice on each of two trees in one container: `main` at `90cb86d7` (the base), and this section's pull request (the branch), which is the base plus cut 1 as it stood before review. Every `/plaintext`, `/json` and database cell is in both runs.
+
+**The cut changed after this run.** The branch measured here is commit `0e8d396ac` of [#3857](https://github.com/amritk/nish/pull/3857), which the squash merge leaves out of `main`'s history (`git fetch origin refs/pull/3857/head` reaches it). Review then found that its one reading a turn went stale while handlers ran, and the cut that landed takes a few more readings. This regate was not run again: [cut 1's last table](#cut-1-one-clock-reading-a-turn) measures the cut that landed.
+
+**Outcome: the gate is not met, and stage 6 stays unticked.**
+
+- **The default run, the gate's command.** 10 of the branch's 25 cells are outside their bands: `/plaintext` at all four connection counts, `/json` at 16, 128 and 256, `/queries` at 256 and `/fortunes` at 16 and 256. On the base it is 7: `/plaintext` at 256 and 16,384, `/json` at 256 and 512, and the same three database cells.
+- **The second run.** 8 of the branch's cells are outside, and 10 of the base's.
+- **Outside in all four runs:** `/plaintext` 256 and 16,384, `/queries` 256, and `/fortunes` 16 and 256. On the branch, `/plaintext` 1,024 and `/json` 16 are also outside in both.
+- **The cut does not close the gap.** Its gain on `/plaintext` 256 was 5.3% as it stood then (the section above), and the async entry is 18.4% to 25.9% behind the explicit one there.
+- **These runs do not rank the two trees.** The explicit entries are byte-identical programs on both sides, and their medians still moved by up to 23.3% on `/plaintext` and `/json` and 27.3% on the database cells, `/db` 16 aside. A verdict that differs between the sides is inside that drift. The interleaved tables, above and below, are what the cut is judged on.
+
+| | |
+| --- | --- |
+| Date | 2026-12-23 |
+| nish | the base is the compiler, `std/` and `runtime/` of `main` at `90cb86d7`; the branch is `0e8d396ac`, the same tree with cut 1 as it stood before review |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, 15 GiB |
+| OS | linux 6.18.44 (x64) |
+| Postgres | 16.15 (Ubuntu's package), the throwaway cluster `run.sh` starts in `build/tfb/pg` |
+| Client | wrk 4.1.0 (Debian 4.1.0-4build2), with `run.sh`'s TFB headers; `/plaintext` pipelined 16 deep through `bench/techempower/pipeline.lua` |
+| Pinning | `run.sh`'s own. Plaintext and json: server on CPU 0, wrk `-t 3` on CPUs 1-3. Database: server on CPU 0, Postgres on CPU 1, wrk `-t 2` on CPUs 2-3; one worker and 4 Postgres connections each |
+| Commands | with `PG_BIN=/usr/lib/postgresql/16/bin` exported, in each tree: `bash bench/techempower/run.sh --only plaintext`, `--only json` and `--only db`; then the same three with `--rounds 5` |
+| Order | first run base then branch for `/plaintext` and `/json`, second run branch then base throughout. The base's first database part failed at `initdb` on a directory permission and was run again last, after the second run |
+
+The script's default is now 5 rounds of 10 s (it was 3 at the regate on `ac8934e0d`), so the two runs are two runs of the same measurement. "Inside" is `run.sh`'s rule: the async median's delta against the explicit entry is no worse than minus the explicit pair's band, the gap between `entry` and its identical copy over `entry`, and a cell where the async entry had socket errors or non-2xx answers is never inside. All 100 deltas and verdicts below were compared with the ones the script printed, and all 100 agree. The spreads come from the per-round rows of `build/tfb/results.tsv`.
+
+### Cell by cell
+
+Each run column is the async entry against the explicit one, the band in brackets, and the verdict. The last two columns are the medians' change from base to branch, first run then second. The explicit column is a control, since that program does not change.
+
+| test | connections | first run, base | first run, branch | second run, base | second run, branch | async, branch vs base | explicit, branch vs base |
+| --- | ---: | --- | --- | --- | --- | ---: | ---: |
+| `/plaintext` | 256 | −25.9% (5.5%) outside | −25.2% (6.1%) outside | −18.4% (1.8%) outside | −24.6% (5.3%) outside | +2.5%, +1.4% | +1.5%, +9.7% |
+| `/plaintext` | 1,024 | −10.1% (19.8%) inside | −10.1% (3.8%) outside | −1.7% (8.0%) inside | −20.5% (1.3%) outside | −0.7%, −0.3% | −0.7%, +23.2% |
+| `/plaintext` | 4,096 | −6.9% (9.9%) inside | −14.3% (13.4%) outside | −14.4% (2.7%) outside | −1.5% (10.5%) inside | −9.6%, +4.5% | −1.8%, −9.2% |
+| `/plaintext` | 16,384 | −42.3% (7.5%) outside | −30.5% (0.8%) outside | −47.0% (3.2%) outside | −44.1% (3.4%) outside | +14.4%, −6.4% | −5.1%, −11.3% |
+| `/json` | 16 | +8.1% (6.8%) inside | −5.4% (3.3%) outside | −4.7% (2.8%) outside | −6.2% (2.7%) outside | −4.7%, −8.0% | +8.9%, −6.5% |
+| `/json` | 32 | −0.2% (2.4%) inside | +14.4% (4.3%) inside | −7.6% (8.1%) inside | +1.6% (0.1%) inside | +4.6%, +7.4% | −8.8%, −2.4% |
+| `/json` | 64 | −2.6% (5.0%) inside | +11.1% (15.2%) inside | −4.8% (1.1%) outside | −8.0% (1.1%) outside | +1.4%, −1.3% | −11.2%, +2.1% |
+| `/json` | 128 | +3.4% (6.4%) inside | −16.3% (14.5%) outside | −10.9% (11.0%) inside | −8.2% (8.3%) inside | −4.8%, +27.1% | +17.6%, +23.3% |
+| `/json` | 256 | −23.4% (0.0%) outside | −19.6% (15.2%) outside | −0.7% (3.3%) inside | +10.4% (7.2%) inside | −6.1%, +18.2% | −10.5%, +6.3% |
+| `/json` | 512 | −37.6% (17.1%) outside | −9.7% (14.9%) inside | +6.1% (27.9%) inside | −0.4% (0.6%) inside | +31.2%, +9.9% | −9.3%, +17.1% |
+| `/db` | 16 | −0.3% (54.2%) inside | +67.4% (11.8%) inside | +103.4% (13.9%) inside | +133.5% (140.8%) inside | −28.4%, −6.0% | −57.3%, −18.1% |
+| `/db` | 64 | +31.5% (9.2%) inside | +16.4% (15.5%) inside | −13.2% (15.7%) inside | +4.7% (5.6%) inside | −10.7%, +7.8% | +0.8%, −10.6% |
+| `/db` | 256 | +35.3% (5.5%) inside | +41.6% (8.3%) inside | +22.0% (11.6%) inside | +15.4% (20.9%) inside | +3.7%, +11.9% | −0.9%, +18.2% |
+| `/queries?queries=20` | 16 | +28.8% (3.0%) inside | −0.7% (2.1%) inside | +15.3% (0.8%) inside | +25.4% (5.8%) inside | −4.7%, +6.2% | +23.5%, −2.3% |
+| `/queries?queries=20` | 64 | +0.0% (15.5%) inside | +19.1% (0.7%) inside | +19.9% (2.8%) inside | +20.8% (3.2%) inside | +29.3%, −0.9% | +8.6%, −1.7% |
+| `/queries?queries=20` | 256 | −15.1% (10.4%) outside | −20.5% (3.6%) outside | −15.1% (2.3%) outside | −12.2% (2.1%) outside | +19.3%, +0.9% | +27.3%, −2.4% |
+| `/updates?queries=20` | 16 | +3.2% (2.1%) inside | −2.8% (8.3%) inside | −4.4% (0.8%) outside | +0.6% (0.9%) inside | −9.5%, +8.5% | −3.9%, +3.2% |
+| `/updates?queries=20` | 64 | +2.6% (5.3%) inside | +26.4% (4.8%) inside | +22.2% (2.0%) inside | +27.3% (0.2%) inside | +32.5%, +9.5% | +7.6%, +5.1% |
+| `/updates?queries=20` | 256 | +25.0% (3.8%) inside | +12.3% (5.1%) inside | +9.8% (1.8%) inside | +17.0% (2.3%) inside | −6.3%, +8.1% | +4.2%, +1.4% |
+| `/fortunes` | 16 | −29.0% (5.7%) outside | −20.1% (2.7%) outside | −32.3% (4.1%) outside | −32.2% (0.8%) outside | +2.7%, +5.5% | −8.7%, +5.3% |
+| `/fortunes` | 64 | +1.8% (7.4%) inside | −1.4% (10.2%) inside | −8.0% (7.2%) outside | −0.1% (1.8%) inside | −11.8%, +12.1% | −9.0%, +3.3% |
+| `/fortunes` | 256 | −32.0% (3.4%) outside | −24.4% (0.9%) outside | −32.8% (20.1%) outside | −25.5% (16.8%) outside | +5.8%, +10.9% | −4.7%, −0.0% |
+| `/cached-queries?count=100` | 16 | +7.9% (2.8%) inside | +7.2% (1.6%) inside | +5.3% (6.5%) inside | +1.8% (2.8%) inside | +2.5%, +6.6% | +3.1%, +10.2% |
+| `/cached-queries?count=100` | 64 | +20.0% (0.5%) inside | +16.4% (1.8%) inside | +2.6% (28.1%) inside | +8.0% (6.6%) inside | +7.0%, +12.6% | +10.3%, +7.0% |
+| `/cached-queries?count=100` | 256 | +30.2% (7.9%) inside | +47.7% (1.2%) inside | +22.9% (5.8%) inside | +32.6% (8.6%) inside | +2.9%, −2.2% | −9.3%, −9.3% |
+
+`/json` 16 is the one cell where the async median fell in both runs by more than the branch's own band. The two sides ran about 17 minutes apart, so it was measured again, interleaved, with `NISH=<branch> bash bench/serve-plain/tfb-ab.sh --base <base> --program async-main.ts --path /json --conns 16 --rounds 11 --seconds 10`:
+
+| cell, 11 rounds | base | base again | cut 1 | band | cut 1 vs base | peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/json` 16 | 112,798 (97,145–123,080) | 115,821 (105,811–126,972) | 114,900 (97,029–127,181) | 2.7% | +1.9% | 4,136 / 4,136 |
+
+The loss does not repeat, so cut 1 stays.
+
+### The four runs
+
+Figures are req/s, median [min–max] of 5 interleaved rounds of 10 s, with each round's start order rotated. In the database rows, `entry` is `db-entry` and `async` is `async-db`. `\*` marks an entry with socket errors in some round.
+
+The first run (default rounds) on the base:
+
+| test | connections | entry | entry-copy | async | band | async vs entry | verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `/plaintext` | 256 | 1,603,183 [1,484,700–1,781,832] | 1,515,358 [1,430,552–2,086,684] | 1,187,698 [1,055,502–1,339,727] | 5.5% | −25.9% | outside |
+| `/plaintext` | 1,024 | 1,314,107 [1,158,012–2,057,847] | 1,574,917 [1,057,035–1,914,338] | 1,181,086 [1,069,839–1,280,844] | 19.8% | −10.1% | inside |
+| `/plaintext` | 4,096 | 1,097,353 [1,069,308–1,162,384] | 1,206,173 [1,062,235–1,213,454] | 1,021,520 [780,293–1,240,946] | 9.9% | −6.9% | inside |
+| `/plaintext` | 16,384 | 1,217,422 [1,092,827–1,374,155] | 1,308,346\* [1,015,771–1,437,336] | 702,469 [577,047–764,405] | 7.5% | −42.3% | outside |
+| `/json` | 16 | 102,368 [82,693–119,885] | 109,377 [101,704–127,253] | 110,700 [89,519–119,313] | 6.8% | +8.1% | inside |
+| `/json` | 32 | 133,529 [125,184–145,252] | 136,731 [125,663–143,831] | 133,214 [129,944–139,916] | 2.4% | −0.2% | inside |
+| `/json` | 64 | 151,289 [129,778–158,282] | 143,722 [110,240–153,029] | 147,354 [135,044–149,589] | 5.0% | −2.6% | inside |
+| `/json` | 128 | 154,021 [121,790–182,652] | 163,905 [141,960–184,451] | 159,313 [143,522–163,552] | 6.4% | +3.4% | inside |
+| `/json` | 256 | 194,105 [129,331–249,820] | 194,117 [123,653–216,705] | 148,641 [123,846–183,391] | 0.0% | −23.4% | outside |
+| `/json` | 512 | 221,476 [178,718–278,286] | 183,704 [137,466–210,912] | 138,220 [106,719–208,368] | 17.1% | −37.6% | outside |
+| `/db` | 16 | 81,203 [74,188–93,874] | 37,214 [29,903–80,054] | 80,951 [69,134–86,474] | 54.2% | −0.3% | inside |
+| `/db` | 64 | 96,641 [74,842–99,836] | 105,520 [80,714–118,643] | 127,063 [79,058–135,172] | 9.2% | +31.5% | inside |
+| `/db` | 256 | 86,006 [81,703–129,380] | 90,760 [70,168–109,188] | 116,402 [86,077–116,653] | 5.5% | +35.3% | inside |
+| `/queries?queries=20` | 16 | 23,130 [20,326–28,315] | 23,833 [17,035–30,430] | 29,781 [23,058–31,508] | 3.0% | +28.8% | inside |
+| `/updates?queries=20` | 16 | 7,855 [6,356–8,784] | 7,691 [6,638–8,819] | 8,109 [5,856–8,359] | 2.1% | +3.2% | inside |
+| `/queries?queries=20` | 64 | 29,417 [21,835–31,804] | 24,860 [18,890–34,364] | 29,431 [25,760–36,681] | 15.5% | +0.0% | inside |
+| `/updates?queries=20` | 64 | 8,135 [6,904–8,789] | 7,702 [6,636–8,897] | 8,348 [6,273–10,535] | 5.3% | +2.6% | inside |
+| `/queries?queries=20` | 256 | 36,664 [32,131–45,080] | 32,834 [27,937–40,749] | 31,117 [29,230–38,146] | 10.4% | −15.1% | outside |
+| `/updates?queries=20` | 256 | 8,939 [8,412–10,336] | 9,277 [6,790–9,991] | 11,169 [9,537–11,692] | 3.8% | +25.0% | inside |
+| `/fortunes` | 16 | 67,460 [62,500–68,469] | 71,297 [60,352–73,951] | 47,900 [43,194–52,100] | 5.7% | −29.0% | outside |
+| `/fortunes` | 64 | 78,652 [63,957–80,630] | 72,839 [70,913–77,985] | 80,047 [65,436–85,087] | 7.4% | +1.8% | inside |
+| `/fortunes` | 256 | 73,910 [62,670–81,243] | 71,409 [67,449–80,784] | 50,275 [38,712–57,184] | 3.4% | −32.0% | outside |
+| `/cached-queries?count=100` | 16 | 74,260 [72,769–79,908] | 76,331 [70,665–81,854] | 80,124 [73,477–83,476] | 2.8% | +7.9% | inside |
+| `/cached-queries?count=100` | 64 | 79,114 [72,289–81,862] | 79,549 [79,294–83,090] | 94,959 [85,731–105,617] | 0.5% | +20.0% | inside |
+| `/cached-queries?count=100` | 256 | 81,767 [76,466–87,449] | 75,333 [65,286–89,203] | 106,430 [99,288–113,512] | 7.9% | +30.2% | inside |
+
+The first run on the branch:
+
+| test | connections | entry | entry-copy | async | band | async vs entry | verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `/plaintext` | 256 | 1,626,923 [1,293,899–1,781,692] | 1,726,601 [1,309,387–1,988,785] | 1,217,163 [1,147,361–1,297,301] | 6.1% | −25.2% | outside |
+| `/plaintext` | 1,024 | 1,304,496 [839,799–1,744,801] | 1,353,634 [916,637–1,859,078] | 1,172,776 [1,030,634–1,486,302] | 3.8% | −10.1% | outside |
+| `/plaintext` | 4,096 | 1,077,417 [863,354–1,344,454] | 933,179 [672,073–1,516,607] | 923,436 [767,681–1,018,886] | 13.4% | −14.3% | outside |
+| `/plaintext` | 16,384 | 1,155,205 [913,499–1,543,728] | 1,145,973 [1,054,355–1,359,346] | 803,304\* [454,800–842,143] | 0.8% | −30.5% | outside |
+| `/json` | 16 | 111,485 [91,948–124,466] | 115,185 [103,965–126,200] | 105,485 [91,911–135,191] | 3.3% | −5.4% | outside |
+| `/json` | 32 | 121,738 [105,643–148,512] | 127,034 [83,322–153,084] | 139,282 [94,732–159,035] | 4.3% | +14.4% | inside |
+| `/json` | 64 | 134,420 [102,932–164,009] | 154,911 [124,731–174,668] | 149,379 [112,033–175,803] | 15.2% | +11.1% | inside |
+| `/json` | 128 | 181,175 [178,173–192,973] | 154,971 [97,224–219,727] | 151,662 [123,750–179,878] | 14.5% | −16.3% | outside |
+| `/json` | 256 | 173,640 [138,934–195,799] | 147,179 [130,297–168,500] | 139,560 [106,302–173,378] | 15.2% | −19.6% | outside |
+| `/json` | 512 | 200,871 [162,023–236,965] | 170,891 [136,783–184,146] | 181,346 [142,644–220,944] | 14.9% | −9.7% | inside |
+| `/db` | 16 | 34,638 [25,192–83,668] | 30,560 [24,329–62,903] | 57,972 [28,285–66,270] | 11.8% | +67.4% | inside |
+| `/db` | 64 | 97,448 [27,653–99,828] | 112,514 [102,262–114,579] | 113,478 [43,437–126,085] | 15.5% | +16.4% | inside |
+| `/db` | 256 | 85,269 [60,312–101,937] | 92,374 [59,392–97,626] | 120,750 [78,016–127,326] | 8.3% | +41.6% | inside |
+| `/queries?queries=20` | 16 | 28,573 [21,490–31,977] | 27,969 [23,582–32,438] | 28,383 [25,805–35,325] | 2.1% | −0.7% | inside |
+| `/updates?queries=20` | 16 | 7,548 [6,335–8,603] | 8,173 [6,844–8,803] | 7,336 [6,231–8,708] | 8.3% | −2.8% | inside |
+| `/queries?queries=20` | 64 | 31,951 [28,074–35,842] | 31,743 [28,371–34,350] | 38,043 [32,426–39,045] | 0.7% | +19.1% | inside |
+| `/updates?queries=20` | 64 | 8,751 [5,668–8,849] | 8,328 [7,978–8,654] | 11,057 [9,693–11,303] | 4.8% | +26.4% | inside |
+| `/queries?queries=20` | 256 | 46,656 [44,828–49,614] | 44,995 [43,736–46,437] | 37,113 [29,490–39,177] | 3.6% | −20.5% | outside |
+| `/updates?queries=20` | 256 | 9,316 [6,929–10,335] | 9,792 [7,345–10,264] | 10,465 [10,228–12,208] | 5.1% | +12.3% | inside |
+| `/fortunes` | 16 | 61,594 [57,202–71,458] | 63,247 [62,445–68,355] | 49,217 [42,702–52,729] | 2.7% | −20.1% | outside |
+| `/fortunes` | 64 | 71,597 [66,892–80,122] | 78,886 [75,385–82,636] | 70,604 [63,640–76,754] | 10.2% | −1.4% | inside |
+| `/fortunes` | 256 | 70,408 [61,902–82,609] | 69,801 [64,371–83,050] | 53,206 [47,589–56,587] | 0.9% | −24.4% | outside |
+| `/cached-queries?count=100` | 16 | 76,590 [68,840–80,326] | 75,389 [69,917–83,575] | 82,132 [74,446–90,739] | 1.6% | +7.2% | inside |
+| `/cached-queries?count=100` | 64 | 87,298 [57,373–95,894] | 85,757 [76,008–92,398] | 101,610 [83,999–112,546] | 1.8% | +16.4% | inside |
+| `/cached-queries?count=100` | 256 | 74,157 [60,172–93,549] | 75,037 [72,845–81,767] | 109,512 [79,451–116,140] | 1.2% | +47.7% | inside |
+
+The second run (`--rounds 5`) on the base:
+
+| test | connections | entry | entry-copy | async | band | async vs entry | verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `/plaintext` | 256 | 1,706,699 [1,579,435–1,857,638] | 1,737,295 [1,524,870–2,074,828] | 1,392,235 [1,333,967–1,477,787] | 1.8% | −18.4% | outside |
+| `/plaintext` | 1,024 | 1,291,887 [1,186,081–1,490,908] | 1,394,935 [929,318–1,864,971] | 1,269,479 [1,119,832–1,436,924] | 8.0% | −1.7% | inside |
+| `/plaintext` | 4,096 | 1,323,160 [1,176,400–1,372,447] | 1,358,685 [1,200,897–1,422,626] | 1,132,528 [1,039,673–1,326,201] | 2.7% | −14.4% | outside |
+| `/plaintext` | 16,384 | 1,437,068 [1,217,416–1,535,404] | 1,391,782 [1,208,400–1,495,783] | 761,963 [726,284–1,015,811] | 3.2% | −47.0% | outside |
+| `/json` | 16 | 126,799 [104,279–128,838] | 123,256 [105,318–130,705] | 120,827 [107,869–126,582] | 2.8% | −4.7% | outside |
+| `/json` | 32 | 140,478 [132,522–154,749] | 129,157 [127,997–175,710] | 129,745 [123,286–158,158] | 8.1% | −7.6% | inside |
+| `/json` | 64 | 159,523 [136,852–175,191] | 161,355 [135,073–198,309] | 151,839 [129,050–167,368] | 1.1% | −4.8% | outside |
+| `/json` | 128 | 181,052 [157,608–208,905] | 200,913 [172,918–231,632] | 161,261 [134,460–210,346] | 11.0% | −10.9% | inside |
+| `/json` | 256 | 193,723 [158,286–212,977] | 200,065 [169,071–220,655] | 192,399 [126,712–220,292] | 3.3% | −0.7% | inside |
+| `/json` | 512 | 158,341 [90,164–241,888] | 202,477 [86,681–211,171] | 168,017 [121,878–247,239] | 27.9% | +6.1% | inside |
+| `/db` | 16 | 39,561 [34,406–87,578] | 34,073 [30,662–39,011] | 80,457 [73,967–84,833] (4 rounds) | 13.9% | +103.4% | inside |
+| `/db` | 64 | 125,567 [44,916–127,813] | 105,819 [93,414–128,592] | 108,981 [76,628–131,546] | 15.7% | −13.2% | inside |
+| `/db` | 256 | 103,050 [98,844–121,536] | 115,041 [109,980–127,397] | 125,682 [101,996–144,796] | 11.6% | +22.0% | inside |
+| `/queries?queries=20` | 16 | 30,434 [27,827–32,469] | 30,672 [28,157–31,898] | 35,089 [31,591–37,388] | 0.8% | +15.3% | inside |
+| `/updates?queries=20` | 16 | 8,748 [7,755–9,228] | 8,680 [7,747–9,185] | 8,368 [8,069–9,344] | 0.8% | −4.4% | outside |
+| `/queries?queries=20` | 64 | 32,188 [29,465–33,409] | 31,293 [30,929–32,513] | 38,587 [38,251–39,366] | 2.8% | +19.9% | inside |
+| `/updates?queries=20` | 64 | 8,627 [8,231–9,218] | 8,803 [8,396–9,288] | 10,540 [8,792–11,258] | 2.0% | +22.2% | inside |
+| `/queries?queries=20` | 256 | 45,630 [44,684–49,767] | 44,576 [42,442–46,808] | 38,760 [33,708–40,099] | 2.3% | −15.1% | outside |
+| `/updates?queries=20` | 256 | 10,080 [9,286–10,437] | 9,898 [9,482–10,203] | 11,064 [10,042–11,808] | 1.8% | +9.8% | inside |
+| `/fortunes` | 16 | 66,184 [58,132–70,475] | 63,488 [54,188–79,835] | 44,818 [36,165–48,545] | 4.1% | −32.3% | outside |
+| `/fortunes` | 64 | 69,945 [61,531–82,122] | 74,981 [73,104–77,230] | 64,322 [61,096–82,224] | 7.2% | −8.0% | outside |
+| `/fortunes` | 256 | 64,334 [46,327–72,491] | 51,423 [45,191–82,644] | 43,214 [37,802–51,798] | 20.1% | −32.8% | outside |
+| `/cached-queries?count=100` | 16 | 69,980 [64,184–73,815] | 74,496 [69,105–79,490] | 73,704 [64,874–81,709] | 6.5% | +5.3% | inside |
+| `/cached-queries?count=100` | 64 | 81,657 [69,841–85,025] | 58,751 [56,125–75,752] | 83,795 [61,700–98,507] | 28.1% | +2.6% | inside |
+| `/cached-queries?count=100` | 256 | 81,656 [69,751–83,859] | 76,887 [47,509–86,092] | 100,371 [87,460–113,597] | 5.8% | +22.9% | inside |
+
+The second run on the branch:
+
+| test | connections | entry | entry-copy | async | band | async vs entry | verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `/plaintext` | 256 | 1,872,706 [1,494,219–2,108,510] | 1,774,120 [1,577,589–1,983,313] | 1,411,594 [1,283,313–1,503,963] | 5.3% | −24.6% | outside |
+| `/plaintext` | 1,024 | 1,591,492 [1,351,984–2,103,138] | 1,571,488 [1,439,487–1,986,249] | 1,265,414 [1,207,454–1,421,900] | 1.3% | −20.5% | outside |
+| `/plaintext` | 4,096 | 1,200,811 [1,157,482–1,290,778] | 1,326,656 [1,186,553–1,493,232] | 1,183,333 [1,135,253–1,251,145] | 10.5% | −1.5% | inside |
+| `/plaintext` | 16,384 | 1,275,036 [1,135,214–1,677,908] | 1,318,505 [1,224,934–1,595,766] | 713,047 [708,072–994,666] | 3.4% | −44.1% | outside |
+| `/json` | 16 | 118,522 [112,891–137,573] | 115,374 [114,614–135,862] | 111,207 [108,915–121,745] | 2.7% | −6.2% | outside |
+| `/json` | 32 | 137,091 [125,975–158,060] | 137,174 [130,381–149,752] | 139,312 [123,553–153,267] | 0.1% | +1.6% | inside |
+| `/json` | 64 | 162,904 [133,822–182,293] | 161,093 [132,293–192,335] | 149,795 [147,225–158,625] | 1.1% | −8.0% | outside |
+| `/json` | 128 | 223,152 [146,398–228,800] | 204,676 [151,834–223,443] | 204,924 [178,453–228,456] | 8.3% | −8.2% | inside |
+| `/json` | 256 | 205,935 [175,529–258,621] | 220,671 [181,731–239,375] | 227,352 [172,444–233,628] | 7.2% | +10.4% | inside |
+| `/json` | 512 | 185,398 [126,231–233,108] | 184,345 [124,463–284,050] | 184,587 [166,421–231,382] | 0.6% | −0.4% | inside |
+| `/db` | 16 | 32,401 [22,993–82,966] | 78,030 [25,188–82,408] | 75,665 [46,452–77,093] | 140.8% | +133.5% | inside |
+| `/db` | 64 | 112,209 [96,077–133,593] | 118,471 [98,660–128,335] | 117,534 [93,418–137,430] | 5.6% | +4.7% | inside |
+| `/db` | 256 | 121,841 [119,017–126,633] | 96,348 [94,064–121,136] | 140,584 [104,318–147,011] | 20.9% | +15.4% | inside |
+| `/queries?queries=20` | 16 | 29,720 [26,022–32,865] | 31,431 [30,721–32,453] | 37,277 [35,365–37,377] | 5.8% | +25.4% | inside |
+| `/updates?queries=20` | 16 | 9,031 [6,307–9,290] | 9,111 [7,488–9,394] | 9,083 [8,105–9,205] | 0.9% | +0.6% | inside |
+| `/queries?queries=20` | 64 | 31,651 [28,944–32,979] | 32,670 [30,160–35,521] | 38,242 [37,726–39,392] | 3.2% | +20.8% | inside |
+| `/updates?queries=20` | 64 | 9,066 [8,698–9,339] | 9,084 [8,815–9,350] | 11,543 [10,830–11,618] | 0.2% | +27.3% | inside |
+| `/queries?queries=20` | 256 | 44,520 [43,678–46,021] | 43,603 [40,200–47,073] | 39,098 [37,813–40,943] | 2.1% | −12.2% | outside |
+| `/updates?queries=20` | 256 | 10,221 [9,729–10,355] | 9,982 [9,910–10,016] | 11,960 [11,549–12,228] | 2.3% | +17.0% | inside |
+| `/fortunes` | 16 | 69,720 [66,980–79,681] | 69,147 [63,464–78,383] | 47,292 [45,047–54,139] | 0.8% | −32.2% | outside |
+| `/fortunes` | 64 | 72,224 [69,464–88,067] | 73,532 [71,414–89,060] | 72,130 [54,089–85,467] | 1.8% | −0.1% | inside |
+| `/fortunes` | 256 | 64,333 [61,538–80,801] | 75,122 [62,068–80,628] | 47,939 [41,626–49,347] | 16.8% | −25.5% | outside |
+| `/cached-queries?count=100` | 16 | 77,129 [70,221–80,334] | 74,966 [55,930–79,075] | 78,555 [66,277–81,401] | 2.8% | +1.8% | inside |
+| `/cached-queries?count=100` | 64 | 87,363 [83,904–91,031] | 81,610 [68,143–89,988] | 94,332 [90,733–103,186] | 6.6% | +8.0% | inside |
+| `/cached-queries?count=100` | 256 | 74,044 [73,312–81,105] | 67,656 [57,922–74,207] | 98,189 [91,532–117,416] | 8.6% | +32.6% | inside |
+
+**Errors.** `wrk` counted no non-2xx answer in any round. The socket errors are all read errors at `/plaintext` 16,384 in the first run: 720 in one round of the base's `entry-copy`, and 122 and 4,090 in two rounds of the branch's async entry.
+
+**One round answered nothing, and the cause is open.** In the second run on the base, the async entry's fifth `/db` 16 round read 0.00 req/s over its 10 s with no socket error. `run.sh` recorded it as `n/a`, so that median is of four rounds. The entry counted 34 refusals at the end of the round, 32 of them `sleep_cancelled` and 2 `batch_overwritten`. The section on #3550 above has the same symptom in the same cell on `6e8a7f6c`. The base does not hold cut 1, so the cut is not the cause. What stalls the entry was not looked for, and no round on the branch showed it.
+
+**Peak RSS** of the async entry is the same on both sides: 10.2 MiB on `/plaintext` and 7.1 on `/json`, and 24.9 to 26.6 on the database tests other than `/cached-queries`, which reads 15.4 on both sides in the first run, and 18.3 on the base and 20.4 on the branch in the second.
 
 <!-- http-codec-baseline:begin -->
 ## HTTP/1 codec baseline
@@ -5556,6 +5929,8 @@ Before / after is the base's time over the branch's: above 1.00x the branch is f
 One figure falls outside its bands: twitter.json's minimum, 0.94x, is a 6.4% slowdown, past its 6.0% and 6.2% bands; its median, 0.99x, is inside its 2.3% and 2.1% bands. Every other figure is inside the wider of its two bands, though several are past the narrower; for instance typed citm's 1.02x minimum is past its 0.8% before band, and the 242-byte body's 1.02x minimum past its 1.3% after band. canada.json is the float-heavy corpus whose Eisel–Lemire path calls `mulHigh`. It ran 1.01x at the minimum, inside both its bands, and 0.97x at the median, a 3% slowdown inside its 4.5% after band and past its 2.0% before band.
 
 The wasm32 build of the tokenizer was not timed and is not byte-identical. After `opt -O2` and `llc -mtriple=wasm32-wasi`, `jsonTokEiselLemire` grows from 263 to 277 instructions; every other function is unchanged. The removed `jsonTokMulHigh` left one cross product unmasked, which its sum has room for. The builtin's wasm32 sequence, like the removed P-256 helper, masks both.
+
+WP41 S4 has since left one of them unmasked, which brings `jsonTokEiselLemire` to 262: [the measurement](https://github.com/amritk/nish/blob/main/docs/wp41-mul-high.md#s4-one-cross-product-left-unmasked).
 <!-- mul-high:end -->
 <!-- sqlite-cursor:begin -->
 ## The feed through cursors against SQL
@@ -6412,11 +6787,11 @@ The verdict is **no-go**:
 <!-- web-frameworks:begin -->
 ## the-benchmarker/web-frameworks entry (WP90 S2)
 
-[bench/web-frameworks/](https://github.com/amritk/nish/blob/main/bench/web-frameworks/README.md) is the `nish/http-server` entry for the scenario v2 workload of [the-benchmarker/web-frameworks](https://github.com/the-benchmarker/web-frameworks). It is pinned to upstream commit `84788f2e0abcf8be53f0472f298f1691200e64f7`. This section records that the entry exists and how it is checked. It holds no figures: none have been measured here, and upstream publishes its own.
+[bench/web-frameworks/](https://github.com/amritk/nish/blob/main/bench/web-frameworks/README.md) is the `nish/http-server` entry for the scenario v2 workload of [the-benchmarker/web-frameworks](https://github.com/the-benchmarker/web-frameworks). It is pinned to upstream commit `2041016e52e7fc5e1e0122539954e6b711383197`. This section records that the entry exists and how it is checked. It holds no figures: none have been measured here, and upstream publishes its own.
 
 | Entry | Routes | Checked by | Figures |
 | --- | --- | --- | --- |
-| `nish/http-server` | v2: `/`, `/user/:id`, `POST /user`, `/serialization`, `/deserialization`, `/upload` | `tests/link/web_frameworks_entry`, and upstream's `.spec/run.rb` against a local server (bench/web-frameworks/README.md) | none recorded |
+| `nish/http-server` | v2: `/`, `/user/:id`, `POST /user`, `/serialization`, `/deserialization`, `/upload` | `tests/link/web_frameworks_entry`, and upstream's `.spec/run.rb` against the entry's container (bench/web-frameworks/README.md) | none recorded |
 <!-- web-frameworks:end -->
 
 <!-- httparena-held-rss:begin -->
@@ -6433,6 +6808,357 @@ Not measured by `bench/run.mjs`, which carries this section over unchanged. `ben
 
 h2c against h2c-copy in the same round differs by at most 124 kB idle and 3,824 kB holding. At the medians h2c idles 23,620 kB above none, about 23 bytes a slot, and holds 24,796 kB above it; before idled 887,688 kB above none. The 22 bytes a slot that remain are the six arrays the HTTP/2 side indexes by slot (`h2Grow` in `std/net/http-server.ts`), which every slot gets whether or not it sees a preface. `wrk`'s request rates on this box were noise and are not recorded.
 <!-- httparena-held-rss:end -->
+
+<!-- httparena-placement-reading:begin -->
+## HttpArena entry: where Nish places against four board entries on one small machine (WP71 S4)
+
+Not measured by `bench/run.mjs`, which carries this section and the tables after it over unchanged. HttpArena's own `benchmark.sh` ran each of the 21 profiles that `bench/httparena/meta.json` lists on a 4-CPU cloud container, for `nish`, a second run of `nish` as the A-vs-A side, and four entries of HttpArena's board: `rama`, `libuvcpp` and `genhttp-ioxide`, which are standard entries as `nish` is, and `proa`, which is a tuned one. `genhttp-ioxide` does not list the two gRPC profiles, so those have three peers.
+
+- **Sample commits:** the entry at `b61341c3be9647d1f73aaf5cbb0dfae1724deea2`, HttpArena at `3433ebf3eb09a8be177a36f4fe1f0b130abbd6f9`, Nish 0.74.0. The tables are the picture before the performance work that follows them.
+- **Rounds:** five for every side of every profile, with the order of the sides rotated each round, taken on 2026-12-22: 620 samples, none failed. The plain group and the TLS group ran in two containers with the same CPU model, and all sides of a profile ran in one of them. The samples are in [`bench/httparena/placement/results/`](https://github.com/amritk/nish/tree/main/bench/httparena/placement/results), and [the README](https://github.com/amritk/nish/blob/main/bench/httparena/README.md#placement-against-the-board) says how to take them again.
+- **Band:** the largest gap between the two Nish sides in one round, the larger score over the smaller, less 1. A side inside the band of Nish's median is tied with it.
+- **Not HttpArena's figures:** the server and the load generator shared the same four CPUs (the harness pins neither; the Nish entry pins each of its workers to a CPU, as it always does), and 11 profiles ran at a smaller load than the board's ([every value the host file scales](https://github.com/amritk/nish/blob/main/bench/httparena/README.md#what-the-host-file-scales)). No rate below is an HttpArena rate, and none predicts one. Read the places and ratios only.
+- **Peers as patched:** `setup.sh` changed one file of each standard peer so that it builds and starts in the container. Where the kernel has no TLS module, `genhttp-ioxide` encrypts in OpenSSL instead of the kernel, so its TLS rows are not its board configuration. The samples do not record which of the two ran.
+- **Reconnects:** `libuvcpp` reconnected 477 to 544 times in each round of `echo-ws` and `echo-ws-pipeline`, at 512 connections. No other side reconnected on those two. The cause is not known.
+
+### What the places say
+
+- **First alone (1):** `async-db`.
+- **Tied for first, ahead of at least one peer (4):** `baseline` and `limited-conn` with `libuvcpp`, `genhttp-ioxide` and `proa`; `latency-1m` with `genhttp-ioxide` and `proa`; `async` with `libuvcpp`, `genhttp-ioxide` and `proa`.
+- **Cannot be ranked (4):** every peer is inside the band on `latency-10k`, `echo-ws`, `json-h2c` and `unary-grpc`. The table prints "1 of 5" or "1 of 4" for them, which says only that no peer is ahead by more than the band.
+- **Behind at least one peer, not last (7):** `json-comp` (2 of 5), `echo-ws-limited` (2, tied with the three standard peers), `static-h2` (2, tied with `libuvcpp`), `baseline-h3` (2, tied with `libuvcpp`), `static-h3` (2, tied with `libuvcpp` and `genhttp-ioxide`), `json-tls` (3) and `8gbit` (3, tied with `rama` and `genhttp-ioxide`).
+- **Last (5):** every peer is ahead by more than the band on `echo-ws-pipeline`, `connections-1m`, `baseline-h2`, `baseline-h2c` and `unary-grpc-tls`.
+
+The best side is ahead of Nish by more than the band on 12 profiles. Each is a follow-up, not explained here:
+
+| Profile | Nish / best | Best side | A standard peer is ahead too |
+| --- | ---: | --- | --- |
+| `echo-ws-pipeline` | 0.09 | `proa` | yes |
+| `baseline-h2` | 0.27 | `proa` | yes |
+| `unary-grpc-tls` | 0.34 | `proa` | yes |
+| `baseline-h2c` | 0.34 | `rama` | yes |
+| `json-comp` | 0.63 | `proa` | no |
+| `static-h3` | 0.65 | `proa` | no |
+| `connections-1m` | 0.69 | `proa` | yes |
+| `json-tls` | 0.70 | `proa` | yes |
+| `static-h2` | 0.70 | `proa` | no |
+| `8gbit` | 0.71 | `proa` | yes |
+| `baseline-h3` | 0.72 | `proa` | no |
+| `echo-ws-limited` | 0.80 | `proa` | no |
+
+**Three bands are wide because Nish's own rounds split into two rates.** On `baseline-h2c`, `json-h2c` and `unary-grpc`, 8 of the 30 Nish rounds ran at 62,894 to 101,136 requests/s on 188% to 195% of a CPU, and the other 22 at 139,594 or more on 238% to 280%. The bands are 153.2%, 122.0% and 157.7%, so a peer at twice Nish's rate still counts as tied. `baseline-h2c` comes out last even so. The other two get no usable place. The cause is not known ([#3716](https://github.com/amritk/nish/issues/3716)).
+
+### How far to trust each place
+
+The four peers have published results at the same HttpArena commit (`site/data/results/<framework>.json`), so their order here can be checked against their order there. The table compares it at every connection count the board publishes for the profile, scoring both with the formulas of the tables below. "Pairs" counts the pairs of peers that stand in the same order in both. A place is **weak** evidence when the orders differ or when no published count is the one used here (**scaled**). "Beyond the band" means that at least one pair stands the other way round here by more than the A-vs-A band. `genhttp` is `genhttp-ioxide`.
+
+| Profile | Connections here | On the board | Peers' order here | Peers' published order | Pairs in the same order | Evidence |
+| --- | ---: | ---: | --- | --- | --- | --- |
+| `baseline` | 512 | 4,096 | proa, genhttp, libuvcpp, rama | genhttp, proa, libuvcpp, rama | 5 of 6 | **weak**: scaled; order differs, inside the band |
+| `limited-conn` | 512 | 4,096 | proa, libuvcpp, genhttp, rama | genhttp, proa, libuvcpp, rama | 4 of 6 | **weak**: scaled; order differs, beyond the band |
+| `json-comp` | 512 | 4,096; 16,384 | proa, genhttp, libuvcpp, rama | proa, genhttp, libuvcpp, rama | 6 of 6 | **weak**: scaled |
+| `latency-1m` | 128 | 1,024 | proa, genhttp, libuvcpp, rama | proa, genhttp, libuvcpp, rama | 6 of 6 | **weak**: scaled |
+| `latency-10k` | 128 | 1,024 | proa, genhttp, rama, libuvcpp | genhttp, rama, proa, libuvcpp | 4 of 6 | **weak**: scaled; order differs, inside the band |
+| `async-db` | 512 | 1,024 | genhttp, proa, rama, libuvcpp | proa, genhttp, rama, libuvcpp | 5 of 6 | **weak**: scaled; order differs, beyond the band |
+| `echo-ws` | 512 | 512; 4,096; 16,384 | proa, rama, libuvcpp, genhttp | proa, genhttp, libuvcpp, rama | 3 of 6 | **weak**: order differs, inside the band |
+| `echo-ws-pipeline` | 512 | 512; 4,096; 16,384 | proa, genhttp, rama, libuvcpp | proa, genhttp, libuvcpp, rama | 5 of 6 | **weak**: order differs, inside the band |
+| `echo-ws-limited` | 512 | 512; 4,096 | proa, libuvcpp, genhttp, rama | proa, genhttp, libuvcpp, rama | 5 of 6 | **weak**: order differs, inside the band |
+| `async` | 4,096 | 32,000 | proa, genhttp, libuvcpp, rama | proa, genhttp, libuvcpp, rama | 6 of 6 | **weak**: scaled |
+| `connections-1m` | 16,000 | 1,000,000 | proa, libuvcpp, genhttp, rama | proa, genhttp, libuvcpp, rama | 5 of 6 | **weak**: scaled; order differs, inside the band |
+| `json-tls` | 512 | 4,096 | proa, rama, libuvcpp, genhttp | proa, genhttp, rama, libuvcpp | 4 of 6 | **weak**: scaled; order differs, beyond the band |
+| `8gbit` | 32 | 512 | proa, libuvcpp, rama, genhttp | proa, genhttp, rama, libuvcpp | 3 of 6 | **weak**: scaled; order differs, beyond the band |
+| `baseline-h2` | 256 | 256; 1,024 | proa, rama, libuvcpp, genhttp | proa, genhttp, rama, libuvcpp (256); genhttp, proa, rama, libuvcpp (1,024) | 4 of 6 (256), 3 of 6 (1,024) | **weak**: order differs, beyond the band |
+| `static-h2` | 256 | 256; 1,024 | proa, libuvcpp, genhttp, rama | libuvcpp, proa, genhttp, rama (256); proa, libuvcpp, genhttp, rama (1,024) | 5 of 6 (256), 6 of 6 (1,024) | **weak**: order differs, beyond the band |
+| `baseline-h2c` | 256 | 256; 1,024; 4,096 | rama, libuvcpp, proa, genhttp | proa, genhttp, libuvcpp, rama (256); proa, genhttp, rama, libuvcpp (1,024); genhttp, proa, rama, libuvcpp (4,096) | 1 of 6 (256), 2 of 6 (1,024), 1 of 6 (4,096) | **weak**: order differs, inside the band |
+| `json-h2c` | 256 | 1,024; 4,096 | rama, proa, genhttp, libuvcpp | proa, genhttp, rama, libuvcpp | 4 of 6 | **weak**: scaled; order differs, inside the band |
+| `baseline-h3` | 64 | 64 | proa, libuvcpp, genhttp, rama | proa, genhttp, libuvcpp, rama | 5 of 6 | **weak**: order differs, inside the band |
+| `static-h3` | 64 | 64 | proa, genhttp, libuvcpp, rama | proa, genhttp, libuvcpp, rama | 6 of 6 | same order at the same load |
+| `unary-grpc` | 256 | 256; 1,024 | proa, rama, libuvcpp | proa, libuvcpp, rama | 2 of 3 | **weak**: order differs, inside the band |
+| `unary-grpc-tls` | 256 | 256; 1,024 | proa, rama, libuvcpp | proa, libuvcpp, rama | 2 of 3 | **weak**: order differs, beyond the band |
+
+- The orders agree at every compared count on 4 of the 21 profiles: `json-comp`, `latency-1m`, `async` and `static-h3`. The first three are scaled, which leaves `static-h3` as the only place that is not weak evidence by this rule. Even there the gaps differ: `genhttp-ioxide` published twice `libuvcpp`'s rate and leads it by 3% here.
+- On 7 profiles a pair of peers is reversed by more than the band: `limited-conn`, `async-db`, `json-tls`, `8gbit`, `baseline-h2`, `static-h2` and `unary-grpc-tls`. That includes `async-db`, the one profile Nish leads alone.
+- On the other 10 the reversed pairs are inside the band. The band is Nish's own spread, so it says nothing about how steady the peers are. On `json-h2c` it hides a clear reversal: `rama` is 1.81 times `genhttp-ioxide` here and their rounds do not overlap, while the board has `genhttp-ioxide` ahead at both counts it publishes.
+- Over all the compared counts, 137 of 192 pairs stand in the same order.
+
+These places compare the sides on this machine. They do not show what rank Nish would take on HttpArena's.
+<!-- httparena-placement-reading:end -->
+
+<!-- httparena-placement:begin -->
+### Profiles of the plain group
+
+- `baseline`, `limited-conn`, `json-comp`, `latency-1m`, `latency-10k`, `async-db`, `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited`, `async`, `connections-1m`: Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, 16 GiB, HttpArena `3433ebf3eb09`, Nish 0.74.0 with the entry of `b61341c3be96`, harness `22fdb4e9`, machine `73405306`.
+- rama: not as the board runs it, because setup.sh changed `frameworks/rama/src/server.rs`.
+- libuvcpp: not as the board runs it, because setup.sh changed `frameworks/libuvcpp/Dockerfile`.
+- genhttp-ioxide: not as the board runs it, because setup.sh changed `frameworks/genhttp-ioxide/Program.cs`.
+
+| Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
+| --- | --- | --- | --- | --- | --- | --- |
+| `baseline` | requests/s | 313,111 | 334,332 (proa, tuned) | 0.94 | 27.9% | 1 of 5, tied with libuvcpp, genhttp-ioxide, proa |
+| `limited-conn` | requests/s | 202,542 | 229,708 (proa, tuned) | 0.88 | 20.2% | 1 of 5, tied with libuvcpp, genhttp-ioxide, proa |
+| `json-comp` | requests/s x (smallest body / own body)^2 | 49,657 | 78,828 (proa, tuned) | 0.63 | 22.3% | 2 of 5 |
+| `latency-1m` | latency score of 100 | 91.1 | 94.1 (proa, tuned) | 0.97 | 12.6% | 1 of 5, tied with genhttp-ioxide, proa |
+| `latency-10k` | latency score of 100 | 88.8 | 95.4 (proa, tuned) | 0.93 | 25.0% | 1 of 5, tied with rama, libuvcpp, genhttp-ioxide, proa |
+| `async-db` | requests/s | 43,685 | 43,685 (nish) | 1.00 | 7.2% | 1 of 5 |
+| `echo-ws` | requests/s | 377,845 | 412,861 (proa, tuned) | 0.92 | 13.1% | 1 of 5, tied with rama, libuvcpp, genhttp-ioxide, proa |
+| `echo-ws-pipeline` | requests/s | 618,089 | 6,647,600 (proa, tuned) | 0.09 | 8.5% | 5 of 5 |
+| `echo-ws-limited` | requests/s | 226,162 | 284,399 (proa, tuned) | 0.80 | 23.3% | 2 of 5, tied with rama, libuvcpp, genhttp-ioxide |
+| `async` | requests/s | 246,202 | 263,845 (proa, tuned) | 0.93 | 37.3% | 1 of 5, tied with libuvcpp, genhttp-ioxide, proa |
+| `connections-1m` | held-connection score of 100 | 67.9 | 98.7 (proa, tuned) | 0.69 | 10.5% | 5 of 5 |
+
+**`baseline`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 334,332 | 241,060 to 347,944 |
+| nish-again | standard | 5 | 318,535 | 268,043 to 368,793 |
+| nish | standard | 5 | 313,111 | 286,019 to 370,385 |
+| genhttp-ioxide | standard | 5 | 305,156 | 264,861 to 316,127 |
+| libuvcpp | standard | 5 | 271,909 | 259,888 to 308,433 |
+| rama | standard | 5 | 221,784 | 189,930 to 238,736 |
+
+**`limited-conn`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 229,708 | 177,202 to 250,529 |
+| libuvcpp | standard | 5 | 204,560 | 173,043 to 213,709 |
+| nish | standard | 5 | 202,542 | 177,243 to 215,237 |
+| nish-again | standard | 5 | 187,909 | 172,805 to 212,988 |
+| genhttp-ioxide | standard | 5 | 181,213 | 156,441 to 199,583 |
+| rama | standard | 5 | 161,868 | 143,724 to 164,961 |
+
+**`json-comp`** (requests/s x (smallest body / own body)^2)
+
+| Side | Mode | Rounds | Median | Min to max | requests/s | bytes a response |
+| --- | --- | --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 78,828 | 77,337 to 84,007 | 97,803 (95,843 to 104,169) | 1,444 (1,443 to 1,444) |
+| nish | standard | 5 | 49,657 | 44,614 to 51,802 | 104,542 (93,940 to 109,127) | 1,881 (1,881 to 1,883) |
+| nish-again | standard | 5 | 47,533 | 42,365 to 51,921 | 100,064 (89,162 to 109,512) | 1,881 (1,881 to 1,883) |
+| genhttp-ioxide | standard | 5 | 32,540 | 31,634 to 34,135 | 56,904 (55,256 to 59,688) | 1,714 (1,713 to 1,715) |
+| libuvcpp | standard | 5 | 23,921 | 21,590 to 26,856 | 29,141 (26,247 to 32,667) | 1,430 (1,429 to 1,431) |
+| rama | standard | 5 | 21,974 | 20,955 to 23,741 | 21,959 (20,956 to 23,736) | 1,296 (1,296 to 1,297) |
+
+**`latency-1m`** (latency score of 100)
+
+| Side | Mode | Rounds | Median | Min to max | requests/s | CPU a request | p99 | mean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 94.1 | 92.3 to 96.4 | 39,948 (39,940 to 39,976) | 11.72 us (11.59 us to 12.71 us) | 574 us (448 us to 645 us) | 120 us (108 us to 179 us) |
+| nish | standard | 5 | 91.1 | 77.9 to 94.2 | 39,968 (39,938 to 39,973) | 10.89 us (10.12 us to 13.50 us) | 2.73 ms (1.86 ms to 2.87 ms) | 160 us (137 us to 225 us) |
+| genhttp-ioxide | standard | 5 | 86.4 | 77.8 to 89.7 | 39,955 (39,940 to 39,959) | 14.32 us (13.59 us to 16.70 us) | 793 us (637 us to 1.29 ms) | 136 us (104 us to 144 us) |
+| nish-again | standard | 5 | 82.9 | 72.0 to 92.4 | 39,952 (39,910 to 39,965) | 12.81 us (10.69 us to 14.76 us) | 2.68 ms (2.12 ms to 2.99 ms) | 174 us (150 us to 276 us) |
+| libuvcpp | standard | 5 | 76.1 | 74.9 to 82.0 | 39,957 (39,946 to 39,971) | 18.12 us (15.70 us to 18.29 us) | 1.06 ms (649 us to 1.28 ms) | 144 us (128 us to 165 us) |
+| rama | standard | 5 | 74.5 | 73.6 to 75.5 | 39,952 (39,949 to 39,957) | 19.61 us (18.71 us to 19.83 us) | 859 us (815 us to 992 us) | 139 us (134 us to 152 us) |
+
+**`latency-10k`** (latency score of 100)
+
+| Side | Mode | Rounds | Median | Min to max | requests/s | CPU a request | p99 | mean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 95.4 | 85.7 to 99.3 | 9,992 (9,984 to 9,992) | 16.44 us (15.11 us to 20.87 us) | 248 us (218 us to 289 us) | 126 us (107 us to 144 us) |
+| nish-again | standard | 5 | 88.8 | 70.9 to 89.2 | 9,991 (9,988 to 9,992) | 16.30 us (15.33 us to 22.90 us) | 1.67 ms (1.42 ms to 2.12 ms) | 149 us (142 us to 179 us) |
+| nish | standard | 5 | 88.8 | 83.0 to 89.8 | 9,988 (9,982 to 9,992) | 16.09 us (14.82 us to 18.43 us) | 1.47 ms (1.12 ms to 1.70 ms) | 145 us (135 us to 150 us) |
+| genhttp-ioxide | standard | 5 | 86.0 | 73.1 to 90.7 | 9,991 (9,984 to 9,993) | 20.95 us (19.59 us to 26.02 us) | 259 us (224 us to 333 us) | 121 us (104 us to 184 us) |
+| rama | standard | 5 | 85.3 | 84.6 to 87.6 | 9,990 (9,990 to 9,993) | 22.78 us (20.95 us to 23.26 us) | 233 us (221 us to 281 us) | 100 us (97 us to 114 us) |
+| libuvcpp | standard | 5 | 79.7 | 74.3 to 85.1 | 9,992 (9,987 to 9,994) | 24.99 us (22.64 us to 28.49 us) | 273 us (215 us to 277 us) | 112 us (104 us to 137 us) |
+
+**`async-db`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| nish | standard | 5 | 43,685 | 42,819 to 44,840 |
+| nish-again | standard | 5 | 42,811 | 41,817 to 43,511 |
+| genhttp-ioxide | standard | 5 | 34,477 | 34,099 to 35,918 |
+| proa | tuned | 5 | 22,949 | 20,244 to 25,149 |
+| rama | standard | 5 | 21,827 | 20,932 to 23,028 |
+| libuvcpp | standard | 5 | 17,143 | 16,778 to 18,171 |
+
+**`echo-ws`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 412,861 | 401,920 to 453,396 |
+| nish-again | standard | 5 | 388,175 | 344,999 to 424,264 |
+| nish | standard | 5 | 377,845 | 371,622 to 423,376 |
+| rama | standard | 5 | 364,264 | 331,145 to 411,000 |
+| libuvcpp | standard | 5 | 356,787 | 326,356 to 375,532 |
+| genhttp-ioxide | standard | 5 | 352,217 | 336,967 to 369,315 |
+
+**`echo-ws-pipeline`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 6,647,600 | 6,224,096 to 7,116,611 |
+| genhttp-ioxide | standard | 5 | 4,428,864 | 4,229,795 to 4,933,926 |
+| rama | standard | 5 | 4,374,972 | 4,126,563 to 4,456,902 |
+| libuvcpp | standard | 5 | 4,367,142 | 4,104,236 to 4,526,825 |
+| nish-again | standard | 5 | 622,190 | 562,578 to 646,207 |
+| nish | standard | 5 | 618,089 | 565,127 to 675,108 |
+
+**`echo-ws-limited`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 284,399 | 214,142 to 329,566 |
+| libuvcpp | standard | 5 | 230,655 | 212,867 to 248,222 |
+| nish | standard | 5 | 226,162 | 182,323 to 258,046 |
+| nish-again | standard | 5 | 224,853 | 201,904 to 229,084 |
+| genhttp-ioxide | standard | 5 | 222,840 | 197,997 to 236,053 |
+| rama | standard | 5 | 212,644 | 180,814 to 219,782 |
+
+**`async`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 263,845 | 224,240 to 269,541 |
+| nish-again | standard | 5 | 246,645 | 177,225 to 259,384 |
+| nish | standard | 5 | 246,202 | 222,076 to 269,578 |
+| genhttp-ioxide | standard | 5 | 191,649 | 172,673 to 237,145 |
+| libuvcpp | standard | 5 | 184,914 | 131,791 to 200,086 |
+| rama | standard | 5 | 121,037 | 116,048 to 132,335 |
+
+**`connections-1m`** (held-connection score of 100)
+
+| Side | Mode | Rounds | Median | Min to max | held | CPU a request | memory a connection | p50 | p99 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 98.7 | 96.8 to 99.9 | 16,000 (16,000 to 16,000) | 44.95 us (42.22 us to 46.80 us) | 4.9 KiB (4.9 KiB to 5.0 KiB) | 119 us (116 us to 126 us) | 324 us (301 us to 597 us) |
+| libuvcpp | standard | 5 | 79.7 | 78.0 to 81.2 | 16,000 (16,000 to 16,000) | 69.83 us (66.13 us to 73.24 us) | 7.8 KiB (7.8 KiB to 7.8 KiB) | 139 us (135 us to 146 us) | 382 us (350 us to 783 us) |
+| genhttp-ioxide | standard | 5 | 76.7 | 74.8 to 78.0 | 16,000 (16,000 to 16,000) | 48.92 us (44.16 us to 53.24 us) | 26.0 KiB (25.8 KiB to 26.1 KiB) | 125 us (118 us to 128 us) | 394 us (381 us to 508 us) |
+| rama | standard | 5 | 76.3 | 74.3 to 79.5 | 16,000 (16,000 to 16,000) | 49.96 us (46.06 us to 51.36 us) | 24.5 KiB (24.4 KiB to 24.5 KiB) | 116 us (111 us to 120 us) | 434 us (295 us to 644 us) |
+| nish-again | standard | 5 | 69.1 | 65.5 to 71.4 | 16,000 (16,000 to 16,000) | 51.73 us (43.79 us to 59.20 us) | 50.3 KiB (50.2 KiB to 50.4 KiB) | 114 us (103 us to 124 us) | 1.55 ms (1.06 ms to 1.73 ms) |
+| nish | standard | 5 | 67.9 | 64.6 to 71.1 | 16,000 (16,000 to 16,000) | 52.27 us (46.06 us to 58.24 us) | 50.3 KiB (50.3 KiB to 50.4 KiB) | 115 us (104 us to 125 us) | 1.73 ms (1.35 ms to 2.12 ms) |
+
+### Profiles of the tls group
+
+- `json-tls`, `8gbit`, `baseline-h2`, `static-h2`, `baseline-h2c`, `json-h2c`, `baseline-h3`, `static-h3`, `unary-grpc`, `unary-grpc-tls`: Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, 16 GiB, HttpArena `3433ebf3eb09`, Nish 0.74.0 with the entry of `b61341c3be96`, harness `22fdb4e9`, machine `37d7bd39`.
+- rama: not as the board runs it, because setup.sh changed `frameworks/rama/src/server.rs`.
+- libuvcpp: not as the board runs it, because setup.sh changed `frameworks/libuvcpp/Dockerfile`.
+- genhttp-ioxide: not as the board runs it, because setup.sh changed `frameworks/genhttp-ioxide/Program.cs`.
+
+| Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
+| --- | --- | --- | --- | --- | --- | --- |
+| `json-tls` | requests/s | 89,855 | 128,709 (proa, tuned) | 0.70 | 13.0% | 3 of 5 |
+| `8gbit` | latency score of 100 | 63.7 | 90.2 (proa, tuned) | 0.71 | 23.0% | 3 of 5, tied with rama, genhttp-ioxide |
+| `baseline-h2` | requests/s | 220,763 | 813,607 (proa, tuned) | 0.27 | 6.0% | 5 of 5 |
+| `static-h2` | requests/s | 80,430 | 114,554 (proa, tuned) | 0.70 | 18.6% | 2 of 5, tied with libuvcpp |
+| `baseline-h2c` | requests/s | 247,657 | 721,122 (rama) | 0.34 | 153.2% | 5 of 5 |
+| `json-h2c` | requests/s | 139,594 | 296,188 (rama) | 0.47 | 122.0% | 1 of 5, tied with rama, libuvcpp, genhttp-ioxide, proa |
+| `baseline-h3` | requests/s | 278,412 | 384,879 (proa, tuned) | 0.72 | 20.0% | 2 of 5, tied with libuvcpp |
+| `static-h3` | requests/s | 39,929 | 61,682 (proa, tuned) | 0.65 | 28.1% | 2 of 5, tied with libuvcpp, genhttp-ioxide |
+| `unary-grpc` | requests/s | 242,351 | 581,854 (proa, tuned) | 0.42 | 157.7% | 1 of 4, tied with rama, libuvcpp, proa |
+| `unary-grpc-tls` | requests/s | 178,727 | 520,451 (proa, tuned) | 0.34 | 8.9% | 4 of 4 |
+
+**`json-tls`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 128,709 | 119,713 to 163,079 |
+| rama | standard | 5 | 106,839 | 88,575 to 119,594 |
+| nish-again | standard | 5 | 94,394 | 77,981 to 101,578 |
+| nish | standard | 5 | 89,855 | 81,720 to 103,934 |
+| libuvcpp | standard | 5 | 75,789 | 63,351 to 80,359 |
+| genhttp-ioxide | standard | 5 | 70,604 | 46,392 to 83,675 |
+
+**`8gbit`** (latency score of 100)
+
+| Side | Mode | Rounds | Median | Min to max | requests/s | CPU a request | p99 | mean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 90.2 | 87.9 to 91.8 | 4,985 (4,981 to 4,988) | 54.65 us (46.65 us to 56.10 us) | 1.71 ms (1.07 ms to 1.94 ms) | 364 us (360 us to 382 us) |
+| libuvcpp | standard | 5 | 85.1 | 80.4 to 87.4 | 4,988 (4,985 to 4,990) | 75.49 us (73.03 us to 87.51 us) | 595 us (457 us to 768 us) | 207 us (194 us to 223 us) |
+| rama | standard | 5 | 74.2 | 69.5 to 82.0 | 4,992 (4,988 to 4,993) | 77.71 us (64.28 us to 98.06 us) | 1.88 ms (835 us to 2.20 ms) | 389 us (367 us to 409 us) |
+| nish | standard | 5 | 63.7 | 60.6 to 73.5 | 4,966 (4,963 to 4,972) | 85.86 us (68.52 us to 93.95 us) | 6.67 ms (5.51 ms to 7.40 ms) | 466 us (434 us to 501 us) |
+| nish-again | standard | 5 | 62.1 | 55.9 to 63.8 | 4,966 (4,961 to 4,971) | 89.94 us (86.15 us to 103.30 us) | 7.55 ms (6.71 ms to 9.35 ms) | 492 us (449 us to 552 us) |
+| genhttp-ioxide | standard | 5 | 60.5 | 58.5 to 66.8 | 4,987 (4,984 to 4,991) | 102.65 us (90.21 us to 118.46 us) | 3.86 ms (3.00 ms to 6.50 ms) | 444 us (420 us to 497 us) |
+
+**`baseline-h2`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 813,607 | 695,415 to 889,686 |
+| rama | standard | 5 | 734,268 | 614,378 to 771,597 |
+| libuvcpp | standard | 5 | 676,126 | 606,365 to 785,956 |
+| genhttp-ioxide | standard | 5 | 635,803 | 569,685 to 689,430 |
+| nish-again | standard | 5 | 223,372 | 216,641 to 226,503 |
+| nish | standard | 5 | 220,763 | 210,806 to 225,295 |
+
+**`static-h2`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 114,554 | 103,764 to 132,818 |
+| libuvcpp | standard | 5 | 83,505 | 76,345 to 96,487 |
+| nish | standard | 5 | 80,430 | 66,753 to 87,974 |
+| nish-again | standard | 5 | 74,176 | 69,179 to 84,628 |
+| genhttp-ioxide | standard | 5 | 50,079 | 46,649 to 52,181 |
+| rama | standard | 5 | 36,040 | 30,409 to 38,675 |
+
+**`baseline-h2c`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| rama | standard | 5 | 721,122 | 617,224 to 757,964 |
+| libuvcpp | standard | 5 | 680,413 | 643,683 to 717,391 |
+| proa | tuned | 5 | 629,763 | 577,549 to 877,159 |
+| genhttp-ioxide | standard | 5 | 627,667 | 491,775 to 730,118 |
+| nish | standard | 5 | 247,657 | 98,073 to 299,907 |
+| nish-again | standard | 5 | 223,661 | 97,824 to 433,082 |
+
+**`json-h2c`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| rama | standard | 5 | 296,188 | 245,044 to 310,085 |
+| proa | tuned | 5 | 292,955 | 267,221 to 332,922 |
+| genhttp-ioxide | standard | 5 | 163,990 | 138,524 to 180,033 |
+| nish-again | standard | 5 | 148,732 | 62,894 to 184,498 |
+| libuvcpp | standard | 5 | 145,099 | 132,201 to 150,964 |
+| nish | standard | 5 | 139,594 | 81,415 to 164,338 |
+
+**`baseline-h3`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 384,879 | 372,317 to 457,135 |
+| nish | standard | 5 | 278,412 | 270,100 to 310,924 |
+| nish-again | standard | 5 | 259,012 | 230,009 to 315,201 |
+| libuvcpp | standard | 5 | 240,797 | 216,345 to 260,529 |
+| genhttp-ioxide | standard | 5 | 227,014 | 208,987 to 245,735 |
+| rama | standard | 5 | 188,965 | 158,179 to 196,882 |
+
+**`static-h3`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 61,682 | 48,816 to 62,863 |
+| nish | standard | 5 | 39,929 | 37,969 to 42,591 |
+| nish-again | standard | 5 | 37,170 | 33,242 to 42,073 |
+| genhttp-ioxide | standard | 5 | 32,272 | 31,146 to 40,431 |
+| libuvcpp | standard | 5 | 31,353 | 26,084 to 35,201 |
+| rama | standard | 5 | 22,561 | 21,234 to 25,336 |
+
+**`unary-grpc`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 581,854 | 517,021 to 590,137 |
+| rama | standard | 5 | 381,952 | 354,795 to 404,589 |
+| libuvcpp | standard | 5 | 314,743 | 312,143 to 361,952 |
+| nish | standard | 5 | 242,351 | 215,080 to 259,027 |
+| nish-again | standard | 5 | 220,540 | 85,310 to 308,568 |
+
+- genhttp-ioxide: its own meta.json does not list this profile.
+
+**`unary-grpc-tls`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 520,451 | 513,208 to 559,487 |
+| rama | standard | 5 | 334,353 | 283,526 to 365,170 |
+| libuvcpp | standard | 5 | 295,201 | 257,295 to 317,377 |
+| nish | standard | 5 | 178,727 | 154,418 to 179,316 |
+| nish-again | standard | 5 | 168,135 | 163,944 to 176,866 |
+
+- genhttp-ioxide: its own meta.json does not list this profile.
+<!-- httparena-placement:end -->
 
 <!-- http-lazy-slots:begin -->
 ## Http1Server lazy slots: start-up RSS and throughput (WP39 H1, #744)
@@ -7986,6 +8712,97 @@ compiles to the context form's loop instruction for instruction still times
 like the floor, so the gap is code or data placement, not the loop. The
 design note has the figures.
 
+## WP59 S3: two memories against one
+
+What the wasm-host profile's new default, two memories, costs against the
+`--memories 1` fallback: `node bench/wasm-memories/run.mjs`. Design and the
+reading of these figures are in
+[`docs/wp59-wasm-arena-memory.md`](https://github.com/amritk/nish/blob/main/docs/wp59-wasm-arena-memory.md#58-what-the-copies-cost-measured-s3).
+
+The run: `taskset -c 2 node bench/wasm-memories/run.mjs --rounds 15 --base
+build/seed/bin/nish`, on an `Intel(R) Xeon(R) Processor @ 2.10GHz` under
+Node v22.24.0, pinned to CPU 2. 15 interleaved rounds, each running every
+side once, the order turned by one a round. Each figure is the median over
+the rounds with its min–max. The bench code is this stage's squash commit
+(#3544); `base` is the last release, nish 0.74.0. To rerun from `main`:
+`taskset -c 2 node bench/wasm-memories/run.mjs --base <compiler>`. Every
+side but `base` is built by this checkout's compiler from one source and
+links with an explicit `--memories`, so those sides compare links, not
+compilers; `base` compiles with the release and links over one memory with
+this checkout's runtime, so it times the release's codegen.
+
+The graph drive, `tests/module-storage/persist/graph.ts` at 20,000 steps
+(9,999 compactions), ms as `drive.mjs graph` prints it. `two'` is a
+byte-identical copy of `two`:
+
+| Side | Median | Spread | vs `one` |
+| --- | ---: | ---: | ---: |
+| `one` (`--memories 1`) | 1057.6 | 990.00–1121.20 | 1.000× |
+| `two` (the default) | 1085.3 | 977.40–1119.30 | 1.026× |
+| `two'` | 1094.4 | 955.30–1123.20 | 1.035× |
+| `base` (nish 0.74.0, one memory) | 1051.7 | 897.40–1101.90 | 0.994× |
+
+A-vs-A band (`two'` / `two`, per round): 0.880–1.128×. `two` is 1.026×,
+inside the band: the budget, 1.00× within the band, is met. The band is
+wide, though, and both two-memory sides ran slower than `one` by median (2.6%
+and 3.5%), so this run does not rule out a real cost of a few percent. Three
+earlier runs of 5 rounds each: the stage's first draft, in which graph.ts
+linked the whole crossing runtime, put `two` at 1.023× against a
+0.987–1.017× band; the stage before its last merge of `main`, 0.985× against
+0.947–1.152×; and this checkout, on a noisier machine just before the
+15-round run, 1.178× against 0.997–1.182×, with `one`'s own rounds spread
+over 1090.50–1545.90 ms.
+
+Module size, bytes of `.wasm`:
+
+| Module | One memory | Two memories | Difference |
+| --- | ---: | ---: | ---: |
+| graph.ts | 11704 | 12249 | +545 |
+| sweep, 4 KiB | 1076 | 2478 | +1402 |
+| sweep, 64 KiB | 1076 | 2479 | +1403 |
+| sweep, 1 MiB | 1077 | 2481 | +1404 |
+| sweep, 4 MiB | 1077 | 2481 | +1404 |
+
+A module that crosses no value (graph.ts exports no storage to the page
+and takes and returns numbers) links only the page helpers and memory 1's
+declaration, +545 bytes, inside the +1 KiB budget. The `wasm-size` rows of
+`tests/run.js` measure +309 for add and for results, and +462 for encoded. A
+module that crosses values links the exchange area, the lend records, the
+mirror copies and the host-import wrappers: the sweep, which wraps one host
+import, is +1,402, and the `wasm-size` rows measure +1,145 (label), +1,492
+(arrays) and +1,548 (the wasm-arena client, which crosses arrays and strings
+and wraps host imports). Those are over +1 KiB, and the owner accepted up to
+2,200 bytes for them on #1953 (2026-12-22). Two constants in
+`tests/runtime-budgets.js` hold the line: `WASM_TWO_MEMORY_PAGE_OVERHEAD`,
+1,024 bytes, for a module that crosses no value, and
+`WASM_TWO_MEMORY_OVERHEAD`, 2,200, for one that does. The `wasm-size` section
+fails past either. For each row it also pads the one-memory module by exactly
+its ceiling, which must pass, and by one byte more, which must fail.
+
+The sweep, µs per export call. `touch` adds one to the storage's first word;
+`chatter` calls a host import 1,000 times and touches no storage itself.
+The last column is the sweep's own A-vs-A pair, a byte-identical copy of
+each two-memory module, per round:
+
+| Exported storage | Export | One memory | Two memories | Ratio | A-vs-A band |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 4 KiB | `touch` | 0.01 (0.01–0.01) | 0.08 (0.07–0.08) | 8.39× | 0.82–1.13× |
+| 64 KiB | `touch` | 0.01 (0.01–0.01) | 3.03 (2.93–3.07) | 314.40× | 0.97–1.21× |
+| 1 MiB | `touch` | 0.01 (0.01–0.01) | 87.26 (73.62–97.76) | 9095.48× | 0.77–1.03× |
+| 4 MiB | `touch` | 0.01 (0.01–0.01) | 674.33 (610.94–725.04) | 70206.12× | 0.85–1.15× |
+| 4 KiB | `chatter` | 4.43 (3.98–4.78) | 71.73 (63.53–76.26) | 16.21× | 0.90–1.12× |
+| 64 KiB | `chatter` | 4.75 (3.58–4.80) | 2976.10 (2913.31–3537.01) | 626.11× | 0.86–1.20× |
+| 1 MiB | `chatter` | 4.75 (3.58–7.39) | 85133.46 (70783.42–95841.47) | 17905.12× | 0.89–1.24× |
+| 4 MiB | `chatter` | 4.77 (4.42–5.15) | 654049.51 (603688.35–724501.12) | 137197.59× | 0.95–1.16× |
+
+Every ratio lies far past its row's A-vs-A band, whose widest is
+0.89–1.24×. A crossing costs about the storage's size in copies: at 64 KiB,
+3.03 µs a plain call against WP59 §5.7's estimate of 2.3–2.4 µs, and 2.98 ms for
+an export that calls an import 1,000 times against the estimated
+2.3–2.4 ms, both inside WP59 §5.7's "good to within 2×". The one-memory `touch`
+column is rounded to two decimals; its ratios are taken from the unrounded
+medians.
+
 ## WP56 S0: a file generator's peak memory by file count
 
 A generator reads one 24,992,104-byte OpenAPI-shaped spec of 8,000 schemas,
@@ -8188,3 +9005,461 @@ that and its other causes of failure with stand-ins for the servers.
 So the statement stays as it is, with no `FOR UPDATE` step. The stress covers
 20 ids. For 500 the evidence is the plan alone, and a hash join that built its
 hash from `v`, or needed more than one batch, would not keep the order.
+
+## WP56 S2: a file generator with a string builder
+
+The generator of
+[WP56 S0](#wp56-s0-a-file-generators-peak-memory-by-file-count), run again with
+`builder.ts` beside `naive.ts` and `today.ts`:
+`bash bench/wp56-generator/run.sh`. `builder.ts` is `today.ts` with a
+`builder()` from `nish:string` where `today.ts` pushes into `parts`, and it
+writes the same files, which the script checks. "Over the 0-file run" is what
+generation added on top of the spec and the model.
+
+The run: Intel(R) Xeon(R) Processor @ 2.30GHz, 4 threads, `taskset -c 1`, 5
+interleaved rounds. Each figure is a median with its spread, MB is 1,000,000
+bytes, and a `band` is the largest gap in any one round between a program and
+a byte-identical copy of itself. The bench code is the squash commit on `main`
+that adds this section; both runs below were at a pre-squash branch commit
+whose bench code the squash carries unchanged.
+
+| generator | output | written, MB | peak RSS, MB | spread | band | over the 0-file run, MB | wall, ms | spread | band |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
+| `naive.ts` | 0 files | 0.00 | 85.13 | 85.13 to 85.13 | 0.13 | 0.00 | 104 | 90 to 121 | 14 |
+| `naive.ts` | 1,000 files | 2.56 | 164.04 | 164.04 to 164.04 | 0.00 | 78.91 | 135 | 130 to 149 | 26 |
+| `naive.ts` | 2,000 files | 5.12 | 276.76 | 276.76 to 276.76 | 0.00 | 191.63 | 202 | 194 to 210 | 13 |
+| `naive.ts` | 4,000 files | 10.25 | 593.95 | 593.95 to 593.95 | 0.00 | 508.82 | 395 | 374 to 463 | 48 |
+| `naive.ts` | 8,000 files | 20.50 | 1608.32 | 1608.31 to 1608.32 | 0.00 | 1523.19 | 938 | 900 to 1100 | 260 |
+| `today.ts` | 0 files | 0.00 | 85.14 | 85.13 to 85.14 | 0.00 | 0.00 | 94 | 90 to 129 | 16 |
+| `today.ts` | 1,000 files | 2.56 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 101 | 96 to 110 | 13 |
+| `today.ts` | 2,000 files | 5.12 | 85.27 | 85.27 to 85.27 | 0.00 | 0.13 | 116 | 110 to 121 | 10 |
+| `today.ts` | 4,000 files | 10.25 | 85.40 | 85.40 to 85.40 | 0.00 | 0.26 | 134 | 130 to 189 | 53 |
+| `today.ts` | 8,000 files | 20.50 | 85.92 | 85.92 to 85.92 | 0.00 | 0.79 | 210 | 168 to 248 | 82 |
+| `today.ts` | one file, 3,951 schemas | 10.00 | 155.39 | 155.39 to 155.39 | 0.00 | 70.25 | 134 | 125 to 151 | 9 |
+| `builder.ts` | 0 files | 0.00 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 98 | 91 to 109 | 13 |
+| `builder.ts` | 1,000 files | 2.56 | 85.14 | 85.13 to 85.14 | 0.00 | 0.00 | 105 | 96 to 162 | 48 |
+| `builder.ts` | 2,000 files | 5.12 | 85.27 | 85.27 to 85.27 | 0.00 | 0.13 | 111 | 108 to 121 | 23 |
+| `builder.ts` | 4,000 files | 10.25 | 85.40 | 85.40 to 85.40 | 0.00 | 0.26 | 145 | 133 to 166 | 31 |
+| `builder.ts` | 8,000 files | 20.50 | 85.79 | 85.79 to 85.79 | 0.00 | 0.66 | 180 | 168 to 248 | 40 |
+| `builder.ts` | one file, 3,951 schemas | 10.00 | 105.19 | 105.19 to 105.19 | 0.00 | 20.05 | 126 | 107 to 148 | 21 |
+
+| gate | `naive.ts` | `today.ts` | `builder.ts` |
+| --- | --- | --- | --- |
+| G1: 8,000 files peak within the band of 1,000 | missed: 1444.28 MB over, band 0.00 | missed: 0.79 MB over, band 0.00 | missed: 0.66 MB over, band 0.00 |
+| G2: one 10 MB file within 2.5× its size over the 0-file run | not run: it has no single-file mode | missed: 155.39 MB, limit 110.14 MB | met: 105.19 MB, limit 110.14 MB |
+
+`builder.ts` meets G2. Its one 10.00 MB file costs 20.05 MB over the 0-file
+run, against 70.25 MB for `today.ts`: the text once in the builder, and once
+more in the string `toString` makes for the write.
+
+It misses G1, as `today.ts` does, because `index.ts` has one line per file and
+the program holds the whole of it before writing it.
+`bash bench/wp56-generator/run.sh --no-index` measures copies of the three
+programs that write no index. It was run straight after the run above, on the
+same CPU, with 5 interleaved rounds:
+
+| generator | output | written, MB | peak RSS, MB | spread | band | over the 0-file run, MB | wall, ms | spread | band |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
+| `naive-no-index.ts` | 0 files | 0.00 | 85.00 | 85.00 to 85.13 | 0.13 | 0.00 | 96 | 88 to 203 | 93 |
+| `naive-no-index.ts` | 1,000 files | 2.53 | 85.13 | 85.13 to 85.13 | 0.00 | 0.13 | 106 | 95 to 129 | 29 |
+| `naive-no-index.ts` | 2,000 files | 5.06 | 85.13 | 85.13 to 85.13 | 0.00 | 0.13 | 120 | 113 to 122 | 27 |
+| `naive-no-index.ts` | 4,000 files | 10.12 | 85.13 | 85.13 to 85.13 | 0.00 | 0.13 | 153 | 135 to 167 | 20 |
+| `naive-no-index.ts` | 8,000 files | 20.25 | 85.26 | 85.26 to 85.26 | 0.00 | 0.26 | 182 | 166 to 198 | 64 |
+| `today-no-index.ts` | 0 files | 0.00 | 85.14 | 85.00 to 85.14 | 0.13 | 0.00 | 93 | 87 to 104 | 17 |
+| `today-no-index.ts` | 1,000 files | 2.53 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 101 | 97 to 128 | 26 |
+| `today-no-index.ts` | 2,000 files | 5.06 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 124 | 104 to 131 | 14 |
+| `today-no-index.ts` | 4,000 files | 10.12 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 136 | 129 to 147 | 17 |
+| `today-no-index.ts` | 8,000 files | 20.25 | 85.14 | 85.12 to 85.14 | 0.01 | 0.00 | 179 | 176 to 202 | 33 |
+| `builder-no-index.ts` | 0 files | 0.00 | 85.14 | 85.00 to 85.14 | 0.13 | 0.00 | 90 | 81 to 111 | 26 |
+| `builder-no-index.ts` | 1,000 files | 2.53 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 104 | 93 to 119 | 10 |
+| `builder-no-index.ts` | 2,000 files | 5.06 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 120 | 118 to 122 | 15 |
+| `builder-no-index.ts` | 4,000 files | 10.12 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 132 | 130 to 151 | 50 |
+| `builder-no-index.ts` | 8,000 files | 20.25 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 176 | 165 to 194 | 22 |
+
+Without the index, `builder.ts` and `today.ts` meet G1: neither peak differs
+between 1,000 and 8,000 files. `naive.ts` still misses it, by 0.13 MB with a
+band of 0.00. Wall time is listed for scale and no gate reads it.
+
+## WP109 S10: how much of a TLS response is AES-GCM
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged.
+WP109 S10 planned wider AES-GCM kernels (VAES and VPCLMULQDQ) in
+`runtime/runtime-aes.c`, and first asked whether a faster cipher could move
+`static-h2` past its band. By arithmetic from the shares below, with the
+encodings the profile asks for, a cipher twice as fast, which is what the plan
+assumed, does not. A free one does not either, so the kernels were not written.
+
+The question is one of share. The placement run above gives `static-h2` a band
+of 18.6% and `json-tls` one of 13.0%. By Amdahl's law a cipher twice as fast
+passes 18.6% only if AES-GCM is at least 31.4% of the time, and a cipher that
+costs nothing only from 15.7%. For `json-tls` the two are 23.0% and 11.5%.
+
+**The run:** 2026-12-23, `main` at `c01db586`, Intel(R) Xeon(R) Processor @
+2.30GHz, 4 CPUs, with VAES and VPCLMULQDQ present and unused. The server is
+`bench/httparena/main.ts` built with
+`nish -g --allow-panics --profile speed --link`, against a byte-identical copy
+of itself. There were 5 interleaved rounds with the order of the two swapped
+each round, and every counted response was a 2xx. The client is h2load (nghttp2
+1.59.0), `-D 4 --warm-up-time=2`. `perf record -a -e cpu-clock -F 999` sampled
+the whole machine for 3.2 s after the warm-up. The connections were open by
+then, and no sample fell in the RSA code of a handshake. "AES-GCM" is the
+samples in the kernels of `runtime/runtime-aes.c`. The `json-tls` rows were
+taken after the others, in 5 rounds of their own.
+
+- **One worker:** the server on CPU 0 and h2load on CPUs 1 to 3,
+  `-c 32 -m 32 -t 2`. The share is of the server's CPU time.
+- **Four workers:** the server and h2load share CPUs 0 to 3, as the placement
+  run's did, `-c 256 -m 32 -t 4`, or `--h1 -c 512 -t 4` for `json-tls`. The
+  share is of the server's and h2load's CPU time together, because a cycle
+  saved in one is only a part of what the two compete for.
+- **Encodings:** `static-h2` sends `accept-encoding: br;q=1, gzip;q=0.8`
+  ([WP73](https://github.com/amritk/nish/blob/main/docs/wp73-brotli.md)), so the "br, gzip" rows are the profile's load and
+  the decision rests on them. They carry 17.4 KB per response. The placement
+  run at HttpArena `3433ebf3eb09` recorded 16.8 KB
+  (`bench/httparena/placement/results/tls/static-h2.jsonl`, bandwidth over
+  rate). The "none" rows send no such header, so each file goes out whole at
+  41 KB. **That is not the profile's load**; they show how the share grows
+  with the bytes.
+- **`json-tls` bodies:** the 8 items of
+  `tests/link/httparena_entry/dataset.json` repeated to 50. The row asks for
+  10, 20 and 30 of them, 3.6 KB per response, chosen to match the 3.7 KB the
+  placement run recorded. The "larger" row asks for 25, 40 and 50, the counts
+  `json-comp` uses, at 6.6 KB. Neither sends an `accept-encoding`.
+
+The driver, the seal bench, the two variants and the commands that ran them
+are not in the repository. They are given in full in the "Reproducing" section
+of [PR #3867](https://github.com/amritk/nish/pull/3867).
+
+Each cell is a median and its spread. The band is the largest gap in one round
+between the two copies, the larger rate over the smaller, less 1.
+
+| shape | encodings | side | requests/s | band | AES-GCM, % |
+| --- | --- | --- | ---: | ---: | ---: |
+| `static-h2`, one worker | br, gzip | server | 18,566 (16,998 to 22,531) | 66.6% | 10.94 (9.16 to 12.66) |
+| | | its copy | 16,783 (12,108 to 23,218) | | 11.53 (10.43 to 13.33) |
+| `static-h2`, four workers | br, gzip | server | 71,852 (63,460 to 75,810) | 34.2% | 10.23 (9.43 to 10.41) |
+| | | its copy | 68,135 (53,607 to 76,987) | | 10.20 (9.96 to 11.04) |
+| not the profile's load: `static-h2`, one worker | none | server | 15,142 (13,435 to 17,563) | 36.7% | 20.47 (19.22 to 20.58) |
+| | | its copy | 14,351 (9,826 to 15,046) | | 19.63 (17.59 to 20.74) |
+| not the profile's load: `static-h2`, four workers | none | server | 48,221 (45,246 to 53,423) | 11.0% | 16.88 (15.01 to 18.09) |
+| | | its copy | 47,938 (44,064 to 51,714) | | 15.68 (14.97 to 17.60) |
+| `json-tls`, four workers | none | server | 140,475 (139,122 to 165,030) | 18.4% | 5.02 (4.89 to 5.40) |
+| | | its copy | 151,753 (141,353 to 166,086) | | 5.01 (4.71 to 5.32) |
+| `json-tls`, four workers, larger | none | server | 104,638 (95,176 to 117,865) | 7.3% | 6.27 (5.64 to 6.36) |
+| | | its copy | 105,622 (99,721 to 112,300) | | 6.18 (5.61 to 6.60) |
+
+What the largest share seen in each shape would allow, which is arithmetic from
+the share and not a measurement:
+
+| shape | encodings | largest share | cipher twice as fast | cipher free |
+| --- | --- | ---: | ---: | ---: |
+| `static-h2`, one worker | br, gzip | 13.33% | 1.07x | 1.15x |
+| `static-h2`, four workers | br, gzip | 11.04% | 1.06x | 1.12x |
+| not the profile's load: `static-h2`, one worker | none | 20.74% | 1.12x | 1.26x |
+| not the profile's load: `static-h2`, four workers | none | 18.09% | 1.10x | 1.22x |
+| `json-tls`, four workers | none | 5.40% | 1.03x | 1.06x |
+| `json-tls`, four workers, larger | none | 6.60% | 1.03x | 1.07x |
+
+With the load `static-h2` sends, a cipher twice as fast gives at most 1.07x and
+a free one at most 1.15x, both inside the 18.6% band. `json-tls` stays inside
+its 13.0% the same way at both body sizes. Every one of those is also inside
+this run's own band for its row. Only the load the profile does not send would
+let a free cipher past 18.6%, and there a real one would have to be more than
+four times as fast.
+
+What this run does not show:
+
+- "AES-GCM" leaves out the part of GCM written in Nish, such as the length
+  block's GHASH in `std/crypto/aes.ts`, which wider kernels would not replace.
+- With four workers, h2load takes part of the same CPUs. Of the server's time
+  alone, AES-GCM on `static-h2` with br, gzip is 15.56% (14.43 to 16.76). If
+  the server had the machine to itself, a cipher twice as fast would give 1.09x
+  at the largest of those, inside 18.6%. A free one would give 1.20x, just past
+  it, and a real one would have to be about 16 times as fast to pass. The
+  placement run shares its CPUs, so this is not its case.
+- The files are stand-ins, random bytes at sizes chosen for this run and not
+  HttpArena's: 14 with a `.br` of 3 to 20 KB and 6 `.woff2` of 22 to 45 KB,
+  which matches the recorded bytes per response but not each file. Larger files
+  raise the AES-GCM share.
+- The plan put AES-GCM at about 32% of `static-h2`, 11% of `static-h3` and 8%
+  of `json-tls`. No `static-h2` row here reaches 32%, and how the plan's figure
+  was taken was not checked. At 32%, a cipher twice as fast would give 1.19x,
+  just past the 18.6% band.
+- `static-h3` was not run. At the plan's 11% share a cipher twice as fast gives
+  1.06x, and its band in the placement run is 28.1%.
+- One machine was measured, with h2load run directly and not through
+  HttpArena's `benchmark.sh`.
+
+### The two array clears in a record's seal
+
+`seal` in `std/net/tls/record.ts` and `aesGcmSeal` in `std/crypto/aes.ts` each
+clear a new array and then fill it. S10 also asked whether either clear could
+go. Both stay, because neither replacement gained time past the band.
+
+Median ns per `TlsRecordProtection.seal` with AES-128-GCM, 9 rounds in shuffled
+order on the same CPU model, `taskset -c 1`, `--profile speed`. `main` is
+`c01db586`, and the other sides are that commit with one change. Every side
+produced the same checksum:
+
+| side | 64 B | 1,400 B | 16,384 B |
+| --- | ---: | ---: | ---: |
+| `main` | 186 (154 to 226) | 623 (567 to 819) | 5,969 (5,267 to 7,670) |
+| its copy | 164 (154 to 233) | 599 (568 to 862) | 5,612 (5,239 to 8,123) |
+| `plaintext` made by `data.slice` when the record has no padding | 160 (153 to 204) | 592 (556 to 706) | 5,518 (5,336 to 6,057) |
+| `out` made by `withCapacity(plaintext, sealed)` and encrypted in place | 174 (166 to 207) | 625 (575 to 845) | 5,815 (5,337 to 8,117) |
+
+The largest gap in one round between `main` and its copy was 49.4%, 38.4% and
+36.7% at the three sizes. By cachegrind, the `slice` side ran 3.5% fewer
+instructions over the whole program and the `withCapacity` side 0.2% more. The
+`slice` side also needs a second path: a padded record relies on the zeroes,
+and `slice` can only be used when `data` holds a byte past the window, as this
+bench's did. It copies one byte past the caller's window before writing the
+content type over it. The `withCapacity` side would leave plaintext, not
+zeroes, in the output if the cipher ever returned without writing.
+
+## WP92 S6: flexbox layout of 10,000 nodes
+
+`bench/ui-layout` lays out one page of exactly 10,000 nodes with
+`std/ui/layout.ts`. In the `open` form every box takes its size from its
+content. In the `boxed` form each row has a width and a height, which stops a
+change there. For each form it times the first frame, a frame after the window's
+width changed, and a frame after one text took another width. Building the page
+and writing the text are outside the clock.
+
+```sh
+node bench/ui-layout/run.mjs --rounds 41 --cpu 2
+```
+
+An Intel(R) Xeon(R) Processor @ 2.30GHz, 41 interleaved rounds pinned to CPU 2,
+at the change that adds `std/ui/layout`, on top of `main` at `fbdbc8bf`.
+`head-copy` is the same binary copied, so the two columns differ only by noise.
+Times are microseconds a frame:
+
+| row | nodes laid out | head, median | head, best | spread | copy, median | copy, best | spread | A-vs-A |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `open-first` | 10000 | 4943.05 | 4458.58 | 112.8% | 4898.21 | 4529.40 | 199.0% | 0.9% |
+| `open-resize` | 2930 | 1443.07 | 1387.77 | 60.6% | 1434.38 | 1356.45 | 124.0% | 0.6% |
+| `open-leaf` | 5 | 20.57 | 20.08 | 114.0% | 20.66 | 20.07 | 160.5% | 0.4% |
+| `boxed-first` | 10000 | 4672.42 | 4133.63 | 170.4% | 4689.34 | 4247.28 | 140.5% | 0.4% |
+| `boxed-resize` | 3032 | 1657.24 | 1575.78 | 152.1% | 1649.18 | 1587.98 | 199.0% | 0.5% |
+| `boxed-leaf` | 3 | 0.88 | 0.86 | 134.4% | 0.87 | 0.85 | 167.7% | 0.6% |
+
+The machine was shared and the spreads are wide, so read these as sizes and not
+as a baseline a later change can be held to: a difference under the A-vs-A band
+means nothing, and one a few times above it needs a quieter machine. The node
+counts are exact and the bench fails when two runs differ.
+
+By the medians, a text edit in the `open` page costs about 1/240 of that page's
+first frame, and one in the `boxed` page about 1/5000. The five nodes of the
+first are the page, its section, the row, and the row's spacer and text, whose
+widths depend on each other. No other engine was timed.
+
+## The C runtime as native objects in a speed link (#915)
+
+A `speed` link compiles the C runtime to LLVM bitcode, so full LTO optimises
+the runtime and the program together on every link.
+[#907](https://github.com/amritk/nish/pull/907) timed a link with the runtime
+as native objects instead, but recorded no gate for it. This section runs the
+gates for that option alone, with thin LTO, and with `--lto-partitions`.
+**None of the three replaces what `main` ships.** Each has a faster median
+link, and each makes at least 62 of the 102 counted programs execute more
+instructions.
+
+`main` is `efa6a132`. The other sides are that commit with the patch at the end
+of this section, which is not in the tree. `NISH_LTO_EXP` picks the side: unset
+or `main`, `native`, `native-thin` or `native-parts`. The runtime cache's key
+does not include it, so each side ran with its own `XDG_CACHE_HOME`:
+
+| side | runtime | program | partitions |
+| --- | --- | --- | --- |
+| `main` | bitcode, `-flto` | `-flto` | 1 |
+| native | native objects | `-flto` | 1 |
+| native + thin | native objects | `-flto=thin` | none |
+| native + partitions | native objects | `-flto` | 4 |
+
+`main` links with one partition here because the machine is x86-64.
+`scripts/build.sh` passes `--lto-partitions` only on a target without
+control-flow landing pads, so neither x86-64 nor arm64 gets it. The last side
+forces it on.
+
+### Link time
+
+Seconds for `nish --link --profile speed` of `tests/link/net_relay_f64`, 5
+interleaved rounds with the order changed each round, median (min to max). Cold
+starts with an empty runtime cache; warm has the runtime's objects cached.
+Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs in a shared container, not pinned
+because a link uses all four; clang and lld 18.1.3. Every binary gave the
+expected output and exit code:
+
+| side | cold s | warm s | binary, bytes |
+| --- | ---: | ---: | ---: |
+| `main` | 16.65 (15.03 to 19.00) | 15.98 (14.75 to 18.34) | 1,146,192 |
+| `main` again | 16.00 (15.23 to 19.80) | 15.16 (14.26 to 18.42) | 1,146,192 |
+| native | 13.81 (13.38 to 16.07) | 12.84 (12.57 to 16.10) | 1,000,824 |
+| native + thin | 7.37 (7.22 to 8.39) | 6.42 (6.30 to 6.57) | 997,240 |
+| native + partitions | 10.80 (10.59 to 13.26) | 10.02 (9.73 to 10.27) | 1,003,048 |
+
+The A-vs-A band, the largest gap in one round between `main` and `main` again,
+was 27.2% cold and 12.1% warm. By medians, native is 1.21x cold, inside that
+band, and 1.24x warm, past it, though its slowest warm link overlaps `main`'s
+range. Native + thin is 2.26x cold and 2.49x warm, and native + partitions
+1.54x and 1.59x, all past the band.
+
+#907's own cold medians, from an older commit in another container and so not
+comparable with this table, were 11.47 s for its base, 9.77 s native, 5.10 s
+native + thin and 7.47 s native + partitions.
+
+### The gates
+
+One pass of each gate for each side, on the same machine as the link table. The
+counts are therefore one round, with no spread:
+
+| gate | `main` | native | native + thin | native + partitions |
+| --- | ---: | ---: | ---: | ---: |
+| `npm run size-report`, `speed` row, bytes | 5,312 | 5,312 | 5,312 | 5,312 |
+| `npm run size-report`, `size` row, bytes | 5,296 | 5,296 | 5,296 | 5,296 |
+| `node bench/run.mjs --instructions --check`, rows over their pin | 20 | 52 | 71 | 68 |
+| programs more than 0.1% above `main` | | 62 | 82 | 84 |
+| programs more than 0.1% below `main` | | 10 | 8 | 6 |
+| programs within 0.1% of `main` | | 30 | 12 | 12 |
+| programs more than 5% above `main` | | 17 | 40 | 19 |
+| median change against `main` | | +0.45% | +3.36% | +1.04% |
+| `node tests/run.js performance` | 542 passed | 542 passed | 542 passed | 542 passed |
+
+- **size-report** does not tell the options apart. Its program, `add`, calls
+  nothing in the runtime, and every row it printed was the same on all four
+  sides. The link table's last column is the only size evidence here.
+- **instructions** exits 1 on every side, `main` included, because the pins
+  were counted on another machine. So compare each side with `main`, counted in
+  the same container: the rows "above", "below" and "within" do. They
+  cover 102 programs. The 103rd row, `self-compile`, runs the same compiler
+  binary on every side. 21 of the programs, counted a second time on each side in
+  unstripped builds, gave the same counts exactly.
+- **performance** passes on every side but does not test the option. The seed
+  links the compiler under test with its own packaged `build.sh`, and the
+  suite links its programs with `clang -O2`, so no link in it reads the patch.
+
+### Where the instructions go
+
+Cachegrind instructions for the whole program, then for one function that carries
+a large part of the change, on unstripped builds. 0 means the function was
+inlined away. These are `node bench/run.mjs --instructions --only <programs>`,
+with `strip_flag` in the patched `scripts/build.sh` emptied for this run only:
+
+| program | side | whole program, `main` | whole program, side | function | `main` | side |
+| --- | --- | ---: | ---: | --- | ---: | ---: |
+| `builder-loop` | native | 62,358,936 | 98,385,308 (+57.8%) | `nish_str_from_i32` | 0 | 16,286,151 |
+| `std-date` | native | 141,710,238 | 197,522,021 (+39.4%) | `nish_str_from_i32` | 0 | 31,744,000 |
+| `std-failure` | native | 269,911,493 | 362,011,942 (+34.1%) | `nish_arena_release` | 0 | 76,677,117 |
+| `std-gfx-scale` | native | 152,491,729 | 190,030,083 (+24.6%) | `nish_floor` | 0 | 24,906,948 |
+| `await-all-nowait` | native | 46,415,449 | 16,419,763 (-64.6%) | `main` | 46,014,428 | 16,000,521 |
+| `Permute` | native + thin | 222,349,761 | 276,505,536 (+24.4%) | `Permute.permute` | 222,166,000 | 276,326,000 |
+| `crypto-sha512` | native + thin | 87,403,462 | 107,562,494 (+23.1%) | `Sha512Engine.compress` | 74,834,862 | 87,140,748 |
+| `fib` | native + partitions | 339,194,306 | 354,124,802 (+4.4%) | `fib` | 339,041,470 | 353,971,822 |
+
+With native objects, a runtime function the program calls in a loop stays a
+call: LTO can no longer inline it. Thin LTO and partitions then add a cost in
+the program's own code, on programs native alone leaves within 0.1% of `main`,
+such as `Permute` and `fib`. `await-all-nowait` goes the other way, and why its
+loop is shorter without the runtime's bitcode was not looked into.
+
+### What this run does not show
+
+- macOS with ld64, which has no `--lto-partitions`.
+- The GNU ld fallback, for a machine without lld.
+- Any core count other than 4.
+- The `getconf` and `sysctl` fallbacks for the core count. `nproc` answered
+  here.
+- arm64, or a target without landing pads, where `main` does pass
+  `--lto-partitions`. Thin LTO or partitions with the runtime left as bitcode
+  were not run again either; #907 has those.
+- Run time. The gates count instructions, and no program was timed.
+- Any link but `net_relay_f64`'s.
+
+<details><summary>The patch, against <code>scripts/build.sh</code> at <code>efa6a132</code></summary>
+
+```diff
+diff --git a/scripts/build.sh b/scripts/build.sh
+index 098e8dac..90289780 100755
+--- a/scripts/build.sh
++++ b/scripts/build.sh
+@@ -847,6 +847,11 @@ fi
+ # scripts/bootstrap.sh needs. ld64 and GNU ld have no such flag and link as
+ # before, and so does every other profile. The count comes from nproc (Linux),
+ # else getconf (both), else sysctl (macOS).
++exp="${NISH_LTO_EXP:-main}"
++case "$profile" in speed|size) ;; *) exp=main ;; esac
++if [ "$exp" = native-thin ]; then
++  for k in "${!optimise[@]}"; do [ "${optimise[$k]}" != -flto ] || optimise[$k]=-flto=thin; done
++fi
+ lto_parts=()
+ # The speed profile's SLP choice (`slp` above), handed to the LTO code
+ # generator, which clang's driver does not forward -mllvm to. lld and ld64
+@@ -856,7 +861,7 @@ if [ "$profile" = speed ] && { [ "$lld" = 1 ] || [ "$(uname -s)" = Darwin ]; };
+   # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
+   lto_opts=(-Wl,-mllvm,-slp-vectorize-hor=false)
+ fi
+-if [ "$profile" = speed ] && [ "$lld" = 1 ] && [ "$landing" = 0 ]; then
++if [ "$profile" = speed ] && [ "$lld" = 1 ] && { [ "$landing" = 0 ] || [ "$exp" = native-parts ]; }; then
+   cores=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null ||
+     sysctl -n hw.ncpu 2>/dev/null || echo 1)
+   # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
+@@ -880,6 +885,10 @@ compile+=(${optimise[@]+"${optimise[@]}"})
+ # `slp`: they keep LLVM's default, which no bench of theirs was measured off.
+ native_compile=("${compile[@]}")
+ compile+=(${slp[@]+"${slp[@]}"})
++runtime_compile=()
++for flag in "${compile[@]}"; do
++  case "$exp:$flag" in main:*) runtime_compile+=("$flag") ;; *:-flto|*:-flto=thin) ;; *) runtime_compile+=("$flag") ;; esac
++done
+ # A program's modules are .ll alone, and clang warns that a -U it cannot
+ # apply to one went unused, so their compile leaves the FORTIFY pair out.
+ module_compile=()
+@@ -1057,7 +1066,7 @@ sqlite_units() {
+   while IFS= read -r unit; do
+     flags=()
+     for flag in "$@"; do
+-      case "$flag" in -flto) ;; *) flags+=("$flag") ;; esac
++      case "$flag" in -flto|-flto=thin) ;; *) flags+=("$flag") ;; esac
+     done
+     (cd -- "$sqlite_dir" && exec "$CC" "${flags[@]}" "${sqlite_defs[@]}" -I. -c "$unit" -o "$to/${unit%.c}.o") &
+     pids+=("$!")
+@@ -1110,7 +1119,7 @@ gfx_objects() {
+   mkdir -p -- "$work/gfx"
+   flags=()
+   for flag in "$@"; do
+-    case "$flag" in -flto) ;; *) flags+=("$flag") ;; esac
++    case "$flag" in -flto|-flto=thin) ;; *) flags+=("$flag") ;; esac
+   done
+   while IFS= read -r unit; do
+     (cd -- "$gfx_dir" && exec "$CC" "${flags[@]}" -I. -I"$gfx_prefix/include" -c "$unit" -o "$work/gfx/${unit%.c}.o") ||
+@@ -1163,7 +1172,7 @@ if [ -n "$objects_to" ]; then
+   # the first link that compiled it was run in.
+   runtime_dir=$(dirname -- "$runtime")
+   for unit in runtime.c $halves runtime-async.c; do
+-    (cd -- "$runtime_dir" && exec "$CC" "${compile[@]}" -c "$unit" -o "$objects_to/${unit%.c}.o") &
++    (cd -- "$runtime_dir" && exec "$CC" "${runtime_compile[@]}" -c "$unit" -o "$objects_to/${unit%.c}.o") &
+     pids+=("$!")
+   done
+   join_jobs || { echo "error: the runtime did not compile" >&2; exit 1; }
+@@ -1233,6 +1242,17 @@ case "$profile" in
+   speed|size)
+     # A link of --runtime-from objects compiles nothing, so it takes no `slp`.
+     if [ -n "$objects_from" ]; then slp=(); fi
++    if [ "$exp" != main ] && [ -z "$objects_from" ]; then
++      make_work
++      for k in "${!inputs[@]}"; do
++        case "${inputs[$k]##*/}" in
++          runtime.c|runtime-*.c)
++            "$CC" "${runtime_compile[@]}" -c "${inputs[$k]}" -o "$work/exp-$k.o" &
++            pids+=("$!"); inputs[$k]="$work/exp-$k.o" ;;
++        esac
++      done
++      join_jobs || { echo "error: the runtime did not compile" >&2; exit 1; }
++    fi
+     "$CC" "${common[@]}" "${optimise[@]}" ${slp[@]+"${slp[@]}"} ${lto_parts[@]+"${lto_parts[@]}"} ${lto_opts[@]+"${lto_opts[@]}"} \
+       "${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"} "${inputs[@]}" ${link_libs[@]+"${link_libs[@]}"} ${gfx_libs[@]+"${gfx_libs[@]}"} "${syslibs[@]}" -o "$out" ;;
+   wasm|wasm-host)
+```
+
+</details>

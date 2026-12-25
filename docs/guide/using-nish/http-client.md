@@ -110,8 +110,13 @@ answer was cut off part way, or that was never answered, is not sent again.
 In an `async` function, `await fetch(url, init)` fetches without holding up
 the process: while it looks the name up, connects, runs the TLS handshake of
 an https URL, writes and waits for the answer, the program's other tasks run
-([Async functions](../language/async.md)). Two fetches under
-`awaitAll` are in flight together:
+([Async functions](../language/async.md)).
+
+A program that imports `nish/net/serve` or `nish/net/handler` cannot import
+`nish/net/fetch` as well (`NL3028`): a server uses
+[`nish/net/upstream`](calling-services.md).
+
+Two fetches under `awaitAll` are in flight together:
 
 <!-- nish:ok -->
 ```ts
@@ -379,8 +384,10 @@ export const main = (): i32 => {
   `HTTP_E_BODY_TOO_LARGE` when it passes the cap.
 - **A coding the client cannot decode fails** with `HTTP_E_CONTENT_CODING`:
   Brotli, Zstandard, or two codings one on the other. A corrupt or cut-off
-  stream is `HTTP_E_PROTOCOL`. When you read in pieces, the bytes before the
-  fault have already been given to you: use them only once `read` answers 0.
+  stream is `HTTP_E_PROTOCOL`, and so is a gzip header longer than 16,384 bytes,
+  such as one with a very long file name. When you read in pieces, the bytes
+  before the fault have already been given to you: use them only once `read`
+  answers 0.
 - **Where a decoding error arrives depends on the client.** `fetchSync` answers
   with the response, and the first read of its body that meets the fault fails.
   The async `fetch` reads the body before it answers, so the `fetch` itself
@@ -533,6 +540,188 @@ that hold a URL together are escaped too.
 A path segment keeps a `\`, and `.` and `..` keep their meaning however they are
 encoded. Refuse all three in a segment you did not choose, or the server may
 read a different path from the one you built.
+
+## Reading an event stream
+
+A server that sends events as they happen answers with
+`Content-Type: text/event-stream`, the format a browser's `EventSource`
+reads: a chat model's reply token by token, a build's log, a price feed.
+`nish/net/sse` turns the bytes `body.read` answers into events, wherever the
+reads cut them:
+
+<!-- nish:ok -->
+```ts
+import { HttpOptions, HttpRequest, HttpResponse, fetchSync } from "nish/net/fetch";
+import { httpFieldBytes, mediaTypeParse } from "nish/net/http-fields";
+import { SSE_EVENT, SseLimits, SseParser } from "nish/net/sse";
+
+/** Whether a `Content-Type` value names an event stream. */
+const isEventStream = (value: string | null): boolean => {
+  const bytes = httpFieldBytes(value ?? "");
+  const type = mediaTypeParse(bytes, 0, toI32(bytes.length));
+  return type !== null && type.type === "text" && type.subtype === "event-stream";
+};
+
+/** The data of the event `next` just answered, as text. */
+const dataOf = (events: SseParser): string => {
+  const held = events.buffer();
+  const start = events.dataStart;
+  const end = toI32(Math.min(toI64(start) + toI64(events.dataLength), toI64(held.length)));
+  return start >= 0 && start <= end && end <= held.length ? String.fromBytes(held, start, end) : "";
+};
+
+export const main = (): i32 => {
+  const req = new HttpRequest("GET", "http://127.0.0.1:8080/events");
+  req.header("Accept", "text/event-stream");
+  const options = new HttpOptions();
+  options.readTimeoutMs = 0;
+  options.maxBodyBytes = 1099511627776;
+  const res: HttpResponse | null = fetchSync(req, options);
+  if (res === null) {
+    console.error("the fetch failed");
+    return 1;
+  }
+  if (res.status !== 200 || !isEventStream(res.header("content-type"))) {
+    console.error("not an event stream");
+    res.body.client.close();
+    return 1;
+  }
+  const events = new SseParser(new SseLimits());
+  const buf: u8[] = new Array<u8>(16384);
+  let n = res.body.read(buf, 0, toI32(buf.length));
+  while (n > 0) {
+    let off: i32 = 0;
+    while (off >= 0 && off < n) {
+      const next = toI64(off) + toI64(events.feed(buf, off, n - off));
+      off = next < toI64(n) ? toI32(next) : n;
+      const got = events.next();
+      if (got === SSE_EVENT) {
+        console.log(dataOf(events));
+      } else if (got < 0) {
+        console.error("a line or an event is over the limit");
+        res.body.client.close();
+        return 1;
+      }
+    }
+    n = res.body.read(buf, 0, toI32(buf.length));
+  }
+  return n < 0 ? 1 : 0;
+};
+```
+
+`feed` takes bytes up to the end of one event and says how many it took, and
+`next` answers `SSE_EVENT` once for that event, so each is handled as soon as
+its last line has arrived, while the stream is still open. The event is not
+copied out: its data is `events.dataLength` bytes of `events.buffer()` from
+`events.dataStart`, and its type is `eventLength` bytes from `eventStart`,
+none for an event that names no type. Both are overwritten by the next `feed`. The
+bytes are as the server sent them, so check that they are UTF-8 if it matters
+to you. An event the stream ends inside is not answered.
+
+Two fetch options are about streams:
+
+- `readTimeoutMs` ends a fetch whose server says nothing for 30 seconds, which
+  a quiet stream does; 0 waits for ever. A server that sends a comment line
+  every so often lets you keep a timeout longer than that.
+- `maxBodyBytes` counts the whole stream, so the default ends it after
+  256 MiB.
+
+`SseLimits` is what one line (64 KiB by default) and one event (1 MiB) may
+hold. Past either, `next` answers `SSE_ERR_LINE_TOO_LONG` or
+`SSE_ERR_EVENT_TOO_LARGE` from then on. The parser allocates its buffers once,
+at those sizes, so a stream that never ends does not grow it.
+
+A stream does end: a server restarts, a network drops. The format has two
+fields for that. `id` names the last event you saw, which you send back as
+`Last-Event-ID`, and `retry` is how long the server asks you to wait. Making
+the new connection is your loop's work:
+
+<!-- nish:ok -->
+```ts
+import { HttpOptions, HttpRequest, HttpResponse, fetchSync } from "nish/net/fetch";
+import { SSE_EVENT, SseLimits, SseParser } from "nish/net/sse";
+import { netClose, pollCreate, pollWait } from "nish:net";
+
+/** Under this a server that says `retry: 0` would be asked again at once, for ever. */
+const LEAST_WAIT_MS: i32 = 1000;
+
+/** Over this a large `retry` would leave the program waiting for days. */
+const MOST_WAIT_MS: i32 = 60000;
+
+/** What a new connection needs from the one before it. */
+class Resume {
+  lastId: string = "";
+  retryMs: i32 = 3000;
+}
+
+const pause = (ms: i32): void => {
+  const loop = pollCreate();
+  pollWait(loop, new Array<i32>(2), ms);
+  netClose(loop);
+};
+
+/** Reads one connection until it ends. False when the server says to stop, or sends too much. */
+const follow = (url: string, resume: Resume): boolean => {
+  const req = new HttpRequest("GET", url);
+  req.header("Accept", "text/event-stream");
+  if (resume.lastId.length > 0) {
+    req.header("Last-Event-ID", resume.lastId);
+  }
+  const options = new HttpOptions();
+  options.readTimeoutMs = 0;
+  const res: HttpResponse | null = fetchSync(req, options);
+  if (res === null) {
+    return true;
+  }
+  if (res.status !== 200) {
+    res.body.client.close();
+    return false;
+  }
+  const limits = new SseLimits();
+  limits.maxLineBytes = 8192;
+  limits.maxEventBytes = 65536;
+  const events = new SseParser(limits);
+  const buf: u8[] = new Array<u8>(16384);
+  let n = res.body.read(buf, 0, toI32(buf.length));
+  while (n > 0) {
+    let off: i32 = 0;
+    while (off >= 0 && off < n) {
+      const next = toI64(off) + toI64(events.feed(buf, off, n - off));
+      off = next < toI64(n) ? toI32(next) : n;
+      const got = events.next();
+      if (got === SSE_EVENT) {
+        console.log(`${events.dataLength} bytes`);
+      } else if (got < 0) {
+        res.body.client.close();
+        return false;
+      }
+    }
+    n = res.body.read(buf, 0, toI32(buf.length));
+  }
+  resume.lastId = events.lastEventId() ?? resume.lastId;
+  if (events.retry >= 0) {
+    resume.retryMs = events.retry;
+  }
+  return true;
+};
+
+export const main = (): i32 => {
+  const resume = new Resume();
+  while (follow("http://127.0.0.1:8080/events", resume)) {
+    pause(Math.min(Math.max(resume.retryMs, LEAST_WAIT_MS), MOST_WAIT_MS));
+  }
+  return 0;
+};
+```
+
+`lastEventId()` is `null` while a stream has given no id, and the id from the
+connection before then still stands; `""` is an id the server cleared. A status
+that is not 200 ends the loop: 204 is how a server says not to come back.
+Check the `Content-Type` here too, as the first program does. Each connection
+needs a new `SseParser`, and its buffers stay allocated until the arena they
+are in is released: about 96 KiB with these limits, and 1.25 MiB with the
+default ones. A program that reconnects for days should keep the limits small,
+or read each connection in a [region](../language/regions.md).
 
 ## The protocol alone
 

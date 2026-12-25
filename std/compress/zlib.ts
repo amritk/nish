@@ -23,6 +23,7 @@
  *
  * Written from RFC 1950.
  */
+import { getU32BE } from "nish/bytes"
 import { adler32, adler32Range } from "nish/compress/checksum"
 import {
   DEFLATE_ERR_OUTPUT_LIMIT,
@@ -236,23 +237,10 @@ export class ZlibDecompressor {
       return r
     }
     const q: i32 = inf.inPos
-    const q1: i32 = toI32(toI64(q) + 1)
-    const q2: i32 = toI32(toI64(q) + 2)
-    const q3: i32 = toI32(toI64(q) + 3)
-    if (
-      toI64(end) - toI64(q) < 4 ||
-      q < 0 ||
-      q >= n ||
-      q1 < 0 ||
-      q1 >= n ||
-      q2 < 0 ||
-      q2 >= n ||
-      q3 < 0 ||
-      q3 >= n
-    ) {
+    if (toI64(end) - toI64(q) < 4 || q < 0 || q > toI32(src.length) - 4) {
       return DEFLATE_ERR_TRUNCATED
     }
-    const want: u32 = (toU32(src[q]) << 24) | (toU32(src[q1]) << 16) | (toU32(src[q2]) << 8) | toU32(src[q3])
+    const want: u32 = getU32BE(src, q)
     const outPos: i32 = inf.outPos
     // `inflateAll` wrote `out[at .. outPos)`, so `adler32Range` answers no -1.
     const got: i64 = adler32Range(out, at, outPos)

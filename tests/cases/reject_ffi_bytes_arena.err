@@ -1,0 +1,1 @@
+`readCBytes(here(), 4)` may be allocated inside the `using arena()` block at 11:5 and is assigned to `kept`, which is declared outside the block: the block releases what it allocated when it ends, and the local would outlive it pointing into freed memory

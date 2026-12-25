@@ -61,20 +61,26 @@
  * that descriptor instead of binding its own. Port 0 binds the first listener
  * anywhere and the rest to its port.
  *
- *  With `pin` on as well, each listener steers by CPU (`tcpListenFlags`' flag
- *  4): the kernel hands a connection that arrived on CPU `k` to listener `k`,
+ *  With `pin` on as well, and `steer` left on, each listener steers by CPU
+ *  (`tcpListenFlags`' flag 4): the kernel hands a connection that arrived on CPU `k` to listener `k`,
  *  and a worker that is restarted takes the same listener, so the order holds
  *  across restarts, which it would not if each worker bound its own. `pin` alone
  *  makes each worker call `setCpuAffinity(k)` before `preforkWith` answers it,
  *  so worker `k` runs on CPU `k` only; a worker the kernel refuses (CPU `k`
  *  outside the process's mask) says so on stderr and runs unpinned.
  *
+ *  Steering follows the CPUs the packets arrive on, not the load: when they
+ *  all arrive on a few CPUs, as from a load generator or a network card with
+ *  few receive queues, the other workers are handed nothing. `steer = false`
+ *  keeps the workers pinned and lets the kernel's hash of each connection's
+ *  addresses pick the listener, which spreads many connections over them all.
+ *
  *  More workers than `availableParallelism()` is refused, said on stderr and
  *  answered as `PREFORK_SPAWN_FAILED` before any worker starts, since a
  *  worker past the last CPU would be pinned nowhere and, steered, handed
  *  nothing. Pinning and steering are Linux's: elsewhere the supervisor says once
  *  that the workers run unpinned, and the listeners are plain `SO_REUSEPORT`
- *  ones. Both are off by default.
+ *  ones. Both are off by default: `steer` does nothing without `pin`.
  *
  * **QUIC.** `listenUdp`, with `listenPort`, binds one UDP socket per worker
  * on the same port before the TCP listeners, held like them, as a group the
@@ -224,12 +230,21 @@ export class PreforkConfig {
   supervisorChannels: boolean = false
   /**
    * Pin worker `k` to CPU `k` (`setCpuAffinity`), and with `listenPort`, steer
-   * each connection to the listener of the CPU that received it. Linux only;
+   * each connection to the listener of the CPU that received it, unless
+   * `steer` is false. Linux only;
    * elsewhere the workers run unpinned. `k` is the CPU number, not the `k`-th
    * allowed CPU: under a mask that skips CPU `k`, worker `k` runs unpinned and
    * a connection received past the listeners falls back to the kernel's hash.
    */
   pin: boolean = false
+  /**
+   * With `pin` and `listenPort`, steer connections by CPU. False keeps the
+   * workers pinned and leaves the choice of listener to the kernel's hash of
+   * the connection's addresses: choose it when the clients' packets arrive on
+   * fewer CPUs than there are workers, which steering would leave idle. Does
+   * nothing without `pin`.
+   */
+  steer: boolean = true
   /**
    * With `listenPort`, also bind one UDP socket per worker on the same port,
    * before the TCP listeners, as a group the kernel steers by QUIC
@@ -548,8 +563,8 @@ const preforkBindUdp = (config: PreforkConfig, count: i32): i32[] => {
     const fd: i32 = udpBind(host, port, steered)
     if (fd < 0) {
       console.error(`nish/net/prefork: cannot bind UDP ${host}:${port} (${fd})`)
-      for (let j: i32 = 0; j < toI32(out.length); j++) {
-        netClose(out[j])
+      for (const x of out) {
+        netClose(x)
       }
       return []
     }
@@ -1027,10 +1042,10 @@ class PreforkSupervisor {
     const now: i64 = preforkNowMs()
     let due: i64 = 0
     let waiting = false
-    for (let i: i32 = 0; i < toI32(this.slots.length); i++) {
-      if (!this.slots[i].gone) {
+    for (const v of this.slots) {
+      if (!v.gone) {
         waiting = true
-        due = this.slots[i].at > due ? this.slots[i].at : due
+        due = v.at > due ? v.at : due
       }
     }
     if (!waiting || due > now) {
@@ -1121,21 +1136,21 @@ class PreforkSupervisor {
    * @internal Called by `preforkSupervise` once the workers are stopped.
    */
   closeListeners(): void {
-    for (let i: i32 = 0; i < toI32(this.listeners.length); i++) {
-      netClose(this.listeners[i])
+    for (const listener of this.listeners) {
+      netClose(listener)
     }
     this.listeners = []
-    for (let i: i32 = 0; i < toI32(this.udp.length); i++) {
-      netClose(this.udp[i])
+    for (const item of this.udp) {
+      netClose(item)
     }
     this.udp = []
   }
 
   /** Send `sig` to every running worker. */
   private signal(sig: i32): void {
-    for (let i: i32 = 0; i < toI32(this.slots.length); i++) {
-      if (this.slots[i].pid > 0) {
-        kill(this.slots[i].pid, sig)
+    for (const el of this.slots) {
+      if (el.pid > 0) {
+        kill(el.pid, sig)
       }
     }
   }
@@ -1151,8 +1166,8 @@ class PreforkSupervisor {
    * @internal Called by `preforkSupervise` once, on shutdown.
    */
   stop(loop: i32, signals: i32, ready: i32[]): void {
-    for (let i: i32 = 0; i < toI32(this.slots.length); i++) {
-      this.closeChannel(this.slots[i])
+    for (const x of this.slots) {
+      this.closeChannel(x)
     }
     this.signal(PREFORK_SIGTERM)
     const deadline: i64 = preforkNowMs() + toI64(this.config.graceMs)
@@ -1348,14 +1363,14 @@ const preforkRun = <S>(
   // The one-worker fallback has no slot for a service worker past worker 0.
   if (config.serviceWorker >= count) {
     console.error(`nish/net/prefork: serviceWorker ${config.serviceWorker} with one worker, steering refused`)
-    for (let i: i32 = 0; i < toI32(udp.length); i++) {
-      netClose(udp[i])
+    for (const x of udp) {
+      netClose(x)
     }
     netClose(loop)
     return Ok(PREFORK_SPAWN_FAILED)
   }
   const supervisor = new PreforkSupervisor(config, args, count, loop, udp)
-  if (config.listenPort >= 0 && !supervisor.listen(pin)) {
+  if (config.listenPort >= 0 && !supervisor.listen(pin && config.steer)) {
     netClose(loop)
     return Ok(PREFORK_SPAWN_FAILED)
   }

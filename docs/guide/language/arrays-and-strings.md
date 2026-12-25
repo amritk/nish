@@ -88,6 +88,10 @@ export const main = (): i32 => {
 };
 ```
 
+To sort strings, pass `collateCompare` from
+[`nish/collate`](../using-nish/standard-library.md#nishcollate):
+`names.sort(collateCompare)` puts them in the order people expect of words.
+
 Three things are refused where JavaScript would do something surprising or
 Nish cannot follow:
 
@@ -139,21 +143,23 @@ The callback follows the comparator's rule above: a top-level function, or an
 arrow that reads only `const` locals and parameters. Each callback compiles to
 its own loop that calls it directly. Three things differ from JavaScript:
 
-- **There is no `find`.** TypeScript says it answers `T | undefined`, and Nish
-  has no `undefined`. Use `findIndex` and index the array:
-  `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }`.
-- **A callback takes at most two parameters.** JavaScript passes the array as
-  a third; read the array you called the method on instead.
-- **`slice` checks its range**, as string `slice` does:
-  `xs.slice(start, end)` needs `0 <= start <= end <= xs.length`. A guard that
-  says so, `if (start >= 0 && start <= end && end <= xs.length)`, proves it to
-  the compiler; a call nothing proves is refused by default, and under
-  `--allow-panics` a bad range stops the program. A negative
-  index does not count from the end, and an end past the length is not
-  clamped. `xs.slice()` copies the whole array, and `xs.slice(start)` copies
-  from `start` to the end. The range check is the caller's: `--emit-panics`
-  lists it at your call, so a call you proved shows no unproven
-  `std/array.ts` site, and one you did not shows its own.
+**There is no `find`.** TypeScript says it answers `T | undefined`, and Nish
+has no `undefined`. Use `findIndex` and index the array:
+`const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }`.
+
+**A callback takes at most two parameters.** JavaScript passes the array as
+a third; read the array you called the method on instead.
+
+**`slice` checks its range**, as string `slice` does:
+`xs.slice(start, end)` needs `0 <= start <= end <= xs.length`. A guard that
+says so, `if (start >= 0 && start <= end && end <= xs.length)`, proves it to
+the compiler; a call nothing proves is refused by default, and under
+`--allow-panics` a bad range stops the program. A negative
+index does not count from the end, and an end past the length is not
+clamped. `xs.slice()` copies the whole array, and `xs.slice(start)` copies
+from `start` to the end. The range check is the caller's: `--emit-panics`
+lists it at your call, so a call you proved shows no unproven
+`std/array.ts` site, and one you did not shows its own.
 
 `map`, `filter` and `slice` each build a new array, and `sort` reorders the
 whole array in place, so the compiler warns where that work is thrown away or
@@ -232,6 +238,44 @@ export const main = (): i32 => {
 };
 ```
 
+### Room ahead and growing
+
+`new Array<T>(n)` gives `n` zero elements. Where the very next statement is a
+counted loop that stores every slot before anything reads one, as below, the
+compiler leaves the zeroing out: the loop's stores are the only writes. It
+does so only for a number or boolean `T`, a loop from `0` by one up to `n`
+(or `a.length`) whose body is one store `a[i] = e`, and an `e` that does not
+read `a` and assigns nothing (no `=`, `++` or `--` inside it). Any other shape keeps the fill, so a read never sees memory the
+program did not write.
+
+`withCapacity(xs, n)` and `grow(xs, n)` from `nish/array` cover the other two
+ways an array is sized ahead. `withCapacity` copies `xs` with room for `n`, so
+pushing up to `n` never moves the storage, and fills nothing past the copy.
+`grow` raises the length of `xs` to `n` in place: the old elements are copied
+at most once and only the new slots are zeroed. Call it with the final length:
+each call that needs room makes a block of exactly `n` slots, so growing by one
+in a loop copies the whole array every time. Use `push` for that, which doubles
+its room.
+
+<!-- nish:ok -->
+```ts
+import { grow, withCapacity } from "nish/array"
+
+export const main = (): i32 => {
+  const xs = new Array<i32>(4)
+  for (let i = 0; i < xs.length; i++) xs[i] = i  // no zero fill first
+  grow(xs, 6)                                     // 0 1 2 3 0 0
+  const none: i32[] = []
+  const out = withCapacity(none, 3)
+  if (xs.length === 6) {
+    const last = xs[5]
+    out.push(xs[3])
+    console.log(`${xs.length} ${last} ${out.length}`)  // 6 0 1
+  }
+  return 0
+}
+```
+
 ### Bounds
 
 Every `xs[i]` is checked. The compiler must prove the index is in range, as
@@ -269,7 +313,7 @@ function the module does not export, passes on what its returns leave: when
 `this.bytes[at]` needs no test of its own. A public method or an exported
 function passes nothing on, since another module may run a different body
 behind it, so its caller keeps its own test
-([Panic sites](../../reference/language/semantics-decisions.md#panic-sites)).
+([Panic sites](../../reference/language/semantics-decisions/panic-sites.md)).
 
 <!-- nish:ok -->
 ```ts

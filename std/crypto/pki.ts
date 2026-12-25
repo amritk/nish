@@ -50,12 +50,11 @@
  * a root: one that reached a root beats any that did not, a longer one a
  * shorter, and the first found a later one of the same length.
  *
- * An extension marked against RFC 5280 §4.2 refuses the chain, but for a
- * non-critical nameConstraints, which binds as a critical one does.
- * Revocation (CRLs, OCSP, Certificate Transparency), certificate policies,
- * RFC 5280 §7.1's Name folding and that nameConstraints are not checked;
- * each is a finding of docs/security/crypto-pki.md. Nothing here is secret —
- * certificates, names and public keys — so nothing is wiped.
+ * An extension marked against RFC 5280 §4.2 refuses the chain.
+ * Revocation (CRLs, OCSP, Certificate Transparency), certificate policies and
+ * RFC 5280 §7.1's Name folding are not checked; each is a finding of
+ * docs/security/crypto-pki.md. Nothing here is secret — certificates, names
+ * and public keys — so nothing is wiped.
  *
  * Written for this module from RFC 5280 (§4.2 and §6.1), RFC 6125 (§6.4),
  * RFC 4291 §2.2 and RFC 3986 §3.2.2 (address literals), RFC 5758, RFC 8017
@@ -69,6 +68,7 @@
 import { ed25519Verify, ED25519_PUBLIC_KEY_SIZE } from "nish/crypto/ed25519"
 import { p256Verify, P256_POINT_SIZE } from "nish/crypto/p256"
 import { p384Verify, P384_POINT_SIZE } from "nish/crypto/p384"
+import { isPublicSuffix } from "nish/crypto/public-suffix"
 import {
   RSA_HASH_SHA256,
   RSA_HASH_SHA384,
@@ -561,7 +561,8 @@ const pkiHostDns = (hostname: string): string | null => {
  * Whether `leaf` names `hostname` (RFC 6125 §6.4): an address against the
  * subjectAltName iPAddresses, octet for octet; any other name, ASCII and
  * compared without case after one trailing dot is stripped from each side,
- * against the dNSNames, a wildcard only as a whole leftmost label. The
+ * against the dNSNames, a wildcard only as a whole leftmost label and never
+ * directly over a public suffix (`*.co.uk`, by `isPublicSuffix`). The
  * subject's common name is never read, so a certificate without a
  * subjectAltName names no host. Nothing but the names is checked.
  *
@@ -584,12 +585,19 @@ export const pkiMatchHostname = (leaf: X509Certificate, hostname: string): boole
   if (host === null) {
     return false
   }
+  let wildcard: boolean = false
   for (const d of leaf.sanDns) {
     if (pkiDnsMatch(d, host)) {
-      return true
+      if (!d.startsWith("*")) {
+        return true
+      }
+      wildcard = true
     }
   }
-  return false
+  // A wildcard that matched covers the host's own parent, so one lookup answers
+  // for every one of them, however many the certificate repeats.
+  const dot: i32 = toI32(host.indexOf("."))
+  return wildcard && dot >= 0 && dot < toI32(host.length) && !isPublicSuffix(host.substring(dot + 1))
 }
 
 // ---------------------------------------------------------------------------
@@ -716,6 +724,27 @@ const pkiCheckSignature = (s: PkiSearch, cert: X509Certificate, issuer: X509Cert
 // ---------------------------------------------------------------------------
 // Name constraints (RFC 5280 §4.2.1.10, §6.1.3 (b) and (c))
 // ---------------------------------------------------------------------------
+
+/**
+ * Whether the dNSName constraint `base` is one `pkiDnsWithin` can read: `""` or
+ * `.`, which are every name, or a DNS name with at most one leading and one
+ * trailing dot.
+ */
+const dnsBaseSound = (base: string): boolean =>
+  base === "" || base === "." || pkiValidDns(pkiSubtreeRoot(pkiStripDot(base)))
+
+/**
+ * Whether every dNSName in `subtrees` is a name to compare against. One that is
+ * not covers an unknown set of names, so the caller refuses the chain.
+ */
+const dnsBasesSound = (subtrees: X509GeneralSubtree[]): boolean => {
+  for (const t of subtrees) {
+    if (t.kind === X509_GN_DNS && !dnsBaseSound(t.dns)) {
+      return false
+    }
+  }
+  return true
+}
 
 /**
  * Whether the DNS name `name` lies in the subtree `base`, without case: `""`
@@ -916,7 +945,8 @@ const pkiSelfIssued = (c: X509Certificate): boolean => x509NameEqual(c.subject, 
  * Whether `issuer`'s nameConstraints allow every name below it in the path
  * and the host, as a code. Each issuer's constraints are checked on their
  * own, which makes permitted subtrees an intersection down the path and
- * excluded ones a union.
+ * excluded ones a union. A dNSName constraint that is not a DNS name is
+ * refused, permitted or excluded, whatever the names below it.
  */
 const pkiConstraintsCode = (s: PkiSearch, issuer: X509Certificate): i32 => {
   if (!issuer.ncPresent) {
@@ -960,6 +990,9 @@ const pkiConstraintsCode = (s: PkiSearch, issuer: X509Certificate): i32 => {
     return PKI_ERR_BUDGET
   }
   s.nameChecks = toI32(total)
+  if (!dnsBasesSound(issuer.ncPermitted) || !dnsBasesSound(issuer.ncExcluded)) {
+    return PKI_ERR_NAME_CONSTRAINTS
+  }
   if (s.host.length > 0 && !pkiDnsAllowed(issuer, s.host)) {
     return PKI_ERR_NAME_CONSTRAINTS
   }
@@ -1020,9 +1053,11 @@ const pkiKeyIdsCode = (cand: X509Certificate, root: boolean): i32 => {
 /**
  * Whether the extensions RFC 5280 fixes the criticality of on every
  * certificate are marked as it has them: authorityKeyIdentifier not critical
- * (§4.2.1.1), policyConstraints critical (§4.2.1.11).
+ * (§4.2.1.1), nameConstraints critical (§4.2.1.10), policyConstraints
+ * critical (§4.2.1.11).
  */
-const pkiCriticalitySound = (c: X509Certificate): boolean => !c.akiCritical && (!c.pcPresent || c.pcCritical)
+const pkiCriticalitySound = (c: X509Certificate): boolean =>
+  !c.akiCritical && (!c.ncPresent || c.ncCritical) && (!c.pcPresent || c.pcCritical)
 
 /**
  * The checks of the issuer `cand` added above the path, a root of the store

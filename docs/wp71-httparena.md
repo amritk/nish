@@ -1,10 +1,13 @@
 # WP71: An HttpArena entry, and what it asks of `std/net`
 
-**Status: S1 to S3 landed; S4 (entering) waits on the owner.** The entry is
-`bench/httparena/`, checked by `tests/link/httparena_entry`: S1 (#2020), S2a
-to S2d and S2f to S2h (#2021, #2022, #2024, #2025, #2312, #2313, #2314), and
-S3 (#2028, `tests/link/net_http_server_ring`) are closed; S2e (br) was
-cancelled with WP73's no-go; S4 (#2030) is the owner's D3 and S5 (#2031) is
+**Status: S1 to S3 landed. S4 (entering) has its placement measurement, and
+waits on the owner's answer to it.** On 2026-12-21 the owner chose to measure
+placement first and then be asked again; the measurement of 2026-12-22 is in
+[BENCHMARKS.md](BENCHMARKS.md#httparena-entry-where-nish-places-against-four-board-entries-on-one-small-machine-wp71-s4).
+The entry is `bench/httparena/`, checked by `tests/link/httparena_entry`:
+S1 (#2020), S2a to S2d and S2f to S2h (#2021, #2022, #2024, #2025, #2312,
+#2313, #2314), and S3 (#2028, `tests/link/net_http_server_ring`) are closed; S2e (br) was
+cancelled with WP73's no-go; S4 (#2030) is the owner's D3, and S5 (#2031) is
 deferred. The facts about HttpArena below were first read from its site and
 repository on 2026-11-20, and re-read on 2026-11-25 at HttpArena
 `3388e458` (its `scripts/lib/profiles.sh`, `scripts/validate.sh`,
@@ -178,9 +181,14 @@ on the same CPUs, and `nish/net/prefork` is measured at 1, 2 and 4 cores
 ([wp42](wp42-multicore-server.md)). Pinning and steering by CPU are built
 (`setCpuAffinity`, and the reuseport program behind `tcpListenFlags`'s
 flag 4 in `runtime/runtime-net.c`), and QUIC steers by connection ID
-([h3-multicore.md](h3-multicore.md)). How any of it scales to 32 cores, and
-how far each profile is from its leader, is not known until HttpArena
-measures the entry (S4).
+([h3-multicore.md](h3-multicore.md)). The entry does neither.
+Steering (dropped in WP109 S2) follows the CPUs the load generator's packets
+arrive on, and on a 4-CPU host two of four workers were seen holding every
+connection. A pinned worker (until WP109 S11) waits for its CPU while another
+process uses it, though other CPUs sit idle. How any of it scales to 32 cores, and how far
+each profile is from its leader on HttpArena's machine, is not known until
+HttpArena measures the entry (S4). S4d's table has the distance from the board entries it
+ran against, on a 4-CPU container only.
 
 ## 4. Stages
 
@@ -188,7 +196,7 @@ measures the entry (S4).
   layout (`Dockerfile` from a released compiler, `meta.json`, the source on
   `nish/net/http-server` and `nish/net/prefork`), joining the 8 plaintext
   profiles of §3 that need only their routes, `async-db` and `pipelined`,
-  with one worker a core, pinned and steered, and passing `validate.sh` in an
+  with one worker a core (pinned until WP109 S11, steered by CPU until WP109 S2), and passing `validate.sh` in an
   HttpArena checkout at a named commit. A `tests/link/` case checks the
   routes' answers over loopback, as `tfb_entry` does for TechEmpower's.
 - **S2, the profiles that wait on other packages**, one stage per
@@ -197,11 +205,11 @@ measures the entry (S4).
   [the entry's README](../bench/httparena/README.md#validation)), S2b the echo trio after WP39 G7's WebSocket (entered, on 8080's `/ws`), S2c gRPC
   after WP39 G7's h2c by preface and RSA (entered, on 8080 by preface and on
   8443; one server holds one h2c carrier, so the image runs a second process
-  for h2c on 8082, and h2c by preface allocates HTTP/2 stream tables for
-  every HTTP/1.1 slot, about 1 GB idle at 1,048,576 slots against 148 MB.
-  Two `nish/net/http-server` changes, outside this package, would remove
-  both: more than one h2c carrier a server, and stream tables grown as
-  connections arrive), S2d the static pair after RSA (entered), S2e
+  for h2c on 8082, which a server with more than one h2c carrier would
+  remove. When it was entered, h2c by preface also allocated HTTP/2 stream
+  tables for every HTTP/1.1 slot, about 1 GB idle at 1,048,576 slots against
+  148 MB; `nish/net/http-server` now makes a table when a connection first
+  speaks HTTP/2), S2d the static pair after RSA (entered), S2e
   br for `json-comp`, which WP73 S1 measured as no gain over gzip (no-go),
   S2f `baseline-h2` and `baseline-h3` after RSA, S2g `connections-1m` (it waits on nothing, but it asks for capacity
   and a measurement rather than a route), and S2h `connections-1m-tls` after
@@ -218,7 +226,8 @@ measures the entry (S4).
   so the entry stays off flag 8 until a run where the rings win.
 - **S4, the entry** *(open question, #2030)*: the pull request to
   HttpArena, a public number. The owner's call each time: held off on
-  2026-11-22 until S1 landed, and asked again now that it has (D3).
+  2026-11-22 until S1 landed, and on 2026-12-21 chose to measure placement
+  first (D3). S4a to S4d are that measurement. No pull request goes to HttpArena before the answer.
 - **S4a, the entry on the current board, and a placement harness.** The entry
   drops the two profiles HttpArena removed, installs the latest release and
   passes `validate.sh` at a recorded commit
@@ -229,6 +238,19 @@ measures the entry (S4).
   ([README](../bench/httparena/README.md#placement-against-the-board)). Its
   figures place the entry among those sides on that machine; they are not the
   board's.
+- **S4b and S4c, the samples.** Five interleaved rounds of all 21 profiles,
+  taken on 2026-12-22 against `rama`, `libuvcpp`, `genhttp-ioxide` (not on the
+  two gRPC profiles, which it does not list) and the tuned `proa`: S4b the 11
+  HTTP/1.1, database and WebSocket profiles, S4c the 10 on TLS, HTTP/2, HTTP/3
+  and gRPC.
+- **S4d, the placement table**
+  ([BENCHMARKS.md](BENCHMARKS.md#httparena-entry-where-nish-places-against-four-board-entries-on-one-small-machine-wp71-s4)).
+  At Nish 0.74.0, before the performance work that follows it: first alone on
+  `async-db`, tied for first on 4 profiles, behind at least one side but not
+  last on 7, last on 5, and 4 that the A-vs-A band cannot rank.
+  The four peers' order there matches their published order at the same load on
+  one profile, `static-h3`, so the other 20 places are weak evidence of a place
+  on the board.
 - **S5, the gateway board** *(deferred)*: `gateway-64`, `gateway-h3` and
   `production-stack` run the server behind a stock proxy that terminates
   TLS, and `production-stack` reads Redis, which `std/` has no client for.
@@ -244,6 +266,6 @@ entered.
 | --- | --- | --- |
 | **D1** | The entry's type and mode | **A framework of type `emerging`, in standard mode first**: it uses the standard library's documented server as any program would. Tuned mode, with its own buffer sizes and worker counts, is a second entry once standard is measured |
 | **D2** | Where the entry lives | **`bench/httparena/` in this repository**, beside `bench/techempower/`, copied into `frameworks/nish/` when it is entered, as WP39 D2 did for TechEmpower |
-| **D3** | Whether and when to enter | **Open, on #2030.** The owner held off on 2026-11-22 until S1 landed; S1 has. Recommendation: enter now, with every profile `bench/httparena/meta.json` lists; HttpArena's benchmark comment on the pull request is the first figure at its size. Default if skipped: keep holding, no public number. A public number is the owner's call each time |
+| **D3** | Whether and when to enter | **Open, on #2030.** The owner held off on 2026-11-22 until S1 landed. Asked again on 2026-12-21, the owner chose to measure placement first and then be asked again, with no pull request to HttpArena until then. The measurement is [S4d's table](BENCHMARKS.md#httparena-entry-where-nish-places-against-four-board-entries-on-one-small-machine-wp71-s4). What is asked now: enter, with every profile `bench/httparena/meta.json` lists, or keep holding. The table does not settle it: it ranks the sides on a 4-CPU container, and only HttpArena's own run gives a figure at its size. Default if skipped: keep holding, no public number. A public number is the owner's call each time |
 | **D4** | The database and reference-only profiles | **`async-db` and `pipelined`**, which need nothing new (`async-db` is one query per request on `nish/net/postgres`; it is scored on the database board; `pipelined` was reference-only until HttpArena removed it). Not `fortunes`, which standard mode wants from "a real template engine", which `std/` does not have; a tuned entry may hand-write the HTML |
 | **D5** | The completeness axes | **Declare only what is built.** Routing, request and response are, and so is middleware since WP43 stage 5's route steps landed (#2007): ordered steps, bound to a route, that run before and after it and may refuse the request. The entry declares all four |

@@ -17,6 +17,7 @@
 // class — is a reference to the object rather than an index, because an index
 // would be into the wrong module's list. Everything local is an index.
 
+import { isBuilderModule } from "../features/builder/builder"
 import { isRegionModule } from "../features/region/region"
 import { CheckContext } from "./context"
 import { SourceFile } from "../diagnostics/diagnostics"
@@ -840,6 +841,13 @@ export class TemplateInfo {
 export class StructTemplateInfo {
   /** The identifier as written; what every diagnostic about the template names. */
   sourceName: string
+  /**
+   * What an instantiation's symbol is built on (WP57 S3d): `sourceName`, or
+   * `a$.Box` for a private template whose name another module also declares.
+   */
+  symbol: string
+  /** Whether another module declares a class or interface of this name (WP57 S3d). */
+  clashes: boolean
   /** `STRUCT_CLASS` or `STRUCT_INTERFACE`; an instantiation inherits it. */
   kind: i32
   /** `<T, U>` in declaration order; an instantiation's tuple has the same order. */
@@ -865,6 +873,8 @@ export class StructTemplateInfo {
 
   constructor(sourceName: string, kind: i32, decl: Node, origin: SourceFile, home: CheckContext) {
     this.sourceName = sourceName
+    this.symbol = sourceName
+    this.clashes = false
     this.kind = kind
     this.typeParams = []
     this.constraints = new ConstraintList()
@@ -874,6 +884,11 @@ export class StructTemplateInfo {
     this.count = 0
     this.home = home
     this.implemented = false
+  }
+
+  /** Whether `symbol` carries the module's path (WP57 S3d). */
+  qualified(): boolean {
+    return this.symbol !== this.sourceName
   }
 }
 
@@ -1376,15 +1391,25 @@ export class OwnedField {
 
 /** A class or interface: one `%struct.<symbol>` LLVM type with fixed fields. */
 export class StructInfo {
-  /** The source name: what a module looks it up by and what a message prints. */
+  /**
+   * The source name: what a module looks a declared struct up by and what a
+   * message prints. An instantiation's is its mangled name over source names
+   * (`Box$i32`). Two structs of one program may share it, so it is never an
+   * identity: compare `symbol` or `type`.
+   */
   name: string
   /**
    * The symbol (WP57 S3a): the struct's identity across modules, the name its
-   * `TypeTable` id is interned under. Equal to `name` until S3d qualifies a
-   * private class or interface that would clash; an instantiation's is its
-   * mangled name (`Box$i32`), which `name` also holds.
+   * `TypeTable` id is interned under. Equal to `name`, except for a private
+   * class or interface whose name another module also declares (S3d,
+   * `a$.Node`) and an instantiation of or over one (`a$.Box$i32`).
    */
   symbol: string
+  /**
+   * Whether `symbol` starts with the module's package prefix and qualifier
+   * (WP57 S3d), so a member named after it takes no second prefix.
+   */
+  qualified: boolean
   kind: i32
   /** The `TypeTable` id of `%struct.<symbol>*`. */
   type: i32
@@ -1415,15 +1440,10 @@ export class StructInfo {
   /** The explicit constructor; without one, `new` stores the field initializers inline. */
   ctor: FunctionSig | null
   /**
-   * Interfaces named in `implements`. Each one's fields are the *first* fields
-   * of this struct — same order, same types, same offsets — so a
-   * `%struct.<name>*` may be `bitcast` to the interface's with no adjustment.
-   */
-  implementsNames: string[]
-  /**
-   * WP67: the interfaces `implementsNames` names, by record, for the one
-   * imported interface a class may implement, `std/failure.ts`'s `Error`
-   * (`implementsDeclaration`).
+   * Interfaces named in `implements`, by record: two modules may each declare
+   * an interface of one name. Each one's fields are the *first* fields of this
+   * struct — same order, same types, same offsets — so a `%struct.<symbol>*`
+   * may be `bitcast` to the interface's with no adjustment.
    */
   implementsInfos: StructInfo[]
   /**
@@ -1453,6 +1473,8 @@ export class StructInfo {
   jsonRaw: boolean
   /** `nish/threads`'s `AtomicI32` or `AtomicI64`, whose methods the emitter writes (`markAtomicClass`). */
   atomic: boolean
+  /** `nish:string`'s `Builder`, which its scope's exit frees and no task may hold (`markBuilderClass`). */
+  builder: boolean
   /**
    * The (template, type-argument tuple) this layout was monomorphised from, or
    * `null` for a class or interface somebody declared (WP18 G5).
@@ -1568,10 +1590,10 @@ export class StructInfo {
     this.methodTemplateList = []
     this.signatures = []
     this.ctor = null
-    this.implementsNames = []
     this.implementsInfos = []
     this.implemented = false
     this.compactImplementer = false
+    this.qualified = false
     this.decl = decl
     this.exported = false
     this.poisoned = false
@@ -1586,6 +1608,7 @@ export class StructInfo {
     this.jsonNumber = false
     this.jsonRaw = false
     this.atomic = false
+    this.builder = false
     this.handle = false
     this.owned = []
   }
@@ -2035,35 +2058,27 @@ export class UnsafeCall {
 }
 
 /**
- * Every class and interface declared anywhere in the program, by name.
+ * Every class and interface declared anywhere in the program, by type.
  *
- * A struct name is already a program-wide symbol (`%struct.<name>` and
- * `@<name>.method`), so a collision is a broken program either way and the
- * first declaration wins here, as it does in stage0's `src/compilation.ts`.
+ * Two modules may each keep a private struct of one name (WP57 S3d), so a name
+ * finds nothing here. Two structs of one type share a symbol, which is refused,
+ * and the first declaration wins.
  */
 export class StructRegistry {
-  index: StringMap
-  /** Type id (decimal) -> index into `list` (WP57 S3a), for a walk that carries types. */
+  /** Type id (decimal) -> index into `list` (WP57 S3a). */
   typeIndex: StringMap
   list: StructInfo[]
 
   constructor() {
-    this.index = new StringMap()
     this.typeIndex = new StringMap()
     this.list = []
   }
 
   add(info: StructInfo): void {
-    if (!this.index.has(info.name)) {
-      this.index.set(info.name, this.list.length)
+    if (!this.typeIndex.has(`${info.type}`)) {
       this.typeIndex.set(`${info.type}`, this.list.length)
       this.list.push(info)
     }
-  }
-
-  get(name: string): StructInfo | null {
-    const at = this.index.get(name, -1)
-    return at < 0 ? null : this.list[at]
   }
 
   /** The struct whose `TypeTable` id is `type`, or `null`. */
@@ -2101,9 +2116,11 @@ export class CheckedProgram {
   hiddenReceivers: StringMap
   hiddenReceiverTexts: string[]
   /**
-   * A call checked in this module gathered a rest parameter's arguments into
-   * a new array node (`gatherRest` in `src/checker/declarations.ts`), so the
-   * module's parent links are taken again after checking.
+   * Checking moved nodes of this module: a call gathered a rest parameter's
+   * arguments into a new array node (`gatherRest` in
+   * `src/checker/declarations.ts`), or a field initializer became a store in
+   * the constructor (`lowerFieldInitializers` in `src/checker/structs.ts`).
+   * The module's parent links are taken again after checking.
    */
   gathered: boolean
   /**
@@ -2148,11 +2165,13 @@ export class CheckedProgram {
    */
   structs: StringMap
   /**
-   * Type id (decimal) -> index into `structList` (WP57 S3a): the same structs
-   * as `structs`, found by the type a value carries rather than by a name, so
-   * a walk across modules reaches a struct by its identity.
+   * Index into `structList` by type id, -1 for an id that is no struct known
+   * here (WP57 S3a): the same structs as `structs`, found by the type a value
+   * carries rather than by a name, so a walk across modules reaches a struct
+   * by its identity. It ends at the highest id recorded; read it with
+   * `structTypeAt`.
    */
-  structTypes: StringMap
+  structTypes: i32[]
   structList: StructInfo[]
   /**
    * WP93 S4: each `===` or `!==` between two function references, neither
@@ -2318,6 +2337,8 @@ export class CheckedProgram {
    * by the region rules once the facts are in (`Compilation.checkRegions`).
    */
   asyncSpawns: ParallelCall[]
+  /** Every call `awaitAll` starts, which runs interleaved with the others (`src/features/builder/check.ts`). */
+  awaitedLanes: ParallelCall[]
   /** `nish:region`: every `Channel.send`, whose value may not hold a `Region` (`Compilation.checkRegions`). */
   channelSends: ParallelCall[]
   /** `nish:secret`: what each `secret(v)` asks of the whole-program facts (`Compilation.checkSecrets`). */
@@ -2402,6 +2423,8 @@ export class CheckedProgram {
   secretLibrary: boolean
   /** `isRegionLibrary()`, decided once, as `collectionsLibrary` is. */
   regionLibrary: boolean
+  /** `isBuilderLibrary()`, decided once, as `collectionsLibrary` is. */
+  builderLibrary: boolean
   /** `isMapExtras()`, decided once, as `collectionsLibrary` is. */
   mapExtrasLibrary: boolean
   /** `isJsonTyped()`, decided once, as `collectionsLibrary` is. */
@@ -2626,7 +2649,7 @@ export class CheckedProgram {
     this.gathered = false
     this.indexReceiver = -1
     this.structs = new StringMap()
-    this.structTypes = new StringMap()
+    this.structTypes = []
     this.structList = []
     this.referenceCompares = []
     this.referenceCompareTypes = []
@@ -2680,6 +2703,7 @@ export class CheckedProgram {
     this.exposeCalls = []
     this.regionCalls = []
     this.asyncSpawns = []
+    this.awaitedLanes = []
     this.channelSends = []
     this.secretNeeds = []
     this.spawnCalls = []
@@ -2695,6 +2719,7 @@ export class CheckedProgram {
     this.jsonTypedLibrary = isJsonTypedModule(packageName, source.path)
     this.secretLibrary = isSecretModule(packageName, source.path)
     this.regionLibrary = isRegionModule(packageName, source.path)
+    this.builderLibrary = isBuilderModule(packageName, source.path)
     // `std/sort.ts` and `std/array.ts` are copied the same way: their only code
     // is their templates' instantiations, one per callback, which belong in the
     // module that calls them.
@@ -2881,9 +2906,10 @@ export class CheckedProgram {
 
   /**
    * Whether this module writes no `.ll` of its own: `std/collections.ts`, `std/math.ts`,
-   * `std/sort.ts`, `std/array.ts`, `std/secret.ts` and `std/failure.ts`, whose code is copied into each module that uses it, and
-   * `std/map.ts`, whose every call is lowered in place at the call
-   * (docs/wp32-map.md §4.1, §9.2).
+   * `std/sort.ts`, `std/array.ts`, `std/secret.ts`, `std/region.ts`,
+   * `std/failure.ts` and `nish:string`'s source, whose code is copied into each
+   * module that uses it, and `std/map.ts`, whose every call is lowered in place
+   * at the call (docs/wp32-map.md §4.1, §9.2).
    */
   writesNoOutput(): boolean {
     return (
@@ -2891,6 +2917,7 @@ export class CheckedProgram {
       this.mapExtrasLibrary ||
       this.secretLibrary ||
       this.regionLibrary ||
+      this.builderLibrary ||
       this.mathLibrary ||
       this.failureLibrary
     )
@@ -2904,6 +2931,11 @@ export class CheckedProgram {
   /** Whether this module is `std/region.ts`, the source behind `nish:region`, copied like `std/collections.ts`. */
   isRegionLibrary(): boolean {
     return this.regionLibrary
+  }
+
+  /** Whether this module is the source behind `nish:string`, copied like `std/collections.ts`. */
+  isBuilderLibrary(): boolean {
+    return this.builderLibrary
   }
 
   /**
@@ -2957,25 +2989,67 @@ export class CheckedProgram {
     return at < 0 ? null : this.structList[at]
   }
 
+  /** The index in `structList` recorded for the type id `type`, or -1. */
+  structTypeAt(type: i32): i32 {
+    return type >= 0 && type < this.structTypes.length ? this.structTypes[type] : -1
+  }
+
+  /** Record `at` as the index in `structList` of the type id `type`. */
+  setStructType(type: i32, at: i32): void {
+    while (this.structTypes.length <= type) {
+      this.structTypes.push(-1)
+    }
+    if (type >= 0 && type < this.structTypes.length) {
+      this.structTypes[type] = at
+    }
+  }
+
   /** The struct whose `TypeTable` id is `type` (WP57 S3a), or `null`. */
   structByType(type: i32): StructInfo | null {
-    const at = this.structTypes.get(`${type}`, -1)
+    const at = this.structTypeAt(type)
     return at < 0 ? null : this.structList[at]
   }
 
   /** Index of `info` in `structList` (WP57 S3a), or -1 when it is not registered here. */
   structIndex(info: StructInfo): i32 {
-    const at = this.structTypes.get(`${info.type}`, -1)
+    const at = this.structTypeAt(info.type)
     return at >= 0 && this.structList[at] === info ? at : -1
   }
 
   /** Register `info` under `name`; the caller has already checked for a clash. */
   addStruct(name: string, info: StructInfo): void {
-    if (!this.structTypes.has(`${info.type}`)) {
-      this.structTypes.set(`${info.type}`, this.structList.length)
+    if (this.structTypeAt(info.type) < 0) {
+      this.setStructType(info.type, this.structList.length)
     }
     this.structs.set(name, this.structList.length)
     this.structList.push(info)
+  }
+
+  /**
+   * Register a struct this module reaches without naming it. It is found by
+   * type; its symbol becomes a name here only when nothing has that name, so
+   * another module's exported `Node` never replaces this module's own private
+   * one (WP57 S3d).
+   */
+  addReachedStruct(info: StructInfo): void {
+    const own = this.structs.get(info.symbol, -1)
+    this.addStruct(info.symbol, info)
+    if (own >= 0) {
+      this.structs.set(info.symbol, own)
+    }
+  }
+
+  /**
+   * Move a declared struct to the type id its qualified symbol interns (WP57
+   * S3d). Called before any annotation is resolved, so nothing holds the old id.
+   * The old id then answers for no struct here, until this module reaches
+   * another module's exported struct of the name, whose id it is.
+   */
+  requalifyStruct(info: StructInfo, type: i32): void {
+    const at = this.structTypeAt(info.type)
+    this.setStructType(info.type, -1)
+    info.type = type
+    this.setStructType(type, at)
   }
 
   constant(name: string): ConstInfo | null {
@@ -3140,6 +3214,16 @@ export class CheckedProgram {
     return at < 0 ? null : this.structTemplateList[at]
   }
 
+  /** Whether the class or interface `name` this module declares, generic or not, has a module-qualified symbol. */
+  qualifiesStruct(name: string): boolean {
+    const template = this.structTemplate(name)
+    if (template !== null && template.origin === this.source) {
+      return template.qualified()
+    }
+    const info = this.struct(name)
+    return info !== null && info.origin === this.source && info.qualified
+  }
+
   addStructTemplate(info: StructTemplateInfo): void {
     this.addStructTemplateAs(info.sourceName, info)
   }
@@ -3166,7 +3250,7 @@ export class CheckedProgram {
   }
 
   /**
-   * The arguments a mangled struct name was instantiated at, wherever the
+   * The arguments the struct id `type` was instantiated at, wherever the
    * layout came from (WP18 G7).
    *
    * Answered off the *layout* rather than off this module's request log, so
@@ -3176,8 +3260,8 @@ export class CheckedProgram {
    * — while `structInstance` above must not, because "has this module already
    * registered one?" is what tells two modules declaring one template apart.
    */
-  structArguments(name: string): StructInstantiation | null {
-    const info = this.struct(name)
+  structArguments(type: i32): StructInstantiation | null {
+    const info = this.structByType(type)
     return info === null ? null : info.instance
   }
 
@@ -3349,7 +3433,7 @@ export const inlineElementStruct = (
   if (!table.isStruct(elem)) {
     return null
   }
-  const info = program.struct(table.nameOf(elem))
+  const info = program.structByType(elem)
   if (info === null || info.kind !== STRUCT_INTERFACE || info.implemented) {
     return null
   }

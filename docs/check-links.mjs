@@ -3,7 +3,9 @@
 //
 //   node docs/check-links.mjs            exit 1 and list every broken link
 //
-// Scans README.md, CHANGELOG.md, std/README.md, src/README.md, and docs/**/*.md. For each `[text](target)` or
+// Scans README.md, CHANGELOG.md, std/README.md, src/README.md, the instruction
+// files (CLAUDE.md, AGENTS.md, llms.txt, .claude/*.md, bench/README.md,
+// contracts/README.md, skills/writing-nish/SKILL.md), and docs/**/*.md. For each `[text](target)` or
 // `[ref]: target` outside a fenced code block: http(s)/mailto targets are
 // skipped; a relative path must exist; a `#fragment` must match a heading of
 // the target file (GitHub slug rules: lower-case, punctuation deleted, each
@@ -12,10 +14,16 @@
 // to approximate it). A bare `#fragment` refers to the current file. Absolute
 // paths and directories are allowed as targets.
 //
+// A raw URL at `main` (raw.githubusercontent.com, with or without
+// `refs/heads/`, or github.com/.../raw/main/) is read as the blob link.
+//
 // A link to this repository on github.com at `main`
 // (`https://github.com/amritk/nish/blob/main/<path>`, or `tree/main/` for a
 // directory) is checked as the relative link to `<path>` would be: the file
-// must exist here and its `#fragment` must name a heading.
+// must exist here and its `#fragment` must name a heading. So is one written
+// with no Markdown link around it, bare or in angle brackets, because GitHub
+// links that too; inside a code span it is an example and is left alone. A URL
+// pinned to a commit is not checked: it names a file as it was then.
 //
 // The pages scalar.config.json routes are published as a site, which serves
 // those pages and hands any other file a page links to back as a download. So
@@ -33,6 +41,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { pageOpenedBy } from "../scripts/language-pages.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -52,20 +61,58 @@ const listMarkdown = (dir) => {
   return out
 }
 
-const files = ["README.md", "CHANGELOG.md", "std/README.md", "src/README.md"]
+// The instruction files an agent follows are read too, so a rename cannot leave
+// their pointers broken; llms.txt is plain text with Markdown links.
+const instructionFiles = [
+  "CLAUDE.md",
+  "AGENTS.md",
+  "llms.txt",
+  "bench/README.md",
+  "contracts/README.md",
+  "skills/writing-nish/SKILL.md",
+  ...fs
+    .readdirSync(path.join(root, ".claude"))
+    .filter((f) => f.endsWith(".md"))
+    .sort()
+    .map((f) => `.claude/${f}`),
+]
+
+const missing = instructionFiles.filter((f) => !fs.existsSync(path.join(root, f)))
+if (missing.length > 0) {
+  console.error(`instruction file(s) missing, so their links cannot be checked: ${missing.join(", ")}`)
+  process.exit(1)
+}
+
+const files = ["README.md", "CHANGELOG.md", "std/README.md", "src/README.md", ...instructionFiles]
   .map((f) => path.join(root, f))
   .filter((f) => fs.existsSync(f))
   .concat(listMarkdown(path.join(root, "docs")))
 
-/** Lines of a file with fenced code blocks blanked out (links inside them are not links). */
+/**
+ * Lines of a file with fenced code blocks blanked out (links inside them are
+ * not links). A fence closes at a bare run of its own character at least as
+ * long, so one inside a longer fence is text. One in a block quote ends with
+ * the quote, closed or not. A backtick later on the line of a backtick run
+ * makes that run a code span, not a fence.
+ */
 const proseLines = (text) => {
-  let inFence = false
-  return text.split("\n").map((line) => {
-    if (/^\s*(```|~~~)/.test(line)) {
-      inFence = !inFence
+  let open = null
+  return text.split(/\r?\n/).map((line) => {
+    const [, quote, run, info] = /^\s*((?:>\s*)*)(`{3,}(?=[^`]*$)|~{3,})(.*)$/.exec(line) ?? []
+    if (open?.quote && !/^\s*>/.test(line)) {
+      open = null
+    }
+    if (open === null) {
+      if (run === undefined) {
+        return line
+      }
+      open = { quote, run }
       return ""
     }
-    return inFence ? "" : line
+    if (run?.startsWith(open.run) && info.trim() === "" && !quote === !open.quote) {
+      open = null
+    }
+    return ""
   })
 }
 
@@ -174,10 +221,56 @@ const slugsOf = (file) => {
 const INLINE = /\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
 const REFDEF = /^\s*\[[^\]]+\]:\s*(\S+)/
 
-// This repository's files on github.com, at main.
-const REPO_URL = /^https:\/\/github\.com\/amritk\/nish\/(?:blob|tree)\/main\/([^#?]*)(#.*)?$/
-// One in running prose, which ends before trailing punctuation, as GitHub's autolink does.
-const BARE_REPO_URL = /https:\/\/github\.com\/amritk\/nish\/(?:blob|tree)\/main\/[^\s)<>]*[^\s)<>.,;:!?]/g
+// This repository's files on github.com, at main. A query (`?plain=1#L3`) shows the
+// source, where a fragment is a line and not a heading, so the fragment is dropped.
+const REPO_URL = /^https:\/\/github\.com\/amritk\/nish\/(?:blob|tree)\/main\/([^#?]*)(?:\?.*|(#.*))?$/
+// llms.txt links the same files by their raw URL, which is checked as the github.com one.
+const RAW_URL =
+  /^https:\/\/(?:raw\.githubusercontent\.com\/amritk\/nish\/(?:refs\/heads\/)?|github\.com\/amritk\/nish\/raw\/(?:refs\/heads\/)?)main\//
+// One in running prose. Its path is the characters this repository's file names use, less
+// a trailing `.` or `_`, so the punctuation or markup around a URL is not read as part of it. A path
+// that goes on as a name (`docs/{name}.md`, `docs/wp<N>.md`, `100%`, `docs/*.md`, `docs/café.md`)
+// is not judged. A fragment that goes on as a template (`#wp-{n}`, `#wp-<n>`, `#wp<N>-design`) is
+// dropped and the path is judged alone. A `<br>` is markup in both, and so is any other tag or a
+// footnote mark that no name continues.
+const BARE_REPO_URL =
+  /https:\/\/(?:github\.com\/amritk\/nish\/(?:blob|tree|raw(?:\/refs\/heads)?)|raw\.githubusercontent\.com\/amritk\/nish(?:\/refs\/heads)?)\/main\/[\w./@+-]*[A-Za-z0-9/@+-](?![._]*(?:[\p{L}\p{N}\p{M}/@+{$(%-]|[*~]+\.?\w|(?!<br>)[<[]\w+[>\]][.-]\w))(?:\?[\w=&-]*)?(?:#[\p{L}\p{N}_-]*(?![\p{L}\p{N}_{$%-]|(?!<br>)(?:(?<=[#_-])[<[]|[<[]\w+[>\]][.-]\w)))?/gu
+
+// A code span: a run of backticks up to the next run of the same length.
+const CODE_SPAN = /(?<![`\\])(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g
+// A line the next one never continues: a heading, in a quote or a list item or not, the end
+// of an HTML comment, or a reference definition.
+const ONE_LINE_BLOCK = /^[ \t]*(?:(?:>|[-*+]|\d+[.)])[ \t]*)*#{1,6}(?:[ \t]|$)|-->[ \t]*$|^\s*\[[^\]]+\]:/
+// The row under a table's header. Every line from there to a blank one is a row of its own,
+// with or without a pipe.
+const TABLE_DELIMITER = /^(?=.*[|:])[\s>|:-]+$/
+/**
+ * Prose lines with their code spans blanked out, brackets around a span left
+ * standing. A span crosses a line end only inside one block, so that a stray
+ * backtick does not hide the URLs of the next: onto a line that starts with a
+ * letter, which cannot open a list, a quote or a table, and not from a line
+ * that is a block by itself.
+ */
+const withoutCodeSpans = (lines) => {
+  const blocks = []
+  let inTable = false
+  let ended = true
+  for (const line of lines) {
+    if (ended || !/^[ \t]*[A-Za-z]/.test(line)) {
+      blocks.push([line])
+    } else {
+      blocks.at(-1).push(line)
+    }
+    inTable = line.trim() !== "" && (inTable || TABLE_DELIMITER.test(line))
+    ended = inTable || ONE_LINE_BLOCK.test(line)
+  }
+  return blocks.flatMap((block) =>
+    block
+      .join("\n")
+      .replace(CODE_SPAN, (span) => span.replace(/[^\n]/g, " "))
+      .split("\n")
+  )
+}
 
 // The site's pages, by absolute path, from scalar.config.json's routes.
 const scalarConfig = path.join(root, "scalar.config.json")
@@ -196,21 +289,21 @@ const collectPages = (entries) => {
 collectPages(routes)
 
 // docs/LANGUAGE.md is not routed, but scripts/gen-reference.mjs publishes it
-// cut at its `##` headings as docs/reference/language/<slug>.md, keeping every
-// heading's anchor, so a routed page links a section of the spec there. Each
-// GitHub heading slug of the spec, to the slug of the `##` section holding it
-// (null before the first).
+// cut into pages by scripts/language-pages.mjs, keeping every heading's anchor,
+// so a routed page links a section of the spec there. Each GitHub heading slug
+// of the spec, to the page holding it and whether it is that page's title.
 const languageFile = "docs/LANGUAGE.md"
 let languageHome = null
-const languageSection = (fragment) => {
+const languageHeading = (fragment) => {
   if (languageHome === null) {
     languageHome = new Map()
     let section = null
+    let page = "docs/reference/language.md"
     for (const { level, slug } of githubHeadings(fs.readFileSync(path.join(root, languageFile), "utf8"))) {
-      if (level === 2) {
-        section = slug
-      }
-      languageHome.set(slug, section)
+      const opened = pageOpenedBy(level, slug, section)
+      section = level === 2 ? slug : section
+      page = opened ?? page
+      languageHome.set(slug, { page, title: opened !== null })
     }
   }
   return languageHome.get(fragment.toLowerCase())
@@ -227,15 +320,11 @@ const sitePageOf = (rel, fragment) => {
     if (fragment === undefined || fragment === "") {
       return "docs/reference/language.md"
     }
-    const section = languageSection(fragment)
-    if (section === undefined) {
+    const heading = languageHeading(fragment)
+    if (heading === undefined || !routedPages.has(path.join(root, heading.page))) {
       return null
     }
-    const page = section === null ? "docs/reference/language.md" : `docs/reference/language/${section}.md`
-    if (!routedPages.has(path.join(root, page))) {
-      return null
-    }
-    return section === fragment.toLowerCase() ? page : `${page}#${fragment}`
+    return heading.title ? heading.page : `${heading.page}#${fragment}`
   }
   if (!routedPages.has(path.join(root, rel))) {
     return null
@@ -247,7 +336,9 @@ const problems = []
 let checked = 0
 for (const file of files) {
   const text = fs.readFileSync(file, "utf8")
-  proseLines(text).forEach((line, index) => {
+  const lines = proseLines(text)
+  const plainLines = withoutCodeSpans(lines)
+  lines.forEach((line, index) => {
     const targets = []
     for (const m of line.matchAll(INLINE)) {
       targets.push(m[1])
@@ -256,19 +347,21 @@ for (const file of files) {
     if (ref) {
       targets.push(ref[1])
     }
+    const bare = plainLines[index].replace(INLINE, "").replace(REFDEF, "").match(BARE_REPO_URL)
+    targets.push(...(bare ?? []))
     const where = `${path.relative(root, file)}:${index + 1}`
     // A routed page names another page of the site relatively, bracketed or
-    // bare: a GitHub URL to it takes the reader off the site.
+    // bare: a GitHub URL to it takes the reader off the site. One with a query
+    // is for the source, which the site does not show.
     if (routedPages.has(file)) {
-      const bare = line
-        .replace(/(`+)[^`]*?\1/g, "")
-        .replace(INLINE, "")
-        .replace(REFDEF, "")
-        .matchAll(BARE_REPO_URL)
-      for (const target of [...targets, ...[...bare].map((m) => m[0])]) {
-        const repo = REPO_URL.exec(target.replace(/^<|>$/g, ""))
+      for (const target of targets) {
+        const repo = REPO_URL.exec(
+          target.replace(/^<|>$/g, "").replace(RAW_URL, "https://github.com/amritk/nish/blob/main/")
+        )
         const page =
-          repo === null ? null : sitePageOf(decodeURIComponent(repo[1]).replace(/\/$/, ""), repo[2]?.slice(1))
+          repo === null || target.includes("?")
+            ? null
+            : sitePageOf(decodeURIComponent(repo[1]).replace(/\/$/, ""), repo[2]?.slice(1))
         if (page !== null) {
           const [pagePath, hash] = page.split("#")
           const rel = path.relative(path.dirname(file), path.join(root, pagePath)).split(path.sep).join("/")
@@ -279,7 +372,9 @@ for (const file of files) {
       }
     }
     for (let target of targets) {
-      target = target.replace(/^<|>$/g, "")
+      // Reports print the target as written, so a search for it finds the line.
+      const written = target
+      target = target.replace(/^<|>$/g, "").replace(RAW_URL, "https://github.com/amritk/nish/blob/main/")
       const repo = REPO_URL.exec(target)
       if (repo === null && /^(https?:|mailto:|tel:)/i.test(target)) {
         continue
@@ -302,7 +397,7 @@ for (const file of files) {
         }
         if (!fs.existsSync(resolved)) {
           problems.push(
-            `${where}: broken link \`${target}\` (no such file: ${path.relative(root, resolved)})`
+            `${where}: broken link \`${written}\` (no such file: ${path.relative(root, resolved)})`
           )
           continue
         }
@@ -313,7 +408,7 @@ for (const file of files) {
         }
         if (!slugsOf(resolved).github.has(fragment.toLowerCase())) {
           problems.push(
-            `${where}: broken anchor \`${target}\` (no heading #${fragment} in ${path.relative(root, resolved)})`
+            `${where}: broken anchor \`${written}\` (no heading #${fragment} in ${path.relative(root, resolved)})`
           )
         } else if (
           repo === null &&

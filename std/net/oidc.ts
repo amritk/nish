@@ -719,8 +719,8 @@ export const oidcParseJwks = (doc: u8[]): OidcKeySet => {
     const key: JwtKey | null = entry.key
     if (key !== null) {
       const kids: string[] = set.kids
-      for (let j: i32 = 0; j < toI32(kids.length); j += 1) {
-        if (kids[j] === entry.kid) {
+      for (const x of kids) {
+        if (x === entry.kid) {
           return oidcRefused(OIDC_ERR_DUPLICATE_KID)
         }
       }
