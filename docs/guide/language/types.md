@@ -145,9 +145,10 @@ export const main = (): i32 => {
 };
 ```
 
-The body of a function may read a constant declared anywhere in the file, as
-long as no top-level code calls that function above the constant's line. A
-constant imported from another module is not checked for order: when modules
+The body of a function may read a constant declared further down the file. In a
+file with top-level code, declare constants above the first statement.
+
+A constant imported from another module is not checked for order: when modules
 import each other in a cycle, reading one too early still fails under Node. Keep
 shared constants in a module that imports nothing.
 

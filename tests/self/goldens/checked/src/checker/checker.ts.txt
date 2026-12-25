@@ -4775,14 +4775,14 @@ function Checker.checkScript(this: Checker): void -> @Checker.checkScript [expor
   local -4:15 reader: ConstInfo | null (const)
   local +2:13 line: i32 (const)
   callee +2:20 SourceFile.lineOf -> @SourceFile.lineOf
-  callee +3:7 CheckContext.error -> @CheckContext.error
-  local +8:16 stmt: Node (const)
-  local +12:18 decl: Node (const)
-  local +13:15 name: Node (const)
-  callee +17:9 StringSet.add -> @StringSet.add
-  callee +18:13 Checker.nameTaken -> @Checker.nameTaken
-  callee +18:42 CheckedProgram.builtinImport -> @CheckedProgram.builtinImport
-  callee +19:11 CheckContext.error -> @CheckContext.error
+  callee +4:7 CheckContext.error -> @CheckContext.error
+  local +9:16 stmt: Node (const)
+  local +13:18 decl: Node (const)
+  local +14:15 name: Node (const)
+  callee +18:9 StringSet.add -> @StringSet.add
+  callee +19:13 Checker.nameTaken -> @Checker.nameTaken
+  callee +19:42 CheckedProgram.builtinImport -> @CheckedProgram.builtinImport
+  callee +20:11 CheckContext.error -> @CheckContext.error
 function Checker.checkFunctionBody(this: Checker, sig: FunctionSig): void -> @Checker.checkFunctionBody [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

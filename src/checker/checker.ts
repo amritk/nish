@@ -1576,6 +1576,7 @@ export class Checker {
         constant.lateReader = null
       }
       const line = this.program.source.lineOf(late.stmt.start)
+      this.ctx.errored = false // each declaration has to move, so each is reported
       this.ctx.error(
         name,
         `\`${name.text}\` is declared below the top-level code on line ${line} that reaches it: under Node a top-level statement runs where it stands, before the declarations after it exist, so declare it above that line`
