@@ -94,9 +94,11 @@ import {
   ROLE_CONSTRUCTOR,
   SpreadCopy,
   STRUCT_CLASS,
+  STRUCT_INTERFACE,
   StructInfo,
 } from "./program"
 import { simdCompareMessage } from "../features/simd/simd"
+import { builderNewMessage, hidesBuilderField } from "../features/builder/check"
 import { refuseStorageLength } from "../features/module-storage/storage"
 import { Scope } from "./symbols"
 import { isNumeric, T_BOOL, T_ERROR, T_STRING, T_VOID, TypeTable } from "./types"
@@ -304,7 +306,9 @@ const checkStructProperty = (
     ctx.errorAtProperty(expr, dateRefusal(`Date.prototype.${expr.text}`))
     return T_ERROR
   }
-  const field = info.field(expr.text)
+  const field: FieldInfo | null = hidesBuilderField(ctx.program, info, expr.text)
+    ? null
+    : info.field(expr.text)
   if (field === null) {
     if (info.method(expr.text) !== null || info.methodTemplate(expr.text) !== null) {
       ctx.errorAtProperty(expr, methodReferenceMessage(ctx.textOf(expr)))
@@ -365,8 +369,7 @@ const refuseSecretMember = (ctx: CheckContext, receiver: i32, member: Node): boo
 }
 
 /** The `StructInfo` behind a struct-typed value; the emitter relies on the same lookup. */
-export const structOf = (ctx: CheckContext, type: i32): StructInfo | null =>
-  ctx.program.struct(ctx.table.nameOf(type))
+export const structOf = (ctx: CheckContext, type: i32): StructInfo | null => ctx.program.structByType(type)
 
 /** Whether `type` (a `-1` for no type at all) is an instantiation of the global `Map`, not a class of that name. */
 export const isGlobalMapType = (ctx: CheckContext, type: i32): boolean => {
@@ -527,6 +530,17 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
     if (isBoundDate(info)) {
       // WP28 C-lib: a local-time or formatting method JavaScript's `Date` has.
       ctx.errorAtProperty(access, dateRefusal(`Date.prototype.${access.text}`))
+      return T_ERROR
+    }
+    if (info.signature(access.text) !== null) {
+      // WP60: a plain `Shape` may hold any implementer, and S1 emits no table
+      // to find the one it holds; a call through `<T extends Shape>` is one
+      // class's direct call per instantiation.
+      const iface = ctx.table.typeName(info.type)
+      ctx.errorAtProperty(
+        access,
+        `\`${access.text}\` is called on a \`${iface}\`, which names no class: write \`<T extends ${iface}>\` to call it on one class at a time`
+      )
       return T_ERROR
     }
     const hint = field !== null ? " (it is a field, not a method)" : ""
@@ -713,7 +727,7 @@ const refuseTemporalBag = (
   name: string,
   args: Node
 ): boolean => {
-  const bound = ctx.program.struct(`${TEMPORAL_GLOBAL}.${ctx.table.typeName(info.type)}`)
+  const bound = ctx.program.struct(`${TEMPORAL_GLOBAL}.${info.name}`)
   if (bound === null || bound !== info) {
     return false
   }
@@ -842,6 +856,9 @@ export const checkNew = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
     }
     return ctx.errorType(callee, `Unknown class \`${name}\``)
   }
+  if (info.builder && !ctx.program.isBuilderLibrary()) {
+    return ctx.errorType(expr, builderNewMessage())
+  }
   if (isBoundDate(info) && dateNewRefused(args)) {
     return ctx.errorType(expr, dateRefusal(dateNewForm(args)))
   }
@@ -931,10 +948,60 @@ const takesDeclaredContext = (value: Node): boolean => {
 const hasMethods = (info: StructInfo): boolean =>
   info.methodSigs.length > 0 || info.methodTemplateList.length > 0
 
-/** NL2556: an object literal typed as a class with methods. */
-const classLiteralMessage = (name: string): string =>
+/**
+ * `name`, a class's or interface's name in a message, as this module writes
+ * it: under the local name when an `as` renamed the import
+ * (`import { Point as P }`), unchanged otherwise. Code a message suggests uses
+ * it, because `Point` may be unbound here, or another class. An import the
+ * compiler added, as `Temporal.PlainDate` is, has no specifier of its own
+ * (`node` is `decl`) and is not a rename.
+ */
+const localTypeName = (ctx: CheckContext, info: StructInfo, name: string): string => {
+  const instance = info.instance
+  for (const imp of ctx.program.imports) {
+    if (imp.localName === imp.importedName || imp.node === imp.decl) {
+      continue
+    }
+    const struct = imp.struct
+    if (struct !== null && struct === info) {
+      return imp.localName
+    }
+    const template = imp.structTemplate
+    if (template !== null && instance !== null && template === instance.template) {
+      return imp.localName + name.slice(name.indexOf("<"))
+    }
+  }
+  return name
+}
+
+/** NL2556: an object literal typed as a class with methods; `written` is `localTypeName`. */
+const classLiteralMessage = (name: string, written: string): string =>
   `\`${name}\` has methods, so it is made only by \`new\`: an object literal would be a plain object under Node, ` +
-  `with none of the methods the class is used through. Write \`new ${name}(...)\``
+  `with none of the methods the class is used through. Write \`new ${written}(...)\``
+
+/**
+ * NL2556's words for an interface that declares methods (WP60), naming the
+ * first class in the program that implements it, or "a class" when none does.
+ */
+const interfaceLiteralMessage = (ctx: CheckContext, info: StructInfo): string => {
+  const name = ctx.table.typeName(info.type)
+  let found: StructInfo | null = null
+  for (const cls of ctx.program.structList) {
+    if (cls.kind === STRUCT_CLASS && cls.implementsInfos.indexOf(info) >= 0) {
+      found = cls
+      break
+    }
+  }
+  // Built after the loop, which can then release what each pass allocates.
+  const maker =
+    found === null
+      ? "a class"
+      : `\`new ${localTypeName(ctx, found, ctx.table.typeName(found.type))}(...)\` for a class`
+  return (
+    `\`${name}\` declares methods, so a \`${name}\` is made only by \`new\` of a class that implements it: ` +
+    `an object literal would be a plain object under Node, with none of the methods. Write ${maker} that \`implements ${localTypeName(ctx, info, name)}\``
+  )
+}
 
 /** Whether an object literal has a `...s` among its properties. */
 export const hasSpread = (expr: Node): boolean => {
@@ -1020,6 +1087,7 @@ const checkSpreadSource = (
     isCollectionStruct(source) ||
     isThreadsStruct(source) ||
     isBoundDate(source) ||
+    source.builder ||
     ctx.table.secretInner(got) >= 0
   ) {
     const target = ctx.table.typeName(info.type)
@@ -1198,11 +1266,21 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
   if (errorKind(ctx, target) === ERROR_OBJECT) {
     return ctx.errorType(expr, errorLiteralMessage(ctx.table.typeName(target)))
   }
+  // WP56: neither a literal nor `new` records a builder on its thread's stack.
+  if (info.builder) {
+    return ctx.errorType(expr, builderNewMessage())
+  }
   // Native lowering would give a literal the class's layout and its methods,
   // but under Node it is a plain object and a call on it throws (#656). The
   // `nish/threads` classes keep their own refusal, NL2515, from the scope pass.
   if (info.kind === STRUCT_CLASS && hasMethods(info) && !isThreadsStruct(info)) {
-    return ctx.errorType(expr, classLiteralMessage(ctx.table.typeName(info.type)))
+    const name = ctx.table.plainTypeName(info.type)
+    return ctx.errorType(expr, classLiteralMessage(name, localTypeName(ctx, info, name)))
+  }
+  // WP60: an interface that declares methods is made only by `new` of a class
+  // that implements it, for the reason above: a literal has no methods to run.
+  if (info.kind === STRUCT_INTERFACE && info.signatures.length > 0) {
+    return ctx.errorType(expr, interfaceLiteralMessage(ctx, info))
   }
   // `seen` is the fields set by name, `named` their nodes, and `spread` the
   // fields a spread sets; `sources` is each spread's struct, in order.
@@ -1351,7 +1429,9 @@ export const checkMemberAssignment = (ctx: CheckContext, expr: Node, scope: Scop
     ctx.errorAtProperty(target, dateRefusal(`Date.prototype.${target.text}`))
     return T_ERROR
   }
-  const field = info.field(target.text)
+  const field: FieldInfo | null = hidesBuilderField(ctx.program, info, target.text)
+    ? null
+    : info.field(target.text)
   if (field === null) {
     if (ctx.table.isOpaque(info.type)) {
       ctx.errorAtProperty(target, opaqueMemberMessage(ctx.table.typeName(info.type), target.text))

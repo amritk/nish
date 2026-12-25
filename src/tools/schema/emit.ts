@@ -1,11 +1,9 @@
 // The module `nish schema` writes from a JSON Schema document
 // (docs/wp62-json-schema-classes.md §4–§6, §9.3): one exported class per
 // object schema, its fields in `properties` order, with the typed-JSON
-// options `rename`, `optional` and `unknown`. Stage S2 reads plain objects:
-// scalars, strings, arrays of them or of objects, required and optional
-// fields, and `additionalProperties` as `unknown`. Every other keyword is
-// refused with its JSON Pointer, so a schema this stage cannot represent
-// whole never yields a class that quietly decodes more than it allows. The
+// options `rename`, `optional`, `unknown` and `constraints`. A keyword the
+// typed JSON of a class cannot hold is refused with its JSON Pointer, so a
+// schema never yields a class that quietly decodes more than it allows. The
 // text depends only on the schema, its file name and the flags, so the
 // output is byte-deterministic.
 
@@ -21,7 +19,42 @@ import {
 import { jsonNumberCompare } from "nish/json-number"
 import { jsonPointerEscape, jsonPointerParse, jsonPointerResolve } from "nish/json-pointer"
 import { isDigit } from "../../syntax/lexer"
-import { addJsonQuoted, StringBuilder } from "../../support/strings"
+import { addJsonQuoted, hexDigitLower, jsonQuote, StringBuilder } from "../../support/strings"
+import {
+  addLimits,
+  brokenLimit,
+  inferType,
+  integerHolds,
+  isIntegerType,
+  isNumberBase,
+  limitText,
+  nudgedZero,
+  readConstraints,
+  SchemaConstraints,
+  VALIDATION_KEYWORDS,
+  valuesTakeNull,
+} from "./constraints"
+
+/** The types an `x-nish` `type` hint gives (§4.7). */
+const HINT_TYPES = (): string[] => ["i32", "u32", "i64", "u64", "f64", "JsonNumber"]
+
+/** One `x-nish` hint of a schema: the handle of its value, its key and its pointer. */
+class SchemaHint {
+  value: i32 = -1
+  key: string = ""
+  pointer: string = ""
+}
+
+/** One schema whose annotations a class or a field has to carry: its handle and its pointer. */
+class NotedSchema {
+  handle: i32
+  pointer: string
+
+  constructor(handle: i32, pointer: string) {
+    this.handle = handle
+    this.pointer = pointer
+  }
+}
 
 /** The flags that change what `nish schema` writes (§9.2). */
 export class SchemaOptions {
@@ -29,11 +62,19 @@ export class SchemaOptions {
   namePointers: string[] = []
   nameValues: string[] = []
   allowUnknown: string[] = []
-  exactNumbers: boolean = false
-  camel: boolean = false
-  dropVendor: boolean = false
   /** The `--omit` pointers, each `#/.../properties/<key>`. */
   omit: string[] = []
+  /** Write the classes of `$defs` and `definitions`, and none for the root. */
+  defsOnly: boolean = false
+  exactNumbers: boolean = false
+  /** Give each optional property with no `default` a `hasX` field (§5.2). */
+  presence: boolean = false
+  camel: boolean = false
+  dropVendor: boolean = false
+  /** Keep every `format` as a `@format` tag and check none. */
+  formatsAsTags: boolean = false
+  /** Mark every class `coerce: true` (§5.5). */
+  coerce: boolean = false
 }
 
 /** One field of a generated class. */
@@ -45,11 +86,29 @@ class SchemaField {
   /** The initializer, or "" when the constructor assigns `ctorValue`. */
   init: string = ""
   ctorValue: string = ""
+  /** The `hasX` field that says whether the input gave this one, or "". */
+  presence: string = ""
   optional: boolean = false
   readonly: boolean = false
+  /** Its initial value breaks the schema: only a decode makes it valid. */
+  placeholder: boolean = false
   t: SchemaType = new SchemaType()
   comments: string[] = []
   doc: string[] = []
+}
+
+/** `refuse`'s words for `name`, already used by `field`: its own name or its presence field. */
+const usedBy = (field: SchemaField, name: string): string =>
+  field.name === name ? `#${field.pointer}'s` : `the --presence field of #${field.pointer}`
+
+/** The one of `fields` that writes a field `name`, as its own or as its presence field, or null. */
+const fieldNamed = (fields: SchemaField[], name: string): SchemaField | null => {
+  for (const field of fields) {
+    if (field.name === name || field.presence === name) {
+      return field
+    }
+  }
+  return null
 }
 
 /** One generated class. */
@@ -73,6 +132,8 @@ class SchemaClass {
   isUnion: boolean = false
   /** Whether a field's constructor calls the union's `defaultX()`. */
   defaultUsed: boolean = false
+  /** Whether the class is `coerce: true`; false on a union, whose variants carry it. */
+  coerce: boolean = false
 }
 
 /** What `tagsOf` reads of a `oneOf` or `anyOf`: its tag key and each branch's wire value. */
@@ -98,6 +159,10 @@ class SchemaType {
   nullable: boolean = false
   /** The class or union a "class" or "union" type names. */
   cls: SchemaClass | null = null
+  /** The class or union an array's elements or a map's values are, or hold in turn. */
+  held: SchemaClass | null = null
+  /** What a scalar's, an array's or a map's keywords say; null for a class or a union. */
+  limits: SchemaConstraints | null = null
 }
 
 /** The JSDoc lines and `//` comments a schema's annotations give. */
@@ -143,33 +208,10 @@ const S3_KEYWORDS = (): string[] => [
   "prefixItems",
   "additionalItems",
   "contains",
-  "contentSchema",
-  "x-nish",
-]
-
-const S4_KEYWORDS = (): string[] => [
-  "minLength",
-  "maxLength",
-  "pattern",
-  "format",
-  "minimum",
-  "maximum",
-  "exclusiveMinimum",
-  "exclusiveMaximum",
-  "multipleOf",
-  "minItems",
-  "maxItems",
-  "uniqueItems",
-  "enum",
-  "const",
-  "minProperties",
-  "maxProperties",
   "minContains",
   "maxContains",
+  "contentSchema",
 ]
-
-/** The bounds an integer field's range is read from (§4.3). */
-const INT_BOUND_KEYWORDS = (): string[] => ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"]
 
 /** Annotations read as text: a value of any other kind would be dropped. */
 const TEXT_ANNOTATIONS = (): string[] => ["title", "description", "$comment"]
@@ -177,7 +219,7 @@ const TEXT_ANNOTATIONS = (): string[] => ["title", "description", "$comment"]
 /** Annotations read as flags: a value of any other kind would be dropped. */
 const FLAG_ANNOTATIONS = (): string[] => ["deprecated", "readOnly", "writeOnly"]
 
-/** Keywords a schema in this stage may hold; `$schema` and `$id` only at the root. */
+/** Keywords a schema may hold beside the validation ones; `$schema` and `$id` only at the root. */
 const KNOWN_KEYWORDS = (): string[] => [
   "type",
   "properties",
@@ -217,9 +259,17 @@ const TAKEN_CLASS_NAMES = (): string[] => [
   "Int16Array",
   "Int32Array",
   "Int8Array",
+  "JsonCheckState",
+  "JsonCoerceDecoder",
   "JsonDecoder",
+  "JsonHeldPatterns",
   "JsonLimits",
+  "JsonMember",
   "JsonNumber",
+  "JsonNumberBytes",
+  "JsonNumberParts",
+  "JsonNumberString",
+  "JsonPatternCache",
   "JsonRaw",
   "JsonTokenizer",
   "JsonWriter",
@@ -228,6 +278,9 @@ const TAKEN_CLASS_NAMES = (): string[] => [
   "PublicFailure",
   "ReadonlyArray",
   "Reflect",
+  "Regex",
+  "RegexMatch",
+  "RegexParser",
   "Result",
   "Symbol",
   "Uint16Array",
@@ -238,8 +291,58 @@ const TAKEN_CLASS_NAMES = (): string[] => [
   "undefined",
 ]
 
-/** Words a field may not be named; such a name gets a trailing `_`. */
+/**
+ * Names that are a type or a word of the grammar where a class is declared,
+ * imported or used as a type, beside the `RESERVED` words no field takes either.
+ */
+const NOT_CLASS_NAMES = (): string[] => [
+  "CPtr",
+  "HostHandle",
+  "any",
+  "arguments",
+  "await",
+  "bigint",
+  "boolean",
+  "eval",
+  "f32",
+  "f64",
+  "globalThis",
+  "i32",
+  "i64",
+  "implements",
+  "infer",
+  "interface",
+  "keyof",
+  "never",
+  "number",
+  "object",
+  "package",
+  "private",
+  "protected",
+  "public",
+  "readonly",
+  "string",
+  "symbol",
+  "u16",
+  "u32",
+  "u64",
+  "u8",
+  "unique",
+  "unknown",
+]
+
+/** The `RESERVED` names that only a field cannot take: a class may have them. */
+const CLASS_NAMES = (): string[] => ["__proto__", "constructor"]
+
+/** Whether Nish or TypeScript keeps `name` from being a class's: `nish_` is the runtime's prefix. */
+const isReservedClassName = (name: string): boolean =>
+  (listHas(RESERVED(), name) && !listHas(CLASS_NAMES(), name)) ||
+  listHas(NOT_CLASS_NAMES(), name) ||
+  name.startsWith("nish_")
+
+/** Words a field or a `constraints` key may not be named; such a name gets a trailing `_`. */
 const RESERVED = (): string[] => [
+  "__proto__",
   "break",
   "case",
   "catch",
@@ -302,21 +405,31 @@ const isPlainInteger = (text: string): boolean => {
   return true
 }
 
-/** The integer types an integer schema narrows to, with their ranges (§4.3). */
-const INT_TYPES = (): string[] => ["u32", "i32", "u64", "i64"]
-const INT_MIN = (): string[] => ["0", "-2147483648", "0", "-9223372036854775808"]
-const INT_MAX = (): string[] => ["4294967295", "2147483647", "18446744073709551615", "9223372036854775807"]
-/** One below each minimum and one above each maximum: the exclusive spellings. */
-const INT_MIN_EXCL = (): string[] => ["-1", "-2147483649", "-1", "-9223372036854775809"]
-const INT_MAX_EXCL = (): string[] => [
-  "4294967296",
-  "2147483648",
-  "18446744073709551616",
-  "9223372036854775808",
-]
-
 /** The most classes one schema makes: a guard on a schema that fans out. */
 const SCHEMA_MAX_CLASSES: i32 = 1000
+
+/** The keywords that say nothing of an object: another type's, and those that only name schemas. */
+const NOT_OF_OBJECTS = (): string[] => [
+  "minimum",
+  "maximum",
+  "exclusiveMinimum",
+  "exclusiveMaximum",
+  "multipleOf",
+  "minLength",
+  "maxLength",
+  "pattern",
+  "format",
+  "minItems",
+  "maxItems",
+  "uniqueItems",
+  "items",
+  "prefixItems",
+  "contains",
+  "$defs",
+  "definitions",
+  "$schema",
+  "$anchor",
+]
 
 /** The keys a root `$ref` may sit beside: they describe the document, not the schema it names. */
 const ROOT_REF_KEYS = (): string[] => ["$schema", "$id", "$defs", "definitions"]
@@ -364,8 +477,8 @@ const hexDigit = (c: i32): i32 => {
 }
 
 const listHas = (list: string[], s: string): boolean => {
-  for (let i = 0; i < list.length; i++) {
-    if (list[i] === s) {
+  for (const x of list) {
+    if (x === s) {
       return true
     }
   }
@@ -374,6 +487,20 @@ const listHas = (list: string[], s: string): boolean => {
 
 const isLetter = (c: i32): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
 const isLower = (c: i32): boolean => c >= 97 && c <= 122
+
+/** Whether `name` can name a class or field: ASCII letters, digits and `_`, no leading digit. */
+export const isRenameIdentifier = (name: string): boolean => {
+  if (name.length === 0 || isDigit(name.charCodeAt(0))) {
+    return false
+  }
+  for (let i = 0; i < name.length; i++) {
+    const c = name.charCodeAt(i)
+    if (!isLetter(c) && !isDigit(c) && c !== 95) {
+      return false
+    }
+  }
+  return true
+}
 
 /**
  * `key` as an identifier (§6): illegal characters dropped with the next letter
@@ -533,6 +660,62 @@ const isBlankSchemaText = (text: string): boolean => {
 /** `text` on one JSDoc line: its lines made safe and joined with spaces. */
 const schemaDocText = (text: string): string => docLines(text).join(" ")
 
+/**
+ * The code point of the control, line-separating or bidi formatting character
+ * at byte `i` of the UTF-8 `text`, or -1 when another character is there: C0,
+ * DEL, C1, U+061C, U+200E, U+200F, U+2028 to U+202E and U+2066 to U+2069.
+ */
+const controlAt = (text: string, i: i32): i32 => {
+  const c = text.charCodeAt(i)
+  if (c < 32 || c === 127) {
+    return c
+  }
+  const next = i + 1 < text.length ? text.charCodeAt(i + 1) : 0
+  if (c === 0xc2) {
+    return next >= 0x80 && next <= 0x9f ? next : -1
+  }
+  if (c === 0xd8) {
+    return next === 0x9c ? 0x61c : -1
+  }
+  if (c !== 0xe2 || i + 2 >= text.length) {
+    return -1
+  }
+  const last = text.charCodeAt(i + 2)
+  if (next === 0x80 && (last === 0x8e || last === 0x8f || (last >= 0xa8 && last <= 0xae))) {
+    return 0x2000 + (last & 63)
+  }
+  return next === 0x81 && last >= 0xa6 && last <= 0xa9 ? 0x2040 + (last & 63) : -1
+}
+
+/**
+ * `text` with each character `controlAt` finds written as its `\uXXXX`
+ * escape, which a comment shows and a string literal reads back as the same
+ * character. A `module` keeps line breaks and tabs, U+2028 and U+2029 among
+ * them, which only a string literal still holds; a message is one line and
+ * keeps none of them.
+ */
+const plainText = (text: string, module: boolean): string => {
+  const out = new StringBuilder()
+  let i = 0
+  while (i < text.length) {
+    const code = controlAt(text, i)
+    if (code < 0 || (module && (code === 9 || code === 10 || code === 0x2028 || code === 0x2029))) {
+      out.addChar(text.charCodeAt(i))
+      i++
+      continue
+    }
+    out.add("\\u")
+    for (let shift = 12; shift >= 0; shift -= 4) {
+      out.add(hexDigitLower(code >> shift))
+    }
+    i++
+    if (code >= 0x80) {
+      i += code < 0x800 ? 1 : 2
+    }
+  }
+  return out.toText()
+}
+
 /** The generator's state over one parsed schema. */
 export class SchemaGen {
   doc: JsonDocument
@@ -568,17 +751,36 @@ export class SchemaGen {
   /** The schema whose `$ref` `typeOf` is following, where a cycle through it is refused; "" for none. */
   refSite: string = ""
   variantKeys: string[] = []
+  /**
+   * Every `x-nish` hint of a schema read, and the values of those something
+   * read: `checkHintsRead` refuses one nothing did, so no hint is dropped in
+   * silence.
+   */
+  hints: SchemaHint[] = []
+  hintsRead: i32[] = []
+  /**
+   * Every schema read, the ones a class or field carries the annotations of,
+   * and the `default`s a field starts at or a warning named:
+   * `warnUncarried` names each annotation left.
+   */
+  notedSchemas: NotedSchema[] = []
+  notedHandles: i32[] = []
+  carried: i32[] = []
+  defaultsRead: i32[] = []
+  /** The schemas a `$ref` names, each once: `findVariants` has still to read those past `refsScanned`. */
+  refTargets: i32[] = []
+  refsScanned: i32 = 0
 
   constructor(doc: JsonDocument, options: SchemaOptions) {
     this.doc = doc
     this.options = options
-    for (let i = 0; i < options.namePointers.length; i++) {
+    for (const namePointer of options.namePointers) {
       this.nameUsed.push(false)
-      this.nameAt.push(this.flagPointer("--name", options.namePointers[i]))
+      this.nameAt.push(this.flagPointer("--name", namePointer))
     }
-    for (let i = 0; i < options.omit.length; i++) {
+    for (const omitItem of options.omit) {
       this.omitUsed.push(false)
-      this.omitAt.push(this.flagPointer("--omit", options.omit[i]))
+      this.omitAt.push(this.flagPointer("--omit", omitItem))
     }
   }
 
@@ -598,9 +800,14 @@ export class SchemaGen {
 
   refuse(pointer: string, message: string): boolean {
     if (this.failure.length === 0) {
-      this.failure = `#${pointer}: ${message}`
+      this.failure = plainText(`#${pointer}: ${message}`, false)
     }
     return false
+  }
+
+  /** Adds one warning. Every warning goes through here, since its text can quote the schema's. */
+  warn(message: string): void {
+    this.warnings.push(plainText(message, false))
   }
 
   /** The `--name` given for `pointer`, marked used, or "". */
@@ -620,18 +827,168 @@ export class SchemaGen {
     return ""
   }
 
+  /** The value of the hint `key` in the `x-nish` of the schema at `v`, marked read, or -1. */
+  hintAt(v: i32, key: string): i32 {
+    const doc = this.doc
+    const hints = doc.kind(v) === JSON_VALUE_OBJECT ? doc.get(v, "x-nish") : -1
+    const value = hints >= 0 && doc.kind(hints) === JSON_VALUE_OBJECT ? doc.get(hints, key) : -1
+    if (value >= 0) {
+      this.hintsRead.push(value)
+    }
+    return value
+  }
+
+  /** The string hint `key` of the schema at `v`, marked read, or "". */
+  hintText(v: i32, key: string): string {
+    const value = this.hintAt(v, key)
+    return value >= 0 && this.doc.kind(value) === JSON_VALUE_STRING ? this.doc.string(value) : ""
+  }
+
+  /**
+   * The name given to the schema `v` at `pointer`: its `--name`, else its
+   * `x-nish` `name`, else "". `--root` names the root class over the hint.
+   */
+  nameOf(v: i32, pointer: string): string {
+    const hint = this.hintText(v, "name")
+    const given = this.nameFor(pointer)
+    if (given.length > 0) {
+      return given
+    }
+    return pointer.length === 0 && this.options.root.length > 0 ? "" : hint
+  }
+
+  /**
+   * Refuses an `x-nish` at `v` that is not an object of the hints §4.7 names,
+   * each with a value it takes, and records the hints for `checkHintsRead`.
+   */
+  checkHints(v: i32, pointer: string): boolean {
+    const doc = this.doc
+    const hints = doc.get(v, "x-nish")
+    if (hints < 0) {
+      return true
+    }
+    const at = `${pointer}/x-nish`
+    if (doc.kind(hints) !== JSON_VALUE_OBJECT) {
+      return this.refuse(at, "`x-nish` is not an object of hints")
+    }
+    const count = doc.length(hints)
+    for (let i = 0; i < count; i++) {
+      if (!this.checkHint(doc.at(hints, i), doc.keyAt(hints, i), at)) {
+        return false
+      }
+    }
+    return true
+  }
+
+  /** Records the schema `v` at `pointer`, whose annotations a class or a field has still to carry. */
+  noteSchema(v: i32, pointer: string): void {
+    if (this.notedHandles.indexOf(v) < 0) {
+      this.notedHandles.push(v)
+      this.notedSchemas.push(new NotedSchema(v, pointer))
+    }
+  }
+
+  /** Warns of each annotation read that no class or field carries, so none is dropped in silence. */
+  warnUncarried(): void {
+    const doc = this.doc
+    const notes = ITEM_NOTES()
+    const flags = FLAG_ANNOTATIONS()
+    for (const schema of this.notedSchemas) {
+      const count = this.carried.indexOf(schema.handle) < 0 ? doc.length(schema.handle) : 0
+      for (let i = 0; i < count; i++) {
+        if (this.dropsMember(schema.handle, i, notes, flags)) {
+          this.warn(
+            `${memberPointer(doc, schema.handle, i, `#${schema.pointer}`)}: it annotates no class or field, so no comment carries it`
+          )
+        }
+      }
+    }
+  }
+
+  /** Whether member `i` of the schema `v`, which nothing carried, is an annotation: one of `notes` or a kept tag. */
+  dropsMember(v: i32, i: i32, notes: string[], flags: string[]): boolean {
+    const doc = this.doc
+    const key = doc.keyAt(v, i)
+    if (!listHas(notes, key) && !this.keptAsTag(key)) {
+      return false
+    }
+    const value = doc.at(v, i)
+    const off = doc.kind(value) === JSON_VALUE_BOOLEAN && !doc.boolean(value) && listHas(flags, key)
+    return !off && this.defaultsRead.indexOf(value) < 0
+  }
+
+  /** Refuses an `x-nish` on the tag `own`, the property `key` of the `properties` at `at`. */
+  checkTag(own: i32, at: string, key: string): boolean {
+    const doc = this.doc
+    if (doc.kind(own) !== JSON_VALUE_OBJECT) {
+      return true
+    }
+    if (!this.checkAnnotations(own, `${at}/${jsonPointerEscape(key)}`)) {
+      return false
+    }
+    if (doc.get(own, "x-nish") < 0) {
+      return true
+    }
+    return this.refuse(
+      `${at}/${jsonPointerEscape(key)}/x-nish`,
+      "`x-nish` on a union's tag, which is the field `kind`, has nothing to apply to"
+    )
+  }
+
+  /** `checkHints` for the hint `key`, whose value is `value`, of the `x-nish` at `at`. */
+  checkHint(value: i32, key: string, at: string): boolean {
+    const doc = this.doc
+    const text = doc.kind(value) === JSON_VALUE_STRING ? doc.string(value) : ""
+    const pointer = `${at}/${jsonPointerEscape(key)}`
+    if (key === "type") {
+      if (!listHas(HINT_TYPES(), text)) {
+        return this.refuse(pointer, `${doc.stringify(value)} is not one of ${HINT_TYPES().join(", ")}`)
+      }
+    } else if (key === "name") {
+      if (!isRenameIdentifier(text)) {
+        return this.refuse(pointer, `${doc.stringify(value)} is not an identifier`)
+      }
+    } else if (key === "coerce") {
+      if (doc.kind(value) !== JSON_VALUE_BOOLEAN) {
+        return this.refuse(pointer, "`coerce` is not a boolean")
+      }
+    } else {
+      return this.refuse(
+        pointer,
+        `\`${key}\` is not a hint; \`x-nish\` takes \`type\`, \`name\` and \`coerce\``
+      )
+    }
+    const hint = new SchemaHint()
+    hint.value = value
+    hint.key = key
+    hint.pointer = pointer
+    this.hints.push(hint)
+    return true
+  }
+
+  /** Refuses the first hint nothing read: its schema has nothing the hint applies to. */
+  checkHintsRead(): void {
+    for (const hint of this.hints) {
+      if (this.hintsRead.indexOf(hint.value) < 0) {
+        let why = "a `coerce` hint marks a class, and this schema makes none"
+        if (hint.key === "type") {
+          why = "a `type` hint applies to an `integer` or a `number` schema, and this is neither"
+        } else if (hint.key === "name") {
+          why = "a `name` hint names a class, a union or a property, and this schema is none of them"
+        }
+        this.refuse(hint.pointer, why)
+        return
+      }
+    }
+  }
+
   /** Refuses any keyword of the schema at `v` that this stage does not read. */
   checkKeywords(v: i32, pointer: string, root: boolean): boolean {
     const doc = this.doc
     const known = KNOWN_KEYWORDS()
     const refs = REF_KEYWORDS()
     const s3 = S3_KEYWORDS()
-    const s4 = S4_KEYWORDS()
-    const bounds = INT_BOUND_KEYWORDS()
-    // Whether a bound S2 reads as a type is decided by the schema, not by
-    // which bound it is, so both answers are read once, outside the loop.
-    const enumOk = this.allowedBound(v, "enum")
-    const boundOk = this.allowedBound(v, "minimum")
+    const checks = VALIDATION_KEYWORDS()
     const n = doc.length(v)
     // The loop only finds the first refused key and why, so nothing a pass
     // allocates outlives it; the message is built once, after the loop.
@@ -639,7 +996,7 @@ export class SchemaGen {
     let reason = 0
     for (let i = 0; i < n && bad < 0; i++) {
       const key = doc.keyAt(v, i)
-      if (listHas(known, key)) {
+      if (listHas(known, key) || listHas(checks, key)) {
         reason = 0
       } else if (key === "$schema" || key === "$id" || key === "$defs" || key === "definitions") {
         reason = root ? 0 : 1
@@ -647,13 +1004,8 @@ export class SchemaGen {
         reason = 0
       } else if (listHas(refs, key)) {
         reason = 2
-      } else if (key === "x-nish") {
-        reason = 6
       } else if (listHas(s3, key)) {
         reason = 3
-      } else if (listHas(s4, key)) {
-        const ok = key === "enum" ? enumOk : boundOk && listHas(bounds, key)
-        reason = ok ? 0 : 4
       } else if (key.startsWith("x-") || listHas(this.options.allowUnknown, key)) {
         reason = 0
       } else {
@@ -664,7 +1016,7 @@ export class SchemaGen {
       }
     }
     if (bad < 0) {
-      return true
+      return this.checkHints(v, pointer)
     }
     const key = doc.keyAt(v, bad)
     const at = `${pointer}/${jsonPointerEscape(key)}`
@@ -680,40 +1032,57 @@ export class SchemaGen {
     if (reason === 3) {
       return this.refuse(at, `\`${key}\` has no typed-JSON form`)
     }
-    if (reason === 6) {
-      return this.refuse(at, "`x-nish` is not read yet")
-    }
-
-    if (reason === 4) {
-      return this.refuse(at, `\`${key}\` is a validation keyword; validation lands in WP62 S4`)
-    }
     return this.refuse(at, `unknown keyword \`${key}\`; --allow-unknown ${key} keeps it as a JSDoc tag`)
   }
 
   /**
    * Refuses an annotation whose value is not the kind its JSDoc tag reads,
-   * which would otherwise be dropped from the output without a word.
+   * which would otherwise be dropped from the output without a word, and
+   * records the rest for `warnUncarried`.
    */
   checkAnnotations(v: i32, pointer: string): boolean {
     const doc = this.doc
     const text = TEXT_ANNOTATIONS()
     const flags = FLAG_ANNOTATIONS()
-    for (let i = 0; i < text.length; i++) {
-      const x = doc.get(v, text[i])
+    for (const textItem of text) {
+      const x = doc.get(v, textItem)
       if (x >= 0 && doc.kind(x) !== JSON_VALUE_STRING) {
-        return this.annotationRefused(pointer, text[i], "a string")
+        return this.annotationRefused(pointer, textItem, "a string")
       }
     }
-    for (let i = 0; i < flags.length; i++) {
-      const x = doc.get(v, flags[i])
+    for (const flagsItem of flags) {
+      const x = doc.get(v, flagsItem)
       if (x >= 0 && doc.kind(x) !== JSON_VALUE_BOOLEAN) {
-        return this.annotationRefused(pointer, flags[i], "a boolean")
+        return this.annotationRefused(pointer, flagsItem, "a boolean")
+      }
+    }
+    const contents = ["contentEncoding", "contentMediaType"]
+    for (const content of contents) {
+      const x = doc.get(v, content)
+      if (x >= 0 && doc.kind(x) !== JSON_VALUE_STRING) {
+        return this.annotationRefused(pointer, content, "a string")
       }
     }
     const examples = doc.get(v, "examples")
     if (examples >= 0 && doc.kind(examples) !== JSON_VALUE_ARRAY) {
       return this.annotationRefused(pointer, "examples", "an array")
     }
+    const external = doc.get(v, "externalDocs")
+    if (external >= 0 && doc.kind(external) !== JSON_VALUE_OBJECT) {
+      return this.annotationRefused(pointer, "externalDocs", "an object")
+    }
+    const xml = doc.get(v, "xml")
+    if (xml >= 0 && doc.kind(xml) !== JSON_VALUE_OBJECT) {
+      return this.annotationRefused(pointer, "xml", "an object")
+    }
+    const parts = ["description", "url"]
+    for (const part of parts) {
+      const x = external < 0 ? -1 : doc.get(external, part)
+      if (x >= 0 && doc.kind(x) !== JSON_VALUE_STRING) {
+        return this.annotationRefused(`${pointer}/externalDocs`, part, "a string")
+      }
+    }
+    this.noteSchema(v, pointer)
     return true
   }
 
@@ -722,115 +1091,16 @@ export class SchemaGen {
     return this.refuse(`${pointer}/${jsonPointerEscape(key)}`, `\`${key}\` is not ${kind}`)
   }
 
-  /** Whether `key` on the schema at `v` is one S2 reads as a type, not a check. */
-  allowedBound(v: i32, key: string): boolean {
-    const doc = this.doc
-    const type = doc.get(v, "type")
-    const typeName = type >= 0 && doc.kind(type) === JSON_VALUE_STRING ? doc.string(type) : ""
-    if (key === "enum") {
-      if (typeName !== "boolean") {
-        return false
-      }
-      const e = doc.get(v, "enum")
-      if (doc.kind(e) !== JSON_VALUE_ARRAY || doc.length(e) !== 2) {
-        return false
-      }
-      const a = doc.at(e, 0)
-      const b = doc.at(e, 1)
-      return (
-        doc.kind(a) === JSON_VALUE_BOOLEAN &&
-        doc.kind(b) === JSON_VALUE_BOOLEAN &&
-        doc.boolean(a) !== doc.boolean(b)
-      )
-    }
-    if (typeName !== "integer" || this.options.exactNumbers) {
-      return false
-    }
-    if (!listHas(INT_BOUND_KEYWORDS(), key)) {
-      return false
-    }
-    return this.intType(v).length > 0
-  }
-
-  /** `v`'s number text when it is a number, else "". */
-  numberAt(v: i32, key: string): string {
-    const doc = this.doc
-    const x = doc.get(v, key)
-    if (x < 0 || doc.kind(x) !== JSON_VALUE_NUMBER) {
-      return ""
-    }
-    return doc.numberText(x)
-  }
-
-  /**
-   * The integer type the integer schema at `v` narrows to, or "" when its
-   * bounds are not exactly one type's range (a check S4 makes).
-   */
-  intType(v: i32): string {
-    const doc = this.doc
-    const keys = ["minimum", "exclusiveMinimum", "maximum", "exclusiveMaximum"]
-    const texts: string[] = []
-    let given = 0
-    for (let k = 0; k < keys.length; k++) {
-      const present = doc.get(v, keys[k]) >= 0
-      const text = this.numberAt(v, keys[k])
-      if (present && text.length === 0) {
-        return ""
-      }
-      if (present) {
-        given = given | (1 << k)
-      }
-      texts.push(text)
-    }
-    if ((given & 3) === 3 || (given & 12) === 12) {
-      return ""
-    }
-    const hasMin = (given & 3) !== 0
-    const hasMax = (given & 12) !== 0
-    if (!hasMin && !hasMax) {
-      return "i64"
-    }
-    const types = INT_TYPES()
-    const mins = INT_MIN()
-    const maxs = INT_MAX()
-    const minsExcl = INT_MIN_EXCL()
-    const maxsExcl = INT_MAX_EXCL()
-    for (let t = 0; t < types.length && t < mins.length && t < maxs.length; t++) {
-      if (t >= minsExcl.length || t >= maxsExcl.length || texts.length < 4) {
-        break
-      }
-      let minOk = true
-      if ((given & 1) !== 0) {
-        minOk = jsonNumberCompare(texts[0], mins[t]) === 0
-      } else if ((given & 2) !== 0) {
-        minOk = jsonNumberCompare(texts[1], minsExcl[t]) === 0
-      } else {
-        minOk = false
-      }
-      let maxOk = true
-      if ((given & 4) !== 0) {
-        maxOk = jsonNumberCompare(texts[2], maxs[t]) === 0
-      } else if ((given & 8) !== 0) {
-        maxOk = jsonNumberCompare(texts[3], maxsExcl[t]) === 0
-      } else {
-        maxOk = types[t] === "u64"
-      }
-      if (minOk && maxOk) {
-        return types[t]
-      }
-    }
-    return ""
-  }
-
   /** The JSDoc and comments of the schema at `v`. */
   annotations(v: i32): SchemaDoc {
     const doc = this.doc
     const out = new SchemaDoc()
+    this.carried.push(v)
     const title = doc.get(v, "title")
     if (title >= 0 && doc.kind(title) === JSON_VALUE_STRING && !isBlankSchemaText(doc.string(title))) {
       const lines = docLines(doc.string(title))
-      for (let i = 0; i < lines.length; i++) {
-        out.head.push(lines[i])
+      for (const docText of lines) {
+        out.head.push(docText)
       }
     }
     const description = doc.get(v, "description")
@@ -840,15 +1110,15 @@ export class SchemaGen {
       !isBlankSchemaText(doc.string(description))
     ) {
       const lines = docLines(doc.string(description))
-      for (let i = 0; i < lines.length; i++) {
-        out.body.push(lines[i])
+      for (const docText of lines) {
+        out.body.push(docText)
       }
     }
     const comment = doc.get(v, "$comment")
     if (comment >= 0 && doc.kind(comment) === JSON_VALUE_STRING) {
       const lines = commentLines(doc.string(comment))
-      for (let i = 0; i < lines.length; i++) {
-        out.comments.push(lines[i])
+      for (const linesItem of lines) {
+        out.comments.push(linesItem)
       }
     }
     const deprecated = doc.get(v, "deprecated")
@@ -915,10 +1185,18 @@ export class SchemaGen {
   unknownTag(out: SchemaDoc, v: i32, i: i32): void {
     const doc = this.doc
     const key = doc.keyAt(v, i)
-    const vendor = key.startsWith("x-") && !this.options.dropVendor
-    if (vendor || listHas(this.options.allowUnknown, key)) {
+    if (this.keptAsTag(key)) {
       out.tags.push(`@${schemaDocText(key)} ${schemaDocText(doc.stringify(doc.at(v, i)))}`)
     }
+  }
+
+  /** Whether `key` is written as a tag of its own name; `x-nish` is read, not kept. */
+  keptAsTag(key: string): boolean {
+    if (key === "x-nish") {
+      return false
+    }
+    const vendor = key.startsWith("x-") && !this.options.dropVendor
+    return vendor || listHas(this.options.allowUnknown, key)
   }
 
   /** One `@example` block: the value pretty-printed, indent 2. */
@@ -927,8 +1205,8 @@ export class SchemaGen {
     const text = new StringBuilder()
     this.pretty(text, v, 0)
     const lines = docLines(text.toText())
-    for (let i = 0; i < lines.length; i++) {
-      out.tags.push(lines[i])
+    for (const line of lines) {
+      out.tags.push(line)
     }
   }
 
@@ -1037,6 +1315,9 @@ export class SchemaGen {
     if (doc.kind(v) !== JSON_VALUE_OBJECT) {
       return false
     }
+    if (!valuesTakeNull(doc, v)) {
+      return false
+    }
     const flag = doc.get(v, "nullable")
     if (flag >= 0 && doc.kind(flag) === JSON_VALUE_BOOLEAN && doc.boolean(flag)) {
       return true
@@ -1049,8 +1330,8 @@ export class SchemaGen {
       }
     }
     const ones = ["oneOf", "anyOf"]
-    for (let o = 0; o < ones.length; o++) {
-      const list = doc.get(v, ones[o])
+    for (const onesItem of ones) {
+      const list = doc.get(v, onesItem)
       for (let i = 0; list >= 0 && doc.kind(list) === JSON_VALUE_ARRAY && i < doc.length(list); i++) {
         if (this.isNullSchema(doc.at(list, i))) {
           return true
@@ -1095,6 +1376,9 @@ export class SchemaGen {
       this.refuse(`${pointer}/nullable`, "the root is a class, never `null`")
       return null
     }
+    if (!this.checkAlone(v, pointer)) {
+      return null
+    }
     if (doc.get(v, "allOf") >= 0) {
       if (flag === 0) {
         return this.allOfType(v, pointer, className)
@@ -1115,13 +1399,17 @@ export class SchemaGen {
       return null
     }
     const type = doc.get(v, "type")
-    if (type < 0) {
-      this.refuse(pointer, "a schema without `type` has no typed-JSON form")
-      return null
-    }
     let name = ""
     let nullable = false
-    if (doc.kind(type) === JSON_VALUE_ARRAY) {
+    if (type < 0) {
+      const inferred = inferType(doc, v, pointer)
+      if (inferred.problem.length > 0) {
+        this.refuse(inferred.problemAt, inferred.problem)
+        return null
+      }
+      name = inferred.name
+      nullable = inferred.nullable
+    } else if (doc.kind(type) === JSON_VALUE_ARRAY) {
       if (doc.length(type) === 0) {
         this.refuse(`${pointer}/type`, "`type` is an empty list, which no value matches")
         return null
@@ -1151,6 +1439,9 @@ export class SchemaGen {
       return null
     }
     nullable = nullable || flag > 0
+    if (nullable && !valuesTakeNull(doc, v)) {
+      nullable = false
+    }
     if (name.length === 0 || name === "null") {
       this.refuse(
         `${pointer}/type`,
@@ -1163,23 +1454,268 @@ export class SchemaGen {
       return null
     }
     if (!nullable) {
-      return this.plainType(v, pointer, className, root, name)
+      return this.plainType(v, pointer, className, root, name, nullable)
     }
     this.frames.push(-1)
-    const inner = this.plainType(v, pointer, className, root, name)
+    const inner = this.plainType(v, pointer, className, root, name, nullable)
     this.frames.pop()
     return inner === null ? null : this.nullableOf(inner, pointer)
   }
 
+  /**
+   * Refuses a keyword that says more of the values than the `allOf`, `oneOf`
+   * or `anyOf` beside it: no field or class carries it.
+   */
+  checkAlone(v: i32, pointer: string): boolean {
+    const doc = this.doc
+    const ones = ["allOf", "oneOf", "anyOf"]
+    const checks = VALIDATION_KEYWORDS()
+    for (const one of ones) {
+      if (doc.get(v, one) >= 0) {
+        for (const key of checks) {
+          if (doc.get(v, key) >= 0) {
+            const step =
+              one === "allOf"
+                ? "the class it merges carries no rule, so delete it"
+                : "move it to a branch whose type carries it, or delete it when none does"
+            return this.refuse(
+              `${pointer}/${key}`,
+              `\`${key}\` beside \`${one}\` has no typed-JSON form; ${step}`
+            )
+          }
+        }
+      }
+    }
+    // `allOfType` refuses its own siblings.
+    if (doc.get(v, "allOf") < 0 && doc.get(v, "oneOf") >= 0 && doc.get(v, "anyOf") >= 0) {
+      return this.refuse(
+        `${pointer}/anyOf`,
+        "`anyOf` beside `oneOf` has no typed-JSON form; keep one of them"
+      )
+    }
+    return true
+  }
+
+  /**
+   * Refuses the first of `properties`, `required`, `additionalProperties` and
+   * `items` beside `one` (`oneOf` or `anyOf`) at `v` that says more than its
+   * branches do. `kind` is the kind of `SchemaType` the branches gave,
+   * `targets` their schemas, and `tag` the union's tag, or "".
+   */
+  checkChoiceAlone(v: i32, pointer: string, one: string, kind: string, targets: i32[], tag: string): boolean {
+    const doc = this.doc
+    const shapes = ["properties", "required", "additionalProperties", "items"]
+    const objects = kind !== "scalar" && kind !== "array"
+    const tagAt = `${pointer}/properties/${jsonPointerEscape(tag)}`
+    for (const key of shapes) {
+      const x = doc.get(v, key)
+      if (x < 0) {
+        continue
+      }
+      if (key === "items") {
+        if (kind === "array" && !this.takesAll(x)) {
+          return this.refuse(
+            `${pointer}/items`,
+            `\`items\` beside \`${one}\` has no typed-JSON form; write it in the branch that is an array`
+          )
+        }
+        continue
+      }
+      if (!objects || this.saysNothing(v, key, targets)) {
+        continue
+      }
+      if (key === "properties" && tag.length > 0 && doc.kind(x) === JSON_VALUE_OBJECT) {
+        // Naming the tag a string, as OpenAPI documents do, repeats the branches.
+        const named = doc.get(x, tag)
+        if (named >= 0 && doc.length(x) === 1 && !this.tagConstrained(v, tag, true)) {
+          if (!this.checkAnnotations(named, tagAt)) {
+            return false
+          }
+          continue
+        }
+      }
+      let step = "write it in each branch's object schema"
+      if (key === "required") {
+        step = `${step}, beside the \`properties\` that declare each name`
+      } else if (key === "additionalProperties" && doc.kind(x) === JSON_VALUE_OBJECT) {
+        step = "no class carries it, so delete it"
+      }
+      return this.refuse(`${pointer}/${key}`, `\`${key}\` beside \`${one}\` has no typed-JSON form; ${step}`)
+    }
+    return true
+  }
+
+  /** Whether `x` is a schema every value passes: `true` or `{}`. */
+  takesAll(x: i32): boolean {
+    const doc = this.doc
+    const kind = doc.kind(x)
+    return kind === JSON_VALUE_BOOLEAN ? doc.boolean(x) : kind === JSON_VALUE_OBJECT && doc.length(x) === 0
+  }
+
+  /**
+   * Whether the keyword `key` at `v` says nothing more of an object that
+   * already passes one of the object schemas `targets`, so that leaving it
+   * out loses nothing. A keyword not known to is taken to say something.
+   */
+  saysNothing(v: i32, key: string, targets: i32[]): boolean {
+    const doc = this.doc
+    const x = doc.get(v, key)
+    const kind = doc.kind(x)
+    if (listHas(NOT_OF_OBJECTS(), key)) {
+      return true
+    }
+    if (key === "additionalProperties" || key === "unevaluatedProperties" || key === "propertyNames") {
+      return this.takesAll(x)
+    }
+    if (key === "properties" || key === "patternProperties" || key.startsWith("dependent")) {
+      return kind === JSON_VALUE_OBJECT && doc.length(x) === 0
+    }
+    if (key === "nullable") {
+      return kind === JSON_VALUE_BOOLEAN && !doc.boolean(x)
+    }
+    if (key === "minProperties") {
+      return kind === JSON_VALUE_NUMBER && doc.numberText(x) === "0"
+    }
+    if (key === "if") {
+      return doc.get(v, "then") < 0 && doc.get(v, "else") < 0
+    }
+    if (key === "then" || key === "else") {
+      return doc.get(v, "if") < 0
+    }
+    if (key === "type" && kind === JSON_VALUE_STRING) {
+      return doc.stringEquals(x, "object")
+    }
+    if (kind !== JSON_VALUE_ARRAY) {
+      return false
+    }
+    if (key === "type") {
+      for (let i = 0; i < doc.length(x); i++) {
+        const entry = doc.at(x, i)
+        if (doc.kind(entry) === JSON_VALUE_STRING && doc.stringEquals(entry, "object")) {
+          return true
+        }
+      }
+      return false
+    }
+    if (key !== "required") {
+      return false
+    }
+    for (let i = 0; i < doc.length(x); i++) {
+      const entry = doc.at(x, i)
+      if (doc.kind(entry) !== JSON_VALUE_STRING) {
+        return false
+      }
+      const name = doc.string(entry)
+      for (const target of targets) {
+        if (!this.requires(target, name)) {
+          return false
+        }
+      }
+    }
+    return true
+  }
+
+  /** Warns that the `discriminator` at `v`, which an `allOf` merges, was not used. */
+  warnDiscriminator(v: i32, pointer: string): void {
+    if (this.doc.get(v, "discriminator") >= 0) {
+      this.warn(
+        `#${pointer}/discriminator: \`allOf\` merges one class, which has no variants to tell apart, so it was not used`
+      )
+    }
+  }
+
+  /** What the validation keywords at `v` say about the type `base`, or null once one is refused. */
+  limitsOf(
+    v: i32,
+    pointer: string,
+    base: string,
+    element: string,
+    nullable: boolean
+  ): SchemaConstraints | null {
+    const options = this.options
+    const hint = base === "integer" || base === "number" ? this.hintText(v, "type") : ""
+    const limits = readConstraints(
+      this.doc,
+      v,
+      pointer,
+      base,
+      element,
+      nullable,
+      options.exactNumbers,
+      options.formatsAsTags,
+      hint
+    )
+    if (limits.problem.length > 0) {
+      this.refuse(limits.problemAt, limits.problem)
+      return null
+    }
+    return limits
+  }
+
+  /** The type of the `integer`, `number`, `string` or `boolean` schema at `v`. */
+  scalarType(v: i32, pointer: string, name: string, nullable: boolean, t: SchemaType): SchemaType | null {
+    const limits = this.limitsOf(v, pointer, name, "", nullable)
+    if (limits === null) {
+      return null
+    }
+    t.limits = limits
+    if (limits.holds === "JsonNumber") {
+      return this.jsonNumberType(t)
+    }
+    t.text = limits.holds
+    t.zero = "0"
+    if (name === "string") {
+      t.zero = '""'
+    } else if (name === "boolean") {
+      t.zero = "false"
+    }
+    return t
+  }
+
+  /**
+   * Whether `held`, the type of `what`, carries no check: a `constraints`
+   * literal names fields only, so one on an element or a value is refused.
+   */
+  unlimited(held: SchemaType, what: string): boolean {
+    const limits = held.limits
+    if (limits === null) {
+      return true
+    }
+    if (limits.limits.length > 0) {
+      const first = limits.limits[0]
+      if (first.at === `${limits.pointer}/type`) {
+        const hinted = this.hintText(limits.source, "type").length > 0
+        const by = hinted ? "a `JsonNumber` hint" : "--exact-numbers"
+        return this.refuse(
+          first.at,
+          `${by} cannot check that ${what} is an integer: use \`"type": "number"\` or drop the ${hinted ? "hint" : "flag"}`
+        )
+      }
+      const key = first.at.endsWith("/const") ? "const" : first.key
+      return this.refuse(first.at, `\`${key}\` on ${what} has no typed-JSON form`)
+    }
+    if (limits.format.length > 0) {
+      return this.refuse(`${limits.pointer}/format`, `\`format\` on ${what} has no field to carry its tag`)
+    }
+    return true
+  }
+
   /** The type of the schema at `v`, whose `type` is the one name `name`. */
-  plainType(v: i32, pointer: string, className: string, root: boolean, name: string): SchemaType | null {
+  plainType(
+    v: i32,
+    pointer: string,
+    className: string,
+    root: boolean,
+    name: string,
+    nullable: boolean
+  ): SchemaType | null {
     const doc = this.doc
     const t = new SchemaType()
     if (name !== "object" && !root) {
       const structural = ["properties", "required", "additionalProperties"]
-      for (let k = 0; k < structural.length; k++) {
-        if (doc.get(v, structural[k]) >= 0) {
-          this.refuse(`${pointer}/${structural[k]}`, `\`${structural[k]}\` on a \`${name}\` schema`)
+      for (const key of structural) {
+        if (doc.get(v, key) >= 0) {
+          this.refuse(`${pointer}/${key}`, `\`${key}\` on a \`${name}\` schema`)
           return null
         }
       }
@@ -1188,31 +1724,8 @@ export class SchemaGen {
       this.refuse(`${pointer}/items`, `\`items\` on a \`${name}\` schema`)
       return null
     }
-    if (name === "integer") {
-      if (this.options.exactNumbers) {
-        return this.jsonNumberType(t)
-      }
-      t.text = this.intType(v)
-      t.zero = "0"
-      return t
-    }
-    if (name === "number") {
-      if (this.options.exactNumbers) {
-        return this.jsonNumberType(t)
-      }
-      t.text = "f64"
-      t.zero = "0"
-      return t
-    }
-    if (name === "string") {
-      t.text = "string"
-      t.zero = '""'
-      return t
-    }
-    if (name === "boolean") {
-      t.text = "boolean"
-      t.zero = "false"
-      return t
+    if (name === "integer" || name === "number" || name === "string" || name === "boolean") {
+      return this.scalarType(v, pointer, name, nullable, t)
     }
     if (name === "array") {
       return this.arrayType(v, pointer, className, t)
@@ -1241,15 +1754,22 @@ export class SchemaGen {
       return null
     }
     const beside = ["type", "properties", "required", "additionalProperties", "oneOf", "anyOf", "$ref"]
-    for (let k = 0; k < beside.length; k++) {
-      if (doc.get(v, beside[k]) >= 0) {
-        this.refuse(
-          `${pointer}/${beside[k]}`,
-          `\`${beside[k]}\` beside \`allOf\` has no typed-JSON form; put it in a branch`
-        )
+    for (const key of beside) {
+      if (doc.get(v, key) >= 0) {
+        let step = 'write it in an inline branch with `type: "object"`'
+        if (key === "oneOf" || key === "anyOf") {
+          step = "keep one of them"
+        } else if (key === "required") {
+          step =
+            "list each name beside the `properties` that declare it, in the branch or in the schema its `$ref` names"
+        } else if (key === "additionalProperties") {
+          step = "delete it, or write the branches as one schema"
+        }
+        this.refuse(`${pointer}/${key}`, `\`${key}\` beside \`allOf\` has no typed-JSON form; ${step}`)
         return null
       }
     }
+    this.warnDiscriminator(v, pointer)
     const sources: i32[] = []
     const pointers: string[] = []
     let refSeen = false
@@ -1290,6 +1810,7 @@ export class SchemaGen {
         if (!this.checkKeywords(branch, bp, false) || !this.checkAnnotations(branch, bp)) {
           return null
         }
+        this.warnDiscriminator(branch, bp)
         const texts = ["title", "description", "additionalProperties"]
         for (let k = 0; k < texts.length; k++) {
           if (doc.get(branch, texts[k]) >= 0 && (doc.get(v, texts[k]) >= 0 || (k < 2 && notesFrom !== v))) {
@@ -1415,6 +1936,13 @@ export class SchemaGen {
       this.refuse(`${at}/$ref`, "`$ref` is not a string")
       return -1
     }
+    if (!this.checkAnnotations(target, at)) {
+      return -1
+    }
+    if (doc.get(target, "x-nish") >= 0) {
+      this.refuse(`${at}/x-nish`, "`x-nish` beside a `$ref` the flat merge copies has nothing to apply to")
+      return -1
+    }
     const next = this.resolveRef(doc.string(ref), `${at}/$ref`)
     if (next < 0) {
       return -1
@@ -1426,7 +1954,12 @@ export class SchemaGen {
       )
       return -1
     }
-    return this.allOfHop(next, pointer, this.refPointer, hops + 1)
+    const named = this.allOfHop(next, pointer, this.refPointer, hops + 1)
+    if (named < 0 || !this.checkRefAlone(target, at, named)) {
+      return -1
+    }
+    this.warnDiscriminator(target, at)
+    return named
   }
 
   /** Whether `v` is an object schema of `properties` that the flat merge copies. */
@@ -1436,8 +1969,8 @@ export class SchemaGen {
       return false
     }
     const shapes = ["$ref", "oneOf", "anyOf", "allOf", "items", "nullable"]
-    for (let k = 0; k < shapes.length; k++) {
-      if (doc.get(v, shapes[k]) >= 0) {
+    for (const shape of shapes) {
+      if (doc.get(v, shape) >= 0) {
         return false
       }
     }
@@ -1464,7 +1997,10 @@ export class SchemaGen {
       this.refuse(tags.problemAt, tags.problem)
       return null
     }
-    const given = this.nameFor(pointer)
+    if (!this.checkChoiceAlone(v, pointer, one, "union", tags.targets, tags.key)) {
+      return null
+    }
+    const given = this.nameOf(v, pointer)
     const cls = new SchemaClass()
     cls.name = given.length > 0 ? given : className
     cls.pointer = pointer
@@ -1753,8 +2289,9 @@ export class SchemaGen {
    * Whether the object schema `v`'s property `key` says more than that it
    * holds the branch's tag: anything but annotations, `"type": "string"`
    * and, unless `valueOff` (its `const` or `enum` is not the tag), a
-   * `const` or `enum`. The tag field drops the property's schema, so a
-   * `$ref`, a `pattern` or another `type` there would go unchecked.
+   * `const` or an `enum`, or both when the `enum` holds the `const`. The tag
+   * field drops the property's schema, so a `$ref`, a `pattern` or another
+   * `type` there would go unchecked.
    */
   tagConstrained(v: i32, key: string, valueOff: boolean): boolean {
     const doc = this.doc
@@ -1765,6 +2302,22 @@ export class SchemaGen {
     }
     if (doc.kind(p) !== JSON_VALUE_OBJECT) {
       return true
+    }
+    const held = doc.get(p, "const")
+    const list = doc.get(p, "enum")
+    if (held >= 0 && list >= 0) {
+      // Pydantic writes both. Only an `enum` without the `const` says more.
+      let holds = false
+      for (let i = 0; doc.kind(list) === JSON_VALUE_ARRAY && i < doc.length(list) && !holds; i++) {
+        const entry = doc.at(list, i)
+        holds =
+          doc.kind(entry) === JSON_VALUE_STRING &&
+          doc.kind(held) === JSON_VALUE_STRING &&
+          doc.stringEquals(entry, doc.string(held))
+      }
+      if (!holds) {
+        return true
+      }
     }
     const notes = ITEM_NOTES()
     for (let i = 0; i < doc.length(p); i++) {
@@ -1801,13 +2354,51 @@ export class SchemaGen {
   }
 
   /**
-   * Registers the branches of every tagged union under `v`, so a variant's
-   * class gets its `kind` field however it is first reached.
+   * Registers the branches of every tagged union under `v` and under the
+   * schemas its `$ref`s name, so a variant's class gets its `kind` field
+   * however it is first reached.
    */
-  findVariants(v: i32, depth: i32): void {
+  findVariants(v: i32): void {
+    this.variantsUnder(v, 0, true)
+    let next = this.refsScanned
+    while (next >= 0 && next < this.refTargets.length) {
+      const target = this.refTargets[next]
+      next++
+      this.variantsUnder(target, 0, true)
+    }
+    this.refsScanned = next
+  }
+
+  /** Adds the schema the `$ref` of `v` names to `refTargets`; `typeOf` refuses one that names none. */
+  followRef(v: i32): void {
+    const doc = this.doc
+    const ref = doc.get(v, "$ref")
+    if (ref < 0 || doc.kind(ref) !== JSON_VALUE_STRING) {
+      return
+    }
+    const { failure, refPointer } = this
+    const target = this.resolveRef(doc.string(ref), "")
+    this.failure = failure
+    this.refPointer = refPointer
+    if (target >= 0 && this.refTargets.indexOf(target) < 0) {
+      this.refTargets.push(target)
+    }
+  }
+
+  /** Whether an `--omit` names the property schema `v`: no field needs what its `$ref`s name. */
+  isOmitted(v: i32): boolean {
+    const { doc, rootHandle } = this
+    return this.omitAt.some((at) => jsonPointerResolve(doc, rootHandle, at.substring(1)) === v)
+  }
+
+  /** `findVariants` for the unions written under `v`, which is `depth` schemas in; `follow` is off inside an omitted property. */
+  variantsUnder(v: i32, depth: i32, follow: boolean): void {
     const doc = this.doc
     if (depth > 64 || doc.kind(v) !== JSON_VALUE_OBJECT) {
       return
+    }
+    if (follow) {
+      this.followRef(v)
     }
     const ones = ["oneOf", "anyOf"]
     for (const one of ones) {
@@ -1823,21 +2414,23 @@ export class SchemaGen {
       }
     }
     const maps = ["properties", "$defs", "definitions"]
-    for (let m = 0; m < maps.length; m++) {
-      const map = doc.get(v, maps[m])
+    for (const mapsItem of maps) {
+      const map = doc.get(v, mapsItem)
       for (let i = 0; map >= 0 && doc.kind(map) === JSON_VALUE_OBJECT && i < doc.length(map); i++) {
-        this.findVariants(doc.at(map, i), depth + 1)
+        const entry = doc.at(map, i)
+        const read = mapsItem !== "properties" || !this.isOmitted(entry)
+        this.variantsUnder(entry, depth + 1, follow && read)
       }
     }
     const lists = ["oneOf", "anyOf", "allOf"]
-    for (let l = 0; l < lists.length; l++) {
-      const list = doc.get(v, lists[l])
+    for (const listsItem of lists) {
+      const list = doc.get(v, listsItem)
       for (let i = 0; list >= 0 && doc.kind(list) === JSON_VALUE_ARRAY && i < doc.length(list); i++) {
-        this.findVariants(doc.at(list, i), depth + 1)
+        this.variantsUnder(doc.at(list, i), depth + 1, follow)
       }
     }
-    this.findVariants(doc.get(v, "items"), depth + 1)
-    this.findVariants(doc.get(v, "additionalProperties"), depth + 1)
+    this.variantsUnder(doc.get(v, "items"), depth + 1, follow)
+    this.variantsUnder(doc.get(v, "additionalProperties"), depth + 1, follow)
   }
 
   /** Whether the list `list` is one `null` schema and one other: a nullable, not a union. */
@@ -1882,6 +2475,14 @@ export class SchemaGen {
         return
       }
     }
+    // Shared by every walk below: one that found a field refused it and stopped,
+    // so a class a walk has seen holds none.
+    const unions: boolean[] = []
+    const placeholders: boolean[] = []
+    for (let i = 0; i < this.classes.length; i++) {
+      unions.push(false)
+      placeholders.push(false)
+    }
     for (let i = 0; i < this.classes.length; i++) {
       const cls = this.classes[i]
       if (
@@ -1896,10 +2497,9 @@ export class SchemaGen {
         )
         return
       }
-      for (let j = 0; j < cls.fields.length; j++) {
-        const f = cls.fields[j]
+      for (const f of cls.fields) {
         const held = f.optional && f.t.kind === "class" ? this.builds(f.t) : -1
-        const union: SchemaField | null = held >= 0 ? this.unionHeld(held, 0) : null
+        const union: SchemaField | null = held >= 0 ? this.unionHeld(held, unions) : null
         if (union !== null) {
           this.refuse(
             f.pointer,
@@ -1907,8 +2507,37 @@ export class SchemaGen {
           )
           return
         }
+        const reset: SchemaField | null = f.optional
+          ? this.placeholderIn(this.builds(f.t), placeholders)
+          : null
+        if (reset !== null) {
+          this.refuse(
+            f.pointer,
+            `an optional field of class \`${f.t.text}\`, whose field #${reset.pointer} has no valid initial value, has no typed-JSON form: a missing key would decode to it; list it in \`required\` or allow \`null\``
+          )
+          return
+        }
       }
     }
+  }
+
+  /** The first field the class `i` builds, through its class and union fields, whose initial value is not valid. */
+  placeholderIn(i: i32, seen: boolean[]): SchemaField | null {
+    if (i < 0 || i >= seen.length || i >= this.classes.length || seen[i]) {
+      return null
+    }
+    seen[i] = true
+    const cls = this.classes[i]
+    for (const f of cls.fields) {
+      if (f.placeholder) {
+        return f
+      }
+      const inner = this.placeholderIn(this.builds(f.t), seen)
+      if (inner !== null) {
+        return inner
+      }
+    }
+    return null
   }
 
   /** Walks the constructor of class `i`; false once it refuses a default that never returns. */
@@ -1918,8 +2547,7 @@ export class SchemaGen {
     }
     state[i] = 1
     const cls = this.classes[i]
-    for (let j = 0; j < cls.fields.length; j++) {
-      const f = cls.fields[j]
+    for (const f of cls.fields) {
       const next = this.builds(f.t)
       if (next >= 0 && next < state.length && next < this.classes.length && state[next] === 1) {
         return this.refuse(
@@ -1936,18 +2564,17 @@ export class SchemaGen {
   }
 
   /** The first required non-null union field the class `i` builds, through its class fields; else null. */
-  unionHeld(i: i32, depth: i32): SchemaField | null {
-    if (i < 0 || i >= this.classes.length || depth > SCHEMA_MAX_CLASSES) {
+  unionHeld(i: i32, seen: boolean[]): SchemaField | null {
+    if (i < 0 || i >= seen.length || i >= this.classes.length || seen[i]) {
       return null
     }
+    seen[i] = true
     const cls = this.classes[i]
-    for (let j = 0; j < cls.fields.length; j++) {
-      const f = cls.fields[j]
+    for (const f of cls.fields) {
       if (f.t.kind === "union" && !f.t.nullable) {
         return f
       }
-      const inner: SchemaField | null =
-        f.t.kind === "class" ? this.unionHeld(this.builds(f.t), depth + 1) : null
+      const inner: SchemaField | null = f.t.kind === "class" ? this.unionHeld(this.builds(f.t), seen) : null
       if (inner !== null) {
         return inner
       }
@@ -1966,17 +2593,18 @@ export class SchemaGen {
     if (this.classes.length >= SCHEMA_MAX_CLASSES) {
       return this.refuse(pointer, `more than ${SCHEMA_MAX_CLASSES} classes; nish schema stops there`)
     }
-    if (listHas(TAKEN_CLASS_NAMES(), name)) {
+    const taken = listHas(TAKEN_CLASS_NAMES(), name)
+    if (taken || isReservedClassName(name)) {
       return this.refuse(
         pointer,
-        `class \`${name}\` is a name a decoding program already has; ${pointer.length === 0 ? "--root <Name>" : `--name #${pointer}=<Name>`} settles it`
+        `class \`${name}\` is a name ${taken ? "a decoding program already has" : "the language keeps for itself"}; ${pointer.length === 0 ? "--root <Name>" : `--name #${pointer}=<Name>`} settles it`
       )
     }
-    for (let i = 0; i < this.classes.length; i++) {
-      if (this.classes[i].name === name || this.classes[i].tagEnum === name) {
+    for (const cls of this.classes) {
+      if (cls.name === name || cls.tagEnum === name) {
         return this.refuse(
           pointer,
-          `class \`${name}\` is also #${this.classes[i].pointer}'s; --name ${`#${pointer}`}=<Name> settles it`
+          `class \`${name}\` is also #${cls.pointer}'s; --name ${`#${pointer}`}=<Name> settles it`
         )
       }
     }
@@ -1998,12 +2626,22 @@ export class SchemaGen {
     const t = new SchemaType()
     t.kind = inner.kind
     t.cls = inner.cls
+    t.held = inner.held
     t.nullable = true
     t.text = `${inner.text} | null`
-    if (inner.text === "f64" || INT_TYPES().indexOf(inner.text) >= 0) {
+    t.limits = inner.limits
+    if (inner.text === "f64" || isIntegerType(inner.text)) {
       // typed JSON holds a nullable number only as a JsonNumber
       this.usesJsonNumber = true
       t.text = "JsonNumber | null"
+      const limits = inner.limits
+      if (limits !== null) {
+        const again = this.limitsOf(limits.source, limits.pointer, limits.base, "", true)
+        if (again === null) {
+          return null
+        }
+        t.limits = again
+      }
     }
     t.zero = "null"
     return t
@@ -2024,7 +2662,7 @@ export class SchemaGen {
     if (doc.get(v, "type") >= 0) {
       this.refuse(
         `${pointer}/type`,
-        `\`type\` beside \`${one}\` has no typed-JSON form; put it in each branch`
+        `\`type\` beside \`${one}\` has no typed-JSON form; write it in each branch's own schema`
       )
       return null
     }
@@ -2045,7 +2683,14 @@ export class SchemaGen {
     this.frames.push(-1)
     const inner = this.typeOf(doc.at(list, other), `${at}/${other}`, className, false)
     this.frames.pop()
-    return inner === null ? null : this.nullableOf(inner, `${at}/${other}`)
+    if (inner === null) {
+      return null
+    }
+    const target = this.tagTarget(doc.at(list, other), `${at}/${other}/$ref`, 0)
+    if (target < 0 || !this.checkChoiceAlone(v, pointer, one, inner.kind, [target], "")) {
+      return null
+    }
+    return this.nullableOf(inner, `${at}/${other}`)
   }
 
   /** Whether `v` is the schema `{ "type": "null" }`. */
@@ -2067,11 +2712,11 @@ export class SchemaGen {
       return null
     }
     const keys = ["properties", "required"]
-    for (let k = 0; k < keys.length; k++) {
-      if (doc.get(v, keys[k]) >= 0) {
+    for (const key of keys) {
+      if (doc.get(v, key) >= 0) {
         this.refuse(
-          `${pointer}/${keys[k]}`,
-          `\`${keys[k]}\` beside an \`additionalProperties\` schema: a class with a map of the rest has no typed-JSON form`
+          `${pointer}/${key}`,
+          `\`${key}\` beside an \`additionalProperties\` schema: a class with a map of the rest has no typed-JSON form`
         )
         return null
       }
@@ -2079,14 +2724,53 @@ export class SchemaGen {
     this.frames.push(-1)
     const value = this.typeOf(doc.get(v, "additionalProperties"), at, `${className}Value`, false)
     this.frames.pop()
-    if (value === null) {
+    if (value === null || !this.unlimited(value, "a map's value")) {
+      return null
+    }
+    t.limits = this.limitsOf(v, pointer, "map", "", false)
+    if (t.limits === null) {
       return null
     }
     t.kind = "map"
+    t.held = value.cls ?? value.held
     t.text = `Map<string, ${value.text}>`
     t.ctorValue = `new ${t.text}()`
     t.zero = "an empty map"
     return t
+  }
+
+  /**
+   * Refuses the first keyword beside the `$ref` at `v` that is not an
+   * annotation. For a branch of an `allOf`, `named` is the object schema its
+   * `$ref` leads to, and a keyword that adds nothing to it is let by; else -1.
+   */
+  checkRefAlone(v: i32, pointer: string, named: i32): boolean {
+    const doc = this.doc
+    const notes = ITEM_NOTES()
+    const roots: string[] = v === this.rootHandle ? ROOT_REF_KEYS() : []
+    const keys = doc.length(v)
+    let stray = -1
+    for (let i = 0; i < keys && stray < 0; i++) {
+      const key = doc.keyAt(v, i)
+      if (
+        key !== "$ref" &&
+        !listHas(roots, key) &&
+        !listHas(notes, key) &&
+        !key.startsWith("x-") &&
+        !listHas(this.options.allowUnknown, key) &&
+        (named < 0 || (key !== "discriminator" && !this.saysNothing(v, key, [named])))
+      ) {
+        stray = i
+      }
+    }
+    if (stray >= 0) {
+      const key = doc.keyAt(v, stray)
+      return this.refuse(
+        `${pointer}/${jsonPointerEscape(key)}`,
+        `\`${key}\` beside \`$ref\` would change the schema it names; only annotations are read there`
+      )
+    }
+    return true
   }
 
   /**
@@ -2101,28 +2785,7 @@ export class SchemaGen {
       this.refuse(at, "`$ref` is not a string")
       return null
     }
-    const notes = ITEM_NOTES()
-    const roots: string[] = v === this.rootHandle ? ROOT_REF_KEYS() : []
-    const keys = doc.length(v)
-    let stray = -1
-    for (let i = 0; i < keys && stray < 0; i++) {
-      const key = doc.keyAt(v, i)
-      if (
-        key !== "$ref" &&
-        !listHas(roots, key) &&
-        !listHas(notes, key) &&
-        !key.startsWith("x-") &&
-        !listHas(this.options.allowUnknown, key)
-      ) {
-        stray = i
-      }
-    }
-    if (stray >= 0) {
-      const key = doc.keyAt(v, stray)
-      this.refuse(
-        `${pointer}/${jsonPointerEscape(key)}`,
-        `\`${key}\` beside \`$ref\` would change the schema it names; only annotations are read there`
-      )
+    if (!this.checkRefAlone(v, pointer, -1)) {
       return null
     }
     // A cycle names no schema only when no class was entered since `v`'s
@@ -2143,6 +2806,10 @@ export class SchemaGen {
     }
     const target = this.resolveRef(doc.string(ref), at)
     if (target < 0) {
+      return null
+    }
+    if (this.options.defsOnly && this.refPointer.length === 0) {
+      this.refuse(at, "this `$ref` names the root, and --defs-only writes no class for it")
       return null
     }
     this.refStack.push(v)
@@ -2186,6 +2853,8 @@ export class SchemaGen {
   refPointer: string = ""
   /** The pointer of the schema the last `defaultOf` stopped at. */
   defaultAt: string = ""
+  /** Why the last value tried is not valid, as `limitText` says it, or "". */
+  unmet: string = ""
   /** The document's root, which a `$ref` pointer starts from. */
   rootHandle: i32 = -1
   usesJsonNumber: boolean = false
@@ -2285,7 +2954,15 @@ export class SchemaGen {
       this.refuse(at, `an array of ${what} has no typed-JSON form; an array of classes that hold one does`)
       return null
     }
+    if (!this.unlimited(element, "an array's element")) {
+      return null
+    }
+    t.limits = this.limitsOf(v, pointer, "array", element.text, false)
+    if (t.limits === null) {
+      return null
+    }
     t.kind = "array"
+    t.held = element.cls
     t.text = `${element.text}[]`
     t.ctorValue = "[]"
     t.zero = "[]"
@@ -2295,11 +2972,11 @@ export class SchemaGen {
   /**
    * Refuses the `i`th key of the non-object `items` at `v` when it is an
    * annotation, which such an `items` has no class or field to carry.
+   * `x-nish` is not one: a hint nothing reads is refused by its own pointer.
    */
   itemKey(v: i32, i: i32, at: string, notes: string[]): boolean {
     const key = this.doc.keyAt(v, i)
-    const vendor = key.startsWith("x-") && !this.options.dropVendor
-    if (vendor || listHas(notes, key) || listHas(this.options.allowUnknown, key)) {
+    if (listHas(notes, key) || this.keptAsTag(key)) {
       return this.refuse(
         `${at}/${jsonPointerEscape(key)}`,
         "an annotation on a non-object `items` has nowhere to go; move it to the array"
@@ -2324,11 +3001,11 @@ export class SchemaGen {
     notesFrom: i32
   ): SchemaType | null {
     const doc = this.doc
-    const given = this.nameFor(pointer)
+    const given = this.nameOf(v, pointer)
     const cls = new SchemaClass()
     cls.name = given.length > 0 ? given : defaultName
     cls.pointer = pointer
-    if (!this.claimName(cls.name, pointer)) {
+    if (!this.claimName(cls.name, pointer) || !this.readCoerce(cls, v)) {
       return null
     }
     const notes = this.annotations(notesFrom)
@@ -2382,6 +3059,11 @@ export class SchemaGen {
       const at = pointers[s]
       for (let i = 0; i < n; i++) {
         if (own >= 0 && doc.at(props, i) === own) {
+          if (!this.checkTag(own, `${at}/properties`, tagKey)) {
+            this.frames.pop()
+            this.refStack.pop()
+            return null
+          }
           continue
         }
         if (!this.property(cls, props, i, at, required)) {
@@ -2396,6 +3078,20 @@ export class SchemaGen {
     return t
   }
 
+  /** Sets `cls.coerce` from `--coerce` and the `coerce` hint of its schema `v`, which may not disagree. */
+  readCoerce(cls: SchemaClass, v: i32): boolean {
+    const hint = this.hintAt(v, "coerce")
+    const marked = hint >= 0 && this.doc.kind(hint) === JSON_VALUE_BOOLEAN && this.doc.boolean(hint)
+    if (this.options.coerce && hint >= 0 && !marked) {
+      return this.refuse(
+        `${cls.pointer}/x-nish/coerce`,
+        `--coerce marks every class, and this leaves class \`${cls.name}\` strict; drop one of them`
+      )
+    }
+    cls.coerce = marked || this.options.coerce
+    return true
+  }
+
   /**
    * Checks `additionalProperties`, `properties` and `required` of the class
    * source `v`, an `allOf` branch's `$ref` target among them, and adds its
@@ -2403,6 +3099,14 @@ export class SchemaGen {
    */
   readClassKeys(cls: SchemaClass, v: i32, pointer: string, required: string[]): boolean {
     const doc = this.doc
+    for (const key of VALIDATION_KEYWORDS()) {
+      if (doc.get(v, key) >= 0) {
+        return this.refuse(
+          `${pointer}/${key}`,
+          `\`${key}\` on an \`object\` schema with named properties has no typed-JSON form`
+        )
+      }
+    }
     const extra = doc.get(v, "additionalProperties")
     if (extra >= 0) {
       if (doc.kind(extra) === JSON_VALUE_OBJECT) {
@@ -2472,25 +3176,6 @@ export class SchemaGen {
     const f = new SchemaField()
     f.key = key
     f.pointer = pointer
-    // An object schema's --name names its class, which classType reads.
-    const objectField = this.isObjectSchema(v)
-    const given = objectField ? "" : this.nameFor(pointer)
-    let name = given.length > 0 ? given : identifierOf(key, this.options.camel)
-    if (listHas(RESERVED(), name)) {
-      if (given.length > 0) {
-        return this.refuse(pointer, `--name gives the field \`${name}\`, a reserved word`)
-      }
-      name = `${name}_`
-    }
-    f.name = name
-    for (let i = 0; i < cls.fields.length; i++) {
-      if (cls.fields[i].name === name) {
-        return this.refuse(
-          pointer,
-          `field \`${name}\` is also #${cls.fields[i].pointer}'s; --name #${pointer}=<name> settles it`
-        )
-      }
-    }
     const singular = key.endsWith("s") && key.length > 1 ? key.substring(0, key.length - 1) : key
     const isArray =
       doc.kind(v) === JSON_VALUE_OBJECT &&
@@ -2500,6 +3185,45 @@ export class SchemaGen {
     const childName = cls.name + pascalOf(isArray ? singular : key)
     const t = this.typeOf(v, pointer, childName, false)
     if (t === null) {
+      return false
+    }
+    // A hint on the schema of a class written in place names the class alone, which classType
+    // read. `--name` names the field too, unless the schema is a plain object one.
+    const written = t.cls
+    const ownClass = t.kind === "class" && written !== null && written.pointer === pointer
+    const flagged = ownClass && !this.isObjectSchema(v) ? this.nameFor(pointer) : ""
+    const given = ownClass ? flagged : this.nameOf(v, pointer)
+    let name = given.length > 0 ? given : identifierOf(key, this.options.camel)
+    if (listHas(RESERVED(), name)) {
+      if (given.length > 0) {
+        return this.refuse(
+          pointer,
+          `${this.nameFor(pointer).length > 0 ? "--name" : "`x-nish`"} gives the field \`${name}\`, a reserved word`
+        )
+      }
+      name = `${name}_`
+    }
+    f.name = name
+    if (this.options.presence && !required && this.defaultOf(v, pointer) < 0) {
+      f.presence = `has${pascalOf(name)}`
+    }
+    const clash = fieldNamed(cls.fields, name)
+    if (clash !== null) {
+      return this.refuse(
+        pointer,
+        `field \`${name}\` is also ${usedBy(clash, name)}; --name #${pointer}=<name> settles it`
+      )
+    }
+    if (f.presence.length > 0) {
+      const taken = fieldNamed(cls.fields, f.presence)
+      if (taken !== null) {
+        return this.refuse(
+          pointer,
+          `its --presence field \`${f.presence}\` is also ${usedBy(taken, f.presence)}; --name #${pointer}=<name> settles it`
+        )
+      }
+    }
+    if (cls.coerce && !this.coerceForm(cls, t, pointer)) {
       return false
     }
     f.type = t.text
@@ -2516,13 +3240,38 @@ export class SchemaGen {
       }
       union.defaultUsed = true
     }
-    // The class carries an object schema's own annotations.
-    const notes = objectField ? new SchemaDoc() : this.annotations(v)
+    // The class carries an object schema's own annotations; a map has no class.
+    const notes = this.isObjectSchema(v) && t.kind === "class" ? new SchemaDoc() : this.annotations(v)
+    const limits = t.limits
+    if (limits !== null && limits.format.length > 0) {
+      notes.tags.push(`@format ${schemaDocText(limits.format)}`)
+    }
     f.comments = notes.comments
     f.t = t
-    const value = this.defaultValue(v, pointer, t)
+    let value = this.defaultValue(v, pointer, t)
     if (this.failure.length > 0) {
       return false
+    }
+    if (value.length === 0) {
+      // a constructor only builds an empty value, so no `default` settles one it assigns
+      const settable = t.ctorValue.length === 0 ? "give it a valid `default`, " : ""
+      if (cls.coerce) {
+        return this.refuse(
+          pointer,
+          `no initial value is valid (${this.unmet}), and coerce class \`${cls.name}\` repairs a bad value to it; ${settable}allow \`null\`, or leave the class strict`
+        )
+      }
+      if (f.optional) {
+        return this.refuse(
+          pointer,
+          `an optional field whose initial value is not valid (${this.unmet}) has no typed-JSON form: a missing key would decode to it; ${settable}list it in \`required\` or allow \`null\``
+        )
+      }
+      value = t.zero
+      f.placeholder = true
+      f.comments.push(
+        `not valid against the schema; a successful decode always replaces it: ${commentLines(this.unmet).join(" ")}`
+      )
     }
     if (t.ctorValue.length === 0) {
       f.init = value
@@ -2536,36 +3285,110 @@ export class SchemaGen {
     return true
   }
 
+  /** Refuses a field type a coerce class cannot repair (NL2903): a union with no `null` to fall back to. */
+  coerceForm(cls: SchemaClass, t: SchemaType, pointer: string): boolean {
+    const held = t.held
+    if (held !== null && held.isUnion) {
+      return this.refuse(
+        pointer,
+        `coerce class \`${cls.name}\` cannot repair \`${t.text}\`: only a \`| null\` field of its own holds a union there; leave the class strict`
+      )
+    }
+    if (t.kind === "union" && !t.nullable) {
+      return this.refuse(
+        pointer,
+        `coerce class \`${cls.name}\` cannot repair union \`${t.text}\`, which has no default; allow \`null\` or leave the class strict`
+      )
+    }
+    return true
+  }
+
+  /**
+   * Refuses a coerce class that reaches a strict one and a strict class that
+   * reaches a coerce one (§5.5), which the compiler refuses as NL2903, naming
+   * both schemas and the fields between them.
+   */
+  checkCoerce(): void {
+    // One walk marks both kinds: it stops at the first class of the other
+    // kind, so what an earlier walk of a class's own kind saw reaches none.
+    const seen: boolean[] = new Array<boolean>(this.classes.length)
+    for (const cls of this.classes) {
+      if (!cls.isUnion && !this.sameCoerce(cls, cls, "", seen)) {
+        return
+      }
+    }
+  }
+
+  /** Whether every class `at` reaches is `start`'s kind; `path` is the fields from `start` to `at`. */
+  sameCoerce(start: SchemaClass, at: SchemaClass, path: string, seen: boolean[]): boolean {
+    if (at.isUnion) {
+      for (const variant of at.variants) {
+        if (!this.sameCoerce(start, variant, path, seen)) {
+          return false
+        }
+      }
+      return true
+    }
+    if (at.coerce !== start.coerce) {
+      const ends = `class \`${at.name}\` (#${at.pointer}) through \`${path}\``
+      return this.refuse(
+        start.pointer,
+        start.coerce
+          ? `coerce class \`${start.name}\` reaches strict ${ends}; mark it \`"x-nish": { "coerce": true }\` too, or mark every class with --coerce`
+          : `strict class \`${start.name}\` reaches coerce ${ends}; mark \`${start.name}\` \`"x-nish": { "coerce": true }\` too, or mark every class with --coerce`
+      )
+    }
+    if (at.index < 0 || at.index >= seen.length || seen[at.index]) {
+      return true
+    }
+    seen[at.index] = true
+    for (const f of at.fields) {
+      const next = f.t.cls ?? f.t.held
+      if (
+        next !== null &&
+        !this.sameCoerce(start, next, path.length === 0 ? f.name : `${path}.${f.name}`, seen)
+      ) {
+        return false
+      }
+    }
+    return true
+  }
+
   /**
    * The `default` of the schema `v`, or of the schema its `$ref` names
    * when `v` has none: the field starts as the schema it uses would.
    */
   defaultOf(v: i32, pointer: string): i32 {
+    return this.annotated(v, pointer, "default")
+  }
+
+  /** The annotation `key` of `v`, or of the schema its `$ref` names, whose pointer `defaultAt` is. */
+  annotated(v: i32, pointer: string, key: string): i32 {
     this.defaultAt = pointer
     // resolveRef sets refPointer and refuses a bad `$ref`; the type walk
     // reads and refuses those itself, so this lookup leaves both as it found them
     const refPointer = this.refPointer
     const failure = this.failure
-    const found = this.defaultHop(v, 0)
+    const found = this.annotatedHop(v, 0, key)
     this.refPointer = refPointer
     this.failure = failure
     return found
   }
 
-  /** `defaultOf`'s search from `at`, `hops` `$ref`s in: at most 8 are followed. */
-  defaultHop(at: i32, hops: i32): i32 {
+  /** `annotated`'s search from `at`, `hops` `$ref`s in: at most 8 are followed. */
+  annotatedHop(at: i32, hops: i32, key: string): i32 {
     const doc = this.doc
     if (hops >= 8 || at < 0 || doc.kind(at) !== JSON_VALUE_OBJECT) {
       return -1
     }
-    const dflt = doc.get(at, "default")
+    const found = doc.get(at, key)
     const ref = doc.get(at, "$ref")
-    if (dflt >= 0 || ref < 0 || doc.kind(ref) !== JSON_VALUE_STRING) {
-      return dflt
+    if (found >= 0 || ref < 0 || doc.kind(ref) !== JSON_VALUE_STRING) {
+      return found
     }
     const next = this.resolveRef(doc.string(ref), "")
     this.defaultAt = this.refPointer
-    return this.defaultHop(next, hops + 1)
+    return this.annotatedHop(next, hops + 1, key)
   }
 
   isObjectSchema(v: i32): boolean {
@@ -2579,17 +3402,19 @@ export class SchemaGen {
 
   /**
    * The field's initial value (§5.1): the schema's `default` when the field
-   * can hold it, else, with a warning, the first example it can hold, else
-   * its type's zero.
+   * can hold it, else, with a warning, the derived one. "" when no value
+   * derived meets the schema, with the reason in `unmet`.
    */
   defaultValue(v: i32, pointer: string, t: SchemaType): string {
     const doc = this.doc
     const dflt = this.defaultOf(v, pointer)
     const dfltAt = this.defaultAt
+    let why = ""
     if (dflt >= 0) {
+      this.defaultsRead.push(dflt)
       if (
         doc.kind(dflt) === JSON_VALUE_NUMBER &&
-        INT_TYPES().indexOf(t.text) >= 0 &&
+        isIntegerType(t.text) &&
         !isPlainInteger(doc.numberText(dflt))
       ) {
         this.refuse(
@@ -2598,31 +3423,91 @@ export class SchemaGen {
         )
         return t.zero
       }
-      const held = this.literalOf(dflt, t)
+      const held = this.heldLiteral(dflt, t)
+      if (held.length > 0) {
+        return held
+      }
+      why = this.unmet.length > 0 ? ` (${this.unmet})` : ""
+    }
+    const derived = this.derivedValue(v, pointer, t)
+    if (dflt >= 0) {
+      const start = derived.length > 0 ? derived : t.zero
+      this.warn(
+        `#${dfltAt}/default: a \`${t.text}\` field cannot hold ${doc.stringify(dflt)}${why}; it starts at ${start}`
+      )
+    }
+    return derived
+  }
+
+  /** The first of the `const` or `enum` values, the examples and the type's zero that the field can hold. */
+  derivedValue(v: i32, pointer: string, t: SchemaType): string {
+    const doc = this.doc
+    const limits = t.limits
+    if (limits !== null && limits.values.length > 0) {
+      const list = doc.get(limits.source, "enum")
+      if (
+        t.nullable &&
+        list >= 0 &&
+        doc.kind(list) === JSON_VALUE_ARRAY &&
+        doc.length(list) > 0 &&
+        doc.kind(doc.at(list, 0)) === JSON_VALUE_NULL
+      ) {
+        return "null"
+      }
+      for (const value of limits.values) {
+        if (brokenLimit(limits, value) === null) {
+          return limits.base === "string" ? jsonQuote(value) : value
+        }
+      }
+    }
+    const examples = this.annotated(v, pointer, "examples")
+    if (examples >= 0 && doc.kind(examples) === JSON_VALUE_ARRAY) {
+      for (let i = 0; i < doc.length(examples); i++) {
+        const held = this.heldLiteral(doc.at(examples, i), t)
+        if (held.length > 0) {
+          return held
+        }
+      }
+    }
+    const example = this.annotated(v, pointer, "example")
+    if (example >= 0) {
+      const held = this.heldLiteral(example, t)
       if (held.length > 0) {
         return held
       }
     }
-    let derived = ""
-    const examples = doc.get(v, "examples")
-    if (examples >= 0 && doc.kind(examples) === JSON_VALUE_ARRAY) {
-      for (let i = 0; i < doc.length(examples) && derived.length === 0; i++) {
-        derived = this.literalOf(doc.at(examples, i), t)
-      }
+    if (t.nullable || limits === null) {
+      return t.zero
     }
-    const example = doc.get(v, "example")
-    if (derived.length === 0 && example >= 0) {
-      derived = this.literalOf(example, t)
+    const zero = nudgedZero(limits)
+    const number = isNumberBase(limits.base)
+    if (zero === null) {
+      const broken = brokenLimit(limits, number ? "0" : "")
+      this.unmet = broken === null ? "no value tried meets every keyword" : limitText(limits, broken)
+      return ""
     }
-    if (derived.length === 0) {
-      derived = t.zero
+    if (limits.base === "string") {
+      return jsonQuote(zero)
     }
-    if (dflt >= 0) {
-      this.warnings.push(
-        `#${dfltAt}/default: a \`${t.text}\` field cannot hold ${doc.stringify(dflt)}; it starts at ${derived}`
-      )
+    return number && t.ctorValue.length === 0 ? zero : t.zero
+  }
+
+  /** `v` as a literal the field type `t` holds and its checks allow, or "", with a broken check in `unmet`. */
+  heldLiteral(v: i32, t: SchemaType): string {
+    const doc = this.doc
+    const literal = this.literalOf(v, t)
+    const limits = t.limits
+    this.unmet = ""
+    if (literal.length === 0 || literal === "null" || limits === null) {
+      return literal
     }
-    return derived
+    const raw = doc.kind(v) === JSON_VALUE_STRING ? doc.string(v) : doc.numberText(v)
+    const broken = brokenLimit(limits, raw)
+    if (broken === null) {
+      return literal
+    }
+    this.unmet = limitText(limits, broken)
+    return ""
   }
 
   /**
@@ -2699,54 +3584,39 @@ export class SchemaGen {
       const x = doc.f64(v)
       return x - x === 0 ? text : ""
     }
-    const types = INT_TYPES()
-    const mins = INT_MIN()
-    const maxs = INT_MAX()
-    for (let i = 0; i < types.length && i < mins.length && i < maxs.length; i++) {
-      if (types[i] === type) {
-        if (
-          !isPlainInteger(text) ||
-          jsonNumberCompare(text, mins[i]) < 0 ||
-          jsonNumberCompare(text, maxs[i]) > 0
-        ) {
-          return ""
-        }
-        if (doc.isI64(v)) {
-          return `${doc.i64(v)}`
-        }
-        return `${doc.u64(v)}`
-      }
+    if (!isPlainInteger(text) || !integerHolds(type, text)) {
+      return ""
     }
-    return ""
+    return doc.isI64(v) ? `${doc.i64(v)}` : `${doc.u64(v)}`
   }
 
   /** The JSDoc lines (without `/**`) for `notes`, with `extra` after the body. */
   jsdoc(notes: SchemaDoc, extra: string[]): string[] {
     const out: string[] = []
-    for (let i = 0; i < notes.head.length; i++) {
-      out.push(notes.head[i])
+    for (const headItem of notes.head) {
+      out.push(headItem)
     }
     const body: string[] = []
-    for (let i = 0; i < notes.body.length; i++) {
-      body.push(notes.body[i])
+    for (const bodyItem of notes.body) {
+      body.push(bodyItem)
     }
-    for (let i = 0; i < extra.length; i++) {
-      body.push(extra[i])
+    for (const extraItem of extra) {
+      body.push(extraItem)
     }
     if (body.length > 0) {
       if (out.length > 0) {
         out.push("")
       }
-      for (let i = 0; i < body.length; i++) {
-        out.push(body[i])
+      for (const item of body) {
+        out.push(item)
       }
     }
     if (notes.tags.length > 0) {
       if (out.length > 0) {
         out.push("")
       }
-      for (let i = 0; i < notes.tags.length; i++) {
-        out.push(notes.tags[i])
+      for (const el of notes.tags) {
+        out.push(el)
       }
     }
     return out
@@ -2794,18 +3664,25 @@ export const generateSchema = (gen: SchemaGen, root: i32, fileStem: string): voi
     const components = doc.get(root, "components")
     const schemas =
       components >= 0 && doc.kind(components) === JSON_VALUE_OBJECT ? doc.get(components, "schemas") : -1
-    for (let i = 0; schemas >= 0 && doc.kind(schemas) === JSON_VALUE_OBJECT && i < doc.length(schemas); i++) {
-      gen.findVariants(doc.at(schemas, i), 0)
-    }
+    findEntryVariants(gen, schemas)
     generateComponents(gen, root)
+  } else if (gen.options.defsOnly) {
+    generateDefs(gen, root)
   } else {
-    gen.findVariants(root, 0)
+    gen.findVariants(root)
     generateRoot(gen, root, fileStem)
   }
   if (gen.failure.length > 0) {
     return
   }
-  gen.checkDefaults()
+  gen.checkHintsRead()
+  if (gen.failure.length === 0) {
+    gen.checkCoerce()
+  }
+  if (gen.failure.length === 0) {
+    gen.checkDefaults()
+  }
+  gen.warnUncarried()
   if (gen.failure.length > 0) {
     return
   }
@@ -2823,6 +3700,28 @@ export const generateSchema = (gen: SchemaGen, root: i32, fileStem: string): voi
   }
 }
 
+/** Checks the root's `$schema` and keeps its `$id` for the module's header. */
+const readHeader = (gen: SchemaGen, root: i32): boolean => {
+  const doc = gen.doc
+  const version = doc.get(root, "$schema")
+  if (
+    version >= 0 &&
+    (doc.kind(version) !== JSON_VALUE_STRING || !listHas(SCHEMA_2020(), doc.string(version)))
+  ) {
+    gen.refuse("/$schema", `${doc.stringify(version)} is not draft 2020-12 or draft-07`)
+    return false
+  }
+  const id = doc.get(root, "$id")
+  if (id >= 0) {
+    if (doc.kind(id) !== JSON_VALUE_STRING) {
+      gen.refuse("/$id", "`$id` is not a string")
+      return false
+    }
+    gen.schemaId = commentLines(doc.string(id)).join(" ")
+  }
+  return true
+}
+
 /** The classes of the schema document `root`: its root, then each `$defs` entry. */
 const generateRoot = (gen: SchemaGen, root: i32, fileStem: string): void => {
   const doc = gen.doc
@@ -2833,21 +3732,8 @@ const generateRoot = (gen: SchemaGen, root: i32, fileStem: string): void => {
     gen.refuse("", 'the root is not an object schema (`"type": "object"`)')
     return
   }
-  const version = doc.get(root, "$schema")
-  if (
-    version >= 0 &&
-    (doc.kind(version) !== JSON_VALUE_STRING || !listHas(SCHEMA_2020(), doc.string(version)))
-  ) {
-    gen.refuse("/$schema", `${doc.stringify(version)} is not draft 2020-12 or draft-07`)
+  if (!readHeader(gen, root)) {
     return
-  }
-  const id = doc.get(root, "$id")
-  if (id >= 0) {
-    if (doc.kind(id) !== JSON_VALUE_STRING) {
-      gen.refuse("/$id", "`$id` is not a string")
-      return
-    }
-    gen.schemaId = commentLines(doc.string(id)).join(" ")
   }
   let name = gen.options.root
   const title = doc.get(root, "title")
@@ -2866,19 +3752,48 @@ const generateRoot = (gen: SchemaGen, root: i32, fileStem: string): void => {
     gen.refuse("", "the root names a schema that is not a class; typed JSON decodes a class")
     return
   }
-  if (doc.get(root, "$ref") >= 0) {
-    const notes = ITEM_NOTES()
-    for (let i = 0; i < notes.length; i++) {
-      if (doc.get(root, notes[i]) >= 0) {
-        gen.warnings.push(
-          `#/${notes[i]}: beside the root's \`$ref\` it annotates no field, so class \`${t.text}\` does not carry it`
-        )
-      }
+  const holders = ["$defs", "definitions"]
+  for (const holder of holders) {
+    generateEntries(gen, doc.get(root, holder), `/${holder}`, holder)
+  }
+}
+
+/** Whether the key of member `i` of the object `v` is one of `keys`. */
+const memberNamed = (doc: JsonDocument, v: i32, i: i32, keys: string[]): boolean =>
+  listHas(keys, doc.keyAt(v, i))
+
+/** The classes of the schema document `root`'s `$defs` and `definitions` (`--defs-only`). */
+const generateDefs = (gen: SchemaGen, root: i32): void => {
+  const doc = gen.doc
+  if (doc.kind(root) !== JSON_VALUE_OBJECT) {
+    gen.refuse("", "the root is not an object, so it has no `$defs` for --defs-only to read")
+    return
+  }
+  if (!readHeader(gen, root)) {
+    return
+  }
+  if (doc.get(root, "x-nish") >= 0) {
+    gen.refuse("/x-nish", "--defs-only writes no class for the root; `x-nish` goes on an entry of `$defs`")
+    return
+  }
+  const refKeys = ROOT_REF_KEYS()
+  const annotations = TEXT_ANNOTATIONS()
+  for (let i = 0; i < doc.length(root); i++) {
+    if (!memberNamed(doc, root, i, refKeys) && !memberNamed(doc, root, i, annotations)) {
+      gen.warn(
+        `${memberPointer(doc, root, i, "#")}: --defs-only writes no class for the root, so this is read only where a \`$ref\` points into it`
+      )
     }
   }
   const holders = ["$defs", "definitions"]
-  for (let h = 0; h < holders.length; h++) {
-    generateEntries(gen, doc.get(root, holders[h]), `/${holders[h]}`, holders[h])
+  for (const holder of holders) {
+    findEntryVariants(gen, doc.get(root, holder))
+  }
+  for (const holder of holders) {
+    generateEntries(gen, doc.get(root, holder), `/${holder}`, holder)
+  }
+  if (gen.failure.length === 0 && gen.classes.length === 0) {
+    gen.refuse("", "no entry of `$defs` is an object schema, so --defs-only has no class to write")
   }
 }
 
@@ -2889,6 +3804,17 @@ const generateComponents = (gen: SchemaGen, root: i32): void => {
     gen.refuse(
       "",
       "--root names the root schema, and an OpenAPI document has none; each `components.schemas` key names its class"
+    )
+    return
+  }
+  if (gen.options.defsOnly) {
+    gen.refuse("", "--defs-only leaves out the root's class, and an OpenAPI document has none; drop the flag")
+    return
+  }
+  if (doc.get(root, "x-nish") >= 0) {
+    gen.refuse(
+      "/x-nish",
+      "an OpenAPI document is no schema; `x-nish` goes on an entry of `components.schemas`"
     )
     return
   }
@@ -2908,6 +3834,17 @@ const generateComponents = (gen: SchemaGen, root: i32): void => {
       "/components/schemas",
       "no entry of `components.schemas` is an object schema, so there is no class to write"
     )
+  }
+}
+
+/** Finds the union variants in each schema of the `$defs`-like object `holder`, before any class is typed. */
+const findEntryVariants = (gen: SchemaGen, holder: i32): void => {
+  const doc = gen.doc
+  if (holder < 0 || doc.kind(holder) !== JSON_VALUE_OBJECT) {
+    return
+  }
+  for (let i = 0; i < doc.length(holder); i++) {
+    gen.findVariants(doc.at(holder, i))
   }
 }
 
@@ -2941,24 +3878,23 @@ const addJsdoc = (out: StringBuilder, lines: string[], indent: string): void => 
     return
   }
   out.add(`${indent}/**\n`)
-  for (let i = 0; i < lines.length; i++) {
-    out.add(lines[i].length === 0 ? `${indent} *\n` : `${indent} * ${lines[i]}\n`)
+  for (const line of lines) {
+    out.add(line.length === 0 ? `${indent} *\n` : `${indent} * ${line}\n`)
   }
   out.add(`${indent} */\n`)
 }
 
 const addComments = (out: StringBuilder, lines: string[], indent: string): void => {
-  for (let i = 0; i < lines.length; i++) {
-    out.add(lines[i].length === 0 ? `${indent}//\n` : `${indent}// ${lines[i]}\n`)
+  for (const line of lines) {
+    out.add(line.length === 0 ? `${indent}//\n` : `${indent}// ${line}\n`)
   }
 }
 
-/** The class's `static readonly json` options: `rename`, `optional`, `unknown`. */
+/** The class's `static readonly json` options: `rename`, `optional`, `presence`, `tag`, `unknown`, `constraints`, `coerce`. */
 const addOptions = (out: StringBuilder, cls: SchemaClass): void => {
   out.add("  static readonly json = {\n")
   let renames = 0
-  for (let i = 0; i < cls.fields.length; i++) {
-    const f = cls.fields[i]
+  for (const f of cls.fields) {
     if (f.name !== f.key) {
       out.add(renames === 0 ? "    rename: { " : ", ")
       out.add(`${f.name}: `)
@@ -2970,8 +3906,7 @@ const addOptions = (out: StringBuilder, cls: SchemaClass): void => {
     out.add(" },\n")
   }
   let optional = 0
-  for (let i = 0; i < cls.fields.length; i++) {
-    const f = cls.fields[i]
+  for (const f of cls.fields) {
     if (f.optional) {
       out.add(optional === 0 ? "    optional: [" : ", ")
       out.add(`"${f.name}"`)
@@ -2981,12 +3916,45 @@ const addOptions = (out: StringBuilder, cls: SchemaClass): void => {
   if (optional > 0) {
     out.add("],\n")
   }
+  let recorded = 0
+  for (const f of cls.fields) {
+    if (f.presence.length > 0) {
+      out.add(recorded === 0 ? "    presence: { " : ", ")
+      out.add(`${f.name}: "${f.presence}"`)
+      recorded++
+    }
+  }
+  if (recorded > 0) {
+    out.add(" },\n")
+  }
   if (cls.tag.length > 0) {
     out.add("    tag: ")
     addJsonQuoted(out, cls.tag)
     out.add(",\n")
   }
-  out.add(cls.unknownError ? '    unknown: "error",\n' : '    unknown: "ignore",\n')
+  // A coerce class repairs an unknown key by skipping it, so it takes no `unknown`.
+  if (!cls.coerce) {
+    out.add(cls.unknownError ? '    unknown: "error",\n' : '    unknown: "ignore",\n')
+  }
+  let open = false
+  for (const f of cls.fields) {
+    const limits = f.t.limits
+    if (limits !== null && limits.limits.length > 0) {
+      if (!open) {
+        out.add("    constraints: {\n")
+        open = true
+      }
+      out.add(`      ${f.name}: `)
+      addLimits(out, limits)
+      out.add(",\n")
+    }
+  }
+  if (open) {
+    out.add("    },\n")
+  }
+  if (cls.coerce) {
+    out.add("    coerce: true,\n")
+  }
   out.add("  };\n")
 }
 
@@ -2994,8 +3962,8 @@ const addOptions = (out: StringBuilder, cls: SchemaClass): void => {
 const addUnion = (out: StringBuilder, cls: SchemaClass): void => {
   out.add(`export type ${cls.name} = ${variantNames(cls).join(" | ")};\n`)
   out.add(`export enum ${cls.tagEnum} {\n`)
-  for (let i = 0; i < cls.members.length; i++) {
-    out.add(`  ${cls.members[i]},\n`)
+  for (const member of cls.members) {
+    out.add(`  ${member},\n`)
   }
   out.add("}\n")
   if (cls.defaultUsed && cls.variants.length > 0) {
@@ -3006,15 +3974,16 @@ const addUnion = (out: StringBuilder, cls: SchemaClass): void => {
 /** The class names of the union `cls`'s variants, in its branches' order. */
 const variantNames = (cls: SchemaClass): string[] => {
   const names: string[] = []
-  for (let i = 0; i < cls.variants.length; i++) {
-    names.push(cls.variants[i].name)
+  for (const variant of cls.variants) {
+    names.push(variant.name)
   }
   return names
 }
 
 /**
  * The module for `gen`'s classes, headed with the schema's file name, `$id`,
- * hash and the flags that shaped it (§9.3).
+ * hash and the flags that shaped it (§9.3). Every name in it is an ASCII
+ * identifier, so what `plainText` escapes is in a comment or a string literal.
  */
 export const emitSchema = (gen: SchemaGen, file: string, sha256: string, flags: string): string => {
   const out = new StringBuilder()
@@ -3027,8 +3996,7 @@ export const emitSchema = (gen: SchemaGen, file: string, sha256: string, flags: 
   if (gen.usesJsonNumber) {
     out.add('\nimport { JsonNumber } from "nish/json-typed";\n')
   }
-  for (let c = 0; c < gen.classes.length; c++) {
-    const cls = gen.classes[c]
+  for (const cls of gen.classes) {
     out.add("\n")
     addComments(out, cls.comments, "")
     addJsdoc(out, cls.doc, "")
@@ -3039,8 +4007,7 @@ export const emitSchema = (gen: SchemaGen, file: string, sha256: string, flags: 
     out.add(`export class ${cls.name} {\n`)
     addOptions(out, cls)
     let assigned = 0
-    for (let i = 0; i < cls.fields.length; i++) {
-      const f = cls.fields[i]
+    for (const f of cls.fields) {
       addComments(out, f.comments, "  ")
       addJsdoc(out, f.doc, "  ")
       if (f.ctorValue.length > 0) {
@@ -3049,11 +4016,14 @@ export const emitSchema = (gen: SchemaGen, file: string, sha256: string, flags: 
       } else {
         out.add(`  ${f.readonly ? "readonly " : ""}${f.name}: ${f.type} = ${f.init};\n`)
       }
+      if (f.presence.length > 0) {
+        out.add(`  /** Whether the input gave \`${f.name}\`. */\n`)
+        out.add(`  ${f.presence}: boolean = false;\n`)
+      }
     }
     if (assigned > 0) {
       out.add("\n  constructor() {\n")
-      for (let i = 0; i < cls.fields.length; i++) {
-        const f = cls.fields[i]
+      for (const f of cls.fields) {
         if (f.ctorValue.length > 0) {
           out.add(`    this.${f.name} = ${f.ctorValue};\n`)
         }
@@ -3062,5 +4032,5 @@ export const emitSchema = (gen: SchemaGen, file: string, sha256: string, flags: 
     }
     out.add("}\n")
   }
-  return out.toText()
+  return plainText(out.toText(), true)
 }

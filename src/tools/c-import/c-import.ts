@@ -12,6 +12,11 @@
 // scratch directory beside the module, since the compiler also links as one
 // WASI module, where `spawnPiped` is refused.
 //
+// `-I`, `-D` and `--std` reach every one of those runs through
+// `Importer.clangArgs`, `--include` widens which files' declarations are bound,
+// and `--max-ast-bytes` moves the limit on what is read. Every one given is in
+// the module's `Regenerate:` line, so running that line gives the same module.
+//
 // The output uses only what the language already has (§2.1). What it cannot
 // say — a function pointer, a variadic, a struct by value, `short` (D4) — is
 // left out and listed in the `Not bound` block at the end, with the reason,
@@ -27,6 +32,7 @@ import { StringMap, StringSet } from "../../support/map"
 import { basename, dirname } from "../../support/paths"
 import { StringBuilder, hexOfI64, splitByte } from "../../support/strings"
 import { resolveTarget } from "../../codegen/target"
+import { AST_BAD, AST_BIG, AST_ITEM, AstStream } from "./ast-stream"
 import { CJ_ARRAY, CJ_BOOLEAN, CJ_NUMBER, CJ_OBJECT, CJ_STRING, CJson } from "./cjson"
 import { C_IMPORT_MARKER, DATA_MODEL_LINE, dataModelOf } from "./model"
 
@@ -37,7 +43,8 @@ const PROBE_BATCH: i32 = 64
 const PROBE_PASSES: i32 = 8
 
 /** The usage line. */
-const USAGE: string = "c-import <header> [--overrides <file>] [--target <triple>] -o <file>"
+const USAGE: string =
+  "c-import <header> [--overrides <file>] [--target <triple>] [-I <dir>]... [-D <name[=value]>]... [--std <standard>] [--include <path>]... [--max-ast-bytes <count>] -o <file>"
 
 // What a C type's innermost, unpointed-to part is.
 const BASE_VOID: i32 = 0
@@ -233,7 +240,7 @@ const shellWord = (path: string): string => {
 }
 
 /** Sorts `report` by `lines`, keeping the order of entries on one line (an insertion sort). */
-const sortReport = (report: string[], lines: i32[]): void => {
+const sortReport = (report: string[], lines: i64[]): void => {
   for (let i = 1; i < report.length && i < lines.length; i++) {
     const entry = report[i]
     const line = lines[i]
@@ -302,8 +309,8 @@ const docText = (s: string): string => {
   }
   const raw = splitByte(s.slice(3, end), 10)
   const lines: string[] = []
-  for (let i = 0; i < raw.length; i++) {
-    let line = raw[i]
+  for (const x of raw) {
+    let line = x
     if (line.endsWith("\r")) {
       line = line.slice(0, line.length - 1)
     }
@@ -550,19 +557,41 @@ const importCompiler = (): string => {
   return cc === null || cc.length === 0 ? "clang" : cc
 }
 
-/** The most a clang run may write to either stream. */
-const CLANG_OUTPUT_MAX: i64 = 16777216
+/** `--max-ast-bytes` when it is not given: 16 MiB. */
+const AST_BYTES_DEFAULT: i64 = 16777216
 
-/** The bytes of `path`, or null when it cannot be read or holds more than `CLANG_OUTPUT_MAX`. */
-const readCapped = (path: string): u8[] | null => {
+/** The most `--max-ast-bytes` takes, 1 GiB: a declaration's offsets are `i32`. */
+const AST_BYTES_MAX: i64 = 1073741824
+
+/** What a file's index is multiplied by in a `place`: more than any file has lines. */
+const PLACE_LINES: i64 = 4294967296
+
+/**
+ * How many times its limit on one declaration a whole dump may hold. The
+ * declarations of files the module does not bind are read past, not kept, so
+ * they get more room than the bound ones, but not without end.
+ */
+const AST_DUMP_FACTOR: i64 = 16
+
+/** `n` bytes as a message names them. */
+const byteCount = (n: i64): string => (n % 1048576 === 0 ? `${n / 1048576} MiB` : `${n} bytes`)
+
+/** The size of the file at `path`, or -1 when it cannot be opened. */
+const fileBytes = (path: string): i64 => {
   const opened = fileOpen(path)
   if (opened.isErr()) {
-    return null
+    return -1
   }
   const fd = opened.value
   const size = fileSize(fd)
   fileClose(fd).isOk()
-  if (size.isErr() || size.value > CLANG_OUTPUT_MAX) {
+  return size.isOk() ? size.value : -1
+}
+
+/** The bytes of `path`, or null when it cannot be read or holds more than `max`. */
+const readCapped = (path: string, max: i64): u8[] | null => {
+  const size = fileBytes(path)
+  if (size < 0 || size > max) {
     return null
   }
   const read = readBytesSync(path)
@@ -571,16 +600,18 @@ const readCapped = (path: string): u8[] | null => {
 
 /**
  * Runs `argv` with its two output streams sent to files in `scratch`: -1 when
- * it cannot start, -2 when either stream is past `CLANG_OUTPUT_MAX`.
+ * it cannot start, -2 when a stream it reads is past `max`. `streamed` leaves
+ * the output in its file, for `AstStream`.
  */
-const runClang = (argv: string[], scratch: string): ClangRun => {
+const runClang = (argv: string[], scratch: string, max: i64, streamed: boolean): ClangRun => {
   const run = new ClangRun()
   run.status = toI32(spawnSyncTo(argv, `${scratch}/out`, `${scratch}/err`))
   if (run.status === -1) {
     return run
   }
-  const out = readCapped(`${scratch}/out`)
-  const err = readCapped(`${scratch}/err`)
+  const none: u8[] = []
+  const out = streamed ? none : readCapped(`${scratch}/out`, max)
+  const err = readCapped(`${scratch}/err`, max)
   if (out === null || err === null) {
     run.status = -2
     return run
@@ -772,9 +803,15 @@ class CRecord {
   layout: string = ""
   /** Why its name cannot be a class in the module, or empty. */
   nameClash: string = ""
+  /** Where it is declared, as `Importer.place` gives it, for the order of the report. */
+  line: i64 = 0
+  /** Where its first declaration in the header's own file is, for the report. */
+  headerLine: i64 = 0
+  /** For an incomplete struct a bound declaration names: why it stays a `CPtr`, or empty. */
+  opaqueWhy: string = ""
+  /** The header's doc comment on a declaration of it, as `docText` gives it, or empty. */
+  doc: string = ""
   fit: i32
-  /** The header line it is declared on, for the order of the report. */
-  line: i32 = 0
   isUnion: boolean = false
   complete: boolean = false
   inHeader: boolean = false
@@ -782,14 +819,8 @@ class CRecord {
   typedefNamed: boolean = false
   /** Some declaration of it, complete or not, is in the header's own file. */
   declaredInHeader: boolean = false
-  /** The header line of its first declaration there, for the report. */
-  headerLine: i32 = 0
   /** An incomplete struct the module writes as an opaque `declare class`. */
   opaque: boolean = false
-  /** For an incomplete struct a bound declaration names: why it stays a `CPtr`, or empty. */
-  opaqueWhy: string = ""
-  /** The header's doc comment on a declaration of it, as `docText` gives it, or empty. */
-  doc: string = ""
 
   constructor() {
     this.fieldNames = []
@@ -808,7 +839,7 @@ class CEnum {
   packed: boolean = false
   constNames: string[]
   constValues: i64[]
-  constLines: i32[]
+  constLines: i64[]
   /** Why the enumerator has no constant, or empty: a value the generator cannot read, or one above 2^63. */
   constWhys: string[]
   /** The header's doc comment on each enumerator, as `docText` gives it, or empty. */
@@ -831,7 +862,7 @@ class CFunc {
   why: string = ""
   paramNames: string[]
   paramTypes: string[]
-  line: i32 = 0
+  line: i64 = 0
   variadic: boolean = false
   noSymbol: boolean = false
   inHeader: boolean = false
@@ -867,7 +898,27 @@ class CMacro {
   why: string = ""
   value: i64 = 0
   type: string = ""
-  line: i32 = 0
+  line: i64 = 0
+}
+
+/** A file whose declarations the module binds: the header, or one under an `--include`. */
+class BoundFile {
+  path: string
+  /** Its text, for the doc comments clang points into it. */
+  text: string
+  /** Where each line of `text` starts, the first line's at 0: `docAbove` looks a macro's line up here. */
+  lineStarts: i32[]
+
+  constructor(path: string, text: string) {
+    this.path = path
+    this.text = text
+    this.lineStarts = [0]
+    let nl = text.indexOf("\n", 0)
+    while (nl >= 0) {
+      this.lineStarts.push(nl + 1)
+      nl = text.indexOf("\n", nl + 1)
+    }
+  }
 }
 
 /** What the override file says about one function. */
@@ -896,7 +947,111 @@ class CImportArgs {
   overrides: string = ""
   target: string = "host"
   out: string = ""
+  /** The `-I` directories, in order, as given. */
+  includeDirs: string[]
+  /** The `-D` values, in order. */
+  defines: string[]
+  /** The `--std` value, or empty for clang's own default. */
+  std: string = ""
+  /** The `--include` paths, as given. */
+  bindPaths: string[]
+  maxAstBytes: i64 = 0
+  /** The flags above as the `Regenerate:` line repeats them, each with a space before it. */
+  repeated: string = ""
+
+  constructor() {
+    this.maxAstBytes = AST_BYTES_DEFAULT
+    this.includeDirs = []
+    this.defines = []
+    this.bindPaths = []
+  }
 }
+
+/** Whether `s` is a C standard's name as clang takes it (`c11`, `gnu17`, `iso9899:2011`). */
+const isStdName = (s: string): boolean => {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i)
+    if (!((c >= 48 && c <= 58) || (c >= 97 && c <= 122))) {
+      return false
+    }
+  }
+  return s.length > 0
+}
+
+/** `s` as a byte count from 1 to `AST_BYTES_MAX`, or -1 when it is not one. */
+const byteLimit = (s: string): i64 => {
+  if (s.length === 0) {
+    return -1
+  }
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i)
+    if (c < 48 || c > 57) {
+      return -1
+    }
+  }
+  const n = parseI64(s)
+  return n >= 1 && n <= AST_BYTES_MAX ? n : -1
+}
+
+/** Stores the flag `arg`'s `value` in `args`: why it cannot be taken, or empty. */
+const takeFlag = (args: CImportArgs, arg: string, value: string): string => {
+  if (arg === "-o") {
+    args.out = value
+    return ""
+  }
+  if (arg === "--overrides") {
+    args.overrides = value
+    return ""
+  }
+  if (arg === "--target") {
+    args.target = value
+    return ""
+  }
+  if (arg === "-I") {
+    args.includeDirs.push(value)
+  } else if (arg === "--include") {
+    args.bindPaths.push(value)
+  } else if (arg === "-D") {
+    const eq = value.indexOf("=")
+    if (!isIdent(eq < 0 ? value : value.slice(0, eq))) {
+      return `-D ${value} does not start with a macro name`
+    }
+    if (unsafePath(value)) {
+      return `-D ${value} holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII, which the module cannot carry`
+    }
+    args.defines.push(value)
+  } else if (arg === "--std") {
+    if (!isStdName(value)) {
+      return `--std ${value} is not the name of a C standard`
+    }
+    args.std = value
+  } else {
+    const limit = byteLimit(value)
+    if (limit < 0) {
+      return `--max-ast-bytes ${value} is not a byte count from 1 to ${AST_BYTES_MAX}`
+    }
+    args.maxAstBytes = limit
+  }
+  args.repeated = `${args.repeated} ${arg} ${shellWord(value)}`
+  return ""
+}
+
+/** Whether `arg` is a flag that takes a value. */
+const takesValue = (arg: string): boolean =>
+  arg === "-o" ||
+  arg === "--overrides" ||
+  arg === "--target" ||
+  arg === "-I" ||
+  arg === "-D" ||
+  arg === "--std" ||
+  arg === "--include" ||
+  arg === "--max-ast-bytes"
+
+/**
+ * Whether a flag's `value` was left out: nothing, or the next flag in its
+ * place. A path that starts with `-` is written `./-x`.
+ */
+const lacksValue = (value: string): boolean => value.length === 0 || value.startsWith("-")
 
 /** A usage error: the message and the usage line, status 2. */
 const usageError = (args: CImportArgs, message: string): CImportArgs => {
@@ -921,20 +1076,26 @@ const parseArgs = (argv: string[]): CImportArgs => {
         "  --overrides <file>  the JSON that names what the header cannot say (buffers, nullability)"
       )
       console.log("  --target <triple>   the target whose ABI the module is for (default: host)")
+      console.log("  -I <dir>            a directory clang looks for included headers in; may repeat")
+      console.log("  -D <name[=value]>   a macro clang defines before it reads the header; may repeat")
+      console.log("  --std <standard>    the C standard clang reads the header as (c11, gnu17)")
+      console.log(
+        "  --include <path>    also bind what included headers at or under this path declare; may repeat"
+      )
+      console.log(
+        "  --max-ast-bytes <count>  the most of clang's AST the bound declarations together, or any one, may take (default: 16777216)"
+      )
       console.log("  -o <file>           the module to write; it may not be the header itself")
       args.status = 0
       return args
     }
-    if (arg === "-o" || arg === "--overrides" || arg === "--target") {
-      if (i + 1 >= argv.length) {
+    if (takesValue(arg)) {
+      if (lacksValue(value)) {
         return usageError(args, `${arg} needs a value`)
       }
-      if (arg === "-o") {
-        args.out = value
-      } else if (arg === "--overrides") {
-        args.overrides = value
-      } else {
-        args.target = value
+      const why = takeFlag(args, arg, value)
+      if (why.length > 0) {
+        return usageError(args, why)
       }
       i += 2
     } else if (arg.startsWith("-")) {
@@ -969,10 +1130,23 @@ class Importer {
   typedefTypes: string[]
   /** Per typedef, the header's doc comment on it, or empty: an opaque struct's lands there. */
   typedefDocs: string[]
-  /** The header's own text, read once, for the doc comments clang points into it. */
-  headerText: string = ""
-  /** Where each line of `headerText` starts, the first line's at 0: `docAbove` looks a macro's line up here. */
-  headerLineStarts: i32[]
+  /** The files the module binds, the header first and the others in the order clang met them. */
+  files: BoundFile[]
+  /** Per file name clang wrote, its index in `files`, or -1 for one that is not bound. */
+  fileIds: StringMap
+  /** The bound file the declaration being read is in, or -1. */
+  file: i32 = -1
+  /** The `-I` directories every clang run searches, as real paths. */
+  includeDirs: string[]
+  /** The `-D` macros every clang run defines. */
+  defines: string[]
+  /** The C standard every clang run reads by, or empty for clang's own default. */
+  std: string = ""
+  /** The real paths whose files are bound besides the header. */
+  bindPaths: string[]
+  maxAstBytes: i64 = 0
+  /** The bytes of text the files in `files` hold together. */
+  boundText: i64 = 0
   /** Per typedef, whether it carries its own `aligned` attribute. */
   typedefAligned: boolean[]
   tags: StringMap
@@ -990,7 +1164,7 @@ class Importer {
   allow: string[]
   /** The variables the header's own file declares, listed as not bound. */
   varNames: string[]
-  varLines: i32[]
+  varLines: i64[]
   usedOut: StringSet
   /** The out classes the function being declared needs, kept only if it is bound. */
   pendingOut: string[]
@@ -1020,7 +1194,11 @@ class Importer {
     this.typedefs = new StringMap()
     this.typedefTypes = []
     this.typedefDocs = []
-    this.headerLineStarts = []
+    this.files = []
+    this.fileIds = new StringMap()
+    this.includeDirs = []
+    this.defines = []
+    this.bindPaths = []
     this.typedefAligned = []
     this.tags = new StringMap()
     this.recordIds = new StringMap()
@@ -1061,18 +1239,168 @@ class Importer {
   }
 
   /** Runs clang, recording a failure when it cannot start or answers too much. */
-  clang(argv: string[], input: string): ClangRun {
+  clang(argv: string[], input: string, streamed: boolean): ClangRun {
     if (input.length > 0 && writeFileSync(this.probePath(), input, 384).isErr()) {
       this.fail(`cannot write the macro probe in ${this.scratch}`, 1)
       return new ClangRun()
     }
-    const run = runClang(argv, this.scratch)
+    const cap = this.textCap()
+    const run = runClang(argv, this.scratch, cap, streamed)
     if (run.status === -1) {
       this.fail(`cannot run ${this.cc}; install clang or set CC`, 3)
     } else if (run.status === -2) {
-      this.fail(`${this.cc} wrote more than 16 MiB for ${this.headerAbs}`, 1)
+      this.tooMuch(cap, "")
     }
     return run
+  }
+
+  /**
+   * The limit on the bound headers' text together, on what clang writes
+   * besides a dump, and on one declaration of the macro probe's: a
+   * `--max-ast-bytes` below its default must not cost a warning, a macro or a
+   * comment, so it only raises this.
+   */
+  textCap(): i64 {
+    return this.maxAstBytes > AST_BYTES_DEFAULT ? this.maxAstBytes : AST_BYTES_DEFAULT
+  }
+
+  /** Records that clang wrote more than `limit` bytes; `note` says where a limit nobody gave comes from. */
+  tooMuch(limit: i64, note: string): void {
+    this.fail(
+      `${this.cc} wrote more than ${byteCount(limit)}${note} for ${this.headerAbs}; --max-ast-bytes raises the limit`,
+      1
+    )
+  }
+
+  /**
+   * The argv every clang run starts from: the compiler, the target and the
+   * caller's `-I`, `-D` and `-std`. One run without them would read another
+   * header than the rest.
+   */
+  clangArgs(): string[] {
+    const argv = [this.cc, `--target=${this.triple}`]
+    for (const dir of this.includeDirs) {
+      argv.push("-I")
+      argv.push(dir)
+    }
+    for (const define of this.defines) {
+      argv.push("-D")
+      argv.push(define)
+    }
+    if (this.std.length > 0) {
+      argv.push(`-std=${this.std}`)
+    }
+    return argv
+  }
+
+  /** Ends `argv` with `source`, read as C whatever its name ends in. */
+  addSource(argv: string[], source: string): void {
+    argv.push("-x")
+    argv.push("c")
+    argv.push("--")
+    argv.push(source)
+  }
+
+  // ---- The files the module binds ----
+
+  /**
+   * Takes the flags of `args` that say how clang reads the header and which
+   * files are bound: the first path that is not there, or empty. clang passes
+   * over a missing `-I` directory in silence, so it is refused here.
+   */
+  takeSource(args: CImportArgs): string {
+    for (const given of args.includeDirs) {
+      const dir = realPath(given)
+      if (dir === null) {
+        return given
+      }
+      this.includeDirs.push(dir)
+    }
+    for (const given of args.bindPaths) {
+      const path = realPath(given)
+      if (path === null) {
+        return given
+      }
+      this.bindPaths.push(path)
+    }
+    this.defines = args.defines
+    this.std = args.std
+    this.maxAstBytes = args.maxAstBytes
+    return ""
+  }
+
+  /** Whether `path`, a real path, is an `--include` path or under one. */
+  covers(path: string): boolean {
+    return this.bindPaths.some(
+      (root) => path === root || path.startsWith(root.endsWith("/") ? root : `${root}/`)
+    )
+  }
+
+  /**
+   * Whether writing the module to `path`, a real path that is there, could lose
+   * a header: `--include` covers it, whether or not this header reaches it, and
+   * it does not start as a module does. A module kept among the headers is
+   * written again.
+   */
+  losesHeader(path: string): boolean {
+    if (!this.covers(path)) {
+      return false
+    }
+    const bytes = readCapped(path, this.textCap())
+    return bytes === null || !clangText(bytes).startsWith(C_IMPORT_MARKER)
+  }
+
+  /**
+   * Adds `path` to the bound files; its index. A file whose text cannot be
+   * read, or does not fit beside the others', is a failure. clang gives a file
+   * one name however it is included, so no file is added twice.
+   */
+  bindFile(path: string): i32 {
+    const cap = this.textCap()
+    const bytes = readCapped(path, cap - this.boundText)
+    if (bytes === null) {
+      this.fail(
+        `${path} cannot be read, or takes the bound headers past ${byteCount(cap)}; --max-ast-bytes raises the limit`,
+        1
+      )
+    } else {
+      this.boundText += toI64(bytes.length)
+    }
+    this.files.push(new BoundFile(path, bytes === null ? "" : clangText(bytes)))
+    return toI32(this.files.length) - 1
+  }
+
+  /** The index in `files` of the file clang calls `name`, or -1 when it is not bound. */
+  boundFile(name: string): i32 {
+    if (name === this.headerAbs) {
+      return 0
+    }
+    const seen = this.fileIds.get(name, -2)
+    if (seen !== -2) {
+      return seen
+    }
+    const index = this.bindIncluded(name)
+    this.fileIds.set(name, index)
+    return index
+  }
+
+  /** `boundFile` for a name not met before: by its real path, so a link out of a bound directory is not in it. */
+  bindIncluded(name: string): i32 {
+    const real = realPath(name)
+    return real !== null && this.covers(real) ? this.bindFile(real) : -1
+  }
+
+  /**
+   * Line `line` of the bound file `file` as one number that sorts by file, then
+   * by line; a file that is not bound counts as the header.
+   */
+  place(file: i32, line: i32): i64 {
+    return toI64(Math.max(file, 0)) * PLACE_LINES + toI64(line)
+  }
+
+  /** The place of the declaration being read. */
+  here(): i64 {
+    return this.place(this.file, this.curLine)
   }
 
   // ---- JSON access ----
@@ -1195,34 +1523,61 @@ class Importer {
 
   // ---- Reading the AST ----
 
-  /** Parses clang's JSON in `bytes`, recording a failure when it cannot. */
-  parse(bytes: u8[], what: string): i32 {
-    this.doc.clear()
-    const root = this.doc.parse(bytes)
-    if (root < 0) {
-      this.fail(
-        `cannot read clang's AST of ${what}: not JSON, or deeper than 64 or more than 4194304 values`,
-        1
-      )
-    }
-    return root
+  /** Records that clang's AST of `what` could not be read. */
+  unreadable(what: string): void {
+    this.fail(
+      `cannot read clang's AST of ${what}: not JSON, or deeper than 64 or more than 4194304 values`,
+      1
+    )
   }
 
-  /** The AST of the header at `source`. */
+  /**
+   * Opens the dump clang just wrote as `ast`, whose declarations may each take
+   * `cap` bytes; false, with the failure recorded, when it is too large.
+   */
+  openDump(ast: AstStream, what: string, cap: i64): boolean {
+    const path = `${this.scratch}/out`
+    const most = cap * AST_DUMP_FACTOR
+    if (fileBytes(path) > most) {
+      this.tooMuch(most, ` (${AST_DUMP_FACTOR} times the limit)`)
+      return false
+    }
+    if (!ast.open(path, cap)) {
+      this.unreadable(what)
+      return false
+    }
+    return true
+  }
+
+  /** Parses `ast`'s current declaration into `doc`; its handle, or -1 with the failure recorded. */
+  parseItem(ast: AstStream, what: string): i32 {
+    this.doc.clear()
+    const node = this.doc.parsePart(ast.element, ast.size)
+    if (node < 0) {
+      this.unreadable(what)
+    }
+    return node
+  }
+
+  /** Records why `ast` stopped with `answer`, unless it reached its end. */
+  endDump(ast: AstStream, answer: i32, what: string): void {
+    ast.close()
+    if (answer === AST_BIG) {
+      this.tooMuch(ast.limit, "")
+    } else if (answer === AST_BAD) {
+      this.unreadable(what)
+    }
+  }
+
+  /** Runs clang for the AST of the header at `source`, left in the scratch directory. */
   dumpAst(source: string): ClangRun {
-    const argv: string[] = [
-      this.cc,
-      "-Xclang",
-      "-ast-dump=json",
-      "-fsyntax-only",
-      "-fno-caret-diagnostics",
-      `--target=${this.triple}`,
-      "-x",
-      "c",
-      "--",
-      source,
-    ]
-    return this.clang(argv, "")
+    const argv = this.clangArgs()
+    argv.push("-Xclang")
+    argv.push("-ast-dump=json")
+    argv.push("-fsyntax-only")
+    argv.push("-fno-caret-diagnostics")
+    this.addSource(argv, source)
+    return this.clang(argv, "", true)
   }
 
   readHeader(): void {
@@ -1234,49 +1589,66 @@ class Importer {
       this.fail(`clang refused ${this.headerAbs}:\n${clangText(run.err)}`, 1)
       return
     }
-    const root = this.parse(run.out, this.headerAbs)
-    if (root < 0) {
+    const ast = new AstStream()
+    if (!this.openDump(ast, this.headerAbs, this.maxAstBytes)) {
       return
     }
-    const bytes = readCapped(this.headerAbs)
-    this.headerText = bytes === null ? "" : String.fromBytes(bytes, 0, bytes.length)
-    this.headerLineStarts = [0]
-    let nl = this.headerText.indexOf("\n", 0)
-    while (nl >= 0) {
-      this.headerLineStarts.push(nl + 1)
-      nl = this.headerText.indexOf("\n", nl + 1)
-    }
-    const decls = this.inner(root)
-    const n = this.count(decls)
-    for (let i = 0; i < n; i++) {
-      const node = this.doc.at(decls, i)
-      this.trackLoc(this.member(node, "loc"))
-      const inHeader = this.curFile === this.headerAbs
-      if (this.kindIs(node, "TypedefDecl")) {
-        this.readTypedef(node)
-      } else if (this.kindIs(node, "RecordDecl")) {
-        this.readRecord(node, inHeader)
-      } else if (this.kindIs(node, "EnumDecl")) {
-        // Reads its enumerators' lines in document order, carrying the state.
-        this.readEnum(node, inHeader)
-        continue
-      } else if (this.kindIs(node, "FunctionDecl")) {
-        this.readFunction(node, inHeader)
-      } else if (this.kindIs(node, "VarDecl") && inHeader && !this.listedVar(node)) {
-        // `extern int x; int x = 3;` is one variable, listed once.
-        this.varNames.push(this.text(node, "name"))
-        this.varLines.push(this.curLine)
+    this.bindFile(this.headerAbs)
+    // What the declarations of the bound files take. The others are read for
+    // the types they name and the file and line state, then forgotten.
+    let bound: i64 = 0
+    let answer = ast.next()
+    while (answer === AST_ITEM) {
+      const node = this.parseItem(ast, this.headerAbs)
+      if (node < 0) {
+        break
       }
-      this.trackRest(node)
+      this.trackLoc(this.member(node, "loc"))
+      this.file = this.boundFile(this.curFile)
+      if (this.file >= 0) {
+        bound += toI64(ast.size)
+        if (bound > this.maxAstBytes) {
+          this.tooMuch(this.maxAstBytes, "")
+          break
+        }
+      }
+      this.readDecl(node)
+      answer = ast.next()
     }
+    this.endDump(ast, answer, this.headerAbs)
+  }
+
+  /** Reads the top-level declaration `node`, carrying the file and line state through it. */
+  readDecl(node: i32): void {
+    const inHeader = this.file >= 0
+    if (this.kindIs(node, "TypedefDecl")) {
+      this.readTypedef(node)
+    } else if (this.kindIs(node, "RecordDecl")) {
+      this.readRecord(node, inHeader)
+    } else if (this.kindIs(node, "EnumDecl")) {
+      // Reads its enumerators' lines in document order, carrying the state.
+      this.readEnum(node, inHeader)
+      return
+    } else if (this.kindIs(node, "FunctionDecl")) {
+      this.readFunction(node, inHeader)
+    } else if (this.kindIs(node, "VarDecl") && inHeader && !this.listedVar(node)) {
+      // `extern int x; int x = 3;` is one variable, listed once.
+      this.varNames.push(this.text(node, "name"))
+      this.varLines.push(this.here())
+    }
+    this.trackRest(node)
   }
 
   /**
    * The doc comment clang attached to `node` (its `FullComment` child), read
-   * from the header's own text: clang's offset is the comment's first word,
+   * from the text of the bound file it is in: clang's offset is the comment's first word,
    * so the margin before it is walked back to the opening slash. Empty when it has none, or one `docText` refuses.
    */
   docOf(node: i32): string {
+    if (this.file < 0 || this.file >= this.files.length) {
+      return ""
+    }
+    const text = this.files[this.file].text
     const children = this.inner(node)
     const n = this.count(children)
     for (let i = 0; i < n; i++) {
@@ -1286,7 +1658,6 @@ class Importer {
         if (offset < 0 || this.doc.kind(offset) !== CJ_NUMBER) {
           return ""
         }
-        const text = this.headerText
         const at = parseInt(this.doc.numberText(offset))
         if (at < 0 || at > text.length) {
           return ""
@@ -1306,13 +1677,19 @@ class Importer {
   }
 
   /**
-   * The doc comment that ends on the header line just above `line` and
+   * The doc comment that ends on the line just above `place` and
    * starts a line of its own, for a macro, which clang's AST does not hold.
    */
-  docAbove(line: i32): string {
-    const text = this.headerText
-    const starts = this.headerLineStarts
-    // Line 1 has nothing above it; a line past the header's last has no start.
+  docAbove(place: i64): string {
+    const file = toI32(place / PLACE_LINES)
+    const line = toI32(place % PLACE_LINES)
+    if (file < 0 || file >= this.files.length) {
+      return ""
+    }
+    const bound = this.files[file]
+    const text = bound.text
+    const starts = bound.lineStarts
+    // Line 1 has nothing above it; a line past the file's last has no start.
     if (line <= 1 || line > starts.length) {
       return ""
     }
@@ -1357,8 +1734,8 @@ class Importer {
     }
     const out = new StringBuilder()
     out.add("/**\n")
-    for (let i = 0; i < lines.length; i++) {
-      out.add(lines[i].length > 0 ? ` * ${this.word(lines[i], AS_COMMENT)}\n` : " *\n")
+    for (const line of lines) {
+      out.add(line.length > 0 ? ` * ${this.word(line, AS_COMMENT)}\n` : " *\n")
     }
     out.add(" */\n")
     return out.toText()
@@ -1366,8 +1743,8 @@ class Importer {
 
   /** Whether `node`'s name is already listed, compared in place so the loop allocates nothing. */
   listedVar(node: i32): boolean {
-    for (let i = 0; i < this.varNames.length; i++) {
-      if (this.textIs(node, "name", this.varNames[i])) {
+    for (const varName of this.varNames) {
+      if (this.textIs(node, "name", varName)) {
         return true
       }
     }
@@ -1398,7 +1775,7 @@ class Importer {
     this.typedefs.set(name, this.typedefTypes.length)
     this.typedefTypes.push(this.qualType(node))
     this.typedefAligned.push(aligned)
-    this.typedefDocs.push(this.curFile === this.headerAbs ? this.docOf(node) : "")
+    this.typedefDocs.push(this.file >= 0 ? this.docOf(node) : "")
     // `typedef struct { ... } name;`: the tag has no name of its own, and
     // clang spells it `struct name` from here on.
     const owned = this.member(this.doc.at(children, 0), "ownedTagDecl")
@@ -1448,7 +1825,7 @@ class Importer {
       twin.className = name
       twin.isUnion = isUnion
       twin.nameClash = clash
-      twin.line = this.curLine
+      twin.line = this.here()
       this.recordIds.set(this.text(node, "id"), this.records.length)
       this.records.push(twin)
       return
@@ -1459,7 +1836,7 @@ class Importer {
       fresh.key = key
       fresh.className = name
       fresh.isUnion = isUnion
-      fresh.line = this.curLine
+      fresh.line = this.here()
       this.records.push(fresh)
       if (key.length > 0) {
         this.tags.set(key, index)
@@ -1471,7 +1848,7 @@ class Importer {
     // header's makes `struct x` the header's to name.
     if (inHeader && !r.declaredInHeader) {
       r.declaredInHeader = true
-      r.headerLine = this.curLine
+      r.headerLine = this.here()
     }
     if (inHeader && r.doc.length === 0) {
       r.doc = this.docOf(node)
@@ -1481,7 +1858,7 @@ class Importer {
     }
     r.complete = true
     r.inHeader = inHeader
-    r.line = this.curLine
+    r.line = this.here()
     const children = this.inner(node)
     const n = this.count(children)
     for (let i = 0; i < n; i++) {
@@ -1556,7 +1933,7 @@ class Importer {
         }
         e.constNames.push(this.text(child, "name"))
         e.constValues.push(v)
-        e.constLines.push(this.curLine)
+        e.constLines.push(this.here())
         e.constWhys.push(why)
         e.constDocs.push(inHeader ? this.docOf(child) : "")
         nextWhy = why
@@ -1654,7 +2031,7 @@ class Importer {
     f.variadic = this.flag(node, "variadic")
     f.noSymbol = this.textIs(node, "storageClass", "static") || this.flag(node, "inline")
     f.inHeader = inHeader
-    f.line = this.curLine
+    f.line = this.here()
     f.doc = inHeader ? this.docOf(node) : ""
     const children = this.inner(node)
     const n = this.count(children)
@@ -1826,8 +2203,7 @@ class Importer {
     let isSigned = false
     let builtin = ""
     let refusedWord = ""
-    for (let i = 0; i < words.length; i++) {
-      const w = words[i]
+    for (const w of words) {
       if (
         w.length === 0 ||
         w === "volatile" ||
@@ -2302,10 +2678,13 @@ class Importer {
 
   // ---- Macros ----
 
-  /** The object-like macros the header's own file defines, from `clang -E -dD`. */
+  /** The object-like macros the bound files define, from `clang -E -dD`. */
   readMacros(): void {
-    const argv: string[] = [this.cc, "-E", "-dD", `--target=${this.triple}`, "-x", "c", "--", this.headerAbs]
-    const run = this.clang(argv, "")
+    const argv = this.clangArgs()
+    argv.push("-E")
+    argv.push("-dD")
+    this.addSource(argv, this.headerAbs)
+    const run = this.clang(argv, "", false)
     if (this.failure.length > 0) {
       return
     }
@@ -2314,24 +2693,23 @@ class Importer {
       return
     }
     const lines = splitByte(clangText(run.out), 10)
-    let file = ""
+    let file = -1
     // A line marker `# N "file"` says the next line is line N of `file`; every
     // other output line is the one after the last.
     let lineNo = 0
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i]
+    for (const line of lines) {
       if (line.startsWith("# ")) {
         const open = line.indexOf('"')
         const close = line.indexOf('"', open + 1)
         if (open > 0 && close > open) {
-          file = line.slice(open + 1, close)
+          file = this.boundFile(line.slice(open + 1, close))
           lineNo = parseInt(line.slice(2, open))
         }
         continue
       }
-      if (file === this.headerAbs && line.startsWith("#define ")) {
-        this.readDefine(line.slice(8), lineNo)
-      } else if (file === this.headerAbs && line.startsWith("#undef ")) {
+      if (file >= 0 && line.startsWith("#define ")) {
+        this.readDefine(line.slice(8), this.place(file, lineNo))
+      } else if (file >= 0 && line.startsWith("#undef ")) {
         const index = this.macroIndex.get(trimSpaces(line.slice(7)), -1)
         if (index >= 0 && index < this.macros.length) {
           this.macros[index].why = "removed by a later `#undef`"
@@ -2342,7 +2720,7 @@ class Importer {
     }
   }
 
-  readDefine(rest: string, line: i32): void {
+  readDefine(rest: string, line: i64): void {
     // The name runs to a space, a tab, `(` or the line's end, so a byte that
     // cannot continue an identifier (`$`, one above 127) is part of it and the
     // macro is listed, never read as the shorter name before that byte.
@@ -2411,7 +2789,7 @@ class Importer {
   }
 
   probeArgs(dump: boolean): string[] {
-    const argv: string[] = [this.cc]
+    const argv = this.clangArgs()
     if (dump) {
       argv.push("-Xclang")
       argv.push("-ast-dump=json")
@@ -2420,11 +2798,7 @@ class Importer {
     argv.push("-fno-caret-diagnostics")
     argv.push("-ferror-limit=0")
     argv.push("-w")
-    argv.push(`--target=${this.triple}`)
-    argv.push("-x")
-    argv.push("c")
-    argv.push("--")
-    argv.push(this.probePath())
+    this.addSource(argv, this.probePath())
     return argv
   }
 
@@ -2449,7 +2823,7 @@ class Importer {
       if (lines.length === 0) {
         return
       }
-      const run = this.clang(this.probeArgs(false), text)
+      const run = this.clang(this.probeArgs(false), text, false)
       if (this.failure.length > 0) {
         return
       }
@@ -2477,8 +2851,7 @@ class Importer {
     let dropped = 0
     const errors = splitByte(clangText(err), 10)
     const prefix = `${this.probePath()}:`
-    for (let i = 0; i < errors.length; i++) {
-      const e = errors[i]
+    for (const e of errors) {
       if (e.startsWith(prefix)) {
         const line = toI32(parseI64(e.slice(prefix.length))) - 2
         if (line >= 0 && line < lines.length) {
@@ -2495,21 +2868,22 @@ class Importer {
 
   /** Reads the values clang gave the probe's enumerators for `[start, end)`. */
   readProbe(text: string, start: i32, end: i32): void {
-    const run = this.clang(this.probeArgs(true), text)
-    if (this.failure.length > 0) {
-      return
-    }
-    const root = this.parse(run.out, "the macro probe")
-    if (root < 0) {
+    this.clang(this.probeArgs(true), text, true)
+    const what = "the macro probe"
+    const ast = new AstStream()
+    if (this.failure.length > 0 || !this.openDump(ast, what, this.textCap())) {
       return
     }
     const values = new StringMap()
     const texts: string[] = []
-    const decls = this.inner(root)
-    const n = this.count(decls)
-    for (let i = 0; i < n; i++) {
-      const node = this.doc.at(decls, i)
-      if (this.textIs(node, "kind", "EnumDecl")) {
+    let answer = ast.next()
+    while (answer === AST_ITEM) {
+      // The probe holds the whole header again: only its enums are parsed.
+      if (ast.startsNear("EnumDecl")) {
+        const node = this.parseItem(ast, what)
+        if (node < 0) {
+          break
+        }
         const children = this.inner(node)
         const m = this.count(children)
         for (let j = 0; j < m; j++) {
@@ -2521,6 +2895,11 @@ class Importer {
           }
         }
       }
+      answer = ast.next()
+    }
+    this.endDump(ast, answer, what)
+    if (this.failure.length > 0) {
+      return
     }
     for (let i = start; i < end && i < this.macros.length; i++) {
       const m = this.macros[i]
@@ -3019,8 +3398,8 @@ class Importer {
 
   /** Whether `param` of `f` is the count of a buffer in `named`, one `CountedBy` names. */
   isNamedCount(f: CFunc, o: FnOverride | null, param: string, named: StringSet): boolean {
-    for (let i = 0; i < f.paramNames.length; i++) {
-      if (named.has(f.paramNames[i]) && this.countOf(f, o, f.paramNames[i]) === f.paramNames.indexOf(param)) {
+    for (const paramName of f.paramNames) {
+      if (named.has(paramName) && this.countOf(f, o, paramName) === f.paramNames.indexOf(param)) {
         return true
       }
     }
@@ -3067,8 +3446,8 @@ class Importer {
     if (!this.hasAllow) {
       return f.inHeader
     }
-    for (let i = 0; i < this.allow.length; i++) {
-      if (globMatches(this.allow[i], f.name)) {
+    for (const allowItem of this.allow) {
+      if (globMatches(allowItem, f.name)) {
         return true
       }
     }
@@ -3223,8 +3602,8 @@ class Importer {
       fields.push(`  ${this.word(r.fieldNames[i], AS_IDENT)}: ${this.fieldType(t)}\n`)
     }
     out.add(`${this.docComment(this.recordDoc(r))}declare class ${this.word(r.className, AS_IDENT)} {\n`)
-    for (let i = 0; i < fields.length; i++) {
-      out.add(fields[i])
+    for (const fieldsItem of fields) {
+      out.add(fieldsItem)
     }
     out.add("}\n\n")
   }
@@ -3271,15 +3650,13 @@ class Importer {
     }
     this.namesDecided = true
     const candidates = this.fnNames
-    for (let i = 0; i < this.funcs.length; i++) {
-      const f = this.funcs[i]
+    for (const f of this.funcs) {
       if (this.selected(f) && !f.noSymbol && !f.variadic && !isNameReserved(f.name) && !isOutName(f.name)) {
         candidates.add(f.name)
       }
     }
     const classNames = this.classNames
-    for (let i = 0; i < this.records.length; i++) {
-      const r = this.records[i]
+    for (const r of this.records) {
       if (!r.inHeader || !r.complete || r.className.length === 0 || r.isUnion || r.nameClash.length > 0) {
         continue
       }
@@ -3296,9 +3673,9 @@ class Importer {
       }
     }
     // A class decided before now saw the old names: decide it again.
-    for (let i = 0; i < this.records.length; i++) {
-      this.records[i].fit = FIT_UNKNOWN
-      this.records[i].why = ""
+    for (const recordsItem of this.records) {
+      recordsItem.fit = FIT_UNKNOWN
+      recordsItem.why = ""
     }
   }
 
@@ -3335,8 +3712,7 @@ class Importer {
       returned.push(false)
       named.push(false)
     }
-    for (let i = 0; i < this.funcs.length; i++) {
-      const f = this.funcs[i]
+    for (const f of this.funcs) {
       if (!this.selected(f) || isNameReserved(f.name) || isOutName(f.name)) {
         continue
       }
@@ -3440,6 +3816,7 @@ class Importer {
     if (args.overrides.length > 0) {
       regenerate.add(` --overrides ${shellWord(args.overrides)}`)
     }
+    regenerate.add(args.repeated)
     regenerate.add(` --target ${this.triple} -o ${shellWord(basename(args.out))}`)
     out.add(`${C_IMPORT_MARKER} from ${this.word(args.header, AS_COMMENT)}. Do not edit; regenerate it.\n`)
     out.add(`// Target: ${this.word(this.triple, AS_COMMENT)}\n`)
@@ -3449,7 +3826,7 @@ class Importer {
     // The report lists what is not bound in header order: each entry carries
     // its declaration's line, and functions from other headers go last.
     const report: string[] = []
-    const reportLines: i32[] = []
+    const reportLines: i64[] = []
 
     // The names the module gives out, each to its first claimant: functions,
     // then classes, then constants, so a constant never shadows a declaration.
@@ -3469,7 +3846,7 @@ class Importer {
         }
         if (decl.startsWith("!")) {
           report.push(reportLine(f.name, decl.slice(1)))
-          reportLines.push(f.inHeader ? f.line : 1000000000 + i)
+          reportLines.push(f.inHeader ? f.line : this.place(toI32(this.files.length), i))
         } else {
           // Another module may import a function whose types are all its
           // own to pass: an out class or a class with fields stays here.
@@ -3482,8 +3859,8 @@ class Importer {
           functions.add(`${this.docComment(f.doc)}${shown}\n`)
           names.set(f.name, owners.length)
           owners.push(`the function \`${f.name}\``)
-          for (let j = 0; j < this.pendingOut.length; j++) {
-            this.usedOut.add(this.pendingOut[j])
+          for (const item of this.pendingOut) {
+            this.usedOut.add(item)
           }
         }
       } else if (f.inHeader) {
@@ -3507,8 +3884,7 @@ class Importer {
       "OutF32",
       "OutF64",
     ]
-    for (let i = 0; i < outs.length; i++) {
-      const name = outs[i]
+    for (const name of outs) {
       if (this.usedOut.has(name)) {
         const type =
           name === "OutPtr"
@@ -3546,8 +3922,7 @@ class Importer {
     }
 
     const consts = new StringBuilder()
-    for (let i = 0; i < this.enums.length; i++) {
-      const e = this.enums[i]
+    for (const e of this.enums) {
       for (
         let j = 0;
         e.inHeader && j < e.constNames.length && j < e.constValues.length && j < e.constLines.length;
@@ -3575,8 +3950,7 @@ class Importer {
         }
       }
     }
-    for (let i = 0; i < this.macros.length; i++) {
-      const m = this.macros[i]
+    for (const m of this.macros) {
       const why = m.why.length > 0 ? m.why : this.claimConst(m.name, names, owners)
       if (why.length > 0) {
         report.push(reportLine(m.name, why))
@@ -3599,8 +3973,8 @@ class Importer {
     out.add(functions.toText())
     if (report.length > 0) {
       out.add("\n/* Not bound:\n")
-      for (let i = 0; i < report.length; i++) {
-        const line = this.word(report[i], AS_COMMENT)
+      for (const el of report) {
+        const line = this.word(el, AS_COMMENT)
         out.add(" *   ")
         out.add(line)
         out.add("\n")
@@ -3611,9 +3985,12 @@ class Importer {
   }
 }
 
+/** Whether a path in `paths` holds what the module cannot carry. */
+const anyUnsafe = (paths: string[]): boolean => paths.some((path) => unsafePath(path))
+
 /**
- * `nish c-import <header> [--overrides <file>] [--target <triple>] -o <file>`:
- * writes the Nish module for a C header.
+ * `nish c-import <header> [flags] -o <file>`: writes the Nish module for a C
+ * header (`USAGE` lists the flags).
  *
  * @param argv - the process arguments, `c-import` at index 1.
  * @returns the exit status: 0 written, 1 refused, 2 a usage error, 3 no clang.
@@ -3637,7 +4014,9 @@ export const cImport = (argv: string[]): i32 => {
     unsafePath(headerAbs) ||
     unsafePath(args.header) ||
     unsafePath(args.overrides) ||
-    unsafePath(args.out)
+    unsafePath(args.out) ||
+    anyUnsafe(args.includeDirs) ||
+    anyUnsafe(args.bindPaths)
   ) {
     console.error(
       "c-import: a path holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII, which the module cannot carry"
@@ -3654,12 +4033,23 @@ export const cImport = (argv: string[]): i32 => {
     console.error(`c-import: -o ${args.out} is the overrides file, which the module would overwrite`)
     return 1
   }
+  const importer = new Importer(target.triple, headerAbs)
+  const missing = importer.takeSource(args)
+  if (missing.length > 0) {
+    console.error(`c-import: cannot read ${missing}`)
+    return 1
+  }
+  if (outAbs !== null && importer.losesHeader(outAbs)) {
+    console.error(
+      `c-import: -o ${args.out} is a file --include covers that c-import did not write, which the module would overwrite`
+    )
+    return 1
+  }
   const scratch = scratchBeside(args.out)
   if (scratch.length === 0) {
     console.error(`c-import: cannot create a scratch directory beside ${args.out}`)
     return 1
   }
-  const importer = new Importer(target.triple, headerAbs)
   importer.scratch = scratch
   importer.readHeader()
   if (importer.failure.length === 0) {

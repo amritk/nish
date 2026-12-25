@@ -9,11 +9,17 @@ import {
   JSON_NUMBER_ERR_DIVISOR,
   JSON_NUMBER_ERR_EXPONENT,
   JSON_NUMBER_ERR_GAP,
+  JSON_NUMBER_ERR_NAN,
   JSON_NUMBER_ERR_SYNTAX,
   JSON_NUMBER_MAX_EXPONENT,
   JSON_NUMBER_MAX_STEPS,
+  JsonNumberBytes,
+  JsonNumberParts,
+  JsonNumberString,
   jsonNumberCanonical,
   jsonNumberCompare,
+  jsonNumberDivide,
+  jsonNumberDivideSteps,
   jsonNumberMultipleOf,
 } from "nish/json-number";
 ```
@@ -45,9 +51,39 @@ The one text every spelling of a number's value has: `0` for zero (`-0` too), el
 
 </scalar-card>
 
+<scalar-card title="json​Number​Divide" icon="phosphor/regular/function" href="#jsonnumberdivide">
+
+`jsonNumberMultipleOf` on two numbers already read, for a caller that asks `jsonNumberDivideSteps` first and reads each text once.
+
+</scalar-card>
+
+<scalar-card title="json​Number​Divide​Steps" icon="phosphor/regular/function" href="#jsonnumberdividesteps">
+
+The steps `jsonNumberDivide` takes on the same two numbers, without taking them: `7` for `1e6` and a divisor of `7`, one digit and then six zeros.
+
+</scalar-card>
+
 <scalar-card title="json​Number​Multiple​Of" icon="phosphor/regular/function" href="#jsonnumbermultipleof">
 
 `1` when the value of the JSON number text `value` is a whole multiple of that of `divisor`, exactly, else `0`: `0.3` is a multiple of `0.1` and `0.0075` of `0.0001`, `4.5` is not one of `2`, and zero is one of anything.
+
+</scalar-card>
+
+<scalar-card title="Json​Number​Bytes" icon="phosphor/regular/cube" href="#jsonnumberbytes">
+
+A number text that is the bytes `bytes[from, to)`, none of them copied.
+
+</scalar-card>
+
+<scalar-card title="Json​Number​Parts" icon="phosphor/regular/cube" href="#jsonnumberparts">
+
+One number text read as a sign, significant digits and an exponent.
+
+</scalar-card>
+
+<scalar-card title="Json​Number​String" icon="phosphor/regular/cube" href="#jsonnumberstring">
+
+A number text that is a string.
 
 </scalar-card>
 
@@ -80,6 +116,10 @@ significant digits, and one per digit of the dividend per digit of the
 divisor otherwise, which then also allocates the remainder, one byte per
 divisor digit. A step of that long division is a shift, up to ten comparisons
 and up to nine subtractions of a byte each, so about twenty byte operations.
+`jsonNumberDivide` asks the same of numbers already read, which may stand
+inside a byte array (`JsonNumberBytes`) and are not copied out of it, and
+`jsonNumberDivideSteps` says how many steps that would take, for a caller
+that bounds many divisions together.
 
 </scalar-detail>
 
@@ -97,6 +137,17 @@ comparison as the instance failing, and says why.
 
 </scalar-detail>
 
+<scalar-detail title="YAML's three other numbers">
+
+A document `nish/yaml-json` loads with its
+`nonFinite` option holds `.inf`, `-.inf` and `.nan` as numbers, and
+`jsonNumberCompare` alone reads those texts: `.inf` is above every other
+number, `-.inf` below, each equals itself, and `.nan` is
+`JSON_NUMBER_ERR_NAN` against anything, itself included. They are not JSON
+numbers, so every other function here refuses them as it refuses any text.
+
+</scalar-detail>
+
 Every answer is an `i32`, so a program reads them the same under
 `--number-mode f64`; a refusal is a `JSON_NUMBER_ERR_*` code, each below
 `-1`, so that it is never one of `jsonNumberCompare`'s answers.
@@ -110,7 +161,8 @@ too), else an optional `-`, the significant digits, `e` and the exponent of
 the last digit, so `1.50`, `15e-1` and `0.015e2` are all `15e-1`, and `100`
 is `1e2`. Two texts have the same canonical text exactly when
 `jsonNumberCompare` calls them equal, which makes it a key for a set or a
-hash. `""` for a text that is not a number or whose exponent is past
+hash. `""` for a text that is not a JSON number (`.inf`, `-.inf` and `.nan`
+included) or whose exponent is past
 `JSON_NUMBER_MAX_EXPONENT`. Allocates the answer.
 
 ```ts
@@ -135,6 +187,8 @@ the canonical text of its value, or `""` when `text` is refused.
 to or above that of `b`, exactly: `1`, `1.0`, `1e0` and `10e-1` are equal,
 and `-0` equals `0`. A text that is not a number, or whose exponent is past
 `JSON_NUMBER_MAX_EXPONENT`, is that `JSON_NUMBER_ERR_*` code, `a`'s first.
+`.inf` is above and `-.inf` below every other number, whatever its exponent,
+and `.nan` is `JSON_NUMBER_ERR_NAN` (the module header says where they come from).
 Linear in the two lengths; allocates two small records.
 
 ```ts
@@ -157,6 +211,86 @@ the second JSON number text.
 
 `-1`, `0` or `1` as `a` is below, equal to or above `b`, or a
   negative `JSON_NUMBER_ERR_*` code.
+
+</scalar-field>
+
+### jsonNumberDivide
+
+`jsonNumberMultipleOf` on two numbers already read, for a caller that asks
+`jsonNumberDivideSteps` first and reads each text once. `v` must have been read
+from `value`, and `d` from `by`: with parts of another text the answer means
+nothing, and the call may not return.
+
+```ts
+const jsonNumberDivide: <S extends JsonNumberSource>(
+  value: S,
+  v: JsonNumberParts<S>,
+  by: JsonNumberString,
+  d: JsonNumberParts<JsonNumberString>,
+) => i32
+```
+
+<scalar-field name="value" type="S" required>
+
+the text of the number to test.
+
+</scalar-field>
+
+<scalar-field name="v" type="JsonNumberParts&lt;S&gt;" required>
+
+`value`, read.
+
+</scalar-field>
+
+<scalar-field name="by" type="JsonNumberString" required>
+
+the text of the number it should be a multiple of.
+
+</scalar-field>
+
+<scalar-field name="d" type="JsonNumberParts&lt;JsonNumberString&gt;" required>
+
+`by`, read.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+what `jsonNumberMultipleOf` answers for their texts.
+
+</scalar-field>
+
+### jsonNumberDivideSteps
+
+The steps `jsonNumberDivide` takes on the same two numbers, without taking
+them: `7` for `1e6` and a divisor of `7`, one digit and then six zeros. It
+is the value's digits plus the gap between the two last digits' exponents,
+times the divisor's digits when it has more than 18, so a caller can bound
+the work of many divisions together. Constant time.
+
+```ts
+const jsonNumberDivideSteps: <S extends JsonNumberSource>(
+  v: JsonNumberParts<S>,
+  d: JsonNumberParts<JsonNumberString>,
+) => i32
+```
+
+<scalar-field name="v" type="JsonNumberParts&lt;S&gt;" required>
+
+the number to test.
+
+</scalar-field>
+
+<scalar-field name="d" type="JsonNumberParts&lt;JsonNumberString&gt;" required>
+
+the number it should be a multiple of.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the steps, at most `JSON_NUMBER_MAX_STEPS`; `0` when no division is
+  needed; or the negative `JSON_NUMBER_ERR_*` code `jsonNumberDivide` answers.
 
 </scalar-field>
 
@@ -199,6 +333,55 @@ the JSON number text it should be a multiple of.
   `JSON_NUMBER_ERR_*` code when the question is refused.
 
 </scalar-field>
+
+## Classes
+
+### JsonNumberBytes
+
+A number text that is the bytes `bytes[from, to)`, none of them copied. A
+range that is not one inside `bytes` is an empty text, which is no number.
+
+```ts
+class JsonNumberBytes
+```
+
+| Member | |
+| --- | --- |
+| `new JsonNumberBytes(bytes: u8[], from: i32, to: i32)` | Reads the bytes `bytes[from, to)`. |
+| `byte(i: i32): i32` | One byte of the text. |
+| `size(): i32` | The text's length. |
+
+### JsonNumberParts
+
+One number text read as a sign, significant digits and an exponent. The
+digits are not copied: `digit(source, k)` reads the k-th of them from the
+text, stepping over the point. The text is a string, or bytes of an array, so
+that a caller holding a larger text need not copy each number out of it; `S`
+says which, so that no byte read has to ask. The source is passed again
+rather than kept, so that both stay on the stack of the function that reads
+the number and a decode that checks many values keeps none of them.
+
+```ts
+class JsonNumberParts<S extends JsonNumberSource>
+```
+
+| Member | |
+| --- | --- |
+| `new JsonNumberParts<S extends JsonNumberSource>(source: S)` | Reads one number text. A text that is not a number leaves its reason in `code`. |
+
+### JsonNumberString
+
+A number text that is a string.
+
+```ts
+class JsonNumberString
+```
+
+| Member | |
+| --- | --- |
+| `new JsonNumberString(text: string)` | Reads a string. |
+| `byte(i: i32): i32` | One unit of the text. |
+| `size(): i32` | The text's length. |
 
 ## Limits
 
@@ -247,6 +430,14 @@ The text's exponent is larger in size than `JSON_NUMBER_MAX_EXPONENT`.
 `JSON_NUMBER_ERR_GAP: i32`
 
 `jsonNumberMultipleOf` would take more than `JSON_NUMBER_MAX_STEPS` steps.
+
+</scalar-card>
+
+<scalar-card title="-14" icon="phosphor/regular/hash">
+
+`JSON_NUMBER_ERR_NAN: i32`
+
+`jsonNumberCompare` was asked about `.nan`, which is not below, equal to or above any number.
 
 </scalar-card>
 

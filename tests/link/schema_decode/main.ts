@@ -7,7 +7,7 @@
 // refuses an unknown key, the address beside it steps over one, and the
 // address's `geo`, which says `additionalProperties: false`, refuses one.
 import { JsonLimits } from "nish/json-tokenizer";
-import { JSON_DECODE_MISSING, JSON_DECODE_OK, JSON_DECODE_UNKNOWN, JsonDecoder, jsonDecode } from "nish/json-typed";
+import { JSON_DECODE_MISSING, JSON_DECODE_OK, JSON_DECODE_TYPE, JSON_DECODE_UNKNOWN, JsonDecoder, jsonDecode } from "nish/json-typed";
 import { Suite } from "nish/testing";
 import { User } from "./user";
 
@@ -65,5 +65,7 @@ export const main = (): i32 => {
   }
   t.eqI32("required: a missing key is refused",
     decode(`{"id":1,"tags":[],"address":{}}`, new User()), JSON_DECODE_MISSING);
+  t.eqI32("type: a string for the integer is refused",
+    decode(`{"id":"x","name":"A","tags":[],"address":{}}`, new User()), JSON_DECODE_TYPE);
   return t.done();
 };

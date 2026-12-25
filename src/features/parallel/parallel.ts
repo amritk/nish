@@ -386,7 +386,7 @@ const positionIn = (fn: FunctionSig, node: Node): string => {
 }
 
 /** What the template is called in a diagnostic: its source name, without the instance's type arguments. */
-const intrinsicName = (sig: FunctionSig): string => {
+export const intrinsicName = (sig: FunctionSig): string => {
   const role = parallelRoleOf(sig)
   if (role === PAR_SPAWN) {
     return "spawn"
@@ -1002,12 +1002,12 @@ const reachingPath = (
   if (kind !== K_STRUCT) {
     return ""
   }
-  const name = table.nameOf(type)
-  if (seen.has(name)) {
+  const symbol = table.symbolOf(type)
+  if (seen.has(symbol)) {
     return ""
   }
-  seen.add(name)
-  const info = program.struct(name)
+  seen.add(symbol)
+  const info = program.structByType(type)
   if (info === null) {
     // Every layout a module can hold a value of is in its table
     // (`closeReachableStructs`), so this is not expected; a layout the rule
@@ -1198,7 +1198,7 @@ export const CAPTURE_PARALLEL: i32 = 2
 /** A scope's task: the captures are handed over at the `spawn` and read at the join. */
 export const CAPTURE_TASK: i32 = 3
 /**
- * WP46: `nish:region`'s `region`, `regionWith`, `enter` and `enterWith`.
+ * WP46: `nish:region`'s `region`, `regionWith`, `enter`, `enterWith`, `child` and `childWith`.
  * Nothing, as `CAPTURE_NONE`, so nothing outside a region is in reach of the
  * code that allocates in it; the mode is its own so the refusal can say why.
  */
@@ -1638,12 +1638,12 @@ const captureObstacle = (
   if (kind !== K_STRUCT) {
     return ""
   }
-  const name = table.nameOf(type)
-  if (seen.has(name)) {
+  const symbol = table.symbolOf(type)
+  if (seen.has(symbol)) {
     return ""
   }
-  seen.add(name)
-  const info = program.struct(name)
+  seen.add(symbol)
+  const info = program.structByType(type)
   if (info === null) {
     return "its layout is not known here"
   }
@@ -2997,7 +2997,7 @@ const closurePath = (
   }
   const info = classLayoutOf(program, table, type)
   // A `Channel`'s element type is NL2475's to refuse: its queue is not walked, so one mistake gets one error.
-  if (info === null || isChannelClass(info) || !seen.add(info.name)) {
+  if (info === null || isChannelClass(info) || !seen.add(info.symbol)) {
     return ""
   }
   for (const field of info.fields) {
@@ -3843,7 +3843,8 @@ const collectDestinations = (program: CheckedProgram, node: Node, state: RegionS
 
 const destinationMessage = (): string =>
   "The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), " +
-  `used only by index, \`.length\`, its methods and as a destination${REGION_TAIL}; declare it before the ` +
+  "used only by index, `.length`, `for...of`, its `push`, `pop`, `indexOf`, `join`, `set` and `fill` methods and " +
+  `as a destination${REGION_TAIL}; declare it before the ` +
   "scope's block, `const out = new Array<i32>(n)`, and spawn into it, `s.spawn(task, arg, out, i)`"
 
 const regionReadMessage = (state: RegionState, name: string): string =>
@@ -4433,7 +4434,7 @@ const heldReaches = (
   if (isThreadsClass(info, MUTEX) && locks) {
     out.push(new SiblingReach(false, null, type, root))
   }
-  if (!seen.add(info.name)) {
+  if (!seen.add(info.symbol)) {
     return
   }
   for (const field of info.fields) {
@@ -4554,7 +4555,7 @@ const isThreadsClass = (info: StructInfo | null, name: string): boolean => {
 
 /** The layout of `type` when it is a class, `null` otherwise. */
 const classLayoutOf = (program: CheckedProgram, table: TypeTable, type: i32): StructInfo | null =>
-  type >= 0 && table.isStruct(type) ? program.struct(table.nameOf(type)) : null
+  type >= 0 && table.isStruct(type) ? program.structByType(type) : null
 
 /** Whether `type` is a `Mutex<T>` from `nish/threads`. */
 const isMutexType = (program: CheckedProgram, table: TypeTable, type: i32): boolean =>
@@ -4914,8 +4915,9 @@ const GUARD_NULL_STORE_MESSAGE: string =
   "reading the object"
 
 const guardMethodMessage = (name: string, store: string): string =>
-  `\`${name}\` is called through a guard, which reads and stores fields and elements and calls no method: ` +
-  "a method could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; " +
+  `\`${name}\` is called through a guard, which reads and stores fields and elements and calls no method ` +
+  "but a string's: an array's, a `Map`'s, a `Set`'s or a class's could keep what it reaches, or grow an array into " +
+  "a task's arena, which is freed when it is joined; " +
   (store.length > 0
     ? `write what it does as reads and stores through the guard, into slots that already exist, ${store}`
     : COPIED_NONE_REMEDY)
@@ -5209,7 +5211,7 @@ const heldPath = (
   if (held && (want < 0 || type === want)) {
     return root
   }
-  if (!seen.add(info.name)) {
+  if (!seen.add(info.symbol)) {
     return ""
   }
   for (const field of info.fields) {

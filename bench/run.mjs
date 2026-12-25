@@ -50,7 +50,8 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 75 programs executes
+//     --instructions    count the instructions each of the 104 programs, and the
+//                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
 //                       fail when one exceeds its baseline by more than the
@@ -320,6 +321,7 @@ const EXTRA_ARGS = {
   "std-crypto-bcrypt": ["--allow-panics"],
   "std-net-dns-config": ["--allow-panics"],
   "std-net-multipart": ["--allow-panics"],
+  "std-net-multipart-random": ["--allow-panics"],
   "std-net-protobuf": ["--allow-panics"],
   "std-net-qpack": ["--allow-panics"],
 }
@@ -1007,6 +1009,7 @@ const CRYPTO_COUNTED = [
   { name: "crypto-tls13", family: "handshake", kernel: "tls13" },
   { name: "crypto-x509-parse", family: "x509", kernel: "x509-parse" },
   { name: "crypto-mlkem768-decaps", family: "kem", kernel: "mlkem768-decaps" },
+  { name: "crypto-mldsa65-verify", family: "mldsa", kernel: "mldsa65-verify" },
   { name: "crypto-jwt-verify", family: "jwt-verify", kernel: "verify", main: "jwt-verify/main.ts" },
 ]
 
@@ -1031,6 +1034,37 @@ const FIXED_KEY = "fixed-key.so"
 const PINNED_THREADS = "1"
 
 /**
+ * The store bench/std-credential.ts reads, planted in `dir` as
+ * std/credential.ts lays one out, and the environment that names it. The
+ * program only reads: a write draws a random token, whose count would differ
+ * from run to run. The modes are set here because git keeps neither 0700 nor
+ * 0600, and the path is `/proc/self/cwd` so that the count holds no part of the
+ * checkout's.
+ */
+const credentialStore = (dir) => {
+  const store = path.join(dir, "credential-store")
+  fs.rmSync(store, { recursive: true, force: true })
+  fs.mkdirSync(store, { mode: 0o700 })
+  const write = (name, bytes) => fs.writeFileSync(path.join(store, name), bytes, { flag: "wx", mode: 0o600 })
+  const names = []
+  for (const [account, length] of [
+    ["alice@example.com", 40],
+    ["bob@example.com", 2048],
+    ["ci", 4096],
+    ["empty", 0],
+  ]) {
+    const name = Buffer.from(account).toString("hex")
+    names.push(name)
+    write(name, Buffer.alloc(length, `${account}:`))
+  }
+  write(
+    "credentials.index",
+    `nish-credential 1\n${names.map((name) => `file ${name}\n`).join("")}end ${names.length}\n`
+  )
+  return { XDG_CONFIG_HOME: "/proc/self/cwd" }
+}
+
+/**
  * The std/ modules whose panic sites the std-panics ratchet counts and a fix
  * would touch, each under a program of its own: `bench/<name>.ts`, built from
  * its `.args` and run at the `n` bench/instructions.json names, like the
@@ -1046,10 +1080,23 @@ const STD_COUNTED = [
   { name: "std-http1", what: "Http1Parser requests, written responses and an Http1Connection round trip" },
   { name: "std-router", what: "Router.match of twelve targets over a table of forty routes" },
   { name: "std-ring", what: "SpscRing and MpscRing pushes and pops in one process" },
+  {
+    name: "builder-loop",
+    what: "string builders a loop's callees make and let go, and scopes that make none",
+  },
   { name: "std-net-quic-packet", what: "QUIC headers written and parsed, varints and packet numbers" },
   { name: "std-net-tls-record", what: "TLS 1.3 records sealed and opened under AES-128-GCM" },
   { name: "std-net-dns-message", what: "DNS queries built and captured replies parsed" },
   { name: "std-net-http2-frame", what: "HTTP/2 frames parsed and their HPACK header blocks decoded" },
+  {
+    name: "std-net-http2-client",
+    what: "HTTP/2 requests sent on a client connection and their responses read",
+  },
+  { name: "std-net-static", what: "StaticFiles answering a cached file, as its .br and as itself" },
+  {
+    name: "std-net-quic-streams",
+    what: "QUIC packets filled from 100 open streams with one of them sending",
+  },
   {
     name: "pg-codec",
     what: "PgConnection Bind/Execute build and binary/text DataRow decode on canned bytes",
@@ -1104,7 +1151,9 @@ const STD_COUNTED = [
     name: "std-yaml-json-load",
     what: "parseYaml and YamlJsonLoader.load of 1 MiB of merged YAML, fresh each time",
   },
+  { name: "std-collate", what: "collateCompare over ASCII, accented, out-of-order and contracted names" },
   { name: "std-regex", what: "regexCompile, test and findAll of a prefixed and an unprefixed pattern" },
+  { name: "std-glob", what: "globCompile, minimatchCompile and matches of four patterns over 200 paths" },
   { name: "std-text", what: "splitLines, trim and indexOfAny over 1 MiB of padded lines" },
   {
     name: "std-failure",
@@ -1143,6 +1192,10 @@ const STD_COUNTED = [
     what: "jsonPointerEscape, jsonPointerParse and jsonPointerResolve over a schema document",
   },
   {
+    name: "std-json-recover",
+    what: "parseTextRanged refusing 4,000 members with mistakes, and JsonRecoverReader.read of them",
+  },
+  {
     name: "std-release",
     what: "release base and tag checks, the update cache's parse and freshness, and version compares",
   },
@@ -1153,6 +1206,14 @@ const STD_COUNTED = [
   {
     name: "std-net-multipart",
     what: "a MultipartReader over a three-part upload form, and the part count and field lookups",
+  },
+  {
+    name: "std-net-multipart-random",
+    what: "a MultipartWriter over two fields and a file, on boundaries multipart-random draws",
+  },
+  {
+    name: "std-net-sse",
+    what: "an SseParser over a stream of 32 events, fed 1400 bytes at a time",
   },
   {
     name: "std-net-dns-config",
@@ -1179,8 +1240,29 @@ const STD_COUNTED = [
     what: "the gfx resolution controller's side and observe calls a frame, under a frame time that swings past budget",
   },
   {
+    name: "std-signals",
+    what: "a 64-row list over nish/signals: writes, a moved selection, a batch and a row remade a round, and a text edit one round in 16",
+  },
+  {
+    name: "std-ui-node",
+    what: "a page of 64 bound rows over nish/ui/node: a row's text, a theme colour and a frame a round, and the page's gap and the opacity one round in 16",
+  },
+  {
+    name: "std-ui-layout",
+    what: "a wrapping page of 24 cards over nish/ui/layout: a title of another width and a frame a round, and the window's width one round in 16",
+  },
+  {
+    name: "std-ui-app",
+    what: "a column of 16 bound rows drawn by nish/ui/app: one dirty frame and three clean ones a round, and a key press one round in 16",
+  },
+  {
     name: "await-all-nowait",
     what: "awaitAll of two calls that can wait and never do, so neither takes a region",
+  },
+  {
+    name: "std-credential",
+    what: "CredentialStore over a store of four accounts: its accounts listed and each read into a Secret, one of them missing",
+    fixture: credentialStore,
   },
 ]
 
@@ -1262,7 +1344,7 @@ const underValgrind = async (
   exe,
   args,
   name,
-  { cwd = path.dirname(exe), outDir: at = cwd } = {}
+  { cwd = path.dirname(exe), outDir: at = cwd, env = {} } = {}
 ) => {
   const out = path.join(at, `${name}.${tool}`)
   const preload = path.relative(cwd, path.join(at, FIXED_KEY))
@@ -1279,6 +1361,7 @@ const underValgrind = async (
       ...PINNED_CHECKSUM,
       NISH_NUM_THREADS: PINNED_THREADS,
       LD_PRELOAD: `./${preload}`,
+      ...env,
     },
     encoding: "utf8",
   })
@@ -1324,7 +1407,7 @@ const textBytes = (exe) => {
  * binary on a host without libc's debug symbols. They are about 120 thousand
  * of a count in the hundreds of millions. What varies with the host is pinned
  * instead: the child's environment is `PINNED_LIBC`, `PINNED_SIMD`,
- * `PINNED_CRYPTO`, `PINNED_CHECKSUM`, `PINNED_THREADS`, `FIXED_KEY` and nothing else, and its argv[0] is relative (`./fib`, run from its own directory), so neither the
+ * `PINNED_CRYPTO`, `PINNED_CHECKSUM`, `PINNED_THREADS`, `FIXED_KEY`, what a row's `fixture` adds and nothing else, and its argv[0] is relative (`./fib`, run from its own directory), so neither the
  * caller's variables nor the checkout's path reach the loader. bench/README.md
  * has the measurements that show what is left.
  */
@@ -1460,7 +1543,13 @@ const countRows = async (valgrind, baseline, counted, wanted, runs) => {
       args: [rel(ts), ...sourceArgs(b.name), "--link", rel(exe), "--profile", "speed"],
       what: `${b.name}/instructions`,
     })
-    jobs.push({ name: b.name, size: `n=${n}`, exe, args: [] })
+    jobs.push({
+      name: b.name,
+      size: `n=${n}`,
+      exe,
+      args: [],
+      at: b.fixture ? { env: b.fixture(dir) } : undefined,
+    })
   }
   const awfy = AWFY.filter((b) => wanted(b.name, "awfy"))
   if (awfy.length > 0) {

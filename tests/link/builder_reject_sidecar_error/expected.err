@@ -1,0 +1,1 @@
+main.ts:14:14: error: `failed` takes or answers a `Builder` (`Error`), which no host can make or free: export a function that answers its `toString()`

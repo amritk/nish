@@ -41,10 +41,12 @@ import {
   JSON_REPAIR_DEFAULTED,
   JSON_REPAIR_DROPPED,
   JSON_REPAIR_LOG_CAP,
+  JsonCoerceDecoder,
   JsonDecoder,
   JsonNumber,
   JsonRaw,
   jsonDecode,
+  jsonDecodeCoerce,
   jsonDecodeUnion,
   jsonEncode,
   jsonEncodeBooleanArray,
@@ -93,6 +95,12 @@ if (jsonDecode(d, p) === 0) {
 <scalar-card title="json​Decode" icon="phosphor/regular/function" href="#jsondecode">
 
 Decodes the JSON object `d` holds, the whole input, into `out`.
+
+</scalar-card>
+
+<scalar-card title="json​Decode​Coerce" icon="phosphor/regular/function" href="#jsondecodecoerce">
+
+Decodes the JSON object `c` holds, the whole input, into `out`, converting what a strict read refuses where the value's meaning is plain and giving a field whose value cannot be read its default: `T`'s class must declare `coerce: true` in its `static json` header, and every class it reaches then reads the same way.
 
 </scalar-card>
 
@@ -219,6 +227,12 @@ The JSON Pointer of the value that starts at byte `at` of `src[off, off + len)`,
 <scalar-card title="json​Resolve​Ref" icon="phosphor/regular/function" href="#jsonresolveref">
 
 Follow the `$ref` of a decoded value to the table entry it names, and on through that entry's own `$ref`, to the first value that has none.
+
+</scalar-card>
+
+<scalar-card title="Json​Coerce​Decoder" icon="phosphor/regular/cube" href="#jsoncoercedecoder">
+
+A decoder for a class that gives `coerce: true`: it reads through a strict `JsonDecoder`, `d`, and converts what a strict read refuses where the value's meaning is plain (`"42"` for an `i32`, `1` for a `boolean`), and a field whose value cannot be read takes its default.
 
 </scalar-card>
 
@@ -438,45 +452,53 @@ options are checked where the class is declared, whether or not any call
 decodes the class. There are nine, each a literal and none a default
 other than being absent:
 
-- `rename`, an object mapping a field to its key on the wire, a string
-  literal of any bytes. `{"user_id":7}` is decoded into `userId` and
-  `userId` is encoded as `"user_id"`; the field's own name is then a key
-  no field has. The key is dispatched like any other, escapes and
-  non-ASCII included. Without it a field's key is its name.
-- `optional`, an array of field names whose key may be missing. A missing
-  one sets the field to its default, on a fresh object and on one
-  decoded into again, so a reused object keeps nothing an earlier input
-  gave it, and allocates nothing to do it. An optional field's default is
-  its initializer, or, with none, what its constructor assigns it once and
-  unconditionally: `[]`, `new Map()`, or `new C()` with no arguments for a
-  class (`JsonNumber` included) whose constructor only assigns defaults.
-  Such a default is reset in place: the array or map is emptied and the
-  object's fields reset, so a reference kept to it from an earlier
-  decoding sees the reset. A key that is given is read like any other: once, and of
-  its field's type. Without it every field is required and a missing key is
-  `JSON_DECODE_MISSING`.
-- `presence`, described below. Without it nothing is recorded.
-- `tag`, a string literal: what a variant of a tagged union writes as its
-  tag, described below. Without it, or with `tag: ""`, the tag is the enum
-  member's name, or for a string enum the member's string.
-- `unwrap`, a string literal: the one field besides its tag that a variant
-  of a union is read and written as, alone, so that the union's decoder
-  picks the variant by the JSON kind of the value's first token. Every
-  variant of such a union is unwrapped, each a different kind.
-- `ref`, `true` or `false`: whether the class's `string | null` field
-  `ref` reads the object's `$ref` key, described below. Without it, or
-  with `ref: false`, `$ref` is a key like any other.
-- `rest`, a string literal: the class's `Map<string, JsonRaw>` field that
-  keeps every key the class does not declare, described below. Without it
-  such a key is `JSON_DECODE_UNKNOWN`, or skipped under
-  `ignoreUnknown`.
-- `unknown`, `"ignore"` or `"error"`: what a key the class does not
-  declare is, stepped over or `JSON_DECODE_UNKNOWN`, whatever the
-  decoder's `ignoreUnknown` says. It is the class's alone: a nested class
-  follows its own. Without it the decoder decides.
-- `constraints`, an object mapping a field to an object of JSON Schema
-  validation keywords, described below. Without it a field is checked
-  for its type alone, by exactly the code a class without it has.
+`rename`, an object mapping a field to its key on the wire, a string
+literal of any bytes. `{"user_id":7}` is decoded into `userId` and
+`userId` is encoded as `"user_id"`; the field's own name is then a key
+no field has. The key is dispatched like any other, escapes and
+non-ASCII included. Without it a field's key is its name.
+
+`optional`, an array of field names whose key may be missing. A missing
+one sets the field to its default, on a fresh object and on one
+decoded into again, so a reused object keeps nothing an earlier input
+gave it, and allocates nothing to do it. An optional field's default is
+its initializer, or, with none, what its constructor assigns it once and
+unconditionally: `[]`, `new Map()`, or `new C()` with no arguments for a
+class (`JsonNumber` included) whose constructor only assigns defaults.
+Such a default is reset in place: the array or map is emptied and the
+object's fields reset, so a reference kept to it from an earlier
+decoding sees the reset. A key that is given is read like any other: once, and of
+its field's type. Without it every field is required and a missing key is
+`JSON_DECODE_MISSING`.
+
+`presence`, described below. Without it nothing is recorded.
+
+`tag`, a string literal: what a variant of a tagged union writes as its
+tag, described below. Without it, or with `tag: ""`, the tag is the enum
+member's name, or for a string enum the member's string.
+
+`unwrap`, a string literal: the one field besides its tag that a variant
+of a union is read and written as, alone, so that the union's decoder
+picks the variant by the JSON kind of the value's first token. Every
+variant of such a union is unwrapped, each a different kind.
+
+`ref`, `true` or `false`: whether the class's `string | null` field
+`ref` reads the object's `$ref` key, described below. Without it, or
+with `ref: false`, `$ref` is a key like any other.
+
+`rest`, a string literal: the class's `Map<string, JsonRaw>` field that
+keeps every key the class does not declare, described below. Without it
+such a key is `JSON_DECODE_UNKNOWN`, or skipped under
+`ignoreUnknown`.
+
+`unknown`, `"ignore"` or `"error"`: what a key the class does not
+declare is, stepped over or `JSON_DECODE_UNKNOWN`, whatever the
+decoder's `ignoreUnknown` says. It is the class's alone: a nested class
+follows its own. Without it the decoder decides.
+
+`constraints`, an object mapping a field to an object of JSON Schema
+validation keywords, described below. Without it a field is checked
+for its type alone, by exactly the code a class without it has.
 
 </scalar-detail>
 
@@ -694,8 +716,10 @@ is `JSON_DECODE_CONSTRAINT`, and `failedKeyword` names the keyword with
 its `JSON_KEYWORD_*` constant. An integer bound is an `icmp`; an `f64`
 bound fails unless the ordered test passes, so `NaN` fails every one; a
 `JsonNumber` and `multipleOf` on a fraction are compared exactly on the
-number's text. A length counts code points. A pattern is compiled on
-each check and tested in time linear in the string. The checks are
+number's text. A length counts code points. A pattern is compiled
+once per decoder and tested in time linear in the string, and what the
+`multipleOf`s of one input divide in decimal is bounded by
+`JsonLimits.maxMultipleOfSteps`. The checks are
 `nish/json-constraints`'s, linked only into a program with a class that
 declares `constraints`.
 A `null` in a `| null` field is not checked. Encoding checks nothing.
@@ -855,6 +879,44 @@ The object to decode into: a declared class, whose fields,
 
 `d.failed`: `JSON_DECODE_OK`, or the first error's code, a
   `JSON_DECODE_*` or the tokenizer's `JSON_TOK_ERR_*`.
+
+</scalar-field>
+
+### jsonDecodeCoerce
+
+Decodes the JSON object `c` holds, the whole input, into `out`, converting
+what a strict read refuses where the value's meaning is plain and giving a
+field whose value cannot be read its default: `T`'s class must declare
+`coerce: true` in its `static json` header, and every class it reaches
+then reads the same way. The compiler writes the code from `T`'s fields at
+every call, as for `jsonDecode`; under Node this body ends the program
+with a panic. A call inside a `using a = arena()` block is refused (NL2424).
+
+```ts
+const jsonDecodeCoerce: <T>(
+  c: JsonCoerceDecoder,
+  out: T,
+) => i32
+```
+
+<scalar-field name="c" type="JsonCoerceDecoder" required>
+
+The coerce decoder over the input; its `reason`, `stopped`,
+  `errorAt` and repair log say what was repaired, and `reset` starts it over.
+
+</scalar-field>
+
+<scalar-field name="out" type="T" required>
+
+The object to decode into: a declared class, whose fields,
+  nested objects and arrays are reused.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+`JSON_DECODE_OK`: a coerce decoding always finishes; `c.stopped`
+  says whether it read the whole input.
 
 </scalar-field>
 
@@ -1424,13 +1486,65 @@ Reads a value's ref: the field a class's `ref: true` option
 
 ## Classes
 
+### JsonCoerceDecoder
+
+A decoder for a class that gives `coerce: true`: it reads through a strict
+`JsonDecoder`, `d`, and converts what a strict read refuses where the
+value's meaning is plain (`"42"` for an `i32`, `1` for a `boolean`), and a
+field whose value cannot be read takes its default. Each problem is
+counted and, while the log has room, logged as a repair. Pass it to
+`jsonDecodeCoerce`; `JsonDecoder` keeps none of this state, so a class
+without `coerce` decodes exactly as before coercion existed.
+
+```ts
+class JsonCoerceDecoder
+```
+
+| Member | |
+| --- | --- |
+| `new JsonCoerceDecoder(src: u8[], off: i32, len: i32, limits: JsonLimits)` | A decoder over `src[off, off + len)`, with no error, no repair and no map key taken. |
+| `d: JsonDecoder` | The strict decoder underneath, which holds the tokenizer, `failed`, `maxMapKeys` and `ignoreUnknown`; every read this class does not convert is its read. |
+| `errorAt: i32` | The byte offset of `reason`'s problem; `-1` when there was none. |
+| `failedKeyword: i32` | The `JSON_KEYWORD_*` constant of the constraint a value broke when that was the decoding's first problem, otherwise 0. |
+| `maxRepairs: i32` | The most repairs the log keeps, 16 unless set; later ones are only counted. |
+| `reason: i32` | The code of the first problem the decoding repaired or stopped at, `JSON_DECODE_OK` when there was none; `errorAt` is its offset. |
+| `repairCount: i32` | How many repairs the decoding made, logged or not. |
+| `stopped: i32` | The `JSON_DECODE_*` or `JSON_TOK_ERR_*` code the decoding stopped reading at, `JSON_DECODE_OK` when it read the whole input; the field it interrupted and every later one took its default. |
+| `boolean(): boolean` | The next value as a `boolean`. |
+| `booleanArray(xs: boolean[]): boolean[]` | The next value as an array whose every element is a `boolean`, into `xs`.<br><br>Each element overwrites the slot `xs` already has or is pushed past its end, and the slots left over are popped, so an array no longer than `xs` allocates nothing. A value that is not an array fails with `JSON_DECODE_TYPE`, or with the tokenizer's code when the input is malformed, and leaves `xs` untouched; a failure inside the array leaves its contents unspecified. |
+| `booleanArrayOrNull(xs: boolean[] \| null): boolean[] \| null` | The next value as `null`, or as an array `booleanArray` reads, into `xs` when it is an array and into a new one when it is `null`. |
+| `f64(): f64` | The next value as an `f64`: any number, the nearest double; a number or numeric string past the double range, such as `1e999`, is `JSON_DECODE_RANGE`. |
+| `f64Array(xs: f64[]): f64[]` | The next value as an array whose every element is an `f64`, read as `f64()` reads one, into `xs`.<br><br>Each element overwrites the slot `xs` already has or is pushed past its end, and the slots left over are popped, so an array no longer than `xs` allocates nothing. A value that is not an array fails with `JSON_DECODE_TYPE`, or with the tokenizer's code when the input is malformed, and leaves `xs` untouched; a failure inside the array leaves its contents unspecified. |
+| `f64ArrayOrNull(xs: f64[] \| null): f64[] \| null` | The next value as `null`, or as an array `f64Array` reads, into `xs` when it is an array and into a new one when it is `null`. |
+| `i32(): i32` | The next value as an `i32`: an integer written without a fraction or an exponent, from -2^31 to 2^31 - 1. A numeric enum is read with it too. |
+| `i32Array(xs: i32[]): i32[]` | The next value as an array whose every element is an `i32`, read as `i32()` reads one, into `xs`.<br><br>Each element overwrites the slot `xs` already has or is pushed past its end, and the slots left over are popped, so an array no longer than `xs` allocates nothing. A value that is not an array fails with `JSON_DECODE_TYPE`, or with the tokenizer's code when the input is malformed, and leaves `xs` untouched; a failure inside the array leaves its contents unspecified. |
+| `i32ArrayOrNull(xs: i32[] \| null): i32[] \| null` | The next value as `null`, or as an array `i32Array` reads, into `xs` when it is an array and into a new one when it is `null`. |
+| `i64(): i64` | The next value as an `i64`: an integer written without a fraction or an exponent. Any integer `isInteger` accepts fits an `i64`, so there is no range to check. |
+| `i64Array(xs: i64[]): i64[]` | The next value as an array whose every element is an `i64`, read as `i64()` reads one, into `xs`.<br><br>Each element overwrites the slot `xs` already has or is pushed past its end, and the slots left over are popped, so an array no longer than `xs` allocates nothing. A value that is not an array fails with `JSON_DECODE_TYPE`, or with the tokenizer's code when the input is malformed, and leaves `xs` untouched; a failure inside the array leaves its contents unspecified. |
+| `i64ArrayOrNull(xs: i64[] \| null): i64[] \| null` | The next value as `null`, or as an array `i64Array` reads, into `xs` when it is an array and into a new one when it is `null`. |
+| `number(n: JsonNumber): void` | The next value as a `JsonNumber`: its text, copied into `n`'s bytes exactly as the input writes it. Anything but a number is `JSON_DECODE_TYPE`, and `n` keeps the number it held. Its bytes are reused, and grown only for a longer number. |
+| `repairAction(i: i32): i32` | What logged repair `i` did. |
+| `repairAt(i: i32): i32` | The byte offset of logged repair `i`: the value's first byte, or the `}` of the object that left out a key. |
+| `repairCode(i: i32): i32` | The code strict decoding fails with for logged repair `i`. |
+| `repairKeyword(i: i32): i32` | The constraint keyword of logged repair `i`. |
+| `reset(src: u8[], off: i32, len: i32): void` | Starts over on `src[off, off + len)`, as `JsonDecoder.reset` does, keeping `maxRepairs`; the next decoding clears the repairs. |
+| `string(cur: string): string` | The next value as a string: `cur` itself when the input's string is equal to it, which allocates nothing, and a new string otherwise. |
+| `stringArray(xs: string[]): string[]` | The next value as an array whose every element is a string, read as `string(cur)` reads one, each against the string its slot holds, into `xs`.<br><br>Each element overwrites the slot `xs` already has or is pushed past its end, and the slots left over are popped, so an array no longer than `xs` grows nothing. Only the container is reused: an element whose text changed is a new string. A value that is not an array fails with `JSON_DECODE_TYPE`, or with the tokenizer's code when the input is malformed, and leaves `xs` untouched; a failure inside the array leaves its contents unspecified. |
+| `stringArrayOrNull(xs: string[] \| null): string[] \| null` | The next value as `null`, or as an array `stringArray` reads, into `xs` when it is an array and into a new one when it is `null`. |
+| `u32(): u32` | The next value as a `u32`: an integer written without a fraction or an exponent, from 0 to 2^32 - 1. The bounds are compared and never computed with, so under Node a number beside a BigInt is fine. |
+| `u32Array(xs: u32[]): u32[]` | The next value as an array whose every element is a `u32`, read as `u32()` reads one, into `xs`.<br><br>Each element overwrites the slot `xs` already has or is pushed past its end, and the slots left over are popped, so an array no longer than `xs` allocates nothing. A value that is not an array fails with `JSON_DECODE_TYPE`, or with the tokenizer's code when the input is malformed, and leaves `xs` untouched; a failure inside the array leaves its contents unspecified. |
+| `u32ArrayOrNull(xs: u32[] \| null): u32[] \| null` | The next value as `null`, or as an array `u32Array` reads, into `xs` when it is an array and into a new one when it is `null`. |
+| `u64(): u64` | The next value as a `u64`: an integer written in digits alone, with no sign, fraction or exponent, up to 2^64 - 1, read through the tokenizer's `numberU64`. A negative number, `-0` included, and one past 2^64 - 1 are `JSON_DECODE_RANGE`, as a fraction is. |
+| `u64Array(xs: u64[]): u64[]` | The next value as an array whose every element is a `u64`, read as `u64()` reads one, into `xs`.<br><br>Each element overwrites the slot `xs` already has or is pushed past its end, and the slots left over are popped, so an array no longer than `xs` allocates nothing. A value that is not an array fails with `JSON_DECODE_TYPE`, or with the tokenizer's code when the input is malformed, and leaves `xs` untouched; a failure inside the array leaves its contents unspecified. |
+| `u64ArrayOrNull(xs: u64[] \| null): u64[] \| null` | The next value as `null`, or as an array `u64Array` reads, into `xs` when it is an array and into a new one when it is `null`. |
+
 ### JsonDecoder
 
 One decoding: a tokenizer over the input and the sticky error. Make one per
-connection and `reset` it per request. Besides what it decodes, a
-`pattern`, `uniqueItems` or `multipleOf` constraint allocates in
-`nish/json-constraints`: the regex and its match, the sorted copy, the
-number's text.
+connection and `reset` it per request. Besides what it decodes, two
+constraints allocate in `nish/json-constraints`: a `pattern` the first time
+this decoder checks it, which `reset` keeps, and `uniqueItems` its sorted
+copy on each check.
 
 ```ts
 class JsonDecoder
@@ -1441,14 +1555,12 @@ class JsonDecoder
 | `new JsonDecoder(src: u8[], off: i32, len: i32, limits: JsonLimits)` | A decoder over `src[off, off + len)`, with no error and no map key taken. |
 | `errorAt: i32` | The byte offset in the input of the token the error was found at; `-1` until one. |
 | `failed: i32` | `JSON_DECODE_OK`, or the first `JSON_DECODE_*` or `JSON_TOK_ERR_*` code. |
-| `failedKeyword: i32` | The `JSON_KEYWORD_*` constant of the `constraints` keyword a value broke; it means something only while `failed` is `JSON_DECODE_CONSTRAINT`, and `reset` leaves it. Under `coerce`, the keyword of the first constraint a value broke. |
+| `failedKeyword: i32` | The `JSON_KEYWORD_*` constant of the `constraints` keyword a value broke; it means something only while `failed` is `JSON_DECODE_CONSTRAINT`, and `reset` leaves it. |
+| `held: boolean` | Whether the tokenizer's current token is a value nothing has read yet: the first token of an array element, read to see whether the array had ended, or a value `takeNull` found was not `null`. `JsonCoerceDecoder` clears it when it recovers. |
 | `ignoreUnknown: boolean` | Step over a key that names no field instead of failing with `JSON_DECODE_UNKNOWN`. |
 | `mapKeys: i32` | The keys the maps of this decoding have taken so far; `reset` clears it. |
 | `maxMapKeys: i32` | The most keys every `Map` field of one decoding may take together, 4,096 unless set; past it, `JSON_DECODE_MAP_LIMIT`. At `0` or below, no map may take a key, so a map's only accepted value is `{}`. |
-| `maxRepairs: i32` | The most repairs the log keeps, 16 unless set; later ones are only counted. |
-| `reason: i32` | Under `coerce`, the code of the first problem the decoding repaired or stopped at, `JSON_DECODE_OK` when there was none; `errorAt` is its offset. |
-| `repairCount: i32` | Under `coerce`, how many repairs the decoding made, logged or not. |
-| `stopped: i32` | Under `coerce`, the `JSON_DECODE_*` or `JSON_TOK_ERR_*` code the decoding stopped reading at, `JSON_DECODE_OK` when it read the whole input; the field it interrupted and every later one took its default. |
+| `tok: JsonTokenizer` | The tokenizer over the input, under the caller's `JsonLimits`. `JsonCoerceDecoder` steps it too. |
 | `beginArray(): boolean` | Takes the next value as the opening of an array. |
 | `beginObject(): boolean` | Takes the next value as the opening of an object. |
 | `boolean(): boolean` | The next value as a `boolean`. |
@@ -1457,6 +1569,7 @@ class JsonDecoder
 | `f64(): f64` | The next value as an `f64`: any number, the nearest double, and past the double range an infinity. |
 | `f64Array(xs: f64[]): f64[]` | The next value as an array whose every element is an `f64`, read as `f64()` reads one, into `xs`.<br><br>Each element overwrites the slot `xs` already has or is pushed past its end, and the slots left over are popped, so an array no longer than `xs` allocates nothing. A value that is not an array fails with `JSON_DECODE_TYPE`, or with the tokenizer's code when the input is malformed, and leaves `xs` untouched; a failure inside the array leaves its contents unspecified. |
 | `f64ArrayOrNull(xs: f64[] \| null): f64[] \| null` | The next value as `null`, or as an array `f64Array` reads, into `xs` when it is an array and into a new one when it is `null`. |
+| `fail(code: i32, at: i32): void` | Records the first error; once one is recorded, this does nothing. Public for `JsonCoerceDecoder`, which reads through this decoder. |
 | `i32(): i32` | The next value as an `i32`: an integer written without a fraction or an exponent, from -2^31 to 2^31 - 1. A numeric enum is read with it too. |
 | `i32Array(xs: i32[]): i32[]` | The next value as an array whose every element is an `i32`, read as `i32()` reads one, into `xs`.<br><br>Each element overwrites the slot `xs` already has or is pushed past its end, and the slots left over are popped, so an array no longer than `xs` allocates nothing. A value that is not an array fails with `JSON_DECODE_TYPE`, or with the tokenizer's code when the input is malformed, and leaves `xs` untouched; a failure inside the array leaves its contents unspecified. |
 | `i32ArrayOrNull(xs: i32[] \| null): i32[] \| null` | The next value as `null`, or as an array `i32Array` reads, into `xs` when it is an array and into a new one when it is `null`. |
@@ -1470,14 +1583,11 @@ class JsonDecoder
 | `nextElement(): boolean` | Whether the open array has another element, whose first token is then held for the read that follows. |
 | `nextField(): boolean` | Reads the next key of the open object, or its end. |
 | `number(n: JsonNumber): void` | The next value as a `JsonNumber`: its text, copied into `n`'s bytes exactly as the input writes it. Anything but a number is `JSON_DECODE_TYPE`, and `n` keeps the number it held. Its bytes are reused, and grown only for a longer number. |
-| `repairAction(i: i32): i32` | What logged repair `i` did. |
-| `repairAt(i: i32): i32` | The byte offset of logged repair `i`: the value's first byte, or the `}` of the object that left out a key. |
-| `repairCode(i: i32): i32` | The code strict decoding fails with for logged repair `i`. |
-| `repairKeyword(i: i32): i32` | The constraint keyword of logged repair `i`. |
-| `reset(src: u8[], off: i32, len: i32): void` | Starts over on `src[off, off + len)`, keeping the limits, `ignoreUnknown` and `maxMapKeys`, and clearing any error and the count of map keys taken. |
+| `reset(src: u8[], off: i32, len: i32): void` | Starts over on `src[off, off + len)`, keeping the limits, `ignoreUnknown`, `maxMapKeys` and the patterns compiled so far, and clearing any error, the count of map keys taken and the `multipleOf` steps spent. |
 | `string(cur: string): string` | The next value as a string: `cur` itself when the input's string is equal to it, which allocates nothing, and a new string otherwise. |
 | `stringArray(xs: string[]): string[]` | The next value as an array whose every element is a string, read as `string(cur)` reads one, each against the string its slot holds, into `xs`.<br><br>Each element overwrites the slot `xs` already has or is pushed past its end, and the slots left over are popped, so an array no longer than `xs` grows nothing. Only the container is reused: an element whose text changed is a new string. A value that is not an array fails with `JSON_DECODE_TYPE`, or with the tokenizer's code when the input is malformed, and leaves `xs` untouched; a failure inside the array leaves its contents unspecified. |
 | `stringArrayOrNull(xs: string[] \| null): string[] \| null` | The next value as `null`, or as an array `stringArray` reads, into `xs` when it is an array and into a new one when it is `null`. |
+| `take(): i32` | Takes the next value's first token: the held token, when there is one, and the tokenizer's next otherwise. Public for `JsonCoerceDecoder`. |
 | `text(): string` | The current key or string as a new string, made by one `String.fromBytes`: straight from the input when it has no escape, and from its unescaped bytes when it has one. |
 | `u32(): u32` | The next value as a `u32`: an integer written without a fraction or an exponent, from 0 to 2^32 - 1. The bounds are compared and never computed with, so under Node a number beside a BigInt is fine. |
 | `u32Array(xs: u32[]): u32[]` | The next value as an array whose every element is a `u32`, read as `u32()` reads one, into `xs`.<br><br>Each element overwrites the slot `xs` already has or is pushed past its end, and the slots left over are popped, so an array no longer than `xs` allocates nothing. A value that is not an array fails with `JSON_DECODE_TYPE`, or with the tokenizer's code when the input is malformed, and leaves `xs` untouched; a failure inside the array leaves its contents unspecified. |
@@ -1520,7 +1630,7 @@ class JsonNumber
 | `isI64(): boolean` | Whether the number is an `i64`. |
 | `isU64(): boolean` | Whether the number is a `u64`. |
 | `setText(text: string): boolean` | Sets the text to `text` when it is one JSON number and nothing else; any other text leaves the number as it was. |
-| `text(): string` | The number's text. |
+| `text(): string` | The number's text, exactly as it was decoded or set. |
 | `u64(): u64` | The number as a `u64`. |
 
 ### JsonRaw

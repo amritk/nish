@@ -549,7 +549,7 @@ The owner chose the context form only on 2026-12-21. `computedStr(t, rowLabel)` 
   - Add `docs/guide/using-nish/signals.md` with its route in `scalar.config.json`, showing the Todo example in the context form.
   - Add a public-declaration doc comment for each export, with `@param` and `@returns`.
   - Run `node scripts/gen-reference.mjs` and `node tests/self/goldens.js --update`.
-  - Add `DECLARED` entries in `tests/nish-cmp.js` if a corpus program's IR moves.
+  - Add `DECLARED` entries in a file of its own under `tests/nish-cmp/` if a corpus program's IR moves.
 
 ## WP92 S3 — headless UI bindings and dirty marking
 

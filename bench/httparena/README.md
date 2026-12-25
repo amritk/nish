@@ -25,6 +25,7 @@ cd "$HTTPARENA" && scripts/validate.sh nish
 | `held-rss.sh` | Measures the 8080 process's RSS idle and holding connections, for each build it is given ("Held connections" below). |
 | `meta.json` | The profiles HttpArena runs and the entry's completeness axes. |
 | `nish.dockerfile` | The image: a released compiler from `install.sh` and LLVM 18, and a CMD that runs two entries: HTTP/1.1, h2c by preface and TLS on 8080, 8081 and 8443, and h2c alone on 8082. One server holds one h2c carrier, and HttpArena wants h2c on 8080 (`unary-grpc`) and on 8082 (`baseline-h2c`, `json-h2c`). When either exits, the CMD stops the other and exits with its status; on a stop it stops both and exits 0. |
+| `placement/` | The harness that runs HttpArena's `benchmark.sh` on every listed profile against named board entries, and reports where the entry stands ("Placement against the board" below). |
 
 `tests/link/httparena_entry` builds `server.ts` and drives every route through
 one worker: split and chunked requests, a lower-case `content-length`, random
@@ -34,12 +35,12 @@ stand-in PostgreSQL (`pg.ts` there) that answers the entry's query with known
 rows, and refuses it. It serves on `0.0.0.0`, as HttpArena runs it, and asks
 for `/baseline11` on `127.0.0.2`, `127.0.0.32` and `127.0.0.160`, over TLS 1.3
 on 8081 on `127.0.0.2` and `127.0.0.32` as `connections-1m-tls`'s validate.sh
-check does (skipped, with the reason, where the host's loopback does not hold
+check did (skipped, with the reason, where the host's loopback does not hold
 the address), and holds 200
 keep-alive connections idle for 6 s. It starts the server with `slots` 0, as
 the CMD does, and checks the slots that gave each listener. It runs one worker,
 so the prefork path that starts a worker a core is not tested there, nor
-steering by the h2c port when the port is -1, which only the image's second
+prefork holding the h2c port when the port is -1, which only the image's second
 process reaches.
 Over TLS on 8081, with an RSA-2048 pair it writes, it checks the handshake,
 that the server chose `http/1.1` and an AEAD suite, sent exactly that
@@ -82,7 +83,7 @@ slots, and that both ports -1 exits 1.
 
 HTTP/3 listens on 8443's UDP port through a socket each worker binds with
 `SO_REUSEPORT`, so the kernel picks a connection's worker by its address
-hash; prefork's steered UDP listener serves only the main port. With the
+hash; prefork's UDP listeners, steered by connection ID, serve only the main port. With the
 `/certs` pair mounted, `nish/net/http-server` adds the field line
 `alt-svc: h3=":8443"; ma=86400` and its CRLF, 31 bytes, to every HTTP/1.1
 answer, cleartext 8080's and TLS 8081's alike, and to every HTTP/2-over-TLS
@@ -108,22 +109,31 @@ closes no idle connection before `nish/net/http-server`'s 60 s idle timeout
 `arenaSlots` in `server.ts` gives each worker's HTTP/1.1 listener 4 times its
 even share of the million, at least 16,384 and at most the 1,048,576 one
 server holds, less what TLS on 8081 takes past half of it: 62,500 a worker on HttpArena's 64-CPU server cpuset. The
-headroom is for uneven steering: prefork's CPU-steered listener picks a
-worker by the CPU a connection arrives on, and under HttpArena's cpusets
-those are the load generator's CPUs, not the server's, so workers are not
-handed equal shares. A slot not yet used costs about 40 bytes (a worker given
-1,048,576 slots idles at 87,344 kB of RSS, one given 16,384 at 47,264 kB). The
-h2c-only process on 8082 keeps 16,384 slots.
+headroom is for uneven shares: the kernel picks a connection's worker by a
+hash of its addresses, which spreads many connections over every worker, but
+not equally.
+No worker is pinned to a CPU, and nothing steers connections by CPU. A pinned
+worker whose CPU another process is using waits for it while other CPUs sit
+idle. Steered, a connection went to the worker numbered like the CPU it arrived
+on, and a load generator busy on few CPUs left the other workers idle.
+A cleartext slot gets its arrays when it takes its first connection, so one
+never used has none. The h2c-only process on 8082 keeps 16,384 slots.
+That holds for the `std/` in this repository. `nish.dockerfile` installs Nish
+0.74.0, whose HTTP server still builds every slot and request at listen, so
+HttpArena's image holds that memory until `NISH_VERSION` names a release with
+slots made on first use.
 
 h2c by preface on 8080 shares the HTTP/1.1 slots. A slot gets its 24-byte
 preface buffer on its first sniff and its HTTP/2 stream table only once those
 bytes are the preface, and gives the table back on close, so a held HTTP/1.1
-connection holds no HTTP/2 stream table. What every slot still carries is six small
-per-slot arrays the HTTP/2 side indexes by slot, 22 bytes a slot.
+connection holds no HTTP/2 stream table. The six small arrays the HTTP/2 side
+indexes by slot, 22 bytes a slot, grow only to the highest slot that has spoken
+HTTP/2.
 HttpArena's gRPC check and load call 8080 with prior knowledge, so the entry
 keeps h2c there.
 
-`held-rss.sh` measures it: one worker holding 1,048,576 slots, TLS off, its
+`held-rss.sh` measures it. The table is from before slots were made on first
+use, when every slot was built at listen: one worker holding 1,048,576 slots, TLS off, its
 RSS idle and while `wrk` holds 16,000 keep-alive connections on
 `/baseline11`. The sides were this entry (**h2c**), a byte-identical copy of it
 (**h2c-copy**, whose gap from h2c is the noise band), the entry with no h2c
@@ -142,12 +152,13 @@ each round; medians, with the range in brackets:
 
 h2c against h2c-copy, round by round, is at most 124 kB idle and 3,824 kB
 holding. h2c costs 23,620 kB idle over none (about 23 bytes a slot, the
-22-byte arrays above) and 24,796 kB holding, against 887,688 kB idle before.
+22-byte arrays above, which every slot then had) and 24,796 kB holding, against 887,688 kB idle before.
 These are a 4-CPU cloud container's figures (Linux 6.18, node v22.23.5,
 16 GB), not HttpArena's server's; `wrk`'s request rates on this box are
 noise and are not a claim. `docs/BENCHMARKS.md` names the commit.
 
-`connections-1m-tls` asks for its million as TLS 1.3 sessions against 8081,
+HttpArena has since removed `connections-1m-tls`, and `meta.json` no longer
+lists it; its route and these measurements stay. The profile asked for its million as TLS 1.3 sessions against 8081,
 spread over the same 32 addresses (HttpArena commit
 `58f61745bfe5c323cc6841f27b8518f017951686`: `scripts/lib/profiles.sh`,
 `scripts/lib/tools/gcannon.sh`, and `scripts/validate.sh`, which asks for
@@ -157,9 +168,8 @@ is on `0.0.0.0` too, and the same idle timeouts hold. One server holds
 the same `arenaSlots` count as 8080, at most half of that, and 8080 keeps its
 count where the two fit, the rest where they do not: 62,500 each a worker on
 64 CPUs, 524,288 each for one to four workers. A TLS slot builds its
-connection and handshake state on first use, so an unused one costs about
-88 bytes (below). HTTP/2 over TLS on 8443 keeps 16,384 slots,
-because its stream tables are allocated up front, as h2c's are. At about
+connection and handshake state on first use. HTTP/2 over TLS on 8443 keeps
+16,384 slots, h2c's count. At about
 168 KB a held session (below), the entry's memory, not its slots, sets how
 many sessions it holds under HttpArena's 96 GiB cap: near 578,000, so its
 step ramp would stop by the 601,024 step ([Under HttpArena's
@@ -220,7 +230,8 @@ million was not held here, and these figures are not a measurement of one.
 That is RSS only: the kernel's socket memory is not in it. Under HttpArena's
 96 GiB cap that is a ceiling near 578,000 sessions ([below](#under-httparenas-cap)).
 
-An unused TLS slot costs about 88 bytes. With one worker and `slots` 0, the
+An unused TLS slot cost about 88 bytes, measured before slots were made on
+first use. With one worker and `slots` 0, the
 entry's summed RSS at rest was 175,584–175,632 kB with 524,288 TLS slots and
 131,912–131,964 kB with 16,384 (3 runs each, a build with only the TLS count
 changed): 43,620–43,720 kB less for 507,904 fewer slots, 87.9–88.1 bytes
@@ -239,8 +250,9 @@ connections fail or whose p99 goes over 1 s (`CONN_RAMP_P99`,
 `scripts/lib/profiles.sh:111-116`), and scored on how many were held. The steps are 1,024, 101,024, and so
 on to 1,000,000.
 
-The entry's idle memory at 64 workers is bounded here, not measured: this
-machine has 4 CPUs and `nish/net/prefork` refuses more workers than CPUs.
+The entry's idle memory at 64 workers is bounded here, not measured: the
+machine had 4 CPUs, and the entry then pinned its workers, which refuses more
+workers than CPUs. These runs too are from before slots were made on first use.
 The shipped entry sizes h2c, and HTTP/2 over TLS with it
 (`arenaH2TlsSlots`), from `slots` when it is above 0, so `slots` 62,500 alone
 would give both 62,500. A scratch build that changed only h2c's count to a
@@ -263,8 +275,7 @@ of this was run under the cap or at 64 workers: it is these figures'
 arithmetic.
 
 Keeping the record buffers and handshake state only while they are used (the
-open finding below) is what would raise the ceiling. The profile stays
-entered because the ramp scores what is held.
+open finding below) is what would raise the ceiling.
 
 Open finding, not changed here: most of a held session's cost is state
 `std/net/tls-tcp.ts` keeps for the whole connection. A connection borrows
@@ -278,52 +289,177 @@ would cut it; this stage does not make them.
 
 ## Validation
 
-`scripts/validate.sh nish` passed, 107 passed, 0 failed and none skipped, at
-HttpArena commit `58f61745bfe5c323cc6841f27b8518f017951686`, with the entry
-built from the pull request that added `connections-1m-tls` (its branch
-commit `2f5ec73a`) and installing Nish 0.62.2 (`--build-arg
-NISH_VERSION=0.62.2`). Its subscribed profiles were the 23 `meta.json`
-lists: `baseline`, `pipelined`, `limited-conn`, `async`, `latency-1m`,
+`scripts/validate.sh nish` exited 0 on 2026-12-21, with 103 passed, 0 failed
+and none skipped, at HttpArena commit
+`3433ebf3eb09a8be177a36f4fe1f0b130abbd6f9`. `H2LOAD_H3_IMAGE=h2load-h3:local`
+was set, the tag `placement/setup.sh` builds: without it the script skips the
+two HTTP/3 checks. The entry was the one this
+directory holds as of the pull request that added `placement/`, installing the
+Nish 0.74.0 its dockerfile names. Its subscribed profiles were the 21
+`meta.json` lists: `baseline`, `limited-conn`, `async`, `latency-1m`,
 `latency-10k`, `json-comp`, `baseline-h2`, `baseline-h2c`, `json-h2c`,
 `baseline-h3`, `static-h2`, `static-h3`, `async-db`, `connections-1m`,
-`connections-1m-tls`, `json-tls`, `8gbit`, `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited`, `unary-grpc` and `unary-grpc-tls`.
-HTTP/3 was validated over QUIC, with an `h2load-h3` image built from
-HttpArena's `docker/h2load-h3.Dockerfile`: `baseline-h3` and `static-h3`
-(`/static/reset.css`) each answered 4 of 4 requests 2xx, on one connection,
-with ALPN `h3`. `static-h2` passed the TLS posture probe on 8443 and served
-`reset.css`, `app.js` and `manifest.json` with their content types and
-answered 404 for `nonexistent.txt`.
-Its checks included the exhaustive fragmentation check (9 request shapes,
-1,047 split offsets), `/baseline11` on `127.0.0.2` and `127.0.0.160`,
-`connections-1m-tls`'s `/baseline11` over TLS 1.3 on 8081 on `127.0.0.2` and
-`127.0.0.32`, and the TLS posture probe on 8081 for `json-tls` and on 8443 for
-`baseline-h2` and `unary-grpc-tls`: the
-mounted certificate served, TLS 1.3 with `TLS_AES_256_GCM_SHA384`, ALPN
-`http/1.1` on 8081 and `h2` on 8443, and every obsolete protocol and weak
-cipher it probed refused (its openssl could not offer SSLv3, so that was not
-probed). `GetSum` answered two random pairs over h2c by prior knowledge on
-8080 and two over HTTP/2 over TLS on 8443, each with the right sum;
-`baseline-h2` answered `/baseline2` over HTTP/2 on 8443, and the h2c
-profiles answered on 8082. The 8gbit checks echoed 1 B, 1 KB, 10 KB and
-100 KB bodies with `Content-Length`, chunked 10 KB and 100 KB bodies, and an
-empty body, byte for byte. The WebSocket checks on 8080's `/ws` passed the
-upgrade's 101 and `Sec-WebSocket-Accept`, a text echo, 256 bytes echoed as
-binary, 5 pipelined messages echoed in order, a `GET /ws` with no upgrade
-answered 400, and the server still answering afterwards. The opt-in
-certificate-rotation check (`tls_check`) was not subscribed.
+`json-tls`, `8gbit`, `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited`,
+`unary-grpc` and `unary-grpc-tls`.
 
-The run was in a sandbox that needed five local changes, none to this
-directory's code:
+- **HTTP/1.1.** The exhaustive fragmentation check (9 request shapes, 1,047
+  split offsets), and `/baseline11` on `127.0.0.2` and `127.0.0.32`. 32
+  overlapping `/delay` requests with 32 different delays finished in 0.54 s.
+  `json-comp` answered gzip when it was offered and identity when it was not.
+- **TLS.** The posture probe on 8081 for `json-tls` and `8gbit`, and on 8443
+  for `baseline-h2`, `static-h2` and `unary-grpc-tls`: the mounted certificate
+  served, TLS 1.3 with `TLS_AES_256_GCM_SHA384`, and ALPN `http/1.1` on 8081
+  and `h2` on 8443. For `json-tls`, `baseline-h2` and `unary-grpc-tls` it also
+  offered obsolete protocols and weak ciphers, and each was refused. Its
+  openssl could not offer SSLv3, so that was not probed.
+- **`8gbit`.** 1 B, 1 KB, 10 KB and 100 KB bodies with `Content-Length`,
+  chunked 10 KB and 100 KB bodies, and an empty body, echoed byte for byte.
+- **HTTP/2 and gRPC.** `/baseline2` over HTTP/2 on 8443, and the h2c profiles
+  on 8082. `static-h2` served `reset.css`, `app.js` and `manifest.json` with
+  their content types and answered 404 for `nonexistent.txt`. `GetSum`
+  answered two random pairs over h2c by prior knowledge on 8080 and two over
+  TLS on 8443, each with the right sum.
+- **HTTP/3.** `baseline-h3` and `static-h3` each answered 4 of 4 requests 2xx
+  over QUIC, with ALPN `h3`.
+- **`async-db`.** Four limits with the right structure, and an empty range.
+- **WebSocket**, on 8080's `/ws`. The upgrade's 101 and
+  `Sec-WebSocket-Accept`, a text echo, 256 bytes echoed as binary, 5 messages
+  echoed in order, a `GET /ws` with no upgrade answered 400, and the server
+  still answering afterwards.
 
-- Both images, the entry's and `h2load-h3`, trusted the sandbox's TLS proxy
-  CA, added after their `FROM`, because the proxy re-signs HTTPS.
-- `--ulimit memlock=-1:-1` was lowered to the sandbox's 8 MiB hard limit,
-  which runc could not raise. The entry locks no memory.
-- Both images were built beforehand with `docker build --network host` and
-  the run reused the entry's (`VALIDATE_SKIP_BUILD=1`), because the build
-  needs the sandbox's proxy, which only the host network reaches.
-- Docker Hub refused the sandbox's pulls (429), so both images' `FROM` named
-  `mirror.gcr.io/library/ubuntu:24.04`, and `postgres:18` and
-  `redis:7-alpine` were pulled from `mirror.gcr.io` and tagged.
-- Both images' apt sources were switched from `http://` to `https://`, because
-  the sandbox's proxy refuses plain HTTP.
+The opt-in certificate-rotation check (`tls_check`) was not subscribed.
+
+The run was in a sandbox, in the checkout `placement/setup.sh` prepares, with
+the images it had built (`VALIDATE_SKIP_BUILD=1
+H2LOAD_H3_IMAGE=h2load-h3:local`). What that script changes is listed
+[below](#what-setupsh-changes), and none of it is in the entry.
+
+## Placement against the board
+
+`placement/` runs HttpArena's own `benchmark.sh` on every profile `meta.json`
+lists, against named entries of its board, on a 4-CPU container. It compares
+the sides on one machine. Its numbers are not the leaderboard's, which
+come from a far larger host.
+
+The sides are `nish`, `nish` again as the A-vs-A side, `rama`, `libuvcpp`,
+`genhttp-ioxide` and `proa`. `rama`, `libuvcpp` and `genhttp-ioxide` are
+standard entries, as `nish` is, and `proa` is a tuned one. `genhttp-ioxide`
+does not list the two gRPC profiles, and the others list all 21.
+
+```sh
+bench/httparena/placement/setup.sh ~/httparena-board
+node bench/httparena/placement/run.mjs --arena ~/httparena-board --smoke
+node bench/httparena/placement/run.mjs --arena ~/httparena-board --group plain
+node bench/httparena/placement/report.mjs --group plain
+```
+
+`run.mjs` takes one measurement a call and rotates the order of the sides each
+round, for `--rounds` rounds (5 by default). Each sample is written to
+`placement/results/<group>/` when it lands, so a stopped run continues where
+it stopped. On another machine it starts an unfinished profile again from
+round 1 and sets the old samples aside in a `.dropped` file. A failed
+measurement is recorded as failed, `--retry-failed` takes it again, and the
+exit status is 1 until it succeeds. It refuses to start while the entry,
+`setup.sh` or `host-nish4.sh` has uncommitted changes, because the commit a
+sample names would not be what it measured. `--smoke` skips that check, takes
+one round and saves it under `build/`, in place of the profile's last smoke
+round: it shows that the harness runs, and is not a result.
+
+`report.mjs` prints each side's median and spread, the A-vs-A band, and the
+rank and ratio of `nish` to the best side. The band is the largest gap between
+the two Nish sides in one round: the larger score over the smaller, less 1, so
+it is the same whichever side is named first. A side is ahead when its median
+is over `nish * (1 + band)`, behind when it is under `nish / (1 + band)`, and
+tied otherwise. Two scores of 0 in a round are no gap. A round where only one
+Nish side scored 0 has no finite gap, so that profile gets no place, and its
+row says why. Every profile of a group gets a row: one with no
+samples reads "not measured", with the reasons `GAPS.md` gives below it.
+`--check` runs it over the committed fixtures, `--complete` fails on a missing
+sample that the group's `GAPS.md` does not explain, and `--verify <file>`
+compares a file's generated section with the samples. The last two also fail
+on samples of another HttpArena commit or Nish release than this tree names.
+
+The committed samples are rendered in
+[docs/BENCHMARKS.md](../../docs/BENCHMARKS.md#httparena-entry-where-nish-places-against-four-board-entries-on-one-small-machine-wp71-s4),
+with what they say and how far the peers' order there matches the board's.
+
+`benchmark.sh` prunes Docker's unused volumes and dangling images and removes
+every `httparena-*` container when it starts and exits, so run it where that
+is safe. `run.mjs` refuses to start while another one runs on the machine.
+
+### What the host file scales
+
+`host-nish4.sh` gives each profile one connection count, as HttpArena's own
+`lite.sh` does, and gives the load generators half of the CPUs as threads.
+Every value it sets is the same for every side. These are all of them, with the
+values here for a container with 4 CPUs:
+
+| Profile or setting | Here | HttpArena |
+| --- | --- | --- |
+| `baseline`, `limited-conn`, `json-tls` connections | 512 | 4,096 |
+| `json-comp` connections | 512 | 4,096 and 16,384 |
+| `async-db` connections | 512 | 1,024 |
+| `async` connections | 4,096 | 32,000 |
+| `echo-ws`, `echo-ws-pipeline` connections | 512 | 512, 4,096 and 16,384 |
+| `echo-ws-limited` connections | 512 | 512 and 4,096 |
+| `baseline-h2`, `static-h2`, `unary-grpc`, `unary-grpc-tls` connections | 256 | 256 and 1,024 |
+| `baseline-h2c` connections | 256 | 256, 1,024 and 4,096 |
+| `json-h2c` connections | 256 | 1,024 and 4,096 |
+| `baseline-h3`, `static-h3` connections | 64 | 64 |
+| `latency-1m` | 40,000 requests a second on 128 connections | 1,000,000 on 1,024 |
+| `latency-10k` | 10,000 requests a second on 128 connections | 10,000 on 1,024 |
+| `8gbit` | 5,000 requests a second on 32 connections | 50,000 on 512 |
+| `connections-1m` | 16,000 held, in steps of 4,000, at 4,000 requests a second | 1,000,000, in steps of 100,000, at 250,000 |
+| `connections-1m` server limits | the container's descriptor limit, 8 GB | 2,097,152 descriptors, 96 GB |
+| Repeats a call | 1 (the rounds repeat it) | 3 |
+| Cool-down after a test, after a run | 5 s, 5 s | 30 s, 15 s |
+| CPU pinning | none: the server and the load generator share every core | separate cores: servers on 0-31,64-95, `gcannon` on 32-63,96-127 |
+| Load generator threads (`THREADS`, `ASYNC_THREADS`, `H2THREADS`, `H3THREADS`) | 2 | 64 |
+| `async-db` cores | the generator's 2 threads, the server and Postgres share every core | a three-way split: 32 generator threads on 16-31,80-95, Postgres on 32-63,96-127, the server on 0-15,64-79 |
+| Load generators run | in Docker | on the host |
+| System tuning (`SKIP_TUNE`) | skipped: the host's governor, sysctls, loopback MTU and page cache stand | the performance governor, larger socket, `TIME_WAIT` and UDP buffer limits, a local port range of 1024-65535 with the harness's own ports reserved, a loopback MTU of 1,500, a Docker restart, a dropped page cache; for `connections-1m` also higher descriptor (`fs.nr_open`), memory map and conntrack limits |
+| Profile order | HttpArena's, less the profiles the entry does not list | all profiles |
+
+`connections-1m` is bounded by the 20,000 descriptors a process may open in the
+container it was sized for.
+
+The paced profiles count a rate as held at 98% of the requests offered, and
+the report counts each side's rounds that fell short. Their connection counts
+are low because the time connections take to open counts against the rate.
+
+### What setup.sh changes
+
+`setup.sh` checks out the recorded HttpArena commit, copies in the entry and
+the host file, patches the checkout, prints the patch, and builds every image.
+It changes limits, image builds, where counters are read, and what a side needs
+to start on the container's kernel. It changes no load shape or metric:
+
+- `memlock=-1:-1` and `nofile=1048576` in HttpArena's `docker run` lines
+  become the container's own hard limits (8 MiB and 20,000 where this was
+  written), which runc cannot raise.
+- `benchmark.sh` reuses a built image. `setup.sh` builds them itself with
+  `docker build --network host`, because a sandbox's proxy may be reachable
+  only from there.
+- `stats.sh` and `conn_hold.py` also look for the server's CPU and memory
+  counters where a cgroup v1 or hybrid host keeps them.
+- `libuvcpp`'s dockerfile takes the OpenSSL 3.5.0 source from the
+  `openssl-src` crate on crates.io, checked by its sha256, because the
+  sandbox refuses the GitHub archive.
+- On a kernel without IPv6, `rama` and `genhttp-ioxide` bind IPv4 addresses.
+  Both otherwise fail to start.
+- It runs `modprobe tls`, which loads the kernel's TLS module on the host where
+  there is one. On a kernel without it, `genhttp-ioxide` encrypts in OpenSSL. It
+  hands that work to the kernel on the board, so its TLS rows here are not its
+  board configuration. `run.mjs` records which files of a side's entry
+  `setup.sh` changed, and the report names them under the table's machine line.
+- The official base images come from `mirror.gcr.io`, because Docker Hub limits
+  anonymous pulls. Behind a proxy that re-signs TLS they also get its CA and
+  `https://` apt sources.
+
+  **This replaces local tags.** Such a base image (`debian:trixie-slim`, say)
+  then names a copy that trusts the proxy's CA for every other build on the
+  machine too. The unchanged image stays under `nish-placement-plain/<name>`,
+  and `docker tag nish-placement-plain/<name> <name>` puts it back.
+- `gcannon` is built at a recorded commit. HttpArena's dockerfiles for `wrk`,
+  `nghttp3` and `ngtcp2` name no commit, so those are whatever was current when
+  the image was built.

@@ -38,11 +38,12 @@ import {
 import { nullableOfChecked, resolveType } from "./annotations"
 import {
   captureOuter,
-  noCaptureMessage,
   checkGenericCall,
   outerFunctionMessage,
   refuseOnce,
+  regionOuterFunction,
   thisCaptureMessageFor,
+  uncapturedWriteMessage,
 } from "./generics"
 import {
   asyncBuiltinOf,
@@ -1323,7 +1324,7 @@ const isCapture = (ctx: CheckContext, local: Local | null): boolean => {
 const refuseOuterWrite = (ctx: CheckContext, target: Node): i32 => {
   const mode = ctx.arrowMode()
   const arrow = ctx.current
-  let message = noCaptureMessage(mode, target.text)
+  let message = uncapturedWriteMessage(ctx, target.text)
   if (mode === CAPTURE_TASK) {
     message = taskCaptureWriteMessage(target.text)
   } else if (mode === CAPTURE_PARALLEL) {
@@ -1419,6 +1420,11 @@ const checkIncrement = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   // rather than for whatever type the field turns out to have.
   if (target.kind !== NodeKind.Ident) {
     return ctx.errorType(target, "Only simple variables can be assigned")
+  }
+  // The read below would tell a region arrow to do this outside, where a
+  // function parameter cannot be assigned either.
+  if (scope.lookup(target.text) === null && regionOuterFunction(ctx, target.text) !== null) {
+    return refuseOuterWrite(ctx, target)
   }
   // WP31: the target keeps its range on its node, which is how the emitter
   // knows the stored value enters it again (`rangedStoreOf`); the arithmetic
@@ -1615,6 +1621,12 @@ const takesTypeParamOnce = (template: TemplateInfo): boolean => {
  */
 const inferredAs = (ctx: CheckContext, arg: Node, name: string, scope: Scope): boolean => {
   const type = typeUnchecked(ctx, arg, scope)
+  // A class or interface by type: another module's may share its name, and
+  // `typeName` then adds the file to the one this module does not declare.
+  const struct = ctx.program.struct(name)
+  if (struct !== null) {
+    return type === struct.type
+  }
   const wanted = name === "number" ? ctx.table.typeName(ctx.numberType()) : name
   return type >= 0 && ctx.table.typeName(type) === wanted
 }
@@ -4384,7 +4396,7 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
         }
         return held === T_ERROR ? T_ERROR : checkReferenceCall(ctx, expr, held, callee.text, scope)
       }
-      refuseOnce(ctx, callee, outerFunctionMessage(ctx, callee.text))
+      refuseOnce(ctx, callee, outerFunctionMessage(ctx, callee.text, true))
       return T_ERROR
     }
     const bound = ctx.functionBindings.get(callee.text)

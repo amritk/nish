@@ -1,0 +1,13 @@
+{
+  "name": "caps-same-name-shared-narrow",
+  "private": true,
+  "nish": {
+    "capabilities": {
+      "dependencies": {
+        "pkg_http": [
+          "net=10.0.0.1"
+        ]
+      }
+    }
+  }
+}

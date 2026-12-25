@@ -92,6 +92,12 @@ kbd {
   color: var(--muted);
 }
 
+.licences {
+  margin-left: auto;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
 #status.error {
   color: var(--error);
 }

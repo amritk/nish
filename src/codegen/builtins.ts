@@ -28,7 +28,15 @@ import {
   emitSliceCheck,
   stringifyCallee,
 } from "./strings"
-import { emitIndex, emitUncheckedElement } from "./arrays"
+import { ARRAY_HEADER_BYTES } from "../analysis/attributes"
+import {
+  emitIndex,
+  emitUncheckedElement,
+  loadData,
+  loadLength,
+  newArrayLengthChecked,
+  storeHeaderField,
+} from "./arrays"
 import { emitStructCopy, structInfoOf } from "./classes"
 import { emitWrapping } from "./ops"
 import { emitCountResult, emitStatusResult, privateAbi } from "./result"
@@ -54,7 +62,7 @@ import { Options } from "../driver/options"
 import { CheckedProgram, FunctionSig } from "../checker/program"
 import { resolveTarget } from "./target"
 import { buildsWasmModule, isWasmBuild } from "../checker/visibility"
-import { builtinNameOf, rangedStoreOf } from "./util"
+import { builtinNameOf, rangedStoreOf, unwrapParens } from "./util"
 import { ARGV_GLOBAL, ARRAY_TYPE } from "./runtime"
 import { f64Hex } from "../support/strings"
 import {
@@ -79,6 +87,8 @@ import {
 const PARSE_RUNTIME: string = "nish_parse_number"
 /** 2^32, which turns a range width past `INT_MAX` into the `i32` constant with the same bits. */
 const TWO_32: i64 = 4294967296
+/** The largest count a `readCBytes` accepts, `new Array`'s limit for one-byte elements. */
+const I32_MAX: i32 = 2147483647
 const SAT_I32: string = "llvm.fptosi.sat.i32.f64"
 
 const callIntrinsic = (emitter: Emitter, name: string, ret: string, args: string): string =>
@@ -140,7 +150,7 @@ const conversionIntrinsic = (table: TypeTable, from: i32, to: i32): string => {
  * signedness, narrow with `trunc`, and cross to or from a float with the
  * signed or unsigned form.
  */
-const emitConversion = (emitter: Emitter, value: string, from: i32, to: i32): string => {
+export const emitConversion = (emitter: Emitter, value: string, from: i32, to: i32): string => {
   if (from === to) {
     return value
   }
@@ -504,10 +514,16 @@ const emitCtEq = (emitter: Emitter, expr: Node): string => {
  *
  * wasm32 has no wide multiply, and an `i128` there becomes a call to
  * compiler-rt's `__multi3`, which a wasm link does not carry. So the product
- * is built from four 32×32→64 products, in the order std's hand-written
- * helpers used (`a0 a1 b0 b1`, then `p00 p01 p10 p11`, then the middle
- * column), so a wasm build computes the same operations it did before. Every
- * step is a mask, shift, multiply or add, with no branch on either operand.
+ * is built from four 32×32→64 products. Of the two cross products only `p10`
+ * is split into halves; `p01` goes into the middle column whole:
+ *
+ *   mid  = (p00 >> 32) + (p10 & mask) + p01
+ *   high = p11 + (p10 >> 32) + (mid >> 32)
+ *
+ * `mid` cannot wrap. Each of its first two terms is at most 2^32 - 1, and
+ * `p01` at most (2^32 - 1)^2 = 2^64 - 2^33 + 1, which sum to 2^64 - 1. A second
+ * unmasked product would not fit. Every step is a mask, shift, multiply or
+ * add, with no branch on either operand.
  */
 const emitMulHigh = (emitter: Emitter, expr: Node): string => {
   const args = expr.children[1].children
@@ -530,16 +546,13 @@ const emitMulHigh = (emitter: Emitter, expr: Node): string => {
   const p10 = fn.emitValue(`mul i64 ${a1}, ${b0}`)
   const p11 = fn.emitValue(`mul i64 ${a1}, ${b1}`)
   const carry00 = fn.emitValue(`lshr i64 ${p00}, 32`)
-  const low01 = fn.emitValue(`and i64 ${p01}, 4294967295`)
   const low10 = fn.emitValue(`and i64 ${p10}, 4294967295`)
-  const midPart = fn.emitValue(`add i64 ${carry00}, ${low01}`)
-  const mid = fn.emitValue(`add i64 ${midPart}, ${low10}`)
-  const high01 = fn.emitValue(`lshr i64 ${p01}, 32`)
+  const midPart = fn.emitValue(`add i64 ${carry00}, ${low10}`)
+  const mid = fn.emitValue(`add i64 ${midPart}, ${p01}`)
   const high10 = fn.emitValue(`lshr i64 ${p10}, 32`)
   const midCarry = fn.emitValue(`lshr i64 ${mid}, 32`)
-  const sum1 = fn.emitValue(`add i64 ${p11}, ${high01}`)
-  const sum2 = fn.emitValue(`add i64 ${sum1}, ${high10}`)
-  return fn.emitValue(`add i64 ${sum2}, ${midCarry}`)
+  const upper = fn.emitValue(`add i64 ${p11}, ${high10}`)
+  return fn.emitValue(`add i64 ${upper}, ${midCarry}`)
 }
 
 // ---- Process, files and the arena ------------------------------------------------------
@@ -602,6 +615,81 @@ export const emitFfiNullTest = (emitter: Emitter, ptr: string, message: string):
   fn.placeBlock(nullBlock)
   emitPanicTail(emitter, emitter.stringConstant(message))
   fn.placeBlock(copyBlock)
+}
+
+/**
+ * Whether the count of `call`, a `readCBytes(p, n)`, needs the check a
+ * `new Array`'s length does: not where it is a literal, a constant or of a type
+ * that is never negative. The attribute pass asks it too, so the panic table
+ * lists a site exactly where the emitter may write one.
+ */
+export const readCBytesChecked = (
+  program: CheckedProgram,
+  table: TypeTable,
+  opts: Options,
+  call: Node
+): boolean => {
+  const count = call.children[1].children[1]
+  const constant = program.nodeConstants[unwrapParens(count).id]
+  return newArrayLengthChecked(count, program.nodeTypes[count.id], constant, opts.numberMode, table)
+}
+
+/**
+ * `readCBytes(p, n)` (WP99 S3): a new `u8[]` of `n` elements, filled from C.
+ * The count is checked as `new Array`'s is, less the check where
+ * `src/analysis/bounds.ts` proved it, and nothing is zero-filled because the
+ * copy writes every byte. The buffer is fresh, so the source cannot overlap it
+ * and the copy is a `memcpy`.
+ */
+const emitReadCBytes = (emitter: Emitter, expr: Node): string => {
+  const fn = emitter.fn
+  const from = emitter.emitExpression(firstArgument(expr))
+  const count = emitIndex(emitter, expr.children[1].children[1])
+  if (
+    readCBytesChecked(emitter.program, emitter.table, emitter.opts, expr) &&
+    !emitter.program.nodeProvenIndex[expr.id]
+  ) {
+    // Unsigned, so a negative count is past the limit too.
+    const ok = fn.emitValue(`icmp ule i64 ${count}, ${I32_MAX}`)
+    const failBlock = fn.newBlock("len.fail")
+    const okBlock = fn.newBlock("len.ok")
+    fn.emit(`br i1 ${ok}, label %${okBlock.label}, label %${failBlock.label}`)
+    fn.placeBlock(failBlock)
+    emitPanicTail(emitter, emitter.stringConstant("array length out of range"))
+    fn.placeBlock(okBlock)
+  }
+  emitter.declareType(ARRAY_TYPE)
+  const header = fn.emitValue(
+    `call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${ARRAY_HEADER_BYTES})`
+  )
+  const array = fn.emitValue(`bitcast i8* ${header} to ${ARRAY_STRUCT}*`)
+  const data = fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${count})`)
+  storeHeaderField(emitter, array, 0, count, "i64")
+  storeHeaderField(emitter, array, 1, count, "i64")
+  storeHeaderField(emitter, array, 2, data, "i8*")
+  emitter.declare(
+    "declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)"
+  )
+  fn.emit(`call void @llvm.memcpy.p0i8.p0i8.i64(i8* ${data}, i8* ${from}, i64 ${count}, i1 false)`)
+  return array
+}
+
+/**
+ * `writeCBytes(p, src)` (WP99 S3): `src`'s bytes, stored at `p`. A `memmove`,
+ * because `p` may be an address inside `src` itself that C was lent and handed
+ * back. It carries no alias metadata, since nothing is known of what `p`
+ * points at.
+ */
+const emitWriteCBytes = (emitter: Emitter, expr: Node): string => {
+  const to = emitter.emitExpression(firstArgument(expr))
+  const src = emitter.emitExpression(expr.children[1].children[1])
+  const length = loadLength(emitter, src)
+  const data = loadData(emitter, src)
+  emitter.declare(
+    "declare void @llvm.memmove.p0i8.p0i8.i64(i8* nocapture writeonly, i8* nocapture readonly, i64, i1 immarg)"
+  )
+  emitter.fn.emit(`call void @llvm.memmove.p0i8.p0i8.i64(i8* ${to}, i8* ${data}, i64 ${length}, i1 false)`)
+  return "void"
 }
 
 /**
@@ -989,6 +1077,13 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
     return emitter.fn.emitValue(
       `load i32, i32* ${emitter.errnoSlot()}${emitter.opts.optimizeAttributes ? ", align 4" : ""}`
     )
+  }
+  // WP99 S3: C's bytes, copied out into a new array and in from one.
+  if (name === "readCBytes") {
+    return emitReadCBytes(emitter, expr)
+  }
+  if (name === "writeCBytes") {
+    return emitWriteCBytes(emitter, expr)
   }
   if (name === "parseInt") {
     const value = emitParseCall(emitter, emitter.emitExpression(firstArgument(expr)), 2)
@@ -1735,9 +1830,10 @@ export const identifierBuiltinCalleesNamed = (
     out.push("nish_str_new")
     return out
   }
-  // WP27 S4.2: a null test that panics, then a fresh arena struct and an
+  // WP27 S4.2 and WP99 S3: a null test or a length check that panics, then
+  // fresh arena memory (a struct, or an array's header and its buffer) and an
   // inline memcpy.
-  if (name === "readStruct") {
+  if (name === "readStruct" || name === "readCBytes") {
     panicTailCallees(out)
     out.push("nish_alloc_struct")
     return out
@@ -1766,6 +1862,10 @@ export const identifierBuiltinCalleesNamed = (
   }
   // WP27 S5: a load of `@nish_errno_slot`; the foreign calls fill it.
   if (name === "cErrno") {
+    return out
+  }
+  // WP99 S3: an inline memmove of the array's own length, which cannot panic.
+  if (name === "writeCBytes") {
     return out
   }
   return out

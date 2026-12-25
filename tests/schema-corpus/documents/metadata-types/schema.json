@@ -1,0 +1,74 @@
+{"$comment": "tests/data/generation_platform/binding/metadata-types.json of datamodel-code-generator 0.116.0 (https://github.com/koxudaxi/datamodel-code-generator). Copyright (c) 2019 Koudai Aono. Used under the MIT licence; see tests/schema-corpus/documents/metadata-types/LICENSE. This $comment is the only change.", 
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Metadata types",
+    "version": "1"
+  },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "A": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "a"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "B": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "b"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "Envelope": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/A"
+              },
+              {
+                "$ref": "#/components/schemas/B"
+              }
+            ],
+            "discriminator": {
+              "propertyName": "kind"
+            }
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/A"
+                },
+                {
+                  "$ref": "#/components/schemas/B"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind"
+              }
+            }
+          }
+        },
+        "required": [
+          "value",
+          "values"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+PASS  clean: nothing to repair
+PASS  clean: encodes as it was read
+PASS  loose: the decoder says it repaired
+PASS  loose: numbers in strings convert
+PASS  loose: 1 reads as true
+PASS  loose: a number reads as the string it was written in
+PASS  loose: each class it reaches is repaired too
+PASS  bad: the decoder says it repaired
+PASS  bad: below the minimum takes the smallest value
+PASS  bad: no enum value takes the first
+PASS  bad: a number past the double range takes its default
+PASS  bad: `yes` is no boolean
+PASS  bad: a missing array starts empty, its @default unused
+PASS  bad: an unknown tag on a nullable union reads as null
+PASS  union: a variant is repaired
+PASS  recursive: the class it nests is repaired
+schema_coerce: 16 passed, 0 failed, 0 skipped

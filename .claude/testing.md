@@ -32,12 +32,22 @@ test is **data, not code**: a source file next to the output it must produce.
   - `<name>.args` — extra CLI flags, whitespace separated.
   - `<name>.env` — the environment the run is given, one `NAME=value` per line,
     layered over the inherited one (blank lines and `#` comments ignored;
-    `NAME=` sets an empty value, which is *set*). A case that calls `getenv`
+    `NAME=` sets an empty value, which is *set*, and a bare `NAME` unsets the
+    variable). A case that calls `getenv`
     has no other way to pin its answer, because the language has no `setenv`.
     `tests/differential/lib.js` reads the same file, so the native binary and
     the Node rewrite are handed the same environment.
+  - `<name>.argv` — the arguments the native run is given, whitespace
+    separated.
+  - `<name>.rerun.env` — a second native run under this environment, which must
+    print the same `.out`.
   - `<name>.stdout` — for dump flags (`--emit-ast`, `--emit-checked`): the
     compiler's stdout is the golden and no IR is written.
+  - `<name>.caps.json`, `<name>.panics`, `<name>.arena` — the goldens of
+    `--emit-capabilities`, `--emit-panics` and `--emit-arena`, and
+    `<name>.memory` the `--explain-memory` lines from stderr. Each is a second
+    compile that must write the same IR. An `acc_*` case's `.panics` is instead
+    its panicking runs, one argv per line, for the overflow differential.
   - `<name>.portability` — the WP33 portability warnings: the case is compiled
     a second time with `--warn-portability --json`, and the objects whose
     `severity` is `"portability"` must equal the file line for line (paths
@@ -82,37 +92,38 @@ test is **data, not code**: a source file next to the output it must produce.
   A discrepancy that is a deliberate semantic difference (documented in
   `docs/wp13-differential.md`) goes in `known-failures.txt`; anything else is a
   bug.
-- **An intended change to emitted IR is declared wherever HEAD is compared
-  with the released seed**, and there are two such places: `tests/nish-cmp.js`'s
-  `DECLARED` for the corpus, and `DECLARED` in `tests/differential/fuzz.js` for
-  generated programs, which names the function and its attribute group's text
-  on each side. Each entry carries a `why` and the `changelog` words the
-  release notes carry for the change, which both lists check against
-  `CHANGELOG.md` and the pending notes; a declared difference is reported, an
-  undeclared one fails, and nish-cmp's full run names each entry that matches
-  nothing, which the reseed after the release retires. A nish-cmp entry names a
-  program, a file or an `undo`: one naming none excuses every difference, and
-  the tool refuses it before compiling. The PR that moves the IR declares it
-  ([`CLAUDE.md`](../CLAUDE.md#definition-of-done)). Declare only what the
-  comparison reaches. The example is #427:
-  CG-8 took `willreturn` from `nish_str_concat`, nish-cmp's list named the
-  programs it moved, the fuzzer had no list, and every seeded `npm test` failed
-  until #438 gave it one. CI's `nish-cmp` job runs both against the seed, since
-  the `test` job has none.
+- **An intended change to emitted IR is declared wherever HEAD is compared with
+  the released seed**, and there are two such places: a file of the change's
+  own under [`tests/nish-cmp/`](../tests/nish-cmp/README.md) for the corpus
+  (`tests/nish-cmp.js` reads it beside its older `DECLARED` list), and
+  `DECLARED` in `tests/differential/fuzz.js` for generated programs, which
+  names the function and its attribute group's text on each side. Each entry
+  carries a `why` and the `changelog` words the release notes carry for the
+  change, which both lists check against `CHANGELOG.md` and the pending notes;
+  a declared difference is reported, an undeclared one fails, and nish-cmp's
+  full run names each entry that matches nothing, which the reseed after the
+  release retires: delete the change's file. A nish-cmp entry names a program,
+  a file or an `undo`: one naming none excuses every difference, and the tool
+  refuses it before compiling. The PR that moves the IR declares it
+  ([`selfhost.md`](./selfhost.md#the-goldens)). Declare only what the
+  comparison reaches. CI's `nish-cmp` job runs both against the seed, since the
+  `test` job has none.
 - **Minimize mocking.** There is nothing to mock: the compiler is a pure
   function from source to IR, and the runtime is exercised by running real
   binaries. Prefer a smaller golden to a stub.
 - **The golden cases run one process per case, many cases at a time.**
   `build/nish-test` is a native binary with no start-up worth batching, so
-  section A spawns it per case through `tests/pool.js`, one job per core, and
-  each job carries its case the whole way: compile, golden, `llvm-as`, link and
-  run. What a case finds is kept and printed in corpus order, so the output is
-  the same at any width. The native programs are the exception and run one at
-  a time, because they share the files they write (`io_nish_import` and
-  `io_nish_import_global` write the same one). The input path is handed over exactly as written: `source_filename` records it
-  and `-g` puts it in a `DIFile`, so resolving or relativising it would move
-  every golden (`docs/wp19-stage0-retirement.md` §A3). The binary has to live
-  under the repository (`build/`), because `src/compile.ts` finds
+  section A spawns it per case through `tests/pool.js`, as many at once as cores
+  and memory allow (`defaultJobs`; `--jobs N` sets the width of the link
+  programs, not of section A). Each job carries its case the whole way:
+  compile, golden, `llvm-as`, link and run. What a case finds is kept and
+  printed in corpus order, so the output is the same at any width. The native
+  programs are the exception and run one at a time, because they share the
+  files they write (`io_nish_import` and `io_nish_import_global` write the same
+  one). The input path is handed over exactly as written: `source_filename`
+  records it and `-g` puts it in a `DIFile`, so resolving or relativising it
+  would move every golden (`docs/wp19-stage0-retirement.md` §A3). The binary
+  has to live under the repository (`build/`), because `src/compile.ts` finds
   `scripts/build.sh` and `std/` by climbing from its own path.
 - **The C a case links against is built once per run, not once per case.**
   The runtime's `.c` files and `tests/driver.c` become object
@@ -152,15 +163,14 @@ test is **data, not code**: a source file next to the output it must produce.
   `runtime_sanitize` rows and the fuzz replays to `fuzz-smoke`. A third,
   `--delegate-bench-timing`, is honoured on a `pull_request` event only: it
   keeps crypto-bench's builds and checksum asserts and leaves its timed
-  portability proofs to the push-to-main run of the same job, a later run
-  rather than the same one (the next push to `main` whose run is not
-  cancelled by a newer one), which a check holds to `ci.yml`'s `push:
-  branches: [main]`. The flags are honoured only inside GitHub
+  portability proofs to the Release PR's dispatched run of the same job, a
+  later run rather than the same one, which a check holds to
+  `release-lock.yml` dispatching `ci.yml`. The flags are honoured only inside GitHub
   Actions, so a local `npm test` still runs it, and a check reads `ci.yml` so
   each delegation cannot outlive the job it names. Do not delegate anything
   that is not already proved elsewhere in the same workflow run; the one
   named exception is `--delegate-bench-timing`, whose timed proofs only
-  measure and assert no output, and whose lane is the push-to-main run.
+  measure and assert no output, and whose lane is the Release PR's run.
 - **A delegated-to job is a scoped lane, so its read set is part of the
   claim.** `bootstrap` and `fuzz-smoke` skip their steps on a pull request
   that changes nothing `scripts/ci-scope.mjs` says they read
@@ -193,9 +203,9 @@ PR adding a construct is not finished without all of them:
 6. One implementation, in `src/`. There is no second compiler to compare it
    with, so the golden and the native round trip are the proof, and
    `tests/nish-cmp.js` — the last release against this tree — reports every
-   corpus program whose output the change moves, and fails unless its `DECLARED`
-   list names the difference (the header of `tests/nish-cmp.js` says what an
-   entry carries). `src/` may not use the construct in its own source until the
+   corpus program whose output the change moves, and fails unless a
+   file under `tests/nish-cmp/` names the difference (its `README.md` says what
+   an entry carries). `src/` may not use the construct in its own source until the
    next release (the rolling freeze, `.claude/selfhost.md`).
 7. A case that *reaches* each new wording, not only a code for it.
    `tests/diagnostic-coverage.js` compiles the negatives, the `perf_*`
@@ -226,6 +236,31 @@ change is what is wrong, not the test. Never delete a guard, and never move a
 number to turn a red line green; a budget is raised only deliberately, by a
 commit that carries the fresh measurement and the reason for it
 (`docs/wp7-runtime.md` §"Runtime additions and budget").
+
+A new diagnostic code lands with a `tests/link` negative that provokes it
+(an `expected.err`): inline `tests/run.js` checks do not count toward "every
+registry code is provoked". A changed diagnostic message is grepped across
+the whole repo (`expected.err`, `expected.json`, the pinned negative cases)
+before pushing.
+
+**A shortened rule is compiled before it lands.** An edit that shortens or
+restates a language or library rule in `docs/AI.md`, `docs/guide/` or
+`skills/` compiles two programs for each sentence it changes, the accepted
+form and the refused one, and the PR body names the diagnostic the compiler
+prints for the refused one. A cut exception is named in the PR body with the
+page that still states it.
+
+**A new error path lands with the check that provokes it.** A `std/` change
+that adds an error code or a new failing return lands with a `tests/link`
+case or `tests/run.js` check that reaches it and fails when its guard is
+removed; one no test can reach is named as untested in the PR body and in
+its area's `docs/security/` record.
+
+**A gfx check kills a mutant.** A behaviour a `tests/gfx/checks/*.js` check
+is written for (an ease, a hysteresis, a pinned scale, a reached guard in
+`runtime/page-gfx.mjs`) lands with a mutant entry in that check file that
+removes it and expects the check to fail; a guard no mutant fails is recorded
+as untested in `docs/security/gfx.md`, never cited as covered.
 
 ## The performance gate
 
@@ -272,6 +307,12 @@ file and per code. Two checks read it:
 Both are counted from `--json` by `code` rather than from the report, for the
 reason the next section gives: the report stops at 20.
 
+**An "allocates nothing" claim names its cases and its pin.** A doc, comment
+or record that says code allocates nothing states the types or paths it holds
+for, names any that still allocate (a packed `Result`, a computed message), and
+cites the `.ll` or `tests/run.js` check that fails when an allocation comes
+back.
+
 ### A `Measured:` trailer
 
 A commit's `Measured:` trailer is the changelog's figure, so it states the
@@ -283,12 +324,11 @@ because the body is not the changelog.
   and time nothing (one P-256 measurement came out twenty times too fast).
 - State the noise band — the baseline timed against a byte-identical copy of
   itself in the same interleaved rounds — and read every delta against it:
-  "faster", or "none faster", is claimed only outside that band (#538).
+  "faster", or "none faster", is claimed only outside that band.
 - Copy a figure from where the repository records it (the comment beside a
   ceiling in `tests/runtime-budgets.js`, the benchmark's own output) on the
-  head being merged, not from the pull request body. #566's entry carried
-  609 / 1,424 bytes from an earlier head, while `tests/run.js` recorded
-  597 / 1,403.
+  head being merged, not from the pull request body, which can still carry an
+  earlier head's.
 
 ## Checks that spawn a process
 
@@ -297,19 +337,27 @@ A check in `tests/run.js` that spawns a process, or runs one under
 this container in two ways a check can trip on:
 
 - **Their coreutils are uutils**: one multicall binary whose messages differ
-  from GNU's. A check that matches `cat`'s or
-  `ls`'s error text, or tells two tools apart by their files, holds here and
-  fails there.
+  from GNU's. A check that matches `cat`'s or `ls`'s error text, or tells two
+  tools apart by their files, holds here and fails there.
 - **Node inherits descriptors from the runner.** `/proc/self/fd` of the test
   process counts more there than here, so a count of the test process's own
   descriptors proves nothing about what the program under test leaked.
 
-So the check builds its own helper, a small C or Nish program that does the
-one thing being proven and reports it by exit status, and asserts on that
-status. It never matches a tool's message text and never counts the test
-process's own descriptors. Where a descriptor count is the claim, the program
+The helper the rule below asks for is a small C or Nish program that does the
+one thing being proven. Where a descriptor count is the claim, the program
 under test takes it from its own `/proc/self/fd`, before and after, and the
 check reads the difference.
+
+**CI's runners are not this container.** A spawn or sandbox check in
+`tests/run.js` runs on ubuntu with uutils coreutils and with descriptors the
+runner hands node: it proves behaviour by the exit status of a helper it
+builds, never by a tool's message text or the test process's own descriptor
+count.
+
+**A check that starts a server, a browser or a child process bounds every wait.**
+In `tests/run.js` and the harnesses it spawns, every `spawnSync` has a `timeout`
+and every awaited connect, message or close has a deadline that fails the check
+by name: a hang is a red check, never a stuck shard.
 
 ## Building a program that may panic
 
@@ -357,12 +405,10 @@ export const main = (): number => {
 It prints the `PASS` / `FAIL` / `SKIP` lines and the `N passed, M failed, K
 skipped` summary this suite prints, for the reason this suite counts skips: a
 green run that skipped half its checks should not look like one that proved
-everything. Two rules of the language shape how it is used, and both are worth
-knowing before writing a case with it:
+everything. Two things are worth knowing before writing a case with it:
 
-- **An arrow inside a function is not a value**, so there is no
-  `test(name, () => ...)`: only a capture-free top-level function can be held
-  as a reference. The suite is driven by straight-line calls.
+- **There is no `test(name, () => ...)` form.** The suite is driven by
+  straight-line calls, and each assertion takes its name as an argument.
 - **Every assertion answers a `boolean`**, because a failure cannot throw and be
   caught: an out-of-range index *panics* and ends the process, so a check that a
   later read depends on is a branch —
@@ -395,24 +441,19 @@ answers 1 when any check failed, and names its slowest cases from
 `monotonicNanos`.
 
 ```bash
+build/nish-runner pop             # only cases whose name contains "pop": what a session runs
 npm run test:nish                 # the whole corpus, one process per core (at most 8)
-build/nish-runner pop             # only cases whose name contains "pop"
-build/nish-runner --shard 2/4     # the second of four round-robin slices
-build/nish-runner --shard 2/3     # as CI runs it: a third of the corpus, one process per core
+build/nish-runner --shard 2/4     # the second of four slices, dealt by cost
 build/nish-runner --jobs 1        # one process, as `tests/run.js` runs it
 ```
 
-`npm test` builds it and runs it over the `pop` cases — one golden, one native
-round trip and three rejections — because it spawns a compiler per case and a
-second full pass would double the suite. The full pass runs in CI's `runner`
-job (`.github/workflows/ci.yml`), on the Release PR and the release tag only:
-its assertions are ones the `test` job makes on every push, so per push it cost
-about 36 runner-minutes for nothing new, and the `pop` run holds the harness
-in between. Running it at each release is what keeps it honest: a harness
-nobody runs is a harness that rots. It is also the only place `readdirSync`,
-`spawnSyncTo` and `monotonicNanos` are exercised together on a real workload,
-and a check in `tests/run.js` fails if the job's `if:` stops being exactly
-`github.ref_type == 'tag' || github.head_ref == 'release/next'`.
+`npm test` builds it and runs it over the `pop` cases — goldens, native
+round trips and rejections — because it spawns a compiler per case and a
+second full pass would double the suite. The full pass runs only at a release,
+in CI's `runner` job: its assertions are ones the `test` job makes on every
+push, and the `pop` run holds the harness in between. A check in `tests/run.js`
+pins that job's `if:`; the `runner` row of
+[docs/wp10-ci.md](../docs/wp10-ci.md) has its triggers and its cost.
 
 Two POSIX utilities stand in for builtins the language does not have, and both
 are deliberate: `env(1)` gives a child its `.env` (including `env -u` for a name
@@ -447,16 +488,17 @@ npm run test:cli                  # against build/nish
 build/nish-cli <compiler>         # the same contract, against any other build
 ```
 
-The point is not a second implementation of the WP12 block in `tests/run.js`. The
-promise `--json` makes is made *to a program that reads the output*, and this is
-that program: it reads the objects with `std/json`, the streams with `std/text`,
-and the version it expects from `--version` out of `package.json` with the same
-`jsonField`, so the expectation cannot drift from the release. Unlike the golden
-runner it runs in full on every `npm test`, because it spawns eighteen compilers
-rather than four hundred. The exit-70 checks drive the `NISH_SIMULATE_ICE` hook
-in `src/support/ice.ts`, which makes the compiler take the path a broken invariant
-takes and print [`src/support/ice.ts`](../src/support/ice.ts)'s report; they are counted
-skips against a compiler that has no hook.
+The point is not a second implementation of the WP12 block in `tests/run.js`.
+The promise `--json` makes is made *to a program that reads the output*, and
+this is that program: it reads the objects with `std/json`, the streams with
+`std/text`, and the version it expects from `--version` out of `package.json`
+with the same `jsonField`, so the expectation cannot drift from the release.
+Unlike the golden runner it runs in full on every `npm test`, because it spawns
+a handful of compilers rather than one per case. The exit-70 checks drive the
+`NISH_SIMULATE_ICE` hook in `src/support/ice.ts`, which makes the compiler take
+the path a broken invariant takes and print
+[`src/support/ice.ts`](../src/support/ice.ts)'s report; they are counted skips
+against a compiler that has no hook.
 
 ## Style & Best Practices
 
@@ -488,58 +530,30 @@ npm run test:cli                    # the CLI contract, through the Nish harness
 ```
 
 A filter is what a session runs before pushing: one for every section or
-program the change touches. The unfiltered suite is CI's nine `test` shards,
-read per [`CLAUDE.md`](../CLAUDE.md#definition-of-done); run it locally only for
-a change to the suite itself or a fork PR.
+program the change touches. The unfiltered suite is CI's `test` shards, read per
+[`CLAUDE.md`](../CLAUDE.md#definition-of-done); run it locally only for a change
+to the suite itself, a fork PR, or [a receipt](#a-receipt-from-cilocal).
 `scripts/smoke.sh`, `docs/cookbook/regen.sh --check` and the size report are
 not part of `npm test`: CI runs them in its `examples` job, beside the shards.
 A change to `examples/` or `docs/IR_COOKBOOK.md` runs the first two locally
 (`NISH=build/nish`); a changed example output is re-pinned with
-`SMOKE_UPDATE=1 scripts/smoke.sh` and the `tests/smoke/*.stdout` diff read. A step that reads the Test step's log stays in the
-`test` job, behind `if: matrix.shard == N`; one that only needs a compiler
-goes to `examples`, not onto a shard's critical path
+`SMOKE_UPDATE=1 scripts/smoke.sh` and the `tests/smoke/*.stdout` diff read. A
+step that reads the Test step's log stays in the `test` job, behind
+`if: matrix.shard == N`; one that only needs a compiler goes to `examples`, not
+onto a shard's critical path
 ([docs/wp10-ci.md](../docs/wp10-ci.md#shards-and-time-limits)).
 
 **A filtered run's count is a measurement only after `rm -rf build/test`.**
 `run.js` is one process and section A compiles the goldens before anything else
 reads them, so a later check can be handed an artifact it did not write itself.
-Fifteen `fs.existsSync` guards stand in front of a check whose `build/test/`
-input another section compiled, over seventeen goldens between them:
-`cf_sum_loop.ll` for the vectoriser, `dbg_locals.ll` for the `-g` verifier, the
-`arr_`, `str_`, `mem_`, `div_` and `opt_` goldens a later check re-reads, links
-or runs, and `mem_threads_arena.ll`, whose check is the one that proves the
-runtime-object cache key is load-bearing. A filter that does not name the
-golden leaves the guard false, and a guard is not a `skip(reason)`: the check
-does not run and the summary does not say so. Run the same filter over a tree
-an earlier run filled and the file is there and the check is back, so the count
-depends on what ran before it. On 97f0f4e:
-
-```bash
-rm -rf build/test && node tests/run.js division     # 10 passed
-node tests/run.js div                               # 35 passed
-node tests/run.js division                          # 14 passed, same filter
-
-rm -rf build/test && node tests/run.js performance  # 29 passed
-node tests/run.js mem                               # 103 passed
-node tests/run.js performance                       # 30 passed, same filter
-```
-
-The check that comes back in that second `performance` run is `runtime objects:
-a --threads module refuses to link against the default runtime`. It is one of
-the two guards that sit outside every `if (!only || ...)` gate — the other is
-the `cf_sum_loop` vectorisation check — so those two arrive in a filtered run
-whatever the filter was, which is the version of this with no clue in it at all:
-
-```bash
-rm -rf build/test && node tests/run.js layout       # 15 passed
-node tests/run.js cf_sum_loop                       # writes cf_sum_loop.ll
-node tests/run.js mem_threads_arena                 # writes mem_threads_arena.ll
-node tests/run.js layout                            # 17 passed, same filter
-```
-
-Three contradictory measurements of one pair of numbers, and two wrong
-explanations of them, came out of not knowing this. Delete the directory before
-the run you intend to quote.
+Some checks sit behind an `fs.existsSync` guard on a `build/test/` file another
+section compiled. A filter that does not name that golden leaves the guard
+false, and a guard is not a `skip(reason)`: the check does not run and the
+summary does not say so. Run the same filter over a tree an earlier run filled
+and the check is back, so the count depends on what ran before it. Some of
+those guards, such as the `cf_sum_loop` vectorisation check's, sit outside every
+`if (!only || ...)` gate, so they can arrive in a filtered run whatever the
+filter was. Delete the directory before the run you intend to quote.
 
 **Count from the machine-readable form, or count the thing itself; never a line
 that mentions it.** The human-readable diagnostic report is capped:
@@ -548,28 +562,17 @@ most 20, the cap `src/compile.ts` passes in, then `...and N more performance
 warnings`, then the total. The cap is the class's rule rather than an accident
 of the printer — `docs/LANGUAGE.md` states it for the warnings and
 `docs/wp10-ci.md` for the errors — and what follows from it is that a `grep -c`
-over the report answers 20 and keeps answering 20. Over the 60 modules of
-`src/` that do not declare `main`:
+over the report answers 20 and keeps answering 20. Count the `--json` objects
+instead:
 
 ```bash
-mods=$(for f in $(find src -name '*.ts' | sort); do grep -qE '^export (function main\b|const main\s*=)' "$f" || echo "$f"; done)
-build/nish $mods -o build/probe/ 2>&1 | grep -c "performance:"    # 20, the cap
-build/nish $mods -o build/probe/ --json |
-  grep -c '"severity":"performance"'                                      # 67, the answer
+build/nish <modules> -o build/probe/ --json | grep -c '"severity":"performance"'
 ```
 
-The report's last line says `67 performance warnings`, and `--json` breaks those
-67 down as NL9007 62, NL9002 3, NL9003 2. A count taken from the report is a
-count of the 20 lines it printed, and those 20 hold one of NL9002's three: a
-finding that the string-concatenation rule had stopped firing over `src/` came
-out of reading the 20 as the total, and was withdrawn.
-
 The same mistake in other clothes is counting IR intrinsics by the lines that
-name them. Over those modules' IR, `grep -c "llvm.sm"` answers 238 while the
-call sites are 206: 28 of the lines are `declare`s and 4 are string constants —
-the self-hosted compiler carries those intrinsic names as data, so its own IR
-spells them whether or not it calls them. Count the calls
-(`grep -cE "= call .*@llvm\.sm"`), or read `--json`; never the mention.
+name them: a `grep -c "llvm.sm"` over the compiler's own IR also counts its
+`declare`s and the string constants that spell the names. Count the calls
+(`grep -cE "= call .*@llvm\.sm"`), never the mention.
 
 `tests/self/goldens/` is the other family of checked-in golden here: the
 `--emit-checked` dump of the whole corpus, the stdout of the three driver
@@ -624,12 +627,53 @@ node tests/diagnostic-coverage.js --update              # rewrite the .err pins
 Take the counts from the summary line the tool prints rather than from here —
 they move, and they have.
 
+### A receipt from `ci:local`
+
+`npm run ci:local` runs what the change selects of the suite and records it on
+the unpushed commit, so CI's `test` shards do not run it again
+([docs/wp10-ci.md](../docs/wp10-ci.md#a-receipt-for-checks-already-run) has every
+rule). See what the change selects first:
+
+```bash
+git diff --name-only origin/main...HEAD | node scripts/ci-scope.mjs --files /dev/stdin
+```
+
+`shards=[]` is nothing to run, `shards=[1]` a few sections, and all nine the
+whole suite. The preview takes every file as modified, so it holds only when
+`git diff --name-status -M origin/main...HEAD` shows nothing but `M` lines. With
+any added, deleted, renamed or copied file, take the change as selecting the
+whole suite. Do not run `ci:local` when:
+
+- **The change selects the whole suite and this is a cloud session.** It can
+  take about three hours there, past the 2-hour limit of one background command.
+- **The account is not listed.** CI accepts a receipt only when the pull
+  request's author and the login that triggered the run are both in the
+  repository variable `NISH_RECEIPT_LOGINS`. For anyone else CI runs as before,
+  and the command does not check, so the time is lost. Unless you were told the
+  account is listed, or the `scope` summary of its earlier pull request says
+  `receipt accepted`, leave the suite to CI.
+- **The change voids a receipt anyway.** It touches `tests/run.js`, a path in
+  `RECEIPT_VOIDS` or a file of a `PLATFORM_LANES` job (both lists are in
+  `scripts/ci-scope.mjs`). The command exits 2.
+- **The machine lacks a tool it needs.** It exits 2 and names what is missing;
+  that is no failed check.
+
+With a receipt CI still runs `lint`, the compiler jobs a change selects
+(`nish-cmp` and `bootstrap` among them) and the sections the trailer names in
+`rest`. One tree in ten is run in full anyway. A commit made after the receipt
+has none until the command is run on it, before it is pushed.
+
 ## Fuzzing
 
-The parsers that take untrusted bytes (JSON, percent-decoding, regex) have
-libFuzzer targets in `tests/fuzz/targets/`. `tests/fuzz/README.md` is the full
-guide. It covers the target interface, adding a target, regressions and the
-corpus, CI's jobs, and "Reading a crash". The rules a change has to keep:
+Some of the parsers that take untrusted bytes have a libFuzzer target, one file
+each in `tests/fuzz/targets/`: JSON, regular expressions, collation, time zone
+files, URLs, HTTP/1, HPACK, WebSocket, QUIC packets and frames, TLS records and
+handshakes, X.509 and JWT. The others have none, among them YAML, DNS messages,
+HTTP/2 frames, QPACK, protobuf, multipart and the PostgreSQL protocol. The
+directory is the current list.
+`tests/fuzz/README.md` is the full guide. It covers the target interface,
+adding a target, regressions and the corpus, CI's jobs, and "Reading a crash".
+The rules a change has to keep:
 
 - **One recipe**: `bash scripts/fuzz.sh --build|--run|--replay|--smoke`. It
   compiles the target with `build/nish` (built from this checkout, so the std
@@ -655,11 +699,22 @@ corpus, CI's jobs, and "Reading a crash". The rules a change has to keep:
   reason, when clang cannot link the sanitizers. Read the skip line. In
   CI's `test` job both are `DELEGATED` to `fuzz-smoke`
   (`--delegate-sanitizers`), which runs the same replays and section.
-- **CI**: `fuzz-smoke` (`ci.yml`, every PR) runs `fuzz.sh --smoke` for 30
-  seconds a target from `-seed=1`, one target per core (`FUZZ_JOBS`), then
-  `runtime_sanitize`, and fails on a skip. `fuzz.yml` (Saturdays and on
-  dispatch) fuzzes each target for 30 minutes and uploads crashes and the
-  grown corpus as `fuzz-<name>`.
+- **CI**: `fuzz-smoke` fuzzes every target briefly on a PR, unless
+  `scripts/ci-scope.mjs` turns the `fuzz` lane off, and fails on a skip;
+  `fuzz.yml` runs longer on a schedule. Durations and artifacts are in
+  [`tests/fuzz/README.md`](../tests/fuzz/README.md#in-ci).
+
+**A fuzz declaration declares its rule, not its neighbourhood.** A
+`DECLARED_CHECKS` predicate in `tests/differential/fuzz.js` accepts only the
+drops its prover rule justifies. For each way it follows a value (a slot, a
+loop-carried value, an overwrite, a call, an arithmetic chain), its self-checks
+build a near miss the rule cannot justify and expect `false`, so a predicate
+widened later fails its own self-check.
+
+**The emit-ts known list is Node-version-specific.** Regenerate
+`tests/differential/emit-ts-known.txt` only under the Node that
+`.github/workflows/ci.yml` pins; another minor flipped a verdict
+(`str_surrogate_pair`) and turned CI red.
 
 ## Example case
 

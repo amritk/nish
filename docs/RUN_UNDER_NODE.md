@@ -7,7 +7,7 @@ states exactly* — and **no in i32 mode, ever**.
 This page is about the **prelude**, `runtime/nish.mjs`: it supplies the
 globals Nish has and Node does not, and **rewrites nothing**. A prelude can
 only replace *globals*, never operators and never the object model, so it
-covers f64 mode minus the list below.
+covers f64 mode minus the differences below.
 
 To run a program under Node exactly, in either mode, have the compiler
 translate it: `--emit-ts <dir>` sees the type of every expression, turns
@@ -109,7 +109,7 @@ clocks. The command lines above stay as they are.
   ([`nish:net`](reference/language/builtins.md#nishnet-addresses-non-blocking-tcp-and-udp-and-the-readiness-loop)). A
   `nish:net` import does not resolve under Node at all, nor does any other
   `nish:` import but `nish:term`, `nish:unsafe`, `nish:simd`, `nish:compact`,
-  `nish:secret`, `nish:async` and `nish:region`; the globals are what the prelude can answer
+  `nish:secret`, `nish:async`, `nish:region` and `nish:string`; the globals are what the prelude can answer
 - `isTerminal`, `terminalSize` — `tty.isatty(fd)`, and the `columns` and
   `rows` Node keeps for stdout, or for stderr when stdout is not a terminal,
   `[-25, 0]` when neither is: the native answers
@@ -149,6 +149,12 @@ clocks. The command lines above stay as they are.
   a lane wraps or rounds as its type does; `replace` copies, and a load or a
   store checks the whole vector and panics with the native words
   ([`nish:simd`](reference/language/builtins.md#nishsimd-sixteen-byte-vectors))
+- `nish:string` — resolved to `runtime/core.mjs`, where a `Builder` keeps the
+  strings it is given and joins them once; `length` counts UTF-8 bytes, as the
+  native builder does, and `appendBytes` of bytes that are not UTF-8, such as a
+  range that cuts a character in two, decodes each broken sequence to U+FFFD,
+  where the native bytes are kept as they are
+  ([`nish:string`](reference/language/builtins.md#builders-nishstring))
 - `nish:secret` — resolved to `runtime/shim.mjs`, where a `Secret` is a plain
   wrapper and `wipe` zero-fills what it holds; the checker's rules about a
   `Secret` are not enforced under Node, and a zero-fill there promises nothing
@@ -183,132 +189,148 @@ Each of these lives below the globals, in an operator or in the object model, so
 no prelude can reach it. They are language decisions
 ([LANGUAGE.md](reference/language/semantics-decisions.md)), not gaps to fill.
 
-- **i32 mode entirely.** `number` is a 32-bit integer whose signed overflow
-  panics; `/` truncates and panics on a zero divisor; `>>>` keeps the signed
-  reading. Every arithmetic operator would have to change, which is what
-  `--emit-ts` does.
-- **`s.length` is UTF-16 units under Node** and UTF-8 bytes natively, and so is
-  every offset `charCodeAt`, `substring` and `indexOf` take or return. ASCII
-  agrees; `"héllo".length` is `5` under Node and `6` natively. To count
-  characters, `codePointLength` from `nish/text` answers `5` on both. It
-  answers differently for text built from bytes, which is one unit per byte
-  here (above): `String.fromBytes` of `é`'s two bytes, or `nish/json`'s
-  decoding of `"\u00e9"`, counts `1` natively and `2` under Node. It also
-  answers differently for text that is not well-formed: a byte that is not
-  UTF-8, such as `String.fromCharCode(0x80)`, counts nothing natively and one
-  unit under Node, and the two halves of a surrogate pair joined at run time
-  are two lone surrogates natively and one pair under Node
-  (`tests/link/std_text_code_points_native` pins both hosts' answers).
-- **`a[i]` is unchecked.** Out of range is `undefined` here and an exit-1 panic
-  natively, and `pop()` on an empty array likewise. Only a program that goes out
-  of range can tell the difference.
-- **`s.slice(a, b)` clamps and takes negative indices here**, and panics
-  natively outside `[0, length]`: `"abcdef".slice(2, 10)` is `cdef` under Node
-  and `slice out of range: [2, 10) of length 6` natively, and `slice(-2, 6)` is
-  `ef` against a panic. Unlike `a[i]`, JavaScript defines both as correct, so a
-  program ported from TypeScript can depend on them. `substring` keeps
-  JavaScript's clamping exactly; `slice` is the checked, faster one.
-- **A record put into an array is copied natively** and shared here
-  ([Arrays of records are contiguous](reference/language/expressions.md#arrays-of-records-are-contiguous)).
-  After `ps.push(p); p.x = 9`, `ps[0].x` is still the old value natively and
-  `9` under Node, and `[p, p]` is two records natively and one object twice
-  here. The reverse also holds: after `const r = ps[0]; ps[0] = q`, `r` reads
-  `q`'s fields natively, because it points into the slot, and the old object
-  under Node.
-- **`new Array<T>(n)` has holes here.** Natively it zero-fills, and under Node
-  every slot is `undefined` until written, so `a[1] + 1.0` is `1` natively and
-  `NaN` here. A slot of a `nish:simd` vector array is the zero vector
-  natively and `undefined` here, so `extract(a[1], 0)` is `0` natively and
-  `replace(a[1], 0, x)` throws here. `--emit-ts` writes each of these as a
-  zero-filled `newArray`, each vector slot its own zero typed array.
-- **The typed-array names are plain arrays natively, without `push` and
-  `pop`.** `Float64Array` is `f64[]` in the language, and under Node it is
-  JavaScript's fixed-length typed array. A receiver spelled with the name
-  refuses `push` and `pop` at compile time (NL2415), so the
-  `TypeError: t.push is not a function` a program could once reach here is a
-  compile error natively too. A value the spelling does not reach — through
-  another module's `type` alias, out of a `Map` or `Set`, or a generic's `T`
-  result — still pushes natively and throws here
-  ([LANGUAGE.md](reference/language/builtins.md#typed-array-names-have-no-push-or-pop)).
-- **A ranged integer is unchecked.** `integer<Lo, Hi>` is an alias of `number`
-  in `runtime/nish.d.ts`, so a value that leaves its range is silent here and
-  an exit-1 panic natively ([Type rules](reference/language/types.md#type-rules)).
-  Only a program that leaves a range can tell the difference.
-- **`orReturn()` does not propagate.** It throws a marker, and under the
-  prelude nothing catches it, so it escapes as an uncaught exception.
-  `--emit-ts` writes it as an early `return` instead. Every other part of `Result` works —
-  `Ok`, `Err`, `isOk`, `isErr`, `.value`, `.error`, `unwrapOr`, `expect`.
-- **`Number(s)` keeps JavaScript's parsing.** `Number` is a constructor carrying
-  statics (`Number.isNaN` among them) that both Node and the prelude itself
-  need, so it is left alone; it differs from Nish's on the `0b` and `0o`
-  prefixes.
-- **`Arena.used()` reports zero**, because there is no arena. A program printing
-  it is measuring the native allocator by definition.
-- **`i64` and `u64` are out**, for the same reason i32 mode is. `runtime/shim.mjs`
-  represents them as BigInt — the only JavaScript type that holds 64 bits and
-  wraps where the native ones wrap — and unrewritten source writes `n + 1`,
-  which JavaScript refuses to mix with a BigInt. So `toI64`, `toU64` and
-  `f64ToBits` throw a `TypeError` at the first arithmetic rather than answer
-  something quietly wrong, which is the failure mode to want: a number that
-  silently stopped wrapping at 2^53 would be much worse than a thrown error
-  naming the line.
-- **Node only.** The prelude installs its loader with `node:module`'s
-  `registerHooks`, which Bun does not have (`Export named 'registerHooks' not
-  found`), and `runtime/node.mjs`, the host the shim installs, imports
-  `node:fs`, `node:child_process` and `node:os`, which a browser does not have.
-  `runtime/core.mjs` imports none of them: another host is an adapter that
-  installs itself in its place
-  ([Bun and other hosts](guide/using-nish/to-typescript.md#bun-and-other-hosts)).
-- **A scope's tasks run at the spawn under Node**, one after another, and each
-  stores its answer there; natively they run together when the scope's block
-  ends, and each answer is stored after the last task finishes
-  ([LANGUAGE.md](reference/language/declarations.md#scoped-tasks-using-s--scope)). A task writes
-  nothing another can see except through a `Mutex`'s guard (the next item), and
-  cannot print, and the checker refuses a program that reads a destination, or
-  writes what a task may read, before the block ends, so the two print the same
-  — for guarded writes, when they commute, as the next item says.
+**i32 mode entirely.** `number` is a 32-bit integer whose signed overflow
+panics; `/` truncates and panics on a zero divisor; `>>>` keeps the signed
+reading. Every arithmetic operator would have to change, which is what
+`--emit-ts` does.
 
-  `s.spawn(entry, arg)` and `s.spawn(() => ...)` reach the same `spawn`, which
-  sees that no slot was written (an omitted argument is `undefined`, neither
-  below zero nor at or above it) and runs the task with nothing to store; an
-  arrow task's captures are the `const`s its closure reads, which cannot
-  change. `using` itself needs `--js-explicit-resource-management` on Node
-  22 and is native from Node 24; Node 22's flagged `using` never calls
-  `[Symbol.dispose]`, and nothing here needs it to, because every task has run
-  by the time the block ends.
-- **A `Mutex`'s lock waits for nothing under Node.** `lock()` answers the guard
-  at once and its `[Symbol.dispose]` does nothing, because the tasks run one at
-  a time, at their spawns, so their critical sections run in spawn order —
-  one of the orders the native threads can run them in
-  ([LANGUAGE.md](reference/language/declarations.md#a-lock-that-owns-its-data-mutext)).
+**`s.length` is UTF-16 units under Node** and UTF-8 bytes natively, and so is
+every offset `charCodeAt`, `substring` and `indexOf` take or return. ASCII
+agrees; `"héllo".length` is `5` under Node and `6` natively. To count
+characters, `codePointLength` from `nish/text` answers `5` on both. It
+answers differently for text built from bytes, which is one unit per byte
+here (above): `String.fromBytes` of `é`'s two bytes, or `nish/json`'s
+decoding of `"\u00e9"`, counts `1` natively and `2` under Node. It also
+answers differently for text that is not well-formed: a byte that is not
+UTF-8, such as `String.fromCharCode(0x80)`, counts nothing natively and one
+unit under Node, and the two halves of a surrogate pair joined at run time
+are two lone surrogates natively and one pair under Node
+(`tests/link/std_text_code_points_native` pins both hosts' answers).
 
-  A program
-  whose guarded updates commute exactly (integer sums and counts, a histogram,
-  not an `f64` sum) and whose tasks do not branch on what they read under the
-  lock prints the same both ways; the checker refuses the parent locking what
-  a scope's tasks share from the statement that holds the first `spawn` to the
-  end of the block, where the two would differ. A store to `g.value` itself
-  reaches the `Mutex`, because the guard is the `Mutex`'s own storage.
-- **A `Channel` is an array queue under Node.** `send` pushes, and `for (const
-  x of ch)` takes values off the front as it walks, through the channel's
-  `[Symbol.iterator]`, and ends when the queue is empty: so a loop that stops
-  early leaves the rest for the next one, and a loop over a drained channel
-  ends at once, as natively.
+**`a[i]` is unchecked.** Out of range is `undefined` here and an exit-1 panic
+natively, and `pop()` on an empty array likewise. Only a program that goes out
+of range can tell the difference.
 
-  Nothing waits, and nothing needs to: a task runs
-  at its spawn, and the checker holds every task that may send on a channel to
-  a `spawn` before the one receiver's, so every value has been sent when the
-  receiver's loop starts ([LANGUAGE.md](reference/language/declarations.md#channels-channelt)). How
-  two senders' values interleave is spawn order here and the scheduler's
-  natively, so a program prints the same both ways when what it prints does
-  not depend on that order — a count, an integer sum.
-- **1-ulp libm differences** in `sin`/`cos`/`log`/`pow` (glibc vs V8's fdlibm).
+**`s.slice(a, b)` clamps and takes negative indices here**, and panics
+natively outside `[0, length]`: `"abcdef".slice(2, 10)` is `cdef` under Node
+and `slice out of range: [2, 10) of length 6` natively, and `slice(-2, 6)` is
+`ef` against a panic. Unlike `a[i]`, JavaScript defines both as correct, so a
+program ported from TypeScript can depend on them. `substring` keeps
+JavaScript's clamping exactly; `slice` is the checked, faster one.
+
+**A record put into an array is copied natively** and shared here
+([Arrays of records are contiguous](reference/language/expressions.md#arrays-of-records-are-contiguous)).
+After `ps.push(p); p.x = 9`, `ps[0].x` is still the old value natively and
+`9` under Node, and `[p, p]` is two records natively and one object twice
+here. The reverse also holds: after `const r = ps[0]; ps[0] = q`, `r` reads
+`q`'s fields natively, because it points into the slot, and the old object
+under Node.
+
+**`new Array<T>(n)` has holes here.** Natively it zero-fills, and under Node
+every slot is `undefined` until written, so `a[1] + 1.0` is `1` natively and
+`NaN` here. A slot of a `nish:simd` vector array is the zero vector
+natively and `undefined` here, so `extract(a[1], 0)` is `0` natively and
+`replace(a[1], 0, x)` throws here. `--emit-ts` writes each of these as a
+zero-filled `newArray`, each vector slot its own zero typed array.
+
+**The typed-array names are plain arrays natively, without `push` and
+`pop`.** `Float64Array` is `f64[]` in the language, and under Node it is
+JavaScript's fixed-length typed array. A receiver spelled with the name
+refuses `push` and `pop` at compile time (NL2415), so the
+`TypeError: t.push is not a function` a program could once reach here is a
+compile error natively too. A value the spelling does not reach — through
+another module's `type` alias, out of a `Map` or `Set`, or a generic's `T`
+result — still pushes natively and throws here
+([LANGUAGE.md](reference/language/builtins.md#typed-array-names-have-no-push-or-pop)).
+
+**A ranged integer is unchecked.** `integer<Lo, Hi>` is an alias of `number`
+in `runtime/nish.d.ts`, so a value that leaves its range is silent here and
+an exit-1 panic natively ([Type rules](reference/language/types.md#type-rules)).
+Only a program that leaves a range can tell the difference.
+
+**`orReturn()` does not propagate.** It throws a marker, and under the
+prelude nothing catches it, so it escapes as an uncaught exception.
+`--emit-ts` writes it as an early `return` instead. Every other part of `Result` works —
+`Ok`, `Err`, `isOk`, `isErr`, `.value`, `.error`, `unwrapOr`, `expect`.
+
+**`Number(s)` keeps JavaScript's parsing.** `Number` is a constructor carrying
+statics (`Number.isNaN` among them) that both Node and the prelude itself
+need, so it is left alone; it differs from Nish's on the `0b` and `0o`
+prefixes.
+
+**`Arena.used()` reports zero**, because there is no arena. A program printing
+it is measuring the native allocator by definition.
+
+**`i64` and `u64` are out**, for the same reason i32 mode is. `runtime/shim.mjs`
+represents them as BigInt — the only JavaScript type that holds 64 bits and
+wraps where the native ones wrap — and unrewritten source writes `n + 1`,
+which JavaScript refuses to mix with a BigInt. So `toI64`, `toU64` and
+`f64ToBits` throw a `TypeError` at the first arithmetic rather than answer
+something quietly wrong, which is the failure mode to want: a number that
+silently stopped wrapping at 2^53 would be much worse than a thrown error
+naming the line.
+
+**Node only.** The prelude installs its loader with `node:module`'s
+`registerHooks`, which Bun does not have (`Export named 'registerHooks' not
+found`), and `runtime/node.mjs`, the host the shim installs, imports
+`node:fs`, `node:child_process` and `node:os`, which a browser does not have.
+`runtime/core.mjs` imports none of them: another host is an adapter that
+installs itself in its place
+([Bun and other hosts](guide/using-nish/to-typescript.md#bun-and-other-hosts)).
+
+**A scope's tasks run at the spawn under Node**, one after another, and each
+stores its answer there; natively they run together when the scope's block
+ends, and each answer is stored after the last task finishes
+([LANGUAGE.md](reference/language/declarations.md#scoped-tasks-using-s--scope)). A task writes
+nothing another can see except through a `Mutex`'s guard (below), and
+cannot print, and the checker refuses a program that reads a destination, or
+writes what a task may read, before the block ends, so the two print the same
+— for guarded writes, when they commute, as the next paragraphs say.
+
+`s.spawn(entry, arg)` and `s.spawn(() => ...)` reach the same `spawn`, which
+sees that no slot was written (an omitted argument is `undefined`, neither
+below zero nor at or above it) and runs the task with nothing to store; an
+arrow task's captures are the `const`s its closure reads, which cannot
+change. `using` itself needs `--js-explicit-resource-management` on Node
+22 and is native from Node 24; Node 22's flagged `using` never calls
+`[Symbol.dispose]`, and nothing here needs it to, because every task has run
+by the time the block ends.
+
+**A `Mutex`'s lock waits for nothing under Node.** `lock()` answers the guard
+at once and its `[Symbol.dispose]` does nothing, because the tasks run one at
+a time, at their spawns, so their critical sections run in spawn order —
+one of the orders the native threads can run them in
+([LANGUAGE.md](reference/language/declarations.md#a-lock-that-owns-its-data-mutext)).
+
+A program
+whose guarded updates commute exactly (integer sums and counts, a histogram,
+not an `f64` sum) and whose tasks do not branch on what they read under the
+lock prints the same both ways; the checker refuses the parent locking what
+a scope's tasks share from the statement that holds the first `spawn` to the
+end of the block, where the two would differ. A store to `g.value` itself
+reaches the `Mutex`, because the guard is the `Mutex`'s own storage.
+
+**A `Channel` is an array queue under Node.** `send` pushes, and `for (const
+x of ch)` takes values off the front as it walks, through the channel's
+`[Symbol.iterator]`, and ends when the queue is empty: so a loop that stops
+early leaves the rest for the next one, and a loop over a drained channel
+ends at once, as natively.
+
+Nothing waits, and nothing needs to: a task runs
+at its spawn, and the checker holds every task that may send on a channel to
+a `spawn` before the one receiver's, so every value has been sent when the
+receiver's loop starts ([LANGUAGE.md](reference/language/declarations.md#channels-channelt)). How
+two senders' values interleave is spawn order here and the scheduler's
+natively, so a program prints the same both ways when what it prints does
+not depend on that order — a count, an integer sum.
+
+**1-ulp libm differences** in `sin`/`cos`/`log`/`pow` (glibc vs V8's fdlibm).
 
 ## How close it gets
 
 The compiler's own tests run every f64-mode program in its corpus both ways
 and compare stdout and exit status, and the only programs that differ are the
-ones written to probe a decision in the list above (`f64_libm`,
+ones written to probe a decision described above (`f64_libm`,
 `f64_i32_mixed`, `rng_entry_panic_f64` and `arr_slice_saturate`). An ordinary
 program does not look like them: `examples/nbody.ts` prints byte-identical
 output either way.

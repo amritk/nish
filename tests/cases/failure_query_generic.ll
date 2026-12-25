@@ -79,7 +79,6 @@ entry:
   %top.addr = alloca %struct.Failure$en$AppCode*, align 8
   %raw.addr = alloca %struct.Failure$str*, align 8
   %db.addr = alloca %struct.DbError*, align 8
-  %DbError.obj = alloca %struct.DbError, align 8
   %arena.mark = call i64 @nish_arena_mark()
   %0 = call %struct.Failure$en$AppCode* @nish.failureNew$en$AppCode(i32 0, i8* bitcast ({ i64, [12 x i8] }* @.str.0 to i8*), i1 false, i8* bitcast ({ i64, [43 x i8] }* @.str.1 to i8*))
   store %struct.Failure$en$AppCode* %0, %struct.Failure$en$AppCode** %top.addr, align 8
@@ -125,10 +124,12 @@ entry:
   %36 = call i8* @nish_arena_keep(i64 %34, i8* %35)
   %37 = call i8* @nish_str_concat(i8* %32, i8* %36)
   call void @nish_print(i8* %37)
-  call void @DbError.constructor(%struct.DbError* %DbError.obj, i8* bitcast ({ i64, [6 x i8] }* @.str.11 to i8*), %struct.Error* null)
-  %38 = bitcast %struct.DbError* %DbError.obj to %struct.Error*
-  %39 = call i1 @nish.failureHasCode(%struct.Error* %38, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*))
-  br i1 %39, label %cond.true, label %cond.false
+  %38 = call i8* @nish_alloc_struct(i64 24)
+  %39 = bitcast i8* %38 to %struct.DbError*
+  call void @DbError.constructor(%struct.DbError* %39, i8* bitcast ({ i64, [6 x i8] }* @.str.11 to i8*), %struct.Error* null)
+  %40 = bitcast %struct.DbError* %39 to %struct.Error*
+  %41 = call i1 @nish.failureHasCode(%struct.Error* %40, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*))
+  br i1 %41, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
@@ -137,19 +138,19 @@ cond.false:
   br label %cond.end
 
 cond.end:
-  %40 = phi i32 [ 1, %cond.true ], [ 0, %cond.false ]
+  %42 = phi i32 [ 1, %cond.true ], [ 0, %cond.false ]
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %40
+  ret i32 %42
 }
 
-define internal noundef zeroext i1 @isLoad$en$AppCode(%struct.Failure$en$AppCode* noundef nonnull readonly align 8 dereferenceable(72) nocapture %f) #1 {
+define internal noundef zeroext i1 @isLoad$en$AppCode(%struct.Failure$en$AppCode* noundef nonnull align 8 dereferenceable(72) %f) #1 {
 entry:
   %0 = bitcast %struct.Failure$en$AppCode* %f to %struct.Error*
   %1 = call i1 @nish.failureHasCode(%struct.Error* %0, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*))
   ret i1 %1
 }
 
-define internal noundef zeroext i1 @isLoad$str(%struct.Failure$str* noundef nonnull readonly align 8 dereferenceable(80) nocapture %f) #1 {
+define internal noundef zeroext i1 @isLoad$str(%struct.Failure$str* noundef nonnull align 8 dereferenceable(80) %f) #1 {
 entry:
   %0 = bitcast %struct.Failure$str* %f to %struct.Error*
   %1 = call i1 @nish.failureHasCode(%struct.Error* %0, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*))

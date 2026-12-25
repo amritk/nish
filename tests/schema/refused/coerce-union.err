@@ -1,0 +1,1 @@
+schema: refused/coerce-union.json: #/properties/a: coerce class `CoerceUnion` cannot repair union `CoerceUnionA`, which has no default; allow `null` or leave the class strict

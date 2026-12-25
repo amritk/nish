@@ -1,0 +1,83 @@
+PASS  a client that sent no capacity is given no date
+PASS  nor is one whose table cannot hold a date, 65 bytes
+PASS  a date is not inserted for the first response that carries it
+PASS  it is for the second
+PASS  a value that is not 29 bytes never is
+PASS  the first insert sets a capacity of three dates, 195 bytes, and names static entry 6
+PASS  and carries the date
+PASS  in at most 34 bytes
+PASS  a date in the table is not inserted again
+PASS  no section names it before the client has acknowledged it
+PASS  an Insert Count Increment of 1 is accepted
+PASS  then a section is its prefix and one byte
+PASS  a stream with a section waiting names nothing more
+PASS  nor does one 128 requests later, which shares its place
+PASS  the next request does
+PASS  another second's date is a literal
+PASS  which is met
+PASS  and wanted
+PASS  a later insert sets no capacity
+PASS  and carries its own date
+PASS  its increment is accepted
+PASS  and a section then requires two inserts
+PASS  a Section Acknowledgment of a waiting section is accepted
+PASS  and frees the stream's place
+PASS  a Stream Cancellation split after its first byte is accepted
+PASS  with nothing freed before its last byte
+PASS  which ends it
+PASS  and frees the place too
+PASS  a Section Acknowledgment split after every byte is accepted
+PASS  to its end
+PASS  and frees the stream it named
+PASS  an acknowledgment of a stream with no section waiting is refused
+PASS  as an acknowledgment
+PASS  and the refusal sticks
+PASS  a second acknowledgment of one section is refused
+PASS  an acknowledgment of another stream of the same place is refused
+PASS  an increment past what was inserted is refused
+PASS  as an increment
+PASS  an increment of 0 is refused
+PASS  before any insert, an increment is refused on its first byte
+PASS  a table of one date is named
+PASS  a date a section still needs is not dropped
+PASS  and the new one is a literal
+PASS  once the section is acknowledged it is
+PASS  an insert the client has not acknowledged is not dropped
+PASS  one it has is
+PASS  the third insert
+PASS  the fourth wraps the insert count, whose modulus is 4 at this capacity (§4.5.1.1)
+PASS  a table of three takes two more dates while a section names the first
+PASS  and not a third
+PASS  until that section's stream is cancelled
+PASS  an encoder reset for another client has no table
+PASS  meets the date anew
+PASS  and wants it
+PASS  sets the capacity again
+PASS  and has no section waiting from the client before
+PASS  the first response carries the date as a literal
+PASS  and the encoder stream is its type alone
+PASS  the second puts the date on the encoder stream
+PASS  and still carries it itself
+PASS  once acknowledged, a section is the prefix, `:status: 200` and the one byte
+PASS  23 bytes shorter
+PASS  the next second's date starts as a literal again
+PASS  and nothing closed the connection
+PASS  trailers after a section that named the date are literals
+PASS  an acknowledgment of nothing closes it: QPACK_DECODER_STREAM_ERROR
+PASS  the program's own date is a literal, the table's or not
+PASS  an encoder stream with 20 bytes of room left, fewer than an insert takes
+PASS  is given no date, which stays a literal
+PASS  with the connection open
+PASS  until there is room
+PASS  a client that stops the encoder stream as an insert is due closes it: H3_CLOSED_CRITICAL_STREAM
+PASS  a request is waiting for its response
+PASS  a date due once the client has closed the connection is no error of this side's
+PASS  a request too large whose response the client stopped is answered with nothing
+PASS  and the table's only date makes way for the next
+PASS  a client that holds the date
+PASS  the next client of its slot is sent it as a literal
+PASS  with nothing inserted
+PASS  and gets a table of its own with the second response
+PASS  a client that allows no table gets nothing on the encoder stream
+PASS  and every date as a literal
+http3 date table: 82 passed, 0 failed, 0 skipped

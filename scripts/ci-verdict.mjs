@@ -4,25 +4,21 @@
 // this script and writes `tested=<id>` to $GITHUB_OUTPUT when one exists, and
 // `tested=` otherwise; its `ci` job runs the whole of ci.yml again only on `tested=`.
 //
-// The Release PR's head is the release: release-pr.yml dispatches ci.yml at
-// `release/next`, and merging that pull request is what cuts the tag. A
+// The Release PR's head is the release: release-lock.yml dispatches ci.yml at
+// `release/next`, and release-pr.yml tags that head once it is merged. A
 // dispatched run selects every lane and the `runner` job, as the tag's own run
 // would. ci.yml's other reads of the ref or event (its concurrency group,
 // `cancel-in-progress` and the dispatch's commit status) pick no job or test
-// (tests/run.js pins the list); ci-scope.mjs, which reads GITHUB_REF and the
-// pushed commit's subject itself, turns jobs off only on a push to `main`,
-// which neither run is. The seed both runs build with is the newest
+// (tests/run.js pins the list); ci-scope.mjs turns jobs off only on a pull
+// request, which neither run is. The seed both runs build with is the newest
 // release, and only this tag's own release can ship between them. So a run
-// of that kind whose commit has the tag commit's tree tested the same bytes. Matching trees rather than commits is what lets a squash merge
-// through: its commit is new, but its tree is the head's when `release/next`
-// was up to date with `main`. When `main` moved, the trees differ and CI runs.
+// of that kind whose commit has the tag commit's tree tested the same bytes.
+// Matching trees rather than commits also answers for the push to `main` that
+// the squash merge makes: its commit is new, but its tree is the head's when
+// `main` had not moved. When the trees differ, CI runs.
 //
 // The rule is fail-closed: any run that is not exactly that kind is passed
 // over, and any error writes `tested=`, so the full CI runs.
-//
-// ci-scope.mjs asks the same question (`findTestedRun`) for the push to
-// `main` that merging the Release PR makes, and skips that run's suite and
-// lanes on the same answer.
 //
 //   node scripts/ci-verdict.mjs   # in the `verdict` job (env below)
 //
@@ -34,7 +30,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
-/** The branch release-pr.yml pushes and dispatches ci.yml at. */
+/** The branch release-pr.yml pushes and release-lock.yml dispatches ci.yml at. */
 export const RELEASE_BRANCH = "release/next"
 
 /** How many of the newest green dispatched runs are compared. */

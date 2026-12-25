@@ -12,8 +12,10 @@
 // event outlives the job its tag names.
 //
 // An update reads its rows that way first, then writes every new
-// randomNumber in one statement over two `int8[]` parameters, ids ascending,
-// so two updates never wait on each other in opposite orders. The cached
+// randomNumber in one statement over two `int8[]` parameters, ids ascending.
+// Postgres locks the rows in that order under each plan recorded in
+// docs/BENCHMARKS.md, so two updates never wait on each other in opposite
+// orders; `lock-stress.sh` checks it, as SQL does not promise it. The cached
 // query reads the whole table once at start-up and answers from that copy;
 // no response is cached. A fortune reads the table with a plain query,
 // copies each message into its job, adds the request-time row, sorts by the

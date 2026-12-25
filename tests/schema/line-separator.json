@@ -2,6 +2,7 @@
   "type": "object",
   "title": "\u2028",
   "description": "\u2029 ",
+  "required": ["b", "c"],
   "properties": {
     "a": {
       "type": "string",
@@ -11,6 +12,8 @@
       "examples": ["e\u2028@see"],
       "externalDocs": { "url": "u\u2028@since" },
       "x-kind": "p\u2028@throws"
-    }
+    },
+    "b": { "type": "string", "pattern": "^b\u2028injected = 1; //$" },
+    "c": { "type": "string", "format": "uuid", "pattern": "^\u2029injected = 1; //$" }
   }
 }

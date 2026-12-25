@@ -58,7 +58,7 @@ const sendBatch = (
   let done = 0
   let misses = 0
   while (done < ROUND && misses < MISSES) {
-    const r = udpSendBatch(fd, out, offs, lens, to, zeros, zeros, ROUND - done)
+    const r = udpSendBatch(fd, out, offs, lens, to, zeros, zeros, zeros, ROUND - done)
     t.sendCalls += 1
     if (r.isOk() && r.value > 0) {
       done += r.value

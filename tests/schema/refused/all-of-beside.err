@@ -1,1 +1,1 @@
-schema: refused/all-of-beside.json: #/properties/a/properties: `properties` beside `allOf` has no typed-JSON form; put it in a branch
+schema: refused/all-of-beside.json: #/properties/a/properties: `properties` beside `allOf` has no typed-JSON form; write it in an inline branch with `type: "object"`

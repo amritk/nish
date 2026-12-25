@@ -1,19 +1,19 @@
 // nish/page/gfx's support check: gfxSupport, startGfx's no-adapter rejection
-// and the advice a page shows for each reason and browser.
-// tests/gfx/support-run.mjs runs the checks over a page-gfx.mjs in a process
-// of its own; it runs once over the real page, where every check answers
-// true, then once per PAGE_MUTANTS entry over a copy with that edit, where
-// the named check must answer false.
+// and the advice a page shows for each reason and browser; and its start: the
+// adapter asked for beside the module, the pipelines beside one another, and a
+// device that arrives after a failed load.
+// tests/gfx/support-run.mjs and tests/gfx/start-asked.mjs each run their
+// checks over a page-gfx.mjs in a process of its own: once over the real page,
+// where every check answers true, then once per entry of their mutants over a
+// copy of the page files with that edit, in page-gfx.mjs unless the entry
+// names another `source`, where the named check must answer false.
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { pathToFileURL } from "node:url"
-import { writePage } from "./audio.js"
+import { writePages } from "./audio.js"
 
-/** How many checks support-run.mjs makes. */
-const CHECKS = 16
-
-/** Each guard the run reaches, the edit that drops it, and the check that must then fail. */
+/** Each guard support-run.mjs reaches, the edit that drops it, and the check that must then fail. */
 const PAGE_MUTANTS = [
   {
     guard: "the no-WebGPU test",
@@ -29,14 +29,15 @@ const PAGE_MUTANTS = [
   },
   {
     guard: "Chromium's own no-WebGPU advice",
+    source: "page-gfx-advice.mjs",
     was: 'case "chromium":',
     to: 'case "chromium-gone":',
     fails: "advice: Chrome with no WebGPU is pointed at chrome://flags, not told to try Chrome",
   },
   {
     guard: "the adapter request's catch",
-    was: ".then(() => gpu.requestAdapter())\n    .catch(() => null);",
-    to: ".then(() => gpu.requestAdapter());",
+    was: ".then(() => gpu.requestAdapter({ powerPreference }))\n    .catch(() => null);",
+    to: ".then(() => gpu.requestAdapter({ powerPreference }));",
     fails: "support: an adapter request that throws is no-adapter",
   },
   {
@@ -78,13 +79,97 @@ const PAGE_MUTANTS = [
   },
 ]
 
-/** support-run.mjs's JSON line over the page `file`, or null with why. */
-const runOver = (file) => {
-  const script = path.join(import.meta.dirname, "..", "support-run.mjs")
-  const ran = spawnSync(process.execPath, [script, pathToFileURL(file).href], {
-    encoding: "utf8",
-    timeout: 60000,
-  })
+/** The same of start-asked.mjs. */
+const START_MUTANTS = [
+  {
+    guard: "asking for the adapter before the module",
+    was: "  const asked = requestGpu(gpu, globalThis.isSecureContext !== false, options.powerPreference);",
+    to: "  const asked = { then: (ok, no) => requestGpu(gpu, globalThis.isSecureContext !== false, options.powerPreference).then(ok, no) };",
+    fails: "start: the adapter is asked for before the module has arrived, and for the fast GPU",
+  },
+  {
+    guard: "asking for the fast GPU",
+    was: 'powerPreference = "high-performance") =>',
+    to: "powerPreference) =>",
+    fails: "start: the adapter is asked for before the module has arrived, and for the fast GPU",
+  },
+  {
+    guard: "the page's own powerPreference",
+    was: "globalThis.isSecureContext !== false, options.powerPreference);",
+    to: "globalThis.isSecureContext !== false);",
+    fails: "start: a page's own powerPreference is the one startGfx asks with",
+  },
+  {
+    guard: "gfxSupport's powerPreference",
+    was: "    options.secure ?? globalThis.isSecureContext !== false,\n    options.powerPreference,\n",
+    to: "    options.secure ?? globalThis.isSecureContext !== false,\n",
+    fails: "start: gfxSupport asks as startGfx does, with a page's own powerPreference or for the fast GPU",
+  },
+  {
+    guard: "destroying a device that arrives after a failed load",
+    was: "    asked.then(({ device }) => device?.destroy());\n",
+    to: "",
+    fails:
+      "start: a failed load rejects before the adapter answers, and destroys the device that arrives later, once",
+  },
+  {
+    guard: "rejecting a failed load before the device arrives",
+    was: "    asked.then(({ device }) => device?.destroy());\n",
+    to: "    (await asked).device?.destroy();\n",
+    fails:
+      "start: a failed load rejects before the adapter answers, and destroys the device that arrives later, once",
+  },
+  {
+    guard: "starting every shader before any answers",
+    was: "  return Promise.all(Array.from({ length: n }, (_, id) => build(id)));\n};\n\n/**\n * gfxPassShaderBuilt's",
+    to: "  const built = [];\n  for (let id = 0; id < n; id++) built.push(await build(id));\n  return built;\n};\n\n/**\n * gfxPassShaderBuilt's",
+    fails:
+      "start: every shader's and compute's pipeline is asked for before any answers, and each keeps its id",
+  },
+  {
+    guard: "starting the computes beside the shaders",
+    was: "      buildPassStorages(device, storage, usage).then((buffers) => {",
+    to: "      buildPassStorages(device, storage, usage).then(async (buffers) => {\n        await new Promise((r) => setTimeout(r, 500));",
+    fails:
+      "start: every shader's and compute's pipeline is asked for before any answers, and each keeps its id",
+  },
+  {
+    guard: "an error scope closed before another shader's opens",
+    was: '    device.popErrorScope(),\n    compiled?.error ?? "",',
+    to: '    Promise.resolve().then(() => device.popErrorScope()),\n    compiled?.error ?? "",',
+    fails:
+      "start: of shaders built side by side, only the one the device refuses is dead, with its own error",
+  },
+  {
+    guard: "the compiler's error before a pipeline's",
+    was: "why: why || error || refused ||",
+    to: "why: why || refused || error ||",
+    fails: "start: a pipeline that rejects gives its reason, and the compiler's comes before it",
+  },
+  {
+    guard: "a pipeline's own reason",
+    was: "why: why || error || refused ||",
+    to: 'why: why || error || (refused && "the shader did not build") ||',
+    fails: "start: a pipeline that rejects gives its reason, and the compiler's comes before it",
+  },
+]
+
+/** Each run: its script, what its checks' names begin with, how many it makes, and its mutants. */
+const RUNS = [
+  { script: "support-run.mjs", area: "support", checks: 16, mutants: PAGE_MUTANTS },
+  { script: "start-asked.mjs", area: "start", checks: 8, mutants: START_MUTANTS },
+]
+
+/** `script`'s JSON line over the page `file`, or null with why. */
+const runOver = (script, file) => {
+  const ran = spawnSync(
+    process.execPath,
+    [path.join(import.meta.dirname, "..", script), pathToFileURL(file).href],
+    {
+      encoding: "utf8",
+      timeout: 60000,
+    }
+  )
   try {
     return { got: JSON.parse(ran.stdout.trim().split("\n").at(-1)), why: "" }
   } catch {
@@ -97,24 +182,27 @@ export default ({ check, buildDir }) => {
   const dir = path.join(buildDir, "gfx-support-page")
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
-  const real = runOver(path.join(import.meta.dirname, "..", "..", "..", "runtime", "page-gfx.mjs"))
-  const names = Object.keys(real.got ?? {})
-  for (const name of names) {
-    check(`gfx ${name}`, real.got[name] === true, JSON.stringify(real.got))
-  }
-  check(
-    `gfx support: the run over page-gfx.mjs answers all ${CHECKS} checks`,
-    names.length === CHECKS,
-    real.got === null ? real.why : JSON.stringify(real.got)
-  )
-  PAGE_MUTANTS.forEach((m, i) => {
-    const page = writePage(dir, `page-${i}`, [[m.was, m.to]])
-    const { got, why } = page.file === null ? { got: null, why: page.why } : runOver(page.file)
-    // A kill is the named check answering false, not a missing answer.
+  const pageGfx = path.join(import.meta.dirname, "..", "..", "..", "runtime", "page-gfx.mjs")
+  for (const { script, area, checks, mutants } of RUNS) {
+    const real = runOver(script, pageGfx)
+    const names = Object.keys(real.got ?? {})
+    for (const name of names) {
+      check(`gfx ${name}`, real.got[name] === true, JSON.stringify(real.got))
+    }
     check(
-      `gfx support: a page mutant that drops ${m.guard} fails "${m.fails}"`,
-      got !== null && got[m.fails] === false,
-      got === null ? why : JSON.stringify(got)
+      `gfx ${area}: the run over page-gfx.mjs answers all ${checks} checks`,
+      names.length === checks,
+      real.got === null ? real.why : JSON.stringify(real.got)
     )
-  })
+    mutants.forEach((m, i) => {
+      const page = writePages(dir, `${area}-${i}`, [[m.was, m.to]], m.source)
+      const { got, why } = page.file === null ? { got: null, why: page.why } : runOver(script, page.file)
+      // A kill is the named check answering false, not a missing answer.
+      check(
+        `gfx ${area}: a page mutant that drops ${m.guard} fails "${m.fails}"`,
+        got !== null && got[m.fails] === false,
+        got === null ? why : JSON.stringify(got)
+      )
+    })
+  }
 }

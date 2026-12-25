@@ -1,0 +1,1 @@
+main.ts:5:14: error: `lines` takes or answers a `Builder` (`Builder[]`), which no host can make or free: export a function that answers its `toString()`

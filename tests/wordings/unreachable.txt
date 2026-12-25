@@ -32,6 +32,7 @@ NL2040  retired: inheritance, removed
 NL2533  retired: `... cannot take a union as a type argument`, the refusal union type arguments lifted; a union is a generic's, a `Result`'s and `nish/map`'s helpers' type argument now (tests/cases/union_generic_class, union_generic_call, union_result, union_map_helpers), and what stays refused keeps its own code: a `Set` element or `Map` key NL2353, a generic variant NL2522, an inferred union NL2172, a variant stored through a generic field NL2534
 NL2042  retired: the long form of the allocation performance warning; the live one is NL9001
 NL2047  retired: inheritance, removed
+NL2048  retired: `cannot declare methods (interfaces describe layout only)`, the refusal WP60 narrowed; an interface method that is not a plain signature is NL2904 now
 NL2049  retired: inheritance, removed
 NL2050  retired: inheritance, removed
 NL2051  retired: inheritance, removed
@@ -85,6 +86,7 @@ NL4016  retired: `--emit-ts cannot yet write an async function`, the refusal unt
 NL2738  retired: `... cannot hold a function reference as its value: a `Map` value is not yet a place ...`; a `Map` value became a place, so a reference, an array of them or a nullable of either is a value now (tests/cases/fnref_map*)
 NL2862  retired: `... is not yet ported to `x86_64-w64-windows-gnu` (WP79 S<n> ports it)`, the stage-by-stage refusal WP79 answered; S4 ported the last label, the network and `nish:async`, so every builtin links for Windows or is refused for good by NL2861 (tests/link/windows_signal_refused)
 NL2759  retired: `... is read again at each call ... makes, where JavaScript reads it once at the call`, the refusal of a field or element reference argument; since #3362 the argument is read once at its place among the arguments and passed as a value (tests/cases/fnref_arg_field, tests/cases/fnref_arg_element)
+NL2120  retired: `Classes cannot be renamed on import ... the type name is part of the ABI`, the refusal WP57 S3e lifted; a class or interface renamed on import keeps its declared symbol (tests/link/class_import_rename, tests/link/iface_import_rename)
 
 # --- Retired at R6: stage0 stated the rule, and stage0 is gone. ---------------
 # These were `tests/wordings/stage0_only.txt`: codes a program does provoke, but
@@ -114,7 +116,7 @@ NL2207  generic functions are Phase 0's (NL1054)
 NL2208  retired: `Generic methods are not supported`; generic methods compile now
 NL2293  retired: the checker's `Generic classes are not supported yet`, deleted when a generic class became an ordinary struct
 NL2336  an arrow outside any function body (WP51 stage 3 lifts one only from the function it is written in): a module constant refuses it first (NL2095 for its missing annotation, or as not a literal number, boolean, string or array), a constant table as not numbers, and a class field as not a literal initializer
-NL3022  a member symbol carries its package's prefix, so only two same-named structs of one package share one; declaredStructs compares each with its own package's first and refuses the pair first, a declared class as NL3028 and an instantiation at its template as NL3013, and skips their members (#193)
+NL3022  a member symbol carries its package's prefix, so only two structs of one package and one symbol share one; declaredStructs compares each with its own package's first and refuses the pair first, a declared class as NL3028 and an instantiation at its template as NL3013, and skips their members (#193)
 NL3023  NL3022 inside a package, preempted by NL3028 or NL3013 the same way (#193)
 
 # --- Backstops: reachable, but only by a program this corpus will not carry. --

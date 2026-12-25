@@ -1,0 +1,2 @@
+{"profile":"json-comp","side":"nish","framework":"nish","round":1,"attempt":1,"at":"2026-01-01T00:00:00.000Z","identity":{"machine":"m-a","cpu":"Fixture CPU","cores":4,"memoryGib":16,"arena":"aaaaaaaaaaaa","harness":"h1","commit":"cccccccccccc","release":"0.0.1","image":"sha256:nish"},"ok":true,"result":{"rps":1000}}
+{}

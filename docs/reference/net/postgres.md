@@ -50,6 +50,7 @@ import {
   PG_TARGET_BAD_ESCAPE,
   PG_TARGET_BAD_HOST,
   PG_TARGET_BAD_PORT,
+  PG_TARGET_BAD_SSLMODE,
   PG_TARGET_BAD_URL,
   PG_TARGET_OK,
   PG_TARGET_TOO_LONG,
@@ -414,6 +415,17 @@ take is the program's.
 
 </scalar-detail>
 
+<scalar-detail title="Batching writes">
+
+`PgBatcher` is for reads only, and this module has no
+counterpart that merges different requests' writes into one statement. A
+statement succeeds or fails as a whole, so one request's bad value or
+conflict would fail every request merged with it, and each would have to be
+run again alone to find whose it was. A program that can accept that merges
+its own writes, as an `update ... from unnest(...)` over array parameters.
+
+</scalar-detail>
+
 <scalar-detail title="Batch timing">
 
 `PgBatchClock` is one answer to when: given the time in
@@ -488,10 +500,18 @@ The target a `postgres://` or `postgresql://` URL names, as libpq reads one:
 `postgres://[user[:password]@][host][:port][/dbname][?key=value&...]`. The
 host, the port and every query key and value are percent-decoded, so a socket
 directory is written `%2Ftmp` or passed as `?host=/tmp`; a `host` or `port`
-in the query overrides the authority's, and other keys are ignored. The user,
-password and database are not read here, but a bad escape in them still
-refuses the URL. A `%` without two hex digits after it, `%00`, or a part that
-decodes to bytes that are not UTF-8 is `PG_TARGET_BAD_ESCAPE`.
+in the query overrides the authority's, and other keys than those and
+`sslmode` are ignored. The user, password and database are not read here, but
+a bad escape in them still refuses the URL. A `%` without two hex digits after
+it, `%00`, or a part that decodes to bytes that are not UTF-8 is
+`PG_TARGET_BAD_ESCAPE`.
+
+`sslmode` sets the target's `tls`, the least `PgConfig.tls` it takes:
+`PG_TLS_REQUIRE` for `require`, `PG_TLS_VERIFY_FULL` for `verify-ca` and
+`verify-full`, and `PG_TLS_DISABLE` for `disable`, `allow` and `prefer`,
+which all permit a cleartext connection. Any other value is
+`PG_TARGET_BAD_SSLMODE`. The last `sslmode` counts, and a Unix socket's is
+checked but asks for nothing, both as in libpq.
 
 The user information ends at the first `@`, as in libpq; a raw `@` after a
 `?` or after that first `@` in the authority, or a raw NUL byte anywhere, is
@@ -799,7 +819,7 @@ class PgConfig
 | `minIterations: i32` | The fewest SCRAM iterations accepted; 4096 is PostgreSQL's default and RFC 7677's floor. |
 | `options: string` | The startup `options` parameter (`-c name=value ...`); empty sends none. |
 | `pack: boolean` | Read by `PgPool` only: whether `dispatch()` packs requests onto the first ready connection with room, filling it to `maxInFlight` before the next, rather than spreading them over every connection, fewest in flight first. Fewer connections in use send fuller writes, fewer packets, which pays on a lossy link to the server; a connection is still wanted only once every ready one is full. |
-| `tls: i32` | Read by the carrier only: `PG_TLS_DISABLE` (the default), `PG_TLS_REQUIRE` or `PG_TLS_VERIFY_FULL`. TLS needs a TCP target. |
+| `tls: i32` | Read by the carrier only: `PG_TLS_DISABLE` (the default), `PG_TLS_REQUIRE` or `PG_TLS_VERIFY_FULL`. TLS needs a TCP target. The carrier refuses a value below the target's own minimum, `PgTarget.tls`, set by a URL's `sslmode`. |
 | `tlsRootsPath: string` | Read by the carrier only, under `PG_TLS_VERIFY_FULL`: a PEM file of the roots to trust; empty means the system's store. |
 | `tlsServerName: string` | Read by the carrier only: the name the server's certificate must carry, and the SNI sent; empty means the target's host. |
 | `user: string` | The role to connect as; required. |
@@ -966,6 +986,7 @@ class PgTarget
 | `host: string` | The host as given (a URL's decoded, without an IPv6 address's brackets); for a socket, its directory or `@` name. |
 | `path: string` | The socket's path, `<host>/.s.PGSQL.<port>`, when `unix`; otherwise "". |
 | `port: i32` | The port: the TCP port, or the number in the socket's name. |
+| `tls: i32` | The least `PgConfig.tls` the target takes: `PG_TLS_DISABLE` unless a URL's `sslmode` asks for more, and always that for a `unix` target. A `PgCarrier` refuses a pool set to less; a program that connects by itself compares the two before it does. |
 | `unix: boolean` | Whether the target is a Unix socket, at `path`. |
 
 ### PgText
@@ -1340,6 +1361,14 @@ The SSLRequest's code, in place of a protocol version: 1234 in the high 16 bits,
 `PG_TARGET_BAD_PORT: i32`
 
 `PgTarget.failure`: a port that is not 1 to 65535 in decimal digits.
+
+</scalar-card>
+
+<scalar-card title="6" icon="phosphor/regular/hash">
+
+`PG_TARGET_BAD_SSLMODE: i32`
+
+`PgTarget.failure`: a URL's `sslmode` that is not one of libpq's six.
 
 </scalar-card>
 

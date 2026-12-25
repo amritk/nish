@@ -6,6 +6,12 @@ found, and which test now pins each property.
 
 ## Scope
 
+| File | What |
+| --- | --- |
+| `std/crypto/chacha20poly1305.ts` | ChaCha20, Poly1305, the AEAD built from them and its header mask: every function in the first list item below |
+| `std/crypto/aes.ts` | AES's key schedule and block, GHASH, AES-GCM and its header mask: every function in the second |
+| `runtime/runtime-aes.c` | the C kernels for AES-NI with PCLMULQDQ and for the ARMv8 AES and PMULL instructions |
+
 - `std/crypto/chacha20poly1305.ts`: `chacha20Poly1305Seal`,
   `chacha20Poly1305Open`, `chacha20`, `chacha20Block`, `chacha20QuarterRound`,
   `poly1305`, `poly1305KeyGen`, `chacha20HeaderMask`, and the private
@@ -27,7 +33,7 @@ found, and which test now pins each property.
   [ct-verification.md](ct-verification.md#the-runtimes-aes-kernels).
 - Since the lowering (at `c29cd40`): the branch `src/codegen/emit.ts` puts in front of
   each of those four calls (`isAesSeam`, `src/features/simd/kernels.ts:89`;
-  `emitKernelArm`, `src/codegen/emit.ts:1737` today), and its end-to-end test
+  `emitKernelArm`, `src/codegen/emit.ts:2648` today), and its end-to-end test
   `tests/link/crypto_aes_agree`. On the kernel path GHASH reads H and its
   powers from `AesKey.roundKeys`, where the bitsliced path, `ghashLengths` and
   a non-12-byte IV's J0 read `AesKey.h` (`h[0]:h[1]`). `aesKey` and `aesKeyInto` write both
@@ -89,6 +95,13 @@ finding.
   that `aesKey` refuses each key. The vectors live in
   `tests/link/crypto_wycheproof_aead/`, taken at upstream commit `3fa63dd`
   with their own copy of the licence.
+- **Wycheproof, the raw counter** (added after this audit): the 14
+  ChaCha20-IETF cases of `chacha20_counter_test.json` run through `chacha20` in
+  the same two programs. 11 are valid, and 3 run the 32-bit counter past its
+  last value and are answered `null`. The file's other 28 cases are XChaCha20,
+  which `std` does not have; the suite counts them as skipped. The vectors are
+  in `tests/link/crypto_wycheproof/chacha20_counter.ts`, at upstream commit
+  `cb2308f`, because the file does not exist at `3fa63dd`.
 - **Differential run against OpenSSL** (not committed; it needs Node's
   `crypto`): 600 random AES-GCM messages (128- and 256-bit keys; IVs of 1, 7,
   8, 12, 13, 16, 17, 31, 32, 33, 64 and 100 bytes; AAD 0–70 bytes; plaintext
@@ -150,7 +163,7 @@ run at `x86-64-v3`.
 | A message shorter than a tag, and the tag alone, are handled | `total < 16` answers `null`; 16 bytes open to an empty plaintext only if it is the tag of nothing | "a sealed message shorter than a tag answers null", "sixteen zero bytes are not the tag of nothing", "the tag alone opens to an empty plaintext" (ChaCha); "open of 15 bytes …", "the tag alone, with the ciphertext left out, answers null", "GCM test case 1 opens to nothing" (AES) |
 | Every tail length is sealed and opened correctly | Absorb and XOR handle a partial last block | "seal then open gives the plaintext back for every length from 0 to 130" |
 | Poly1305's limb arithmetic does not overflow and reduces fully | The bounds in `poly1305Block`'s and `poly1305Finish`'s comments | Wycheproof chacha20_poly1305: 325 of 325 in `crypto_chacha20poly1305` and `_f64`, the `EdgeCasePoly1305`, `EdgeCasePolyKey` and `EdgeCaseTag` cases among them; RFC 8439 A.3 #5–#11 |
-| A ChaCha20 request that would wrap the 32-bit block counter is refused, not wrapped | `chacha20CounterFits`, in 64-bit arithmetic; the AEAD asks it from counter 1 | "counter 2^32 - 1 encrypts one block", "a 65th byte at counter 2^32 - 1 would wrap the counter, and answers null" |
+| A ChaCha20 request that would wrap the 32-bit block counter is refused, not wrapped | `chacha20CounterFits`, in 64-bit arithmetic; the AEAD asks it from counter 1 | "counter 2^32 - 1 encrypts one block", "a 65th byte at counter 2^32 - 1 would wrap the counter, and answers null", and the 3 invalid cases of Wycheproof's `chacha20_counter_test.json` |
 | GCTR's counter wraps as inc32 does, keeping J0's first 96 bits, and cannot reach J0's own value | `aesGcmCtr` adds in `u32`; `aesGcmLengthFits` states SP 800-38D's 2^32 - 2 block cap | "Wycheproof: 24 of 24 cases built for a chosen J0, the 32-bit counter wrapping in several, hold" |
 | A non-96-bit IV goes through GHASH (§7.1), and a 16-byte IV is not mistaken for J0 | `aesGcmJ0` hashes every length but 12, with the length block `0^64 ‖ [len(IV)]64` | GCM test cases 5, 6, 17, 18; Wycheproof's IVs of 8 to 2056 bits; "a 16-byte IV spelling J0 = IV ‖ 1 is hashed (SP 800-38D §7.1), not used as J0" |
 | An empty IV and a nonce of the wrong length are refused | Length checks before any work | "seal/open with an empty IV answers null"; Wycheproof `InvalidNonceSize` (ChaCha, nonces of 0–32 bytes) and "0 size IV is not valid" (AES) |
