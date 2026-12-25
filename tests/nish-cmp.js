@@ -21056,6 +21056,20 @@ const DECLARED = [
     changelog: "two modules may each keep a private class or interface of one name",
     why: `a private class of ${name} shares its name with another module's class, so its symbol carries its module's path; only the symbol's spelling moves (WP57 S3d)`,
   })),
+  // WP57 S3e: a class or interface renamed on import, which the seed refuses.
+  ...[
+    "class_import_rename",
+    "class_import_rename_pair",
+    "class_import_rename_private",
+    "class_import_rename_swap",
+    "class_import_rename_uses",
+    "iface_import_rename",
+  ].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "a class or interface may be renamed on import",
+    why: `${name} renames a class or interface on import, which the 0.75.0 seed refuses as NL2120; the candidate binds the local name to the declared class and compiles it (WP57 S3e)`,
+  })),
   // WP63 S2: `NET_LISTEN_RING` and the ring builtins are new to `nish:net`, so
   // the 0.41.0 seed refuses the program that calls them.
   {
@@ -35882,6 +35896,39 @@ const DECLARED = [
     changelog: "a cheaper wasm32 lowering for mulHigh",
     why: "wasm32's `mulHigh` adds one cross product into the middle column whole, where the reference masks both, so the function loses an `and`, a `lshr` and an `add` and renumbers",
   })),
+  // WP109 S11 (#3764): the two programs that count what an idle server and its request pool hold.
+  ...["tests/link/net_http_server_lazy_slots/main.ts", "tests/link/net_http_server_lazy_pool/main.ts"].flatMap(
+    (program) =>
+      byFinding("an HTTP server makes slots and requests when first used")(
+        "a case new in this change: it links the whole of nish/net/http-server, whose modules have moved since the reference's release",
+        {
+          [program]: [
+            "client.ll",
+            "ct.ll",
+            "gzip.ll",
+            "handler.ll",
+            "hkdf.ll",
+            "hmac.ll",
+            "http-compress.ll",
+            "http2-tls.ll",
+            "main.ll",
+            "mlkem.ll",
+            "net_tls_record_common_bytes.ll",
+            "p384.ll",
+            "peer.ll",
+            "peers.ll",
+            "quic-conn-cid.ll",
+            "record.ll",
+            "rig.ll",
+            "rsa-sign.ll",
+            "std_bytes.ll",
+            "taken.ll",
+            "tls.ll",
+            "zlib.ll",
+          ],
+        }
+      )
+  ),
   // WP109 S7 (#3764): std/json.ts's word paths, seen from the programs that call them.
   ...Object.entries({
     class_private_json: ["json-typed.ll"],
@@ -35890,6 +35937,7 @@ const DECLARED = [
     json_coerce: ["json-pointer.ll", "json-typed.ll", "json-value.ll"],
     json_coerce_differential: ["json-typed.ll", "main.ll"],
     json_coerce_stops: ["json-typed.ll"],
+    schema_presence: ["main.ll"],
     std_json_writer_arena: ["main.ll"],
     std_json_writer_plain: ["main.ll"],
   }).flatMap(([dir, files]) =>
