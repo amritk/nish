@@ -1,0 +1,1 @@
+`declare const origin` is an intersection of types, and a C variable is a scalar, a `CPtr` or a `declare class`

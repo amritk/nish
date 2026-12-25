@@ -17418,6 +17418,63 @@ attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end decl-ffi-pointer -->
 
+### A C variable: `declare const` and `declare let`
+
+C defines the variable, so the module declares `external global` and never an
+initialiser, and the symbol is the name as written (WP99 S8). Every read is a
+`load` where the source makes it and every assignment a `store`. The global is
+never spelled `constant`, even for a `declare const`: that word is a promise
+this compiler cannot check, that no code anywhere changes it. So `reload`
+below may change `level`, and the last read loads it again.
+
+<!-- cookbook:begin decl-ffi-global -->
+```ts
+declare const limit: i32
+declare let level: i32
+declare function reload(): void
+
+export const main = (): i32 => {
+  level = limit
+  reload()
+  return level
+}
+```
+
+```llvm
+@limit = external global i32
+@level = external global i32
+
+declare void @reload()
+declare void @nish_free_arena() #1
+
+define noundef i32 @nish_main() #0 {
+entry:
+  %0 = load i32, i32* @limit, align 4
+  store i32 %0, i32* @level, align 4
+  call void @reload()
+  %1 = load i32, i32* @level, align 4
+  ret i32 %1
+}
+
+define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {
+entry:
+  %0 = call i32 @nish_main()
+  call void @nish_free_arena()
+  ret i32 %0
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end decl-ffi-global -->
+
 ### A `string` parameter, borrowed as `const char *`
 
 A `string` in a `declare function` parameter is C's NUL-terminated
