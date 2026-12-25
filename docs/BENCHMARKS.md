@@ -6032,6 +6032,9 @@ The last two columns are as the script printed them, from unrounded timings, so 
 | `feed-cursor-row` | 10,936 / 15,003 (3,041) | 11,752 / 14,096 (2,963) | 816 / 907 |
 
 **A gain from `readRow` is not shown.** `feed-cursor-row` less `feed-cursor-walk` is +1,836 ns at the median and +36 ns at the min; between the copies it is +1,229 and +1,185. At the median the build's difference is more than both noise bands (300 and 907) but less than both builds' IQRs (3,041 and 3,638), so this run shows `readRow` no faster and does not resolve the slowdown beyond that spread. This run was noisier than the one at `143cf516` (`feed`'s band went from 49 to 1,734 ns at the median), so it does not show whether reading each `Mem` once moved the time either. What the row walk still does that the per-column walk does not is decode a 9-byte slot a column into `ints` and `spans`; this run does not measure how much of the time that is.
+
+Tried without the slots on 2026-12-25: [no gain shown](#cursorreadrow-without-a-slot-per-column-tried-no-gain-shown-2262).
+
 ### `feed-cursor-walk` against a C cursor twin
 
 `bench/sqlite/twin-cursor.c` is `feed-cursor-walk` written in C against SQLite's B-tree functions (`sqlite3BtreeFirst`, `sqlite3BtreeNext`, `sqlite3BtreeTableMoveto`, `sqlite3BtreeIndexMoveto`, `sqlite3BtreePayloadFetch`), with no adapter between: those functions are static in the amalgamation, so it `#include`s `sqlite3.c` and is compiled as one unit with the flags and `SQLITE_*` options the C twin compiles `sqlite3.c` with, in each threading mode. It finds each root page through `sqlite_schema` with the public API, opens one read transaction and four cursors before the timed loop, as the Nish side does, and must print `feed`'s line: every run here printed `rows 200000 checksum 1510587328`. It keeps the adapter's per-cursor state and does the adapter's work on it: a move drops the row's header, the first column read of a row checks `sqlite3BtreeCursorHasMoved` and walks the header once (to the cursor's key columns and one more), each column read makes the adapter's range, alias and field-count checks, an index entry's rowid is read off its record's end, and the seek key's `Mem` is cleared and set as `keyReset` and `keyI64` do. What still differs is the adapter's work around those calls and the Nish side's own: each exported call's handle-table lookup and the connection mutex it enters and leaves, the adapter's NULL-handle and no-row checks on a move, the module's calls into the adapter and the `Result` around each answer, and the Nish-compiled walk and fold. Two of the twin's paths are never taken on this database, and match the adapter only by reading the same code: a NULL text column (length 0, as `columnInto` answers) and a column read as an integer that holds text or a REAL (converted through `sqlite3VdbeSerialGet`, as the adapter converts it). The twin stops when `BEGIN` did not take the read lock (`sqlite3_txn_state`).
@@ -9460,6 +9463,386 @@ index 098e8dac..90289780 100755
      "$CC" "${common[@]}" "${optimise[@]}" ${slp[@]+"${slp[@]}"} ${lto_parts[@]+"${lto_parts[@]}"} ${lto_opts[@]+"${lto_opts[@]}"} \
        "${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"} "${inputs[@]}" ${link_libs[@]+"${link_libs[@]}"} ${gfx_libs[@]+"${gfx_libs[@]}"} "${syslibs[@]}" -o "$out" ;;
    wasm|wasm-host)
+```
+
+</details>
+
+<a id="cursorreadrow-without-a-slot-per-column-tried-no-gain-shown-2262"></a>
+
+## `Cursor.readRow` without a slot per column: tried, no gain shown (#2262)
+
+Measured on 2026-12-25. `Cursor.readRow` crosses the FFI once a row. The
+adapter writes each column as a 9-byte slot (a type byte and 8 bytes of value
+or length), and `std/sqlite.ts` decodes the slots into the caller's `ints` and
+`spans`. The change tried here takes the slots out: the adapter writes the
+type, offset and length straight into `spans`, and each integer as two `u32`
+halves into a `u32[]` the cursor keeps, in two passes so a refused row still
+writes nothing. The buffer goes from 11 to 16 bytes a column. The record of the
+slots themselves is
+[One call per row: `readRow`](#one-call-per-row-readrow), which left open how
+much of the time their decode is.
+
+**No gain was shown beyond the noise, so it is not in the tree.**
+`feed-cursor-row` is the workload that calls `readRow`. With the change it was
+67 ns slower a call at the median in run A and 79 ns faster in run B. At the
+minimum no difference was shown: 34 ns and 3 ns, inside those runs' bands of 43
+and 15 ns.
+
+The comparison moves more between runs than a band says. A band is two builds
+of the same code within one run, at most 40 ns at the median here. Base less
+change went from -67 to +79 ns at the median, 146 ns apart, and from -34 to
+-3 ns at the minimum, 31 ns apart, on the same two sides. With the base's code
+on every side it was still +27 ns at the median and +3 ns at the minimum. So
+these runs do not rule out a gain or a loss smaller than that spread.
+
+The base is `d34466dfe`; the change is the patch below, applied to it. The
+command, which builds the base's `main.ts` on its own `std/` and `runtime/`
+and interleaves the sides in every round:
+
+```
+node bench/sqlite/run.mjs --base d34466dfe --only feed,feed-cursor-walk,feed-cursor-row
+```
+
+12 interleaved rounds a run, three runs one after another with nothing else
+running, not pinned to a core. The host: 4 CPUs, `Intel(R) Xeon(R) Processor @
+2.60GHz`, x86_64, Linux 6.18.44, clang 18.1.3, SQLite 3.54.1. Every side of
+every run answered `rows 200000 checksum 1510587328 count 10000`.
+
+"Same code" is the base's code on all three sides, run first to size the
+noise. The copy is a second build of the changed side. Cells are nanoseconds a
+call, minimum / median, with the interquartile range in brackets. "Gain" is
+base less change as the bench prints it, so a positive number is the change
+being faster (it rounds after subtracting, so it can be 1 off the cells). The
+band is the build against its own copy.
+
+| Workload | Run | Base | Change | Change, copy | Gain, min / median | Band, min / median |
+| --- | --- | --- | --- | --- | --- | --- |
+| `feed-cursor-row` | Same code | 12,041 / 12,140 (55) | 12,038 / 12,114 (96) | 12,063 / 12,153 (109) | +3 / +27 | 25 / 40 |
+| `feed-cursor-row` | A | 12,049 / 12,093 (93) | 12,084 / 12,160 (111) | 12,040 / 12,144 (117) | -34 / -67 | 43 / 15 |
+| `feed-cursor-row` | B | 12,050 / 12,163 (81) | 12,053 / 12,083 (68) | 12,038 / 12,095 (56) | -3 / +79 | 15 / 11 |
+| `feed-cursor-walk` | Same code | 11,455 / 11,506 (69) | 11,473 / 11,543 (87) | 11,460 / 11,525 (65) | -18 / -37 | 12 / 18 |
+| `feed-cursor-walk` | A | 11,470 / 11,550 (96) | 11,549 / 11,632 (63) | 11,569 / 11,623 (150) | -79 / -82 | 20 / 10 |
+| `feed-cursor-walk` | B | 11,476 / 11,543 (139) | 11,553 / 11,662 (175) | 11,564 / 11,647 (59) | -77 / -120 | 10 / 15 |
+| `feed` | Same code | 21,259 / 21,400 (509) | 21,282 / 21,400 (165) | 21,241 / 21,361 (326) | -23 / 0 | 41 / 39 |
+| `feed` | A | 21,127 / 21,468 (276) | 21,688 / 21,853 (172) | 21,654 / 21,824 (106) | -561 / -386 | 34 / 30 |
+| `feed` | B | 21,297 / 21,389 (233) | 21,614 / 21,778 (247) | 21,681 / 21,798 (161) | -317 / -389 | 67 / 20 |
+
+The change had to beat the wider of the same-code run's two differences on
+`feed-cursor-row` (its band both times: 25 ns at the minimum and 40 ns at the
+median), at the minimum and at the median, in both runs. Run A fails on both.
+Run B passes at the median and fails at the minimum.
+
+`feed-cursor-row` less `feed-cursor-walk`, which reads the same rows a column
+at a time, at the median of the same side:
+
+| Run | Base, ns | Change, ns |
+| --- | --- | --- |
+| Same code | 634 | 571 |
+| A | 543 | 528 |
+| B | 620 | 421 |
+
+`feed` and `feed-cursor-walk` never call `readRow`, and both were slower with
+the change in both runs, by more than their bands. The cause was not measured.
+It also means a difference of this size on `feed-cursor-row` need not come
+from `readRow`.
+
+The change also grew the adapter: `runtime/sqlite/nish-sqlite.c` less
+`sqlite3.c` went from 18,526 to 18,730 bytes of `.text` at `-Oz`, 42 past its
+18,688 ceiling.
+
+### Not measured
+
+- Rows of another shape: `feed-cursor-row` reads one row shape, and a row
+  with more columns decodes more slots.
+- Another CPU, and instruction or cycle counts (`perf` is not on the host).
+
+<details><summary>The patch, against <code>d34466dfe</code></summary>
+
+```diff
+diff --git a/runtime/sqlite/nish-sqlite.c b/runtime/sqlite/nish-sqlite.c
+index 3d0ff53a5..2b1b25cd9 100644
+--- a/runtime/sqlite/nish-sqlite.c
++++ b/runtime/sqlite/nish-sqlite.c
+@@ -2249,7 +2249,10 @@ static int64_t unlocked_cursor_rowid(nishsqlite_cursor *cur) {
+         uint64_t v = 0;
+         if (sz >= 8) {
+           memcpy(&v, a + sz - 8, 8);
+-          v = __builtin_bswap64(v); /* the runtime is little-endian (readRow, below) */
++#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
++#error "this byte swap assumes a little-endian target"
++#endif
++          v = __builtin_bswap64(v);
+         } else {
+           for (u32 i = sz - sqlite3SmallTypeSizes[t]; i < sz; i++) v = v << 8 | a[i];
+         }
+@@ -2952,39 +2955,44 @@ NISH_SQLITE_CURSOR_ENTRY(int64_t, nishsqlite_cursor_previous_rowid, (int32_t h),
+ NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_step_status, (int32_t h), (h),
+                          unlocked_step_status(cur))
+ 
+-/* readRow: reads a list of columns of the current row in one call. `io` holds
+- * `n / 11` columns: first their indices, a little-endian u16 each, which it
+- * leaves as they are, then a slot of 9 bytes per column, in order: the type
+- * unlocked_cursor_column_type answers, then 8 bytes, a TEXT or BLOB
+- * column's length, or the value unlocked_cursor_column_i64 answers for the
+- * rest. No TEXT or BLOB is converted to a number. Each column's Mem is
+- * found once, under the one lock the caller holds. The bytes of TEXT and
+- * BLOB columns go to `text` in column order while they fit. Answers the
+- * length they need, SQLITE_TOOBIG past INT32_MAX, or the code column_type
+- * refuses the first bad column with, MISUSE with no row even for an empty
+- * list; after a refusal, or a length over `ntext`, the caller reads nothing
+- * from `io` or `text`. The slots are stored in the machine's order, which
+- * is little-endian on every target the runtime builds for. Codes are
+- * negated. */
+-#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
+-#error "readRow's slots are little-endian"
+-#endif
+-/* `column_value` for each listed column, with the checks it repeats per
++/* readRow: reads a list of `k` columns of the current row in one call. `io`
++ * holds four words per column, `nio` its length: the value's low and high
++ * halves, its type, then the column's index, which it leaves as it is. The
++ * type is the one unlocked_cursor_column_type answers. A column's
++ * type, offset and length go to `spans`, `nspans` its length, three per
++ * column: the offset and length of a TEXT or BLOB column's bytes in `text`,
++ * and 0 and 0 for the rest. The halves are the value
++ * unlocked_cursor_column_i64 answers for an INTEGER or FLOAT column, and 0
++ * for TEXT, BLOB and NULL: none is converted to a number. The bytes of TEXT
++ * and BLOB columns go to `text` in column order while they fit.
++ *
++ * The first pass reads, checks and sizes every column, keeping its answers in
++ * `io`; `spans` is written only by the second, once no column was refused
++ * and the bytes all fit `ntext`. So a refusal, or a length over `ntext`,
++ * leaves `spans` as it was, and the caller then reads nothing from `io`.
++ *
++ * Answers the length the bytes need, SQLITE_TOOBIG past INT32_MAX, or the
++ * code column_type refuses the first bad column with; SQLITE_MISUSE with no
++ * row even for an empty list, and when `io` or `spans` is too short for `k`
++ * columns. Codes are negated.
++ *
++ * It is `column_value` for each listed column, with the checks it repeats per
+  * column made once a row: the cursor's row, and its record's header, which
+  * is read only when a listed column is a field of the record. Each column
+  * answers what `column_value` would, in the same order, so the first refusal
+  * is the one a column-by-column read would meet. */
+-static int32_t unlocked_cursor_read_row(nishsqlite_cursor *cur, uint8_t *io, uint64_t n, uint8_t *text, uint64_t ntext) {
++static int32_t unlocked_cursor_read_row(nishsqlite_cursor *cur, uint32_t *io, uint64_t nio, int32_t k, int32_t *spans, uint64_t nspans, uint8_t *text, uint64_t ntext) {
+   if (cur == NULL || !cur->has_row) return -SQLITE_MISUSE;
+-  uint64_t ncols = n / 11, need = 0;
+-  uint8_t *out = io + 2 * ncols;
++  if (k < 0 || nio < 4 * (uint64_t)k || nspans < 3 * (uint64_t)k) return -SQLITE_MISUSE;
++  uint64_t need = 0;
+   int read = 0;
+-  for (uint64_t k = 0; k < ncols; k++, out += 9) {
+-    int32_t c = io[2 * k] | (io[2 * k + 1] << 8);
++  uint32_t *w = io;
++  for (int32_t i = 0; i < k; i++, w += 4) {
++    uint32_t c = w[3];
+     uint64_t v;
+     int32_t type;
+-    if (c >= cur->ncol) return -SQLITE_RANGE;
+-    if (c == cur->alias) {
++    if (c >= (uint32_t)cur->ncol) return -SQLITE_RANGE;
++    if ((int32_t)c == cur->alias) {
+       if (sqlite3BtreeCursorHasMoved(cur->bt)) return -SQLITE_ABORT;
+       v = (uint64_t)sqlite3BtreeIntegerKey(cur->bt);
+       type = SQLITE_INTEGER;
+@@ -2994,18 +3002,36 @@ static int32_t unlocked_cursor_read_row(nishsqlite_cursor *cur, uint8_t *io, uin
+         if (rc != SQLITE_OK) return -rc;
+         read = 1;
+       }
+-      if (c >= cur->nfields) return -SQLITE_SCHEMA;
+-      type = field_value(cur, c, &v, 1, text + need, need <= ntext ? ntext - need : 0);
++      if ((int32_t)c >= cur->nfields) return -SQLITE_SCHEMA;
++      int fits = need <= ntext;
++      type = field_value(cur, (int32_t)c, &v, 1, fits ? text + need : NULL, fits ? ntext - need : 0);
+       if (type == SQLITE_TEXT || type == SQLITE_BLOB) need += v;
+     }
+-    out[0] = (uint8_t)type;
+-    memcpy(out + 1, &v, 8);
++    w[0] = (uint32_t)v;
++    w[1] = (uint32_t)(v >> 32);
++    w[2] = (uint32_t)type;
++  }
++  if (need > INT32_MAX) return -SQLITE_TOOBIG;
++  if (need > ntext) return (int32_t)need;
++  int32_t off = 0;
++  w = io;
++  for (int32_t i = 0; i < k; i++, w += 4, spans += 3) {
++    int32_t type = (int32_t)w[2], len = 0, at = 0;
++    if (type == SQLITE_TEXT || type == SQLITE_BLOB) {
++      len = (int32_t)w[0];
++      at = off;
++      off += len;
++      w[0] = 0;
++    }
++    spans[0] = type;
++    spans[1] = at;
++    spans[2] = len;
+   }
+-  return need > INT32_MAX ? -SQLITE_TOOBIG : (int32_t)need;
++  return (int32_t)need;
+ }
+ 
+-NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_read_row, (int32_t h, uint8_t *io, uint64_t n, uint8_t *text, uint64_t ntext), (h, io, n, text, ntext),
+-                         unlocked_cursor_read_row(cur, io, n, text, ntext))
++NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_read_row, (int32_t h, uint32_t *io, uint64_t nio, int32_t k, int32_t *spans, uint64_t nspans, uint8_t *text, uint64_t ntext), (h, io, nio, k, spans, nspans, text, ntext),
++                         unlocked_cursor_read_row(cur, io, nio, k, spans, nspans, text, ntext))
+ 
+ /* Copies the current row's record, SQLite's record format whole (its header
+  * of varints, then its fields' bytes), into `buf`, `n` its length, and
+diff --git a/std/sqlite.ts b/std/sqlite.ts
+index ac81ef5ea..152f53a05 100644
+--- a/std/sqlite.ts
++++ b/std/sqlite.ts
+@@ -936,7 +936,16 @@ export class Statement {
+ // Cursor.countRange's two calls: the count, then its counts read back.
+ declare function nishsqlite_cursor_count_range(h: i32, lo: i64, hi: i64, n: u64): i32
+ declare function nishsqlite_cursor_counts_into(h: i32, out: i32[], n: u64): i64
+-declare function nishsqlite_cursor_read_row(h: i32, io: u8[], n: u64, text: u8[], ntext: u64): i32
++declare function nishsqlite_cursor_read_row(
++  h: i32,
++  io: u32[],
++  nio: u64,
++  k: i32,
++  spans: i32[],
++  nspans: u64,
++  text: u8[],
++  ntext: u64
++): i32
+ declare function nishsqlite_cursor_record(h: i32, buf: u8[], n: u64): i32
+ declare function nishsqlite_lend_code(): i32
+ 
+@@ -979,8 +988,11 @@ const countsWiden = (io: i32[], m: i64, out: i64[]): void => {
+  * `columnI64`).
+  */
+ export class Cursor {
+-  /** `readRow`'s answers from the adapter, sized by `selectRow`. */
+-  private rowIo: u8[]
++  /**
++   * Four words per column `selectRow` chose: its integer's low and high
++   * halves and its type, which the adapter writes, then its index.
++   */
++  private rowIo: u32[]
+   /** The adapter's handle. */
+   private handle: i32
+   /** The columns `selectRow` chose, -1 before it. */
+@@ -1342,7 +1354,7 @@ export class Cursor {
+   /**
+    * Chooses the columns `readRow` reads, in order; a column may repeat. The
+    * list holds until the next `selectRow`, so a loop chooses it once and
+-   * calls `readRow` per row. It keeps one buffer of 11 bytes per column,
++   * calls `readRow` per row. It keeps one buffer of 16 bytes per column,
+    * which grows to the longest list chosen and is otherwise reused, so a
+    * loop that reopens the cursor and chooses its columns again allocates
+    * nothing; it checks no index: `readRow` answers `SQLITE_RANGE` for one
+@@ -1357,25 +1369,20 @@ export class Cursor {
+     if (k > 0xffff) {
+       return Err(SQLITE_MISUSE)
+     }
+-    // Each index goes to the adapter as a little-endian u16; one outside
+-    // 0..65535 is sent as 65535, which no cursor has, so it is RANGE there.
+-    // A slot of 9 bytes per column follows, which `readRow` fills.
+-    // The last list's buffer is emptied and refilled, which keeps its
+-    // storage, so choosing the same columns again after a reopen allocates
+-    // nothing.
+-    const io: u8[] = this.rowIo
++    // One outside 0..65535 is sent as 65535, which no cursor has, so it is
++    // RANGE there. The last list's buffer is emptied and refilled, which
++    // keeps its storage, so choosing the same columns again after a reopen
++    // allocates nothing.
++    const io: u32[] = this.rowIo
+     while (io.length > 0) {
+       io.pop()
+     }
+     for (let i: i32 = 0; i < k && i < toI32(cols.length); i++) {
+-      const c: i32 = cols[i] < 0 || cols[i] > 0xffff ? 0xffff : cols[i]
+-      io.push(toU8(c & 0xff))
+-      io.push(toU8(c >> 8))
+-    }
+-    for (let i: i32 = 0; i < k; i++) {
+-      for (let b: i32 = 0; b < 9; b++) {
+-        io.push(0)
+-      }
++      const c: u32 = cols[i] < 0 || cols[i] > 0xffff ? 0xffff : toU32(cols[i])
++      io.push(0)
++      io.push(0)
++      io.push(0)
++      io.push(c)
+     }
+     this.nsel = k
+     return Ok()
+@@ -1412,8 +1419,17 @@ export class Cursor {
+     if (k < 0 || ni < k || ns / 3 < k) {
+       return Err(SQLITE_MISUSE)
+     }
+-    const io: u8[] = this.rowIo
+-    const n: i32 = nishsqlite_cursor_read_row(this.handle, io, toU64(io.length), text, toU64(text.length))
++    const io: u32[] = this.rowIo
++    const n: i32 = nishsqlite_cursor_read_row(
++      this.handle,
++      io,
++      toU64(io.length),
++      k,
++      spans,
++      toU64(spans.length),
++      text,
++      toU64(text.length)
++    )
+     if (n < 0) {
+       // The adapter answers minus a SQLite result code.
+       return Err(sqliteNegated(n))
+@@ -1421,46 +1437,13 @@ export class Cursor {
+     if (n > toI32(text.length)) {
+       return Ok(n)
+     }
+-    // The slots follow the 2k index bytes: a column's type, then 8
+-    // little-endian bytes, the integer, or a TEXT or BLOB column's length,
+-    // under 2^31 since the row's bytes fit `text`. Those bytes sit in `text`
+-    // one column after another, so each starts where the last one ended.
++    // The adapter wrote `spans`; an `i64[]` cannot cross to it, so each
++    // integer came back as two halves.
+     const nio: i32 = toI32(io.length)
+-    let at: i32 = toI32(toI64(k) + toI64(k))
+-    let s: i32 = 0
+-    let off: i32 = 0
+-    for (
+-      let i: i32 = 0;
+-      i < k && i < toI32(ints.length) && s >= 0 && s <= toI32(spans.length) - 3 && at >= 0 && at <= nio - 9;
+-      i++
+-    ) {
+-      const ty: i32 = toI32(io[at])
+-      spans[s] = ty
+-      if (ty === SQLITE_TEXT || ty === SQLITE_BLOB) {
+-        const len: i32 =
+-          toI32(io[at + 1]) | (toI32(io[at + 2]) << 8) | (toI32(io[at + 3]) << 16) | (toI32(io[at + 4]) << 24)
+-        ints[i] = 0
+-        spans[s + 1] = off
+-        spans[s + 2] = len
+-        const end: i64 = toI64(off) + toI64(len)
+-        off = len >= 0 && end <= toI64(n) ? toI32(end) : n
+-      } else {
+-        ints[i] =
+-          ty === SQLITE_NULL
+-            ? 0
+-            : toI64(
+-                toU64(io[at + 1]) |
+-                  (toU64(io[at + 2]) << toU64(8)) |
+-                  ((toU64(io[at + 3]) << toU64(16)) | (toU64(io[at + 4]) << toU64(24))) |
+-                  ((toU64(io[at + 5]) << toU64(32)) |
+-                    (toU64(io[at + 6]) << toU64(40)) |
+-                    ((toU64(io[at + 7]) << toU64(48)) | (toU64(io[at + 8]) << toU64(56))))
+-              )
+-        spans[s + 1] = 0
+-        spans[s + 2] = 0
+-      }
+-      s += 3
+-      at += 9
++    let at: i32 = 0
++    for (let i: i32 = 0; i < k && i < toI32(ints.length) && at >= 0 && at <= nio - 4; i++) {
++      ints[i] = toI64(toU64(io[at]) | (toU64(io[at + 1]) << toU64(32)))
++      at += 4
+     }
+     return Ok(n)
+   }
 ```
 
 </details>

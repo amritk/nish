@@ -238,10 +238,42 @@ the module that declares it. Call it there, from a function of your own in
 that module, or generate the module with `allow` naming only the functions a
 program imports.
 
+## Variables
+
+An `extern` variable is declared too: `declare const` when the header says
+`const`, `declare let` otherwise.
+
+```c
+extern int opened;
+extern const int limit;
+extern const char *version;
+extern const struct point origin;
+```
+
+```ts
+export declare let opened: i32
+export declare const limit: i32
+export declare let version: CPtr | null
+declare const origin: point & CPtr
+```
+
+Import one and use its name: a read loads C's current value. Only the module
+that declares a `declare let` may assign to it, so write a C variable through a
+C function, or through your own module's `declare let`. A pointer to an opaque
+struct has that struct's class as its type (`cell | null`), and any other
+pointer variable is a `CPtr`. That includes a `char *`, because C may free the
+text while you hold it: copy the name to a local, test it for `null` and pass
+it to [`readCString`](../language/memory.md). A struct variable is not
+exported, as a struct's layout is read only in its own module:
+`readStruct(origin)` there copies it, in a build with `--allow-panics`. A
+struct with a `volatile` field is listed and not bound. A program with threads
+may read a variable and not write it. See
+[C variables](interop.md#c-variables-declare-const-and-declare-let).
+
 ## What is not bound
 
-The comment at the end of the module names every function, struct and macro
-the command skipped, and why. Nothing is skipped silently. What it does not
+The comment at the end of the module names every function, variable, struct and
+macro the command skipped, and why. Nothing is skipped silently. What it does not
 bind today:
 
 - a variadic function (`printf`), one that takes a `va_list`, one that takes
@@ -274,7 +306,12 @@ bind today:
 - a function declared `_Noreturn` or `noreturn`, with a calling convention
   other than the C default (`ms_abi`), with another attribute in its type,
   or without a prototype (`int f()`, which C17 reads as unknown parameters);
-- a variable (`extern int counter`);
+- a variable that is an array, a union, a struct with no `declare class`,
+  `volatile`, thread-local, `static`, weak, `dllimport` on a Windows target,
+  or declared with an `asm` label, an `alias` attribute or its own alignment;
+  a variable called `errno`, or named like a function the C library or the
+  start-up code defines (`puts`, `main`); and every variable on wasm32, which
+  links none;
 - a name that is not an ASCII identifier: clang accepts `$` and Unicode
   letters in a C name (`get$value`, a Cyrillic `а` in `pаss`), which a Nish
   module does not copy. The declaration is listed, or the struct holding the
@@ -283,14 +320,14 @@ bind today:
 - a name Nish reserves (`eval`, `Array`, an out class name such as `OutI64`),
   and a name two declarations want: a function and a struct both called
   `stat`, or a macro with an enum constant's name. The function, then the out
-  class, then the struct, then the enum constant, then the macro keeps it; the
-  others are listed. A parameter with a reserved name is renamed with a
-  trailing `_` instead;
-- a function from another header the first one includes, unless `--include`
-  covers that header or `allow` names the function (both below). These are not
-  listed: only the functions of the header and of the headers `--include`
-  covers are, including those `allow` leaves out. A struct from any other
-  included header is never a `declare class`: a pointer to it is a `CPtr`.
+  class, then the struct, then the variable, then the enum constant, then the
+  macro keeps it; the others are listed. A parameter with a reserved name is
+  renamed with a trailing `_` instead;
+- a function or variable from another header the first one includes, unless
+  `--include` covers that header or `allow` names it (both below). These are
+  not listed: only the functions and variables of the header and of the headers
+  `--include` covers are, including those `allow` leaves out. A struct from any
+  other included header is never a `declare class`: a pointer to it is a `CPtr`.
 
 Write those by hand, beside the generated module, in a file of your own.
 
@@ -314,12 +351,13 @@ says so; pass it with `--overrides`:
 
 `header` is the header this file is for; a different header is refused.
 
-`allow` lists the functions to bind, as globs (`*` matches any run of
-characters, `?` any one character). Without it, every function in the
-header itself, and in the headers `--include` covers, is bound; with it, only the
-functions it names are, from whatever header declared them, and every other
-function is listed as not bound. It does not select structs, enums or macros:
-those still come from the header itself and the headers `--include` covers.
+`allow` lists the functions and variables to bind, as globs (`*` matches any
+run of characters, `?` any one character). Without it, every function and
+variable in the header itself, and in the headers `--include` covers, is bound;
+with it, only those it names are, from whatever header declared them, and every
+other function and variable of those headers is listed as not bound. It does not
+select structs, enums or macros: those still come from the header itself and the
+headers `--include` covers.
 
 `functions` sets a function's return and its parameters, by function name.
 
@@ -362,7 +400,7 @@ that is not bound (variadic, `static`, declared with an `asm` label, outside
 `allow`, or not in the header), a file with neither `allow` nor `functions`,
 an empty `functions`, an empty object for a function or a parameter, `"nullable": false`, `"readonly": false`, an empty
 `"buffer"`, `"nullable"` with `"buffer"`, an `allow` glob that matches no
-function, `"nullable"` on a parameter already bound as nullable or as an out
+function and no variable, `"nullable"` on a parameter already bound as nullable or as an out
 class or marked `_Nonnull` in the header, a `"return"` that asks for what the
 result already is, an `"owned"` free function that is not bound, or a key
 written twice in one object. Each function's override is checked once

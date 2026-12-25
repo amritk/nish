@@ -1539,6 +1539,13 @@ export const main = (): i32 => {
   signature (NL2746, NL2756). One module may `export declare function` and an
   opaque `export declare class Handle {}` for others to import; they are not
   re-exported.
+- **A C variable** is `declare const name: T` (read) or `declare let name: T`
+  (read and write), with no initialiser. Copy it to a local before a `!== null`
+  test. A `char *` is a `CPtr`; `errno` is `cErrno()`. An import of one only
+  reads it (NL2929): the declaring module writes it. A struct is
+  `declare const origin: Point & CPtr`, copied by `readStruct(origin)` and not
+  exported (NL2930). No write in a program with threads (NL3069), and no C
+  variable at all on wasm32 (NL2920).
 - **`nish:unsafe`** has `readCString(p)`, `const s: Stat = readStruct(p)` and
   `cErrno()` (read it straight after the call). The first two panic on `NULL`,
   so the no-panic default refuses them.
