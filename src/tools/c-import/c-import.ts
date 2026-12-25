@@ -18,12 +18,13 @@
 // the module's `Regenerate:` line, so running that line gives the same module.
 //
 // The output uses only what the language already has (§2.1). What it cannot
-// say — a function pointer, a variadic, a struct by value, `short` (D4) — is
+// say — a function pointer, a variadic, a struct by value — is
 // left out and listed in the `Not bound` block at the end, with the reason,
 // so the file says what the library offers that the binding does not. The
 // target's data model is written in the header comment, and
 // `src/driver/compilation.ts` refuses the module in a build for the other model (D3,
-// `src/tools/c-import/model.ts`).
+// `src/tools/c-import/model.ts`). A module that binds a plain `char` records
+// the signedness it took it for the same way.
 // The security record is `docs/security/c-import.md`.
 
 import { realPath, writeTextFile } from "../../driver/files"
@@ -35,7 +36,7 @@ import { resolveTarget } from "../../codegen/target"
 import { isCFunctionName } from "../../features/module-storage/c-global-rules"
 import { AST_BAD, AST_BIG, AST_ITEM, AstStream } from "./ast-stream"
 import { CJ_ARRAY, CJ_BOOLEAN, CJ_NUMBER, CJ_OBJECT, CJ_STRING, CJson } from "./cjson"
-import { C_IMPORT_MARKER, DATA_MODEL_LINE, dataModelOf } from "./model"
+import { C_IMPORT_MARKER, CHAR_SIGN_LINE, DATA_MODEL_LINE, charSignOf, dataModelOf } from "./model"
 
 /** How many macros one probe run evaluates. */
 const PROBE_BATCH: i32 = 64
@@ -176,6 +177,7 @@ const isOutName = (name: string): boolean =>
   name === "OutU64" ||
   name === "OutU8" ||
   name === "OutU16" ||
+  name === "OutI16" ||
   name === "OutF32" ||
   name === "OutF64"
 
@@ -942,6 +944,8 @@ class CMacro {
   value: i64 = 0
   type: string = ""
   line: i64 = 0
+  /** Whether the value depends on the sign of a plain `char`. */
+  plainChar: boolean = false
 }
 
 /** A file whose declarations the module binds: the header, or one under an `--include`. */
@@ -1215,6 +1219,8 @@ class Importer {
   classNames: StringSet
   /** The functions that may claim their name in the module. */
   fnNames: StringSet
+  /** The enumerators whose value depends on the sign of a plain `char`, for a constant spelled with one. */
+  charConsts: StringSet
   /** The status `failure` exits with. */
   failureStatus: i32 = 1
   curLine: i32 = 0
@@ -1225,6 +1231,8 @@ class Importer {
   pendingLayout: boolean
   lp64: boolean
   charUnsigned: boolean
+  /** Whether `valueType` read a plain `char` since this was last cleared. */
+  sawPlainChar: boolean = false
   hasAllow: boolean = false
   /** Whether `decideNames` has run: every struct's name is settled before any `fits`. */
   namesDecided: boolean = false
@@ -1261,14 +1269,13 @@ class Importer {
     this.usedOut = new StringSet()
     this.classNames = new StringSet()
     this.fnNames = new StringSet()
+    this.charConsts = new StringSet()
     this.pendingOut = []
     this.pendingLayout = false
     this.doc = new CJson()
     this.triple = triple
     this.lp64 = dataModelOf(triple) === "LP64"
-    // Plain `char` is unsigned only on aarch64 Linux among the targets; elsewhere
-    // it is signed, and Nish has no `i8` (D4).
-    this.charUnsigned = triple === "aarch64-unknown-linux-gnu"
+    this.charUnsigned = charSignOf(triple) === "unsigned"
     this.headerAbs = headerAbs
     this.cc = importCompiler()
   }
@@ -2113,6 +2120,8 @@ class Importer {
         }
       } else if (this.kindIs(child, "RecordDecl")) {
         this.readRecord(child, inHeader)
+      } else if (this.kindIs(child, "EnumDecl")) {
+        this.noteCharConsts(child)
       } else if (
         this.kindIs(child, "PackedAttr") ||
         this.kindIs(child, "AlignedAttr") ||
@@ -2149,6 +2158,7 @@ class Importer {
     let next: i64 = 0
     // Once one value cannot be read, the implicit ones after it count from it.
     let nextWhy = ""
+    this.noteCharConsts(node)
     this.trackRange(node)
     const children = this.inner(node)
     const n = this.count(children)
@@ -2187,6 +2197,29 @@ class Importer {
     }
   }
 
+  /**
+   * Adds each enumerator of enum declaration `node` whose value depends on the
+   * sign of a plain `char` to `charConsts`; one with no value of its own takes
+   * the answer of the one before it. An enum inside a struct is read for this
+   * alone: C sees its enumerators outside, so a macro may name one.
+   */
+  noteCharConsts(node: i32): void {
+    let plainChar = false
+    const children = this.inner(node)
+    const n = this.count(children)
+    for (let i = 0; i < n; i++) {
+      const child = this.doc.at(children, i)
+      if (this.kindIs(child, "EnumConstantDecl")) {
+        if (this.hasInitializer(child)) {
+          plainChar = this.readsPlainChar(child)
+        }
+        if (plainChar) {
+          this.charConsts.add(this.text(child, "name"))
+        }
+      }
+    }
+  }
+
   /** Whether enum declaration `node` lists any enumerator. */
   hasEnumerators(node: i32): boolean {
     const children = this.inner(node)
@@ -2208,6 +2241,43 @@ class Importer {
     for (let i = 0; i < this.count(inner); i++) {
       const child = this.doc.at(inner, i)
       if (!this.kindEndsWith(child, "Attr") && !this.kindEndsWith(child, "Comment")) {
+        return true
+      }
+    }
+    return false
+  }
+
+  /**
+   * Whether an expression under `node` depends on the sign of a plain `char`:
+   * a character constant above 127, a plain `char` conversion, or an
+   * enumerator that depends on it. A constant with a prefix (`L'\377'`) or a
+   * cast of a small value counts too, which asks for a line the module could do
+   * without, never the reverse.
+   */
+  readsPlainChar(node: i32): boolean {
+    if (this.kindIs(node, "CharacterLiteral")) {
+      // The value is clang's `unsigned`: '\377' is 4294967295 where `char` is
+      // signed. One from 256 up otherwise holds two characters or a wide one.
+      const value = parseI64(this.doc.numberText(this.member(node, "value")))
+      const signed: i64 = parseI64("4294967168")
+      return (value >= 128 && value < 256) || value >= signed
+    }
+    if (
+      this.kindIs(node, "DeclRefExpr") &&
+      this.charConsts.has(this.text(this.member(node, "referencedDecl"), "name"))
+    ) {
+      return true
+    }
+    const type = this.member(node, "type")
+    const desugared = this.text(type, "desugaredQualType")
+    const spelled = desugared.length > 0 ? desugared : this.text(type, "qualType")
+    if (spelled === "char" || spelled === "const char") {
+      return true
+    }
+    const children = this.inner(node)
+    const n = this.count(children)
+    for (let i = 0; i < n; i++) {
+      if (this.readsPlainChar(this.doc.at(children, i))) {
         return true
       }
     }
@@ -2491,6 +2561,9 @@ class Importer {
         builtin = builtin.length === 0 ? w : builtin
       } else if (w === "char" || w === "float" || w === "double" || w === "void" || w === "_Bool") {
         builtin = w
+      } else if (w === "bool" && this.typedefs.get(w, -1) < 0) {
+        // clang prints `_Bool` as `bool` wherever `<stdbool.h>` names it.
+        builtin = "_Bool"
       } else {
         named = w
       }
@@ -2623,10 +2696,7 @@ class Importer {
         t.sign = CHAR_SIGNED
       }
     } else if (builtin === "short") {
-      if (!isUnsigned) {
-        return refusedType("`short`, which has no Nish type")
-      }
-      t.scalar = "u16"
+      t.scalar = isUnsigned ? "u16" : "i16"
     } else if (builtin === "double") {
       if (longs > 0) {
         return refusedType("`long double`")
@@ -2676,13 +2746,11 @@ class Importer {
       return t.scalar
     }
     if (t.base === BASE_CHAR) {
-      if (t.sign === CHAR_UNSIGNED || (t.sign === CHAR_PLAIN && this.charUnsigned)) {
-        return "u8"
+      if (t.sign === CHAR_PLAIN) {
+        this.sawPlainChar = true
+        return this.charUnsigned ? "u8" : "i8"
       }
-      if (t.sign === CHAR_SIGNED) {
-        return "!`signed char`, which has no Nish type"
-      }
-      return `!plain \`char\`, which is signed on ${this.triple} and has no Nish type`
+      return t.sign === CHAR_UNSIGNED ? "u8" : "i8"
     }
     if (t.base === BASE_RECORD) {
       return `!a ${t.tag.startsWith("union") ? "union" : "struct"} passed by value`
@@ -2704,7 +2772,11 @@ class Importer {
     const r = this.records[index]
     if (r.fit === FIT_UNKNOWN) {
       r.fit = FIT_DECIDING
+      // Decided once and kept, so whether a declaration read a plain `char` is
+      // the reader's to learn from its own walk, never from the first `fits`.
+      const saw = this.sawPlainChar
       r.why = this.whyNotClass(r)
+      this.sawPlainChar = saw
       r.fit = r.why.length === 0 ? FIT_YES : FIT_NO
     }
     return r.fit === FIT_YES
@@ -2805,6 +2877,8 @@ class Importer {
     if (
       value !== "i32" &&
       value !== "i64" &&
+      value !== "i8" &&
+      value !== "i16" &&
       value !== "u8" &&
       value !== "u16" &&
       value !== "u32" &&
@@ -2812,7 +2886,7 @@ class Importer {
       value !== "f32" &&
       value !== "f64"
     ) {
-      return `!an array of \`${value === "boolean" ? "_Bool" : value}\` (an array field holds only i32, i64, u8, u16, u32, u64, f32 and f64)`
+      return `!an array of \`${value === "boolean" ? "_Bool" : value}\` (an array field holds only i32, i64, i8, i16, u8, u16, u32, u64, f32 and f64)`
     }
     return `Record<integer<0, ${this.word(`${t.length - 1}`, AS_INTEGER)}>, ${value}>`
   }
@@ -3113,6 +3187,7 @@ class Importer {
     }
     const values = new StringMap()
     const texts: string[] = []
+    const chars = new StringSet()
     let answer = ast.next()
     while (answer === AST_ITEM) {
       // The probe holds the whole header again: only its enums are parsed.
@@ -3129,6 +3204,9 @@ class Importer {
           if (name.startsWith("__nish_")) {
             values.set(name, texts.length)
             texts.push(this.constantValue(child))
+            if (name.startsWith("__nish_v_") && this.readsPlainChar(child)) {
+              chars.add(name)
+            }
           }
         }
       }
@@ -3142,6 +3220,7 @@ class Importer {
       const m = this.macros[i]
       if (m.why.length === 0 && m.type !== "string") {
         this.typeMacro(m, values, texts)
+        m.plainChar = chars.has(`__nish_v_${m.name}`)
       }
     }
   }
@@ -3878,7 +3957,11 @@ class Importer {
    */
   enumConstType(e: CEnum): string {
     const t = this.enumScalar(e)
-    return t.pointers === 0 && t.base === BASE_SCALAR && t.scalar !== "boolean" ? t.scalar : ""
+    if (t.pointers > 0 || (t.base !== BASE_SCALAR && t.base !== BASE_CHAR)) {
+      return ""
+    }
+    const scalar = this.valueType(t)
+    return scalar === "boolean" ? "" : scalar
   }
 
   /**
@@ -4084,7 +4167,10 @@ class Importer {
 
   /** The whole generated module. */
   emit(args: CImportArgs): string {
+    const head = new StringBuilder()
     const out = new StringBuilder()
+    // Whether anything the module binds took a plain `char` for this target's.
+    let plainChar = false
     const regenerate = new StringBuilder()
     regenerate.add(`${CLI} c-import ${shellWord(args.header)}`)
     if (args.overrides.length > 0) {
@@ -4092,9 +4178,9 @@ class Importer {
     }
     regenerate.add(args.repeated)
     regenerate.add(` --target ${this.triple} -o ${shellWord(basename(args.out))}`)
-    out.add(`${C_IMPORT_MARKER} from ${this.word(args.header, AS_COMMENT)}. Do not edit; regenerate it.\n`)
-    out.add(`// Target: ${this.word(this.triple, AS_COMMENT)}\n`)
-    out.add(`${DATA_MODEL_LINE}${dataModelOf(this.triple)}\n`)
+    head.add(`${C_IMPORT_MARKER} from ${this.word(args.header, AS_COMMENT)}. Do not edit; regenerate it.\n`)
+    head.add(`// Target: ${this.word(this.triple, AS_COMMENT)}\n`)
+    head.add(`${DATA_MODEL_LINE}${dataModelOf(this.triple)}\n`)
     out.add(`// Regenerate: ${this.word(regenerate.toText(), AS_COMMENT)}\n\n`)
 
     // The report lists what is not bound in header order: each entry carries
@@ -4114,6 +4200,7 @@ class Importer {
       if (this.selected(f.name, f.inHeader)) {
         this.pendingOut = []
         this.pendingLayout = false
+        this.sawPlainChar = false
         let decl = this.functionDecl(f, true)
         if (!decl.startsWith("!") && (isNameReserved(f.name) || isOutName(f.name))) {
           decl = "!its name is a word or type Nish reserves"
@@ -4133,6 +4220,7 @@ class Importer {
           functions.add(`${this.docComment(f.doc)}${shown}\n`)
           names.set(f.name, owners.length)
           owners.push(`the function \`${f.name}\``)
+          plainChar = plainChar || this.sawPlainChar
           for (const item of this.pendingOut) {
             this.usedOut.add(item)
           }
@@ -4149,6 +4237,7 @@ class Importer {
       "OutU32",
       "OutI64",
       "OutU64",
+      "OutI16",
       "OutU8",
       "OutU16",
       "OutF32",
@@ -4169,7 +4258,9 @@ class Importer {
       const r = this.records[i]
       if (r.inHeader && r.complete && r.className.length > 0) {
         if (this.fits(i)) {
+          this.sawPlainChar = false
           this.emitClass(i, out, done)
+          plainChar = plainChar || this.sawPlainChar
           names.set(r.className, owners.length)
           owners.push(`the struct \`${r.key}\``)
         } else {
@@ -4195,6 +4286,7 @@ class Importer {
     for (let i = 0; i < this.vars.length; i++) {
       const v = this.vars[i]
       if (this.selected(v.name, v.inHeader)) {
+        this.sawPlainChar = false
         const decl = this.variableDecl(v)
         const why = decl.startsWith("!")
           ? decl.slice(1)
@@ -4204,6 +4296,7 @@ class Importer {
           reportLines.push(v.inHeader ? v.line : this.place(toI32(this.files.length), i))
         } else {
           variables.add(`${this.docComment(v.doc)}${decl}\n`)
+          plainChar = plainChar || this.sawPlainChar
         }
       } else if (v.inHeader) {
         report.push(reportLine(v.name, '"allow" does not name it'))
@@ -4213,13 +4306,15 @@ class Importer {
 
     const consts = new StringBuilder()
     for (const e of this.enums) {
+      this.sawPlainChar = false
+      const type = e.inHeader ? this.enumConstType(e) : ""
+      const charTyped = this.sawPlainChar
       for (
         let j = 0;
         e.inHeader && j < e.constNames.length && j < e.constValues.length && j < e.constLines.length;
         j++
       ) {
         const name = e.constNames[j]
-        const type = this.enumConstType(e)
         let why = j < e.constWhys.length ? e.constWhys[j] : ""
         if (why.length === 0 && !isIdent(name)) {
           why = "its name is not an ASCII identifier"
@@ -4234,6 +4329,7 @@ class Importer {
           report.push(reportLine(name, why))
           reportLines.push(e.constLines[j])
         } else {
+          plainChar = plainChar || charTyped || this.charConsts.has(name)
           consts.add(
             `${this.docComment(j < e.constDocs.length ? e.constDocs[j] : "")}export const ${this.word(name, AS_IDENT)}: ${this.word(type, AS_IDENT)} = ${this.word(`${e.constValues[j]}`, AS_INTEGER)}\n`
           )
@@ -4255,6 +4351,7 @@ class Importer {
           `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, AS_IDENT)}: string = ${this.word(m.body, AS_STRING)}\n`
         )
       } else {
+        plainChar = plainChar || m.plainChar
         consts.add(
           `${this.docComment(this.docAbove(m.line))}export const ${this.word(m.name, AS_IDENT)}: ${this.word(m.type, AS_IDENT)} = ${this.word(`${m.value}`, AS_INTEGER)}\n`
         )
@@ -4280,7 +4377,11 @@ class Importer {
       }
       out.add(" */\n")
     }
-    return out.toText()
+    if (plainChar) {
+      head.add(`${CHAR_SIGN_LINE}${charSignOf(this.triple)}\n`)
+    }
+    head.add(out.toText())
+    return head.toText()
   }
 }
 

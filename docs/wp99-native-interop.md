@@ -214,6 +214,29 @@ the line that table cites for the cap, which is now `AST_BYTES_DEFAULT`. The
 flags are described in the
 [user guide](guide/using-nish/c-import.md).
 
+#### After S2
+
+`signed char`, `short`, `_Bool` and plain `char` have a type, so
+`ncurses.h` binds 434 functions (371 typed, 65 untyped positions, 431 at
+C's cost), where it bound 357. The rows below are the survey run with S2 and
+S8 both in the compiler, because S8 landed first and binds the headers' C
+variables. S2 alone took `ncurses.h` from 318 entries left out to 240, and
+S8 took it to 231.
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `png.h` | 228 | 5 | 398 | 223 | 69 |
+| `sqlite3.h` | 236 | 64 | 239 | 215 | 75 |
+| `expat.h` | 40 | 32 | 9 | 36 | 35 |
+| `ncurses.h` | 434 | 371 | 65 | 431 | 231 |
+| `runtime/sqlite/sqlite3.h` (vendored) | 243 | 67 | 243 | 222 | 77 |
+| `tests/c-import/survey.h` (fixture) | 28 | 21 | 7 | 27 | 13 |
+
+The other headers' rows do not move. An `i8` and an `i16` cross `signext`, so a
+call costs what C's own does; a result has none on AArch64 Linux and 64-bit
+Windows, whose C ABI leaves its high bits undefined, and is extended by the
+caller, as C's own caller does there.
+
 ## 4. What "first-class" means here
 
 A library author in C, C++ or Rust should be able to do all of these.

@@ -373,7 +373,7 @@ messages are exact for the cases cited; other entries quote the checker
   `` `Math.sqrt` requires an f64 argument, got i32 (use --number-mode f64 or toF64(x)) ``
   (`reject_math_i32`)
 - **conversion of a non-number**:
-  `` `toI32` expects a number (i32, i64, u8, u16, u32, u64, f32, or f64), got string ``
+  `` `toI32` expects a number (i32, i64, i8, i16, u8, u16, u32, u64, f32, or f64), got string ``
   (`reject_toi32_string`)
 - **I/O with the wrong type**:
   `` `readFileSync` expects an argument of type string, got i32 ``

@@ -32,6 +32,7 @@ trusted to describe the library: one that names nothing in the header, or
 changes nothing, is refused, but a hostile overrides file can still make a
 binding wrong (CI-A4). A module written for one data model is refused by a
 build for the other (NL3062).
+One whose plain `char` has the other sign is refused too (NL3073).
 
 Eight findings were fixed while the code was written or reviewed (CI-5, CI-6 and CI-7,
 Medium; CI-1, CI-2, CI-3, CI-8 and CI-9, Low); two are open (CI-4, accepted,
@@ -59,9 +60,10 @@ accepted limit (CI-A8) and one property no test reaches.
 | `src/tools/c-import/c-import.ts` | `cImport`, `parseArgs`, `takeFlag`, `takesValue`, `lacksValue`, `byteLimit`, `byteCount`, `isStdName`, `unsafePath`, `anyUnsafe`, `fileBytes`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `clangArgs`, `addSource`, `textCap`, `takeSource`, `covers`, `losesHeader`, `bindFile`, `boundFile`, `bindIncluded`, `openDump`, `parseItem`, `endDump`, `unreadable`, `tooMuch`, `dumpAst`, `trackLoc`, `trackRange`, `trackRest`, `docOf`, `readHeader`, `readDecl`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `selected`, `allowed`, `namesVariable`, `readVariable`, `desugaredType`, `holdsVolatile`, `variableDecl`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimName`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `firstDeclarator`, `closingParen`, `emittable`, `isIdent`, `isPrintable` and `reportLine` |
 | `src/tools/c-import/cjson.ts` | `CJson`, the JSON reader the AST, the macro probe's AST and the overrides file go through, with its depth and value limits (`parsePart` reads one declaration out of a larger buffer) |
 | `src/tools/c-import/ast-stream.ts` | `AstStream`, which reads clang's AST dump one top-level declaration at a time, with its limit on one declaration |
-| `src/tools/c-import/model.ts` | `dataModelOf`, `dataModelRefusal` |
+| `src/tools/c-import/model.ts` | `dataModelOf`, `dataModelRefusal`, `charSignOf`, `otherCharSignAt`, `charSignMessage` |
 | `src/driver/compilation.ts` | the call into `dataModelRefusal` that raises NL3062 |
-| `src/features/fnrefs/fnrefs.ts` | `checkCallbackArgument`, the refusals of a C callback (NL2877 to NL2882) |
+| `src/features/fnrefs/fnrefs.ts` | `checkCallbackArgument`, the refusals of a C callback (NL2877 to NL2882); `refuseCharSign`, the call into `otherCharSignAt` that raises NL3073 |
+| `src/checker/visibility.ts` | `charSignOfBuild`, the signedness the build's target gives a plain `char` |
 | `src/features/fnrefs/emit.ts` | `callbackEntry`, the C-ABI entry and its thread and lifetime guard, and the counters around the registering call |
 | `runtime/runtime.c` | `nish_set_panic_hook`, `nish_panic_tell`, `nish_say`, `nish_say_escaped`, `nish_die_with`, `nish_fatal_exit`, `nish_panic`, `nish_panic_chain`, `nish_panic_claim` and `nish_init` only; [`runtime.md`](runtime.md) owns the rest of the file |
 | `scripts/build.sh` | the `--lib` branch and its export list only |
@@ -275,7 +277,7 @@ gets its own class, so two C types never share one. An array field's length
 is the decimal clang wrote in the field's type (`arrayType` reads `T [N]` and
 nothing else; a length that is not plain digits, a flexible member, a zero
 length and an array of arrays are listed); the last index, the length less
-one, is written through `word` as an integer (`arrayField`), and its element is one of `i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
+one, is written through `word` as an integer (`arrayField`), and its element is one of `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`,
 `f32` or `f64`, which a `declare class` lays out inline at C's size and
 alignment for an element of that type; any other element, and an element type
 with its own `aligned` attribute, leaves the struct listed. In a
@@ -363,6 +365,30 @@ LP64 build is tested; the other direction is the same comparison.
 
 Tests: `tests/link/c_import_data_model` (an ILP32 module in an LP64 build, the
 whole message), `c-import: the data model is read through CRLF line ends`.
+
+### A module for another plain `char`
+
+A plain `char` is signed on x86-64, on Apple's arm64 and on wasm32, and
+unsigned on AArch64 Linux, so a binding of one is right for one of the two only:
+`charSignOf` reads the target, and a module that binds a plain `char` by value,
+in a field, behind an out pointer or as a variable records it on its fourth line. So does one
+with an enumerator or a macro whose value the sign decides (`'\377'`,
+`(char)200`, or a constant spelled with one: `readsPlainChar`).
+`otherCharSignAt` makes a build whose target disagrees refuse the module with
+NL3073, rather than read a byte above 127 as another number. A module that binds
+none has no line and is not refused. A value the preprocessor chose
+(`#ifdef __CHAR_UNSIGNED__`, `CHAR_MIN`, `CHAR_MAX`) leaves nothing in clang's tree to see,
+and neither does an expression inside a type, whose array length clang prints
+already folded (`int a['\377' < 0 ? 1 : 2]`), so neither asks for a line. The other limits of the check are the data
+model's above: it guards against a stale generated module, not a forged one.
+
+Tests: `tests/link/c_import_char_sign` (a module for an unsigned `char` in a
+build where it is signed, the whole message), `tests/c-import/chars.h` for both
+targets, and in `tests/run.js` `c-import: a constant that depends on whether plain
+char is signed records the sign, and one that does not records nothing` and
+`c-import: a character constant, a cast to char or its typedef, a macro, …`.
+What `charSignOf` and `charSignOfBuild` answer for wasm32 and for Apple's arm64
+is read from the ABI and not tested.
 
 ### A Nish function C calls back
 

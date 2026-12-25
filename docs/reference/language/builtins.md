@@ -429,13 +429,14 @@ the rules are here.
 
 | Function | Takes | Gives |
 | --- | --- | --- |
-| `toI32`, `toI64`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64` | any number | the type it names |
+| `toI32`, `toI64`, `toI8`, `toI16`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64` | any number | the type it names |
 | `f64ToBits`, `bitsToF64` | `f64`, `i64` | `i64`, `f64` |
 | `f32ToBits`, `bitsToF32` | `f32`, `i32` | `i32`, `f32` |
 | `Number` | `string \| i32 \| i64 \| f64 \| boolean` | `f64` |
 | `parseInt`, `parseFloat` | `string` | `i32`, `f64` |
 
-**To an integer (`toI32`, `toI64`, `toU8`, `toU16`, `toU32`, `toU64`).** An
+**To an integer (`toI32`, `toI64`, `toI8`, `toI16`, `toU8`, `toU16`, `toU32`,
+`toU64`).** An
 integer source wider than the target wraps: it keeps its low bits. One of the
 same width keeps every bit, whatever its signedness. A narrower one is
 extended by its **own** signedness, sign-extended when it is signed and
@@ -557,8 +558,8 @@ be shadowed, as every builtin import (above). A user function of the same
 name, with no import, is the user's function, as with every builtin.
 
 **`uncheckedGet` and `uncheckedSet` take an array of numbers**: `i32`,
-`i64`, `u8`, `u16`, `u32`, `u64`, `f32` or `f64` elements, and nothing else
-is `` `uncheckedGet` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or f64), got string[] ``
+`i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32` or `f64` elements, and nothing else
+is `` `uncheckedGet` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or f64), got string[] ``
 (NL2455). A number is copied in and out and held by nothing, so the store
 needs none of the escape and inline-array reasoning `xs[i] = v` carries. The
 index is an `i32`, and an `f64` one is
@@ -939,7 +940,7 @@ otherwise.
 
 **`T` is `u32` or `u64`, one type for every operand.** A mask is a bit
 pattern, and the unsigned words are the only types whose all-ones is not also
-a number with a sign: `i32`, `i64`, the narrow `u8` and `u16`, a ranged
+a number with a sign: `i32`, `i64`, the narrow `i8`, `i16`, `u8` and `u16`, a ranged
 integer (an `i32` underneath, and named so), `f32`, `f64` and `boolean` are
 each `` `ctEq` takes u32 or u64 operands (convert with toU32 or toU64), got i64 ``
 (NL2399). A boolean in particular is not a mask: `ctEq` makes the mask

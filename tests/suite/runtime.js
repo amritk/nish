@@ -3825,6 +3825,39 @@ export const arrayChecksSections = async () => {
       } else if (matrix !== null) {
         check("ovf_matrix: links", false, String(matrix.stderr))
       }
+      // i8_i16_overflow is the same at the two narrow widths, and a recursive i8 sum.
+      const narrowLl = caseLl("i8_i16_overflow")
+      const narrowExe = path.join(buildDir, "i8_i16_overflow")
+      const narrow = fs.existsSync(narrowLl) ? linkNative(narrowExe, narrowLl) : null
+      if (narrow !== null && narrow.status === 0) {
+        const words = [
+          "add",
+          "subtract",
+          "multiply",
+          "negate",
+          "add",
+          "add",
+          "subtract",
+          "multiply",
+          "subtract",
+          "add",
+        ]
+        const failed = []
+        for (let k = 0; k < words.length; k++) {
+          const needle = `attempt to ${words[k]} with overflow`
+          const run = spawnSync(narrowExe, [String(k)], { encoding: "utf8" })
+          if (run.status !== 1 || !run.stderr.includes(needle) || run.stdout !== "") {
+            failed.push(`case ${k}: want "${needle}", got ${shown(run)}`)
+          }
+        }
+        check(
+          `i8_i16_overflow: each of the ${words.length} operations exits 1 with its own "attempt to ... with overflow" and prints nothing`,
+          failed.length === 0,
+          failed.join("\n")
+        )
+      } else if (narrow !== null) {
+        check("i8_i16_overflow: links", false, String(narrow.stderr))
+      }
       const repro = path.join(buildDir, "ovf_repro_speed")
       const built = spawnNish(
         [path.join(casesDir, "ovf_repro.ts"), "-o", `${repro}.ll`, "--link", repro, "--profile", "speed"],
