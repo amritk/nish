@@ -1,0 +1,1 @@
+{"file":"tests/link/class_import_rename_taken/main.ts","line":3,"column":10,"endLine":3,"endColumn":22,"severity":"error","code":"NL2076","doc":"docs/reference/diagnostics/nl2xxx.md#nl2076","message":"`Own` is already declared in this module"}
