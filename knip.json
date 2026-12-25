@@ -67,6 +67,6 @@
     "solid-js",
     "vue"
   ],
-  "ignoreBinaries": ["clang", "ld.lld", "llc", "llvm-as", "llvm-dwarfdump", "llvm-link", "llvm-size", "openssl", "opt", "size", "nish", "unshare", "wrk", "taskset", "strace", "h2load", "script", "gdb", "lldb", "fish", "ffmpeg", "prlimit"],
+  "ignoreBinaries": ["clang", "ld.lld", "llc", "llvm-as", "llvm-dwarfdump", "llvm-link", "llvm-nm", "llvm-size", "openssl", "opt", "size", "nish", "unshare", "wrk", "taskset", "strace", "h2load", "script", "gdb", "lldb", "fish", "ffmpeg", "prlimit"],
   "ignoreExportsUsedInFile": false
 }
