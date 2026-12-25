@@ -481,10 +481,11 @@ export const planFailures = (ciScope, root, dealt, tree = ciScope.readTree(root)
       if (!tree.sections.includes(key)) {
         wrong.push(`${name}: the suite has no section ${key}`)
       }
-      if ((dealt[key]?.pinned ?? (dealt[key] ? 0 : 1)) !== shard) {
-        wrong.push(
-          `${name}: a run of the whole suite has ${key} in shard ${dealt[key]?.pinned ?? 1}, not ${shard}`
-        )
+      // `bench`'s steps read the compiler every shard builds and nothing the
+      // section writes, so a full run may deal the section to another shard.
+      const at = dealt[key]?.pinned ?? (dealt[key] ? "any shard" : 1)
+      if (name !== "bench" && at !== shard) {
+        wrong.push(`${name}: a run of the whole suite has ${key} in ${at}, not in shard ${shard}`)
       }
       const needs = ciScope.needsOf([key], [])
       if (!needs.includes(name)) {

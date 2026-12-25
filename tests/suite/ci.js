@@ -4653,6 +4653,7 @@ export const workflowPermissionsSections = async () => {
     // above asks only half their decision. `decide` must still turn each on for
     // every other file its commands open. A section run by tests/run.js is left
     // out: a shard runs it when the lane is off.
+    const tree = ciScope.readTree(root)
     const PROGRAM = /^(std|tests\/cases|tests\/link|tests\/differential\/corpus)\//
     const harnessGaps = ciScope.LANES.filter((l) => l.harness).flatMap(({ name }) =>
       Object.entries(laneCommands[name])
