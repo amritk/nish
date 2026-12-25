@@ -14,7 +14,7 @@ import { extraArgs as corpusArgs } from "../self/corpus.js"
 import { panicOracle } from "../panics-oracle.js"
 import { blockingStdio } from "../stdio.js"
 import { suiteSource } from "../suite-source.js"
-import { exactFlagsAt, exactLists, START_MARK, sectionKeys } from "./sections.js"
+import { creditedList, exactFlagsAt, exactLists, sectionKeys } from "./sections.js"
 
 export const require = createRequire(import.meta.url)
 
@@ -624,26 +624,36 @@ export const only = withoutSeed(
         )
     )
 ).find((arg) => !arg.startsWith("-"))
-export const cases = fs
-  .readdirSync(casesDir)
-  .filter((f) => f.endsWith(".ts"))
-  .map((f) => f.slice(0, -3))
-  .sort()
+const creditedCases = (names) => creditedList(names, casesDir, (name) => path.join(casesDir, `${name}.ts`))
+export const cases = creditedCases(
+  fs
+    .readdirSync(casesDir)
+    .filter((f) => f.endsWith(".ts"))
+    .map((f) => f.slice(0, -3))
+    .sort()
+)
 export const linkDir = path.join(root, "tests", "link")
-export const linkTests = fs.existsSync(linkDir)
-  ? fs
-      .readdirSync(linkDir)
-      .filter((d) => fs.existsSync(path.join(linkDir, d, "main.ts")))
-      .sort()
-  : []
+export const linkTests = creditedList(
+  fs.existsSync(linkDir)
+    ? fs
+        .readdirSync(linkDir)
+        .filter((d) => fs.existsSync(path.join(linkDir, d, "main.ts")))
+        .sort()
+    : [],
+  linkDir,
+  (name) => path.join(linkDir, name, "main.ts")
+)
 /**
  * What `--sections`, `--links` and `--cases` name, or `null` in a run given
  * none of them (tests/suite/sections.js). It is read before the compiler under
  * test is built, so a misspelt name stops the run at once.
  *
  * An exact run has no filter: `only` is undefined, so a section it picks makes
- * every check it has. `--cases` limits the golden run alone (`goldenCases`); a
- * section that walks `tests/cases` still walks all of it.
+ * every check it has. Two sections check what the run itself did, and so check
+ * less: `linkSpecimensSize0` has only the sets of defines the run linked with,
+ * and the floor under what `panicOracle` read is a whole run's alone. `--cases`
+ * limits the golden run alone (`goldenCases`); a section that walks
+ * `tests/cases` still walks all of it.
  */
 export const EXACT = (() => {
   const known = { sections: sectionKeys(root), links: linkTests, cases }
@@ -656,14 +666,6 @@ export const EXACT = (() => {
 })()
 /** Whether the run may reach the section `key`: every run but an exact one that leaves it out. */
 export const picks = (key) => EXACT === null || EXACT.sections.has(key)
-/**
- * Mark the end of start-up for `scripts/section-reads.mjs`, which reads a trace
- * of the run: what is read after this is a section's. The path does not exist,
- * and the attempt to open it is all there is to see.
- */
-export const markStartUpOver = () => {
-  fs.existsSync(START_MARK)
-}
 
 // ---- The compiler under test -----------------------------------------------------
 //
@@ -771,12 +773,19 @@ export const caseEnv = (file) => {
   return env
 }
 
-export const selectedCases = cases.filter((name) => !only || name.includes(only))
+export const selectedCases = creditedCases(cases.filter((name) => !only || name.includes(only)))
 /** The first of the `linked` cases without `--threads` and the first with it: what `linkSpecimensSize0` links again. */
 export const specimensOf = (linked) =>
   [false, true]
     .map((threads) => linked.find((name) => caseArgs(name).includes("--threads") === threads))
     .filter((name) => name !== undefined)
+/**
+ * The cases an exact run links so that `linkSpecimensSize0` has some to link
+ * again. The section asks for them too, so that a trace of it shows what they
+ * were chosen from.
+ */
+export const linkedSpecimens = () =>
+  specimensOf(cases.filter((name) => fs.existsSync(path.join(casesDir, `${name}.out`))))
 /**
  * The cases of the golden run: the filter's, or in an exact run those `--cases`
  * names. `linkSpecimensSize0` links again what the run linked, so an exact run
@@ -786,10 +795,7 @@ export const goldenCases = (() => {
   if (EXACT === null) {
     return selectedCases
   }
-  const linked = picks("linkSpecimensSize0")
-    ? cases.filter((name) => fs.existsSync(path.join(casesDir, `${name}.out`)))
-    : []
-  const specimens = specimensOf(linked)
+  const specimens = picks("linkSpecimensSize0") ? linkedSpecimens() : []
   return cases.filter((name) => EXACT.cases.has(name) || specimens.includes(name))
 })()
 // Only when a file case can run: no filter, a filter naming one, the guard of
@@ -1203,6 +1209,8 @@ const sectionLinks = [...(EXACT?.sections ?? [])].flatMap((key) => SECTION_LINKS
 /** Whether the run links the program `name`, in this shard or another. */
 export const linkPicked = (name) =>
   EXACT === null ? !only || name.includes(only) : EXACT.links.has(name) || sectionLinks.includes(name)
+/** The programs the run links, in every shard: found at import, so that no section is credited with the listing. */
+export const pickedLinkTests = linkTests.filter(linkPicked)
 /** Whether the run's filter selects a section gated on any of `words`. */
 export const selects = (...words) => !only || words.some((word) => word.includes(only))
 /**
@@ -1464,10 +1472,7 @@ export const { linkShard, sectionShard } = (() => {
       items.push({ section: key, cost: costs[key] ?? 1 })
     }
   }
-  for (const name of linkTests) {
-    if (!linkPicked(name)) {
-      continue
-    }
+  for (const name of pickedLinkTests) {
     if (SHARDS === 1 || LINK_READ_LATER.includes(name)) {
       shardOf.set(name, 1)
       load[0] += cost(name)

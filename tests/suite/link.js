@@ -66,7 +66,8 @@ import {
   spawnNish,
   wasmHostLink,
   wasmHostTools,
-  linkPicked,
+  linkedSpecimens,
+  pickedLinkTests,
   picks,
 } from "./harness.js"
 import { withoutExact } from "./sections.js"
@@ -292,7 +293,7 @@ export const poolLinkSelectedSections = async () => {
   // log moves while the pool runs. A program of `LINK_SERIAL` holds the report
   // at its place until the pool has drained and it has run alone; the programs
   // after it are reported then, in order, with it.
-  const linkSelected = linkTests.filter((name) => linkPicked(name) && linkShard(name) === SHARD)
+  const linkSelected = pickedLinkTests.filter((name) => linkShard(name) === SHARD)
   const linkRuns = new Array(linkSelected.length).fill(null)
   // `--link-results`: a program whose every input matches a run in which all
   // its checks passed replays that run's record (tests/link-results.js). An
@@ -5098,6 +5099,8 @@ export const linkSpecimensSize0Sections = () => {
   // honest narrowing is a counted skip, the way the `.text` budgets have one, and
   // not a weaker comparison.
   if (linkSpecimens.size > 0) {
+    // For the trace alone: these are the cases an exact run chose its specimens from.
+    linkedSpecimens()
     for (const [key, spec] of linkSpecimens) {
       const label = key.length === 0 ? "the default runtime" : `the runtime built with ${key}`
       // Both links write one path and are moved aside after: ld64's LC_UUID, and

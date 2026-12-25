@@ -36,7 +36,7 @@
  * `node tests/run.js section-reads` holds the table to the tree with
  * `tableProblems` below. It neither traces nor needs strace.
  */
-import { spawnSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -183,7 +183,26 @@ export const BY_HAND = {
   },
   tlsRecordSizeLimit: {
     reason: "its interop run needs an openssl whose s_client has -record_size_limit",
-    files: ["runtime/**", "std/**", "tests/link/net_tls_record_tcp/**"],
+    files: [
+      "docs/AI.md",
+      "package.json",
+      "runtime/**",
+      "scripts/build.sh",
+      "std/**",
+      "tests/link/crypto_p256/plain.ts",
+      "tests/link/crypto_x25519/plain.ts",
+      "tests/link/crypto_x509/hex.ts",
+      "tests/link/net_tls_common/client.ts",
+      "tests/link/net_tls_common/held.ts",
+      "tests/link/net_tls_common/secrets.ts",
+      "tests/link/net_tls_common/server.ts",
+      "tests/link/net_tls_record_common/bytes.ts",
+      "tests/link/net_tls_record_common/client.ts",
+      "tests/link/net_tls_record_rfc8448/records.ts",
+      "tests/link/net_tls_record_tcp/**",
+      "tests/link/net_tls_rfc8448/checks.ts",
+      "tests/link/net_tls_rfc8448/trace.ts",
+    ],
   },
 }
 
@@ -219,6 +238,8 @@ export const traceReader = () => {
   /** Each live process's directory, and the relative paths of one whose directory is not known yet. */
   const cwds = new Map()
   const waiting = new Map()
+  /** The directory each process's unfinished `chdir` names. */
+  const leaving = new Map()
   const now = () => (reads.started ? reads.section : reads.startup)
   const touch = (pid, name, into = now()) => {
     if (path.isAbsolute(name)) {
@@ -235,6 +256,11 @@ export const traceReader = () => {
       touch(pid, name, into)
     }
     waiting.delete(pid)
+  }
+  const chdir = (pid, name, args) => {
+    if (/\) += 0$/.test(args) && (path.isAbsolute(name) || cwds.has(pid))) {
+      enter(pid, path.resolve(cwds.get(pid) ?? "/", name))
+    }
   }
   const line = (text) => {
     const [, pid, program, rest = ""] = text.match(/^(\d+)(?:<(.*?)>)? +(.*)$/s) ?? []
@@ -259,6 +285,10 @@ export const traceReader = () => {
       touch(pid, answered)
     }
     if (rest.startsWith("<...")) {
+      if (call === "chdir" && leaving.has(pid)) {
+        chdir(pid, leaving.get(pid), args)
+        leaving.delete(pid)
+      }
       return
     }
     const [, fd, dir] = args.match(/^(AT_FDCWD|\d+)<(.*?)>/) ?? []
@@ -282,9 +312,7 @@ export const traceReader = () => {
     if (name === START_MARK) {
       reads.started = true
     } else if (call === "chdir") {
-      if (/\) += 0$/.test(args) && (path.isAbsolute(name) || cwds.has(pid))) {
-        enter(pid, path.resolve(cwds.get(pid) ?? "/", name))
-      }
+      args.endsWith("<unfinished ...>") ? leaving.set(pid, name) : chdir(pid, name, args)
     } else {
       touch(pid, dir !== undefined && fd !== "AT_FDCWD" ? path.join(dir, name) : name)
     }
@@ -327,8 +355,11 @@ const patternCounts = (files) => {
   return counts
 }
 
-/** The row for `reads` (absolute paths under `root`), of which only the `tracked` files count. */
-export const rowOf = (reads, root, tracked) => {
+/**
+ * The row for `reads` (absolute paths under `root`), of which only the
+ * `tracked` files count. `index` is git's index, outside `root` in a worktree.
+ */
+export const rowOf = (reads, root, tracked, index = path.join(root, ".git", "index")) => {
   const inRepo = (paths) => new Set([...paths].map((p) => path.relative(root, p) || "."))
   const touched = inRepo(reads.files)
   const read = tracked.filter((file) => touched.has(file))
@@ -364,7 +395,7 @@ export const rowOf = (reads, root, tracked) => {
   const listed = [...inRepo(reads.lists)].filter(
     (dir) => dir === "." || (under.has(dir) && covering(dir) === undefined)
   )
-  const lists = touched.has(".git/index") ? ["**"] : listed
+  const lists = reads.files.has(index) ? ["**"] : listed
   return { files: [...files].sort(), ...(lists.length > 0 ? { lists: lists.sort() } : {}) }
 }
 
@@ -428,6 +459,9 @@ export const trackedFiles = (root) => {
     : []
 }
 
+/** What `git` prints for `args` at the root of the checkout, without its last newline. */
+const git = (...args) => execFileSync("git", args, { cwd: repoRoot, encoding: "utf8" }).trimEnd()
+
 const tablePath = path.join(repoRoot, "tests", "section-reads.json")
 /** The rows a whole recording has finished, a file each, so that a stop loses only the row it was on. */
 const progress = path.join(repoRoot, "build", "section-reads")
@@ -483,7 +517,7 @@ const fail = (message) => {
 }
 
 /** The row of `key`, or of start-up, from a run of its own; it says what the run skipped. */
-const record = async (key, keys, tracked) => {
+const record = async (key, keys, tracked, index) => {
   if (BY_HAND[key] !== undefined) {
     const { reason, ...byHand } = BY_HAND[key]
     console.log(`${key}: by hand, since ${reason}`)
@@ -514,11 +548,17 @@ const record = async (key, keys, tracked) => {
   if (!reads.started) {
     fail(`the run of ${key} never opened ${START_MARK}, which tests/run.js does before its first section`)
   }
-  const row = rowOf(key === "startup" ? reads.startup : reads.section, repoRoot, tracked)
+  const mine = key === "startup" ? reads.startup : reads.section
+  const row = rowOf(mine, repoRoot, tracked, index)
   const size = row.everything ? "everything" : `${row.files.length} names`
   console.log(`${key}: ${size}, ${Math.round((Date.now() - started) / 1000)} s`)
   for (const skip of run.skipped) {
     console.log(`  skipped here: ${skip}`)
+  }
+  for (const file of git("ls-files", "-z", "--others", "--exclude-standard").split("\0")) {
+    if (file !== "" && mine.files.has(path.join(repoRoot, file))) {
+      console.log(`  read, but not in the row until git tracks it: ${file}`)
+    }
   }
   return row
 }
@@ -534,6 +574,7 @@ const main = async (named) => {
   }
   fs.mkdirSync(progress, { recursive: true })
   const tracked = trackedFiles(repoRoot)
+  const index = path.resolve(repoRoot, git("rev-parse", "--git-path", "index"))
   const old = fs.existsSync(tablePath) ? JSON.parse(fs.readFileSync(tablePath, "utf8")) : { sections: {} }
   // A whole recording starts from no rows, so a section that is gone takes its row with it.
   const table = named.length > 0 ? old : { sections: {} }
@@ -541,7 +582,7 @@ const main = async (named) => {
   for (const key of whole ? ["startup", ...keys] : named) {
     const kept = path.join(progress, `${key}.json`)
     const isKept = whole && fs.existsSync(kept)
-    const row = isKept ? JSON.parse(fs.readFileSync(kept, "utf8")) : await record(key, keys, tracked)
+    const row = isKept ? JSON.parse(fs.readFileSync(kept, "utf8")) : await record(key, keys, tracked, index)
     if (whole) {
       fs.writeFileSync(kept, JSON.stringify(row))
     }

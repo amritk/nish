@@ -121,6 +121,39 @@ export const KEYED_SECTIONS = [
  */
 export const START_MARK = "/nish-section-start"
 
+let startUpOver = false
+/** Mark the end of start-up: what the run reads after this is a section's. */
+export const markStartUpOver = () => {
+  startUpOver = true
+  fs.existsSync(START_MARK)
+}
+
+/**
+ * The array `names`, listed from `dir` at import, for sections to share. A
+ * trace credits a listing to whoever makes it, which for a shared array is
+ * start-up, so a section that filters the array would seem not to depend on
+ * what `dir` holds. Once start-up is over, the first use of the array lists
+ * `dir` again, and `includes` looks for the one file it asks about, `fileOf(name)`.
+ */
+export const creditedList = (names, dir, fileOf) => {
+  let listed = false
+  return new Proxy(names, {
+    get(target, property) {
+      if (startUpOver && property === "includes") {
+        return (name) => {
+          fs.existsSync(fileOf(name))
+          return target.includes(name)
+        }
+      }
+      if (startUpOver && !listed) {
+        listed = true
+        fs.readdirSync(dir)
+      }
+      return target[property]
+    },
+  })
+}
+
 /** The three exact lists, by the flag that gives each. */
 const EXACT_FLAGS = { sections: "--sections", links: "--links", cases: "--cases" }
 

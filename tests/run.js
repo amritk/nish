@@ -41,11 +41,9 @@ import {
   SHARD,
   delegate,
   irDelegated,
-  linkPicked,
   linkShard,
-  linkTests,
-  markStartUpOver,
   only,
+  pickedLinkTests,
   sectionShard,
   shardJob,
   summarise,
@@ -181,6 +179,7 @@ import {
   gatheredGuardSections,
 } from "./suite/selfhost.js"
 import { ciScopeSections, sectionReadsSections, workflowPermissionsSections } from "./suite/ci.js"
+import { markStartUpOver } from "./suite/sections.js"
 import {
   breakWebSections,
   guideJsonLinesSections,
@@ -205,7 +204,7 @@ rejectConstRefusedInitializerSections()
 await diagnosticsSections()
 await memAwfySections()
 portabilitySections()
-const linkDealtAway = linkTests.filter((name) => linkPicked(name) && linkShard(name) !== SHARD)
+const linkDealtAway = pickedLinkTests.filter((name) => linkShard(name) !== SHARD)
 await poolLinkSelectedSections()
 await selfHostingSections()
 

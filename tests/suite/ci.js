@@ -6,6 +6,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
+import { isProxy } from "node:util/types"
 import { pool, run as spawnAsync } from "../pool.js"
 import { moduleChecks, openVerifier } from "../verify-memo.js"
 import * as ciLocal from "../../scripts/ci-local.mjs"
@@ -39,6 +40,7 @@ import {
   SPEED_LINK,
   SUITE,
   buildDir,
+  cases,
   check,
   ciJob,
   ciYmlText,
@@ -50,6 +52,7 @@ import {
   root,
   runLinkProgram,
   sectionShard,
+  selectedCases,
   selects,
   skip,
   snakeKeys,
@@ -790,6 +793,115 @@ export const ciScopeSections = async () => {
         stopped.length === 0,
         JSON.stringify(stopped)
       )
+      // What the harness then selects, asked of a copy of it in a tree of links
+      // to this one: it has a `build/` of its own, and builds no compiler.
+      const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "exact-lists-"))
+      const copy = fs.realpathSync(scratch)
+      const linkAll = (dir, own) => {
+        fs.mkdirSync(path.join(copy, dir))
+        for (const name of fs.readdirSync(path.join(root, dir)).filter((entry) => !own.includes(entry))) {
+          fs.symlinkSync(path.join(root, dir, name), path.join(copy, dir, name))
+        }
+      }
+      fs.mkdirSync(path.join(copy, "build"))
+      for (const name of [
+        ".github",
+        "package.json",
+        "node_modules",
+        "src",
+        "std",
+        "runtime",
+        "scripts",
+        "bench",
+      ]) {
+        fs.symlinkSync(path.join(root, name), path.join(copy, name))
+      }
+      linkAll("tests", ["self", "suite"])
+      linkAll("tests/self", ["compiler-cache.js", "seed.js"])
+      linkAll("tests/suite", ["harness.js"])
+      fs.copyFileSync(path.join(root, "tests/suite/harness.js"), path.join(copy, "tests/suite/harness.js"))
+      fs.writeFileSync(
+        path.join(copy, "tests/self/compiler-cache.js"),
+        "export const linkCompiler = () => ({ reused: false })\n"
+      )
+      const seedFile = JSON.stringify(path.join(root, "tests/self/seed.js"))
+      fs.writeFileSync(
+        path.join(copy, "tests/self/seed.js"),
+        `export { withoutSeed } from ${seedFile}\nexport const seedForOracle = () => ({ label: "none" })\n`
+      )
+      fs.writeFileSync(
+        path.join(copy, "tests/probe.mjs"),
+        `import fs from "node:fs"
+import * as harness from "./suite/harness.js"
+import { sectionKeys } from "./suite/sections.js"
+const { DEALT_SECTIONS, dealtHere, goldenCases, linkPicked, linkTests, picks, pickedLinkTests, root } = harness
+const dealt = Object.keys(DEALT_SECTIONS)
+const selected = {
+  sections: sectionKeys(root).filter(picks),
+  dealt: dealt.filter((key) => DEALT_SECTIONS[key].selected),
+  here: dealt.filter(dealtHere),
+  links: linkTests.filter(linkPicked),
+  run: pickedLinkTests,
+  cases: goldenCases,
+}
+fs.writeFileSync("selected.json", JSON.stringify(selected))
+`
+      )
+      const env = { ...process.env }
+      delete env.NISH_SKIP_REPORT
+      const selectedBy = (...args) => {
+        const out = path.join(copy, "selected.json")
+        fs.rmSync(out, { force: true })
+        const r = spawnSync(process.execPath, ["tests/probe.mjs", ...args], {
+          cwd: copy,
+          encoding: "utf8",
+          env,
+        })
+        return fs.existsSync(out) ? fs.readFileSync(out, "utf8") : `${r.stdout}${r.stderr}`
+      }
+      const firstLinked = (threads) =>
+        cases.find((name) => {
+          const file = path.join(root, "tests/cases", name)
+          const args = fs.existsSync(`${file}.args`) ? fs.readFileSync(`${file}.args`, "utf8") : ""
+          return fs.existsSync(`${file}.out`) && args.split(/\s+/).includes("--threads") === threads
+        })
+      const selections = [
+        [
+          "a case alone",
+          selectedBy("--cases", "wide_literal_i64"),
+          { sections: [], dealt: [], here: [], links: [], run: [], cases: ["wide_literal_i64"] },
+        ],
+        [
+          "sections, one of them dealt and one that reads a program, and another program",
+          selectedBy("--sections", "ciScope,stdJsonTokenizer,netMss", "--links", "std_text"),
+          {
+            sections: ["ciScope", "stdJsonTokenizer", "netMss"],
+            dealt: ["netMss"],
+            here: ["netMss"],
+            links: ["std_json_tokenizer", "std_text"],
+            run: ["std_json_tokenizer", "std_text"],
+            cases: [],
+          },
+        ],
+        [
+          "the section that links two cases again",
+          selectedBy("--sections", "linkSpecimensSize0"),
+          {
+            sections: ["linkSpecimensSize0"],
+            dealt: [],
+            here: [],
+            links: [],
+            run: [],
+            cases: [firstLinked(false), firstLinked(true)].sort(),
+          },
+        ],
+      ].filter(([, got, want]) => got !== JSON.stringify(want))
+      check(
+        "the exact lists: the run selects the sections, link programs and golden cases they name, what those need, and no other",
+        selections.length === 0,
+        selections.map(([name, got, want]) => `${name}: ${got}\n  want ${JSON.stringify(want)}`).join("\n")
+      )
+      fs.rmSync(scratch, { recursive: true, force: true })
     }
     const on = (files, extra = {}) =>
       ciScope.decide({
@@ -4301,6 +4413,9 @@ export const sectionReadsSections = () => {
       wrongTables.map(([name, got, want]) => `${name}: ${got}\n  want ${want}`).join("\n")
     )
 
+    const wants = (name, got, want) =>
+      check(`section-reads: ${name}`, got === want, `${got}\n\nwant\n${want}`)
+
     // What a trace says was read. Process 7 runs in /r.
     const readBy = (...lines) => {
       const { reads, line } = sectionReads.traceReader()
@@ -4348,6 +4463,21 @@ export const sectionReadsSections = () => {
       ],
       ["a move", [at, '7 chdir("d") = 0', '7 access("x", F_OK) = 0'], "/r/a /r/d/x | "],
       ["a move that fails", [at, '7 chdir("d") = -1 ENOENT (…)', '7 access("x", F_OK) = 0'], "/r/a /r/x | "],
+      [
+        "a move another call interrupts",
+        [at, '7 chdir("d" <unfinished ...>', "7 <... chdir resumed>) = 0", '7 access("x", F_OK) = 0'],
+        "/r/a /r/d/x | ",
+      ],
+      [
+        "a move that fails, interrupted",
+        [
+          at,
+          '7 chdir("d" <unfinished ...>',
+          "7 <... chdir resumed>) = -1 ENOENT (…)",
+          '7 access("x", F_OK) = 0',
+        ],
+        "/r/a /r/x | ",
+      ],
       ["a move to an open directory", ["7 fchdir(4</r/d>) = 0", '7 access("x", F_OK) = 0'], "/r/d/x | "],
       [
         "a child, in its parent's directory",
@@ -4467,6 +4597,18 @@ export const sectionReadsSections = () => {
       JSON.stringify(endingRow),
       { files: ["a.md", "b.md", "d/*.ts", "d/x", "d/y"] },
     ])
+    rowCases.push([
+      "a worktree, whose index is elsewhere",
+      JSON.stringify(
+        sectionReads.rowOf(
+          { files: new Set(["/main/.git/worktrees/r/index"]), lists: new Set() },
+          "/r",
+          twelve,
+          "/main/.git/worktrees/r/index"
+        )
+      ),
+      { files: [], lists: ["**"] },
+    ])
     const wrongRows = rowCases.filter(([, got, want]) => got !== JSON.stringify(want))
     check(
       "section-reads: a row names tracked files alone, a directory or an ending in it as one name only when all of it was read, and nothing when most of the tree was",
@@ -4479,11 +4621,45 @@ export const sectionReadsSections = () => {
     const first = SUITE.statements.find(
       (s) => s.getSourceFile().fileName === "tests/run.js" && !s.getText().startsWith("import ")
     )
-    const harness = fs.readFileSync(path.join(root, "tests/suite/harness.js"), "utf8")
     check(
       "section-reads: the suite marks the end of start-up, before anything else",
-      first.getText() === "markStartUpOver()" && harness.includes("fs.existsSync(START_MARK)"),
+      first.getText() === "markStartUpOver()",
       first.getText()
+    )
+    // A section that uses a list start-up made is seen to list the directory
+    // itself, whichever method it calls. Every array the harness shares is one.
+    const looked = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `import fs from "node:fs"
+const said = []
+fs.readdirSync = (dir) => said.push("list " + dir)
+fs.existsSync = (file) => said.push("look " + file)
+const { creditedList, markStartUpOver } = await import(${JSON.stringify(path.join(root, "tests/suite/sections.js"))})
+const list = () => creditedList(["a", "b"], "/d", (name) => "/d/" + name)
+const [early, late, asked] = [list(), list(), list()]
+said.push(early.filter((name) => name > "a").join(), early.includes("a"))
+markStartUpOver()
+said.push(asked.includes("a"), asked.includes("c"))
+said.push(late.filter((name) => name > "a").join(), late.length, [...early].join())
+console.log(said.join("; "))`,
+      ],
+      { encoding: "utf8" }
+    )
+    wants(
+      "a list made at start-up is listed again, once, for the section that uses it, and looked up for a name",
+      `${looked.stdout}${looked.stderr}`,
+      `b; true; look ${START_MARK}; look /d/a; look /d/c; true; false; list /d; list /d; b; 2; a,b\n`
+    )
+    const uncredited = Object.entries({ cases, linkTests, selectedCases }).filter(
+      ([, list]) => !isProxy(list)
+    )
+    check(
+      "section-reads: each list the harness makes at start-up for the sections credits the one that uses it",
+      uncredited.length === 0,
+      uncredited.map(([name]) => name).join(", ")
     )
 
     // The command, over a checkout of its own whose suite is a stub, with a
@@ -4512,16 +4688,19 @@ export const sectionKeys = () => ["good", "hand", "traceless", "unmarked"]
     )
     write(
       "tests/run.js",
-      `import fs from "node:fs"
+      `import { execFileSync } from "node:child_process"
+import fs from "node:fs"
 const [, , , key] = process.argv
 const { FAKE_TRACE: trace, NISH_SKIP_REPORT: skips } = process.env
 const broken = fs.existsSync("broken") ? fs.readFileSync("broken", "utf8") : ""
 fs.appendFileSync("ran", key + (trace ? " traced\\n" : " plain\\n"))
 fs.appendFileSync(skips, key === "good" ? '{"reason":"no such tool"}\\n' : "")
+const index = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-path", "index"], { encoding: "utf8" })
+const reads = { index: index.trimEnd(), untracked: "new.txt" }[broken]
 const open = (name) => \`7 openat(AT_FDCWD<\${process.cwd()}>, "\${name}", O_RDONLY) = 3<\${process.cwd()}/\${name}>\\n\`
 if (trace) {
   const mark = broken === "unmarked" && key === broken ? "" : '7 access("${START_MARK}", F_OK) = -1 ENOENT\\n'
-  fs.writeFileSync(trace, open("package.json") + mark + open("top.txt"))
+  fs.writeFileSync(trace, open("package.json") + mark + open("top.txt") + (reads ? \`7 access("\${reads}", F_OK) = 0\\n\` : ""))
 }
 process.exit(broken === "all" || (broken === key && key === "traceless" && trace) ? 1 : 0)
 `
@@ -4534,23 +4713,20 @@ process.exit(broken === "all" || (broken === key && key === "traceless" && trace
     )
     execFileSync("git", ["init", "-q"], { cwd: dir })
     execFileSync("git", ["add", "."], { cwd: dir })
-    const recordWith = (broken, args, env = { PATH: `${dir}/bin:${process.env.PATH}` }) => {
-      write("broken", broken)
-      write("ran", "")
+    const recordWith = (broken, args, env = { PATH: `${dir}/bin:${process.env.PATH}` }, cwd = dir) => {
+      fs.writeFileSync(path.join(cwd, "broken"), broken)
+      fs.writeFileSync(path.join(cwd, "ran"), "")
       const { status, stdout, stderr } = spawnSync(process.execPath, ["scripts/section-reads.mjs", ...args], {
-        cwd: dir,
+        cwd,
         encoding: "utf8",
         env: { ...process.env, ...env },
       })
-      const ran = fs.readFileSync(path.join(dir, "ran"), "utf8").trim().split("\n").join(", ")
+      const ran = fs.readFileSync(path.join(cwd, "ran"), "utf8").trim().split("\n").join(", ")
       return { status, ran, out: `${stdout}${stderr}`.replaceAll(/, \d+ s$/gm, "") }
     }
     const table = path.join(dir, "tests/section-reads.json")
     const written = () => (fs.existsSync(table) ? fs.readFileSync(table, "utf8") : "")
     const log = (key) => path.join(dir, "build/section-reads", `${key}.log`)
-    const wants = (name, got, want) =>
-      check(`section-reads: ${name}`, got === want, `${got}\n\nwant\n${want}`)
-
     const unknown = recordWith("", ["good", "bad"])
     wants(
       "the recorder refuses a name that is no section, and runs nothing",
@@ -4606,6 +4782,31 @@ section-reads: traceless passes, but not under strace (${log("traceless")}): giv
       "a run that never marks the end of start-up gets no row",
       `${unmarked.status} ${unmarked.out}`,
       `1 section-reads: the run of unmarked never opened ${START_MARK}, which tests/run.js does before its first section\n`
+    )
+    write("new.txt", "")
+    const untracked = recordWith("untracked", ["unmarked"])
+    wants(
+      "a file read that git does not track is named, since the row leaves it out",
+      `${untracked.status} ${untracked.out}`,
+      `0 unmarked: 1 names
+  read, but not in the row until git tracks it: new.txt
+wrote tests/section-reads.json
+`
+    )
+    const identity = ["-c", "user.name=x", "-c", "user.email=x@example.com", "-c", "commit.gpgsign=false"]
+    execFileSync("git", [...identity, "commit", "-q", "--no-verify", "-m", "x"], { cwd: dir })
+    const worktree = path.join(dir, "build", "worktree")
+    execFileSync("git", ["worktree", "add", "-q", "--detach", worktree], { cwd: dir })
+    const listsTree = [dir, worktree].map((cwd) => {
+      const { status, out } = recordWith("index", ["good"], undefined, cwd)
+      const file = path.join(cwd, "tests/section-reads.json")
+      return status === 0 ? JSON.stringify(JSON.parse(fs.readFileSync(file, "utf8")).sections.good) : out
+    })
+    const ofTree = JSON.stringify({ files: ["top.txt"], lists: ["**"] })
+    wants(
+      "a section that reads git's index lists the whole tree, in a worktree as in a clone",
+      listsTree.join("\n"),
+      `${ofTree}\n${ofTree}`
     )
     fs.rmSync(scratch, { recursive: true, force: true })
   }
