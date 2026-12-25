@@ -225,7 +225,7 @@ loop-push src/analysis/panics.ts 10
 loop-push src/analysis/ranges.ts 7
 loop-push src/break/game.ts 1
 loop-push src/break/sound.ts 2
-loop-push src/capabilities/report.ts 2
+loop-push src/capabilities/report.ts 1
 loop-push src/checker/arrays.ts 7
 loop-push src/checker/assignment.ts 1
 loop-push src/checker/checker.ts 18

@@ -894,6 +894,22 @@ leaves the IR unchanged.
   node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which the root package does not grant it; grant it with "nish": { "capabilities": { "dependencies": { "pkg_http": ["net"] } } } — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
   ```
 
+  A grant is for one package: the one your own `package.json` resolves the
+  name to. If a dependency brings its own copy, such as
+  `node_modules/pkg_app/node_modules/pkg_http`, that copy has no grant, and the
+  error names both directories. A name your package cannot resolve grants
+  nothing, so add the package to your own dependencies to grant it.
+
+  A source file outside every package, such as one a workspace shares between
+  packages, counts toward each dependency that uses it: a dependency needs a
+  grant for what it names in that file, even when it only passes a function on.
+
+  A dependency linked from another directory finds its own imports from that
+  directory, whether you import it by name or by a path into it.
+  A file that is itself a symbolic link, or a linked directory with no
+  `package.json` of its own, finds them from the first path that reaches it, so
+  the order of your imports can decide which package it gets.
+
   Only your own `package.json` grants: `--allow` does not, and neither does
   the dependency's. The standard library needs no grant. See
   [A dependency's capabilities](../../reference/language/builtins.md#a-dependencys-capabilities).
@@ -906,6 +922,10 @@ leaves the IR unchanged.
   ```log
   node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which `nish-capabilities.lock.json` does not record for it; review the chain, then record it with `--update-capability-lock` — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
   ```
+
+  When the program loads two packages of one name, the one your own import of
+  that name finds keeps the plain name. The other's row is `name@./path`, with
+  its directory from your `package.json`.
 
   A dependency that reaches less than its row records is fine. A build the
   grants refuse writes no lockfile. `nish run` takes the flag; `--fix` and

@@ -1411,6 +1411,18 @@
                           ]
                         }
                       },
+                      "/glob": {
+                        "type": "page",
+                        "title": "glob",
+                        "filepath": "docs/reference/glob.md",
+                        "head": {
+                          "title": "glob · Nish",
+                          "meta": [{ "property": "og:title", "content": "glob" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/glob" }
+                          ]
+                        }
+                      },
                       "/json": {
                         "type": "page",
                         "title": "json",
