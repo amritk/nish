@@ -152,36 +152,46 @@ export const runFfiAbiChecks = ({ only, has, check, skip, shown, nish, root, bui
   }
   fs.writeFileSync(at("small.ts"), BRIDGE)
 
-  const loaded =
-    "ffi_small_signed: an i8 and an i16 cross the wasm loader, alone, in an array and in a Result"
+  const loaded = (memories) =>
+    `ffi_small_signed: an i8 and an i16 cross the wasm loader over ${memories}, alone, in an array and in a Result`
   const hosted =
     "ffi_small_signed: a page function takes and gives an i8 and an i16, and a number neither holds wraps"
   if (!has("wasm-ld")) {
-    skip(`skipped: ${loaded}: no wasm-ld`)
+    skip(`skipped: ${loaded("one memory")}: no wasm-ld`)
+    skip(`skipped: ${loaded("two memories")}: no wasm-ld`)
     skip(`skipped: ${hosted}: no wasm-ld`)
   } else {
-    answers(
-      loaded,
-      [
-        () =>
-          compile(
-            at("small.ts"),
-            "--target",
-            "wasm32",
-            "--emit-dts",
-            at("small.d.ts"),
-            "-o",
-            at("small.w.ll")
-          ),
-        () => link(at("small.w.ll"), "runtime/runtime-wasm.c", "-o", at("small.wasm"), "--profile", "wasm"),
-      ],
-      "small-wasm.mjs",
-      `import { readFileSync } from "node:fs"
-import { load } from "./small.mjs"
-${CALLS}calls(await load(readFileSync("small.wasm")))
+    // `--profile wasm` links one memory; `wasm-host` links the default two, where
+    // an array goes in and out through the exchange area.
+    for (const [memories, stem, count, ...linked] of [
+      ["one memory", "one", "1", "runtime/runtime-wasm.c", "--profile", "wasm"],
+      ["two memories", "two", "2", "--profile", "wasm-host"],
+    ]) {
+      answers(
+        loaded(memories),
+        [
+          () =>
+            compile(
+              at("small.ts"),
+              "--target",
+              "wasm32",
+              "--memories",
+              count,
+              "--emit-dts",
+              at(`${stem}.d.ts`),
+              "-o",
+              at(`${stem}.ll`)
+            ),
+          () => link(at(`${stem}.ll`), "-o", at(`${stem}.wasm`), ...linked),
+        ],
+        `${stem}-wasm.mjs`,
+        `import { readFileSync } from "node:fs"
+import { load } from "./${stem}.mjs"
+${CALLS}calls(await load(readFileSync("${stem}.wasm")))
 `,
-      ANSWERS
-    )
+        ANSWERS
+      )
+    }
     fs.writeFileSync(at("host.ts"), HOST)
     fs.writeFileSync(at("page.ts"), HOSTED)
     answers(
