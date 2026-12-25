@@ -5773,7 +5773,7 @@ function take(buf: u8[], n: i32): u8[] -> @take
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: n
   calls: nish.slice$u8
-  pointer buf: size=0 writesThrough=false captured=false
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.slice$u8#0
   stackSites=0 stackLocals=0
   callee +0:12 slice<u8> -> @nish.slice$u8
 function decode(n: i32): f64 -> @decode [exported]

@@ -19,6 +19,6 @@ function double(x: i32): i32 -> @double$
 function doubled(xs: readonly i32[]): i32[] -> @doubled [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.map$i32$i32$fn.6.double
-  pointer xs: size=0 writesThrough=false captured=false
+  pointer xs: size=0 writesThrough=true captured=false passedTo=nish.map$i32$i32$fn.6.double#0
   stackSites=0 stackLocals=0
   callee +0:55 map<i32, i32, double> -> @nish.map$i32$i32$fn.6.double

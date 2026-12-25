@@ -6027,7 +6027,7 @@ function jsonUniqueI32(d: JsonDecoder, xs: i32[], at: i32): void -> @nish.jsonUn
   escaping: at
   calls: nish.JsonDecoder.constraintFailed nish.sliceAll$i32 nish.sortWith$i32$fn.25.nish.jsonUniqueI32$arrow0 nish_arena_mark nish_arena_release
   pointer d: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.constraintFailed#0
-  pointer xs: size=0 writesThrough=false captured=false
+  pointer xs: size=0 writesThrough=false captured=false passedTo=nish.sliceAll$i32#0
   stackSites=0 stackLocals=0
   local +0:9 ys: i32[] (const)
   callee +0:21 sliceAll<i32> -> @nish.sliceAll$i32
@@ -6040,7 +6040,7 @@ function jsonUniqueU32(d: JsonDecoder, xs: u32[], at: i32): void -> @nish.jsonUn
   escaping: at
   calls: nish.JsonDecoder.constraintFailed nish.sliceAll$u32 nish.sortWith$u32$fn.25.nish.jsonUniqueU32$arrow0 nish_arena_mark nish_arena_release
   pointer d: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.constraintFailed#0
-  pointer xs: size=0 writesThrough=false captured=false
+  pointer xs: size=0 writesThrough=false captured=false passedTo=nish.sliceAll$u32#0
   stackSites=0 stackLocals=0
   local +0:9 ys: u32[] (const)
   callee +0:21 sliceAll<u32> -> @nish.sliceAll$u32
@@ -6053,7 +6053,7 @@ function jsonUniqueI64(d: JsonDecoder, xs: i64[], at: i32): void -> @nish.jsonUn
   escaping: at
   calls: nish.JsonDecoder.constraintFailed nish.sliceAll$i64 nish.sortWith$i64$fn.25.nish.jsonUniqueI64$arrow0 nish_arena_mark nish_arena_release
   pointer d: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.constraintFailed#0
-  pointer xs: size=0 writesThrough=false captured=false
+  pointer xs: size=0 writesThrough=false captured=false passedTo=nish.sliceAll$i64#0
   stackSites=0 stackLocals=0
   local +0:9 ys: i64[] (const)
   callee +0:21 sliceAll<i64> -> @nish.sliceAll$i64
@@ -6066,7 +6066,7 @@ function jsonUniqueU64(d: JsonDecoder, xs: u64[], at: i32): void -> @nish.jsonUn
   escaping: at
   calls: nish.JsonDecoder.constraintFailed nish.sliceAll$u64 nish.sortWith$u64$fn.25.nish.jsonUniqueU64$arrow0 nish_arena_mark nish_arena_release
   pointer d: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.constraintFailed#0
-  pointer xs: size=0 writesThrough=false captured=false
+  pointer xs: size=0 writesThrough=false captured=false passedTo=nish.sliceAll$u64#0
   stackSites=0 stackLocals=0
   local +0:9 ys: u64[] (const)
   callee +0:21 sliceAll<u64> -> @nish.sliceAll$u64
@@ -6088,7 +6088,7 @@ function jsonUniqueString(d: JsonDecoder, xs: string[], at: i32): void -> @nish.
   escaping: at
   calls: nish.JsonDecoder.constraintFailed nish.sliceAll$str nish.sortWith$str$fn.21.nish.jsonOrderStrings nish_arena_mark nish_arena_release nish_str_eq
   pointer d: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.constraintFailed#0
-  pointer xs: size=0 writesThrough=false captured=false
+  pointer xs: size=0 writesThrough=false captured=false passedTo=nish.sliceAll$str#0
   stackSites=0 stackLocals=0
   local +0:9 ys: string[] (const)
   callee +0:24 sliceAll<string> -> @nish.sliceAll$str

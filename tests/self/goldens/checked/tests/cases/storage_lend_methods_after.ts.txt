@@ -171,44 +171,44 @@ function main(): void -> @nish_main [exported entry]
 function sliced(a: i32[]): i32 -> @sliced
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish.slice$i32 nish_arena_mark nish_arena_release
-  pointer a: size=0 writesThrough=false captured=false
+  pointer a: size=0 writesThrough=false captured=false passedTo=nish.slice$i32#0
   stackSites=0 stackLocals=0
   callee +0:40 slice<i32> -> @nish.slice$i32
 function mapped(a: i32[]): i32 -> @mapped
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish.map$i32$i32$fn.13.mapped$arrow0 nish_arena_mark nish_arena_release nish_panic_index
-  pointer a: size=0 writesThrough=false captured=false
+  pointer a: size=0 writesThrough=true captured=false passedTo=nish.map$i32$i32$fn.13.mapped$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:40 map<i32, i32, (x) => ...> -> @nish.map$i32$i32$fn.13.mapped$arrow0
 function kept(a: i32[]): i32 -> @kept
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish.filter$i32$fn.11.kept$arrow0 nish_arena_mark nish_arena_release
-  pointer a: size=0 writesThrough=false captured=false
+  pointer a: size=0 writesThrough=false captured=false passedTo=nish.filter$i32$fn.11.kept$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:38 filter<i32, (x) => ...> -> @nish.filter$i32$fn.11.kept$arrow0
 function anyBig(a: i32[]): boolean -> @anyBig
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.some$i32$fn.13.anyBig$arrow0
-  pointer a: size=0 writesThrough=false captured=false
+  pointer a: size=0 writesThrough=true captured=false passedTo=nish.some$i32$fn.13.anyBig$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:44 some<i32, (x) => ...> -> @nish.some$i32$fn.13.anyBig$arrow0
 function allSet(a: i32[]): boolean -> @allSet
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.every$i32$fn.13.allSet$arrow0
-  pointer a: size=0 writesThrough=false captured=false
+  pointer a: size=0 writesThrough=true captured=false passedTo=nish.every$i32$fn.13.allSet$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:44 every<i32, (x) => ...> -> @nish.every$i32$fn.13.allSet$arrow0
 function firstOne(a: i32[]): i32 -> @firstOne
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.findIndex$i32$fn.15.firstOne$arrow0
-  pointer a: size=0 writesThrough=false captured=false
+  pointer a: size=0 writesThrough=true captured=false passedTo=nish.findIndex$i32$fn.15.firstOne$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:42 findIndex<i32, (x) => ...> -> @nish.findIndex$i32$fn.15.firstOne$arrow0
 function sortFirst(a: i32[]): i32 -> @sortFirst
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.sortWith$i32$fn.16.sortFirst$arrow0
   calls: nish.sortWith$i32$fn.16.sortFirst$arrow0 nish_arena_mark nish_arena_release nish_panic_index
-  pointer a: size=0 writesThrough=true captured=false
+  pointer a: size=0 writesThrough=true captured=true passedTo=nish.sortWith$i32$fn.16.sortFirst$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:3 sortWith<i32, (x, y) => ...> -> @nish.sortWith$i32$fn.16.sortFirst$arrow0
 function (x) => ...(x: i32): i32 -> @mapped$arrow0
