@@ -282,6 +282,5 @@ node docs/check-links.mjs
 ```
 
 S2 to S4 change `src/`, so the goldens under `tests/self/goldens/checked/` move.
-A corpus program that starts compiling gets a `file: "exit"` `DECLARED` entry in
-`tests/nish-cmp.js`. No stage edits `std/` or `runtime/`, so no line pin there
+A corpus program that starts compiling gets a `file: "exit"` `DECLARED` entry in a file of its own under `tests/nish-cmp/`. No stage edits `std/` or `runtime/`, so no line pin there
 moves and no row of `bench/instructions.json` should.

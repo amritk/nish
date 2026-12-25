@@ -227,7 +227,7 @@ From #2599's acceptance (criterion 7). `std/net/dns-config.ts` (21 `panic(` call
 
 - Each kept panic becomes an answer through the function's existing error result (a DNS rcode, `-1`, or a `Result`), or a proof the prover discharges at every caller. No reshape invents a short read or a zero count (criterion 5). Each new error arm is reached by a `tests/link` case that fails when its guard is removed.
 - [`tests/std-panics.json`](../../tests/std-panics.json) lowered to the exact counts; [`docs/security/dns.md`](../../docs/security/dns.md) rows and its [`docs/security/README.md`](../../docs/security/README.md) row updated.
-- [`examples/http-get-json.ts`](../../examples/http-get-json.ts) drops its opt-out header and `// smoke: args --allow-panics`, and `tests/run.js` drops its `ALLOW_PANICS` build. Each corpus program that flips gets a `file: "exit"` `DECLARED` entry in `tests/nish-cmp.js`.
+- [`examples/http-get-json.ts`](../../examples/http-get-json.ts) drops its opt-out header and `// smoke: args --allow-panics`, and `tests/run.js` drops its `ALLOW_PANICS` build. Each corpus program that flips gets a `file: "exit"` `DECLARED` entry in a file of its own under `tests/nish-cmp/`.
 - The `<!-- allow-panics: ... dns ... -->` markers in [`docs/guide/using-nish/networking.md`](../../docs/guide/using-nish/networking.md) (line ~1085) and [`docs/guide/using-nish/http-client.md`](../../docs/guide/using-nish/http-client.md) (4 markers) lose their dns reasons, or go.
 - If examples-strict S10 (#2495) has landed, take http-get-json off its allowlist.
 - No `bench/instructions.json` row rises without a recorded `raises` entry.
