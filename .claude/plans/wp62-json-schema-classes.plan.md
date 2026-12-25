@@ -1,6 +1,6 @@
 ---
 name: WP62 — Nish classes from a JSON Schema
-overview: nish schema writes typed-JSON classes from a draft 2020-12 schema or OpenAPI 3.1 components, keeping every keyword as a type, a WP61 constraint, JSDoc, or a refusal naming its JSON Pointer. S1 to S4 are built; S4b (x-nish and the coerce switch), S5 (corpus, guide page) and S6 (reverse generator) remain, with their owner decisions recorded.
+overview: nish schema writes typed-JSON classes from a draft 2020-12 schema or OpenAPI 3.1 components, keeping every keyword as a type, a WP61 constraint, JSDoc, or a refusal naming its JSON Pointer. S1 to S6 are built, S4b (x-nish and the coerce switch) and the reverse generator among them, with their owner decisions recorded.
 spec: docs/wp62-json-schema-classes.md
 priority: 60
 issue: 1860

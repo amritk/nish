@@ -173,10 +173,15 @@ const opensJson = (line: string, i: i32): boolean => {
   return c === 34 || c === 91 || c === 123
 }
 
-/** Where the value of the tag `line` starts when its key is `name`, or -1. */
-const tagValueAt = (line: string, name: string): i32 => {
-  const lead = `@${schemaDocText(name)} `
-  return line.startsWith(lead) ? lead.length : -1
+/** An `--allow-unknown` name and what the line of its tag starts with. */
+class AllowedTag {
+  name: string
+  lead: string
+
+  constructor(name: string) {
+    this.name = name
+    this.lead = `@${schemaDocText(name)} `
+  }
 }
 
 /**
@@ -185,15 +190,14 @@ const tagValueAt = (line: string, name: string): i32 => {
  * the value's parse settles. Each parse reads the rest of the line, so a line
  * that takes more than `TAG_TRIES` of them is refused: the module may be hostile.
  */
-const readKeyTag = (parts: DocParts, line: string, allowed: string[]): boolean => {
+const readKeyTag = (parts: DocParts, line: string, allowed: AllowedTag[]): boolean => {
   let tries = 0
-  for (const name of allowed) {
-    const at = tries < TAG_TRIES ? tagValueAt(line, name) : -1
-    if (at >= 0 && at <= line.length) {
+  for (const tag of allowed) {
+    if (tries < TAG_TRIES && line.startsWith(tag.lead)) {
       tries++
-      const value = tagJson(line.substring(at))
+      const value = tagJson(line.substring(tag.lead.length))
       if (value.length > 0) {
-        parts.tag(name, value)
+        parts.tag(tag.name, value)
         return true
       }
     }
@@ -213,7 +217,7 @@ const readKeyTag = (parts: DocParts, line: string, allowed: string[]): boolean =
 }
 
 /** Reads the tag `line` into `parts`; whether it is one nish schema writes. */
-const readTag = (parts: DocParts, line: string, allowed: string[]): boolean => {
+const readTag = (parts: DocParts, line: string, allowed: AllowedTag[]): boolean => {
   if (line === "@deprecated" || line === "@readOnly" || line === "@writeOnly") {
     parts.tag(line.substring(1), "true")
   } else if (line.startsWith("@default ")) {
@@ -313,7 +317,7 @@ const readProse = (parts: DocParts, prose: string[], optional: boolean, name: st
  * `doc` taken apart, or null when a tag is not one nish schema writes. `name`
  * is a class's, or "", and `allowed` holds the `--allow-unknown` names.
  */
-const docParts = (doc: string[], optional: boolean, name: string, allowed: string[]): DocParts | null => {
+const docParts = (doc: string[], optional: boolean, name: string, allowed: AllowedTag[]): DocParts | null => {
   const parts = new DocParts()
   let at = nextTag(doc, 0)
   const prose = linesOf(doc, 0, at)
@@ -381,10 +385,13 @@ export class SchemaWriter {
   names: string[] = []
   /** The `$defs` entries that carry a default to the `$ref` that takes it. */
   carriers: ObjectText = new ObjectText()
+  /** The `--allow-unknown` names of the module's `Flags:` line. */
+  allowed: AllowedTag[] = []
   failure: string = ""
 
   constructor(reader: ModuleReader) {
     this.reader = reader
+    this.allowed = reader.options.allowUnknown.map((name: string): AllowedTag => new AllowedTag(name))
     this.names = reader.classes.map((cls: ReadClass): string => cls.name)
   }
 
@@ -503,7 +510,7 @@ export class SchemaWriter {
 
   /** The schema of the field `f` of the class `owner`. */
   property(owner: ReadClass, f: ReadField): string {
-    const parts = docParts(f.doc, f.optional, "", this.reader.options.allowUnknown)
+    const parts = docParts(f.doc, f.optional, "", this.allowed)
     if (parts === null) {
       return this.refuse(`the JSDoc of ${owner.name}.${f.name} has a tag nish schema does not write`)
     }
@@ -543,7 +550,7 @@ export class SchemaWriter {
 
   /** Adds the keywords of `cls` to `into`. `root` is whether it is the document's own schema. */
   addClass(into: ObjectText, cls: ReadClass, root: boolean): void {
-    const parts = docParts(cls.doc, false, cls.name, this.reader.options.allowUnknown)
+    const parts = docParts(cls.doc, false, cls.name, this.allowed)
     if (parts === null) {
       this.refuse(`the JSDoc of ${cls.name} has a tag nish schema does not write`)
       return
@@ -636,12 +643,36 @@ export class SchemaWriter {
     return out.toText()
   }
 
+  /** The field, or else the class, whose schema keeps the document from being read as JSON. */
+  brokenPlace(): string {
+    const classes = this.reader.classes
+    for (let i = 0; i < classes.length; i++) {
+      const cls = classes[i]
+      // What is open around a class's `properties`, which counts toward the depth JSON may have.
+      const root = i === 0 && !this.reader.options.defsOnly
+      const open = root ? "[" : "[[["
+      const close = root ? "]" : "]]]"
+      let tag = cls.tag
+      for (const f of cls.fields) {
+        let value = tag
+        if (value.length === 0) {
+          value = f.carried.length > 0 ? initialJson(f) : this.property(cls, f)
+        }
+        tag = ""
+        if (!isJson(`${open}[${f.key},${value}]${close}`)) {
+          return `${cls.name}.${f.name}`
+        }
+      }
+    }
+    return "the module"
+  }
+
   /** The classes the generator makes of `text`, or null after a refusal. */
   generated(text: string, probe: boolean): SchemaGen | null {
     const doc = new JsonDocument(new JsonLimits())
     const root = doc.parseText(text)
     if (root < 0) {
-      this.refuse("a key or a value in it is not one nish schema writes")
+      this.refuse(`a key or a value of ${this.brokenPlace()} is not one nish schema writes`)
       return null
     }
     const gen = new SchemaGen(doc, this.reader.options)

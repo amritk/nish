@@ -19,6 +19,10 @@ const expects = (line, text) =>
 
 /** The refusal of a line that is not one of the kinds that can stand there. */
 const notA = (line, what) => `line ${line}: this is not ${what} nish schema writes`
+
+/** The refusal of a field whose type nests too many arrays and maps. */
+const tooDeep = (line, field) => `line ${line}: the type of \`${field}\` is nested more than 128 levels deep`
+
 const DECLARATION = "a class or a union"
 const OPTION = "an option"
 const FIELD = "a field"
@@ -116,7 +120,24 @@ const ROWS = [
     "basic",
     '{ class_: "class" }',
     `{ class_: "cl${ESC}ass" }`,
-    "a key or a value in it is not one nish schema writes",
+    "a key or a value of User.class_ is not one nish schema writes",
+  ],
+  // A type written to be deep, which would be a call of the writer for each level.
+  ["basic", "  id: u32 = 0;", `  id: u32${"[]".repeat(129)} = 0;`, tooDeep(20, "id")],
+  ["basic", "  id: u32 = 0;", `  id: ${"Map<string, ".repeat(100_000)}u32 = 0;`, tooDeep(20, "id")],
+  // Within that bound, and still past the depth its schema may have.
+  [
+    "basic",
+    "  id: u32 = 0;",
+    `  id: u32${"[]".repeat(127)} = 0;`,
+    "a key or a value of User.id is not one nish schema writes",
+  ],
+  // `--allow-unknown` leaves alone a keyword nish schema reads, so no tag says it again.
+  [
+    "allow-unknown-read",
+    " * @deprecated",
+    " * @const 4\n   * @deprecated",
+    "its schema is refused at #/properties/a/const: `const` holds 4, which is not a `string`",
   ],
   ["presence", '["admin", "member"]', '["admin", "admin"]', differs(13)],
   ["presence", '["admin", "member"]', `["admin", "\\u001b"]`, differs(23)],

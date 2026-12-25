@@ -7,6 +7,7 @@
 // What it skips (an enum's members, a constructor's values) is still checked:
 // `reverse.ts` writes the module again and compares every byte.
 
+import { JSON_DEFAULT_MAX_DEPTH } from "nish/json-tokenizer"
 import { splitByte, StringBuilder } from "../../support/strings"
 import {
   FLAGS_HEADER,
@@ -156,6 +157,23 @@ class LineScan {
   done(): boolean {
     return this.ok && this.at === this.text.length
   }
+}
+
+/**
+ * How many arrays and maps `type` nests. `reverse.ts` calls itself once for
+ * each, so the reader bounds them. No schema of the generator's comes near the
+ * bound: each level is one or more of its JSON, which stops at the same depth.
+ */
+const typeLevels = (type: string): i32 => {
+  let levels: i32 = 0
+  for (let i = 0; i < type.length; i++) {
+    const c = type.charCodeAt(i)
+    // `[` and `<`
+    if (c === 91 || c === 60) {
+      levels++
+    }
+  }
+  return levels
 }
 
 /** The words of a header's `Flags:` line, or an empty list when a quote or a `\\` is left open. */
@@ -592,6 +610,10 @@ export class ModuleReader {
     const start = rest.indexOf(" = ")
     f.type = start < 0 ? rest : rest.substring(0, start)
     f.init = start < 0 ? "" : rest.substring(start + 3)
+    if (typeLevels(f.type) > JSON_DEFAULT_MAX_DEPTH) {
+      this.refuse(`the type of \`${f.name}\` is nested more than ${JSON_DEFAULT_MAX_DEPTH} levels deep`)
+      return null
+    }
     this.at += 1
     return f
   }

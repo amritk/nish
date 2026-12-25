@@ -359,7 +359,8 @@ client.
   dialect does not have: **refused**, naming it and its pointer. Draft 2020-12
   calls an unknown keyword an annotation, but here a misspelt constraint would
   become a comment and the class would accept what the schema's author meant to
-  refuse. `--allow-unknown <name>` keeps one as an `@name` tag (§10 question 4).
+  refuse. `--allow-unknown <name>` keeps one as an `@name` tag (§10 question 4), and
+  changes nothing for a keyword the generator reads.
 
 The scan reads schema positions only: the values under `const`, `enum`,
 `default` and `examples` are data, and the keys of `properties`, `$defs` and
@@ -864,10 +865,12 @@ fidelity has two halves:
    byte-identical to the first one below the header. The header cannot be: it
    names the input file, its SHA-256 and the flags. The command checks this half
    itself on every run and refuses a module that does not come back, so what the
-   reader or the writer fails to carry is a refusal and never a silent loss. Two
+   reader or the writer fails to carry is a refusal and never a silent loss. Four
    kinds of module the generator wrote are refused so: an `@example` that holds a
-   U+2029, and two keys of one schema that make the same tag (`"x-a b"` beside
-   `"x-a\nb"`).
+   U+2029; two keys of one schema that make the same tag (`"x-a b"` beside
+   `"x-a\nb"`); a `$comment` that spells out the note a placeholder gets; and a
+   type nested so deep, through a chain of `$ref`s, that its schema written in
+   place is past the 128 levels JSON may have.
 2. **The verdicts are the same**, class against class: the class generated from
    the reverse schema decodes every corpus instance (§8.2) to the same encoding,
    or refuses it at the same byte for the same keyword, as the first class does.
@@ -904,8 +907,8 @@ line the generator does not write is refused with its number.
 - `title` and `description` share one comment, so text that could be read either
   way may change places. The module that comes back is the same;
 - a module whose comment cannot be told from one the generator writes itself is
-  refused, though `nish schema` wrote it: a `$comment` or a description that
-  spells out one of its own notes, or an `@example` with a U+2029 in it.
+  refused, though `nish schema` wrote it: a `$comment` that spells out one
+  of its own notes, or an `@example` with a U+2029 in it.
 
 ### 8.2 The corpus
 
@@ -1390,9 +1393,11 @@ schema accepts.
   refuses a line `nish schema` would not have written.
 - `reverse.ts` writes the schema, generates the module again from it, and refuses
   when one byte below the header differs.
-- Both halves of §8.1's rule run on every golden and corpus schema the generator
-  accepts (`tests/schema/round-trip.js`, `tests/schema-corpus/corpus.js`), and
-  `tests/schema/edits.js` holds the modules that must be refused.
+- The first half of §8.1's rule, the module's bytes, runs on every golden and
+  corpus schema the generator accepts (`tests/schema/round-trip.js`). The second,
+  the same verdicts, runs on the corpus alone (`tests/schema-corpus/corpus.js`):
+  a golden has no instances. `tests/schema/edits.js` holds the modules that must
+  be refused.
 - An OpenAPI module's header says that no class is the root. A module whose only
   `JsonNumber` was in a `$defs` entry no class uses no longer imports it.
 

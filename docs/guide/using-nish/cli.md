@@ -870,7 +870,7 @@ The flags:
 | `--presence` | a `hasX` field for each optional property with no `default`: whether the input gave its key |
 | `--camel` | `snake_case` properties as `camelCase` fields |
 | `--coerce` | mark every class `coerce: true`, so [`jsonDecodeCoerce`](standard-library.md#taking-what-can-be-read-coerce) repairs a bad value instead of failing |
-| `--allow-unknown <name>` | keep an unknown keyword as a JSDoc tag instead of refusing it |
+| `--allow-unknown <name>` | keep a keyword `nish schema` does not know as a JSDoc tag instead of refusing it |
 | `--drop-vendor` | leave `x-*` keywords out of the JSDoc |
 | `--formats-as-tags` | keep `format` as a `@format` tag in the JSDoc instead of checking it |
 | `--emit-schema` | the other way: `nish schema --emit-schema <module.ts> -o <schema.json>` writes the schema of a module `nish schema` wrote. Only `--check` goes with it |

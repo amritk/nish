@@ -270,6 +270,9 @@ const KNOWN_KEYWORDS = (): string[] => [
   "contentMediaType",
 ]
 
+/** Keywords a schema may hold at its root alone. */
+const ROOT_KEYWORDS = (): string[] => ["$schema", "$id", "$defs", "definitions"]
+
 /**
  * Class names a generated module may not declare: the language's own types,
  * names it forbids, and the classes of the `nish/json-typed` modules a
@@ -1028,6 +1031,7 @@ export class SchemaGen {
     const refs = REF_KEYWORDS()
     const s3 = S3_KEYWORDS()
     const checks = VALIDATION_KEYWORDS()
+    const atRoot = ROOT_KEYWORDS()
     const n = doc.length(v)
     // The loop only finds the first refused key and why, so nothing a pass
     // allocates outlives it; the message is built once, after the loop.
@@ -1037,7 +1041,7 @@ export class SchemaGen {
       const key = doc.keyAt(v, i)
       if (listHas(known, key) || listHas(checks, key)) {
         reason = 0
-      } else if (key === "$schema" || key === "$id" || key === "$defs" || key === "definitions") {
+      } else if (listHas(atRoot, key)) {
         reason = root ? 0 : 1
       } else if (listHas(READ_S3_KEYWORDS(), key)) {
         reason = 0
@@ -1235,7 +1239,22 @@ export class SchemaGen {
       return false
     }
     const vendor = key.startsWith("x-") && !this.options.dropVendor
-    return vendor || listHas(this.options.allowUnknown, key)
+    return vendor || this.allowsUnknown(key)
+  }
+
+  /**
+   * Whether `--allow-unknown` names `key`, which nish schema does not read. The
+   * flag changes nothing for a keyword it does read: that one is written as what
+   * it means, and a tag beside it would say it twice.
+   */
+  allowsUnknown(key: string): boolean {
+    return (
+      listHas(this.options.allowUnknown, key) &&
+      !listHas(KNOWN_KEYWORDS(), key) &&
+      !listHas(VALIDATION_KEYWORDS(), key) &&
+      !listHas(READ_S3_KEYWORDS(), key) &&
+      !listHas(ROOT_KEYWORDS(), key)
+    )
   }
 
   /** One `@example` block: the value pretty-printed, indent 2. */
@@ -2410,7 +2429,7 @@ export class SchemaGen {
         !typeString &&
         !listHas(notes, k) &&
         !k.startsWith("x-") &&
-        !listHas(this.options.allowUnknown, k) &&
+        !this.allowsUnknown(k) &&
         (valueOff || !value)
       ) {
         return true
@@ -2835,7 +2854,7 @@ export class SchemaGen {
         !listHas(roots, key) &&
         !listHas(notes, key) &&
         !key.startsWith("x-") &&
-        !listHas(this.options.allowUnknown, key) &&
+        !this.allowsUnknown(key) &&
         (named < 0 || (key !== "discriminator" && !this.saysNothing(v, key, [named])))
       ) {
         stray = i
@@ -3277,7 +3296,8 @@ export class SchemaGen {
     }
     const name = given.length > 0 ? given : derivedFieldName(key, this.options.camel)
     f.name = name
-    if (this.options.presence && !required && this.defaultOf(v, pointer) < 0) {
+    // Without its default a probed field would look like one `--presence` adds a flag to.
+    if (this.options.presence && !this.probe && !required && this.defaultOf(v, pointer) < 0) {
       f.presence = `has${pascalOf(name)}`
     }
     const clash = fieldNamed(cls.fields, name)
@@ -4059,7 +4079,10 @@ const variantNames = (cls: SchemaClass): string[] => {
 const importsJsonNumber = (classes: SchemaClass[]): boolean => {
   for (const cls of classes) {
     for (const f of cls.fields) {
-      const type = f.type.startsWith(MAP_PREFIX) ? f.type.substring(MAP_PREFIX.length) : f.type
+      let type = f.type
+      while (type.startsWith(MAP_PREFIX)) {
+        type = type.substring(MAP_PREFIX.length)
+      }
       // What follows the name tells the type from a class whose name starts with it.
       if (type.startsWith("JsonNumber") && ">[ ".indexOf(type.substring(10, 11)) >= 0) {
         return true

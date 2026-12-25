@@ -154,7 +154,7 @@ for (const source of sources(path.join(here, "refused"))) {
 // One edit each to a module nish schema wrote, and the refusal it must get.
 for (const { golden, from, to, message } of EDITS) {
   const module = readOrNull(path.join(here, `${golden}.ts.expected`)) ?? ""
-  const name = `edited ${golden}: ${JSON.stringify(to)}`
+  const name = `edited ${golden}: ${JSON.stringify(to).slice(0, 120)}`
   const edited = module.replace(from, () => to)
   if (edited === module) {
     failed++

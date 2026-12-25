@@ -89,14 +89,19 @@ What the reader does not look at (an enum's members, a constructor's values), or
 reads and the writer does not carry, is caught by the last step: `SchemaWriter`
 generates the module again from the schema it wrote, and refuses unless every
 byte below the header is the same. So a comment, an option or a value cannot be
-dropped in silence. The other direction does not hold: a tag whose keyword the
-`Flags:` line gives to `--allow-unknown` is copied into the schema unread, so a
-module edited to say `@const 4` under that flag gives a schema that says `const`,
-which its class does not check. The flag's name is in the module's header.
+dropped in silence. A tag whose keyword the `Flags:` line gives to
+`--allow-unknown` is copied into the schema unread, and only a keyword
+`nish schema` does not know can come through: the flag changes nothing for one it
+reads or refuses by name, so a module edited to say `@const 4` under that flag is
+refused.
 
 A tag's key may hold spaces, so where it ends is tried: at most four parses for
 one line, after which the module is refused. Without that bound a line of `"a `
 repeated costs a parse of the rest of the line for each.
+
+The writer calls itself once for each array or map a field's type nests, so the
+reader refuses a type past 128 levels, the depth at which the generator's own
+JSON stops. Without that bound a type of 100,000 `[]` is as many calls.
 
 The schema's strings are JSON strings, written by `jsonQuote` and read back by
 `JsonDocument` in that same step. A key such as `__proto__` is text like any
@@ -112,7 +117,8 @@ Tests:
 
 - `schema: every tests/schema file writes its golden module and comes back from the schema of it, and every refused one its pointer`
   (`tests/schema/edits.js`: one edit for each form of refusal, with the control
-  characters that must not reach the terminal, and a tag line past the four parses;
+  characters that must not reach the terminal, a tag line past the four parses, and
+  types of 129 and 100,000 levels;
   `reversed`: text, tags, defaults, keys and a bidirectional character that must
   come back; `tag-keys`: keys that hold a comment's end, an `@`, a space or a quote)
 - `schema: a class of 2,000 fields goes to its module and back in 512 MB`
@@ -128,6 +134,12 @@ Tests:
 ## Accepted limits
 
 Not counted in the index row.
+
+- **A long enough chain of `$ref`s runs out of stack.** Generating a module calls
+  itself once for each `$ref` that leads to a map and not to a class: 5,000 in a
+  row are written, and 50,000 end the command with a segmentation fault and no
+  file. It reads nothing past the schema, and a developer runs it on a file they
+  chose. The bound on a type's levels above keeps the other direction from it.
 
 - **An escape in a comment looks like the same six characters typed there.** A
   comment is for reading; `--emit-schema` reads one back as the six characters,
