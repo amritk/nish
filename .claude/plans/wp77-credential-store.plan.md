@@ -67,7 +67,7 @@ stages:
   - id: s3-secret-service
     title: WP77 S3 — the Linux Secret Service backend through secret-tool, and the auto backend
     goal: On Linux the store keeps secrets through secret-tool found on an absolute PATH entry with the secret on stdin, and the auto backend falls back to the file backend when no Secret Service answers, recording which backend holds each account.
-    verification: node tests/run.js std_credential && node scripts/security-scope.mjs && node scripts/gen-reference.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    verification: node tests/run.js std_credential && node tests/run.js credential && node scripts/security-scope.mjs && node scripts/gen-reference.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     status: pending
     issue: 2084
     todos:
@@ -200,6 +200,8 @@ Decided by the owner (amritk, 2026-12-21) on [#2082](https://github.com/amritk/n
 - **AUTO.** It tries the OS store for the platform and falls back to the file when the helper is missing or a write fails. When the OS store already holds the account's old secret, falling back also means removing that copy first; if it cannot be removed, the answer is `CRED_E_STORE` and the old secret stays the one stored. The record says that `AUTO` can put a secret in a plain file, and the store says which backend holds an account. It records the holding backend in the index, and `get` and `delete` ask that backend. A delete whose clear fails but whose follow-up lookup finds nothing drops the entry and warns; one whose lookup still finds the secret is refused.
 - **Tests** in `tests/suite/link.js` put a stub `secret-tool`, built by the test, ahead on PATH. Behaviour is proved by the stub's recorded calls and exit status, never by message text, because CI's runners are not this container (`.claude/testing.md` → "Checks that spawn a process"). Cases: store and lookup, the secret absent from the stub's argv, a relative PATH entry ignored, a missing service falling back to the file under `AUTO`, a secret at the 8,191 byte limit and one over it, a locked item (search prints, lookup fails) that is neither "not found" nor dropped by `delete`, an account that starts with `-`, a move between backends each way, and a stale line of each kind.
 - **Against a real service.** A section of its own runs the same round trips against `gnome-keyring-daemon` under `dbus-run-session`, with a home and a runtime directory it makes and removes. It skips, by name, where `secret-tool`, `gnome-keyring-daemon` or `dbus-run-session` is missing, which CI's runners are expected to be, so the PR body and the record say which checks ran against a real service, where, and which ran against the stand-in only. No workflow file changes in this stage.
+  In a cloud container `apt-get install -y libsecret-tools gnome-keyring dbus` supplies all three, and this ran there: `env HOME=<new dir> XDG_RUNTIME_DIR=<new 0700 dir> dbus-run-session -- bash <script>`, the script opening with `echo -n pw | gnome-keyring-daemon --unlock --components=secrets`. `secret-tool lock --collection=login` then gives the locked case. Stop the daemon the section started by its own process id.
+- **Decided.** The new checks go in a section named `credential-secret-service`, beside `credential-keychain`. "No Secret Service" is every way the helper can fail before it stores anything: not on PATH, no bus, no service on the bus.
 
 ## Acceptance criteria
 
