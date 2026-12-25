@@ -553,7 +553,7 @@ Extend the buffer rule in [docs/LANGUAGE.md](../../docs/LANGUAGE.md) ("A `u8[]` 
 - **Compiler-change rules.** This is a `src/` change, so:
   - regenerate `tests/self/goldens/checked/` with `node tests/self/goldens.js --update`;
   - run `wasi` and `performance` before pushing, and grep the old "Only `u8` crosses" wording across the docs and tests;
-  - a corpus program it flips gets a `file: "exit"` `DECLARED` entry in [tests/nish-cmp.js](../../tests/nish-cmp.js);
+  - a corpus program it flips gets a `file: "exit"` `DECLARED` entry in a file of its own under [tests/nish-cmp/](../../tests/nish-cmp/README.md);
   - `std/` can use the construct at once; `src/` cannot until the next release.
 
 ## WP89 S3 — the C shim, the link wiring, the fetch script and the CI lane

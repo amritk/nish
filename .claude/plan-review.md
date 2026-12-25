@@ -96,8 +96,8 @@ it might be fine.
 
 - A stage that moves panic sites says how twins keep their `file:line:col`
   (blank the old form in place rather than deleting lines).
-- A stage that edits `std/` lists the line-move pins, nish-cmp `DECLARED`
-  entries and `bench/instructions.json` rows it will move
+- A stage that edits `std/` lists the line-move pins, the nish-cmp `DECLARED`
+  entries (`tests/nish-cmp/`) and `bench/instructions.json` rows it will move
   ([`selfhost.md`](./selfhost.md#the-goldens) → "The goldens",
   [`evidence.md`](./evidence.md#instruction-counts) → "Instruction counts").
 - A stage that retires a negative test confirms the test is really retired

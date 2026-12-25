@@ -649,8 +649,8 @@ the point of sharing.
   declarations out of its gaps.
 - **nish-cmp `DECLARED`.** Moving a helper changes the IR of every corpus
   program that calls it. Each stage runs `node tests/nish-cmp.js` and adds
-  narrow `DECLARED` entries (program + file) in `tests/nish-cmp.js`, with the
-  PR's release-note words. The squash subject keeps those words.
+  narrow `DECLARED` entries (program + file) in a file of its own under
+  `tests/nish-cmp/`, with the PR's release-note words. The squash subject keeps those words.
 - **Goldens.** Each stage changes `std/` and, where `src/` calls the copy,
   `src/`, so it regenerates `tests/self/goldens/checked/` with
   `node tests/self/goldens.js --update`, and `docs/reference/` with

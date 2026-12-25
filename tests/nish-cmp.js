@@ -82,12 +82,15 @@
  *     it, `selfCheckVersions` drives it over fabricated inputs on every run,
  *     and the summary counts the files that needed it.
  *
- * **A difference must be named in the release notes.** `DECLARED` below is
- * how: an entry names the program and the file that may differ, the sentence
- * saying why, and the words the notes have to carry for the declaration to
- * hold. It names at least a program, a file or an `undo`: one naming none
- * would excuse every difference in every program, and `selfCheckDeclarations`
- * refuses it before anything is compiled. The notes are `CHANGELOG.md` for what has been released, and for what
+ * **A difference must be named in the release notes.** A declaration is how. A
+ * change writes its own in one new file under `tests/nish-cmp/`, whose
+ * `README.md` is the format; `DECLARED` below holds the ones written before
+ * that directory existed, and takes no new entries. An entry names the program
+ * and the file that may differ, the sentence saying why, and the words the
+ * notes have to carry for the declaration to hold. It names at least a program,
+ * a file or an `undo`: one naming none would excuse every difference in every
+ * program, and `selfCheckDeclarations` refuses it before anything is compiled.
+ * The notes are `CHANGELOG.md` for what has been released, and for what
  * has not, the section `scripts/changelog-gen.mjs` would render from the
  * commits since the last release tag — the words a pull request's own subject
  * will land as. `CHANGELOG.md` is written by that generator when a release is
@@ -95,9 +98,9 @@
  * the generator's pending section instead lets a pull request name its change
  * without touching the file. A difference no entry covers fails the run; an
  * entry whose words are in neither fails the run as well, so the release note
- * and the tool cannot drift apart. The intent is that the list stays short: it
- * is a record of intended output changes for one release, not an allowlist to
- * grow.
+ * and the tool cannot drift apart. The intent is that the declarations stay
+ * few: they are a record of intended output changes for one release, not an
+ * allowlist to grow.
  */
 import fs from "node:fs"
 import os from "node:os"
@@ -105,6 +108,7 @@ import path from "node:path"
 import { spawn, spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { extraArgs, linkPrograms, programs, root } from "./self/corpus.js"
+import { declaredDirectory, loadDeclared } from "./nish-cmp-declared.js"
 import { defaultJobs } from "./pool.js"
 import { seedArgs } from "./self/seed.js"
 
@@ -474,7 +478,8 @@ const declareStringExports = (moved, changelog, why) =>
 
 /**
  * Output differences that are decided rather than broken, each with the words
- * `CHANGELOG.md` must carry before this run can go green. Shape:
+ * `CHANGELOG.md` must carry before this run can go green. A new one goes in a
+ * file of its own under `tests/nish-cmp/`, not in this list. Shape:
  *
  *   {
  *     program: "tests/cases/str_concat.ts",  // omit only with a `file` or an `undo`
@@ -16097,6 +16102,246 @@ const FETCH_CONTENT_CODING_DECLARED = [
   },
 ]
 
+const RETURNED_SORT_OR_WRAP = "keep a returned sort or wrap result for its caller"
+
+/**
+ * #3865: the receiver of a call the checker rewrites into a template call
+ * (`xs.sort(f)`, `e.wrap(code)`) is an argument of that call to the analyses,
+ * so what the template returns or keeps of it is seen. A function that keeps an
+ * argument only by returning it no longer makes it outlive the caller's scope.
+ */
+const RETURNED_SORT_OR_WRAP_DECLARED = [
+  ...[
+    ["tests/cases/arr_map.ts", "arr_map.ll"],
+    ["tests/cases/arr_map_template.ts", "arr_map_template.ll"],
+    ["tests/cases/wp95_map_filter_new.ts", "wp95_map_filter_new.ll"],
+    ["tests/cases/wp95_search_new.ts", "wp95_search_new.ll"],
+    ["docs/cookbook/arr-map.ts", "arr-map.ll"],
+    ["tests/link/crypto_rsa_der_refusals/main.ts", "main.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "the receiver of a `map`, `filter` or search counts as handed to the template, which passes its elements to a callback, so the parameter it came from is no longer `readonly`",
+  })),
+  {
+    program: "tests/cases/arr_filter.ts",
+    file: "arr_filter.ll",
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "the receiver of `filter` counts as handed to the template, so `show`'s parameter is no longer `readonly` and an array literal filtered in place is made in the arena, not in the frame",
+  },
+  ...[
+    ["tests/cases/err_chain_generic.ts", "err_chain_generic.ll"],
+    ["tests/cases/failure_query_has_code_enum.ts", "failure_query_has_code_enum.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "an error that `hasCode` or a cause search reads counts as handed to the template, so the parameter it came from is no longer `readonly`, or `nocapture` where the template keeps it",
+  })),
+  ...[
+    ["tests/cases/failure_query_generic.ts", "failure_query_generic.ll"],
+    ["tests/cases/failure_query_has_code.ts", "failure_query_has_code.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "an error built in place as the receiver of `hasCode` counts as handed to the template, so it is made in the arena, not in the frame",
+  })),
+  ...[
+    ["tests/cases/cls_implements.ts", "cls_implements.ll"],
+    ["tests/cases/mem_stack_escape.ts", "mem_stack_escape.ll"],
+    ["tests/cases/obj_spread_order.ts", "obj_spread_order.ll"],
+    ["tests/cases/dbg_generic.ts", "dbg_generic.ll"],
+    ["tests/cases/generic_interface_class_arg.ts", "generic_interface_class_arg.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "a function that only hands its argument back does not make it outlive the caller's scope, so the scope marks the arena and gives its memory back",
+  })),
+  {
+    program: "tests/cases/enum_member_type_inferred.ts",
+    file: "enum_member_type_inferred.ll",
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "`wrap` keeps its array only by returning it, so the array literal it is handed is made in the frame, not in the arena",
+  },
+  ...[
+    ["tests/link/crypto_hkdf/main.ts", "checks.ll"],
+    ["tests/link/crypto_hkdf_f64/main.ts", "checks.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "the salt `hkdfSalt` hands back is only read by the call it goes to, so an empty one is made in the frame, not in the arena",
+  })),
+  ...[
+    ["tests/cases/arr_sort_loop.ts", "arr_sort_loop.ll"],
+    ["tests/cases/arr_sort_loop_again.ts", "arr_sort_loop_again.ll"],
+    ["tests/cases/arr_sort_loop_again_kept.ts", "arr_sort_loop_again_kept.ll"],
+    ["tests/cases/arr_sort_loop_answer.ts", "arr_sort_loop_answer.ll"],
+    ["tests/cases/arr_sort_loop_answer_kept.ts", "arr_sort_loop_answer_kept.ll"],
+    ["tests/cases/arr_sort_loop_chain.ts", "arr_sort_loop_chain.ll"],
+    ["tests/cases/arr_sort_loop_stack.ts", "arr_sort_loop_stack.ll"],
+    ["tests/cases/arr_sort_returned.ts", "arr_sort_returned.ll"],
+    ["tests/cases/error_wrap_loop_kept.ts", "error_wrap_loop_kept.ll"],
+    ["tests/cases/error_wrap_returned.ts", "error_wrap_returned.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "what `sort`, `wrap` or `wrapPublic` returns is its receiver or holds it, so a returned one is made in the arena, and a loop that drops one gives its pass's memory back",
+  })),
+  {
+    program: "tests/cases/arr_sort_loop_kept.ts",
+    file: "arr_sort_loop_kept.ll",
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "an array a call sorts or hands back is not kept by it, so one whose answer is only read is made in the frame, not in the arena",
+  },
+  ...[
+    ["tests/cases/arr_grow.ts", "arr_grow.ll"],
+    ["tests/cases/arr_grow_bool.ts", "arr_grow_bool.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "`grow` keeps its array only by returning it, so an array literal it grows is made in the frame, not in the arena",
+  })),
+  {
+    program: "tests/link/json_coerce/main.ts",
+    file: "json-constraints.ll",
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "the copy each `jsonUnique` check sorts is dropped when it returns, so the function marks the arena and gives its memory back",
+  },
+  ...[
+    ["src/analysis/fill-dead.ts", "attributes.ll"],
+    ["src/features/builder/check.ts", "attributes.ll"],
+    ["src/features/builder/emit.ts", "attributes.ll"],
+    ["src/features/builder/report.ts", "attributes.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "`settleBuilderScopes` maps over `units`, which counts as handed to `map`'s template, so the parameter is no longer `readonly` there or in `analyzeFunctions`, which calls it",
+  })),
+  ...[
+    ["src/analysis/arena-report.ts", "arena-report.h"],
+    ["src/analysis/attributes.ts", "attributes.h"],
+    ["src/analysis/bounds.ts", "bounds.h"],
+    ["src/analysis/compact-rule.ts", "compact-rule.h"],
+    ["src/analysis/escape.ts", "escape.h"],
+    ["src/analysis/fill-dead.ts", "fill-dead.h"],
+    ["src/analysis/inline-arrays.ts", "inline-arrays.h"],
+    ["src/analysis/panics.ts", "panics.h"],
+    ["src/analysis/ranges.ts", "ranges.h"],
+    ["src/capabilities/report.ts", "report.h"],
+    ["src/checker/annotations.ts", "annotations.h"],
+    ["src/checker/arrays.ts", "arrays.h"],
+    ["src/checker/assignment.ts", "assignment.h"],
+    ["src/checker/builtins.ts", "builtins.h"],
+    ["src/checker/checker.ts", "checker.h"],
+    ["src/checker/constants.ts", "constants.h"],
+    ["src/checker/context.ts", "context.h"],
+    ["src/checker/declarations.ts", "declarations.h"],
+    ["src/checker/expressions.ts", "expressions.h"],
+    ["src/checker/generics.ts", "generics.h"],
+    ["src/checker/hygiene.ts", "hygiene.h"],
+    ["src/checker/loop-flow.ts", "loop-flow.h"],
+    ["src/checker/members.ts", "members.h"],
+    ["src/checker/program.ts", "program.h"],
+    ["src/checker/result.ts", "result.h"],
+    ["src/checker/statements.ts", "statements.h"],
+    ["src/checker/structs.ts", "structs.h"],
+    ["src/checker/validator.ts", "validator.h"],
+    ["src/checker/visibility.ts", "visibility.h"],
+    ["src/codegen/arrays.ts", "arrays.h"],
+    ["src/codegen/builtins.ts", "builtins.h"],
+    ["src/codegen/classes.ts", "classes.h"],
+    ["src/codegen/control.ts", "control.h"],
+    ["src/codegen/debug.ts", "debug.h"],
+    ["src/codegen/emit.ts", "emit.h"],
+    ["src/codegen/ops.ts", "ops.h"],
+    ["src/codegen/result.ts", "result.h"],
+    ["src/codegen/strings.ts", "strings.h"],
+    ["src/codegen/tbaa.ts", "tbaa.h"],
+    ["src/codegen/util.ts", "util.h"],
+    ["src/contracts/caller.ts", "caller.h"],
+    ["src/contracts/fault-eval.ts", "fault-eval.h"],
+    ["src/contracts/fault.ts", "fault.h"],
+    ["src/contracts/violation.ts", "violation.h"],
+    ["src/contracts/window.ts", "window.h"],
+    ["src/diagnostics/fix.ts", "fix.h"],
+    ["src/driver/build-cache.ts", "build-cache.h"],
+    ["src/driver/compilation.ts", "compilation.h"],
+    ["src/driver/options.ts", "options.h"],
+    ["src/driver/run-cache.ts", "run-cache.h"],
+    ["src/driver/upgrade.ts", "upgrade.h"],
+    ["src/driver/watch.ts", "watch.h"],
+    ["src/dump/checked.ts", "checked.h"],
+    ["src/dump/dump.ts", "dump.h"],
+    ["src/emit-ts/control.ts", "control.h"],
+    ["src/emit-ts/edits.ts", "edits.h"],
+    ["src/emit-ts/emit-ts.ts", "emit-ts.h"],
+    ["src/emit-ts/failure.ts", "failure.h"],
+    ["src/emit-ts/numbers.ts", "numbers.h"],
+    ["src/emit-ts/records.ts", "records.h"],
+    ["src/emit-ts/storage.ts", "storage.h"],
+    ["src/emit-ts/strings.ts", "strings.h"],
+    ["src/features/accumulate/check.ts", "check.h"],
+    ["src/features/accumulate/emit.ts", "emit.h"],
+    ["src/features/async/check.ts", "check.h"],
+    ["src/features/async/emit.ts", "emit.h"],
+    ["src/features/builder/check.ts", "check.h"],
+    ["src/features/builder/emit.ts", "emit.h"],
+    ["src/features/builder/report.ts", "report.h"],
+    ["src/features/collections/emit.ts", "emit.h"],
+    ["src/features/collections/fusion.ts", "fusion.h"],
+    ["src/features/compat/compat.ts", "compat.h"],
+    ["src/features/compat/date.ts", "date.h"],
+    ["src/features/compat/defaults.ts", "defaults.h"],
+    ["src/features/compat/overloads.ts", "overloads.h"],
+    ["src/features/failure/failure.ts", "failure.h"],
+    ["src/features/failure/seams.ts", "seams.h"],
+    ["src/features/fnrefs/emit.ts", "emit.h"],
+    ["src/features/fnrefs/fnrefs.ts", "fnrefs.h"],
+    ["src/features/fnrefs/places.ts", "places.h"],
+    ["src/features/handles/handles.ts", "handles.h"],
+    ["src/features/json/emit.ts", "emit.h"],
+    ["src/features/json/typed.ts", "typed.h"],
+    ["src/features/module-storage/root.ts", "root.h"],
+    ["src/features/module-storage/storage.ts", "storage.h"],
+    ["src/features/parallel/emit.ts", "emit.h"],
+    ["src/features/parallel/parallel.ts", "parallel.h"],
+    ["src/features/region/check.ts", "check.h"],
+    ["src/features/region/emit.ts", "emit.h"],
+    ["src/features/region/rules.ts", "rules.h"],
+    ["src/features/secret/emit.ts", "emit.h"],
+    ["src/features/secret/secret.ts", "secret.h"],
+    ["src/features/shm-window/emit.ts", "emit.h"],
+    ["src/features/shm-window/window.ts", "window.h"],
+    ["src/features/simd/hints.ts", "hints.h"],
+    ["src/features/simd/kernels.ts", "kernels.h"],
+    ["src/features/simd/simd.ts", "simd.h"],
+    ["src/interop/abi.ts", "abi.h"],
+    ["src/interop/dts.ts", "dts.h"],
+    ["src/interop/header.ts", "header.h"],
+    ["src/interop/napi.ts", "napi.h"],
+    ["src/interop/wasm.ts", "wasm.h"],
+    ["src/portability/numbers.ts", "numbers.h"],
+    ["src/portability/portability.ts", "portability.h"],
+    ["src/portability/records.ts", "records.h"],
+    ["src/portability/strings.ts", "strings.h"],
+    ["src/tools/proto/cli.ts", "cli.h"],
+    ["src/tools/schema/cli.ts", "cli.h"],
+    ["tests/link/module_target_std_twin/main.ts", "main.h"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "`analyzeFunctions` takes `units` without `readonly`, as `settleBuilderScopes` hands it to `map`'s template, so the header declares the parameter without `const`",
+  })),
+]
+
 const DECLARED = [
   // CRYPTO S10 first: `declaredFor` takes the first match, and older entries
   // name sha256.ll for every program. The programs are the 564 that write
@@ -16674,6 +16919,7 @@ const DECLARED = [
   })),
   ...FLIP_REAL_NAMES_DECLARED,
   ...FETCH_CONTENT_CODING_DECLARED,
+  ...RETURNED_SORT_OR_WRAP_DECLARED,
   // GfxActionMap.update reads each step's key and mouse presses, so a tap
   // within one step presses its action. All but trails-draw.ts are wasm32
   // programs a default run reports as refused by both for their sidecars.
@@ -36480,7 +36726,22 @@ const declarationsProblem = (entries) => {
 }
 
 /**
- * `declarationsProblem` over fabricated lists, then over `DECLARED` itself, on
+ * The declarations the per-change files make, read once when this module loads
+ * so that everything below can stay synchronous. An error is kept, not thrown:
+ * `selfCheckDeclarations` answers with it, which stops a run before it compiles
+ * anything and fails the suite's check by name.
+ */
+const perChange = await loadDeclared(declaredDirectory, DECLARED)
+
+/**
+ * Every declaration in force. The per-change files come first because the first
+ * match wins: the shared list has entries for one file in every program, and
+ * behind those a narrow new entry would never be read.
+ */
+const ALL_DECLARED = [...(perChange.entries ?? []), ...DECLARED]
+
+/**
+ * `declarationsProblem` over fabricated lists, then over `ALL_DECLARED`, on
  * every run, for the reason `selfCheckRoots` gives: an entry that covers
  * everything turns the comparison into a pass whatever HEAD emits. The
  * fabricated half first shows that such an entry really does excuse an
@@ -36532,7 +36793,7 @@ const selfCheckDeclarations = () => {
       return `isTwoStds(${JSON.stringify(program)}, ${JSON.stringify(difference)}) is ${!want}, not ${want}`
     }
   }
-  return declarationsProblem(DECLARED)
+  return perChange.error ?? declarationsProblem(ALL_DECLARED)
 }
 
 /**
@@ -36895,7 +37156,7 @@ const judge = (pair, job, reference, candidate, limit) => {
     // An `undo` is tried on the files as written too: removing a root can
     // rewrite a relative path on one side only (a `--host` import that climbs
     // out of the temporary directory), which no undo can put back.
-    const undone = DECLARED.find(
+    const undone = ALL_DECLARED.find(
       (entry) =>
         entry.undo !== undefined && (entry.undo(gotPlain) === wantPlain || entry.undo(gotText) === wantText)
     )
@@ -36917,7 +37178,7 @@ const judge = (pair, job, reference, candidate, limit) => {
  * the file, both optional, so a declaration says exactly as much as its author
  * meant it to and no more.
  */
-const declaredFor = (program, surface, entries = DECLARED) => {
+const declaredFor = (program, surface, entries = ALL_DECLARED) => {
   for (const entry of entries) {
     // An `undo` covers a file only when it turns one side into the other,
     // which `compare` decides with both texts in hand.
@@ -37190,11 +37451,35 @@ const main = async (argv) => {
     byReason.set(row.declared, (byReason.get(row.declared) ?? 0) + 1)
   }
   const reasons = [...byReason.keys()]
-  const pending = reasons.some((r) => !changelogText.includes(r.changelog)) ? pendingNotes() : null
-  const unnamed = reasons.filter((r) => !isNamed(r.changelog, changelogText, pending))
+  // Two declarations can name one place, and only the first covers it. Where a
+  // per-change file is one of the two, the other is still live: its words are
+  // checked like the first one's, and it is not called stale.
+  const covered = new Map()
+  for (const entry of ALL_DECLARED) {
+    if (byReason.has(entry) || entry.program === undefined || entry.file === undefined) {
+      continue
+    }
+    const row = declared.find(
+      (r) =>
+        r.program === entry.program &&
+        r.surface === entry.file &&
+        (perChange.sources?.has(entry) || perChange.sources?.has(r.declared))
+    )
+    if (row !== undefined) {
+      covered.set(entry, row.declared)
+    }
+  }
+  const claims = [...reasons, ...covered.keys()]
+  const pending = claims.some((r) => !changelogText.includes(r.changelog)) ? pendingNotes() : null
+  const unnamed = claims.filter((r) => !isNamed(r.changelog, changelogText, pending))
   for (const [reason, count] of byReason) {
     const where = `${reason.program ?? "every program"} ${reason.file ?? ""}`.trim()
     process.stdout.write(`declared: ${count} × ${where} — ${reason.why}\n`)
+  }
+  for (const [entry, first] of covered) {
+    process.stdout.write(
+      `declared: ${entry.program} ${entry.file} — ${entry.why} (already covered by "${first.changelog}")\n`
+    )
   }
   for (const reason of unnamed) {
     process.stdout.write(
@@ -37210,10 +37495,12 @@ const main = async (argv) => {
   // because an allowlist nobody prunes is how the next real difference gets
   // waved through.
   if (named.length === 0) {
-    for (const entry of DECLARED) {
-      if (!byReason.has(entry)) {
+    for (const entry of ALL_DECLARED) {
+      if (!byReason.has(entry) && !covered.has(entry)) {
         const where = `${entry.program ?? "every program"} ${entry.file ?? ""}`.trim()
-        process.stdout.write(`note: nothing differs at ${where}; the declaration can go\n`)
+        const source = perChange.sources?.get(entry)
+        const from = source === undefined ? "" : ` in tests/${source}`
+        process.stdout.write(`note: nothing differs at ${where}; the declaration${from} can go\n`)
       }
     }
     for (const program of TWO_STDS) {

@@ -7,6 +7,8 @@
 declare void @llvm.dbg.value(metadata, metadata, metadata)
 declare void @llvm.dbg.declare(metadata, metadata, metadata)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #4
+declare noundef i64 @nish_arena_mark() #1
+declare void @nish_arena_release(i64 noundef) #1
 declare extern_weak void @nish_panic_overflow(i32 noundef) #5
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #3
 
@@ -39,6 +41,7 @@ entry:
   %b.addr = alloca %struct.Box$i32*, align 8
   %s.addr = alloca i8*, align 8
   %c.addr = alloca %struct.Box$i32*, align 8
+  %arena.mark = call i64 @nish_arena_mark(), !dbg !8
   %0 = call i8* @nish_alloc_struct(i64 4), !dbg !10
   %1 = bitcast i8* %0 to %struct.Box$i32*, !dbg !10
   %2 = call i32 @identity$i32(i32 40), !dbg !11
@@ -64,6 +67,7 @@ entry:
   br i1 %14, label %ovf.fail, label %ovf.ok, !dbg !29
 
 ovf.ok:
+  call void @nish_arena_release(i64 %arena.mark), !dbg !28
   ret i32 %13, !dbg !28
 
 ovf.fail:

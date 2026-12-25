@@ -321,6 +321,7 @@ const AREAS = {
       "differential",
       "faultEval",
       "arrow-corpus",
+      "gathered-guard",
     ],
   },
   ci: {
