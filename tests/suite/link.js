@@ -64,7 +64,10 @@ import {
   spawnNish,
   wasmHostLink,
   wasmHostTools,
+  linkPicked,
+  picks,
 } from "./harness.js"
+import { withoutExact } from "./sections.js"
 
 export const stdTemporalTzdataSections = () => {
   // ---- The embedded time zone database (WP64 S6) -----------------------------------
@@ -77,7 +80,7 @@ export const stdTemporalTzdataSections = () => {
   // build with the flag runs, a zone the source never names misses under
   // `named` with a note naming the full flag, and a wasm32 build that reaches
   // the host's database at two sites is refused once.
-  if (SHARD === 1 && selects("std_temporal_tzdata", "embed-tzdata", "wasi")) {
+  if (SHARD === 1 && picks("temporalTzdata") && selects("std_temporal_tzdata", "embed-tzdata", "wasi")) {
     const tzDir = path.join(buildDir, "temporal-tzdata")
     fs.rmSync(tzDir, { recursive: true, force: true })
     fs.mkdirSync(tzDir, { recursive: true })
@@ -287,14 +290,17 @@ export const poolLinkSelectedSections = async () => {
   // log moves while the pool runs. A program of `LINK_SERIAL` holds the report
   // at its place until the pool has drained and it has run alone; the programs
   // after it are reported then, in order, with it.
-  const linkSelected = linkTests.filter((name) => (!only || name.includes(only)) && linkShard(name) === SHARD)
+  const linkSelected = linkTests.filter((name) => linkPicked(name) && linkShard(name) === SHARD)
   const linkRuns = new Array(linkSelected.length).fill(null)
   // `--link-results`: a program whose every input matches a run in which all
   // its checks passed replays that run's record (tests/link-results.js). An
   // `--update-link-goldens` run writes goldens, so it neither reads nor keeps.
   const linkResults = openLinkResults({
     file: UPDATE_LINK_GOLDENS ? null : LINK_RESULTS_FILE,
-    base: LINK_RESULTS_FILE === null ? "" : linkResultsBase({ nish: NISH, argv: process.argv.slice(2) }),
+    base:
+      LINK_RESULTS_FILE === null
+        ? ""
+        : linkResultsBase({ nish: NISH, argv: withoutExact(process.argv.slice(2)) }),
     never: LINK_READ_LATER,
   })
   const runOrReplay = async (name) => {
@@ -1642,6 +1648,9 @@ export const jsonCoerceCorpusSections = () => {
 }
 
 export const classPrivateSections = () => {
+  if (!picks("classPrivate")) {
+    return
+  }
   // --- private classes and interfaces of one name, WP57 S3d ---
   if (selects("class-private")) {
     const outDir = path.join(buildDir, "class_private")
@@ -1966,6 +1975,9 @@ export const classPrivateSections = () => {
 }
 
 export const stdRelativeImportSections = () => {
+  if (!picks("stdRelativeImport")) {
+    return
+  }
   // #3344: a relative import from one std/ module to another stays in package
   // `nish`, with its `std/...` name, as its `nish/` spelling would
   // (`resolveImport` in src/driver/compilation.ts). std/ itself now spells every such
@@ -2018,6 +2030,9 @@ export const stdRelativeImportSections = () => {
 }
 
 export const stdRandomReversedSections = () => {
+  if (!picks("stdRandomReversed")) {
+    return
+  }
   // `Rng.nextInt(6, 1)` asks for an empty range: `tests/link/std_random/reversed.ts`
   // prints one roll and then panics with the documented message, exit 1, under
   // the Node prelude and natively, the same bytes on both streams.
@@ -2091,6 +2106,9 @@ export const stdRandomReversedSections = () => {
 }
 
 export const runFfiStringChecksSections = () => {
+  if (!picks("runFfiStringChecks")) {
+    return
+  }
   runFfiStringChecks({ only, check, shown, nish: NISH, root, buildDir })
   runFfiStructChecks({ only, has, check, skip, shown, nish: NISH, root, buildDir })
 
@@ -2102,6 +2120,9 @@ export const runFfiStringChecksSections = () => {
 }
 
 export const stdJsonTokenizerSections = () => {
+  if (!picks("stdJsonTokenizer")) {
+    return
+  }
   // `nish/json-tokenizer` against Node's own parser: the token stream the native
   // tokenizer gives every y_ file of JSONTestSuite (`app --tokens`, strings as the
   // hex of their UTF-8 and numbers as the bits of `numberF64`) is rebuilt into a
@@ -2386,6 +2407,9 @@ export const stdJsonTokenizerSections = () => {
 }
 
 export const stdTextIndexOfSections = async () => {
+  if (!picks("stdTextIndexOf")) {
+    return
+  }
   // WP38 S1: `indexOfAny` from `nish/text` is the runtime kernel natively and
   // the walker `std/text.ts` writes under Node, so the four programs that call it
   // print the same and exit the same both ways: the edges, and the empty, long
@@ -4780,6 +4804,9 @@ export const main = (): number => {
 }
 
 export const linkSpecimensSize0Sections = () => {
+  if (!picks("linkSpecimensSize0")) {
+    return
+  }
   // ---- The gate on the prebuilt runtime objects ------------------------------------
   //
   // The links above are fast because `runtime.c`, `runtime-os.c` and the driver
@@ -4835,6 +4862,9 @@ export const linkSpecimensSize0Sections = () => {
 }
 
 export const cImportSections = () => {
+  if (!picks("cImport")) {
+    return
+  }
   // ---- WP66 S2: `nish c-import` writes a Nish module from a C header ------------
   // `tests/c-import/goldens.js` holds each header's module to its checked-in
   // golden; here it runs against the compiler under test, the vendored
@@ -7301,6 +7331,9 @@ console.log(JSON.stringify(out))
 }
 
 export const stdJsonValueRangesSections = async () => {
+  if (!picks("stdJsonValueRanges")) {
+    return
+  }
   // `parseRanged`'s ranges are the ones a finding is placed by, and Spectral's
   // come from jsonc-parser: every value and key of `tests/json-ranges/` has to be
   // where jsonc-parser 2.2 put it, driven as `@stoplight/json` drives it, from
@@ -7437,6 +7470,9 @@ export const stdJsonValueRangesSections = async () => {
 }
 
 export const yamlJsonOptionsNodeSections = () => {
+  if (!picks("yamlJsonOptionsNode")) {
+    return
+  }
   // The YAML options answer under Node what they answer natively: a resolved key
   // is spelled with JavaScript's own number text there, and NaN and the
   // infinities are V8's. The program names each check it makes, so its native
@@ -7467,6 +7503,9 @@ export const yamlJsonOptionsNodeSections = () => {
 }
 
 export const stdJsonRecoverSections = async () => {
+  if (!picks("stdJsonRecover")) {
+    return
+  }
   // What a golden cannot show of `nish/json-recover`: its errors and its partial
   // trees come from jsonc-parser. Every error and every value of
   // `tests/json-recover/` has to be what jsonc-parser 2.2 made of the document,

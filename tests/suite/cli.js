@@ -41,6 +41,7 @@ import {
   snakeKeys,
   spawnNish,
   stripHeader,
+  picks,
 } from "./harness.js"
 
 export const termSections = async () => {
@@ -968,7 +969,7 @@ export const spawnFdsSections = () => {
   // (`tests/cases/spawn_fds_child` is the native half). `--emit-ts` imports it
   // from `nish/runtime`, which throws the same way, as it imports `spawnPiped`:
   // without its `AMBIENT_NAMES` entry the module calls a global Node never had.
-  if (!only || "spawn_fds".includes(only)) {
+  if (picks("spawnFds") && (!only || "spawn_fds".includes(only))) {
     const fdsDir = path.join(buildDir, "spawn-fds-prelude")
     fs.mkdirSync(fdsDir, { recursive: true })
     const entry = path.join(fdsDir, "spawn-with-fds.ts")
@@ -999,7 +1000,7 @@ export const spawnFdsSections = () => {
   // certain `misuse` lists none; a function named `misuse` is an ordinary call
   // on both counts, and `--emit-ts` does not take it for the builtin and stub
   // the generic bodies that call it.
-  if (!only || "misuse".includes(only)) {
+  if (picks("misuse") && (!only || "misuse".includes(only))) {
     const dir = path.join(buildDir, "misuse-checks")
     fs.rmSync(dir, { recursive: true, force: true })
     fs.mkdirSync(dir, { recursive: true })
@@ -1178,7 +1179,11 @@ export const ioNishImportSections = () => {
   // differ (the source file each was compiled from) taken out.
   // Both cases have to be in the run: a filter such as `port_` selects
   // `io_nish_import_global` alone, and the comparison would read a stale file or none.
-  if (selectedCases.includes("io_nish_import") && selectedCases.includes("io_nish_import_global")) {
+  if (
+    picks("nishImport") &&
+    selectedCases.includes("io_nish_import") &&
+    selectedCases.includes("io_nish_import_global")
+  ) {
     const ir = (name) => {
       const file = caseLl(name)
       return fs.existsSync(file)
@@ -10822,6 +10827,9 @@ export const main = (): number => {
 }
 
 export const buildIdSections = () => {
+  if (!picks("buildId")) {
+    return
+  }
   // The GNU build-id note (scripts/build.sh, `--build-id=sha1`): what perf, gdb
   // and debuginfod match a stripped binary to its debug file by. Every native ELF
   // profile carries one, the size and debug links included, and it is a hash of
@@ -10906,6 +10914,9 @@ export const buildIdSections = () => {
 }
 
 export const stdTermSections = () => {
+  if (!picks("stdTerm")) {
+    return
+  }
   // `nish/term` does no I/O, so a frame and a key decode are pure functions of
   // what was drawn or fed, and a program that prints them prints the same bytes
   // under runtime/nish.mjs as compiled. The comparison is of bytes, not decoded

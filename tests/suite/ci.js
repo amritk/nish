@@ -53,9 +53,14 @@ import {
   skip,
   snakeKeys,
   unroutedCompiles,
+  picks,
 } from "./harness.js"
+import { dealtKeys, exactLists, sectionKeys, withoutExact } from "./sections.js"
 
 export const ciScopeSections = async () => {
+  if (!picks("ciScope")) {
+    return
+  }
   /**
    * The sections before the link programs that every shard runs: those about the
    * run or the shard itself, and those that cost less than dealing them is
@@ -67,6 +72,65 @@ export const ciScopeSections = async () => {
    * `EVERY_SHARD_SECONDS`: a dearer section belongs in `DEALT_SECTIONS`.
    */
   const EVERY_SHARD_SECONDS = 1
+
+  /** How `dealProblems` and `keyProblems` find what a statement of the suite checks. */
+  const checksOf = (statements) => {
+    const ts = require("typescript")
+    const isDeclaration = (node) =>
+      ts.isVariableStatement(node) ||
+      ts.isFunctionDeclaration(node) ||
+      ts.isClassDeclaration(node) ||
+      ts.isImportDeclaration(node)
+
+    const isCheck = (node) =>
+      ts.isCallExpression(node) && ["check", "skip"].includes(node.expression.getText())
+    /** A function given a name, which runs where it is called: a callback runs where it stands. */
+    const isNamedFunction = (node) =>
+      ts.isFunctionLike(node) &&
+      (ts.isFunctionDeclaration(node) ||
+        ts.isClassElement(node) ||
+        ts.isMethodDeclaration(node) ||
+        ts.isVariableDeclaration(node.parent) ||
+        ts.isPropertyAssignment(node.parent))
+    /** Calls `act` on each node under `node`, less what is under one `skipped` accepts. */
+    const walk = (node, act, skips = () => false) => {
+      if (!skips(node)) {
+        act(node)
+        ts.forEachChild(node, (child) => walk(child, act, skips))
+      }
+    }
+    /**
+     * The top-level functions that call `check` or `skip`, or another of them.
+     * Less `reportCase`: the cases and link programs it reports were dealt one by
+     * one, so the loops that call it hold only this shard's.
+     */
+    const checkers = new Set()
+    const makesCheck = (node) =>
+      isCheck(node) ||
+      (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && checkers.has(node.expression.text))
+    const functions = statements
+      .flatMap((s) => (ts.isVariableStatement(s) ? [...s.declarationList.declarations] : [s]))
+      .filter(
+        (d) =>
+          ts.isFunctionDeclaration(d) ||
+          (ts.isVariableDeclaration(d) && d.initializer && ts.isFunctionLike(d.initializer))
+      )
+    for (let known = -1; known < checkers.size; ) {
+      known = checkers.size
+      for (const declared of functions) {
+        const name = declared.name.getText()
+        walk(declared, (node) => name !== "reportCase" && makesCheck(node) && checkers.add(name))
+      }
+    }
+    /** The checks a statement makes where it stands: a declaration's named functions run elsewhere. */
+    const checksIn = (statement) => {
+      const checks = []
+      const skips = isDeclaration(statement) ? isNamedFunction : undefined
+      walk(statement, (node) => makesCheck(node) && checks.push(node), skips)
+      return checks
+    }
+    return { isDeclaration, isCheck, isNamedFunction, walk, checksIn }
+  }
 
   /**
    * What is wrong with the way the suite's source deals its sections, given its
@@ -106,6 +170,7 @@ export const ciScopeSections = async () => {
    */
   const dealProblems = (statements) => {
     const ts = require("typescript")
+    const { isDeclaration, isCheck, isNamedFunction, walk, checksIn } = checksOf(statements)
     const late = []
     const early = []
     const conjuncts = (node) => {
@@ -116,14 +181,6 @@ export const ciScopeSections = async () => {
         : [inner]
     }
     const isDealt = (node) => ts.isCallExpression(node) && node.expression.getText() === "dealtHere"
-    const isDeclaration = (node) =>
-      ts.isVariableStatement(node) ||
-      ts.isFunctionDeclaration(node) ||
-      ts.isClassDeclaration(node) ||
-      ts.isImportDeclaration(node)
-
-    const isCheck = (node) =>
-      ts.isCallExpression(node) && ["check", "skip"].includes(node.expression.getText())
     /** A name in an expression, so not `env.SHARD` or the key of `{ SHARD: "1/9" }`. */
     const isRead = (node, readNames) =>
       ts.isIdentifier(node) &&
@@ -132,22 +189,6 @@ export const ciScopeSections = async () => {
         (ts.isPropertyAssignment(node.parent) || ts.isPropertyAccessExpression(node.parent)) &&
         node.parent.name === node
       )
-    /** A function given a name, which runs where it is called: a callback runs where it stands. */
-    const isNamedFunction = (node) =>
-      ts.isFunctionLike(node) &&
-      (ts.isFunctionDeclaration(node) ||
-        ts.isClassElement(node) ||
-        ts.isMethodDeclaration(node) ||
-        ts.isVariableDeclaration(node.parent) ||
-        ts.isPropertyAssignment(node.parent))
-    /** Calls `act` on each node under `node`, less what is under one `skipped` accepts. */
-    const walk = (node, act, skips = () => false) => {
-      if (!skips(node)) {
-        act(node)
-        ts.forEachChild(node, (child) => walk(child, act, skips))
-      }
-    }
-
     const tableOf = (name) =>
       statements
         .filter(ts.isVariableStatement)
@@ -195,33 +236,9 @@ export const ciScopeSections = async () => {
         ? statement.getText()
         : statement.getSourceFile().text.slice(statement.getStart(), body.getStart())
     }
-    /**
-     * The top-level functions that call `check` or `skip`, or another of them.
-     * Less `reportCase`: the cases and link programs it reports were dealt one by
-     * one, so the loops that call it hold only this shard's.
-     */
-    const checkers = new Set()
-    const makesCheck = (node) =>
-      isCheck(node) ||
-      (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && checkers.has(node.expression.text))
-    const functions = statements
-      .flatMap((s) => (ts.isVariableStatement(s) ? [...s.declarationList.declarations] : [s]))
-      .filter(
-        (d) =>
-          ts.isFunctionDeclaration(d) ||
-          (ts.isVariableDeclaration(d) && d.initializer && ts.isFunctionLike(d.initializer))
-      )
-    for (let known = -1; known < checkers.size; ) {
-      known = checkers.size
-      for (const declared of functions) {
-        const name = declared.name.getText()
-        walk(declared, (node) => name !== "reportCase" && makesCheck(node) && checkers.add(name))
-      }
-    }
     for (const statement of statements.slice(0, from)) {
       const declares = isDeclaration(statement)
-      const checks = []
-      walk(statement, (node) => makesCheck(node) && checks.push(node), declares ? isNamedFunction : undefined)
+      const checks = checksIn(statement)
       if (checks.length === 0) {
         continue
       }
@@ -304,7 +321,9 @@ export const ciScopeSections = async () => {
           }
         })
       }
-      if (i > from && ts.isIfStatement(statement)) {
+      // A group's first line, which leaves an exact run that did not pick it, is no section.
+      const isLeave = /^\{\s*return\s*\}$/.test(statement.thenStatement?.getText())
+      if (i > from && ts.isIfStatement(statement) && !isLeave) {
         const body = statement.thenStatement.getText()
         if (bodies.has(body)) {
           late.push(`${placeOf(statement)}: the same section as ${bodies.get(body)}`)
@@ -325,6 +344,97 @@ export const ciScopeSections = async () => {
       })
     }
     return { early, late }
+  }
+
+  /**
+   * What is wrong with the keys of the suite's sections, which `--sections`
+   * takes: an exact run that named one of these would check nothing, or check
+   * what it did not name. `keys` is every key there is (`sectionKeys`).
+   *
+   * Each top-level statement that checks asks for one key, by `dealtHere` or
+   * `picks` as a plain `&&` operand of its `if`, by `picks` in the head of its
+   * loop, or in the group `<key>Sections` that starts with
+   * `if (!picks("<key>")) { return }`. Three kinds of statement ask for none:
+   * one that reports the cases and programs `--cases` and `--links` name
+   * (`reportCase`, which `checksIn` does not count), one whose `if` holds only
+   * when `EXACT === null`, and one that ends the run when its check fails
+   * (`summarise()` last in its `if`), since every section needs what it checks.
+   * Every key has one place, or, when it is dealt, as many `if`s as ask for it.
+   */
+  const keyProblems = (statements, keys) => {
+    const ts = require("typescript")
+    const { isDeclaration, walk, checksIn } = checksOf(statements)
+    const problems = []
+    const sections = new Map(keys.map((key) => [key, new Set()]))
+    if (sections.size < keys.length) {
+      problems.push("a key is in the list twice")
+    }
+    /** The key of the group `block` is the body of, when its first statement leaves for want of it. */
+    const groupKey = (block) => {
+      const [first] = block.statements
+      const [, key] = first?.getText().match(/^if \(!picks\("(\w+)"\)\) \{\s*return\s*\}$/) ?? []
+      return key !== undefined && block.parent?.parent?.name?.getText() === `${key}Sections` ? key : undefined
+    }
+    const conjuncts = (node) => {
+      const inner = ts.skipParentheses(node)
+      return ts.isBinaryExpression(inner) &&
+        inner.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+        ? [...conjuncts(inner.left), ...conjuncts(inner.right)]
+        : [inner.getText()]
+    }
+    const endsRun = (statement) =>
+      ts.isIfStatement(statement) &&
+      statement.elseStatement === undefined &&
+      statement.thenStatement.statements?.at(-1)?.getText() === "summarise()"
+    for (const statement of statements) {
+      const asked = new Set()
+      const inGroup = groupKey(statement.parent)
+      if (inGroup !== undefined) {
+        asked.add(inGroup)
+      }
+      const plain = ts.isIfStatement(statement) ? conjuncts(statement.expression) : []
+      const head = ts.isForOfStatement(statement) ? [statement.expression.getText()] : []
+      for (const text of plain) {
+        const [, key] = text.match(/^(?:picks|dealtHere)\("(\w+)"\)$/) ?? []
+        if (key !== undefined) {
+          asked.add(key)
+        }
+      }
+      for (const text of head) {
+        const [, key] = text.match(/^picks\("(\w+)"\)\s*\?/) ?? []
+        if (key !== undefined) {
+          asked.add(key)
+        }
+      }
+      for (const key of asked) {
+        if (!sections.has(key)) {
+          problems.push(`${placeOf(statement)}: ${key} is no key of the suite`)
+        }
+        const place = key === inGroup ? statement.parent : statement
+        sections.get(key)?.add(plain.includes(`dealtHere("${key}")`) ? "dealt" : place)
+      }
+      if (
+        asked.size > 1 ||
+        (asked.size === 1 && statement.elseStatement !== undefined && inGroup === undefined)
+      ) {
+        problems.push(`${placeOf(statement)}: a section that asks for more than its one key`)
+      }
+      if (
+        asked.size === 0 &&
+        !isDeclaration(statement) &&
+        !plain.includes("EXACT === null") &&
+        !endsRun(statement) &&
+        checksIn(statement).length > 0
+      ) {
+        problems.push(`${placeOf(statement)}: a section with no key, so --sections cannot name it`)
+      }
+    }
+    for (const [key, places] of sections) {
+      if (places.size !== 1) {
+        problems.push(`${key} is the key of ${places.size} sections, not one`)
+      }
+    }
+    return problems
   }
 
   // Two of CI's checks run in a job other than the one that used to make them,
@@ -393,6 +503,10 @@ export const ciScopeSections = async () => {
         [
           "a named helper that checks",
           whole.replace(blockB, `const helper = () => { check("c", true) }\n${blockB}`),
+        ],
+        [
+          "two groups that leave an exact run",
+          whole.replace(left, 'if (!picks("c")) { return }\nif (!picks("d")) { return }\n'),
         ],
         ["a property called SHARD", whole.replace("two()", 'two({ SHARD: "1/9" }, process.env.SHARD)')],
       ]
@@ -534,6 +648,156 @@ export const ciScopeSections = async () => {
         `the shards' deal: ${soundEarly.length} sound files with a section before the link programs have no problem and each of ${wrongEarly.length} unsound ones does`,
         wronglyRead.length === 0,
         wronglyRead.join("\n")
+      )
+    }
+    // Every section has a key, read the same way.
+    {
+      const problems = keyProblems(SUITE.statements, sectionKeys(root))
+      check(
+        "the suite's keys: every section asks for the one key --sections names it by",
+        problems.length === 0,
+        problems.join("\n")
+      )
+      const listed = dealtKeys(fs.readFileSync(path.join(root, "tests", "suite", "harness.js"), "utf8"))
+      check(
+        "the suite's keys: the dealt ones are read whole from the text of DEALT_SECTIONS",
+        listed.join() === Object.keys(DEALT_SECTIONS).join(),
+        `read ${listed.join(", ")}`
+      )
+      const group = (body, name = "d") => [
+        { name: "tests/run.js", text: 'import { dSections } from "./suite/d.js"\ndSections()\n' },
+        { name: "tests/suite/d.js", text: `export const ${name}Sections = () => {\n${body}}\n` },
+      ]
+      const leaves = 'if (!picks("d")) { return }\n'
+      const checksD = 'check("d", true)\n'
+      const keyed = `if (SHARD === 1 && picks("d") && (wanted || other)) { ${checksD}}\n`
+      const sound = [
+        ["an if", keyed],
+        ["a dealt if", keyed.replace("picks", "dealtHere")],
+        ["a loop", `for (const n of picks("d") ? [1] : []) { ${checksD}}\n`],
+        ["a group that leaves", group(`${leaves}const a = 1\n${checksD}if (a) { ${checksD}}\n`)],
+        ["a statement that checks nothing", `${keyed}if (wanted) { prepare() }\n`],
+        ["a section of every run but an exact one", `${keyed}if (EXACT === null) { ${checksD}}\n`],
+        ["a dealt section of two ifs", keyed.replace("picks", "dealtHere").repeat(2)],
+        ["a check that ends the run", `${keyed}if (!check("built", true)) { summarise() }\n`],
+        ["the golden run", `${keyed}for (const run of runs) { reportCase(run) }\n`],
+      ]
+      const wrong = [
+        ["a section with no key", `${keyed}if (wanted) { ${checksD}}\n`],
+        ["a group with no key", group(checksD)],
+        ["a group that leaves after a check", group(checksD + leaves)],
+        ["a group that leaves for another's key", group(leaves.replace('"d"', '"e"') + checksD)],
+        ["a key under an ||", keyed.replace("SHARD === 1 &&", "SHARD === 1 ||")],
+        ["a key in the body", `if (wanted) { if (picks("d")) { ${checksD}} }\n`],
+        ["a key no list holds", `${keyed}if (picks("e")) { ${checksD}}\n`],
+        [
+          "a check that ends the run some of the time",
+          `${keyed}if (a) { ${checksD}if (b) { summarise() } }\n`,
+        ],
+        ["a key of two sections", keyed + keyed],
+        ["a key both dealt and not", keyed + keyed.replace("picks", "dealtHere")],
+        ["a key of no section", "prepare()\n"],
+        [
+          "a section of two keys",
+          keyed
+            .replace("wanted ||", 'picks("d") && picks("f") ||')
+            .replace("(picks", "picks")
+            .replace(" || other)", ""),
+        ],
+        ["a keyed section with an else", keyed.replace("\n}", "\n} else { other() }")],
+      ]
+      const read = (specimen) =>
+        keyProblems(
+          suiteStatements(
+            typeof specimen === "string" ? [{ name: "tests/run.js", text: specimen }] : specimen
+          ),
+          ["d"]
+        )
+      const misread = [
+        ...sound.flatMap(([name, text]) => read(text).map((problem) => `${name}: ${problem}`)),
+        ...wrong.filter(([, text]) => read(text).length === 0).map(([name]) => `not seen: ${name}`),
+        ...(keyProblems(suiteStatements([{ name: "tests/run.js", text: keyed }]), ["d", "d"]).length === 0
+          ? ["not seen: a key listed twice"]
+          : []),
+      ]
+      check(
+        `the suite's keys: ${sound.length} sound files have no problem and each of ${wrong.length + 1} unsound ones does`,
+        misread.length === 0,
+        misread.join("\n")
+      )
+    }
+    // The exact lists take whole names, and never select nothing.
+    {
+      const known = { sections: ["a", "ab"], links: ["l", "m"], cases: ["c"] }
+      const lists = (argv, filter) => {
+        const { exact, error } = exactLists(argv, known, filter)
+        return error ?? JSON.stringify(exact && Object.values(exact).map((names) => [...names].join()))
+      }
+      const wrong = [
+        ["no flag", lists(["--shard", "1/2"], "a"), "null"],
+        ["one list", lists(["--sections", "a"]), '["a","",""]'],
+        [
+          "three lists",
+          lists(["--sections", "a,ab", "--shard", "1/2", "--links", "l,m", "--cases", "c"]),
+          '["a,ab","l,m","c"]',
+        ],
+        ["an empty list beside another", lists(["--sections", "", "--links", "l"]), '["","l",""]'],
+        ["part of a name", lists(["--sections", "a,b"]), "--sections: no such name: b"],
+        ["a name of another list", lists(["--links", "a"]), "--links: no such name: a"],
+        ["an empty name", lists(["--cases", "c,"]), '--cases: no such name: ""'],
+        [
+          "empty lists",
+          lists(["--sections", "", "--links", ""]),
+          "the exact lists are empty, so the run would check nothing",
+        ],
+        ["no list", lists(["--links"]), "--links wants a list of names after it, as `--links a,b`"],
+        [
+          "a flag for a list",
+          lists(["--links", "--sections", "a"]),
+          "--links wants a list of names after it, as `--links a,b`",
+        ],
+        ["an = list", lists(["--cases=c"]), "--cases wants its names after a space, as `--cases a,b`"],
+        [
+          "a flag given twice",
+          lists(["--cases", "c", "--cases", "c"]),
+          "--cases is given twice; name everything in one list",
+        ],
+        [
+          "a filter beside a list",
+          lists(["--cases", "c"], "a"),
+          'the filter "a" and an exact list cannot be combined',
+        ],
+        [
+          "the run's other flags",
+          withoutExact(["--sections", "a", "--shard", "1/2", "--cases", "c", "x"]).join(" "),
+          "--shard 1/2 x",
+        ],
+      ].filter(([, got, want]) => got !== want)
+      check(
+        "the exact lists: whole names only, an unknown name or an empty selection is an error, and no filter beside them",
+        wrong.length === 0,
+        wrong.map(([name, got, want]) => `${name}: ${got}, not ${want}`).join("\n")
+      )
+      // The run itself, stopped before it builds the compiler, so each takes a moment.
+      const stopped = [
+        [["--sections", "ciScop"], "--sections: no such name: ciScop"],
+        [["--links", ""], "the exact lists are empty, so the run would check nothing"],
+        [["--cases", "acc_arena", "ci-scope"], 'the filter "ci-scope" and an exact list cannot be combined'],
+      ]
+        .map(([args, want]) => {
+          const r = spawnSync(process.execPath, ["tests/run.js", ...args], { cwd: root, encoding: "utf8" })
+          return {
+            args: args.join(" "),
+            status: r.status,
+            said: r.stderr.trim(),
+            want: `tests/run.js: ${want}`,
+          }
+        })
+        .filter(({ status, said, want }) => status !== 2 || said !== want)
+      check(
+        "the exact lists: a run given an unknown name, nothing, or a filter too exits 2 and says so",
+        stopped.length === 0,
+        JSON.stringify(stopped)
       )
     }
     const on = (files, extra = {}) =>
@@ -3400,11 +3664,13 @@ console.log(\`\${ran} ran\`, twice(import.meta.filename))
 
       // What reads the suite's source: a reader that is new here goes in
       // `readers` below, or is one whose answer cannot depend on line breaks:
-      // the first four read the syntax tree or the files' names.
+      // the first five read the syntax tree or the files' names. (A key that
+      // `keyProblems` cannot read off a broken line is one it reports missing.)
       const known = [
         "SUITE.files.map",
         "SUITE.statements.find",
         "dealProblems",
+        "keyProblems",
         "memoProblems",
         "conditionsOf",
         "llByHand",
@@ -3925,6 +4191,9 @@ console.log(\`\${ran} ran\`, twice(import.meta.filename))
 }
 
 export const workflowPermissionsSections = async () => {
+  if (!picks("workflowPermissions")) {
+    return
+  }
   if (selects("workflow-permissions", "release.yml", "ci.yml", "interop.yml")) {
     // A called workflow's token gets no more than the calling job grants, and a
     // callee job asking for more fails the caller's whole run at startup: no

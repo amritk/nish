@@ -1,0 +1,180 @@
+/**
+ * The name of every section of the suite, and the exact lists a run can be
+ * given in place of the one-word filter (`--sections`, `--links`, `--cases`).
+ *
+ * Importing this file does nothing else: `scripts/section-reads.mjs` takes the
+ * list of sections from it without building the compiler under test.
+ */
+import fs from "node:fs"
+import path from "node:path"
+
+/**
+ * The sections that are not dealt, in the order the suite reaches them. The
+ * dealt ones are the keys of `DEALT_SECTIONS` in `tests/suite/harness.js`.
+ *
+ * A section that every shard runs, or shard 1 before the link programs, asks
+ * `picks("<key>")` in its own condition. One that shard 1 alone runs after the
+ * link programs is a group of its own, `<key>Sections`, which returns at once
+ * unless `picks("<key>")`. `keyProblems` in `tests/suite/ci.js` fails on a
+ * section that asks for no key, and on a key no section asks for.
+ */
+export const KEYED_SECTIONS = [
+  "fileFixtures",
+  "nativeRunLimit",
+  "caseReaders",
+  "caseLlByHand",
+  "panicOracle",
+  "panicKinds",
+  "mapSeed",
+  "fileWasmStubs",
+  "constRefused",
+  "hygieneHeld",
+  "handleRefusals",
+  "computedSkip",
+  "netTcpConnect",
+  "netSetOption",
+  "netUdp",
+  "netDualStack",
+  "netLoop",
+  "tlsRecordSizeLimit",
+  "netWindowBounds",
+  "spawnFds",
+  "misuse",
+  "nishImport",
+  "temporalTzdata",
+  "portability",
+  "arenaRemoved",
+  "ciScope",
+  "classPrivate",
+  "workflowPermissions",
+  "stdRelativeImport",
+  "buildId",
+  "cryptoX509RandomWasm",
+  "netMultipart",
+  "cryptoPki",
+  "parDstShort",
+  "netTlsResumeBench",
+  "threadChannelStringMany",
+  "sandbox",
+  "netStatic",
+  "unsafeGetSet",
+  "nishSimd",
+  "rt4Nofollow",
+  "arenaUsingExitPaths",
+  "stdRandomReversed",
+  "stdTerm",
+  "histogramAtomic",
+  "runFfiStringChecks",
+  "parMapVector",
+  "stdJsonTokenizer",
+  "netUrlEncode",
+  "stdTextIndexOf",
+  "rangeExport",
+  "cpuLevel",
+  "hardening",
+  "arrowCorpus",
+  "linkSpecimensSize0",
+  "fsExistsSyncThreadsLl",
+  "capabilities",
+  "ctorEmptyInit",
+  "cImport",
+  "wasmHostExports",
+  "gfxMat4Alloc",
+  "fnrefEscapeJoinHeap",
+  "guideJsonLines",
+  "jsonTokLanes",
+  "fbS4CountedPanics",
+  "speedFlags",
+  "playgroundLlvm",
+  "hostDatagramE2e",
+  "playground",
+  "closureNoAlloc",
+  "closureSignalsWasi",
+  "genConstraintIfaceMethod",
+  "cryptoPkiPublicSuffix",
+  "signals",
+  "netSseAlloc",
+  "ctAsmConstantTime",
+  "tfbLockStress",
+  "cryptoDit",
+  "netRelayF64",
+  "stdJsonValueRanges",
+  "builderRuntime",
+  "netHttpServerFlush",
+  "wp68BeLoad",
+  "pageSizes",
+  "realtimeBench",
+  "gfxPageScope",
+  "yamlJsonOptionsNode",
+  "gatheredGuard",
+  "stdJsonRecover",
+  "netHttp2TlsClock",
+]
+
+/** The three exact lists, by the flag that gives each. */
+const EXACT_FLAGS = { sections: "--sections", links: "--links", cases: "--cases" }
+
+/** The keys of the `DEALT_SECTIONS` table in the text of `tests/suite/harness.js`. */
+export const dealtKeys = (harness) => {
+  const [, table = ""] = harness.match(/^export const DEALT_SECTIONS = \{\n(.*?)^\}$/ms) ?? []
+  return [...table.matchAll(/^ {2}(\w+): \{/gm)].map(([, key]) => key)
+}
+
+/** Every section `--sections` can name, read from the checkout at `root`. */
+export const sectionKeys = (root) => [
+  ...KEYED_SECTIONS,
+  ...dealtKeys(fs.readFileSync(path.join(root, "tests", "suite", "harness.js"), "utf8")),
+]
+
+/** The places in `argv` of the exact flags, whose values are not the one-word filter. */
+export const exactFlagsAt = (argv) =>
+  argv.flatMap((arg, at) => (Object.values(EXACT_FLAGS).includes(arg) ? [at] : []))
+
+/** `argv` without the exact flags and their values. */
+export const withoutExact = (argv) => {
+  const at = exactFlagsAt(argv)
+  return argv.filter((_, i) => !at.includes(i) && !at.includes(i - 1))
+}
+
+/**
+ * What the exact flags in `argv` select: a set of names for each of
+ * `sections`, `links` and `cases`, `null` when no flag is given, or the
+ * `error` the run stops with. A name is taken whole and has to be one of
+ * `known`, so a misspelt name never passes as a run that checked nothing. One
+ * list may be empty (`--sections ""`) as long as another is not.
+ *
+ * @param {string[]} argv the suite's arguments
+ * @param {{ sections: string[], links: string[], cases: string[] }} known every name there is
+ * @param {string | undefined} filter the one-word filter, which an exact list replaces
+ */
+export const exactLists = (argv, known, filter) => {
+  const exact = {}
+  for (const [list, flag] of Object.entries(EXACT_FLAGS)) {
+    if (argv.some((arg) => arg.startsWith(`${flag}=`))) {
+      return { error: `${flag} wants its names after a space, as \`${flag} a,b\`` }
+    }
+    const at = argv.indexOf(flag)
+    if (at >= 0 && (argv[at + 1] === undefined || argv[at + 1].startsWith("-"))) {
+      return { error: `${flag} wants a list of names after it, as \`${flag} a,b\`` }
+    }
+    if (argv.lastIndexOf(flag) !== at) {
+      return { error: `${flag} is given twice; name everything in one list` }
+    }
+    const names = at < 0 || argv[at + 1] === "" ? [] : argv[at + 1].split(",")
+    const unknown = names.filter((name) => !known[list].includes(name))
+    if (unknown.length > 0) {
+      return { error: `${flag}: no such name: ${unknown.map((name) => name || '""').join(", ")}` }
+    }
+    exact[list] = new Set(names)
+  }
+  if (exactFlagsAt(argv).length === 0) {
+    return { exact: null }
+  }
+  if (filter !== undefined) {
+    return { error: `the filter "${filter}" and an exact list cannot be combined` }
+  }
+  if (Object.values(exact).every((names) => names.size === 0)) {
+    return { error: "the exact lists are empty, so the run would check nothing" }
+  }
+  return { exact }
+}

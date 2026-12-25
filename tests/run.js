@@ -41,6 +41,7 @@ import {
   SHARD,
   delegate,
   irDelegated,
+  linkPicked,
   linkShard,
   linkTests,
   only,
@@ -200,7 +201,7 @@ rejectConstRefusedInitializerSections()
 await diagnosticsSections()
 await memAwfySections()
 portabilitySections()
-const linkDealtAway = linkTests.filter((name) => (!only || name.includes(only)) && linkShard(name) !== SHARD)
+const linkDealtAway = linkTests.filter((name) => linkPicked(name) && linkShard(name) !== SHARD)
 await poolLinkSelectedSections()
 await selfHostingSections()
 

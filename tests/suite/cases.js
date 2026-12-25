@@ -58,14 +58,17 @@ import {
   skip,
   spawnNish,
   stripHeader,
+  EXACT,
+  goldenCases,
+  picks,
 } from "./harness.js"
 
 const EVERY_SHARD = {
   seed: { gate: "seed.error !== undefined", seconds: 0 },
   compilerUnderTest: { gate: "the compiler under test: the seed (", seconds: 0 },
-  fileFixtures: { gate: "fileFixtureCases.includes(name)", seconds: 0.2 },
+  fileFixtures: { gate: 'picks("fileFixtures")', seconds: 0.2 },
   nativeRunLimit: { gate: '"native run limit".includes(only)', seconds: 0.6 },
-  panicOracle: { gate: "panicOracle(", seconds: 0 },
+  panicOracle: { gate: 'picks("panicOracle")', seconds: 0 },
   panicOracleFloor: { gate: "only === undefined", seconds: 0 },
   netTcpConnect: { gate: '"net_tcp_connect".includes(only)', seconds: 0.4 },
   netSetOption: { gate: '"net_set_option".includes(only)', seconds: 0.3 },
@@ -127,7 +130,7 @@ export const fileSections = async () => {
     const exists = (name, ext) => fs.existsSync(path.join(casesDir, `${name}.${ext}`))
     const kindOf = (name) =>
       ["err", "stdout"].find((ext) => exists(name, ext)) ?? (exists(name, "out") ? "linked" : "compiled")
-    const byKind = Map.groupBy(selectedCases, kindOf)
+    const byKind = Map.groupBy(goldenCases, kindOf)
     const specimens = [false, true]
       .map((threads) =>
         (byKind.get("linked") ?? []).find((name) => caseArgs(name).includes("--threads") === threads)
@@ -192,18 +195,6 @@ export const fileSections = async () => {
   }
 
   /**
-   * The fixtures, made once in `build/test` before any section runs, because
-   * the cases run natively here and under Node in the differential section,
-   * which may be another shard.
-   */
-  const prepareFileCases = () => {
-    const made = makeFileFixtures(buildDir, { large: true })
-    // Without them file_open_errors would print other errnos and fail with a
-    // diff that does not say why, so a fixture that could not be made is named.
-    check("file fixtures: the FIFO and the socket file_open_errors opens were made", made.ok, made.detail)
-  }
-
-  /**
    * The fixtures are made under a directory whose absolute socket path is longer
    * than `sun_path` (#1405): an absolute bind there is truncated to a stray
    * socket outside the directory, and only a relative bind leaves one in it.
@@ -232,15 +223,27 @@ export const fileSections = async () => {
       }
     }
   }
-  if (
+  const needsFileFixtures =
     !only ||
     "file_".includes(only) ||
     only.startsWith("file_") ||
     "wasi".includes(only) ||
     selectedCases.length === 0 ||
     selectedCases.some((name) => fileFixtureCases.includes(name))
-  ) {
-    prepareFileCases()
+  // The fixtures, made once in `build/test` before any section runs, because
+  // the cases run natively here and under Node in the differential section,
+  // which may be another shard. An exact run makes them whatever it picks,
+  // since any section may run every case.
+  const prepareFileCases = () => (needsFileFixtures ? makeFileFixtures(buildDir, { large: true }) : null)
+  const fileFixtures = prepareFileCases()
+  if (picks("fileFixtures") && fileFixtures !== null) {
+    // Without them file_open_errors would print other errnos and fail with a
+    // diff that does not say why, so a fixture that could not be made is named.
+    check(
+      "file fixtures: the FIFO and the socket file_open_errors opens were made",
+      fileFixtures.ok,
+      fileFixtures.detail
+    )
     checkFileFixturesLongPath()
   }
 
@@ -606,9 +609,9 @@ export const fileSections = async () => {
 
   // Each case is reported as soon as every case before it has been, so the log
   // moves while the corpus runs and a slow case is still named where it sits.
-  const caseRuns = new Array(selectedCases.length).fill(null)
+  const caseRuns = new Array(goldenCases.length).fill(null)
   let reported = 0
-  await pool(selectedCases, defaultJobs(), async (name, at) => {
+  await pool(goldenCases, defaultJobs(), async (name, at) => {
     caseRuns[at] = await runCase(name)
     caseCompiles.set(name, caseRuns[at].compiled)
     while (reported < caseRuns.length && caseRuns[reported] !== null) {
@@ -638,7 +641,7 @@ export const fileSections = async () => {
   // mismatch, fails here in about a second rather than hanging the next run that
   // meets a loop. `sh -c 'kill -9 $$'` is a death before the bound: it must be
   // named by its signal, not reported as the timeout.
-  if (!only || "native run limit".includes(only)) {
+  if (picks("nativeRunLimit") && (!only || "native run limit".includes(only))) {
     const limit = { ...NATIVE_RUN_LIMIT, timeout: 500 }
     const started = Date.now()
     const slept = await runNative("native run limit", "sleep", ["3"], {}, limit)
@@ -662,7 +665,7 @@ export const fileSections = async () => {
   // The windows section once cleared a case's `.ll` with its state, and the
   // sections after it in the same shard skipped the case in silence. Either half
   // of the fix keeps those checks; each is held on its own here.
-  if (SHARD === 1) {
+  if (SHARD === 1 && picks("caseReaders")) {
     const dir = path.join(buildDir, "case-readers")
     fs.rmSync(dir, { recursive: true, force: true })
     fs.mkdirSync(path.join(dir, "kept.d"), { recursive: true })
@@ -716,7 +719,7 @@ export const fileSections = async () => {
   // shard would fail when the check broke. Section A is the only place that
   // names a case's `.ll` under `buildDir` (the accessors above are handed it as
   // `dir`); a section that compiles a case itself writes it under a name of its own.
-  if (SHARD === 1) {
+  if (SHARD === 1 && picks("caseLlByHand")) {
     const byHand = llByHand(SUITE.files)
     // runCase's output and perf_clamp_quiet's own compile: each names exactly
     // one site.
@@ -749,7 +752,7 @@ export const fileSections = async () => {
   // panic path it claims to recognise, in a function listed as clean, and must
   // refuse every one; and the same function with an unproven site, which it
   // must leave alone.
-  {
+  if (picks("panicOracle")) {
     const fn = (panics) => ({ functions: [{ name: "f", symbol: "f", module: "m.ts", panics }] })
     const clean = fn([
       { kind: "oom", allowed: true },
@@ -801,7 +804,7 @@ export const fileSections = async () => {
   // a symbol spelling the oracle stopped recognising would take this to zero.
   // A shard reads only the cases dealt to it (`caseShard`), about one shard's share of
   // the corpus's 2,861 functions, so the floor is shared out the same way.
-  if (only === undefined) {
+  if (only === undefined && EXACT === null) {
     const read = caseRuns.reduce((sum, run) => sum + run.panicFunctions, 0)
     const floor = Math.floor(500 / SHARDS)
     check(
@@ -821,7 +824,7 @@ export const fileSections = async () => {
   // turns into `PANIC_MISUSE_DENIED`), "yes" with the flag that withdraws it.
   // A constant with no `case` is written as the `default:` name. The source is
   // read as text, so the check also fails when it finds fewer than 20 names.
-  if (SHARD === 1 && selects("panics", "deny_panics")) {
+  if (SHARD === 1 && picks("panicKinds") && selects("panics", "deny_panics")) {
     const source = fs.readFileSync(path.join(root, "src", "analysis/panics.ts"), "utf8")
     const constants = [...source.matchAll(/^(?:export )?const (PANIC_[A-Z0-9_]+): i32 = \d+$/gm)].map(
       (m) => m[1]
@@ -901,7 +904,7 @@ export const fileSections = async () => {
   // `hashKey(key)` call in std/collections.ts, `"allowed": true`; a `string` and
   // an `i32` key each have one, an `f64` key none. Each program builds under
   // `--deny-panics`, as the guide's Maps and sets page says it does.
-  if (SHARD === 1 && selects("map_seed", "panics")) {
+  if (SHARD === 1 && picks("mapSeed") && selects("map_seed", "panics")) {
     // Under build/, not a temporary directory: `linkNative` keeps the `.ll` it
     // links as a specimen the end of the run links again.
     const dir = path.join(buildDir, "map-seed")
@@ -1433,7 +1436,7 @@ export const file2Sections = () => {
   // (NL2718), but IR compiled for the host reaches `--profile wasm` unchecked.
   // runtime-wasm.c answers each -38 (`ENOSYS`), so such a module links, imports
   // nothing, and every call says there is no file system: an `Err` of 38.
-  if (!only || only.startsWith("file_") || "file_wasm_stubs".includes(only)) {
+  if (picks("fileWasmStubs") && (!only || only.startsWith("file_") || "file_wasm_stubs".includes(only))) {
     if (has("wasm-ld")) {
       const stubsTs = path.join(buildDir, "file_wasm_stubs.ts")
       const stubsLl = path.join(buildDir, "file_wasm_stubs.ll")
@@ -2155,11 +2158,9 @@ export const rejectConstRefusedInitializerSections = () => {
   // names. A `const` whose initializer is refused is declared as the error type,
   // and each case here uses one afterwards; the count is what says those uses
   // stayed silent rather than each reporting `Unknown identifier` or `Unknown function`.
-  for (const name of [
-    "reject_const_refused_initializer",
-    "reject_rng_array_zero_fill",
-    "reject_arrow_as_value",
-  ]) {
+  for (const name of picks("constRefused")
+    ? ["reject_const_refused_initializer", "reject_rng_array_zero_fill", "reject_arrow_as_value"]
+    : []) {
     if (only && !name.includes(only)) {
       continue
     }
@@ -2188,7 +2189,7 @@ export const rejectConstRefusedInitializerSections = () => {
   // `reject_hygiene_held` has a type error and an unread local. The local's
   // finding is held until everything else passes, so the count is what says the
   // type error was reported alone; a `.err` substring could not.
-  for (const name of ["reject_hygiene_held"]) {
+  for (const name of picks("hygieneHeld") ? ["reject_hygiene_held"] : []) {
     if (only && !name.includes(only)) {
       continue
     }
@@ -2210,13 +2211,15 @@ export const rejectConstRefusedInitializerSections = () => {
   // The same blind spot for the handle pass: each `.err` line names one refusal,
   // and the count says nothing else was found, so a check that starts firing
   // twice, or on a body it should skip (an arrow lifted out of its method), fails.
-  for (const [name, count] of [
-    ["reject_ffi_handle_arrow_using", 2],
-    ["reject_ffi_handle_dispose_forms", 15],
-    ["reject_ffi_handle_walk_forms", 8],
-    ["reject_ffi_handle_walk_ctor_param", 6],
-    ["reject_ffi_handle_walk_function_type", 2],
-  ]) {
+  for (const [name, count] of picks("handleRefusals")
+    ? [
+        ["reject_ffi_handle_arrow_using", 2],
+        ["reject_ffi_handle_dispose_forms", 15],
+        ["reject_ffi_handle_walk_forms", 8],
+        ["reject_ffi_handle_walk_ctor_param", 6],
+        ["reject_ffi_handle_walk_function_type", 2],
+      ]
+    : []) {
     if (only && !name.includes(only)) {
       continue
     }
@@ -2238,7 +2241,7 @@ export const rejectConstRefusedInitializerSections = () => {
   // The same blind spot for the parser: the literal skips the broken property to
   // its `,` and parses the next one, where abandoning the literal would report
   // every token after it.
-  if (!only || "reject_computed_skip".includes(only)) {
+  if (picks("computedSkip") && (!only || "reject_computed_skip".includes(only))) {
     const r = caseCompile("reject_computed_skip")
     const errors =
       r === null
@@ -2255,6 +2258,9 @@ export const rejectConstRefusedInitializerSections = () => {
 }
 
 export const unsafeGetSetSections = () => {
+  if (!picks("unsafeGetSet")) {
+    return
+  }
   // `nish:unsafe` under Node: `runtime/nish.mjs` answers the import and installs the
   // five functions, so `unsafe_get_set` and `unsafe_wrapping` run unmodified and must
   // print the `.out` the native round trip in section A is held to -- the wraps at
@@ -2275,6 +2281,9 @@ export const unsafeGetSetSections = () => {
 }
 
 export const arenaUsingExitPathsSections = () => {
+  if (!picks("arenaUsingExitPaths")) {
+    return
+  }
   // #224: a `nish/threads` program prints the same under Node, through the path
   // docs/RUN_UNDER_NODE.md documents, as it does natively. The std bodies are the
   // sequential meaning and are what Node runs, so a reduce whose blocking used
@@ -2494,6 +2503,9 @@ export const arenaUsingExitPathsSections = () => {
 }
 
 export const rangeExportSections = () => {
+  if (!picks("rangeExport")) {
+    return
+  }
   // WP15 §2.4, the build-mode rule (`hostVisible` in `src/checker/visibility.ts`). A
   // `--link` build with no sidecar, no wasm and no C function declared is its own
   // final link, so an exported function takes the facts its call sites prove:
@@ -2631,6 +2643,9 @@ export const rangeExportSections = () => {
 }
 
 export const ctorEmptyInitSections = () => {
+  if (!picks("ctorEmptyInit")) {
+    return
+  }
   // ---- #740: a constructor's prologue writes `this` ------------------------------------
   // The field initialisers are stored outside the written body, so an empty
   // constructor's `this` is written, while a method that only reads it, and an
@@ -2664,6 +2679,9 @@ export const ctorEmptyInitSections = () => {
 }
 
 export const fnrefEscapeJoinHeapSections = () => {
+  if (!picks("fnrefEscapeJoinHeap")) {
+    return
+  }
   // --- WP93 S1: NL2736's skip for a heap argument changes no allocation ---
   // A call through a set mixing a member that keeps `p` with one that does not
   // is admitted when `p` is a field or element read (`fnref_escape_join_heap`).
@@ -2739,6 +2757,9 @@ export const fnrefEscapeJoinHeapSections = () => {
 }
 
 export const fbS4CountedPanicsSections = () => {
+  if (!picks("fbS4CountedPanics")) {
+    return
+  }
   // Fastest S4: the early index test decides once whether a counted loop's
   // checks can fire; it never drops one. In `fb_s4_counted_panics` the limit
   // reaches `xs.length`; each other case sets the preheader's flag through one
@@ -2932,6 +2953,9 @@ export const fbS4CountedPanicsSections = () => {
 }
 
 export const closureNoAllocSections = () => {
+  if (!picks("closureNoAlloc")) {
+    return
+  }
   // --- WP93 S4: a closure allocates nothing ---
   // `closure_no_alloc` makes closures, keeps them in a local, a stack array and
   // a stack object's field, returns them and calls them: its module calls no
@@ -3011,6 +3035,9 @@ export const closureNoAllocSections = () => {
 }
 
 export const genConstraintIfaceMethodSections = () => {
+  if (!picks("genConstraintIfaceMethod")) {
+    return
+  }
   // --- WP60 S1: `<T extends I>` moves no IR ---
   // A method call through `T extends Counter`, where `Counter` is an interface
   // that declares `bump`, binds `T` to the class at each call site just as a
