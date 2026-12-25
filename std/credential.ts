@@ -158,9 +158,9 @@ const SECURITY_LOCKED: i32 = 36
 
 /** libsecret's tool, which is looked for in the absolute entries of `PATH`. */
 const SECRET_TOOL: string = "secret-tool"
+const NO_SECRET: string = "no secret for that account"
 
 /** Why nothing can be asked of the Secret Service. */
-const NO_SECRET: string = "no secret for that account"
 const NO_SECRET_TOOL: string = "no absolute PATH entry has secret-tool"
 
 /** Why an account name that a tool could not be given is refused. */
