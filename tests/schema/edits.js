@@ -35,6 +35,7 @@ const ROWS = [
   ["basic", "// Flags: (none)", "// Flags:", FLAGS],
   ["basic", "// Flags: (none)", "// Flags: --strict", FLAGS],
   ["basic", "// Flags: (none)", "// Flags: --root 'User", FLAGS],
+  ["basic", "// Flags: (none)", "// Flags: --root User\\", FLAGS],
   ["basic", "// Flags: (none)", "// Flags: --camel --root", FLAGS],
   ["basic", /\n\n[\s\S]*$/, "\n", "line 5: the module has no class"],
   // The lines between and around the declarations.
