@@ -246,6 +246,12 @@ each ES256 token and 13 KB for each EdDSA or ML-DSA-65 token on x86-64 Linux.
 You cannot release it with `using a = arena()`, which the compiler refuses
 around `verify` (NL2424), so plan for it in a server that runs for long.
 
+A [region](../language/regions.md) for each token does release it, if the
+region's `regionWith` function makes the key, the verifier and a copy of the
+token itself. The compiler refuses the region when any of the three comes from
+outside it, so each token pays for making a new key and verifier. The program
+is built with `--allow-panics`.
+
 A verifier and an HS key are one thread's, since both hold working
 state: give each worker its own.
 

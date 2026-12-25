@@ -1,0 +1,1 @@
+`declare const origin` cannot be exported: it is the C struct `Spot` itself, whose layout is read only in the module that declares it

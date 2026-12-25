@@ -442,16 +442,17 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the 104 programs, and one for the compiler
+`bench/instructions.json` holds one count for each of the 105 programs, and one for the compiler
 itself (`self-compile`, below): the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
 the seven AWFY ports, fourteen crypto kernels (the eleven of
 `bench/crypto/`'s families, `hash/`'s SHA3-256 and `kem/`'s ML-KEM-768
 decapsulation among them, with HMAC-SHA-256 and HKDF-SHA-256, and
 `bench/jwt-verify`'s HS256 `verify`), one `nish/gfx` program counted with nothing drawn
-(`gfx-raytrace`), `json-fields` (`bench/json-fields/`), `builder-loop` and sixty-three programs that drive the
+(`gfx-raytrace`), `json-fields` (`bench/json-fields/`), `builder-loop` and sixty-four programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
 `std-json-constraints` for `nish/json-constraints`' checks under a typed decode's `constraints`,
+`std-json-coerce` for `jsonDecodeCoerce` over clean, string-spelled and incomplete records,
 `std-cli-args`, `std-http1`, `std-router`, `std-ring`, `std-net-quic-packet`, `std-net-tls-record`,
 `std-net-dns-message`, `std-net-http2-frame`, `std-net-http2-client`, `std-net-static`,
 `std-net-quic-streams`, `pg-codec` and `pg-carrier`
@@ -2616,7 +2617,10 @@ statement prepared once. Text is copied into one reused buffer, with
 | --- | --- | --- |
 | `lookup` | 200,000 | Reads one post by a random id, with its author and its like count. |
 | `feed` | 10,000 | Reads the 20 newest posts: 20 rows of five columns. |
-| `feed-cursor-walk` | 10,000 | Reads the same 20 posts, authors and like counts through four cursors opened once, before the timed loop. Nish only. |
+| `feed-cursor-walk` | 10,000 | Reads the same 20 posts, authors and like counts through four cursors opened once, before the timed loop. Its C twin is `twin-cursor.c`. |
+| `feed-cursor-count` | 10,000 | Does the same walk as `feed-cursor-walk`, but counts the 20 posts' likes with one `Cursor.countRange` over their id span. Nish only. |
+| `feed-cursor-row` | 10,000 | Does the same walk as `feed-cursor-walk`, but reads each post's and each author's columns with one `Cursor.readRow` call. `selectRow` runs once per cursor, before the timed loop. Nish only. |
+| `feed-cursor-record` | 10,000 | Reads the same rows by whole records: the 20 newest posts from the end of `posts` with `previousRowid`, one `Cursor.countRange` for their likes, and each author on a cursor of its own. Its 22 cursors are opened once, before the timed loop. Nish only. |
 | `feed-cursor` | 10,000 | Does the same walk, but opens the read transaction and the four cursors on every call. Nish only. |
 | `walk-next`, `walk-next-rowid`, `walk-previous`, `walk-previous-rowid`, `walk-seek-up`, `walk-seek-down` | 20,000 | Reads 20 consecutive posts by rowid through one cursor, six ways (below). Nish only. |
 | the same six with `-wide` | 200 | Reads 5,000 consecutive posts the same six ways. Nish only. |
@@ -2630,19 +2634,25 @@ checksum inside the timed loop on both sides, so the optimiser cannot drop a
 read. Each side's fold keeps its sum in a local variable across a column's
 bytes.
 
-**`feed-cursor-walk` and `feed-cursor`** read `feed`'s rows through the
+**The `feed-cursor` workloads** read `feed`'s rows through the
 [cursor API](../docs/sqlite-cursor.md) instead of a statement.
 `feed-cursor-walk` takes one read transaction with `beginRead` and opens the
 four cursors before the timed loop, and calls `endRead` after it, so a call is
 the seeks and steps alone. `feed-cursor` is the shape of a request: each call
 takes a read transaction and opens the four cursors, each checking its schema,
-and `endRead` closes them. Both walk `posts_created_at_id_idx` newest first.
-For each post they seek `posts` and `users` by rowid, then count the post's
-entries in `likes_post_id_idx`. They fold each row in `POST_SQL`'s order, so
-each must print `feed`'s row count and checksum, and `--validate` checks that.
-Neither twin has a cursor path, so `run.mjs` runs both on the build and its
-copy only. Its report sets each against
-`feed`'s build times from the same rounds, not against C. Its figures are in
+and `endRead` closes them. `feed-cursor-count`, `feed-cursor-row` and
+`feed-cursor-record` open their cursors once, as `feed-cursor-walk` does.
+`feed-cursor-record` walks `posts` itself back from its last row, since the 20
+newest posts have the 20 highest ids in this database; the other four walk
+`posts_created_at_id_idx` newest first and seek `posts` by rowid for each
+entry. All five seek `users` by rowid, and count the entries in
+`likes_post_id_idx`: `feed-cursor-count` and `feed-cursor-record` for all 20
+posts in one call, the others post by post. They fold each row in `POST_SQL`'s
+order, so each must print `feed`'s row count and checksum, and `--validate`
+checks that.
+`feed-cursor-walk` has a C twin, `twin-cursor.c`; the others run on the build
+and its copy only. The report sets each against `feed`'s build times from the
+same rounds. Their figures are in
 [docs/BENCHMARKS.md](../docs/BENCHMARKS.md#the-feed-through-cursors-against-sql).
 
 **The `walk-*` workloads** read N consecutive rowids of `posts` (N is 20, or
@@ -2719,13 +2729,20 @@ database with the same flags and PRAGMAs.
 **The protocol.**
 
 - A warm-up round runs first and is not counted. Then come `--rounds` rounds,
-  rounded up to a multiple of 6.
-- Each round runs every workload on the build, its copy and the C twin (and
-  the THREADSAFE=2 group's three binaries when it runs). The order rotates by
-  round, so over a multiple of the number of binaries each goes first equally
-  often. `feed-cursor-walk` and `feed-cursor` run on the build and its copy
-  only, and they alternate, which balances only over an even count: hence the
-  multiple of 6, a multiple of 3, 6 and 2.
+  rounded up to a multiple of every rotation's length (below): over all the
+  workloads that is 6, 30 with the THREADSAFE=2 group, or 12 with a Nish
+  `--variant` or `--base`.
+- Each round runs every workload that `twin.c` has on the build, its copy and
+  the C twin (and the THREADSAFE=2 group's three binaries when it runs). The
+  order rotates by round, so over a multiple of the number of binaries each
+  goes first equally often.
+- `feed-cursor-walk` and `walk-seek-random` run on the build, its copy and
+  `twin-cursor.c` (and, with the THREADSAFE=2 group, the `--threads` build and
+  its cursor twin). The workloads with no twin, `feed-cursor` and the other
+  `feed-cursor-*` among them, run on the build and its copy, which alternate;
+  the `walk-next` to `walk-seek-down` ones also run on the `--threads` build
+  when the THREADSAFE=2 group runs. A Nish `--variant` or `--base` runs every
+  workload.
 - A run times its own loop. Every run of a workload must print the same row
   count and checksum.
 - The report is ns per call: min, median and interquartile range over the
