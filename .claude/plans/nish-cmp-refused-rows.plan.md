@@ -2,11 +2,11 @@
 name: nish-cmp keeps every row it writes
 overview: >
   Make tests/nish-cmp.js deliver all of its output through a pipe, so CI's
-  IR-only pass gets the programs both compilers refuse, and declare the
-  differences that pass then reports. Fixes #3858.
+  IR-only pass gets the programs both compilers refuse, and stop a full run
+  from calling the declarations that pass uses stale. Fixes #3858.
 stages:
   - id: s1-keep-rows
-    title: Keep every nish-cmp row through a pipe, and declare what the IR-only pass finds
+    title: Keep every nish-cmp row through a pipe
     goal: >
       The nish-cmp job's second step compares the IR of every program its first
       step refused, and is green on main.
@@ -37,10 +37,10 @@ stages:
         status: pending
       - id: declare
         content: >
-          One file under tests/nish-cmp/ per PR that moved the IR of a refused
-          program, each entry with that PR's changelog words and why the move is
-          intended. An unintended move is not declared: it is reported to the
-          lead, who files it
+          Before the PR opens and after each sync with main, run the IR-only
+          pass and declare what it reports, one file under tests/nish-cmp/ per
+          PR that moved it. None on d34466dfe. An unintended move is not
+          declared: it is reported to the lead, who files it
         status: pending
 ---
 
@@ -59,6 +59,17 @@ rows, says there is nothing to compare, and passes.
 
 The exit status survives, so the job looks green.
 
+Measured on d34466dfe against 0.75.0, x86_64:
+
+- The full run writes 38,980 lines. Replayed into a pipe with `process.exit`,
+  3,197 arrive, or 1,290 when the reader starts a second late, with none of the
+  892 `refused` rows and no summary. With `process.exitCode` every line arrives.
+- The IR-only pass over the 892 takes 20 s. 220 compile without sidecars, 672
+  are still refused, and it reports 236 declared differences and none
+  undeclared. #3948 declared the two moves known when this run began.
+- The full run says "the declaration can go" of 186 declarations that the
+  IR-only pass uses. Whoever follows that note breaks the pass.
+
 ## Decisions
 
 - **`process.exitCode`, not a second mechanism.** Node then ends on its own
@@ -73,19 +84,22 @@ The exit status survives, so the job looks green.
 
 ## Stages
 
-### S1. Keep every row, and declare what the IR-only pass finds
+### S1. Keep every nish-cmp row through a pipe
 
-**Owns:** `tests/nish-cmp-checks.js`, `tests/nish-cmp/*.js` (new files only)
+**Owns:** `tests/nish-cmp.js` (its last statement and the stale-declaration
+note in `main`, nothing else), `tests/nish-cmp-checks.js`, new files under
+`tests/nish-cmp/`
 **Shared (append-only):** none
-**Named edits:** `tests/nish-cmp.js`, only its last statement and the
-stale-declaration note in `main`. #4032 and #3763 are open and add entries
-elsewhere in that file.
+
+#4032 and #3763 are open and add entries to other parts of `tests/nish-cmp.js`.
+Whichever merges second takes the other in.
 
 ## Out of scope
 
 - The same `process.exit(await main(…))` ending in the other test tools: CI
   does not read rows from their piped output.
-- #4026, moving old declarations, and #4019, comparing the release candidate.
+- #4026, moving old declarations, the other notes a full run prints about
+  declarations that match nothing, and #4019, comparing the release candidate.
 - Editing `ci.yml`, `nish-cmp-main.yml` or `scripts/ci-scope.mjs`.
 
 ## Acceptance
