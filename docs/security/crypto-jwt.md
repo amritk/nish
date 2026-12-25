@@ -114,7 +114,10 @@ outside Nish, by the `jose` package; the repository holds the token and its
 public key and no private key. Each refusal has a check
 that the refusal answers its own code; the known-bad tokens were minted with
 an independent HMAC implementation under RFC 7515 A.1's key, so they reach
-the step under test with a valid MAC.
+the step under test with a valid MAC. Wycheproof's JSON Web Signature, Key and
+Crypto vectors run through `JwtVerifier.verify` in
+`tests/link/crypto_jwt_wycheproof`; the counts and the named exceptions are in
+[oidc.md](oidc.md#wycheproof).
 
 **Wipes.** `tests/wipes/crypto.js` counts, after `opt -O2`, the volatile
 wipes reached from each `HmacKey` and `JwtKey` root. The counts are exact, so
@@ -184,6 +187,8 @@ target under libFuzzer weekly.
   public key verifies".
 - `node tests/run.js spec`: `contracts/rfc9964-mldsa-jose.json` against
   `std/crypto/jwt.ts`.
+- `tests/link/crypto_jwt_wycheproof` and `tests/link/crypto_jwt_wycheproof_f64`:
+  Wycheproof's JWS cases ([oidc.md](oidc.md#wycheproof)).
 - `tests/wipes/crypto.js`: "crypto_jwt: the wipes survive opt -O2 (HmacKey's
   keyed pads, midstate copy, inner digest, tag and hashers; JwtKey's private
   copy)".

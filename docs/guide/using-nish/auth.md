@@ -164,6 +164,10 @@ with `base64urlDecode` from `nish/crypto/base64url` and build the key:
 | `"kty":"OKP"`, `"crv":"Ed25519"`, `x` | `jwtEd25519Key(x)` |
 | `"kty":"AKP"`, `"alg":"ML-DSA-65"`, `pub` | `jwtMlDsa65Key(pub)` |
 
+Skip a JWK that is not for verifying signatures: one whose `use` is not `"sig"`,
+or whose `key_ops` is there without `"verify"`. The key constructors see only the
+key's bytes, so they cannot check this for you.
+
 `jwtRsaKey(alg, der)` takes a PKCS#1 `RSAPublicKey` in DER instead. Each answers
 `null` for a key it will not use: an RSA modulus below 2048 bits, a point of
 the wrong length, an ML-DSA-65 key that is not 1,952 bytes, an HMAC secret
