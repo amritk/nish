@@ -21,15 +21,12 @@ import { runFfiStructChecks } from "../ffi-struct.js"
 import {
   HAS_CLANG,
   HAS_LLVM_AS,
-  INDEX_OF_ANY_EDGES,
   IS_MACHO,
   LINK_JOBS,
   LINK_READ_LATER,
   NATIVE_RUN_LIMIT,
   NISH,
   SHARD,
-  TEXT_EDGES,
-  TEXT_REFUSALS,
   UPDATE_LINK_GOLDENS,
   WASI_SYSROOT,
   buildDir,
@@ -70,7 +67,7 @@ import {
   pickedLinkTests,
   picks,
 } from "./harness.js"
-import { withoutExact } from "./sections.js"
+import { INDEX_OF_ANY_EDGES, TEXT_EDGES, TEXT_REFUSALS, withoutExact } from "./sections.js"
 
 export const stdTemporalTzdataSections = () => {
   // ---- The embedded time zone database (WP64 S6) -----------------------------------
