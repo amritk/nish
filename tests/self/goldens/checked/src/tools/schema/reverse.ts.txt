@@ -9568,7 +9568,7 @@ function SchemaWriter.constructor(this: SchemaWriter, reader: ModuleReader): voi
   escaping: reader
   calls: StringBuilder.constructor nish.map$$ReadClass$str$fn.31.SchemaWriter.constructor$arrow0 nish_alloc_struct
   pointer this: size=32 writesThrough=true captured=false
-  pointer reader: size=48 writesThrough=true captured=true
+  pointer reader: size=64 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:18 map<ReadClass, string, (cls) => ...> -> @nish.map$$ReadClass$str$fn.31.SchemaWriter.constructor$arrow0
 function SchemaWriter.refuse(this: SchemaWriter, why: string): string -> @SchemaWriter.refuse [exported method]

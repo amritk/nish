@@ -1,0 +1,1 @@
+Cannot assign to `limit` because it is a `declare const`: a C variable this program writes is declared with `declare let`
