@@ -35016,6 +35016,19 @@ const DECLARED = [
     changelog: "declare const and declare let bind a C global variable",
     why: "a program new in this change: it declares a C variable with `declare const` or `declare let`, which the reference refuses as a syntax error at module level",
   })),
+  // The same change: these programs now reach the emitter, through src/features/module-storage/c-global-rules.ts.
+  ...[
+    ["src/features/module-storage/c-global-rules.ts", "c-global-rules.h"],
+    ["src/features/module-storage/c-globals.ts", "c-globals.h"],
+    ["src/tools/c-import/c-import.ts", "c-import.h"],
+  ].flatMap(([program, header]) =>
+    ["abi.ll", "attributes.ll", "compilation.ll", header].map((file) => ({
+      program,
+      file,
+      changelog: RETURNED_SORT_OR_WRAP,
+      why: "the program now holds `analyzeFunctions`, whose `units` is no longer `readonly` (nor `const` in the header), as `settleBuilderScopes` hands it to `map`'s template",
+    })),
+  ),
   // WP95 S2 (#2479): a `??` default in std/net/fetch.ts and std/release.ts lowers to a select where the ternary branched.
   ...[
     ["bench/std-release.ts", "fetch.ll"],
