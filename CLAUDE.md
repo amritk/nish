@@ -38,13 +38,26 @@ a change to `src/` adds `node tests/run.js selfhost` (the performance ratchet
 is in it, not in `performance`) and
 `WASI_SYSROOT=/usr node tests/run.js wasi`, because CI's performance ratchet
 fails on any new index `src/analysis/bounds.ts` cannot prove (#3056, #3076). **The full-suite gate is CI**: every
-`test (…, shard N/9)` row green on the current head, each shard's summary read
-for its skip count like a local run (`AGENTS.md` → "Trusting a test run"). A PR
+`test (…, shard N/9)` row the run created is green on the current head, and so
+is `ci-gate`, each shard's summary read for its skip count like a local run
+(`AGENTS.md` → "Trusting a test run"). A row the run did not create is not a
+missing check: the step summary of `scope` names the reason, a receipt (below)
+or paths the suite never reads. A PR
 that changes only CI's own files runs just the sections that read them, in
 shard 1, and that is its gate. Run
 the whole `npm test` locally only when the change is to the suite itself
 (`tests/run.js`'s structure, `tests/pool.js`) or CI cannot answer (a fork PR),
-and say so in the PR body.
+and say so in the PR body; `ci:local`, next, is the one other local run of it.
+
+**`npm run ci:local` comes last**, on a finished, clean commit that is not
+pushed yet, and only when CI will accept its receipt and, in a cloud session, the
+change does not select the whole suite
+([when not to run it](.claude/testing.md#a-receipt-from-cilocal)). It runs the
+`test` job's work here and amends that commit with a `Checked-Locally:` trailer,
+so CI's `test` job does not repeat it; every other job still runs. Any commit
+added after it, a merge of `main` included, needs a new run. Never write the
+trailer by hand: it records that the checks ran, and is no way round one that
+fails.
 
 **`npm run lint` is not CI's lint job.** Before pushing, also run
 `npm run lint:dead` and `node docs/check-links.mjs` (the job's full list is in
@@ -169,11 +182,11 @@ Every call re-reads the whole context, so cost is context size × calls.
 
 - **One deliverable per session.** Asked for a new, separate one after
   shipping, offer a short handoff for a fresh session instead.
-- **CI runs the full suite, not the session.** Unsharded, `npm test` takes 40
-  to 70 minutes in a 4-core cloud session; CI's `test` job runs all of it in
-  nine cost-dealt shards on every push (about 10 minutes wall). Run the
-  targeted sections in the [definition of done](#definition-of-done) and let
-  the shards answer for the rest.
+- **CI runs the full suite, unless `npm run ci:local` can spare it.** Unsharded,
+  `npm test` takes 40 to 70 minutes in a 4-core cloud session; CI's `test` job
+  runs it in nine cost-dealt shards (about 10 minutes wall). Run the targeted
+  sections in the [definition of done](#definition-of-done), then `ci:local`
+  once where that section allows it; otherwise let the shards answer.
 - **Wait for a long run without polling.** Commit first, start it once in the
   background with output to a file, and end the turn. No `sleep` loops, no
   scheduled check-ins on a local run (an open PR does get one: `AGENTS.md` →
