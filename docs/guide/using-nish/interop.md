@@ -1148,7 +1148,10 @@ reads it, and `nish run` and `--link` link what it names:
 
 A dependency's `nish.link` takes effect only when your root `package.json`
 grants it, entry by entry, under `nish.link.dependencies`. Each library or
-source a dependency names that you have not granted is refused (NL3061). The
+source a dependency names that you have not granted is refused (NL3061). A
+grant is for the package your root resolves that name to, not for another copy
+nested inside a dependency. If only another dependency can resolve the package,
+as under pnpm, add it to your own `dependencies` so that your grant applies. The
 dependency still needs the `ffi` capability to call its C:
 
 ```json package.json
