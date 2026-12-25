@@ -1798,7 +1798,7 @@ on the stage 3 gate (§8), after stage 2.**
   a question for after stage 2 measures its own dispatchers.
 - **`std/` adoption.** A `std/` module that dispatches by hand over classes
   could take `Dyn`, but each adoption moves the IR of every program that uses
-  the module and needs `DECLARED` entries in `tests/nish-cmp.js`; the brief's
+  the module and needs `DECLARED` entries in `tests/nish-cmp/`; the brief's
   I1 asks for none, so it is later work with its own measurement.
 - **A set of two, drawn at random.** §3.6's aperiodic K=2 hand loop selects
   with two `cmove`s; the surface loop branches. Whether the dispatcher for a

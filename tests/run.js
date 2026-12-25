@@ -125,6 +125,7 @@ import {
   roundsFor,
 } from "../bench/json-compare/rounds.mjs"
 import { blockingStdio } from "./stdio.js"
+import { runNishCmpDeclaredChecks } from "./nish-cmp-checks.js"
 import {
   conditionsOf,
   isUncalledGroup,
@@ -12418,14 +12419,16 @@ if (dealtHere("selfHosting")) {
     selfCheckNotes() === null,
     String(selfCheckNotes())
   )
-  // And the list itself: an entry naming no program, file or undo matches
-  // every difference in every program, so with one in DECLARED nish-cmp
-  // passes whatever HEAD emits.
+  // And the declarations themselves, in the shared list and in every file of
+  // tests/nish-cmp/: an entry naming no program, file or undo matches every
+  // difference in every program, so with one declared nish-cmp passes whatever
+  // HEAD emits.
   check(
-    "nish-cmp: every declaration names a program, a file or an undo, and TWO_STDS excuses only its one refusal (stand-in inputs and DECLARED itself)",
+    "nish-cmp: every declaration names a program, a file or an undo, and TWO_STDS excuses only its one refusal (stand-in inputs, DECLARED and tests/nish-cmp/)",
     selfCheckDeclarations() === null,
     String(selfCheckDeclarations())
   )
+  await runNishCmpDeclaredChecks({ check, root })
 
   // The fuzz run's declarations, by the same argument: an intended change to
   // the IR is accepted only where an entry names the function and both
@@ -36204,7 +36207,7 @@ export const main = (): i32 => {
       "zlib-each":
         "std/compress/deflate.ts:953:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
       "request-slot":
-        "std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
+        "std/net/http-server.ts:292:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
     }
     for (const [base, want] of Object.entries(holderWant)) {
       const file = `tests/layout/compact-bench/${base}.ts`
@@ -59557,6 +59560,56 @@ if (selects("class-private")) {
     const seen = strayLookups(host, `${hostText}\n${code}\n`)
     check(`class-private: the lookup check sees ${form}`, seen.length === 1, seen.join("\n"))
   }
+
+  // WP57 S3e: a class two modules import under names of their own is one struct,
+  // and what is written for a C or TypeScript reader names it as declared.
+  const renamedDir = path.join(outDir, "renamed")
+  fs.rmSync(renamedDir, { recursive: true, force: true })
+  fs.mkdirSync(renamedDir, { recursive: true })
+  const renamedPair = path.join(root, "tests", "link", "class_import_rename_pair", "main.ts")
+  const renamedHeader = path.join(renamedDir, "pair.h")
+  const renamedDts = path.join(renamedDir, "pair.d.ts")
+  const pairRes = spawnNish(
+    [renamedPair, "--allow-panics", "--emit-header", renamedHeader, "--emit-dts", renamedDts, "-o", `${renamedDir}/`],
+    { cwd: root, encoding: "utf8" }
+  )
+  check("class-private: a renamed import compiles with a header", pairRes.status === 0, shown(pairRes))
+  if (pairRes.status === 0) {
+    const header = fs.readFileSync(renamedHeader, "utf8")
+    const types = fs.readFileSync(renamedDts, "utf8")
+    const structs = [...header.matchAll(/^struct (\w+) \{/gm)].map((m) => m[1])
+    check("class-private: a header has one struct for a class imported under two names", structs.join(" ") === "Point", header)
+    check(
+      "class-private: a header and a .d.ts name a renamed class as declared",
+      types.includes("Point") && !/(?:struct|:) (?:From|To)\b/.test(header + types),
+      `${header}\n${types}`
+    )
+  }
+
+  // `--emit-ts` keeps each `as`, and the modules it writes answer under Node what
+  // the native program answers. (`class_import_rename_uses` decodes typed JSON,
+  // which does not run under Node.)
+  const renamedImports = [
+    ["class_import_rename_pair", "a.ts", "Point as From"],
+    ["class_import_rename_private", "main.ts", "Point as P"],
+    ["class_import_rename_swap", "main.ts", "Foot as Metre, Metre as Foot"],
+    ["iface_import_rename", "main.ts", "Size as Extent"],
+  ]
+  for (const [name, file, clause] of renamedImports) {
+    const program = path.join(root, "tests", "link", name)
+    const out = path.join(renamedDir, name)
+    const res = spawnNish([path.join(program, "main.ts"), "--allow-panics", "--emit-ts", out], { cwd: root, encoding: "utf8" })
+    check(`class-private: --emit-ts writes ${name}`, res.status === 0, shown(res))
+    if (res.status !== 0) {
+      continue
+    }
+    const text = fs.readFileSync(path.join(out, file), "utf8")
+    check(`class-private: --emit-ts keeps \`${clause}\` in ${name}`, text.includes(clause), text)
+    const ran = spawnSync("node", [...emitTsNodeFlags, path.join(out, "entry.ts")], { cwd: root, encoding: "utf8" })
+    const code = Number(fs.readFileSync(path.join(program, "expected.code"), "utf8"))
+    const stdout = fs.readFileSync(path.join(program, "expected.out"), "utf8")
+    check(`class-private: ${name} answers under Node what it does natively`, ran.status === code && ran.stdout === stdout, shown(ran))
+  }
 }
 
 if (selects("workflow-permissions", "release.yml", "ci.yml", "interop.yml")) {
@@ -59773,6 +59826,8 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     nishCmp: {
       "node tests/nish-cmp.js": [
         "tests/nish-cmp.js",
+        "tests/nish-cmp-declared.js",
+        ...filesUnder("tests/nish-cmp"),
         "tests/pool.js",
         "tests/self/seed.js",
         "tests/allow-panics.js",
@@ -59795,6 +59850,8 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/differential/corpus/argv_words.ts",
         "tests/driver.c",
         "tests/nish-cmp.js",
+        "tests/nish-cmp-declared.js",
+        ...filesUnder("tests/nish-cmp"),
         "tests/pool.js",
       ],
     },
