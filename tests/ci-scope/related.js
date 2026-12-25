@@ -116,6 +116,10 @@ const TABLE = {
     ONLY({ sections: "alpha selfHosting", links: "pair", cases: "two", extra: "examples" }),
   ],
   "a library module no program imports": [["std/orphan.ts"], ONLY({ sections: "delta selfHosting" })],
+  "a golden of the self-hosting section: that section": [
+    ["tests/self/goldens/checked/a.json"],
+    ONLY({ sections: "selfHosting" }),
+  ],
   "a library module nothing names": [["std/unnamed.ts"], ALL("closed examples bootstrap")],
   "a library module of the compiler: bootstrap too": [
     ["std/compiler.ts"],

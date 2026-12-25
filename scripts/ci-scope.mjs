@@ -1063,15 +1063,15 @@ const LINK_AREA = "tests/suite/link.js"
 /** The self-hosting section, whose row is `everything`, so it is chosen by {@link SELF_HOSTED} instead. */
 const SELF_HOSTING = "selfHosting"
 
+/** The self-hosting section's own files, which its `everything` row cannot name. */
+const SELF_HOSTED_OWN = ["tests/self/**", "tests/lexer/**", "tests/parser/**"]
+
 /**
- * What changes an answer of the self-hosting section: its goldens and the
- * corpus they are made from (`CORPUS_DIRS` of `tests/self/corpus.js`).
+ * What else changes an answer of the self-hosting section: the corpus its
+ * goldens are made from (`CORPUS_DIRS` of `tests/self/corpus.js`).
  */
 const SELF_HOSTED = [
   "std/**",
-  "tests/self/**",
-  "tests/lexer/**",
-  "tests/parser/**",
   ...["tests/cases", "examples", "docs/cookbook", "bench", "tests/differential/corpus"].flatMap((d) => [
     `${d}/*.ts`,
     `${d}/*.args`,
@@ -1204,6 +1204,9 @@ export const relatedChecks = (files, tree) => {
       const [list, name] = programOf(user, tree) ?? []
       own[list]?.push(name)
       examples ||= user !== p && (user.startsWith("examples/") || user.startsWith("docs/cookbook/"))
+    }
+    if (matches(p, SELF_HOSTED_OWN)) {
+      own.sections.push(SELF_HOSTING)
     }
     if (p === CASES_AREA) {
       own.cases.push(...tree.cases)

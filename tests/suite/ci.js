@@ -14,7 +14,6 @@ import * as ciScope from "../../scripts/ci-scope.mjs"
 import * as ciVerdict from "../../scripts/ci-verdict.mjs"
 import { nishCmpMain } from "../nish-cmp-main.js"
 import * as sectionReads from "../../scripts/section-reads.mjs"
-import * as related from "../ci-scope/related.js"
 import {
   adopt as adoptSplit,
   differences as splitDifferences,
@@ -1066,7 +1065,10 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         noJobs === "threw",
       JSON.stringify({ jobCases, readJobs, askedFor, notMerge, refused, noJobs })
     )
-    // The related checks (docs/wp10-ci.md): tests/ci-scope/related.js holds the cases.
+    // The related checks (docs/wp10-ci.md): tests/ci-scope/related.js holds the
+    // cases, imported here because a lane that runs another section reads
+    // nothing under tests/ci-scope.
+    const related = await import("../ci-scope/related.js")
     for (const [name, wrong] of [
       [
         "a change runs the sections, cases and programs its row of the table names, each once",
