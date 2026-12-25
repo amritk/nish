@@ -935,7 +935,9 @@ were simdjson, yyjson, RapidJSON, serde and Go over twitter, citm and canada:
 - an `Ir/doc` gate: valgrind's instruction count, which is stable where wall
   time is not. It covers the unconstrained, constrained and coerced decodes
   and is checked into `bench/instructions.json`, so a change that slows the
-  unconstrained decode fails without timing noise.
+  unconstrained decode past the row's baseline fails without timing noise. Today
+  that baseline is loose: see
+  [what the gate misses](#what-the-unconstrained-gate-misses-today).
 
 ### The figures S3 measured
 
@@ -970,12 +972,14 @@ as another type and 10 keys missing.
 - **Unused options: held by the goldens, not by this table.** 1.47 is a median
   and 1.81 was a minimum of another run, so "within noise of 1.81" cannot be
   judged from the two. What pins it is `tests/link/json_zero_cost`, whose
-  decode body does not move, and the instruction gate on `std-json-typed`.
+  decode body does not move. The instruction gate on `std-json-typed` adds
+  little until its baseline is recorded again
+  ([below](#what-the-unconstrained-gate-misses-today)).
 - **Constraints: met.** Nish with every constraint takes 1.51 ms against 3.94
   for Bun's `JSON.parse` and the same checks by hand, 2.6 times less. It is
-  2.6% above the unconstrained row, but the two are separate cases whose rounds
-  were not interleaved with each other, so that is not a measured cost of the
-  checks.
+  2.6% above the unconstrained row, but the two are separate cases: they shared
+  the first 16 rounds, in a fixed order that was never rotated between them, and
+  the unconstrained case ran 6 more. So that is not a measured cost of the checks.
 - **Clean input: missed, by 1.24% in `Ir/doc`.** The bar is "no more than its
   strict twin". The table below has both twins over the clean
   `bench/json-api/expected.json`.
@@ -996,6 +1000,15 @@ tree. Of the 3,302 extra instructions, 2,070 are 10 more in each of the 207
 string reads. The other 1,232 are in the generated decode bodies and the
 integer and boolean reads. The repair log writes nothing here, so no part of
 the miss is a repair.
+
+#### What the unconstrained gate misses today
+
+`bench/instructions.json` holds 158,431,891 instructions for `std-json-typed`,
+and CI on `main` counts 151,237,045, which is 4.5% fewer. The gate fails a row
+only when it goes more than 0.1% above its baseline. So the unconstrained decode
+can get about 4.8% slower with CI green, and the row does not yet do what
+the plan wants of it. S3 leaves the baseline alone, because its plan moves no
+existing row. Recording it again is a separate change.
 
 ## 7. Semantics at the edges
 
@@ -1444,7 +1457,8 @@ above, each the smaller change:
   when the module exports a `JSON_DECODE_*` code the table lacks.
 - **The `Ir/doc` gate is `node bench/run.mjs --instructions --check`**, over
   three rows of `bench/instructions.json`: `std-json-typed` (unconstrained),
-  `std-json-constraints` and `std-json-coerce`. The last is new.
+  `std-json-constraints` and `std-json-coerce`. The last is new. The first is
+  [looser than its 0.1% tolerance](#what-the-unconstrained-gate-misses-today).
 - **The constrained and coerce cases have no gate column**, so
   `bench/json-compare/run.mjs` prints their verdicts and never fails on them.
   The checksum every side must agree on does fail the run.

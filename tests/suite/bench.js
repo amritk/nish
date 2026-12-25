@@ -904,6 +904,27 @@ export const benchSections = async () => {
       reuse.status === 0 && reuse.out.includes("Nish only") && tokenizeAlone.status === 1,
       JSON.stringify([reuse, tokenizeAlone])
     )
+    // Bun and Node have typed-constrained and coerce, and neither is a gate column.
+    const ungatedCase = { ...typedPair, ...sides(["bun", "node"], 200, false) }
+    const ungatedAlone = judged(["json-compare", "run.mjs"], jsonCase("typed-constrained", ungatedCase))
+    const ungatedBase = judged(
+      ["json-compare", "run.mjs"],
+      jsonCase("typed-constrained", { ...ungatedCase, base: five(100) })
+    )
+    const ungatedSlow = judged(
+      ["json-compare", "run.mjs"],
+      jsonCase("typed-constrained", { ...ungatedCase, base: five(50) })
+    )
+    check(
+      "bench-verdict: json-compare --judge says a typed-constrained case is not gated without --base, and judges it against --base with one",
+      ungatedAlone.status === 0 &&
+        ungatedAlone.out.includes("not gated: no gate column has this case") &&
+        ungatedBase.status === 0 &&
+        ungatedBase.out.includes("not slower than --base past the band; no gate column has this case") &&
+        !ungatedBase.out.includes("not gated") &&
+        ungatedSlow.status === 1,
+      JSON.stringify([ungatedAlone, ungatedBase, ungatedSlow])
+    )
     // --only nish leaves the typed case no gate column to expect; it has gate
     // implementations, so it is not Nish only and must still fail.
     const typedOnlyNish = judged(["json-compare", "run.mjs"], {
@@ -1007,7 +1028,10 @@ export const benchSections = async () => {
     const dir = path.join(root, "bench", "json-compare")
     // js-bench.mjs is Node's side and Bun's, so its checks, its conversions and
     // its 64-bit fold in two halves are held to the same lines, where no
-    // compiler is needed. typed-checked is typed with the type check on.
+    // compiler is needed. typed-checked is typed with the type check on. These
+    // lines cannot see a limit that is missing: sample.json is inside them all,
+    // so typed-constrained prints typed's line with or without them. The
+    // documents of `overLimits` below are what holds each limit.
     const expected = fs
       .readFileSync(path.join(dir, "sample.expected"), "utf8")
       .split("\n")
@@ -1050,6 +1074,82 @@ export const benchSections = async () => {
       fs.readFileSync(path.join(dir, "coerce.json"), "utf8") === coerceDocument(),
       "regenerate it with node bench/json-compare/coerce.mjs"
     )
+    // Each document is sample.json with one field one step past one limit of
+    // typed-constrained, so both sides must refuse it for that limit and still
+    // read it as typed. `atLimits` has every length and count at its limit, in
+    // characters of four UTF-8 bytes, and both sides must accept it.
+    const sampleText = fs.readFileSync(path.join(dir, "sample.json"), "utf8")
+    const times = (n, item) => Array.from({ length: n }, () => item)
+    const price = { amount: 1, audienceSubCategoryId: 1, seatCategoryId: 1 }
+    const area = { areaId: 1, blockIds: [] }
+    const seats = { areas: [], seatCategoryId: 1 }
+    const overLimits = [
+      ["prices.amount minimum", (p) => (p.prices[0].amount = -1)],
+      ["prices.audienceSubCategoryId minimum", (p) => (p.prices[0].audienceSubCategoryId = -1)],
+      ["prices.seatCategoryId minimum", (p) => (p.prices[0].seatCategoryId = -1)],
+      ["areas.areaId minimum", (p) => (p.seatCategories[0].areas[0].areaId = -1)],
+      ["areas.blockIds maxItems", (p) => (p.seatCategories[0].areas[0].blockIds = times(1025, 1))],
+      ["seatCategories.areas maxItems", (p) => (p.seatCategories[0].areas = times(65, area))],
+      ["seatCategories.seatCategoryId minimum", (p) => (p.seatCategories[0].seatCategoryId = -1)],
+      ["eventId minimum", (p) => (p.eventId = -1)],
+      ["id minimum", (p) => (p.id = -1)],
+      ["logo maxLength", (p) => (p.logo = "a".repeat(257))],
+      ["name maxLength", (p) => (p.name = "a".repeat(257))],
+      ["prices maxItems", (p) => (p.prices = times(65, price))],
+      ["seatCategories maxItems", (p) => (p.seatCategories = times(65, seats))],
+      ["seatMapImage maxLength", (p) => (p.seatMapImage = "a".repeat(257))],
+      ["start minimum", (p) => (p.start = -1)],
+      ["venueCode minLength", (p) => (p.venueCode = "")],
+      ["venueCode maxLength", (p) => (p.venueCode = "a".repeat(65))],
+    ]
+    const limitsDir = path.join(buildDir, "json-compare", "limits")
+    fs.mkdirSync(limitsDir, { recursive: true })
+    const limitDocument = (name, change) => {
+      const doc = JSON.parse(sampleText)
+      change(doc.performances[0])
+      const file = path.join(limitsDir, `${name.replaceAll(" ", "-")}.json`)
+      fs.writeFileSync(file, JSON.stringify(doc))
+      return file
+    }
+    const overFiles = overLimits.map(([name, change]) => [name, limitDocument(name, change)])
+    const atLimits = limitDocument("at every limit", (p) => {
+      p.prices = times(64, { amount: 0, audienceSubCategoryId: 0, seatCategoryId: 0 })
+      p.seatCategories = times(64, seats)
+      p.seatCategories[0] = {
+        areas: [{ areaId: 0, blockIds: times(1024, 1) }, ...times(63, area)],
+        seatCategoryId: 0,
+      }
+      p.eventId = p.id = p.start = 0
+      p.logo = p.name = p.seatMapImage = "\u{1f3ad}".repeat(256)
+      p.venueCode = "\u{1f3ad}".repeat(64)
+    })
+    // The limits a side does not hold, and what it answered. `run` is one
+    // iteration of a workload, with no byte of the document changed.
+    const looseLimits = (run, plain, refusal) => {
+      const loose = overFiles.flatMap(([name, file]) => {
+        const read = run(plain, file)
+        const limited = run("typed-constrained", file)
+        return read.status === 0 && limited.status !== 0 && limited.stderr.includes(refusal)
+          ? []
+          : [`${name}: ${plain} ${read.status}, typed-constrained ${limited.status} ${limited.stderr.trim()}`]
+      })
+      const at = run("typed-constrained", atLimits)
+      return at.status === 0 ? loose : [...loose, `at every limit: ${at.status} ${at.stderr.trim()}`]
+    }
+    const looseInJs = looseLimits(
+      (workload, file) =>
+        spawnSync(process.execPath, [path.join(dir, "js-bench.mjs"), workload, file, "1", "-1"], {
+          encoding: "utf8",
+          timeout: 60_000,
+        }),
+      "typed-checked",
+      "the document is not a catalog"
+    )
+    check(
+      "json-compare: js-bench.mjs typed-constrained refuses a document past each of its limits, and accepts one at them all",
+      looseInJs.length === 0,
+      looseInJs.join("\n")
+    )
     const exe = path.join(buildDir, "json-compare", "main")
     if (HAS_CLANG) {
       const built = spawnNish(
@@ -1068,6 +1168,20 @@ export const benchSections = async () => {
           run === null ? `${built.stdout}${built.stderr}` : `${run.stdout}${run.stderr}\nexpected ${want}`
         )
       }
+      const looseInNish =
+        built.status === 0
+          ? looseLimits(
+              (workload, file) =>
+                spawnSync(exe, [workload, file, "1", "-1"], { encoding: "utf8", timeout: 60_000 }),
+              "typed",
+              "failed with code -27"
+            )
+          : ["main.ts did not build"]
+      check(
+        "json-compare: bench/json-compare/main.ts typed-constrained refuses a document past each of its limits, and accepts one at them all",
+        looseInNish.length === 0,
+        looseInNish.join("\n")
+      )
       // The fold run.mjs's header gives, over what JSON.stringify writes for the
       // performances on each of the serialize workload's 7 iterations, so that
       // the escapes and the non-ASCII in sample.json are held to Node's own.

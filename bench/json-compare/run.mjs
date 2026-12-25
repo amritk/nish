@@ -755,9 +755,14 @@ const judgeCase = (c, held) => {
           nishOnly: ungated,
         })
       : null
-  // judgeRow says "Nish only", which a case Bun and Node have too is not.
-  if (judged !== null && ungated && judged.gate.pass && columns.length > 0) {
-    judged.gate.why = "not gated: no gate column has this case"
+  // judgeRow says "Nish only", which a case Bun and Node have too is not, and
+  // with --base "any gate column", when that build is all the case was judged by.
+  if (judged !== null && ungated && judged.gate.pass) {
+    if (judged.base !== null && !judged.held) {
+      judged.gate.why = "not slower than --base past the band; no gate column has this case"
+    } else if (judged.base === null && columns.length > 0) {
+      judged.gate.why = "not gated: no gate column has this case"
+    }
   }
   c.gate = judged?.gate ?? { pass: false, why: "no A-vs-A band: run with nish in --only" }
   return judged

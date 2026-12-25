@@ -103,10 +103,12 @@ export const guideJsonLinesSections = () => {
   // The `$ref` section's own table gives no numbers, so it has no row here.
   if (!only || "guide_typed_json".includes(only) || "guide-typed-json".includes(only)) {
     const page = path.join(root, "docs", "guide", "using-nish", "typed-json.md")
+    // The declaration is matched whatever its type and value are, so one that is
+    // not a plain number is reported rather than passed over.
     const exported = [
       ...fs
         .readFileSync(path.join(root, "std", "json-typed.ts"), "utf8")
-        .matchAll(/^export const (JSON_DECODE_\w+): i32 = (-?\d+)$/gm),
+        .matchAll(/^export const (JSON_DECODE_\w+)[^=\n]*=\s*([^\n]*?);?[ \t]*(?:\/\/.*)?$/gm),
     ].map((m) => `${m[1]} ${m[2]}`)
     const rows = [...fs.readFileSync(page, "utf8").matchAll(/^\| `(JSON_DECODE_\w+)` \| (-?\d+) \|/gm)].map(
       (m) => `${m[1]} ${m[2]}`

@@ -270,10 +270,10 @@ const toFlag = (v, otherwise) => {
     return v
   }
   repairs += 1
-  if (v === "true" || v === 1) {
+  if (v === "true" || v === 1 || v === "1") {
     return true
   }
-  return v === "false" || v === 0 ? false : otherwise
+  return v === "false" || v === 0 || v === "0" ? false : otherwise
 }
 
 const toText = (v, otherwise) => {
@@ -342,8 +342,11 @@ const toPage = (value) => {
 
 // ---- The workloads ----------------------------------------------------------------
 
-/** The run's sum, then `read` once an iteration over the changed input, timed. */
-const decodeLoop = (doc, iterations, at, read) => {
+/**
+ * The run's sum, then `read` once an iteration over the changed input, timed.
+ * `after`, when given, folds into the run's sum once `read`'s fold is in it.
+ */
+const decodeLoop = (doc, iterations, at, read, after = null) => {
   let runHi = 0
   let runLo = 0
   let last = null
@@ -357,8 +360,8 @@ const decodeLoop = (doc, iterations, at, read) => {
     hi = runHi
     lo = runLo
     foldHalves(docHi, docLo)
-    if (last.repairs !== undefined) {
-      fold(last.repairs)
+    if (after !== null) {
+      after()
     }
     runHi = hi
     runLo = lo
@@ -380,13 +383,14 @@ const runTyped = (doc, iterations, at, holds) => {
 }
 
 const runCoerce = (doc, iterations, at) => {
-  const { last, elapsed } = decodeLoop(doc, iterations, at, (value) => {
+  const read = (value) => {
     repairs = 0
     const page = toPage(value)
     foldPage(page)
-    return { page, repairs }
-  })
-  console.log(`coerce ${sumText()} ${last.page.users.length} ${last.repairs}`)
+    return page
+  }
+  const { last, elapsed } = decodeLoop(doc, iterations, at, read, () => fold(repairs))
+  console.log(`coerce ${sumText()} ${last.users.length} ${repairs}`)
   return elapsed
 }
 

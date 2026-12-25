@@ -754,7 +754,8 @@ and `jsonDecodeCoerce(d, out)`, which keep the repair state, so a strict
 The number grammar is JSON's, so `" 1"`, `"0x10"` and `"1e"` stay strings
 and their field takes its default. A missing key takes its default too. A
 repeated key of a class keeps its first value, one repeated in a `Map` stops
-the reading there, and an unknown key is skipped. A `null`
+the reading there, and an unknown key is skipped, or kept when the class has
+a [`rest`](#keeping-unknown-keys-rest) field. A `null`
 in a field that is not `| null` takes its default, and so does a value that
 breaks one of the class's `constraints`.
 
@@ -797,7 +798,9 @@ logged in the order the decode made it:
 
 - `repairAt(i)` is where the value starts, or the object's `}` for a missing
   key;
-- `repairCode(i)` is the code a strict decode would have failed with;
+- `repairCode(i)` is the code a strict decode would have failed with, or
+  `JSON_DECODE_RANGE` for an `f64` past the double range, which a strict decode
+  accepts;
 - `repairKeyword(i)` is the constraint's `JSON_KEYWORD_*`, otherwise 0;
 - `repairAction(i)` is `JSON_REPAIR_CONVERTED`, `JSON_REPAIR_DEFAULTED` or
   `JSON_REPAIR_DROPPED`.
@@ -810,7 +813,7 @@ body cut short; every field after that point takes its default. A stop is not
 a repair, so `repairCount` can be 0 for a body that is not JSON at all.
 `reason` and `errorAt` name the first problem of either kind: test
 `d.reason === 0` to know that the whole body was read and nothing in it was
-repaired. An unknown key is skipped without setting any of them.
+repaired. An unknown key sets none of them.
 
 A field's default is its initializer, so the compiler refuses a scalar,
 `string` or enum field of a `coerce` class that has none (NL2902). A class
@@ -843,29 +846,31 @@ last two budgets are shared by everything one input holds, and `d.reset`
 starts both again.
 
 - **Depth.** `maxDepth` is also how deep the decoder recurses, so keep it to a
-  few thousand at most. The writer stops at 64 levels, so an object decoded
-  from deeper than that cannot be encoded back.
+  few thousand at most. The writer stops at 64 levels: classes, arrays and
+  maps nested deeper than that decode, but `jsonEncode` fails on them with
+  `JSON_WRITE_TOO_DEEP`. The text inside a `JsonRaw` does not count.
 - **`multipleOf`.** Raise `maxMultipleOfSteps` for a large body of numbers
   with long exponents, and lower it to spend less on a hostile one.
 - **Map keys.** Set `maxMapKeys` to `0` (or below) and no map may take a key at
-  all: `{}` is then the only map value accepted.
+  all: an empty map is then the only one accepted.
 
 ## Error codes
 
-`d.failed`, and the answer of `jsonDecode` and `jsonDecodeUnion`, is one of
-these. `d.errorAt` is a byte offset into the array you handed the decoder:
+`jsonDecode` answers one of these and leaves it in `d.failed`.
+`jsonDecodeUnion` answers the object, so read `d.failed` for its code.
+`d.errorAt` is a byte offset into the array you handed the decoder:
 
 | Code | Value | What raises it | `errorAt` |
 | --- | --- | --- | --- |
 | `JSON_DECODE_OK` | 0 | nothing: the value was read whole | -1 |
-| `JSON_DECODE_TYPE` | -20 | a value of the wrong JSON type, `null` for a field that is not `\| null`, a top-level value that is not an object, or a value that is none of an enum's members | the value |
-| `JSON_DECODE_RANGE` | -21 | a number an integer field cannot hold: a fraction, an exponent, or one outside its range (for a `u64`, any with a minus sign, `-0` included) | the number |
-| `JSON_DECODE_UNKNOWN` | -22 | a key the class has no field for, while `d.ignoreUnknown` is `false` | the key |
-| `JSON_DECODE_DUPLICATE` | -23 | a key given twice, in an object or a `Map` | the second key |
+| `JSON_DECODE_TYPE` | -20 | a value of the wrong JSON type, `null` for a field that is not `\| null`, a top-level value that is not an object (for a union [told apart by JSON kind](#values-told-apart-by-their-json-kind), one of a kind no variant takes), or a string or whole number that is none of an enum's members | the value |
+| `JSON_DECODE_RANGE` | -21 | a number an integer or numeric enum field cannot hold: a fraction, an exponent, or one outside its range (for a `u64`, any with a minus sign, `-0` included) | the number |
+| `JSON_DECODE_UNKNOWN` | -22 | a key the class has no field for, when `d.ignoreUnknown` is `false` or the class says `unknown: "error"`; never for a class with `unknown: "ignore"` or a [`rest`](#keeping-unknown-keys-rest) field | the key |
+| `JSON_DECODE_DUPLICATE` | -23 | a key given twice, in an object or a `Map`; a skipped key, and the keys inside a `JsonRaw`, are not checked | the second key |
 | `JSON_DECODE_MISSING` | -24 | an object without a key the class requires | the object's `}` |
 | `JSON_DECODE_MAP_LIMIT` | -25 | more keys than `d.maxMapKeys`, over every map in the input | the first key past it |
-| `JSON_DECODE_TAG` | -26 | a [tagged union](#tagged-unions)'s tag that is missing, is not a string, or names no variant | the tag's value, or the object's `{` when it is missing |
-| `JSON_DECODE_CONSTRAINT` | -27 | a value that breaks one of its field's [`constraints`](#checking-values-as-they-are-read-constraints); `d.failedKeyword` says which | the value |
+| `JSON_DECODE_TAG` | -26 | a [tagged union](#tagged-unions)'s tag that is missing, is not a string, or names no variant; or, decoding one variant's class by itself, a tag that is not that variant's (one that is missing is `JSON_DECODE_MISSING` there) | the tag's value, or the object's `{` when it is missing |
+| `JSON_DECODE_CONSTRAINT` | -27 | a value that breaks one of its field's [`constraints`](#checking-values-as-they-are-read-constraints); `d.failedKeyword` says which. Also a `multipleOf` that `maxMultipleOfSteps` left no steps to check | the value |
 | `JSON_DECODE_REF_EXTERNAL` | -40 | a [`$ref`](#following-a-ref) that does not start with `#` | not set |
 | `JSON_DECODE_REF_POINTER` | -41 | a `$ref` that does not name one entry of the table, or is badly escaped | not set |
 | `JSON_DECODE_REF_MISSING` | -42 | a `$ref` to an entry the table does not have | not set |
@@ -875,8 +880,9 @@ these. `d.errorAt` is a byte offset into the array you handed the decoder:
 The five `JSON_DECODE_REF_*` codes are the `Err` of `jsonResolveRef`, which
 reads no text, so they never appear in `d.failed` and have no offset.
 
-Text that is not JSON, or that is past one of the `JsonLimits`, answers the
-tokenizer's own code instead, one of the `JSON_TOK_ERR_*` constants
+Text that is not JSON, or that is past `maxDepth`, `maxStringBytes`,
+`maxNumberBytes` or `maxTotalBytes`, gives the tokenizer's own code instead, one
+of the `JSON_TOK_ERR_*` constants
 [`nish/json-tokenizer`](standard-library.md#nishjson-tokenizer) exports, from
 -1 to -13:
 
@@ -889,7 +895,7 @@ tokenizer's own code instead, one of the `JSON_TOK_ERR_*` constants
 | `JSON_TOK_ERR_ESCAPE` | -5 | a backslash escape JSON does not have |
 | `JSON_TOK_ERR_SURROGATE` | -6 | half of a `\u` surrogate pair |
 | `JSON_TOK_ERR_CONTROL` | -7 | a raw control character in a string |
-| `JSON_TOK_ERR_NUMBER` | -8 | a number JSON does not allow, such as `1.` or `1e` |
+| `JSON_TOK_ERR_NUMBER` | -8 | a number without a digit it needs, such as `1.` or `1e` before a `,`, or `-Infinity`; cut off by the end of the input, it is `JSON_TOK_ERR_TRUNCATED` |
 | `JSON_TOK_ERR_DEPTH` | -9 | `maxDepth` |
 | `JSON_TOK_ERR_STRING_LIMIT` | -10 | `maxStringBytes` |
 | `JSON_TOK_ERR_NUMBER_LIMIT` | -11 | `maxNumberBytes` |
@@ -906,7 +912,8 @@ A [`coerce`](#taking-what-can-be-read-coerce) decode answers
 - `JSON_DECODE_MAP_LIMIT`, every `JSON_TOK_ERR_*` code, and
   `JSON_DECODE_DUPLICATE` for a key repeated in a `Map` stop the reading, so
   the code is in `d.stopped` too;
-- an unknown key is skipped, so `JSON_DECODE_UNKNOWN` does not appear.
+- an unknown key is skipped, or kept by a `rest` field, so
+  `JSON_DECODE_UNKNOWN` does not appear.
 
 ## The helpers behind `jsonEncode`
 
@@ -919,6 +926,7 @@ hand.
 
 ## Under Node
 
-These calls need the compiler: under Node, where the types are erased, they end
-the program with an error. The rules in full are in
+`jsonDecode`, `jsonDecodeCoerce`, `jsonDecodeUnion` and `jsonEncode` need the
+compiler: under Node, where the types are erased, they end the program with an
+error. The rules in full are in
 [Typed JSON](../../reference/language/builtins.md#typed-json-nishjson-typed).
