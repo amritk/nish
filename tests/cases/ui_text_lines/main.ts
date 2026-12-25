@@ -52,11 +52,11 @@ const breaks = (t: Suite, face: Face): void => {
 
 // A line of a mebibyte of W is 1.9 thousand million units, close to the most an `i32` has.
 const longest = (t: Suite, face: Face): void => {
-  let text = 'W'
-  for (let i: i32 = 0; i < 20; i++) {
-    text = text + text
+  const letters: string[] = []
+  for (let i: i32 = 0; i < 1048576; i++) {
+    letters.push('W')
   }
-  const width = wide(face, text)
+  const width = wide(face, letters.join(''))
   t.eqBool('a line stops growing at a thousand million units', width >= 1000000000 && width <= 1000065536, true)
 }
 

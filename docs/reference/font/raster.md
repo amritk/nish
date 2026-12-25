@@ -65,14 +65,19 @@ return 0
 }
 ```
 
-The coverage is exact for the straight lines the curves are cut into, which stay
-within a fortieth of a pixel of the curve. Nothing is hinted, so a stem is as
-soft as the pixels it falls between. Where two contours overlap, the coverage is
-that of the two together, up to a whole pixel.
+The coverage is exact for the straight lines the curves are cut into. They stay
+within a fortieth of a pixel of the curve, unless it bends so far that the 128
+lines a curve may have are too few, as one across most of the largest bitmap can.
+Nothing is hinted, so a stem is as soft as the pixels it falls between. Where two
+contours overlap, the coverage is that of the two together, up to a whole pixel.
 
 An outline comes from an untrusted font, so a bitmap has at most
 `COVERAGE_MAX_SIDE` pixels a side, and an outline that crosses more pixels than
 `COVERAGE_MAX_STEPS` is refused. Nothing here can panic.
+
+The method, signed areas in each row that are then added up from left to right, is
+that of font-rs (https://github.com/raphlinus/font-rs, `src/raster.rs`) and of the
+smooth rasterizer of FreeType. The code is written here and not taken from either.
 
 ## Functions
 

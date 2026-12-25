@@ -9065,14 +9065,15 @@ function Coverage.span(this: Coverage, row: i32, x0: f64, x1: f64, cover: f64, w
   calls: nish.___std_font_raster$.larger nish.___std_font_raster$.lesser nish.floored nish_ceil
   pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -19:11 cells: f64[] (const)
-  local -15:11 start: i32 (const)
-  local -14:11 across: f64 (const)
+  local -22:11 cells: f64[] (const)
+  local -18:11 start: i32 (const)
+  local -17:11 across: f64 (const)
+  local -14:11 first: i32 (const)
+  callee -14:19 floored -> @nish.floored
   local -13:11 last: i32 (const)
   callee -13:18 floored -> @nish.floored
   local -12:9 done: f64 (let)
   local -11:14 column: i32 (let)
-  callee -11:28 floored -> @nish.floored
   local -7:13 left: f64 (const)
   callee -7:20 larger -> @nish.___std_font_raster$.larger
   local -6:13 right: f64 (const)

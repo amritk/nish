@@ -1043,6 +1043,7 @@ import Font from "nish/font/ttf" -> struct Font
 import Outline from "nish/font/ttf" -> struct Outline
 import parseFont from "nish/font/ttf" -> function @nish.parseFont
 import Bytes from "../font_made/make" -> struct Bytes
+import compositeGlyph from "../font_made/make" -> function @compositeGlyph
 import madeGlyphs from "../font_made/make" -> function @madeGlyphs
 import madeHead from "../font_made/make" -> function @madeHead
 import madeHhea from "../font_made/make" -> function @madeHhea
@@ -1065,6 +1066,19 @@ function segment(delta: i32): Bytes -> @segment
   calls: words
   stackSites=1 stackLocals=0
   callee +0:40 words -> @words
+function lone(code: i32, delta: i32): Bytes -> @lone
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  sharedWrite: via words
+  escaping: code delta
+  calls: words
+  stackSites=1 stackLocals=0
+  callee +0:48 words -> @words
+function listed(): Bytes -> @listed
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  sharedWrite: via words
+  calls: words
+  stackSites=1 stackLocals=0
+  callee +0:29 words -> @words
 function group(glyph: i32): Bytes -> @group
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via Bytes.u32
@@ -1258,11 +1272,26 @@ function allCovered(): Bytes -> @allCovered
   calls: words
   stackSites=1 stackLocals=0
   callee +0:33 words -> @words
+function showThree(font: Font): string -> @showThree
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.Font.glyphOf nish_str_concat nish_str_from_i32
+  pointer font: size=72 writesThrough=false captured=false passedTo=nish.Font.glyphOf#0 nish.Font.glyphOf#0 nish.Font.glyphOf#0
+  stackSites=0 stackLocals=0
+  callee +0:46 Font.glyphOf -> @nish.Font.glyphOf
+  callee +0:65 Font.glyphOf -> @nish.Font.glyphOf
+  callee +0:84 Font.glyphOf -> @nish.Font.glyphOf
+function kernTable(left: i32, right: i32, by: i32): Bytes -> @kernTable
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  sharedWrite: via words
+  escaping: by left right
+  calls: words
+  stackSites=1 stackLocals=0
+  callee +0:62 words -> @words
 function maps(): void -> @maps
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via shown$fn.9.showCodes
-  calls: Tables.file group mapped nish_arena_mark nish_arena_release plain segment shown$fn.9.showCodes
-  stackSites=6 stackLocals=0
+  calls: Tables.file group listed lone mapped nish_arena_mark nish_arena_release plain segment shown$fn.11.maps$arrow0 shown$fn.9.showCodes shown$fn.9.showThree
+  stackSites=10 stackLocals=0
   callee +0:3 shown<showCodes> -> @shown$fn.9.showCodes
   callee +0:34 Tables.file -> @Tables.file
   callee +0:34 plain -> @plain
@@ -1297,11 +1326,32 @@ function maps(): void -> @maps
   callee +5:48 mapped -> @mapped
   callee +5:56 segment -> @segment
   callee +5:68 group -> @group
+  callee +7:3 shown<(font) => ...> -> @shown$fn.11.maps$arrow0
+  callee +7:31 Tables.file -> @Tables.file
+  callee +7:31 plain -> @plain
+  callee +7:37 mapped -> @mapped
+  callee +7:45 lone -> @lone
+  callee +8:8 Font.glyphOf -> @nish.Font.glyphOf
+  callee +10:3 shown<showThree> -> @shown$fn.9.showThree
+  callee +10:43 Tables.file -> @Tables.file
+  callee +10:43 plain -> @plain
+  callee +10:49 mapped -> @mapped
+  callee +10:57 listed -> @listed
+  callee +12:3 shown<showThree> -> @shown$fn.9.showThree
+  callee +12:40 Tables.file -> @Tables.file
+  callee +12:40 plain -> @plain
+  callee +12:46 mapped -> @mapped
+  callee +12:54 segment -> @segment
+  callee +13:3 shown<showThree> -> @shown$fn.9.showThree
+  callee +13:48 Tables.file -> @Tables.file
+  callee +13:48 plain -> @plain
+  callee +13:54 mapped -> @mapped
+  callee +13:62 group -> @group
 function pairs(): void -> @pairs
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via kerned
-  calls: $ref.0.fr0.$Bytes.0 Tables.add Tables.file allCovered classes covers gpos joined kerned mapped nish_arena_mark nish_arena_release nish_array_grow none one pair plain ranged segment shown$fn.9.showPairs words
-  stackSites=26 stackLocals=1
+  calls: $ref.0.fr0.$Bytes.0 Bytes.add Tables.add Tables.file allCovered classes covers gpos joined kernTable kerned mapped nish_arena_mark nish_arena_release nish_array_grow none one pair plain ranged segment shown$fn.9.showPairs words
+  stackSites=50 stackLocals=1
   callee +0:3 kerned -> @kerned
   callee +0:32 one -> @one
   callee +0:36 classes -> @classes
@@ -1356,50 +1406,90 @@ function pairs(): void -> @pairs
   callee +14:36 joined -> @joined
   callee +14:72 words -> @words
   callee +14:98 covers -> @covers
-  callee +15:3 kerned -> @kerned
-  callee +15:50 gpos -> @gpos
-  callee +15:67 pair -> @pair
-  callee +15:83 pair -> @pair
-  callee +15:100 pair -> @pair
   callee +16:3 kerned -> @kerned
-  callee +16:39 gpos -> @gpos
-  callee +16:56 pair -> @pair
+  callee +16:44 one -> @one
+  callee +16:48 joined -> @joined
+  callee +16:84 words -> @words
+  callee +16:109 covers -> @covers
   callee +17:3 kerned -> @kerned
-  callee +17:39 gpos -> @gpos
-  callee +17:56 pair -> @pair
+  callee +17:36 one -> @one
+  callee +17:40 joined -> @joined
+  callee +17:76 words -> @words
+  callee +17:100 covers -> @covers
   callee +18:3 kerned -> @kerned
-  callee +18:37 gpos -> @gpos
-  callee +18:62 pair -> @pair
-  callee +18:80 pair -> @pair
-  callee +19:3 kerned -> @kerned
-  callee +19:36 gpos -> @gpos
-  callee +19:61 pair -> @pair
-  callee +19:80 pair -> @pair
-  local +21:9 short: () => Bytes (const)
-  callee +21:30 words -> @words
-  callee +22:3 shown<showPairs> -> @shown$fn.9.showPairs
-  callee +22:43 Tables.file -> @Tables.file
-  callee +22:43 Tables.add -> @Tables.add
-  callee +22:43 plain -> @plain
-  callee +22:49 mapped -> @mapped
-  callee +22:57 segment -> @segment
-  callee +22:83 $ref.0.fr0.$Bytes.0 -> @$ref.0.fr0.$Bytes.0
-  local +23:9 both: Tables (const)
-  callee +23:16 Tables.add -> @Tables.add
-  callee +23:16 Tables.add -> @Tables.add
-  callee +23:16 plain -> @plain
-  callee +23:22 mapped -> @mapped
-  callee +23:30 segment -> @segment
-  callee +24:18 $ref.0.fr0.$Bytes.0 -> @$ref.0.fr0.$Bytes.0
-  callee +25:18 one -> @one
-  callee +25:22 pair -> @pair
-  callee +26:3 shown<showPairs> -> @shown$fn.9.showPairs
-  callee +26:29 Tables.file -> @Tables.file
+  callee +20:5 one -> @one
+  callee +20:9 joined -> @joined
+  callee +20:45 words -> @words
+  callee +20:77 covers -> @covers
+  callee +22:3 kerned -> @kerned
+  callee +24:5 one -> @one
+  callee +25:7 joined -> @joined
+  callee +28:10 allCovered -> @allCovered
+  callee +28:24 ranged -> @ranged
+  callee +28:35 ranged -> @ranged
+  callee +32:3 kerned -> @kerned
+  callee +34:5 one -> @one
+  callee +35:7 joined -> @joined
+  callee +38:10 words -> @words
+  callee +38:29 words -> @words
+  callee +38:48 words -> @words
+  callee +38:67 words -> @words
+  callee +42:3 kerned -> @kerned
+  callee +42:50 gpos -> @gpos
+  callee +42:67 pair -> @pair
+  callee +42:83 pair -> @pair
+  callee +42:100 pair -> @pair
+  callee +43:3 kerned -> @kerned
+  callee +43:39 gpos -> @gpos
+  callee +43:56 pair -> @pair
+  callee +44:3 kerned -> @kerned
+  callee +44:39 gpos -> @gpos
+  callee +44:56 pair -> @pair
+  callee +45:3 kerned -> @kerned
+  callee +45:37 gpos -> @gpos
+  callee +45:62 pair -> @pair
+  callee +45:80 pair -> @pair
+  callee +46:3 kerned -> @kerned
+  callee +46:36 gpos -> @gpos
+  callee +46:61 pair -> @pair
+  callee +46:80 pair -> @pair
+  local +48:9 short: () => Bytes (const)
+  callee +48:30 words -> @words
+  callee +49:3 shown<showPairs> -> @shown$fn.9.showPairs
+  callee +49:43 Tables.file -> @Tables.file
+  callee +49:43 Tables.add -> @Tables.add
+  callee +49:43 plain -> @plain
+  callee +49:49 mapped -> @mapped
+  callee +49:57 segment -> @segment
+  callee +49:83 $ref.0.fr0.$Bytes.0 -> @$ref.0.fr0.$Bytes.0
+  local +51:9 twice: Bytes (const)
+  callee +51:17 Bytes.add -> @Bytes.add
+  callee +51:17 Bytes.add -> @Bytes.add
+  callee +51:17 words -> @words
+  callee +51:35 kernTable -> @kernTable
+  callee +51:67 kernTable -> @kernTable
+  callee +52:3 shown<showPairs> -> @shown$fn.9.showPairs
+  callee +52:28 Tables.file -> @Tables.file
+  callee +52:28 Tables.add -> @Tables.add
+  callee +52:28 plain -> @plain
+  callee +52:34 mapped -> @mapped
+  callee +52:42 segment -> @segment
+  local +53:9 both: Tables (const)
+  callee +53:16 Tables.add -> @Tables.add
+  callee +53:16 Tables.add -> @Tables.add
+  callee +53:16 plain -> @plain
+  callee +53:22 mapped -> @mapped
+  callee +53:30 segment -> @segment
+  callee +54:18 $ref.0.fr0.$Bytes.0 -> @$ref.0.fr0.$Bytes.0
+  callee +55:18 one -> @one
+  callee +55:22 pair -> @pair
+  callee +56:3 shown<showPairs> -> @shown$fn.9.showPairs
+  callee +56:29 Tables.file -> @Tables.file
 function outlines(): void -> @outlines
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via shown$fn.15.outlines$arrow1
-  calls: Bytes.size Bytes.u16 Bytes.u32 Tables.add Tables.file madeGlyphs madeHead madeHhea mapped nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_index plain segment shown$fn.15.outlines$arrow1 shown$fn.15.outlines$arrow2 words
-  stackSites=3 stackLocals=0
+  calls: Bytes.add Bytes.size Bytes.u16 Bytes.u32 Bytes.u8 Tables.add Tables.file compositeGlyph madeGlyphs madeHead madeHhea mapped nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_index nish_panic_overflow plain segment shown$fn.15.outlines$arrow1 shown$fn.15.outlines$arrow2 shown$fn.15.outlines$arrow3 words
+  stackSites=5 stackLocals=0
   local +0:9 out: Outline (const)
   local +1:9 read: (Font, i32) => string (const)
   local +2:11 drawn: Result<boolean, string> (const)
@@ -1435,6 +1525,60 @@ function outlines(): void -> @outlines
   callee +16:3 shown<(font) => ...> -> @shown$fn.15.outlines$arrow2
   callee +16:23 Tables.file -> @Tables.file
   callee +16:59 $ref.0.fr2.$Font.i32.str.1 -> @$ref.0.fr2.$Font.i32.str.1
+  local +20:9 two: Bytes (const)
+  callee +20:15 Bytes.u8 -> @Bytes.u8
+  callee +20:15 Bytes.u8 -> @Bytes.u8
+  callee +20:15 Bytes.u16 -> @Bytes.u16
+  callee +20:15 Bytes.u16 -> @Bytes.u16
+  callee +20:15 Bytes.u8 -> @Bytes.u8
+  callee +20:15 Bytes.u8 -> @Bytes.u8
+  callee +20:15 Bytes.u16 -> @Bytes.u16
+  callee +20:15 Bytes.u16 -> @Bytes.u16
+  callee +20:15 compositeGlyph -> @compositeGlyph
+  local +21:9 three: Bytes (const)
+  callee +21:17 Bytes.u8 -> @Bytes.u8
+  callee +21:17 Bytes.u8 -> @Bytes.u8
+  callee +21:17 Bytes.u16 -> @Bytes.u16
+  callee +21:17 Bytes.u16 -> @Bytes.u16
+  callee +21:17 Bytes.u8 -> @Bytes.u8
+  callee +21:17 Bytes.u8 -> @Bytes.u8
+  callee +21:17 Bytes.u16 -> @Bytes.u16
+  callee +21:17 Bytes.u16 -> @Bytes.u16
+  callee +21:17 compositeGlyph -> @compositeGlyph
+  local +22:9 inside: Tables (const)
+  callee +22:18 Tables.add -> @Tables.add
+  callee +22:18 Tables.add -> @Tables.add
+  callee +22:18 Tables.add -> @Tables.add
+  callee +22:18 Tables.add -> @Tables.add
+  callee +22:18 Tables.add -> @Tables.add
+  callee +22:18 Tables.add -> @Tables.add
+  callee +22:18 Tables.add -> @Tables.add
+  callee +23:18 madeHead -> @madeHead
+  callee +24:18 madeHhea -> @madeHhea
+  callee +25:18 Bytes.u16 -> @Bytes.u16
+  callee +25:18 Bytes.u32 -> @Bytes.u32
+  callee +26:18 mapped -> @mapped
+  callee +26:26 segment -> @segment
+  callee +29:7 Bytes.u32 -> @Bytes.u32
+  callee +29:7 Bytes.u32 -> @Bytes.u32
+  callee +29:7 Bytes.u32 -> @Bytes.u32
+  callee +29:7 Bytes.u32 -> @Bytes.u32
+  callee +29:7 Bytes.u32 -> @Bytes.u32
+  callee +32:14 Bytes.size -> @Bytes.size
+  callee +33:14 Bytes.size -> @Bytes.size
+  callee +33:30 Bytes.size -> @Bytes.size
+  callee +34:14 Bytes.size -> @Bytes.size
+  callee +34:30 Bytes.size -> @Bytes.size
+  callee +34:43 Bytes.size -> @Bytes.size
+  callee +36:18 Bytes.add -> @Bytes.add
+  callee +36:18 Bytes.add -> @Bytes.add
+  callee +36:18 Bytes.add -> @Bytes.add
+  callee +37:18 words -> @words
+  callee +38:3 shown<(font) => ...> -> @shown$fn.15.outlines$arrow3
+  callee +38:50 Tables.file -> @Tables.file
+  callee +39:8 $ref.0.fr2.$Font.i32.str.1 -> @$ref.0.fr2.$Font.i32.str.1
+  callee +39:26 Outline.x -> @nish.Outline.x
+  callee +39:38 Outline.y -> @nish.Outline.y
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via maps
@@ -1454,6 +1598,12 @@ function (v) => ...(v: i32): i32 -> @joined$arrow0
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: v
   stackSites=0 stackLocals=0
+function (font) => ...(font: Font): string -> @maps$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.Font.glyphOf nish_str_from_i32
+  pointer font: size=72 writesThrough=false captured=false passedTo=nish.Font.glyphOf#0
+  stackSites=0 stackLocals=0
+  callee +0:8 Font.glyphOf -> @nish.Font.glyphOf
 function () => ...(): Bytes -> @pairs$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via words
@@ -1487,6 +1637,17 @@ function (font) => ...(font: Font, read: (Font, i32) => string): string -> @outl
   pointer font: size=72 writesThrough=false captured=false passedTo=$ref.0.fr2.$Font.i32.str.1#1
   stackSites=0 stackLocals=0
   callee +0:59 $ref.0.fr2.$Font.i32.str.1 -> @$ref.0.fr2.$Font.i32.str.1
+function (font) => ...(font: Font, read: (Font, i32) => string, out: Outline): string -> @outlines$arrow3
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:8
+  escaping: read
+  calls: $ref.0.fr2.$Font.i32.str.1 nish.Outline.x nish.Outline.y nish_str_concat nish_str_from_f64
+  pointer font: size=72 writesThrough=false captured=false passedTo=$ref.0.fr2.$Font.i32.str.1#1
+  pointer out: size=48 writesThrough=false captured=false passedTo=nish.Outline.x#0 nish.Outline.y#0
+  stackSites=0 stackLocals=0
+  callee +0:8 $ref.0.fr2.$Font.i32.str.1 -> @$ref.0.fr2.$Font.i32.str.1
+  callee +0:26 Outline.x -> @nish.Outline.x
+  callee +0:38 Outline.y -> @nish.Outline.y
 function shown<showPairs>(title: string, bytes: u8[], show: void): void -> @shown$fn.9.showPairs [instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.parseFont
@@ -1505,6 +1666,24 @@ function shown<showCodes>(title: string, bytes: u8[], show: void): void -> @show
   local +0:9 parsed: Result<Font, string> (const)
   callee +0:18 parseFont -> @nish.parseFont
   callee +5:28 showCodes -> @showCodes
+function shown<(font) => ...>(title: string, bytes: u8[], show: void): void -> @shown$fn.11.maps$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.parseFont
+  calls: maps$arrow0 nish.parseFont nish_print nish_str_concat
+  pointer bytes: size=0 writesThrough=true captured=true passedTo=nish.parseFont#0
+  stackSites=0 stackLocals=0
+  local +0:9 parsed: Result<Font, string> (const)
+  callee +0:18 parseFont -> @nish.parseFont
+  callee +5:28 (font) => ... -> @maps$arrow0
+function shown<showThree>(title: string, bytes: u8[], show: void): void -> @shown$fn.9.showThree [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.parseFont
+  calls: nish.parseFont nish_print nish_str_concat showThree
+  pointer bytes: size=0 writesThrough=true captured=true passedTo=nish.parseFont#0
+  stackSites=0 stackLocals=0
+  local +0:9 parsed: Result<Font, string> (const)
+  callee +0:18 parseFont -> @nish.parseFont
+  callee +5:28 showThree -> @showThree
 function shown<(font) => ...>(title: string, bytes: u8[], show: void): void -> @shown$fn.15.outlines$arrow1 [instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.parseFont
@@ -1523,6 +1702,15 @@ function shown<(font) => ...>(title: string, bytes: u8[], show: void): void -> @
   local +0:9 parsed: Result<Font, string> (const)
   callee +0:18 parseFont -> @nish.parseFont
   callee +5:28 (font) => ... -> @outlines$arrow2
+function shown<(font) => ...>(title: string, bytes: u8[], show: void): void -> @shown$fn.15.outlines$arrow3 [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.parseFont
+  calls: nish.parseFont nish_print nish_str_concat outlines$arrow3
+  pointer bytes: size=0 writesThrough=true captured=true passedTo=nish.parseFont#0
+  stackSites=0 stackLocals=0
+  local +0:9 parsed: Result<Font, string> (const)
+  callee +0:18 parseFont -> @nish.parseFont
+  callee +5:28 (font) => ... -> @outlines$arrow3
 function $ref.0.fr0.$Bytes.0($t: i32): Bytes -> @$ref.0.fr0.$Bytes.0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via pairs$arrow0

@@ -1138,14 +1138,15 @@ function Coverage.span(this: Coverage, row: i32, x0: f64, x1: f64, cover: f64, w
   calls: nish._________std_font_raster$.larger nish._________std_font_raster$.lesser nish.floored nish_ceil
   pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -19:11 cells: f64[] (const)
-  local -15:11 start: i32 (const)
-  local -14:11 across: f64 (const)
+  local -22:11 cells: f64[] (const)
+  local -18:11 start: i32 (const)
+  local -17:11 across: f64 (const)
+  local -14:11 first: i32 (const)
+  callee -14:19 floored -> @nish.floored
   local -13:11 last: i32 (const)
   callee -13:18 floored -> @nish.floored
   local -12:9 done: f64 (let)
   local -11:14 column: i32 (let)
-  callee -11:28 floored -> @nish.floored
   local -7:13 left: f64 (const)
   callee -7:20 larger -> @nish._________std_font_raster$.larger
   local -6:13 right: f64 (const)
@@ -2476,25 +2477,31 @@ function evicted(t: Suite, atlas: GlyphAtlas): void -> @evicted
   callee +28:3 Suite.eqBool -> @nish.Suite.eqBool
   callee +28:57 isThere -> @isThere
 function full(t: Suite, atlas: GlyphAtlas): void -> @full
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish.Font.glyphOf nish.GlyphAtlas.find nish.GlyphAtlas.reset nish.Suite.eqBool nish.Suite.eqI32
-  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.eqI32#0 nish.Suite.eqBool#0 nish.Suite.eqBool#0 nish.Suite.eqBool#0
-  pointer atlas: size=96 writesThrough=true captured=false passedTo=nish.GlyphAtlas.reset#0 nish.GlyphAtlas.find#0 nish.GlyphAtlas.find#0
-  stackSites=0 stackLocals=0
-  local -4:9 font: Font (const)
-  callee -3:3 GlyphAtlas.reset -> @nish.GlyphAtlas.reset
-  local -2:7 last: i32 (let)
-  local -1:7 held: i32 (let)
+  calls: isThere nish.Font.glyphOf nish.GlyphAtlas.find nish.GlyphAtlas.reset nish.Suite.eqBool nish.Suite.eqI32 nish_array_grow nish_panic_overflow
+  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.eqI32#0 nish.Suite.eqI32#0 nish.Suite.eqI32#0 nish.Suite.eqBool#0 nish.Suite.eqBool#0
+  pointer atlas: size=96 writesThrough=true captured=false passedTo=nish.GlyphAtlas.reset#0 nish.GlyphAtlas.find#0 isThere#0 nish.GlyphAtlas.find#0
+  stackSites=1 stackLocals=1
+  local -5:9 font: Font (const)
+  callee -4:3 GlyphAtlas.reset -> @nish.GlyphAtlas.reset
+  local -3:7 last: i32 (let)
+  local -2:7 refused: i32 (let)
+  local -1:9 held: i32[] (const)
   local +1:12 code: i32 (let)
   callee +2:12 GlyphAtlas.find -> @nish.GlyphAtlas.find
   callee +2:23 Font.glyphOf -> @nish.Font.glyphOf
-  callee +5:3 Suite.eqI32 -> @nish.Suite.eqI32
-  callee +6:3 Suite.eqBool -> @nish.Suite.eqBool
-  callee +7:3 Suite.eqBool -> @nish.Suite.eqBool
-  callee +9:3 Suite.eqBool -> @nish.Suite.eqBool
-  callee +9:39 GlyphAtlas.find -> @nish.GlyphAtlas.find
-  callee +9:50 Font.glyphOf -> @nish.Font.glyphOf
+  callee +9:3 Suite.eqI32 -> @nish.Suite.eqI32
+  callee +11:3 Suite.eqI32 -> @nish.Suite.eqI32
+  local +12:7 whole: i32 (let)
+  local +13:12 i: i32 (let)
+  callee +14:14 isThere -> @isThere
+  callee +14:29 Font.glyphOf -> @nish.Font.glyphOf
+  callee +16:3 Suite.eqI32 -> @nish.Suite.eqI32
+  callee +17:3 Suite.eqBool -> @nish.Suite.eqBool
+  callee +19:3 Suite.eqBool -> @nish.Suite.eqBool
+  callee +19:39 GlyphAtlas.find -> @nish.GlyphAtlas.find
+  callee +19:50 Font.glyphOf -> @nish.Font.glyphOf
 function tall(t: Suite, atlas: GlyphAtlas): void -> @tall
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
