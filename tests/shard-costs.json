@@ -2095,5 +2095,6 @@
   "sqliteWalFull": 17,
   "gfx": 65,
   "hostSocket": 44,
-  "netReadSplit": 32
+  "netReadSplit": 32,
+  "uiPrograms": 150
 }

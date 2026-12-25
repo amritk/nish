@@ -187,29 +187,33 @@ whole core.
 
 ## Read everything, send once
 
-- **Read the socket each time it is ready, and before every answer.** Inputs left
-  in the kernel's buffer are answered a tick late, and a full buffer drops the
-  newest. A server that is behind does not wait at all, so without the read before
-  `answer` it would send old inputs until it caught up.
-- **Cap one read.** `receive` stops after `BURST` datagrams and lets the loop look
-  at the clock. Without a cap, somebody who sends faster than the loop reads keeps
-  it reading, and no tick is answered.
-- **Keep the newest input a peer.** A list of every input lets one peer that
-  sends too fast slow down the tick for all of them.
-- **Send with [`udpSendBatch`](networking.md#many-datagrams-a-call-udpsendbatch-and-udprecvbatch).**
-  One call hands the kernel every answer of the tick. It stops at the first
-  answer the kernel refuses, and the count tells you how many went before it. If
-  that is the first of the batch there is no count: the call gives an `Err`.
-  Go on past that one, as `answer` does. Some addresses are refused every time (a
-  source port of 0, a route that went away), so a server that stops there never
-  answers the peers after it, on any tick. The answer that was refused can be
-  dropped: the next tick's replaces it.
-- **Bound the table.** `keep` ignores a peer when all 64 places are taken. An
-  address in a UDP datagram is whatever its sender wrote there, so a table that
-  grows with each new address is one anybody can fill, and answers sent to it go
-  to people who never asked. This example has no defence against that beyond its
-  size: put it on a network you trust, or use HTTP/3 as below, which checks that
-  a client can receive at its address before it sends much there.
+**Read the socket each time it is ready, and before every answer.** Inputs left
+in the kernel's buffer are answered a tick late, and a full buffer drops the
+newest. A server that is behind does not wait at all, so without the read before
+`answer` it would send old inputs until it caught up.
+
+**Cap one read.** `receive` stops after `BURST` datagrams and lets the loop look
+at the clock. Without a cap, somebody who sends faster than the loop reads keeps
+it reading, and no tick is answered.
+
+**Keep the newest input a peer.** A list of every input lets one peer that
+sends too fast slow down the tick for all of them.
+
+**Send with [`udpSendBatch`](networking.md#many-datagrams-a-call-udpsendbatch-and-udprecvbatch).**
+One call hands the kernel every answer of the tick. It stops at the first
+answer the kernel refuses, and the count tells you how many went before it. If
+that is the first of the batch there is no count: the call gives an `Err`.
+Go on past that one, as `answer` does. Some addresses are refused every time (a
+source port of 0, a route that went away), so a server that stops there never
+answers the peers after it, on any tick. The answer that was refused can be
+dropped: the next tick's replaces it.
+
+**Bound the table.** `keep` ignores a peer when all 64 places are taken. An
+address in a UDP datagram is whatever its sender wrote there, so a table that
+grows with each new address is one anybody can fill, and answers sent to it go
+to people who never asked. This example has no defence against that beyond its
+size: put it on a network you trust, or use HTTP/3 as below, which checks that
+a client can receive at its address before it sends much there.
 
 ## Browser clients: HTTP/3 datagrams
 
