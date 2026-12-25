@@ -657,12 +657,14 @@ awk '
   }
 ' "$results"
 
+# The median, for the two awk programs below.
+awk_med='function med(a, n,   i, j, t) {
+  for (i = 2; i <= n; i++) for (j = i; j > 1 && a[j - 1] > a[j]; j--) { t = a[j]; a[j] = a[j - 1]; a[j - 1] = t }
+  return n % 2 ? a[(n + 1) / 2] : (a[n / 2] + a[n / 2 + 1]) / 2
+}'
+
 echo "== summary: server CPU µs per request (user + sys), median of $rounds (min-max); user, sys, out/rsp, in/rsp (outsegs_rsp, insegs_rsp) and sends/rsp (sends_rsp, BENCH_URING_STATS=1) are medians too"
-awk -v limit="$limit" '
-  function med(a, n,   i, j, t) {
-    for (i = 2; i <= n; i++) for (j = i; j > 1 && a[j - 1] > a[j]; j--) { t = a[j]; a[j] = a[j - 1]; a[j - 1] = t }
-    return n % 2 ? a[(n + 1) / 2] : (a[n / 2] + a[n / 2 + 1]) / 2
-  }
+awk -v limit="$limit" "$awk_med"'
   {
     for (i = 1; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
     k = v["conns"] SUBSEP v["label"]
@@ -781,11 +783,7 @@ awk -v limit="$limit" '
 # and never in them: with either above 1%, more than 1% of the requests had no
 # answer the p99 counts.
 if grep -Eq ' label=(fifo|lifo)' "$results"; then
-  awk '
-    function med(a, n,   i, j, t) {
-      for (i = 2; i <= n; i++) for (j = i; j > 1 && a[j - 1] > a[j]; j--) { t = a[j]; a[j] = a[j - 1]; a[j - 1] = t }
-      return n % 2 ? a[(n + 1) / 2] : (a[n / 2] + a[n / 2 + 1]) / 2
-    }
+  awk "$awk_med"'
     # Metric m of design k as "median (min-max)".
     function spread(k, m, f,   i, a, md) {
       for (i = 1; i <= n[k]; i++) a[i] = x[k, m, i] + 0

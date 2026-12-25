@@ -342,14 +342,14 @@ const makeCache = (): SharedRegion | null => {
   return made.value
 }
 
-/** The whole number after `name` in `args`, or -1 when it is not there. */
+/** The whole number after `name` in `args`, or 0, which is off for every option, when it is not there. */
 const option = (args: string[], name: string): i32 => {
   for (let i: i32 = 4; i + 1 < toI32(args.length); i += 2) {
     if (args[i] === name) {
       return parseInt(args[i + 1])
     }
   }
-  return -1
+  return 0
 }
 
 /** Whether what follows the three positional arguments is pairs of a known option and a whole number. */
@@ -362,7 +362,8 @@ const optionsOk = (args: string[]): boolean => {
     if (name !== "--take" && name !== "--lifo-after" && name !== "--shed-after") {
       return false
     }
-    if (`${parseInt(args[i + 1])}` !== args[i + 1] || parseInt(args[i + 1]) < 0) {
+    const value: i32 = parseInt(args[i + 1])
+    if (value < 0 || `${value}` !== args[i + 1]) {
       return false
     }
   }
@@ -452,14 +453,8 @@ export const main = (): i32 => {
   if (maxWaitMs !== null) {
     limits.maxWaitMs = parseInt(maxWaitMs)
   }
-  const lifoAfter: i32 = option(args, "--lifo-after")
-  if (lifoAfter > 0) {
-    limits.lifoAfterMs = lifoAfter
-  }
-  const shedAfter: i32 = option(args, "--shed-after")
-  if (shedAfter > 0) {
-    limits.shedAfterMs = shedAfter
-  }
+  limits.lifoAfterMs = option(args, "--lifo-after")
+  limits.shedAfterMs = option(args, "--shed-after")
   // bench:batch end
   const listener: i32 = limits.listen("127.0.0.1", port, 4096, cores > 1 ? 1 : 0)
   if (listener < 0) {
@@ -478,8 +473,7 @@ export const main = (): i32 => {
   entry.shared = region
   // bench:batch begin
   if (args.length > 4) {
-    const take: i32 = option(args, "--take")
-    entry.takeMost = take > 0 ? take : 0
+    entry.takeMost = option(args, "--take")
     entry.lifoAfter = limits.lifoAfterMs
   }
   // bench:batch end
