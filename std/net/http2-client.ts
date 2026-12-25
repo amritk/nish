@@ -52,7 +52,8 @@
  *  - `H2_CLIENT_GOAWAY` (the server is going away: `lastStreamId`; every open
  *    stream above it is answered next as an `H2_CLIENT_RESET`, with
  *    `notProcessed` unless the server had answered it),
- *  - and `H2_CLIENT_ERROR`, final: the connection broke a rule, a GOAWAY with
+ *  - and `H2_CLIENT_ERROR`, final: the connection broke a rule, or a header
+ *    section a limit (`headersTooLarge`, `headersTooManyFrames`); a GOAWAY with
  *    `errorCode` is queued, every stream still open is lost, and every later
  *    `next` answers it again.
  *
@@ -160,8 +161,15 @@ export const H2_CLIENT_CLOSED: i32 = -32
 /** The connection preface, which goes before the first SETTINGS (§3.4). */
 const H2_CLIENT_PREFACE: string = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
 
-/** How many frames one header block may be cut into. */
+/**
+ * How many frames one header block may be cut into, with one more for every
+ * 1024 bytes of it that have come. The bound follows what the server sent and
+ * not `maxHeaderBlock`, so a raised limit gives a flood of near-empty
+ * CONTINUATION frames nothing.
+ */
 const H2_CLIENT_MAX_FRAGMENTS: i32 = 64
+/** What a header block's buffer starts at, when `maxHeaderBlock` is not smaller; it grows as a larger block comes. */
+const H2_CLIENT_BLOCK_START: i32 = 16384
 
 /**
  * Output kept free of DATA and HEADERS, so the control frames a read frame
@@ -548,8 +556,11 @@ export class Http2ClientConnection {
    * `maxHeaderListSize` or `maxHeaderBlock`. Its `errorCode` is ENHANCE_YOUR_CALM, as other excesses' is.
    */
   headersTooLarge: boolean = false
-  /** Whether a header block did not fit in `block`. */
-  private blockTooLarge: boolean = false
+  /**
+   * Whether the last `H2_CLIENT_ERROR` was for a header block cut into more than 64 frames and one more
+   * for every 1024 bytes of it. Its `errorCode` is ENHANCE_YOUR_CALM.
+   */
+  headersTooManyFrames: boolean = false
   private started: boolean = false
   /** Whether the next header block begins with a table size update, and whether one has been sent. */
   private owesTableSize: boolean = false
@@ -563,7 +574,8 @@ export class Http2ClientConnection {
   private draining: boolean = false
 
   /**
-   * A connection that has sent nothing yet. Every buffer it keeps is allocated here.
+   * A connection that has sent nothing yet. Every buffer it keeps is allocated here; only the one for
+   * header blocks grows later, towards `maxHeaderBlock`, and only as a larger block comes.
    *
    * @param given the caps, kept by reference and not to be changed afterwards. When `outOfRange` names
    *   one, the connection has failed from the start: it sends nothing, `isDone` is true, and `next`
@@ -578,7 +590,9 @@ export class Http2ClientConnection {
     this.input = makeBuffer(toI32(toI64(config.maxFrameSize) + toI64(H2_FRAME_HEADER_SIZE)))
     this.data = this.input
     this.output = makeBuffer(config.outputSize)
-    this.block = makeBuffer(config.maxHeaderBlock)
+    this.block = makeBuffer(
+      config.maxHeaderBlock < H2_CLIENT_BLOCK_START ? config.maxHeaderBlock : H2_CLIENT_BLOCK_START
+    )
     this.frame = new Http2Frame()
     // `outOfRange` refused a negative one; read again so that the decoder's own check cannot panic.
     const listSize: i32 = config.maxHeaderListSize
@@ -587,6 +601,8 @@ export class Http2ClientConnection {
     } else {
       this.decoder = new HpackDecoder(HPACK_DEFAULT_TABLE_SIZE, 0)
     }
+    // A field costs at most twice its size to copy, so only a list over the limit passes this.
+    this.decoder.copyFloor = toI64(config.maxHeaderListSize) * toI64(2)
     this.huffman = new HpackHuffman()
     this.encoded = []
     this.fields = new HttpFields()
@@ -955,6 +971,7 @@ export class Http2ClientConnection {
     this.state = H2_CLIENT_STATE_FAILED
     this.errorCode = toI64(code)
     this.headersTooLarge = false
+    this.headersTooManyFrames = false
     this.stream = 0
     this.sendGoaway(code)
     this.inputStart = 0
@@ -981,6 +998,7 @@ export class Http2ClientConnection {
     this.errorCode = code
     this.resetByPeer = byPeer
     this.headersTooLarge = false
+    this.headersTooManyFrames = false
     this.notProcessed = !s.answered && code === toI64(H2_REFUSED_STREAM)
     return H2_CLIENT_RESET
   }
@@ -1193,22 +1211,42 @@ export class Http2ClientConnection {
     return wrong ? H2_PROTOCOL_ERROR : H2_NO_ERROR
   }
 
-  /** Appends a fragment of a header block; a block past `maxHeaderBlock` or `H2_CLIENT_MAX_FRAGMENTS` ends the connection. */
+  /**
+   * Appends a fragment of a header block, answering whether it may go on. A
+   * block past `maxHeaderBlock`, or in too many frames
+   * (`H2_CLIENT_MAX_FRAGMENTS`), ends the connection, saying which.
+   */
   private gather(f: Http2Frame): boolean {
-    // Past H2_CLIENT_MAX_FRAGMENTS the connection fails just below, so the i64 count fits back in an i32.
-    this.blockFragments = toI32(toI64(this.blockFragments) + toI64(1))
-    if (this.blockFragments > H2_CLIENT_MAX_FRAGMENTS) {
-      return false
-    }
     const start: i32 = this.blockLength
-    const n: i32 = f.contentLength
-    // The block buffer is `maxHeaderBlock` bytes, so a fragment that does not fit in what is left is past it.
-    if (!tryCopyBytes(this.block, start, this.input, f.contentStart, n)) {
-      this.blockTooLarge = true
+    const need: i64 = toI64(start) + toI64(f.contentLength)
+    const most: i64 = toI64(this.config.maxHeaderBlock)
+    if (need > most) {
+      this.fail(H2_ENHANCE_YOUR_CALM)
+      this.headersTooLarge = true
       return false
     }
-    // The copy fitted, so `start + n` is at most the buffer's length and stays an i32.
-    this.blockLength = toI32(toI64(start) + toI64(n))
+    // One past the last count allowed at most, and that is below 2^22.
+    this.blockFragments = toI32(toI64(this.blockFragments) + toI64(1))
+    if (toI64(this.blockFragments) > toI64(H2_CLIENT_MAX_FRAGMENTS) + (need >> toI64(10))) {
+      this.fail(H2_ENHANCE_YOUR_CALM)
+      this.headersTooManyFrames = true
+      return false
+    }
+    const held: i64 = toI64(toI32(this.block.length))
+    if (need > held) {
+      // Doubled, so a block in many frames is copied a bounded number of times; `most` keeps it an i32.
+      const grown: u8[] = makeBuffer(toI32(Math.min(Math.max(need, held * toI64(2)), most)))
+      if (!tryCopyBytes(grown, H2_CLIENT_ZERO, this.block, H2_CLIENT_ZERO, start)) {
+        this.fail(H2_INTERNAL_ERROR)
+        return false
+      }
+      this.block = grown
+    }
+    if (!tryCopyBytes(this.block, start, this.input, f.contentStart, f.contentLength)) {
+      this.fail(H2_INTERNAL_ERROR)
+      return false
+    }
+    this.blockLength = toI32(need)
     return true
   }
 
@@ -1228,8 +1266,6 @@ export class Http2ClientConnection {
       return this.fail(H2_PROTOCOL_ERROR)
     }
     if (!this.gather(f)) {
-      this.fail(H2_ENHANCE_YOUR_CALM)
-      this.headersTooLarge = this.blockTooLarge
       return H2_CLIENT_ERROR
     }
     return f.has(H2_FLAG_END_HEADERS) ? this.endBlock() : H2_CLIENT_NEED_MORE
@@ -1247,9 +1283,14 @@ export class Http2ClientConnection {
     // fields go first: a stale read finds nothing, never this block's octets.
     this.fields.clear()
     const decoded: i32 = this.decoder.decode(this.block, H2_CLIENT_ZERO, this.blockLength)
+    if (decoded === HPACK_ERR_COPY_BUDGET) {
+      // Valid HPACK used as a lever, not a broken block (§10.5), and `copyFloor` makes its list one over the limit.
+      this.fail(H2_ENHANCE_YOUR_CALM)
+      this.headersTooLarge = true
+      return H2_CLIENT_ERROR
+    }
     if (decoded < 0) {
-      // A block past the decoder's copy budget is valid HPACK used as a lever, not a broken one (§10.5).
-      return this.fail(decoded === HPACK_ERR_COPY_BUDGET ? H2_ENHANCE_YOUR_CALM : H2_COMPRESSION_ERROR)
+      return this.fail(H2_COMPRESSION_ERROR)
     }
     const s: Http2ClientStream | null = this.find(id)
     if (s === null) {

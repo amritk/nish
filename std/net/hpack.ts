@@ -1602,6 +1602,12 @@ export class HpackDecoder {
    * the two equal. It is public so that tests can read it.
    */
   tableCopied: i64 = 0
+  /**
+   * Octets a block may always have copied, whatever `HPACK_COPY_FACTOR` allows it. 0 by default. A field's
+   * copies cost at most twice its size, so at twice the header-list limit no list within it is ever refused
+   * for its copies.
+   */
+  copyFloor: i64 = 0
 
   /**
    * A decoder with an empty table, holding no working storage until the first `decode`.
@@ -1781,7 +1787,7 @@ export class HpackDecoder {
    * most the table's maximum size per field, after its name is copied into
    * the scratch when it is an index, and a block whose copies pass
    * `HPACK_COPY_FACTOR` times the larger of the table's size and its own
-   * length ends the connection (`docs/security/http2.md`, H2-1). A
+   * length, and `copyFloor`, ends the connection (`docs/security/http2.md`, H2-1). A
    * literal's strings are read into the two scratch arrays, which the block's
    * own length and the table's size bound, and a field within the limit is
    * copied into the pools, which the limit bounds; nothing is allocated once
@@ -1896,7 +1902,7 @@ export class HpackDecoder {
           copied += cost
           const maxSize: i64 = toI64(this.table.maxSize)
           const scale: i64 = maxSize > length ? maxSize : length
-          if (copied > toU64(HPACK_COPY_FACTOR) * toU64(scale)) {
+          if (copied > toU64(HPACK_COPY_FACTOR) * toU64(scale) && copied > toU64(this.copyFloor)) {
             return HPACK_ERR_COPY_BUDGET
           }
           // An indexed name is copied out only when the table takes the field,

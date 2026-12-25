@@ -459,6 +459,7 @@ const boundChecks = (t: Suite): void => {
   t.eqStr("a header block at its limit is still read", a.outcome(), " | ");
   a.wire.continuation(ONE, padding, ZERO, ONE, ZERO);
   connectionCase(t, "a header block past maxHeaderBlock", a, 11);
+  t.ok("which the connection says", a.conn.headersTooLarge && !a.conn.headersTooManyFrames);
   const b: Scripted = waiting();
   b.wire.headersPart(ONE, padding, ZERO, ZERO, ZERO);
   for (let k: i32 = ZERO; k < 63; k++) {
@@ -467,6 +468,19 @@ const boundChecks = (t: Suite): void => {
   t.eqStr("sixty-four frames of a header block are read", b.outcome(), " | ");
   frame(b, ZERO, H2_FRAME_CONTINUATION, ZERO, ONE, "");
   connectionCase(t, "the sixty-fifth is not", b, 11);
+  t.ok("nor is it called too large", b.conn.headersTooManyFrames && !b.conn.headersTooLarge);
+
+  // One frame more for each 1024 bytes that came, however large a block may be.
+  const roomy: Http2ClientConfig = new Http2ClientConfig();
+  roomy.maxHeaderBlock = 4194304;
+  const many: Scripted = waitingWith(roomy);
+  many.wire.headersPart(ONE, filler(toI32(2048)), ZERO, toI32(2048), ZERO);
+  for (let k: i32 = ZERO; k < 65; k++) {
+    frame(many, ZERO, H2_FRAME_CONTINUATION, ZERO, ONE, "");
+  }
+  t.eqStr("a block of 2048 bytes is read in sixty-six frames", many.outcome(), " | ");
+  frame(many, ZERO, H2_FRAME_CONTINUATION, ZERO, ONE, "");
+  connectionCase(t, "and not in sixty-seven, whatever maxHeaderBlock is", many, 11);
 
   // A list larger than announced costs its stream only, and the table stays in step.
   const list: Http2ClientConfig = new Http2ClientConfig();
@@ -494,6 +508,12 @@ const boundChecks = (t: Suite): void => {
   }
   bomb.wire.headersPart(ONE, copies, ZERO, toI32(copies.length), H2_FLAG_END_HEADERS);
   connectionCase(t, "a header block that copies its table over and over", bomb, 11);
+  t.ok("whose list would be too large", bomb.conn.headersTooLarge);
+  const ample: Http2ClientConfig = new Http2ClientConfig();
+  ample.maxHeaderListSize = 100000;
+  const kept: Scripted = waitingWith(ample);
+  kept.wire.headersPart(ONE, copies, ZERO, toI32(copies.length), H2_FLAG_END_HEADERS);
+  t.eqStr("the same block is read where maxHeaderListSize has room for its list", kept.outcome(), "response 1 200 | ");
 
   // A PING flood from a server that does not read stops being read.
   const tight: Http2ClientConfig = new Http2ClientConfig();

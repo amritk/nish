@@ -2743,6 +2743,10 @@ export const netTlsTcpSections = async () => {
         })
       server.on("error", (error) => faults.push(`server: ${error.message}`))
       const listening = await within((done) => server.listen(0, "localhost", done))
+      if (!listening) {
+        // One that listens after its deadline would keep this process alive.
+        server.once("listening", () => server.close())
+      }
       check("fetch-node-h2: the server listens within ten seconds", listening, JSON.stringify(faults))
       let out = ""
       let err = ""

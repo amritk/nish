@@ -230,7 +230,7 @@ TypeScript uses `fetchSync`.
 | `connectTimeoutMs` | 10,000 | The lookup and the connect, across every address the name has |
 | `readTimeoutMs` | 30,000 | Each wait for the server to send or take a byte |
 | `totalTimeoutMs` | 0 (none) | The whole fetch, redirects and body included |
-| `maxHeaderBytes` | 65,536 | The status line, and the header section, counted the same over HTTP/1.1 and HTTP/2 |
+| `maxHeaderBytes` | 65,536 | The status line, and the header section, counted the same over HTTP/1.1 and HTTP/2; trailers have as much again. A response may have 256 fields, trailers included |
 | `maxBodyBytes` | 256 MiB | Any body, however it is framed |
 | `followRedirects` | false | Whether a 3xx with a `Location` is followed |
 | `maxRedirects` | 5 | How many hops |

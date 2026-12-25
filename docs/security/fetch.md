@@ -258,7 +258,7 @@ have a server of this repository's own on the other end.
 | send a small body that decodes to a large one | the decoded bytes are counted as in HF-14 | `h2: maxBodyBytes counts the decoded bytes` |
 | end a body early, by RST_STREAM or by closing | an error, never a short body | `h2: a stream reset in a body is an error, not a short body`, `h2: a connection dropped in a body is an error, not a short body` |
 | never answer, or keep the stream open with PING frames, interim heads or a dripped body | Silence: `readTimeoutMs`. Anything that keeps bytes coming: only `totalTimeoutMs`, which is 0 (none) by default, because every read starts `readTimeoutMs` again, a PING's included. Interim heads also stop at `HTTP1_MAX_INFORMATIONAL` | `h2: a server that never answers is a read timeout`, `h2: PINGs hold a fetch past readTimeoutMs, until totalTimeoutMs`, `h2: totalTimeoutMs ends a body the server stopped sending`, `h2: 32 interim responses are skipped`, `h2: and one more is an error` |
-| send a large or long head | `maxHeaderBytes` for the section, counted as HTTP/1.1 writes it, and `HTTP_CLIENT_MAX_HEADERS` fields, for a head and for trailers; the error names the limit. The connection's own limits, on the compressed block and on the decoded list, are 8,256 bytes above it, the 32 bytes HTTP/2 counts for each field | `h2: a head of 256 fields is taken`, `h2: and one of 257 is an error`, `h2: a long field value is read whole`, `h2: a head near maxHeaderBytes is taken however many fields it is in`, `h2: and one past it is an error that names it`, `h2: a head past maxHeaderBytes is an error`, `h2: so is one the connection does not decode`, `h2: and one it does not gather`, `h2: and a trailer section past it` |
+| send a large or long head | `maxHeaderBytes` for the section, counted as HTTP/1.1 writes it, for a head and for trailers each, and `HTTP_CLIENT_MAX_HEADERS` fields for the two together, both as over HTTP/1.1; the error names the limit. The connection's own limits, on the compressed block and on the decoded list, are 8,256 bytes above it, the 32 bytes HTTP/2 counts for each field. Memory follows what the server sends, not the limit. One bound is HTTP/2's alone: a section in more than 64 frames and one more for every 1,024 bytes of it is refused at any `maxHeaderBytes`, and the error says so ([http2-client.md](http2-client.md#bounds)) | `h2: a head of 256 fields is taken`, `h2: and one of 257 is an error`, `h2: a long field value is read whole`, `h2: a head near maxHeaderBytes is taken however many fields it is in`, `h2: and one past it is an error that names it`, `h2: a head past maxHeaderBytes is an error`, `h2: so is one the connection does not decode`, `h2: and one it does not gather`, `h2: and a trailer section past it`, `h2: and 257 are not` (head and trailers together), `h2: a head of 1.2 MB is read under a maxHeaderBytes of 4 MB`, `h2: a small fetch takes little memory however large maxHeaderBytes is`, `h2: one in frames of 500 is refused, and the error names the limit`. `h2-limits.ts` asks both versions for the same responses, at the default limit and at 4 MB |
 | send trailers | they end the body and reach the program nowhere, so none can stand in for a field of the head | `h2: trailers end the body and are not fields` |
 | answer before the request body is sent | the answer is given, and the rest of the body is not sent: the stream is reset with CANCEL | `h2: a response that comes before the body is sent is the answer`, `h2: and the next fetch is answered` |
 | say it did not process a request (REFUSED_STREAM, or a GOAWAY below its stream) | the request is sent once more, whatever its method, and no more than once. Without that word from the server the HTTP/1.1 rule stands: only an idempotent request on a reused connection that closed with no byte of an answer | `h2: a POST the server says it did not process is sent once more`, `h2: and no more than once: the server saw two requests` |
@@ -280,12 +280,14 @@ fields, and no field enters a compression table ([http2-client.md](http2-client.
 **Which connection is used again.** A `FetchSyncClient` keeps one connection and
 one stream at a time. It uses the connection again only for the same origin,
 proxy and proxy user, outbound policy (the same object), roots and distrusted
-keys, and only while `http2` still allows it: `h2: other roots are asked of the
+keys, the same `maxHeaderBytes` and body limit, and only while `http2` still
+allows it: `h2: other roots are asked of the
 server again`, `h2: a key distrusted since is asked of the server again`, `h2:
 another proxy user opens a tunnel of their own`, `h2: and no proxy is a
 connection of its own`, `h2: is not used under one that refuses its address`,
-`h2: another policy opens its own, and its maxBodyBytes holds` and `h2: and not
-used once http2 is cleared`. Before each reuse the client reads what the server
+`h2: another policy opens its own, and its maxBodyBytes holds`, `h2: a raised
+maxHeaderBytes holds for the next fetch`, `h2: and so does a lowered one` and
+`h2: and not used once http2 is cleared`. Before each reuse the client reads what the server
 sent while idle, so a GOAWAY is seen before a request is written (`h2: a
 GOAWAY comes while a connection is idle`, `h2: and no request is written to that
 connection`); a server that keeps it reading longer than

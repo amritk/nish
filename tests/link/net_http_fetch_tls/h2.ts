@@ -7,6 +7,7 @@ import { HTTP_E_BLOCKED, HTTP_E_BODY_TOO_LARGE, HTTP_E_CERTIFICATE, HTTP_E_IO, H
 import { OutboundPolicy } from "nish/net/outbound";
 import { H2_BIG, H2_HEAD_ROOM, H2_LONG_HEAD, H2_WIDE, echoed, headFill } from "./h2-site";
 import { bodyOf, conn, fails, get, rootKey, trusting } from "./client";
+import { runLimits, runMemory } from "./h2-limits";
 import { Tally } from "./servers";
 import { trustedRootPem } from "./certs";
 
@@ -185,16 +186,23 @@ const failures = (t: Tally, site: string, trusted: string): void => {
   const fresh: HttpResponse | null = client.fetch(get(`${site}/fresh`));
   t.check(bodyOf(fresh) === "GET /fresh HTTP/2" && conn(fresh) !== lastConn, "h2: and the next fetch opens a connection");
   // The server still answers what is written after its GOAWAY, so only a client
-  // that reads before it writes leaves the connection alone. Nagle holds the
-  // GOAWAY until this side's delayed ACK, which Linux sends within 200 ms.
-  const idle: HttpResponse | null = client.fetch(get(`${site}/idle`));
-  const idleConn: string = conn(idle);
+  // that reads before it writes leaves the connection alone. Nothing says when
+  // the GOAWAY has come (Nagle holds it until this side's delayed ACK, which
+  // Linux sends within 200 ms), so an attempt that was too early waits longer.
   const other: FetchSyncClient = new FetchSyncClient(trusting(trusted));
-  t.check(bodyOf(idle) === "GET /idle HTTP/2" && bodyOf(other.fetch(get(`${site}/goodbye`))) === "GET /goodbye HTTP/2", "h2: a GOAWAY comes while a connection is idle");
+  let said: boolean = true;
+  let left: boolean = false;
+  for (let wait: i32 = 250; !left && said && wait <= 4000; wait *= 2) {
+    const idle: HttpResponse | null = client.fetch(get(`${site}/idle`));
+    const idleConn: string = conn(idle);
+    said = bodyOf(idle) === "GET /idle HTTP/2" && bodyOf(other.fetch(get(`${site}/goodbye`))) === "GET /goodbye HTTP/2";
+    pause(wait);
+    const moved: HttpResponse | null = client.fetch(get(`${site}/moved-on`));
+    left = bodyOf(moved) === "GET /moved-on HTTP/2" && conn(moved) !== idleConn;
+  }
   other.close();
-  pause(400);
-  const moved: HttpResponse | null = client.fetch(get(`${site}/moved-on`));
-  t.check(bodyOf(moved) === "GET /moved-on HTTP/2" && conn(moved) !== idleConn, "h2: and no request is written to that connection");
+  t.check(said, "h2: a GOAWAY comes while a connection is idle");
+  t.check(left, "h2: and no request is written to that connection");
   t.check(fails(client, client.fetch(get(`${site}/shut`)), HTTP_E_IO), "h2: a server that closes instead of answering is an error");
   t.check(bodyOf(client.fetch(get(`${site}/drop`))) === "GET /drop HTTP/2", "h2: a response the server drops the connection after is read whole");
   t.check(bodyOf(client.fetch(get(`${site}/again`))) === "GET /again HTTP/2", "h2: and that connection is not used again");
@@ -322,9 +330,11 @@ const reuse = (t: Tally, site: string, proxy: i32, trusted: string, stranger: st
 export const runH2 = (t: Tally, port: i32, goodPort: i32, proxy: i32, trusted: string, stranger: string): void => {
   const site: string = `https://localhost:${port}`;
   const good: string = `https://localhost:${goodPort}`;
+  runMemory(t, site, trusted);
   requests(t, site, good, trusted);
   fields(t, site, trusted);
   waits(t, site, trusted);
   failures(t, site, trusted);
   reuse(t, site, proxy, trusted, stranger);
+  runLimits(t, site, good, trusted);
 };

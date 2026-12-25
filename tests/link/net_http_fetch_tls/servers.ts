@@ -17,6 +17,7 @@ import { TlsTcpServer } from "nish/net/tls-tcp";
 import { leafPrivate, serverEphemeral, serverRandom } from "../net_tls_common/server";
 import { expiredLeaf, goodLeaf, strangerLeaf, strangerRoot, wrongHostLeaf } from "./certs";
 import { H2_LISTEN, H2_SLOT, H2Site } from "./h2-site";
+import { limitsHttp1, limitsOf, sendAll } from "./limits";
 
 export const selfPath = (): string => {
   return platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0];
@@ -234,6 +235,11 @@ export class Servers {
       if (line.startsWith("GET /notified-")) {
         const id: i32 = parsePort(line.slice(14, toI32(line.indexOf(" HTTP/"))));
         this.reply(site, slot, this.wasNotified(id) ? "yes" : "no");
+        end = toI32(site.got[slot].indexOf("\r\n\r\n"));
+        continue;
+      }
+      if (line.startsWith("GET /limits-")) {
+        sendAll(site.server, slot, limitsHttp1(limitsOf(line.slice(4))));
         end = toI32(site.got[slot].indexOf("\r\n\r\n"));
         continue;
       }

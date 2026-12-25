@@ -66,8 +66,8 @@
  * end; a fetch while a body is unread closes it, and the old reader answers an
  * error. "The same place" is the origin, the proxy with its credentials, and
  * for https the trust roots and distrusted keys the server was checked against:
- * a fetch that differs in any of them, or in its outbound policy, opens its
- * own. A reused connection the server closed while it sat idle is the one
+ * a fetch that differs in any of them, in its outbound policy or in
+ * `maxHeaderBytes` or `maxBodyBytes`, opens its own. A reused connection the server closed while it sat idle is the one
  * failure a client cannot avoid, so a request with an idempotent method that
  * fails on it before any response byte arrives is sent once more on a fresh
  * connection (RFC 9110 §9.2.2). A POST is sent twice only when an HTTP/2
@@ -556,6 +556,9 @@ export class FetchSyncClient {
   private route: string = ""
   /** The outbound policy `fd` was dialled under; a connection is reused only under the same one. */
   private routePolicy: OutboundPolicy | null = null
+  /** The limits the open connection reads responses under. */
+  private openHeaderBytes: i32 = 0
+  private openBodyBytes: i64 = 0
   private parser: Http1ResponseParser
   /** The TLS connection over `fd` to an https origin; null over plain http. */
   private tls: TlsRecordClient | null = null
@@ -755,6 +758,7 @@ export class FetchSyncClient {
       this.fd >= 0 &&
       this.route === route &&
       httpClientSamePolicy(this.routePolicy, this.options.outbound) &&
+      this.sameLimits() &&
       (this.h2 === null || this.options.http2) &&
       (this.tls === null || this.trusted()) &&
       this.quiet()
@@ -775,6 +779,8 @@ export class FetchSyncClient {
     this.fd = fd
     this.route = route
     this.routePolicy = this.options.outbound
+    this.openHeaderBytes = this.options.maxHeaderBytes
+    this.openBodyBytes = httpClientBodyCap(this.options)
     this.parser = httpClientParser(this.options)
     if (url.scheme === "https") {
       let early: u8[] = []
@@ -792,6 +798,14 @@ export class FetchSyncClient {
       }
     }
     return true
+  }
+
+  /** Whether the open connection reads responses under the limits the options have now. */
+  private sameLimits(): boolean {
+    return (
+      this.openHeaderBytes === this.options.maxHeaderBytes &&
+      this.openBodyBytes === httpClientBodyCap(this.options)
+    )
   }
 
   /**
@@ -3262,9 +3276,9 @@ const httpClientParserFault = (
   return code === HTTP1_E_TRUNCATED
 }
 
-/** `maxHeaderBytes` as a limit that lets something through. */
+/** `maxHeaderBytes` as a limit that lets something through, and at most the 1 GiB `Http1ResponseParser` allows. */
 const httpClientHeaderCap = (options: HttpOptions): i32 =>
-  options.maxHeaderBytes > 0 ? options.maxHeaderBytes : 1
+  toI32(Math.max(toI64(1), Math.min(toI64(options.maxHeaderBytes), toI64(1073741824))))
 
 /**
  * The HTTP/2 settings of a connection for `options`. HTTP/2 counts 32 bytes
@@ -3278,9 +3292,7 @@ const httpClientH2Config = (options: HttpOptions): Http2ClientConfig => {
   // the connection's window.
   config.maxConcurrentStreams = 1
   config.initialWindow = config.connectionWindowSize
-  const header: i32 = toI32(
-    Math.min(toI64(httpClientHeaderCap(options)) + HTTP_CLIENT_H2_OVERHEAD, toI64(2147483647))
-  )
+  const header: i32 = toI32(toI64(httpClientHeaderCap(options)) + HTTP_CLIENT_H2_OVERHEAD)
   config.maxHeaderListSize = header
   config.maxHeaderBlock = header
   return config
@@ -3319,6 +3331,8 @@ class HttpClientH2 {
   /** The request's stream; 0 before the first. */
   private stream: i32 = 0
   private interims: i32 = 0
+  /** How many fields the final response's head had. */
+  private headFields: i64 = 0
   /** The final response's status. */
   status: i32 = 0
   /** Whether the server has sent anything for this request. */
@@ -3481,10 +3495,14 @@ class HttpClientH2 {
     )
   }
 
-  /** Whether the section just read is within the limits, each field counted as the line HTTP/1.1 has for it. */
-  private headersFit(): boolean {
+  /**
+   * Whether the section just read is within the limits, each field counted as
+   * the line HTTP/1.1 has for it. `before` is how many fields count with its
+   * own: the head's, for trailers, as they do over HTTP/1.1.
+   */
+  private headersFit(before: i64): boolean {
     const fields: HttpFields = this.conn.fields
-    if (toI32(fields.names.length) > HTTP_CLIENT_MAX_HEADERS) {
+    if (before + toI64(toI32(fields.names.length)) > toI64(HTTP_CLIENT_MAX_HEADERS)) {
       return false
     }
     // Unsigned: it counts bytes the connection holds, far below 2^64. The empty line ends the section.
@@ -3507,7 +3525,7 @@ class HttpClientH2 {
   /** A response's header section: `HTTP1_HEAD` for the final one, `HTTP1_NEED_MORE` for an interim one. */
   private head(): i32 {
     const conn: Http2ClientConnection = this.conn
-    if (!this.headersFit()) {
+    if (!this.headersFit(toI64(0))) {
       return this.overHeaders()
     }
     if (conn.status < 200) {
@@ -3526,6 +3544,7 @@ class HttpClientH2 {
       values.push(http1Text(value, HTTP_CLIENT_ZERO, toI32(value.length), false))
     }
     this.status = conn.status
+    this.headFields = toI64(toI32(names.length))
     this.names = names
     this.values = values
     if (conn.endStream) {
@@ -3559,7 +3578,7 @@ class HttpClientH2 {
       return this.ended ? HTTP1_END : HTTP1_NEED_MORE
     }
     if (kind === H2_CLIENT_TRAILERS) {
-      if (!this.headersFit()) {
+      if (!this.headersFit(this.headFields)) {
         return this.overHeaders()
       }
       this.complete()
@@ -3605,9 +3624,14 @@ class HttpClientH2 {
       this.push()
       const kind: i32 = conn.next()
       if (kind === H2_CLIENT_ERROR) {
-        return conn.headersTooLarge
-          ? this.overHeaders()
-          : this.fail(`the connection failed (http2 error ${conn.errorCode})`)
+        if (conn.headersTooLarge) {
+          return this.overHeaders()
+        }
+        return this.fail(
+          conn.headersTooManyFrames
+            ? "a header section in more than 64 frames and one more for every 1024 bytes of it"
+            : `the connection failed (http2 error ${conn.errorCode})`
+        )
       }
       if (kind === H2_CLIENT_NEED_MORE) {
         if (this.take()) {

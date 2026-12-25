@@ -18,7 +18,8 @@
 // end with an empty DATA frame instead of with their head.
 // `/interims-N` sends N 103s first, `/many-N` a head of N fields, `/wide` one
 // of `H2_WIDE` bytes, `/wide-trailers` a trailer section of as many and
-// `/heavy-N` a head of N fields of `H2_HEAVY` bytes each.
+// `/heavy-N` a head of N fields of `H2_HEAVY` bytes each. `limits.ts` has the
+// `/limits-` paths.
 // `/refusals` answers how many requests to `/refuse` came since the last time.
 // `/pings` never answers and sends a PING every 50 ms. `/idle` is answered as
 // usual, and `/goodbye`, on another connection, first sends the one that asked
@@ -39,6 +40,7 @@ import { H2_AGAIN, H2_DATA, H2_ERROR, H2_NEED_MORE, H2_REQUEST, H2_TRAILERS, Htt
 import { H2_ALPN, Http2TlsServer } from "nish/net/http2-tls";
 import { leafPrivate, serverEphemeral, serverRandom } from "../net_tls_common/server";
 import { goodLeaf } from "./certs";
+import { limitsHttp2, limitsOf, sendAll } from "./limits";
 
 /** The poll tokens of the site's listener and of its slot 0. */
 export const H2_LISTEN: i32 = 30;
@@ -189,7 +191,9 @@ export class H2Site {
     for (let pass: i32 = 0; pass < 4096 && this.server.holds(slot) && this.push(conn, s); pass++) {
       wants = this.server.flush(slot);
     }
-    if ((wants & TLS_RECORD_DONE) !== 0) {
+    // A response sent behind the server's back leaves its stream open there, so the server waits for more.
+    const over: boolean = conn.inputEnded && s.path.startsWith("/limits-");
+    if (over || (wants & TLS_RECORD_DONE) !== 0) {
       this.server.close(slot);
       return;
     }
@@ -295,6 +299,11 @@ export class H2Site {
       return true;
     }
     this.refused = false;
+    if (path.startsWith("/limits-")) {
+      this.server.flush(slot);
+      sendAll(this.server.tls, slot, limitsHttp2(limitsOf(path), s.stream));
+      return true;
+    }
     for (let i: i32 = 0; path === "/goodbye" && i < H2_SLOTS; i++) {
       if (this.server.holds(i) && this.slots[i].path === "/idle") {
         this.raw(i, [0, 0, 8, 7, 0, 0, 0, 0, 0, 127, 255, 255, 255, 0, 0, 0, 0]);
