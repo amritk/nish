@@ -816,8 +816,8 @@ export const reportCase = ({ steps }) => {
       case "log":
         console.log(step.text)
         break
-      case "skip":
-        skip(step.text)
+      case "off-host":
+        skip(step.offHost)
         break
       case "specimen":
         keepSpecimen(step.key, step.specimen)
@@ -1659,8 +1659,8 @@ export const runLinkProgram = async (name) => {
     const hostTriple = `${process.arch === "arm64" ? "aarch64" : "x86_64"}-unknown-linux-gnu`
     if (process.platform !== "linux" || args[targetAt + 1] === hostTriple) {
       steps.push({
-        kind: "skip",
-        text: `link/${name}: \`--link --target ${args[targetAt + 1]}\` is not refused this way on ${process.platform} ${process.arch}`,
+        kind: "off-host",
+        offHost: `link/${name}: \`--link --target ${args[targetAt + 1]}\` is not refused this way on ${process.platform} ${process.arch}`,
       })
       return record
     }
