@@ -25,6 +25,10 @@ PASS  nor that
 PASS  a glyph larger than the atlas has no place
 PASS  but it is drawn
 PASS  elsewhere
+PASS  nor has one that is only too high
+PASS  which is narrow
+PASS  nor one that is only too wide
+PASS  which is low
 PASS  nor has one that cannot be drawn
 PASS  which is empty
 PASS  all of it changed at another size
@@ -47,4 +51,4 @@ PASS  one frame later it starts over
 PASS  with the glyph
 PASS  and all of it changed
 PASS  nothing else is there
-ui_atlas_shelves: 49 passed, 0 failed, 0 skipped
+ui_atlas_shelves: 53 passed, 0 failed, 0 skipped

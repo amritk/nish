@@ -4,7 +4,7 @@
 import { Font, parseFont } from 'nish/font/ttf'
 import { Suite } from 'nish/testing'
 import { Face, TextLines } from 'nish/ui/text'
-import { madeFont } from '../font_made/make'
+import { madeFont, tableAt, write16 } from '../font_made/make'
 import { fixture, spell } from './spell'
 
 const EM: f64 = 2048
@@ -115,6 +115,7 @@ const LONG_FOUR: readonly i32[] = [0xf0, 0x80, 0x81, 0x81]
 const HALF: readonly i32[] = [0xed, 0xa0, 0x80, 65]
 const PAST: readonly i32[] = [0xf4, 0x90, 0x80, 0x80, 65]
 const FIVE: readonly i32[] = [0xf8, 65]
+const NO_LEAD: readonly i32[] = [0xf5, 0x80, 0x80, 0x80, 65]
 const TWICE: readonly i32[] = [0xc3, 0xc3, 0xa9]
 
 const utf8 = (t: Suite, face: Face, wideFace: Face): void => {
@@ -131,6 +132,7 @@ const utf8 = (t: Suite, face: Face, wideFace: Face): void => {
   t.eqStr('half of a pair', bytes(face, HALF), '#A')
   t.eqStr('past the last code point', bytes(face, PAST), '#A')
   t.eqStr('a byte that starts none', bytes(face, FIVE), '#A')
+  t.eqStr('the first past those that start four', bytes(face, NO_LEAD), '####A')
 }
 
 const dots = (t: Suite, face: Face): void => {
@@ -143,6 +145,29 @@ const dots = (t: Suite, face: Face): void => {
   t.eqStr('a font without an ellipsis gets three dots', spell(font, lines), 'AA###')
   t.eqF64('each as wide as a dot', lines.x(4) - lines.x(3), toF64(dot))
   t.eqF64('a line gap is in the height', lines.lineHeight, toF64(font.ascent - font.descent + font.lineGap))
+}
+
+// The height of a line of a font that says how far it reaches over and under its baseline.
+const lineOf = (ascent: i32, descent: i32): f64 => {
+  const file = madeFont(true, true)
+  const hhea = tableAt(file, 'hhea')
+  write16(file, hhea + 4, ascent)
+  write16(file, hhea + 6, descent)
+  write16(file, hhea + 8, 0)
+  const read = parseFont(file)
+  if (read.isErr()) {
+    return -1
+  }
+  const lines = new TextLines()
+  lines.read(new Face(read.value), 'A')
+  lines.fit(toF64(read.value.unitsPerEm), 100000, 0)
+  return lines.lineHeight
+}
+
+const reaches = (t: Suite): void => {
+  t.eqF64('a line is as high as its font reaches', lineOf(700, -300), 1000)
+  t.eqF64('a font that ends over its baseline reaches nothing under it', lineOf(700, 300), 700)
+  t.eqF64('one that starts under its baseline reaches nothing over it', lineOf(-700, -300), 300)
 }
 
 export const main = (): i32 => {
@@ -160,5 +185,6 @@ export const main = (): i32 => {
   sizes(t, face)
   utf8(t, face, other)
   dots(t, other)
+  reaches(t)
   return t.done()
 }

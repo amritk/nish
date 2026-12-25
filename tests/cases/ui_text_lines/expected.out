@@ -54,7 +54,11 @@ PASS  four bytes for it
 PASS  half of a pair
 PASS  past the last code point
 PASS  a byte that starts none
+PASS  the first past those that start four
 PASS  a font without an ellipsis gets three dots
 PASS  each as wide as a dot
 PASS  a line gap is in the height
-ui_text_lines: 59 passed, 0 failed, 0 skipped
+PASS  a line is as high as its font reaches
+PASS  a font that ends over its baseline reaches nothing under it
+PASS  one that starts under its baseline reaches nothing over it
+ui_text_lines: 63 passed, 0 failed, 0 skipped

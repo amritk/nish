@@ -292,7 +292,7 @@ const fonts = (): void => {
   if (large !== null) {
     const { ui } = large
     ui.font(face)
-    const n = ui.text('o').fontSize(1600).absolute().left(-60).top(-900).color(0x20a040)
+    const n = ui.text('o').fontSize(2100).absolute().left(-85).top(-1200).color(0x20a040)
     ui.row().width(WIDE).height(HIGH).child(n)
     large.frame()
     large.print('font-large')
