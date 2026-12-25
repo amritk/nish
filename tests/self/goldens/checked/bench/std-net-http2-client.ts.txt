@@ -2155,9 +2155,9 @@ function Http2ClientConnection.dataError(this: Http2ClientConnection, s: Http2Cl
   local +0:11 declared: i64 (const)
   local +1:11 wrong: boolean (const)
 function Http2ClientConnection.gather(this: Http2ClientConnection, f: Http2Frame): boolean -> @nish.Http2ClientConnection.gather [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: llvm.smax.i64 llvm.smin.i64 nish.Http2ClientConnection.fail nish.makeBuffer nish.tryCopyBytes nish_panic_overflow
+  calls: llvm.smax.i64 llvm.smin.i64 nish.Http2ClientConnection.fail nish.makeBuffer nish.tryCopyBytes
   pointer this: size=280 writesThrough=true captured=false passedTo=nish.Http2ClientConnection.fail#0 nish.Http2ClientConnection.fail#0 nish.Http2ClientConnection.fail#0 nish.Http2ClientConnection.fail#0
   pointer f: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -2165,14 +2165,15 @@ function Http2ClientConnection.gather(this: Http2ClientConnection, f: Http2Frame
   local -4:11 need: i64 (const)
   local -3:11 most: i64 (const)
   callee -1:7 Http2ClientConnection.fail -> @nish.Http2ClientConnection.fail
+  local +4:11 frames: i32 (const)
   callee +6:7 Http2ClientConnection.fail -> @nish.Http2ClientConnection.fail
-  local +10:11 held: i64 (const)
-  local +13:13 grown: u8[] (const)
-  callee +13:27 makeBuffer -> @nish.makeBuffer
-  callee +14:12 tryCopyBytes -> @nish.tryCopyBytes
-  callee +15:9 Http2ClientConnection.fail -> @nish.Http2ClientConnection.fail
-  callee +20:10 tryCopyBytes -> @nish.tryCopyBytes
-  callee +21:7 Http2ClientConnection.fail -> @nish.Http2ClientConnection.fail
+  local +11:11 held: i64 (const)
+  local +14:13 grown: u8[] (const)
+  callee +14:27 makeBuffer -> @nish.makeBuffer
+  callee +15:12 tryCopyBytes -> @nish.tryCopyBytes
+  callee +16:9 Http2ClientConnection.fail -> @nish.Http2ClientConnection.fail
+  callee +21:10 tryCopyBytes -> @nish.tryCopyBytes
+  callee +22:7 Http2ClientConnection.fail -> @nish.Http2ClientConnection.fail
 function Http2ClientConnection.handleHeaders(this: Http2ClientConnection, f: Http2Frame): i32 -> @nish.Http2ClientConnection.handleHeaders [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
