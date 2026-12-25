@@ -21,6 +21,7 @@ import {
   releaseOf,
   releasesIn,
   resultsDir,
+  SECOND,
   SIDES,
   sidesOf,
 } from "./board.mjs"
@@ -36,10 +37,14 @@ export const report = (dir, groups) => {
   return problem === null ? render(dir, groups) : { refusals: [problem], text: "" }
 }
 
-/** What is refused of each build's directory in a directory of local builds. */
+/** What is refused of each build's directory in a directory of local builds, and of its second measurements. */
 export const localProblems = (local, groups) =>
   fs.existsSync(local)
-    ? fs.readdirSync(local).flatMap((commit) => report(path.join(local, commit), groups).refusals)
+    ? fs
+        .readdirSync(local)
+        .flatMap((commit) => [path.join(local, commit), path.join(local, commit, SECOND)])
+        .filter((dir) => fs.existsSync(dir))
+        .flatMap((dir) => report(dir, groups).refusals)
     : []
 
 /** What report.mjs says of a fixture: its tables or refusals, then what is missing. */
@@ -289,6 +294,16 @@ const buildChecks = () => {
     ...refused("local rows among the results", buildProblem(resultsDir, ["local-a"]), true),
     ...refused("local rows in a directory of their own", buildProblem(own, [`local-${commit}`]), false),
     ...refused("local rows in another build's directory", buildProblem(own, ["local-a"]), true),
+    ...refused(
+      "a second measurement inside its build's directory",
+      buildProblem(path.join(own, SECOND), [`local-${commit}`]),
+      false
+    ),
+    ...refused(
+      "a second measurement inside another build's directory",
+      buildProblem(path.join(own, SECOND), ["local-a"]),
+      true
+    ),
     ...refused("local rows in no build's directory", buildProblem(localDir, ["local-a"]), true),
     ...refused(
       "committed rows of uncommitted changes",
@@ -312,10 +327,12 @@ const buildChecks = () => {
 /** A bad directory among the local builds is found from the one that holds them. */
 const localCheck = () => {
   const local = fs.mkdtempSync(path.join(os.tmpdir(), "nish-placement-"))
-  fs.cpSync(path.join(fixtures, "mixed-builds"), path.join(local, "a"), { recursive: true })
+  for (const dir of ["a", path.join("b", SECOND)]) {
+    fs.cpSync(path.join(fixtures, "mixed-builds"), path.join(local, dir), { recursive: true })
+  }
   const refusals = localProblems(local, ["plain"])
   fs.rmSync(local, { recursive: true })
-  return expect("the local directories refused", refusals.length, 1)
+  return expect("the local directories refused", refusals.length, 2)
 }
 
 /**

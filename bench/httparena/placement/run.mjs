@@ -14,7 +14,9 @@
 //     --local         the Nish image is setup.sh --local's: its rows name the
 //                     commit it was built from and are saved under
 //                     results/local/<commit>, never beside a release's. A
-//                     build of uncommitted changes takes --smoke only
+//                     build of uncommitted changes takes --smoke only.
+//                     A profile measured a second time, for a band too wide
+//                     to rank by, takes --results results/local/<commit>/again
 //     --retry-failed  takes a failed run again, beside the record of the first
 //
 // The sides take turns inside a round and each round starts one side later, so

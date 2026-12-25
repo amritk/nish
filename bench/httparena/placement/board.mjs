@@ -182,6 +182,13 @@ export const localRelease = (releases) => releases.find((release) => release?.st
 /** Where a local build's rows go under a directory of local builds: the commit it was built from. */
 export const localDirOf = (release, parent = localDir) => path.join(parent, release.slice(LOCAL.length))
 
+/**
+ * Where a second measurement of a local build goes, inside that build's
+ * directory: a profile whose band came out too wide is measured again, and both
+ * are kept.
+ */
+export const SECOND = "again"
+
 /** Why a directory must not hold the rows of these releases together, or null. */
 export const buildProblem = (dir, found) => {
   const releases = [...new Set(found)]
@@ -202,7 +209,9 @@ export const buildProblem = (dir, found) => {
     return `${name} holds ${local}, a build of uncommitted changes, which nobody can build again`
   }
   const own = localDirOf(local)
-  return dir === own ? null : `${name} is not where ${local} goes: that is ${path.relative(here, own)}`
+  return dir === own || dir === path.join(own, SECOND)
+    ? null
+    : `${name} is not where ${local} goes: that is ${path.relative(here, own)}`
 }
 
 // The commit is recorded and not compared: the release names the compiler and
