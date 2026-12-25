@@ -35896,6 +35896,39 @@ const DECLARED = [
     changelog: "a cheaper wasm32 lowering for mulHigh",
     why: "wasm32's `mulHigh` adds one cross product into the middle column whole, where the reference masks both, so the function loses an `and`, a `lshr` and an `add` and renumbers",
   })),
+  // WP109 S11 (#3764): the two programs that count what an idle server and its request pool hold.
+  ...["tests/link/net_http_server_lazy_slots/main.ts", "tests/link/net_http_server_lazy_pool/main.ts"].flatMap(
+    (program) =>
+      byFinding("an HTTP server makes slots and requests when first used")(
+        "a case new in this change: it links the whole of nish/net/http-server, whose modules have moved since the reference's release",
+        {
+          [program]: [
+            "client.ll",
+            "ct.ll",
+            "gzip.ll",
+            "handler.ll",
+            "hkdf.ll",
+            "hmac.ll",
+            "http-compress.ll",
+            "http2-tls.ll",
+            "main.ll",
+            "mlkem.ll",
+            "net_tls_record_common_bytes.ll",
+            "p384.ll",
+            "peer.ll",
+            "peers.ll",
+            "quic-conn-cid.ll",
+            "record.ll",
+            "rig.ll",
+            "rsa-sign.ll",
+            "std_bytes.ll",
+            "taken.ll",
+            "tls.ll",
+            "zlib.ll",
+          ],
+        }
+      )
+  ),
   // WP109 S7 (#3764): std/json.ts's word paths, seen from the programs that call them.
   ...Object.entries({
     class_private_json: ["json-typed.ll"],
