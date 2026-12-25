@@ -158,26 +158,7 @@ const schemaArgs = (argv: string[]): SchemaArgs => {
     } else if (arg === "--emit-schema") {
       args.emitSchema = true
       i++
-    } else if (arg === "--defs-only") {
-      opts.defsOnly = true
-      i++
-    } else if (arg === "--presence") {
-      opts.presence = true
-      i++
-    } else if (arg === "--exact-numbers") {
-      opts.exactNumbers = true
-      i++
-    } else if (arg === "--camel") {
-      opts.camel = true
-      i++
-    } else if (arg === "--coerce") {
-      opts.coerce = true
-      i++
-    } else if (arg === "--drop-vendor") {
-      opts.dropVendor = true
-      i++
-    } else if (arg === "--formats-as-tags") {
-      opts.formatsAsTags = true
+    } else if (opts.takesSwitch(arg)) {
       i++
     } else if (arg.startsWith("-")) {
       return schemaUsage(args, `unknown flag ${arg}`)

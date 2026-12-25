@@ -288,13 +288,9 @@ export class ModuleReader {
     if (!this.header()) {
       return false
     }
-    if (this.line() === "") {
-      this.at += 1
-      if (this.line() === NUMBER_IMPORT) {
-        this.at += 1
-      } else {
-        this.at -= 1
-      }
+    const next = this.at + 1
+    if (this.line() === "" && next < this.lines.length && this.lines[next] === NUMBER_IMPORT) {
+      this.at += 2
     }
     while (!this.atEnd()) {
       if (!this.expect("") || !this.declaration()) {
@@ -342,19 +338,7 @@ export class ModuleReader {
         flag = ""
       } else if (valued.indexOf(word) >= 0) {
         flag = word
-      } else if (word === "--defs-only") {
-        opts.defsOnly = true
-      } else if (word === "--exact-numbers") {
-        opts.exactNumbers = true
-      } else if (word === "--presence") {
-        opts.presence = true
-      } else if (word === "--camel") {
-        opts.camel = true
-      } else if (word === "--coerce") {
-        opts.coerce = true
-      } else if (word === "--formats-as-tags") {
-        opts.formatsAsTags = true
-      } else if (word !== "--drop-vendor") {
+      } else if (!opts.takesSwitch(word)) {
         return false
       }
     }

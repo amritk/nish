@@ -104,6 +104,28 @@ export class SchemaOptions {
   formatsAsTags: boolean = false
   /** Mark every class `coerce: true` (§5.5). */
   coerce: boolean = false
+
+  /** Turns on what the flag `flag` names; whether it is one that takes no value. */
+  takesSwitch(flag: string): boolean {
+    if (flag === "--defs-only") {
+      this.defsOnly = true
+    } else if (flag === "--presence") {
+      this.presence = true
+    } else if (flag === "--exact-numbers") {
+      this.exactNumbers = true
+    } else if (flag === "--camel") {
+      this.camel = true
+    } else if (flag === "--coerce") {
+      this.coerce = true
+    } else if (flag === "--drop-vendor") {
+      this.dropVendor = true
+    } else if (flag === "--formats-as-tags") {
+      this.formatsAsTags = true
+    } else {
+      return false
+    }
+    return true
+  }
 }
 
 /** One field of a generated class. */

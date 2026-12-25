@@ -750,15 +750,17 @@ export class SchemaWriter {
   }
 }
 
-const hasDefaultTag = (doc: string[]): boolean =>
-  doc.some((line: string): boolean => line.startsWith("@default "))
+/** Whether one of `lines` starts with `start`. */
+const anyStarts = (lines: string[], start: string): boolean =>
+  lines.some((line: string): boolean => line.startsWith(start))
+
+const hasDefaultTag = (doc: string[]): boolean => anyStarts(doc, "@default ")
 
 /** Whether `f` starts at `init`, a value as the generator holds it: the module has it escaped. */
 const startsAs = (f: ReadField, init: string): boolean => f.init === plainText(init, true)
 
 /** Whether `f` starts as a value its own schema refuses, which its comment says. */
-const isPlaceholder = (f: ReadField): boolean =>
-  f.comments.some((line: string): boolean => line.startsWith(PLACEHOLDER_NOTE))
+const isPlaceholder = (f: ReadField): boolean => anyStarts(f.comments, PLACEHOLDER_NOTE)
 
 /** The first line of `module` below its header that `again` does not have, or 0. */
 const differsAt = (module: string, again: string): i32 => {
