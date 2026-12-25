@@ -11,6 +11,7 @@ const moved = {
   "src/break/intro.ts": ["intro.h"],
   "src/break/menu.ts": ["menu.h"],
   "src/break/settings-file.ts": ["settings-file.h"],
+  "src/break/sound.ts": ["sound.h"],
   "src/break/voices.ts": ["voices.h"],
   "tests/link/break_core/main.ts": ["director.ll", "game.ll", "gfx.ll", "intro.ll", "menu.ll"],
   "tests/link/break_gfx/main.ts": ["gfx.ll"],
