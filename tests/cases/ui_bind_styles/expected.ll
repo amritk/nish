@@ -1,7 +1,7 @@
 %struct.Stage = type { %struct.Ui*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode* }
 %struct.Rt = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1 }
 %struct.Suite = type { i8*, i32, i32, i32, %struct.nish_array* }
-%struct.Ui = type { %struct.Rt*, %struct.Dirty*, %struct.Layout*, %struct.Store$$Binding$i32*, %struct.Store$$Binding$f64*, %struct.Store$$Binding$bool*, %struct.Store$$Binding$$TextBuf*, %struct.nish_array*, %struct.Ui* }
+%struct.Ui = type { %struct.Rt*, %struct.Dirty*, %struct.Layout*, %struct.Store$$Binding$i32*, %struct.Store$$Binding$f64*, %struct.Store$$Binding$bool*, %struct.Store$$Binding$$TextBuf*, %struct.nish_array*, i32, i32, double, %struct.nish_array*, %struct.Ui* }
 %struct.UiNode = type { %struct.Ui*, %struct.UiNode*, %struct.nish_array*, %struct.Handler*, i8*, %struct.TextBuf*, %struct.TextBuf*, %struct.nish_array*, double, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1, i1 }
 %struct.Named = type { %struct.Ui*, %struct.nish_array* }
 %struct.Name = type { i8*, %struct.UiNode* }
@@ -13,7 +13,7 @@
 %struct.Ref$bool = type { %struct.Rt*, i32, i32, i1 }
 %struct.Ref$$TextBuf = type { %struct.Rt*, i32, i32, %struct.TextBuf* }
 %struct.Effect = type { %struct.Rt*, i32, i32 }
-%struct.Dirty = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.Layout*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i1, i1 }
+%struct.Dirty = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.Layout*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, double, i32, i1, i1 }
 %struct.Layout = type { i32, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.Measured*, double, double, double, double, double, double, double, double, %struct.nish_array*, i32, i32, i32, i1, i1 }
 %struct.Store$$Binding$i32 = type { %struct.Rt*, i32, %struct.Cells$$Binding$i32$i32*, %struct.Cells$$Binding$i32$f64*, %struct.Cells$$Binding$i32$bool*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, %struct.nish_array*, %struct.nish_array* }
 %struct.Store$$Binding$f64 = type { %struct.Rt*, i32, %struct.Cells$$Binding$f64$i32*, %struct.Cells$$Binding$f64$f64*, %struct.Cells$$Binding$f64$bool*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, %struct.nish_array*, %struct.nish_array* }
@@ -286,15 +286,15 @@ declare noundef zeroext i1 @nish.Suite.contains(%struct.Suite* noundef nonnull a
 declare noundef zeroext i1 @nish.Suite.containsAll(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8 nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #0
 declare noundef zeroext i1 @nish.Suite.eqLines(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #0
 declare noundef i32 @nish.Suite.done(%struct.Suite* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
-declare noundef nonnull align 8 dereferenceable(72) %struct.Ui* @nish.makeUi(%struct.Rt* noundef nonnull align 8 dereferenceable(288)) #0
-declare void @nish.Ui.constructor(%struct.Ui* noundef nonnull noalias align 8 dereferenceable(72) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), %struct.Ui* noundef align 8) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.row(%struct.Ui* noundef nonnull align 8 dereferenceable(72)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.column(%struct.Ui* noundef nonnull align 8 dereferenceable(72)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.text(%struct.Ui* noundef nonnull align 8 dereferenceable(72), i8* noundef nonnull noalias readonly align 8) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.image(%struct.Ui* noundef nonnull align 8 dereferenceable(72), i32 noundef, i32 noundef) #0
-declare void @nish.Ui.viewport(%struct.Ui* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef, i32 noundef, double noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.make(%struct.Ui* noundef nonnull align 8 dereferenceable(72), i1 noundef zeroext) #0
-declare void @nish.UiNode.constructor(%struct.UiNode* noundef nonnull noalias align 8 dereferenceable(128) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(72), i1 noundef zeroext) #2
+declare noundef nonnull align 8 dereferenceable(96) %struct.Ui* @nish.makeUi(%struct.Rt* noundef nonnull align 8 dereferenceable(288)) #0
+declare void @nish.Ui.constructor(%struct.Ui* noundef nonnull noalias align 8 dereferenceable(96) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), %struct.Ui* noundef align 8) #0
+declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.row(%struct.Ui* noundef nonnull align 8 dereferenceable(96)) #0
+declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.column(%struct.Ui* noundef nonnull align 8 dereferenceable(96)) #0
+declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.text(%struct.Ui* noundef nonnull align 8 dereferenceable(96), i8* noundef nonnull noalias readonly align 8) #0
+declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.image(%struct.Ui* noundef nonnull align 8 dereferenceable(96), i32 noundef, i32 noundef) #0
+declare void @nish.Ui.viewport(%struct.Ui* noundef nonnull align 8 dereferenceable(96) nocapture, i32 noundef, i32 noundef, double noundef) #0
+declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.make(%struct.Ui* noundef nonnull align 8 dereferenceable(96), i1 noundef zeroext) #0
+declare void @nish.UiNode.constructor(%struct.UiNode* noundef nonnull noalias align 8 dereferenceable(128) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(96), i1 noundef zeroext) #2
 declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.flexRow(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
 declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.flexCol(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
 declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.flexRowReverse(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
@@ -466,8 +466,9 @@ declare noundef double @nish.UiNode.y(%struct.UiNode* noundef nonnull readonly a
 declare noundef double @nish.UiNode.w(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #3
 declare noundef double @nish.UiNode.h(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #3
 declare noundef i32 @nish.UiNode.glyphs(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #3
+declare noundef i8 @nish.UiNode.glyph(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture, i32 noundef) #3
 declare noundef nonnull align 8 i8* @nish.UiNode.shown(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #0
-declare void @Named.constructor(%struct.Named* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(72)) #2
+declare void @Named.constructor(%struct.Named* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(96)) #2
 declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @Named.as(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #2
 declare noundef nonnull align 8 i8* @Named.marked(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef nonnull align 8 i8* @Named.frame(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
@@ -525,14 +526,14 @@ declare noundef nonnull align 8 dereferenceable(24) %struct.nish_result.$TextBuf
 declare noundef zeroext i1 @nish.Ref$$TextBuf.dispose(%struct.Ref$$TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
 declare void @nish.Effect.constructor(%struct.Effect* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef) #2
 declare noundef zeroext i1 @nish.Effect.dispose(%struct.Effect* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
-declare void @nish.Dirty.constructor(%struct.Dirty* noundef nonnull noalias align 8 dereferenceable(72) nocapture, %struct.Layout* noundef nonnull align 8 dereferenceable(160)) #2
-declare noundef zeroext i1 @nish.Dirty.content(%struct.Dirty* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef zeroext i1 @nish.Dirty.size(%struct.Dirty* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef zeroext i1 @nish.Dirty.paint(%struct.Dirty* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #2
-declare void @nish.Dirty.ask(%struct.Dirty* noundef nonnull align 8 dereferenceable(72) nocapture) #2
-declare void @nish.Dirty.frame(%struct.Dirty* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare void @nish.Dirty.layout(%struct.Dirty* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
-declare void @nish.Dirty.repaint(%struct.Dirty* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
+declare void @nish.Dirty.constructor(%struct.Dirty* noundef nonnull noalias align 8 dereferenceable(80) nocapture, %struct.Layout* noundef nonnull align 8 dereferenceable(160)) #2
+declare noundef zeroext i1 @nish.Dirty.content(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
+declare noundef zeroext i1 @nish.Dirty.size(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
+declare noundef zeroext i1 @nish.Dirty.paint(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #2
+declare void @nish.Dirty.ask(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture) #2
+declare void @nish.Dirty.frame(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture) #0
+declare void @nish.Dirty.layout(%struct.Dirty* noundef nonnull readonly align 8 dereferenceable(80) nocapture) #0
+declare void @nish.Dirty.repaint(%struct.Dirty* noundef nonnull readonly align 8 dereferenceable(80) nocapture) #0
 declare void @nish.Layout.constructor(%struct.Layout* noundef nonnull noalias align 8 dereferenceable(160) nocapture) #2
 declare noundef i32 @nish.Layout.add(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, i32 noundef) #2
 declare noundef double @nish.Layout.length(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef) #3
@@ -1116,7 +1117,7 @@ entry:
   ret void
 }
 
-define internal void @Stage.constructor(%struct.Stage* noundef nonnull noalias align 8 dereferenceable(48) nocapture %this, %struct.Ui* noundef nonnull align 8 dereferenceable(72) %ui) #0 {
+define internal void @Stage.constructor(%struct.Stage* noundef nonnull noalias align 8 dereferenceable(48) nocapture %this, %struct.Ui* noundef nonnull align 8 dereferenceable(96) %ui) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Stage, %struct.Stage* %this, i32 0, i32 0
   store %struct.Ui* %ui, %struct.Ui** %0, align 8, !tbaa !20
@@ -1170,12 +1171,12 @@ entry:
   %0 = getelementptr inbounds %struct.Stage, %struct.Stage* %this, i32 0, i32 0
   %1 = load %struct.Ui*, %struct.Ui** %0, align 8, !tbaa !20
   %2 = getelementptr inbounds %struct.Ui, %struct.Ui* %1, i32 0, i32 1
-  %3 = load %struct.Dirty*, %struct.Dirty** %2, align 8, !tbaa !27
+  %3 = load %struct.Dirty*, %struct.Dirty** %2, align 8, !tbaa !28
   call void @nish.Dirty.frame(%struct.Dirty* %3)
   %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
   store i64 0, i64* %4, align 8, !alias.scope !3, !noalias !4, !tbaa !18
   %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
-  store i64 0, i64* %5, align 8, !alias.scope !3, !noalias !4, !tbaa !28
+  store i64 0, i64* %5, align 8, !alias.scope !3, !noalias !4, !tbaa !29
   %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
   store i8* null, i8** %6, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   store %struct.nish_array* %arr.hdr, %struct.nish_array** %parts.addr, align 8
@@ -1192,7 +1193,7 @@ entry:
   %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 0
   store i64 5, i64* %17, align 8, !alias.scope !3, !noalias !4, !tbaa !18
   %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 1
-  store i64 5, i64* %18, align 8, !alias.scope !3, !noalias !4, !tbaa !28
+  store i64 5, i64* %18, align 8, !alias.scope !3, !noalias !4, !tbaa !29
   %19 = bitcast [5 x %struct.UiNode*]* %arr.data to i8*
   %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 2
   store i8* %19, i8** %20, align 8, !alias.scope !3, !noalias !4, !tbaa !10
@@ -1246,7 +1247,7 @@ forof.body:
   %55 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %36, i64 0, i32 0
   %56 = load i64, i64* %55, align 8, !alias.scope !3, !noalias !4, !tbaa !18
   %57 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %36, i64 0, i32 1
-  %58 = load i64, i64* %57, align 8, !alias.scope !3, !noalias !4, !tbaa !28
+  %58 = load i64, i64* %57, align 8, !alias.scope !3, !noalias !4, !tbaa !29
   %59 = icmp eq i64 %56, %58
   br i1 %59, label %push.grow, label %push.store
 
@@ -1896,7 +1897,7 @@ entry:
   %4 = load %struct.UiNode*, %struct.UiNode** %3, align 8, !tbaa !23
   %5 = load %struct.Signal$bool*, %struct.Signal$bool** %on.addr, align 8
   %6 = getelementptr inbounds %struct.Signal$bool, %struct.Signal$bool* %5, i32 0, i32 0
-  %7 = load %struct.Ref$bool*, %struct.Ref$bool** %6, align 8, !tbaa !30
+  %7 = load %struct.Ref$bool*, %struct.Ref$bool** %6, align 8, !tbaa !31
   %8 = call %struct.UiNode* @nish.UiNode.bindAbsolute(%struct.UiNode* %4, %struct.Ref$bool* %7)
   %9 = load %struct.Stage*, %struct.Stage** %s.addr, align 8
   %10 = call i8* @Stage.boxes(%struct.Stage* %9)
@@ -1947,11 +1948,11 @@ entry:
   %5 = load %struct.UiNode*, %struct.UiNode** %4, align 8, !tbaa !23
   %6 = load %struct.Signal$i32*, %struct.Signal$i32** %px.addr, align 8
   %7 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %6, i32 0, i32 0
-  %8 = load %struct.Ref$i32*, %struct.Ref$i32** %7, align 8, !tbaa !32
+  %8 = load %struct.Ref$i32*, %struct.Ref$i32** %7, align 8, !tbaa !33
   %9 = call %struct.UiNode* @nish.UiNode.bindWidth(%struct.UiNode* %5, %struct.Ref$i32* %8)
   %10 = load %struct.Signal$f64*, %struct.Signal$f64** %pct.addr, align 8
   %11 = getelementptr inbounds %struct.Signal$f64, %struct.Signal$f64* %10, i32 0, i32 0
-  %12 = load %struct.Ref$f64*, %struct.Ref$f64** %11, align 8, !tbaa !34
+  %12 = load %struct.Ref$f64*, %struct.Ref$f64** %11, align 8, !tbaa !35
   %13 = call %struct.UiNode* @nish.UiNode.bindWidthPct(%struct.UiNode* %9, %struct.Ref$f64* %12)
   %14 = load %struct.Stage*, %struct.Stage** %s.addr, align 8
   %15 = call i8* @Stage.boxes(%struct.Stage* %14)
@@ -2033,9 +2034,9 @@ entry:
   %25 = getelementptr inbounds %struct.Stage, %struct.Stage* %24, i32 0, i32 0
   %26 = load %struct.Ui*, %struct.Ui** %25, align 8, !tbaa !20
   %27 = getelementptr inbounds %struct.Ui, %struct.Ui* %26, i32 0, i32 1
-  %28 = load %struct.Dirty*, %struct.Dirty** %27, align 8, !tbaa !27
-  %29 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %28, i32 0, i32 9
-  %30 = load i1, i1* %29, align 1, !tbaa !36
+  %28 = load %struct.Dirty*, %struct.Dirty** %27, align 8, !tbaa !28
+  %29 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %28, i32 0, i32 10
+  %30 = load i1, i1* %29, align 1, !tbaa !37
   %31 = xor i1 %30, true
   call void @expect(i8* bitcast ({ i64, [25 x i8] }* @.str.149 to i8*), i1 %31)
   %32 = load %struct.Stage*, %struct.Stage** %s.addr, align 8
@@ -2055,9 +2056,9 @@ entry:
   %44 = getelementptr inbounds %struct.Stage, %struct.Stage* %43, i32 0, i32 0
   %45 = load %struct.Ui*, %struct.Ui** %44, align 8, !tbaa !20
   %46 = getelementptr inbounds %struct.Ui, %struct.Ui* %45, i32 0, i32 1
-  %47 = load %struct.Dirty*, %struct.Dirty** %46, align 8, !tbaa !27
-  %48 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %47, i32 0, i32 9
-  %49 = load i1, i1* %48, align 1, !tbaa !36
+  %47 = load %struct.Dirty*, %struct.Dirty** %46, align 8, !tbaa !28
+  %48 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %47, i32 0, i32 10
+  %49 = load i1, i1* %48, align 1, !tbaa !37
   %50 = xor i1 %49, true
   call void @expect(i8* bitcast ({ i64, [30 x i8] }* @.str.151 to i8*), i1 %50)
   %51 = load %struct.Stage*, %struct.Stage** %s.addr, align 8
@@ -4690,7 +4691,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow1(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -4767,7 +4768,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow3(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -4844,7 +4845,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow5(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -4921,7 +4922,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow7(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -4998,7 +4999,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow9(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -5075,7 +5076,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow11(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -5152,7 +5153,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow13(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -5229,7 +5230,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow15(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -5306,7 +5307,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow17(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -5383,7 +5384,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow19(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -5460,7 +5461,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow21(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -5537,7 +5538,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow23(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -5614,7 +5615,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow25(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -5691,7 +5692,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow27(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -5768,7 +5769,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow29(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -5845,7 +5846,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow31(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -5922,7 +5923,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow33(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -5999,7 +6000,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow35(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -6076,7 +6077,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow37(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -6153,7 +6154,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow39(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -6230,7 +6231,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow41(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -6307,7 +6308,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow43(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -6384,7 +6385,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow45(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -6461,7 +6462,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow47(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -6538,7 +6539,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow49(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -6615,7 +6616,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow51(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -6692,7 +6693,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow53(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -6769,7 +6770,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow55(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -6846,7 +6847,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %24, i32 0, i32 0
-  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !32
+  %26 = load %struct.Ref$i32*, %struct.Ref$i32** %25, align 8, !tbaa !33
   call void @lengths$arrow57(%struct.UiNode* %23, %struct.Ref$i32* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_i32(i32 %from)
@@ -6923,7 +6924,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$f64*, %struct.Signal$f64** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$f64, %struct.Signal$f64* %24, i32 0, i32 0
-  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !34
+  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !35
   call void @lengths$arrow59(%struct.UiNode* %23, %struct.Ref$f64* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_f64(double %from)
@@ -7000,7 +7001,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$f64*, %struct.Signal$f64** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$f64, %struct.Signal$f64* %24, i32 0, i32 0
-  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !34
+  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !35
   call void @lengths$arrow61(%struct.UiNode* %23, %struct.Ref$f64* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_f64(double %from)
@@ -7077,7 +7078,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$f64*, %struct.Signal$f64** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$f64, %struct.Signal$f64* %24, i32 0, i32 0
-  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !34
+  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !35
   call void @lengths$arrow63(%struct.UiNode* %23, %struct.Ref$f64* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_f64(double %from)
@@ -7154,7 +7155,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$f64*, %struct.Signal$f64** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$f64, %struct.Signal$f64* %24, i32 0, i32 0
-  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !34
+  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !35
   call void @lengths$arrow65(%struct.UiNode* %23, %struct.Ref$f64* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_f64(double %from)
@@ -7231,7 +7232,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$f64*, %struct.Signal$f64** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$f64, %struct.Signal$f64* %24, i32 0, i32 0
-  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !34
+  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !35
   call void @lengths$arrow67(%struct.UiNode* %23, %struct.Ref$f64* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_f64(double %from)
@@ -7308,7 +7309,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$f64*, %struct.Signal$f64** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$f64, %struct.Signal$f64* %24, i32 0, i32 0
-  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !34
+  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !35
   call void @lengths$arrow69(%struct.UiNode* %23, %struct.Ref$f64* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_f64(double %from)
@@ -7385,7 +7386,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$f64*, %struct.Signal$f64** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$f64, %struct.Signal$f64* %24, i32 0, i32 0
-  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !34
+  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !35
   call void @lengths$arrow71(%struct.UiNode* %23, %struct.Ref$f64* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_f64(double %from)
@@ -7462,7 +7463,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$f64*, %struct.Signal$f64** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$f64, %struct.Signal$f64* %24, i32 0, i32 0
-  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !34
+  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !35
   call void @lengths$arrow73(%struct.UiNode* %23, %struct.Ref$f64* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_f64(double %from)
@@ -7539,7 +7540,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$f64*, %struct.Signal$f64** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$f64, %struct.Signal$f64* %24, i32 0, i32 0
-  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !34
+  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !35
   call void @lengths$arrow75(%struct.UiNode* %23, %struct.Ref$f64* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_f64(double %from)
@@ -7616,7 +7617,7 @@ entry:
   %23 = load %struct.UiNode*, %struct.UiNode** %22, align 8, !tbaa !23
   %24 = load %struct.Signal$f64*, %struct.Signal$f64** %v.addr, align 8
   %25 = getelementptr inbounds %struct.Signal$f64, %struct.Signal$f64* %24, i32 0, i32 0
-  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !34
+  %26 = load %struct.Ref$f64*, %struct.Ref$f64** %25, align 8, !tbaa !35
   call void @lengths$arrow77(%struct.UiNode* %23, %struct.Ref$f64* %26)
   %27 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [23 x i8] }* @.str.157 to i8*))
   %28 = call i8* @nish_str_from_f64(double %from)
@@ -7672,7 +7673,7 @@ entry:
   %9 = load %struct.UiNode*, %struct.UiNode** %8, align 8, !tbaa !23
   %10 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %11 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %10, i32 0, i32 0
-  %12 = load %struct.Ref$i32*, %struct.Ref$i32** %11, align 8, !tbaa !32
+  %12 = load %struct.Ref$i32*, %struct.Ref$i32** %11, align 8, !tbaa !33
   call void @choices$arrow0(%struct.UiNode* %9, %struct.Ref$i32* %12)
   %13 = call i8* @nish_alloc_struct(i64 288)
   %14 = bitcast i8* %13 to %struct.Rt*
@@ -7760,9 +7761,9 @@ land.rhs:
   %68 = getelementptr inbounds %struct.Stage, %struct.Stage* %67, i32 0, i32 0
   %69 = load %struct.Ui*, %struct.Ui** %68, align 8, !tbaa !20
   %70 = getelementptr inbounds %struct.Ui, %struct.Ui* %69, i32 0, i32 1
-  %71 = load %struct.Dirty*, %struct.Dirty** %70, align 8, !tbaa !27
-  %72 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %71, i32 0, i32 9
-  %73 = load i1, i1* %72, align 1, !tbaa !36
+  %71 = load %struct.Dirty*, %struct.Dirty** %70, align 8, !tbaa !28
+  %72 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %71, i32 0, i32 10
+  %73 = load i1, i1* %72, align 1, !tbaa !37
   %74 = xor i1 %73, true
   br label %land.end
 
@@ -7776,9 +7777,9 @@ land.end:
   %80 = getelementptr inbounds %struct.Stage, %struct.Stage* %79, i32 0, i32 0
   %81 = load %struct.Ui*, %struct.Ui** %80, align 8, !tbaa !20
   %82 = getelementptr inbounds %struct.Ui, %struct.Ui* %81, i32 0, i32 1
-  %83 = load %struct.Dirty*, %struct.Dirty** %82, align 8, !tbaa !27
-  %84 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %83, i32 0, i32 9
-  %85 = load i1, i1* %84, align 1, !tbaa !36
+  %83 = load %struct.Dirty*, %struct.Dirty** %82, align 8, !tbaa !28
+  %84 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %83, i32 0, i32 10
+  %85 = load i1, i1* %84, align 1, !tbaa !37
   %86 = xor i1 %85, true
   call void @expect(i8* %78, i1 %86)
   %87 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [30 x i8] }* @.str.166 to i8*))
@@ -7818,7 +7819,7 @@ entry:
   %9 = load %struct.UiNode*, %struct.UiNode** %8, align 8, !tbaa !23
   %10 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %11 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %10, i32 0, i32 0
-  %12 = load %struct.Ref$i32*, %struct.Ref$i32** %11, align 8, !tbaa !32
+  %12 = load %struct.Ref$i32*, %struct.Ref$i32** %11, align 8, !tbaa !33
   call void @choices$arrow1(%struct.UiNode* %9, %struct.Ref$i32* %12)
   %13 = call i8* @nish_alloc_struct(i64 288)
   %14 = bitcast i8* %13 to %struct.Rt*
@@ -7906,9 +7907,9 @@ land.rhs:
   %68 = getelementptr inbounds %struct.Stage, %struct.Stage* %67, i32 0, i32 0
   %69 = load %struct.Ui*, %struct.Ui** %68, align 8, !tbaa !20
   %70 = getelementptr inbounds %struct.Ui, %struct.Ui* %69, i32 0, i32 1
-  %71 = load %struct.Dirty*, %struct.Dirty** %70, align 8, !tbaa !27
-  %72 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %71, i32 0, i32 9
-  %73 = load i1, i1* %72, align 1, !tbaa !36
+  %71 = load %struct.Dirty*, %struct.Dirty** %70, align 8, !tbaa !28
+  %72 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %71, i32 0, i32 10
+  %73 = load i1, i1* %72, align 1, !tbaa !37
   %74 = xor i1 %73, true
   br label %land.end
 
@@ -7922,9 +7923,9 @@ land.end:
   %80 = getelementptr inbounds %struct.Stage, %struct.Stage* %79, i32 0, i32 0
   %81 = load %struct.Ui*, %struct.Ui** %80, align 8, !tbaa !20
   %82 = getelementptr inbounds %struct.Ui, %struct.Ui* %81, i32 0, i32 1
-  %83 = load %struct.Dirty*, %struct.Dirty** %82, align 8, !tbaa !27
-  %84 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %83, i32 0, i32 9
-  %85 = load i1, i1* %84, align 1, !tbaa !36
+  %83 = load %struct.Dirty*, %struct.Dirty** %82, align 8, !tbaa !28
+  %84 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %83, i32 0, i32 10
+  %85 = load i1, i1* %84, align 1, !tbaa !37
   %86 = xor i1 %85, true
   call void @expect(i8* %78, i1 %86)
   %87 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [30 x i8] }* @.str.166 to i8*))
@@ -7964,7 +7965,7 @@ entry:
   %9 = load %struct.UiNode*, %struct.UiNode** %8, align 8, !tbaa !23
   %10 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %11 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %10, i32 0, i32 0
-  %12 = load %struct.Ref$i32*, %struct.Ref$i32** %11, align 8, !tbaa !32
+  %12 = load %struct.Ref$i32*, %struct.Ref$i32** %11, align 8, !tbaa !33
   call void @choices$arrow2(%struct.UiNode* %9, %struct.Ref$i32* %12)
   %13 = call i8* @nish_alloc_struct(i64 288)
   %14 = bitcast i8* %13 to %struct.Rt*
@@ -8052,9 +8053,9 @@ land.rhs:
   %68 = getelementptr inbounds %struct.Stage, %struct.Stage* %67, i32 0, i32 0
   %69 = load %struct.Ui*, %struct.Ui** %68, align 8, !tbaa !20
   %70 = getelementptr inbounds %struct.Ui, %struct.Ui* %69, i32 0, i32 1
-  %71 = load %struct.Dirty*, %struct.Dirty** %70, align 8, !tbaa !27
-  %72 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %71, i32 0, i32 9
-  %73 = load i1, i1* %72, align 1, !tbaa !36
+  %71 = load %struct.Dirty*, %struct.Dirty** %70, align 8, !tbaa !28
+  %72 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %71, i32 0, i32 10
+  %73 = load i1, i1* %72, align 1, !tbaa !37
   %74 = xor i1 %73, true
   br label %land.end
 
@@ -8068,9 +8069,9 @@ land.end:
   %80 = getelementptr inbounds %struct.Stage, %struct.Stage* %79, i32 0, i32 0
   %81 = load %struct.Ui*, %struct.Ui** %80, align 8, !tbaa !20
   %82 = getelementptr inbounds %struct.Ui, %struct.Ui* %81, i32 0, i32 1
-  %83 = load %struct.Dirty*, %struct.Dirty** %82, align 8, !tbaa !27
-  %84 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %83, i32 0, i32 9
-  %85 = load i1, i1* %84, align 1, !tbaa !36
+  %83 = load %struct.Dirty*, %struct.Dirty** %82, align 8, !tbaa !28
+  %84 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %83, i32 0, i32 10
+  %85 = load i1, i1* %84, align 1, !tbaa !37
   %86 = xor i1 %85, true
   call void @expect(i8* %78, i1 %86)
   %87 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [30 x i8] }* @.str.166 to i8*))
@@ -8110,7 +8111,7 @@ entry:
   %9 = load %struct.UiNode*, %struct.UiNode** %8, align 8, !tbaa !23
   %10 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %11 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %10, i32 0, i32 0
-  %12 = load %struct.Ref$i32*, %struct.Ref$i32** %11, align 8, !tbaa !32
+  %12 = load %struct.Ref$i32*, %struct.Ref$i32** %11, align 8, !tbaa !33
   call void @choices$arrow3(%struct.UiNode* %9, %struct.Ref$i32* %12)
   %13 = call i8* @nish_alloc_struct(i64 288)
   %14 = bitcast i8* %13 to %struct.Rt*
@@ -8198,9 +8199,9 @@ land.rhs:
   %68 = getelementptr inbounds %struct.Stage, %struct.Stage* %67, i32 0, i32 0
   %69 = load %struct.Ui*, %struct.Ui** %68, align 8, !tbaa !20
   %70 = getelementptr inbounds %struct.Ui, %struct.Ui* %69, i32 0, i32 1
-  %71 = load %struct.Dirty*, %struct.Dirty** %70, align 8, !tbaa !27
-  %72 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %71, i32 0, i32 9
-  %73 = load i1, i1* %72, align 1, !tbaa !36
+  %71 = load %struct.Dirty*, %struct.Dirty** %70, align 8, !tbaa !28
+  %72 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %71, i32 0, i32 10
+  %73 = load i1, i1* %72, align 1, !tbaa !37
   %74 = xor i1 %73, true
   br label %land.end
 
@@ -8214,9 +8215,9 @@ land.end:
   %80 = getelementptr inbounds %struct.Stage, %struct.Stage* %79, i32 0, i32 0
   %81 = load %struct.Ui*, %struct.Ui** %80, align 8, !tbaa !20
   %82 = getelementptr inbounds %struct.Ui, %struct.Ui* %81, i32 0, i32 1
-  %83 = load %struct.Dirty*, %struct.Dirty** %82, align 8, !tbaa !27
-  %84 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %83, i32 0, i32 9
-  %85 = load i1, i1* %84, align 1, !tbaa !36
+  %83 = load %struct.Dirty*, %struct.Dirty** %82, align 8, !tbaa !28
+  %84 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %83, i32 0, i32 10
+  %85 = load i1, i1* %84, align 1, !tbaa !37
   %86 = xor i1 %85, true
   call void @expect(i8* %78, i1 %86)
   %87 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [30 x i8] }* @.str.166 to i8*))
@@ -8256,7 +8257,7 @@ entry:
   %9 = load %struct.UiNode*, %struct.UiNode** %8, align 8, !tbaa !23
   %10 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %11 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %10, i32 0, i32 0
-  %12 = load %struct.Ref$i32*, %struct.Ref$i32** %11, align 8, !tbaa !32
+  %12 = load %struct.Ref$i32*, %struct.Ref$i32** %11, align 8, !tbaa !33
   call void @choices$arrow4(%struct.UiNode* %9, %struct.Ref$i32* %12)
   %13 = call i8* @nish_alloc_struct(i64 288)
   %14 = bitcast i8* %13 to %struct.Rt*
@@ -8344,9 +8345,9 @@ land.rhs:
   %68 = getelementptr inbounds %struct.Stage, %struct.Stage* %67, i32 0, i32 0
   %69 = load %struct.Ui*, %struct.Ui** %68, align 8, !tbaa !20
   %70 = getelementptr inbounds %struct.Ui, %struct.Ui* %69, i32 0, i32 1
-  %71 = load %struct.Dirty*, %struct.Dirty** %70, align 8, !tbaa !27
-  %72 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %71, i32 0, i32 9
-  %73 = load i1, i1* %72, align 1, !tbaa !36
+  %71 = load %struct.Dirty*, %struct.Dirty** %70, align 8, !tbaa !28
+  %72 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %71, i32 0, i32 10
+  %73 = load i1, i1* %72, align 1, !tbaa !37
   %74 = xor i1 %73, true
   br label %land.end
 
@@ -8360,9 +8361,9 @@ land.end:
   %80 = getelementptr inbounds %struct.Stage, %struct.Stage* %79, i32 0, i32 0
   %81 = load %struct.Ui*, %struct.Ui** %80, align 8, !tbaa !20
   %82 = getelementptr inbounds %struct.Ui, %struct.Ui* %81, i32 0, i32 1
-  %83 = load %struct.Dirty*, %struct.Dirty** %82, align 8, !tbaa !27
-  %84 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %83, i32 0, i32 9
-  %85 = load i1, i1* %84, align 1, !tbaa !36
+  %83 = load %struct.Dirty*, %struct.Dirty** %82, align 8, !tbaa !28
+  %84 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %83, i32 0, i32 10
+  %85 = load i1, i1* %84, align 1, !tbaa !37
   %86 = xor i1 %85, true
   call void @expect(i8* %78, i1 %86)
   %87 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [30 x i8] }* @.str.166 to i8*))
@@ -8402,7 +8403,7 @@ entry:
   %9 = load %struct.UiNode*, %struct.UiNode** %8, align 8, !tbaa !23
   %10 = load %struct.Signal$i32*, %struct.Signal$i32** %v.addr, align 8
   %11 = getelementptr inbounds %struct.Signal$i32, %struct.Signal$i32* %10, i32 0, i32 0
-  %12 = load %struct.Ref$i32*, %struct.Ref$i32** %11, align 8, !tbaa !32
+  %12 = load %struct.Ref$i32*, %struct.Ref$i32** %11, align 8, !tbaa !33
   call void @choices$arrow5(%struct.UiNode* %9, %struct.Ref$i32* %12)
   %13 = call i8* @nish_alloc_struct(i64 288)
   %14 = bitcast i8* %13 to %struct.Rt*
@@ -8490,9 +8491,9 @@ land.rhs:
   %68 = getelementptr inbounds %struct.Stage, %struct.Stage* %67, i32 0, i32 0
   %69 = load %struct.Ui*, %struct.Ui** %68, align 8, !tbaa !20
   %70 = getelementptr inbounds %struct.Ui, %struct.Ui* %69, i32 0, i32 1
-  %71 = load %struct.Dirty*, %struct.Dirty** %70, align 8, !tbaa !27
-  %72 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %71, i32 0, i32 9
-  %73 = load i1, i1* %72, align 1, !tbaa !36
+  %71 = load %struct.Dirty*, %struct.Dirty** %70, align 8, !tbaa !28
+  %72 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %71, i32 0, i32 10
+  %73 = load i1, i1* %72, align 1, !tbaa !37
   %74 = xor i1 %73, true
   br label %land.end
 
@@ -8506,9 +8507,9 @@ land.end:
   %80 = getelementptr inbounds %struct.Stage, %struct.Stage* %79, i32 0, i32 0
   %81 = load %struct.Ui*, %struct.Ui** %80, align 8, !tbaa !20
   %82 = getelementptr inbounds %struct.Ui, %struct.Ui* %81, i32 0, i32 1
-  %83 = load %struct.Dirty*, %struct.Dirty** %82, align 8, !tbaa !27
-  %84 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %83, i32 0, i32 9
-  %85 = load i1, i1* %84, align 1, !tbaa !36
+  %83 = load %struct.Dirty*, %struct.Dirty** %82, align 8, !tbaa !28
+  %84 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %83, i32 0, i32 10
+  %85 = load i1, i1* %84, align 1, !tbaa !37
   %86 = xor i1 %85, true
   call void @expect(i8* %78, i1 %86)
   %87 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [30 x i8] }* @.str.166 to i8*))
@@ -8562,19 +8563,19 @@ attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !23 = !{!19, !13, i64 16}
 !24 = !{!19, !13, i64 40}
 !25 = !{!19, !13, i64 8}
-!26 = !{!"Ui", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !13, i64 64}
-!27 = !{!26, !13, i64 8}
-!28 = !{!9, !7, i64 8}
-!29 = !{!"Signal$bool", !13, i64 0}
-!30 = !{!29, !13, i64 0}
-!31 = !{!"Signal$i32", !13, i64 0}
-!32 = !{!31, !13, i64 0}
-!33 = !{!"Signal$f64", !13, i64 0}
-!34 = !{!33, !13, i64 0}
-!35 = !{!"Dirty", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !14, i64 64, !15, i64 68, !15, i64 69}
-!36 = !{!35, !15, i64 68}
-!37 = !{!"double", !6, i64 0}
-!38 = !{!"UiNode", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !37, i64 64, !14, i64 72, !14, i64 76, !14, i64 80, !14, i64 84, !14, i64 88, !14, i64 92, !14, i64 96, !14, i64 100, !14, i64 104, !14, i64 108, !14, i64 112, !14, i64 116, !15, i64 120, !15, i64 121, !15, i64 122, !15, i64 123}
+!26 = !{!"double", !6, i64 0}
+!27 = !{!"Ui", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !14, i64 64, !14, i64 68, !26, i64 72, !13, i64 80, !13, i64 88}
+!28 = !{!27, !13, i64 8}
+!29 = !{!9, !7, i64 8}
+!30 = !{!"Signal$bool", !13, i64 0}
+!31 = !{!30, !13, i64 0}
+!32 = !{!"Signal$i32", !13, i64 0}
+!33 = !{!32, !13, i64 0}
+!34 = !{!"Signal$f64", !13, i64 0}
+!35 = !{!34, !13, i64 0}
+!36 = !{!"Dirty", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !26, i64 64, !14, i64 72, !15, i64 76, !15, i64 77}
+!37 = !{!36, !15, i64 76}
+!38 = !{!"UiNode", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !26, i64 64, !14, i64 72, !14, i64 76, !14, i64 80, !14, i64 84, !14, i64 88, !14, i64 92, !14, i64 96, !14, i64 100, !14, i64 104, !14, i64 108, !14, i64 112, !14, i64 116, !15, i64 120, !15, i64 121, !15, i64 122, !15, i64 123}
 !39 = !{!38, !14, i64 76}
 !40 = !{i32 8, !"cf-protection-branch", i32 1}
 !41 = !{i32 8, !"cf-protection-return", i32 1}

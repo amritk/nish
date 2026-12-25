@@ -7,6 +7,7 @@ import os from "node:os"
 import path from "node:path"
 import { runGfxChecks } from "../gfx.js"
 import { runGfxWindowsChecks } from "../gfx/windows.js"
+import { decodePng, encodePng, PICTURES, readPictures } from "../ui-pixels/png.js"
 import {
   HAS_LLVM_AS,
   NISH,
@@ -90,10 +91,108 @@ export const gfxSections = () => {
   }
 }
 
+// `exp`, `sin` and `cos` are the C library's, and two libraries round them differently.
+const PIXEL_LEVELS = 1
+// That moves a pixel here and there. More than this many in one picture is the painter's own rounding.
+const PIXELS_ROUNDED = 8
+
+/** @returns {string} what is wrong with `got`, or "" when it is the picture in `file`. */
+const pictureDiffers = (file, got) => {
+  if (!fs.existsSync(file)) {
+    return `there is no ${file}`
+  }
+  const want = decodePng(fs.readFileSync(file))
+  if (want.width !== got.width || want.height !== got.height) {
+    return `${got.width} by ${got.height} pixels, where the golden has ${want.width} by ${want.height}`
+  }
+  const off = []
+  let rounded = 0
+  for (let at = 0; at < want.rgb.length; at += 3) {
+    const [a, b] = [want.rgb.subarray(at, at + 3), got.rgb.subarray(at, at + 3)]
+    if (a.some((level, channel) => Math.abs(level - b[channel]) > PIXEL_LEVELS)) {
+      const pixel = at / 3
+      off.push(
+        `(${pixel % want.width}, ${Math.floor(pixel / want.width)}) is ${b.toString("hex")}, not ${a.toString("hex")}`
+      )
+    } else if (!a.equals(b)) {
+      rounded++
+    }
+  }
+  if (off.length === 0 && rounded > PIXELS_ROUNDED) {
+    return `${rounded} pixels differ by one level, where rounding explains ${PIXELS_ROUNDED}`
+  }
+  return off.length === 0 ? "" : `${off.length} pixels differ:\n${off.slice(0, 8).join("\n")}`
+}
+
+/**
+ * The pictures of tests/ui-pixels: `pictures.ts` draws each one with
+ * `std/ui/paint-cpu` and prints its pixels, and each has a PNG that it must match.
+ */
+const uiPixelChecks = () => {
+  const at = path.join(root, "tests", "ui-pixels")
+  const out = path.join(buildDir, "ui", "pixels")
+  fs.rmSync(out, { recursive: true, force: true })
+  fs.mkdirSync(out, { recursive: true })
+  const printed = ["i32", "f64"].map((mode) => {
+    const exe = path.join(out, `run-${mode}`)
+    const built = spawnNish(
+      [PICTURES, "-o", `${path.join(out, mode)}/`, "--link", exe, "--number-mode", mode],
+      { cwd: root, encoding: "utf8", timeout: 300000 }
+    )
+    check(
+      `ui_paint: the pictures compile in ${mode} mode with no performance warning`,
+      built.status === 0 && !`${built.stdout}${built.stderr}`.includes("performance:"),
+      shown(built)
+    )
+    if (built.status !== 0) {
+      return null
+    }
+    const ran = spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
+    check(`ui_paint: the pictures are drawn in ${mode} mode`, ran.status === 0, ran.stderr)
+    return ran.status === 0 ? ran.stdout : null
+  })
+  const [narrow, wide] = printed
+  if (narrow === null) {
+    return
+  }
+  check(
+    "ui_paint: both number modes draw the same pixels",
+    narrow === wide,
+    "the two runs print different text"
+  )
+  const pictures = readPictures(narrow)
+  const files = () =>
+    fs
+      .readdirSync(at)
+      .filter((file) => file.endsWith(".png"))
+      .map((file) => file.slice(0, -4))
+  if (process.env.UPDATE_GOLDENS) {
+    for (const name of files().filter((file) => !pictures.has(file))) {
+      fs.rmSync(path.join(at, `${name}.png`))
+    }
+    for (const [name, picture] of pictures) {
+      // Left alone when it matches, so that another C library's rounding does not rewrite it.
+      if (pictureDiffers(path.join(at, `${name}.png`), picture) !== "") {
+        fs.writeFileSync(path.join(at, `${name}.png`), encodePng(picture))
+      }
+    }
+  }
+  for (const [name, picture] of pictures) {
+    const differs = pictureDiffers(path.join(at, `${name}.png`), picture)
+    check(
+      `ui_paint: ${name} matches tests/ui-pixels/${name}.png (run with UPDATE_GOLDENS=1 to rewrite)`,
+      differs === "",
+      differs
+    )
+  }
+  const undrawn = files().filter((name) => !pictures.has(name))
+  check("ui_paint: every PNG has a picture", undrawn.length === 0, undrawn.join(", "))
+}
+
 export const uiProgramsSections = () => {
-  // --- WP92 S3, S4 and S6: std/ui/node, std/ui/dirty, std/ui/app and std/ui/layout ---
-  // Each `tests/cases/ui_app_*/`, `ui_bind_*/`, `ui_layout_*/` and `ui_scenario_*/` is one program, a directory
-  // because it imports `nish/ui/node`. The entry's IR is pinned as `expected.ll`,
+  // --- WP92 S3, S4, S6 and S7: std/ui/node, std/ui/dirty, std/ui/app, std/ui/layout and std/ui/paint ---
+  // Each `tests/cases/ui_app_*/`, `ui_bind_*/`, `ui_layout_*/`, `ui_paint_*/` and `ui_scenario_*/` is one
+  // program, a directory because it imports `nish/ui/node`. The entry's IR is pinned as `expected.ll`,
   // every module it brings in is given to llvm-as, and it prints the same in both
   // number modes, because a setter takes i32 pixels whatever a bare literal is.
   if (dealtHere("uiPrograms")) {
@@ -101,11 +200,15 @@ export const uiProgramsSections = () => {
       .readdirSync(casesDir)
       .filter(
         (name) =>
-          /^ui_(app|bind|layout|scenario)_/.test(name) && fs.existsSync(path.join(casesDir, name, "main.ts"))
+          /^ui_(app|bind|layout|paint|scenario)_/.test(name) &&
+          fs.existsSync(path.join(casesDir, name, "main.ts"))
       )
       .filter((name) => !only || name.includes(only))
-    if (!only || "ui_app_ ui_bind_ ui_layout_ ui_scenario_".includes(only)) {
+    if (!only || "ui_app_ ui_bind_ ui_layout_ ui_paint_ ui_scenario_".includes(only)) {
       check("ui: there are bindings and scenarios to run", programs.length > 0, `none under ${casesDir}`)
+    }
+    if (selects("ui_paint")) {
+      uiPixelChecks()
     }
     for (const name of programs) {
       const at = path.join(casesDir, name)

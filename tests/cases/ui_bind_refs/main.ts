@@ -144,7 +144,7 @@ const unchanged = (rt: Rt): void => {
   n.bindGap(zero.ref).bindPadding(zero.ref).bindWidth(auto.ref).bindHeight(auto.ref)
   n.bindFontSize(font.ref)
   same('binding the length that is there marks nothing', tree.marked(), '')
-  n.bindColor(zero.ref).bindBackground(zero.ref).bindOpacity(one.ref)
+  n.bindColor(zero.ref).bindBackground(auto.ref).bindOpacity(one.ref)
   same('nor does the colour or the opacity', tree.marked(), '')
   n.bindChecked(off.ref).bindPressed(off.ref)
   same('nor does the look', tree.marked(), '')
