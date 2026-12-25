@@ -36227,6 +36227,7 @@ const DECLARED = [
     {
       "tests/link/net_fetch_async_coding/main.ts": ["tls.ll"],
       "tests/link/net_fetch_gzip_split_header/main.ts": ["tls.ll"],
+      "tests/link/net_http_fetch_no_panic/main.ts": ["tls.ll"],
       "tests/link/net_hpack_repeat/main.ts": ["tls.ll"],
       "tests/link/net_hpack_repeat_f64/main.ts": ["tls.ll"],
       "tests/link/net_http3_file_date/main.ts": ["tls.ll"],
