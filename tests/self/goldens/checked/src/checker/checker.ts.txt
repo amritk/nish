@@ -3878,7 +3878,6 @@ import checkStorageUses from "../features/module-storage/storage" -> function @c
 import isStorageNew from "../features/module-storage/storage" -> function @isStorageNew
 import recheckStorage from "../features/module-storage/storage" -> function @recheckStorage
 import storageNewNode from "../features/module-storage/storage" -> function @storageNewNode
-import declarationName from "./script" -> function @declarationName
 import lateUses from "./script" -> function @lateUses
 import scriptMain from "./script" -> function @scriptMain
 import ARRAY_SPECIFIER from "./std-modules" -> const ARRAY_SPECIFIER
@@ -4750,39 +4749,40 @@ function Checker.collectStorage(this: Checker, decl: Node, name: string, exporte
 function Checker.checkBodies(this: Checker): void -> @Checker.checkBodies [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Checker.checkScript
-  calls: Checker.checkFunctionBody Checker.checkScript FunctionSig.definedIn checkExportedLayouts reportCPtrParams
+  calls: Checker.checkFunctionBody Checker.checkScript FunctionSig.definedIn checkExportedLayouts reportCPtrParams reportLateConstants
   pointer this: size=40 writesThrough=false captured=false passedTo=Checker.checkScript#0 Checker.checkFunctionBody#0
   stackSites=0 stackLocals=0
   callee +0:5 Checker.checkScript -> @Checker.checkScript
-  local +1:16 sig: FunctionSig (const)
-  callee +8:51 FunctionSig.definedIn -> @FunctionSig.definedIn
-  callee +9:9 Checker.checkFunctionBody -> @Checker.checkFunctionBody
-  callee +14:5 checkExportedLayouts -> @checkExportedLayouts
-  callee +15:5 reportCPtrParams -> @reportCPtrParams
+  callee +1:5 reportLateConstants -> @reportLateConstants
+  local +2:16 sig: FunctionSig (const)
+  callee +9:51 FunctionSig.definedIn -> @FunctionSig.definedIn
+  callee +10:9 Checker.checkFunctionBody -> @Checker.checkFunctionBody
+  callee +15:5 checkExportedLayouts -> @checkExportedLayouts
+  callee +16:5 reportCPtrParams -> @reportCPtrParams
 function Checker.checkScript(this: Checker): void -> @Checker.checkScript [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via CheckContext.error
-  calls: CheckContext.error CheckedProgram.builtinImport CheckedProgram.constant Checker.nameTaken SourceFile.lineOf StringSet.add declarationName lateUses nish_panic_index nish_str_concat nish_str_from_i32 scriptMain
+  sharedWrite: +0:9
+  calls: CheckContext.error CheckedProgram.builtinImport CheckedProgram.constant Checker.nameTaken SourceFile.lineOf StringSet.add lateUses nish_panic_index nish_str_concat nish_str_from_i32 scriptMain
   pointer this: size=40 writesThrough=false captured=false passedTo=Checker.nameTaken#0
   stackSites=0 stackLocals=0
-  local +0:11 main: Node | null (const)
-  callee +0:18 scriptMain -> @scriptMain
-  local +4:16 late: LateUse (const)
-  callee +4:24 lateUses -> @lateUses
-  local +5:13 name: Node (const)
-  callee +5:20 declarationName -> @declarationName
-  local +6:13 constant: ConstInfo | null (const)
-  callee +6:24 CheckedProgram.constant -> @CheckedProgram.constant
-  local +10:13 line: i32 (const)
-  callee +10:20 SourceFile.lineOf -> @SourceFile.lineOf
-  callee +11:7 CheckContext.error -> @CheckContext.error
-  local +16:16 stmt: Node (const)
-  local +20:18 decl: Node (const)
-  local +21:15 name: Node (const)
-  callee +25:9 StringSet.add -> @StringSet.add
-  callee +26:13 Checker.nameTaken -> @Checker.nameTaken
-  callee +26:42 CheckedProgram.builtinImport -> @CheckedProgram.builtinImport
-  callee +27:11 CheckContext.error -> @CheckContext.error
+  local -12:11 main: Node | null (const)
+  callee -12:18 scriptMain -> @scriptMain
+  local -8:16 late: LateUse (const)
+  callee -8:24 lateUses -> @lateUses
+  local -7:13 name: Node (const)
+  local -6:13 constant: ConstInfo | null (const)
+  callee -6:24 CheckedProgram.constant -> @CheckedProgram.constant
+  local -4:15 reader: ConstInfo | null (const)
+  local +2:13 line: i32 (const)
+  callee +2:20 SourceFile.lineOf -> @SourceFile.lineOf
+  callee +3:7 CheckContext.error -> @CheckContext.error
+  local +8:16 stmt: Node (const)
+  local +12:18 decl: Node (const)
+  local +13:15 name: Node (const)
+  callee +17:9 StringSet.add -> @StringSet.add
+  callee +18:13 Checker.nameTaken -> @Checker.nameTaken
+  callee +18:42 CheckedProgram.builtinImport -> @CheckedProgram.builtinImport
+  callee +19:11 CheckContext.error -> @CheckContext.error
 function Checker.checkFunctionBody(this: Checker, sig: FunctionSig): void -> @Checker.checkFunctionBody [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4806,12 +4806,11 @@ function Checker.checkFunctionBody(this: Checker, sig: FunctionSig): void -> @Ch
 function Checker.foldConstants(this: Checker): void -> @Checker.foldConstants [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: foldConstant reportLateConstants
+  calls: foldConstant
   pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -5:16 info: ConstInfo (const)
   callee +1:9 foldConstant -> @foldConstant
-  callee +5:5 reportLateConstants -> @reportLateConstants
 function Checker.closeReachableStructs(this: Checker, declared: StructRegistry): void -> @Checker.closeReachableStructs [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Checker.reachAll

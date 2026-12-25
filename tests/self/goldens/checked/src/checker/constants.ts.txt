@@ -3825,9 +3825,9 @@ unsafe import 31:23 wrappingMul from "nish:unsafe"
 unsafe import 31:36 wrappingSub from "nish:unsafe"
 unsafe call 218:17 wrappingAdd (node 918)
 unsafe call 218:29 wrappingMul (node 922)
-unsafe call 1200:42 wrappingAdd (node 5926)
-unsafe call 1202:42 wrappingSub (node 5946)
-unsafe call 1204:42 wrappingMul (node 5966)
+unsafe call 1203:42 wrappingAdd (node 5931)
+unsafe call 1205:42 wrappingSub (node 5951)
+unsafe call 1207:42 wrappingMul (node 5971)
 const TWO_53: f64 = 9007199254740992 [exported]
 const UNPROVED_BANG: string = "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove" [exported]
 struct ConstValue (class) size=32 align=8
@@ -4269,16 +4269,16 @@ function noteLateRead(info: ConstInfo, target: ConstInfo): void -> @noteLateRead
   local -2:9 known: ConstInfo | null (const)
 function reportLateConstants(ctx: CheckContext): void -> @reportLateConstants [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via DiagnosticSink.report
+  sharedWrite: +0:5
   calls: DiagnosticSink.report SourceFile.lineOf nish_panic_index nish_str_concat nish_str_from_i32
   pointer ctx: size=464 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:14 late: ConstInfo (const)
-  local +1:11 reader: ConstInfo | null (const)
-  local +5:11 name: Node (const)
-  local +6:11 line: i32 (const)
-  callee +6:18 SourceFile.lineOf -> @SourceFile.lineOf
-  callee +7:5 DiagnosticSink.report -> @DiagnosticSink.report
+  local -13:14 late: ConstInfo (const)
+  local -12:11 reader: ConstInfo | null (const)
+  local -8:11 name: Node (const)
+  local -7:11 line: i32 (const)
+  callee -7:18 SourceFile.lineOf -> @SourceFile.lineOf
+  callee -6:5 DiagnosticSink.report -> @DiagnosticSink.report
 function foldIdentifier(ctx: CheckContext, info: ConstInfo, expr: Node): ConstValue -> @foldIdentifier
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via reject
