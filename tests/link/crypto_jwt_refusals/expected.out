@@ -8,8 +8,8 @@ PASS  signature: a character outside base64url is refused
 PASS  signature: one character past a group is refused
 PASS  signature: one byte too many is refused
 PASS  signature: an empty one is refused
-PASS  signature: text that decodes past the 1024-byte buffer is refused
-PASS  signature: text longer than any signature is refused
+PASS  signature: text that decodes to a full 3309-byte buffer is refused by its length
+PASS  signature: text one character longer than any signature is refused before it is decoded
 PASS  payload: one character past a group is refused
 PASS  payload: a character outside base64url is refused
 PASS  payload: stray bits after the last byte are refused

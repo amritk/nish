@@ -121,8 +121,8 @@ export const main = (): i32 => {
   t.eqStr("signature: one character past a group is refused", codeOf(v, key, input + "." + sig + "AA"), want(JWT_ERR_FORMAT));
   t.eqStr("signature: one byte too many is refused", codeOf(v, key, input + "." + sig + "A"), want(JWT_ERR_SIGNATURE));
   t.eqStr("signature: an empty one is refused", codeOf(v, key, input + "."), want(JWT_ERR_SIGNATURE));
-  t.eqStr("signature: text that decodes past the 1024-byte buffer is refused", codeOf(v, key, input + "." + repeat("A", 1368)), want(JWT_ERR_FORMAT));
-  t.eqStr("signature: text longer than any signature is refused", codeOf(v, key, input + "." + repeat("A", 1369)), want(JWT_ERR_SIGNATURE));
+  t.eqStr("signature: text that decodes to a full 3309-byte buffer is refused by its length", codeOf(v, key, input + "." + repeat("A", 4412)), want(JWT_ERR_SIGNATURE));
+  t.eqStr("signature: text one character longer than any signature is refused before it is decoded", codeOf(v, key, input + "." + repeat("A", 4413)), want(JWT_ERR_SIGNATURE));
 
   // The payload's base64url, under a signature that verifies.
   t.eqStr("payload: one character past a group is refused", codeOf(v, key, signed(h64, p64 + "A")), want(JWT_ERR_FORMAT));

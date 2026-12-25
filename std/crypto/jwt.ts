@@ -1,8 +1,8 @@
 /**
  * `nish/crypto/jwt` — JSON Web Tokens in the JWS compact serialization: verify
  * one and check its claims, or sign one. RFC 7519 (JWT), RFC 7515 (JWS),
- * RFC 7518 (the HS, RS and ES algorithms), RFC 8037 (EdDSA) and the RFC 8725
- * best current practice.
+ * RFC 7518 (the HS, RS and ES algorithms), RFC 8037 (EdDSA), RFC 9964
+ * (ML-DSA-65, verified and not signed) and the RFC 8725 best current practice.
  *
  *     import { Secret } from "nish:secret";
  *     import { JWT_ALG_HS256, JWT_MAX_TOKEN, JWT_OK, JwtKey, JwtVerifier, jwtHmacKey, jwtSignString } from "nish/crypto/jwt";
@@ -61,10 +61,10 @@
  * byte is decoded. An HS token is checked against `HmacKey`'s pads, keyed
  * once when the key was made, through `hmacKeyedVerify`, and the tag is
  * compared in constant time: an HS verify allocates nothing past its arena
- * block. An RS, ES or EdDSA verify allocates the signed input's copy and
- * whatever the public-key check itself allocates (bignums, points), which
- * the caller's scope releases. One verifier is one thread's: it is not safe
- * to share while a `verify` runs.
+ * block. An RS, ES, EdDSA or ML-DSA-65 verify allocates the signed input's
+ * copy and whatever the public-key check itself allocates (bignums, points,
+ * polynomials), which the caller's scope releases. One verifier is one
+ * thread's: it is not safe to share while a `verify` runs.
  *
  * **Base64url is strict**, as `nish/crypto/base64url`: no padding, no
  * whitespace, no character outside `A-Z a-z 0-9 - _`, and no stray bits in the
@@ -72,8 +72,8 @@
  * so the decoder here branches freely.
  *
  * **Signing** covers HS256/384/512, ES256 and EdDSA, the algorithms the
- * standard library holds a signer for; `jwtSign` answers `null` for an RS or
- * ES384 key, which can verify only. The header written is
+ * standard library holds a signer for; `jwtSign` answers `null` for an RS,
+ * ES384 or ML-DSA-65 key, which can verify only. The header written is
  * `{"alg":"…","typ":"JWT"}`, with a `kid` when one is given.
  *
  * **Secrets.** An HMAC key and a private key are `Secret<u8[]>`
@@ -104,6 +104,7 @@ import {
 } from "nish/crypto/p256"
 import { P384_POINT_SIZE, P384_SIGNATURE_SIZE, p384VerifySha384 } from "nish/crypto/p384"
 import { ed25519PublicKey, ed25519Sign, ed25519Verify } from "nish/crypto/ed25519"
+import { MLDSA65_PUBLIC_KEY_SIZE, MLDSA65_SIGNATURE_SIZE, mldsa65Verify } from "nish/crypto/mldsa"
 import { base64urlEncode } from "nish/crypto/base64url"
 import { Secret, expose, secret, wipe } from "nish:secret"
 
@@ -125,6 +126,8 @@ export const JWT_ALG_ES256: i32 = 7
 export const JWT_ALG_ES384: i32 = 8
 /** Ed25519 (RFC 8037 §3.1). */
 export const JWT_ALG_EDDSA: i32 = 9
+/** ML-DSA-65 with an empty context (RFC 9964), post-quantum; verified, not signed. */
+export const JWT_ALG_ML_DSA_65: i32 = 10
 
 /** The token verified and every claim check passed. */
 export const JWT_OK: i32 = 0
@@ -160,8 +163,10 @@ export const JWT_MAX_TOKEN: i32 = 8192
 /** The longest token any `JwtVerifier` takes: 1 MiB. */
 export const JWT_MAX_TOKEN_LIMIT: i32 = 1048576
 
-/** The longest signature: an 8192-bit RSA modulus. */
-const JWT_MAX_SIGNATURE: i32 = 1024
+/** The longest signature, ML-DSA-65's; an 8192-bit RSA modulus takes 1024. */
+const JWT_MAX_SIGNATURE: i32 = MLDSA65_SIGNATURE_SIZE
+/** The base64url length of `JWT_MAX_SIGNATURE` bytes, 4412. */
+const JWT_MAX_SIGNATURE_TEXT: i32 = ((JWT_MAX_SIGNATURE + 2) / 3) * 4
 /** How deep a header or a payload may nest. */
 const JWT_MAX_DEPTH: i32 = 32
 /** The largest leeway, in seconds: about 68 years, which `now ± leeway` cannot overflow. */
@@ -174,7 +179,7 @@ const JWT_DOT: i32 = 46
  * The `alg` header value for `alg`, `""` for no algorithm this module knows.
  *
  * @param alg A `JWT_ALG_` constant.
- * @returns The name RFC 7518 or RFC 8037 spells it with, such as `"HS256"`.
+ * @returns The name RFC 7518, RFC 8037 or RFC 9964 spells it with, such as `"HS256"`.
  */
 export const jwtAlgName = (alg: i32): string => {
   if (alg === JWT_ALG_HS256) {
@@ -204,6 +209,9 @@ export const jwtAlgName = (alg: i32): string => {
   if (alg === JWT_ALG_EDDSA) {
     return "EdDSA"
   }
+  if (alg === JWT_ALG_ML_DSA_65) {
+    return "ML-DSA-65"
+  }
   return ""
 }
 
@@ -228,6 +236,9 @@ const jwtSignatureSize = (key: JwtKey): i32 => {
   if (alg === JWT_ALG_ES384) {
     return P384_SIGNATURE_SIZE
   }
+  if (alg === JWT_ALG_ML_DSA_65) {
+    return MLDSA65_SIGNATURE_SIZE
+  }
   return 64
 }
 
@@ -249,7 +260,7 @@ const jwtLength = (a: u8[]): i32 => toI32(a.length)
 /**
  * A key for one algorithm: what verifies its tokens and, for a key that can,
  * signs them. Make one with `jwtHmacKey`, `jwtRsaKey`, `jwtRsaKeyParts`,
- * `jwtEcKey`, `jwtEd25519Key`, `jwtEs256SigningKey` or
+ * `jwtEcKey`, `jwtEd25519Key`, `jwtMlDsa65Key`, `jwtEs256SigningKey` or
  * `jwtEd25519SigningKey`; `wipe()` it when it is done with. An HS key holds
  * its HMAC work hashers, so a key is one thread's, like a `JwtVerifier`: give
  * each worker its own.
@@ -259,7 +270,7 @@ export class JwtKey {
   readonly hmac: HmacKey | null
   /** @internal An RS key; `null` for any other. */
   readonly rsa: RsaPublicKey | null
-  /** @internal An ES key's uncompressed point or an EdDSA key's 32 bytes; empty for HS and RS. */
+  /** @internal An ES key's uncompressed point, an EdDSA key's 32 bytes or an ML-DSA-65 key's 1952; empty for HS and RS. */
   readonly pub: u8[]
   /** @internal An ES256 or EdDSA signing key's private scalar or seed; empty for any other. */
   readonly priv: Secret<u8[]>
@@ -279,8 +290,8 @@ export class JwtKey {
    * @param alg The one algorithm the key verifies, a `JWT_ALG_` constant.
    * @param hmac An HS key's keyed pads, or `null`.
    * @param rsa An RS key, or `null`.
-   * @param pub An ES key's uncompressed point or an EdDSA key's 32 bytes;
-   *   empty for any other.
+   * @param pub An ES key's uncompressed point, an EdDSA key's 32 bytes or an
+   *   ML-DSA-65 key's 1952; empty for any other.
    * @param priv An ES256 private scalar or an EdDSA seed; empty for any other.
    * @param canSign Whether `jwtSign` signs with the key.
    */
@@ -312,6 +323,25 @@ export class JwtKey {
     if (hmac !== null) {
       hmac.wipe()
     }
+  }
+
+  /**
+   * @internal For the vectors of `contracts/rfc9964-mldsa-jose.json`, never
+   * for an application: it checks `token` under a new `JwtVerifier` with its
+   * default settings, which accept any issuer, subject and `typ`, and it
+   * answers a code and none of the claims.
+   *
+   * @param token The compact token.
+   * @param now The current time, in seconds since 1970.
+   * @returns `JwtVerifier.verifyString`'s answer, or `JWT_ERR_ALG` when the key
+   *   is for any algorithm but ML-DSA-65.
+   */
+  verifyOnce(token: string, now: i64): i32 {
+    if (this.alg !== JWT_ALG_ML_DSA_65) {
+      return JWT_ERR_ALG
+    }
+    const verifier = new JwtVerifier(JWT_MAX_TOKEN)
+    return verifier.verifyString(this, token, now)
   }
 }
 
@@ -481,6 +511,20 @@ export const jwtEd25519Key = (pub: u8[]): JwtKey | null => {
     return null
   }
   return jwtPublicKey(JWT_ALG_EDDSA, null, null, jwtCopy(pub), false)
+}
+
+/**
+ * An ML-DSA-65 verifying key from its raw 1952 bytes (RFC 9964 §3's `pub`,
+ * decoded); another length answers `null`.
+ *
+ * @param pub The public key, copied into the key.
+ * @returns A new key that verifies only, or `null`.
+ */
+export const jwtMlDsa65Key = (pub: u8[]): JwtKey | null => {
+  if (toI32(pub.length) !== MLDSA65_PUBLIC_KEY_SIZE) {
+    return null
+  }
+  return jwtPublicKey(JWT_ALG_ML_DSA_65, null, null, jwtCopy(pub), false)
 }
 
 /**
@@ -1320,9 +1364,9 @@ const jwtSlice = (src: u8[], off: i32, len: i32): u8[] | null => {
 /**
  * Whether `sig[0 .. sigLen)` is `key`'s public-key signature over
  * `src[off .. off + len)`. The verifiers take whole arrays, so the message and
- * the signature are copied, and the RSA, P-256, P-384 and Ed25519 verifiers
- * store allocations of their own, which no arena block may release around
- * (NL2424): a public-key verify allocates, and the collector takes it back.
+ * the signature are copied, and the RSA, P-256, P-384, Ed25519 and ML-DSA-65
+ * verifiers store allocations of their own, which no arena block may release
+ * around (NL2424): a public-key verify allocates, and the collector takes it back.
  * Only HMAC verifies allocation-free (`hmacKeyedVerify`).
  */
 const jwtVerifyPublic = (key: JwtKey, src: u8[], off: i32, len: i32, sig: u8[], sigLen: i32): boolean => {
@@ -1350,6 +1394,10 @@ const jwtVerifyPublic = (key: JwtKey, src: u8[], off: i32, len: i32, sig: u8[], 
   }
   if (alg === JWT_ALG_EDDSA) {
     return ed25519Verify(key.pub, msg, s)
+  }
+  if (alg === JWT_ALG_ML_DSA_65) {
+    // RFC 9964 §5: the context is the empty string.
+    return mldsa65Verify(key.pub, msg, [], s)
   }
   return false
 }
@@ -1539,8 +1587,7 @@ export class JwtVerifier {
     }
     const sigText: i64 = toI64(stop) - toI64(d2) - toI64(1)
     const sigSize: i32 = jwtSignatureSize(key)
-    // 1368 is the base64url length of JWT_MAX_SIGNATURE (1024) bytes: ((1024 + 2) / 3) * 4.
-    if (sigText > toI64(1368)) {
+    if (sigText > toI64(JWT_MAX_SIGNATURE_TEXT)) {
       return JWT_ERR_SIGNATURE
     }
     const sig: u8[] = this.sig
