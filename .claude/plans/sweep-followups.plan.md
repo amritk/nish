@@ -167,7 +167,7 @@ stages:
     issue: 1954
     todos:
       - id: s12-test
-        content: Add a fuzz target that panics on purpose under tests/fuzz/ (outside the targets the CI jobs fuzz) and a check in tests/run.js that the harness reports a crash by its exit status, run once with the harness's panic-to-abort hook removed to show the check then fails — see SWEEP S12 — a panicking fuzz target is reported as a crash
+        content: Add a fuzz target that panics on purpose under tests/fuzz/ (outside the targets the CI jobs fuzz) and a check in the `fuzz` section of tests/suite/runtime.js that the harness reports a crash by its exit status, run once with the harness's panic-to-abort hook removed to show the check then fails — see SWEEP S12 — a panicking fuzz target is reported as a crash
         status: pending
   - id: s13-hardware-checks
     title: SWEEP S13 — the checks that need a person or a real GPU
@@ -265,7 +265,7 @@ What moved since the plan was approved, checked on `main`:
 | s16-pki-26 | #1463 | no | a free slot |
 | s12-fuzz-panic-test | #1954 | yes | room |
 | s14-stale-fuzz-lines | #1960 | yes | room, #3996 and #3763 |
-| s9-yaml-perf | #1946 | yes | room, #3763, #3836, #4032 and #3527 |
+| s9-yaml-perf | #1946 | yes | room, #3763, #4032 and #3527 |
 | s11-server-stack-nits | #1952 | yes | room, s12, s14 (http1-codec.md), s9 (bench/README.md), #3682, #3838, #4025 |
 | spread | #1935, #1938 | yes | room, #3924, #3822 and #3649 |
 | s8-destructuring-notes | #1943 | yes | spread |
@@ -273,13 +273,15 @@ What moved since the plan was approved, checked on `main`:
 
 ### Owns
 
+`tests/run.js` was split by area on 2026-12-25 (#4016), so a stage that named it also owns the `tests/suite/` file its checks moved to: the `fuzz` section is in `tests/suite/runtime.js`, the secret-alias pin and the `--watch` checks in `tests/suite/cli.js`. A new top-level block is registered under `AREAS` in `scripts/split-suite.mjs`.
+
 - **s9-yaml-perf** Owns: `std/yaml*.ts` · `bench/yaml-compare/**` · `bench/README.md` · `bench/instructions.json` · `docs/BENCHMARKS.md` · `docs/security/yaml.md` · `tests/link/*yaml*/**`
-- **s11-server-stack-nits** Owns: `docs/guide/using-nish/cli.md` · `docs/security/crypto-jwt.md` · `docs/security/README.md` · `docs/security/runtime.md` · `docs/security/http1-codec.md` · `docs/security/handler.md` · `docs/wp7-runtime.md` · `docs/wp51-function-references.md` · `docs/wp67-error-causes.md` · `docs/wp68-shared-libraries.md` · `tests/link/crypto_jwt*/**` · `tests/link/net_http1_server*/**` · `tests/link/net_handler*/**` · `src/driver/watch.ts` · `runtime/runtime-os.c` · `runtime/nish.h` · `runtime/nish.d.ts` · `src/capabilities/c-symbols.ts` · `tests/runtime-budgets.js` · `std/net/http1-server.ts` · `std/net/handler.ts` · `bench/http.mjs` · `bench/README.md` · `scripts/security-scope.mjs` · `tests/run.js`
-- **s12-fuzz-panic-test** Owns: `tests/fuzz/**` · `scripts/fuzz.sh` · `tests/run.js`
+- **s11-server-stack-nits** Owns: `docs/guide/using-nish/cli.md` · `docs/security/crypto-jwt.md` · `docs/security/README.md` · `docs/security/runtime.md` · `docs/security/http1-codec.md` · `docs/security/handler.md` · `docs/wp7-runtime.md` · `docs/wp51-function-references.md` · `docs/wp67-error-causes.md` · `docs/wp68-shared-libraries.md` · `tests/link/crypto_jwt*/**` · `tests/link/net_http1_server*/**` · `tests/link/net_handler*/**` · `src/driver/watch.ts` · `runtime/runtime-os.c` · `runtime/nish.h` · `runtime/nish.d.ts` · `src/capabilities/c-symbols.ts` · `tests/runtime-budgets.js` · `std/net/http1-server.ts` · `std/net/handler.ts` · `bench/http.mjs` · `bench/README.md` · `scripts/security-scope.mjs` · `tests/run.js` · `tests/suite/**`
+- **s12-fuzz-panic-test** Owns: `tests/fuzz/**` · `scripts/fuzz.sh` · `tests/run.js` · `tests/suite/runtime.js`
 - **s14-stale-fuzz-lines** Owns: `docs/security/http1-codec.md` · `docs/security/tls.md`
 - **spread** Owns: `src/checker/members.ts` · `src/checker/program.ts` · `src/checker/structs.ts` · `src/syntax/parser.ts` · `src/analysis/attributes.ts` · `src/diagnostics/codes.ts` · `docs/LANGUAGE.md` · `docs/guide/language/classes-and-interfaces.md` · `tests/cases/*obj*spread*` · `tests/link/*spread*/**` · `tests/wordings/**` · `tests/nish-cmp/**` · `tests/runner-costs.json` · `tests/shard-costs.json`
 - **s8-destructuring-notes** Owns: `src/features/parallel/parallel.ts` · `src/syntax/nodes.ts` · `src/diagnostics/codes.ts` · `docs/LANGUAGE.md` · `docs/wp92-signals.md` · `tests/cases/**` · `tests/wordings/**` · `tests/nish-cmp/**` · `tests/runner-costs.json` · `tests/shard-costs.json`
-- **s17-secret-pin** Owns: `CLAUDE.md` · `docs/LANGUAGE.md` · `docs/security/secret.md` · `tests/cases/reject_secret*` · `tests/runner-costs.json` · `tests/shard-costs.json` · `tests/run.js`
+- **s17-secret-pin** Owns: `CLAUDE.md` · `docs/LANGUAGE.md` · `docs/security/secret.md` · `tests/cases/reject_secret*` · `tests/runner-costs.json` · `tests/shard-costs.json` · `tests/run.js` · `tests/suite/cli.js`
 
 ### Acceptance criteria
 Derived from the plan and its issues, not given separately. Each is settled on merged `main`.
