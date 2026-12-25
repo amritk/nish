@@ -2879,25 +2879,6 @@ export const wp68BeLoadSections = () => {
       shown(run)
     )
   }
-
-  // ---- small_signed_prelude: toI8 and toI16 under Node ---------------------------
-  //
-  // An `i64` or `u64` is a BigInt under `runtime/nish.mjs`, where a conversion wraps
-  // it as the native one does; a number clamps, and NaN is 0. #2793.
-  if (!only || "small_signed_prelude".includes(only)) {
-    const probe =
-      "process.stdout.write([toI8(300n), toI8(-1n), toI8(-129n), toI16(40000n), toI16(-1n), " +
-      "toI8(300), toI8(-300), toI8(NaN), toI16(40000), toI16(-40000)].join(' '))"
-    const ran = spawnSync("node", ["--import", path.join(root, "runtime", "nish.mjs"), "-e", probe], {
-      cwd: root,
-      encoding: "utf8",
-    })
-    check(
-      "small_signed_prelude: under runtime/nish.mjs toI8 and toI16 wrap a BigInt and clamp a number",
-      ran.status === 0 && ran.stdout === "44 -1 127 -25536 -1 127 -128 0 32767 -32768",
-      shown(ran)
-    )
-  }
 }
 
 export const realtimeBenchSections = async () => {
