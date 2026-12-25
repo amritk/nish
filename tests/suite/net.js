@@ -2752,7 +2752,13 @@ export const netTlsTcpSections = async () => {
         "      if (false) {",
         0,
       ],
-      ["postgres-async", "pgAsyncStartup", "      if (end > toI32(out.length)) {", "      if (false) {", 0],
+      [
+        "postgres-async",
+        "pgAsyncStartup",
+        "while (sent >= 0 && sent < toI32(out.length)) {",
+        "while (sent >= 0) {",
+        0,
+      ],
       ["postgres-async", "pgAsyncStartup", "at >= 0 && at < toI32(input.length) ?", "at >= 0 ?", 0],
       ["postgres-async", "pgAsyncDrain", "if (toI32(pool.wakeBytes.length) >= 8) {", "if (w >= 0) {", 0],
       [
