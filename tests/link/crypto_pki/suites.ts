@@ -140,6 +140,21 @@ import {
   SUB,
   WROOT,
 } from "./fixtures"
+import {
+  ML_INT,
+  ML_INT_KU,
+  ML_INT_P256,
+  ML_INT_SHORT,
+  ML_LEAF,
+  ML_LEAF_ECDSA,
+  ML_LEAF_KA,
+  ML_LEAF_KE,
+  ML_LEAF_NULL,
+  ML_LEAF_P256,
+  ML_LEAF_SHORT,
+  ML_ROOT,
+  ML_ROOT_KU,
+} from "./mldsa"
 
 const parsed = (der: u8[]): X509Certificate => {
   const c: X509Certificate | null = x509ParseCertificate(der)
@@ -404,6 +419,46 @@ export const refusals = (mode: string): i32 => {
     pkiVerifyServer(ders([LEAF, INT, ROOT_NOCA]), "example.com", NOW_MS, pkiTrustStore([cert(INT_WRONG)])).code,
     PKI_ERR_BAD_SIGNATURE
   )
+  return s.done()
+}
+
+/** The code for `hexes` and example.com under the one root `root`. */
+const mlVerify = (hexes: string[], root: string): i32 =>
+  pkiVerifyServer(ders(hexes), "example.com", NOW_MS, pkiTrustStore([cert(root)])).code
+
+/** `hex`'s DER with one bit of its last byte, the end of its signature, flipped. */
+const tampered = (hex: string): u8[] => {
+  const der: u8[] = fromHex(hex)
+  const last: i32 = toI32(der.length) - 1
+  if (last >= 0) {
+    der[last] = toU8(toI32(der[last]) ^ 1)
+  }
+  return der
+}
+
+/** RFC 9881's certificates, each refusal beside the chain it differs from. */
+export const mldsa = (mode: string): i32 => {
+  const s = new Suite(`pki ML-DSA-65${mode}`)
+  eqCode(s, "an ML-DSA-65 leaf, intermediate and root", mlVerify([ML_LEAF, ML_INT], ML_ROOT), PKI_OK)
+  eqCode(s, "a P-256 leaf under ML-DSA-65 issuers", mlVerify([ML_LEAF_P256, ML_INT], ML_ROOT), PKI_OK)
+  eqCode(s, "a root's keyUsage is not read", mlVerify([ML_LEAF, ML_INT], ML_ROOT_KU), PKI_OK)
+  eqCode(
+    s,
+    "a tampered leaf signature",
+    pkiVerifyServer([tampered(ML_LEAF), fromHex(ML_INT)], "example.com", NOW_MS, pkiTrustStore([cert(ML_ROOT)])).code,
+    PKI_ERR_BAD_SIGNATURE
+  )
+  eqCode(s, "a signature algorithm with NULL parameters", mlVerify([ML_LEAF_NULL, ML_INT], ML_ROOT), PKI_ERR_UNSUPPORTED_ALGORITHM)
+  eqCode(s, "a leaf key one byte short", mlVerify([ML_LEAF_SHORT, ML_INT], ML_ROOT), PKI_ERR_BAD_SIGNATURE)
+  eqCode(s, "an intermediate key one byte short", mlVerify([ML_LEAF, ML_INT_SHORT], ML_ROOT), PKI_ERR_BAD_SIGNATURE)
+  eqCode(s, "an ML-DSA-65 signature under a P-256 key", mlVerify([ML_LEAF, ML_INT_P256], ML_ROOT), PKI_ERR_UNSUPPORTED_ALGORITHM)
+  eqCode(s, "an ECDSA signature under an ML-DSA-65 key", mlVerify([ML_LEAF_ECDSA, ML_INT], ML_ROOT), PKI_ERR_UNSUPPORTED_ALGORITHM)
+  eqCode(s, "the same ECDSA leaf under its P-256 issuer", mlVerify([ML_LEAF_ECDSA, ML_INT_P256], ML_ROOT), PKI_OK)
+  eqCode(s, "a leaf with keyEncipherment", mlVerify([ML_LEAF_KE, ML_INT], ML_ROOT), PKI_ERR_KEY_USAGE)
+  eqCode(s, "a leaf with keyAgreement", mlVerify([ML_LEAF_KA, ML_INT], ML_ROOT), PKI_ERR_KEY_USAGE)
+  eqCode(s, "an intermediate with keyEncipherment", mlVerify([ML_LEAF, ML_INT_KU], ML_ROOT), PKI_ERR_KEY_USAGE)
+  s.ok("pkiVerifySignature: ML-DSA-65", pkiVerifySignature(cert(ML_INT), cert(ML_ROOT)))
+  s.ok("pkiVerifySignature: not another ML-DSA-65 key's", !pkiVerifySignature(cert(ML_LEAF), cert(ML_ROOT)))
   return s.done()
 }
 
