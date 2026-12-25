@@ -216,16 +216,16 @@ const isRuntimeDeclaration = (stmt: Node): boolean => {
   }
 }
 
-/** The node that spells `name` in `stmt`, the runtime declaration that binds it: one `const` may bind several. */
-const bindingName = (stmt: Node, name: string): Node => {
+/** The part of the runtime declaration `stmt` that binds `name`, its name node first: one `const` may bind several. */
+const bindingOf = (stmt: Node, name: string): Node => {
   if (stmt.kind === NodeKind.ModuleConst) {
     for (const decl of stmt.children[0].children) {
       if (decl.children[0].text === name) {
-        return decl.children[0]
+        return decl
       }
     }
   }
-  return stmt.children[0]
+  return stmt
 }
 
 /** A statement of the top-level code that reaches a declaration standing below it. */
@@ -285,14 +285,11 @@ export const lateUses = (file: Node, main: Node): LateUse[] => {
           continue
         }
         seen.add(name)
-        const decl = file.children[at]
-        if (decl.start > stmt.start) {
-          if (reported.add(name)) {
-            found.push(new LateUse(stmt, bindingName(decl, name)))
-          }
-        } else {
-          pending.push(decl)
+        const decl = bindingOf(file.children[at], name)
+        if (decl.start > stmt.start && reported.add(name)) {
+          found.push(new LateUse(stmt, decl.children[0]))
         }
+        pending.push(decl) // a late one too: what its body reads has to stand above `stmt` as well
       }
     }
   }
