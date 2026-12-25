@@ -1,0 +1,534 @@
+// Reads back a module `nish schema` wrote, for `nish schema --emit-schema`
+// (docs/wp62-json-schema-classes.md §8.1): its header, and each class's
+// options, fields, comments and JSDoc. The generator's layout is fixed to the
+// byte, so this matches it line by line instead of parsing TypeScript, which
+// also keeps the comments the compiler's lexer drops: `title`, `description`
+// and every tag live in them. A line it does not expect refuses the module.
+// What it skips (an enum's members, a constructor's values) is still checked:
+// `reverse.ts` writes the module again and compares every byte.
+
+import { splitByte, StringBuilder } from "../../support/strings"
+import { OPENAPI_HEADER, plainText, SchemaOptions } from "./emit"
+
+/** One `key: value` of a `constraints` entry, its value as the module spells it. */
+export class ReadLimit {
+  key: string = ""
+  raw: string = ""
+}
+
+/** One field of a class. */
+export class ReadField {
+  name: string = ""
+  /** Its JSON key: its `rename` entry, else its name. */
+  key: string = ""
+  type: string = ""
+  /** Its initializer, or "" when the constructor assigns it. */
+  init: string = ""
+  optional: boolean = false
+  limits: ReadLimit[] = []
+  /** Set by `reverse.ts`: the keyword behind a `$ref` that gives its initial value, or "". */
+  carried: string = ""
+  comments: string[] = []
+  doc: string[] = []
+}
+
+/** One class, or one union of them. */
+export class ReadClass {
+  name: string = ""
+  isUnion: boolean = false
+  /** A union's variants, in its branches' order. */
+  variants: string[] = []
+  comments: string[] = []
+  doc: string[] = []
+  fields: ReadField[] = []
+  /** A variant's wire value as a JSON string, or "". */
+  tag: string = ""
+  unknownError: boolean = false
+  coerce: boolean = false
+}
+
+/** The names and values of one `{ name: value, … }` option. */
+class ReadEntries {
+  names: string[] = []
+  values: string[] = []
+
+  /** The value of `name`, or "". */
+  valueOf(name: string): string {
+    const values = this.values
+    const i = this.names.indexOf(name)
+    return i >= 0 && i < values.length ? values[i] : ""
+  }
+}
+
+/** Whether `c` can be in a generated name: every one is an ASCII identifier. */
+const isIdentifierByte = (c: i32): boolean =>
+  (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 36
+
+/** A cursor over one option line. `ok` turns false at the first thing it does not expect. */
+class LineScan {
+  text: string
+  at: i32 = 0
+  ok: boolean = true
+
+  constructor(text: string) {
+    this.text = text
+  }
+
+  byte(): i32 {
+    const i = this.at
+    return i >= 0 && i < this.text.length ? this.text.charCodeAt(i) : -1
+  }
+
+  /** Steps over `s` when it is next. */
+  takes(s: string): boolean {
+    if (this.text.substring(this.at, this.at + s.length) !== s) {
+      return false
+    }
+    this.at += s.length
+    return true
+  }
+
+  expect(s: string): void {
+    if (!this.takes(s)) {
+      this.ok = false
+    }
+  }
+
+  name(): string {
+    const start = this.at
+    while (isIdentifierByte(this.byte())) {
+      this.at += 1
+    }
+    if (this.at === start) {
+      this.ok = false
+    }
+    return this.text.substring(start, this.at)
+  }
+
+  /** The text of the JSON value here: to its closing quote or bracket, or to the byte that ends a number. */
+  json(): string {
+    const start = this.at
+    let depth = 0
+    let quoted = false
+    while (this.at < this.text.length) {
+      const c = this.byte()
+      if (quoted) {
+        if (c === 92) {
+          this.at += 1
+        }
+        quoted = c !== 34
+      } else if (c === 34) {
+        quoted = true
+      } else if (c === 91) {
+        depth++
+      } else if (depth === 0 && (c === 44 || c === 32 || c === 93)) {
+        break
+      } else if (c === 93) {
+        depth--
+      }
+      this.at += 1
+    }
+    if (this.at === start || quoted || depth !== 0) {
+      this.ok = false
+    }
+    return this.text.substring(start, this.at)
+  }
+
+  done(): boolean {
+    return this.ok && this.at === this.text.length
+  }
+}
+
+/** The words of a header's `Flags:` line, or an empty list when a quote is left open. */
+const flagWords = (text: string): string[] => {
+  const words: string[] = []
+  let word = new StringBuilder()
+  let quoted = false
+  let i = 0
+  while (i >= 0 && i < text.length) {
+    const c = text.charCodeAt(i)
+    if (c === 39) {
+      quoted = !quoted
+    } else if (quoted) {
+      word.addChar(c)
+    } else if (c === 32) {
+      words.push(word.toText())
+      word = new StringBuilder()
+    } else if (c === 92 && i + 1 < text.length) {
+      i++
+      word.addChar(text.charCodeAt(i))
+    } else {
+      word.addChar(c)
+    }
+    i++
+  }
+  words.push(word.toText())
+  return quoted ? [] : words
+}
+
+/** The flags whose next word is their value. */
+const VALUE_FLAGS = (): string[] => ["--root", "--name", "--omit", "--allow-unknown"]
+
+/** What is between `prefix` and `suffix` when `line` is exactly that, or "". */
+const textBetween = (line: string, prefix: string, suffix: string): string =>
+  line.length > prefix.length + suffix.length && line.startsWith(prefix) && line.endsWith(suffix)
+    ? line.substring(prefix.length, line.length - suffix.length)
+    : ""
+
+/** Reads one module. `failure` is the first refusal, `line N: <why>`, or "". */
+export class ModuleReader {
+  lines: string[]
+  at: i32 = 0
+  failure: string = ""
+  /** The header's `Schema id`, or "". */
+  id: string = ""
+  /** Whether the module has a class for the schema's root: its first one. */
+  rooted: boolean = true
+  /**
+   * The flags of the header that a rerun over the reverse schema needs: those
+   * that change the module's text and that no schema can say.
+   */
+  options: SchemaOptions = new SchemaOptions()
+  classes: ReadClass[] = []
+
+  constructor(text: string) {
+    this.lines = splitByte(text, 10)
+  }
+
+  /** Refuses the module at the current line. `why` never quotes it, so nothing raw reaches the terminal. */
+  refuse(why: string): boolean {
+    if (this.failure.length === 0) {
+      this.failure = `line ${this.at + 1}: ${why}`
+    }
+    return false
+  }
+
+  line(): string {
+    const i = this.at
+    return i >= 0 && i < this.lines.length ? this.lines[i] : ""
+  }
+
+  /** Whether only the empty text after the last line break is left. */
+  atEnd(): boolean {
+    return this.at >= this.lines.length - 1
+  }
+
+  /** Steps over the line `text`, or refuses. */
+  expect(text: string): boolean {
+    if (this.line() !== text) {
+      return this.refuse(
+        `nish schema writes ${text.length > 0 ? `\`${plainText(text, false)}\`` : "an empty line"} here`
+      )
+    }
+    this.at += 1
+    return true
+  }
+
+  read(): boolean {
+    if (!this.header()) {
+      return false
+    }
+    if (this.line() === "") {
+      this.at += 1
+      if (this.line() === 'import { JsonNumber } from "nish/json-typed";') {
+        this.at += 1
+      } else {
+        this.at -= 1
+      }
+    }
+    while (!this.atEnd()) {
+      if (!this.expect("") || !this.declaration()) {
+        return false
+      }
+    }
+    return this.classes.length > 0 || this.refuse("the module has no class")
+  }
+
+  header(): boolean {
+    if (textBetween(this.line(), "// Generated by nish schema from ", "; do not edit.") === "") {
+      return this.refuse("no `Generated by nish schema` header, so nish schema did not write this module")
+    }
+    this.at += 1
+    if (this.line() === OPENAPI_HEADER) {
+      this.rooted = false
+      this.options.defsOnly = true
+      this.at += 1
+    }
+    this.id = textBetween(this.line(), "// Schema id: ", "")
+    if (this.id.length > 0) {
+      this.at += 1
+    }
+    if (textBetween(this.line(), "// Schema sha256: ", "").length !== 64) {
+      return this.refuse("the header has no `Schema sha256` line")
+    }
+    this.at += 1
+    const flags = textBetween(this.line(), "// Flags: ", "")
+    if (flags.length === 0 || (flags !== "(none)" && !this.flags(flagWords(flags)))) {
+      return this.refuse("the header's `Flags` line is not one nish schema writes")
+    }
+    this.at += 1
+    return true
+  }
+
+  /** Reads the header's flags into `options`; whether each is one the header can hold. */
+  flags(words: string[]): boolean {
+    const opts = this.options
+    const valued = VALUE_FLAGS()
+    let flag = ""
+    for (const word of words) {
+      if (flag.length > 0) {
+        if (flag === "--allow-unknown") {
+          opts.allowUnknown.push(word)
+        }
+        flag = ""
+      } else if (valued.indexOf(word) >= 0) {
+        flag = word
+      } else if (word === "--defs-only") {
+        opts.defsOnly = true
+        this.rooted = false
+      } else if (word === "--exact-numbers") {
+        opts.exactNumbers = true
+      } else if (word === "--presence") {
+        opts.presence = true
+      } else if (word === "--camel") {
+        opts.camel = true
+      } else if (word === "--coerce") {
+        opts.coerce = true
+      } else if (word === "--formats-as-tags") {
+        opts.formatsAsTags = true
+      } else if (word !== "--drop-vendor") {
+        return false
+      }
+    }
+    return words.length > 0 && flag.length === 0
+  }
+
+  /** The `//` comment and the JSDoc at `indent`, either of which may be absent. */
+  notes(indent: string, comments: string[], doc: string[]): boolean {
+    while (this.line().startsWith(`${indent}//`)) {
+      const line = this.line()
+      if (line !== `${indent}//` && !line.startsWith(`${indent}// `)) {
+        return this.refuse("nish schema writes a space after `//`")
+      }
+      comments.push(line.substring(indent.length + 3))
+      this.at += 1
+    }
+    if (this.line() !== `${indent}/**`) {
+      const only = textBetween(this.line(), `${indent}/** `, " */")
+      if (only.length > 0) {
+        doc.push(only)
+        this.at += 1
+      }
+      return true
+    }
+    this.at += 1
+    while (this.line() !== `${indent} */`) {
+      const line = this.line()
+      if (this.atEnd() || (line !== `${indent} *` && !line.startsWith(`${indent} * `))) {
+        return this.refuse("this is not a line of a JSDoc comment nish schema writes")
+      }
+      doc.push(line.substring(indent.length + 3))
+      this.at += 1
+    }
+    this.at += 1
+    return true
+  }
+
+  /** One class or union, with the comments above it. */
+  declaration(): boolean {
+    const cls = new ReadClass()
+    if (!this.notes("", cls.comments, cls.doc)) {
+      return false
+    }
+    this.classes.push(cls)
+    const scan = new LineScan(this.line())
+    if (!scan.takes("export class ")) {
+      return this.union(cls)
+    }
+    cls.name = scan.name()
+    scan.expect(" {")
+    if (!scan.done()) {
+      return this.refuse("this is not a class or a union nish schema writes")
+    }
+    this.at += 1
+    return this.classBody(cls)
+  }
+
+  union(cls: ReadClass): boolean {
+    const scan = new LineScan(this.line())
+    scan.expect("export type ")
+    cls.name = scan.name()
+    scan.expect(" = ")
+    cls.variants.push(scan.name())
+    while (scan.ok && scan.takes(" | ")) {
+      cls.variants.push(scan.name())
+    }
+    scan.expect(";")
+    if (!scan.done()) {
+      return this.refuse("this is not a class or a union nish schema writes")
+    }
+    cls.isUnion = true
+    this.at += 1
+    if (!this.expect(`export enum ${cls.name}Tag {`)) {
+      return false
+    }
+    while (textBetween(this.line(), "  ", ",").length > 0) {
+      this.at += 1
+    }
+    if (!this.expect("}")) {
+      return false
+    }
+    if (this.line().startsWith(`export const default${cls.name} = `)) {
+      this.at += 1
+    }
+    return true
+  }
+
+  /** The `{ name: value, … }` or `[value, …]` option that starts with `open`, into `into`. */
+  entries(open: string, close: string, into: ReadEntries): boolean {
+    const scan = new LineScan(this.line())
+    scan.expect(open)
+    let more = true
+    while (more && scan.ok) {
+      if (close !== "],") {
+        into.names.push(scan.name())
+        scan.expect(": ")
+      }
+      into.values.push(scan.json())
+      more = scan.takes(", ")
+    }
+    scan.expect(close)
+    this.at += 1
+    return scan.done()
+  }
+
+  classBody(cls: ReadClass): boolean {
+    if (!this.expect("  static readonly json = {")) {
+      return false
+    }
+    const renames = new ReadEntries()
+    const optional = new ReadEntries()
+    const presence = new ReadEntries()
+    const limitNames: string[] = []
+    const limits: ReadLimit[][] = []
+    while (this.line() !== "  };") {
+      const line = this.line()
+      let known = true
+      if (line.startsWith("    rename: ")) {
+        known = this.entries("    rename: { ", " },", renames)
+      } else if (line.startsWith("    optional: ")) {
+        known = this.entries("    optional: [", "],", optional)
+      } else if (line.startsWith("    presence: ")) {
+        known = this.entries("    presence: { ", " },", presence)
+      } else if (line.startsWith("    tag: ")) {
+        cls.tag = textBetween(line, "    tag: ", ",")
+        this.at += 1
+      } else if (line === '    unknown: "error",') {
+        cls.unknownError = true
+        this.at += 1
+      } else if (line === '    unknown: "ignore",') {
+        this.at += 1
+      } else if (line === "    coerce: true,") {
+        cls.coerce = true
+        this.at += 1
+      } else if (line === "    constraints: {") {
+        this.at += 1
+        known = this.constraints(limitNames, limits)
+      } else {
+        known = false
+      }
+      if (!known) {
+        return this.refuse("this is not an option nish schema writes")
+      }
+    }
+    this.at += 1
+    while (this.line() !== "" && this.line() !== "}") {
+      const f = this.field()
+      if (f === null) {
+        return false
+      }
+      const renamed = renames.valueOf(f.name)
+      f.key = renamed.length > 0 ? renamed : `"${f.name}"`
+      f.optional = optional.values.indexOf(`"${f.name}"`) >= 0
+      const at = limitNames.indexOf(f.name)
+      if (at >= 0 && at < limits.length) {
+        f.limits = limits[at]
+      }
+      cls.fields.push(f)
+      const has = presence.valueOf(f.name)
+      if (has.length > 2) {
+        const flag = has.substring(1, has.length - 1)
+        if (
+          !this.expect(`  /** Whether the input gave \`${f.name}\`. */`) ||
+          !this.expect(`  ${flag}: boolean = false;`)
+        ) {
+          return false
+        }
+      }
+    }
+    if (this.line() === "") {
+      this.at += 1
+      if (!this.expect("  constructor() {")) {
+        return false
+      }
+      while (this.line().startsWith("    this.")) {
+        this.at += 1
+      }
+      if (!this.expect("  }")) {
+        return false
+      }
+    }
+    return this.expect("}")
+  }
+
+  /** The lines of a `constraints` literal, each a field's name and its limits. */
+  constraints(names: string[], limits: ReadLimit[][]): boolean {
+    while (this.line() !== "    },") {
+      const scan = new LineScan(this.line())
+      scan.expect("      ")
+      names.push(scan.name())
+      scan.expect(": { ")
+      const held: ReadLimit[] = []
+      let more = true
+      while (more && scan.ok) {
+        const limit = new ReadLimit()
+        limit.key = scan.name()
+        scan.expect(": ")
+        limit.raw = scan.json()
+        held.push(limit)
+        more = scan.takes(", ")
+      }
+      limits.push(held)
+      scan.expect(" },")
+      if (!scan.done()) {
+        return false
+      }
+      this.at += 1
+    }
+    this.at += 1
+    return true
+  }
+
+  /** One field with the comments above it. */
+  field(): ReadField | null {
+    const f = new ReadField()
+    if (!this.notes("  ", f.comments, f.doc)) {
+      return null
+    }
+    const scan = new LineScan(this.line())
+    scan.expect("  ")
+    scan.takes("readonly ")
+    f.name = scan.name()
+    scan.expect(": ")
+    if (!scan.ok || !scan.text.endsWith(";")) {
+      this.refuse("this is not a field nish schema writes")
+      return null
+    }
+    const rest = scan.text.substring(scan.at, scan.text.length - 1)
+    const start = rest.indexOf(" = ")
+    f.type = start < 0 ? rest : rest.substring(0, start)
+    f.init = start < 0 ? "" : rest.substring(start + 3)
+    this.at += 1
+    return f
+  }
+}

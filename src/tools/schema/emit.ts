@@ -56,6 +56,16 @@ class NotedSchema {
   }
 }
 
+/** What a field's JSDoc says when `encode` writes a key the input may have left out. */
+export const WRITTEN_NOTE: string = "Written by encode even when the input left it out."
+
+/** The header line of an OpenAPI document's module, whose first class is no root (§9.3). */
+export const OPENAPI_HEADER: string = "// OpenAPI components: no class is the root"
+
+/** What starts the comment on a field whose initial value breaks its schema. */
+export const PLACEHOLDER_NOTE: string =
+  "not valid against the schema; a successful decode always replaces it: "
+
 /** The flags that change what `nish schema` writes (§9.2). */
 export class SchemaOptions {
   root: string = ""
@@ -341,7 +351,7 @@ const isReservedClassName = (name: string): boolean =>
   name.startsWith("nish_")
 
 /** Words a field or a `constraints` key may not be named; such a name gets a trailing `_`. */
-const RESERVED = (): string[] => [
+export const RESERVED = (): string[] => [
   "__proto__",
   "break",
   "case",
@@ -476,7 +486,7 @@ const hexDigit = (c: i32): i32 => {
   return -1
 }
 
-const listHas = (list: string[], s: string): boolean => {
+export const listHas = (list: string[], s: string): boolean => {
   for (const x of list) {
     if (x === s) {
       return true
@@ -507,7 +517,7 @@ export const isRenameIdentifier = (name: string): boolean => {
  * capitalised, `_` before a leading digit, `field` for nothing left; with
  * `camel`, `_` between words goes too.
  */
-const identifierOf = (key: string, camel: boolean): string => {
+export const identifierOf = (key: string, camel: boolean): string => {
   const out = new StringBuilder()
   let upper = false
   for (let i = 0; i < key.length; i++) {
@@ -544,7 +554,7 @@ const lastSegment = (ref: string): string => {
 }
 
 /** `text` as a class name: every word capitalised, illegal characters dropped. */
-const pascalOf = (text: string): string => {
+export const pascalOf = (text: string): string => {
   const out = new StringBuilder()
   let upper = true
   for (let i = 0; i < text.length; i++) {
@@ -644,7 +654,7 @@ const lineBreakWidth = (text: string, i: number): number => {
 const docLines = (text: string): string[] => commentLines(text).map((line) => docLine(line))
 
 /** Whether `text` holds nothing but spaces, tabs and line terminators. */
-const isBlankSchemaText = (text: string): boolean => {
+export const isBlankSchemaText = (text: string): boolean => {
   let i = 0
   while (i >= 0 && i < text.length) {
     const c = text.charCodeAt(i)
@@ -658,7 +668,7 @@ const isBlankSchemaText = (text: string): boolean => {
 }
 
 /** `text` on one JSDoc line: its lines made safe and joined with spaces. */
-const schemaDocText = (text: string): string => docLines(text).join(" ")
+export const schemaDocText = (text: string): string => docLines(text).join(" ")
 
 /**
  * The code point of the control, line-separating or bidi formatting character
@@ -694,7 +704,7 @@ const controlAt = (text: string, i: i32): i32 => {
  * them, which only a string literal still holds; a message is one line and
  * keeps none of them.
  */
-const plainText = (text: string, module: boolean): string => {
+export const plainText = (text: string, module: boolean): string => {
   const out = new StringBuilder()
   let i = 0
   while (i < text.length) {
@@ -723,6 +733,10 @@ export class SchemaGen {
   classes: SchemaClass[] = []
   /** The first refusal, `#<pointer>: <message>`, or "". */
   failure: string = ""
+  /** `--emit-schema` looks for the defaults a schema lacks, so a field with no valid one is kept. */
+  probe: boolean = false
+  /** Whether the document is an OpenAPI one, which has no root class. */
+  openapi: boolean = false
   warnings: string[] = []
   schemaId: string = ""
   nameUsed: boolean[] = []
@@ -2632,7 +2646,6 @@ export class SchemaGen {
     t.limits = inner.limits
     if (inner.text === "f64" || isIntegerType(inner.text)) {
       // typed JSON holds a nullable number only as a JsonNumber
-      this.usesJsonNumber = true
       t.text = "JsonNumber | null"
       const limits = inner.limits
       if (limits !== null) {
@@ -2857,7 +2870,6 @@ export class SchemaGen {
   unmet: string = ""
   /** The document's root, which a `$ref` pointer starts from. */
   rootHandle: i32 = -1
-  usesJsonNumber: boolean = false
 
   /**
    * The schema the `$ref` text `text` names, refused at `at` (-1) when it
@@ -2908,7 +2920,6 @@ export class SchemaGen {
   }
 
   jsonNumberType(t: SchemaType): SchemaType {
-    this.usesJsonNumber = true
     t.text = "JsonNumber"
     t.ctorValue = "new JsonNumber()"
     // what a new JsonNumber holds, as the warning names it; a typed-JSON
@@ -3255,13 +3266,13 @@ export class SchemaGen {
     if (value.length === 0) {
       // a constructor only builds an empty value, so no `default` settles one it assigns
       const settable = t.ctorValue.length === 0 ? "give it a valid `default`, " : ""
-      if (cls.coerce) {
+      if (cls.coerce && !this.probe) {
         return this.refuse(
           pointer,
           `no initial value is valid (${this.unmet}), and coerce class \`${cls.name}\` repairs a bad value to it; ${settable}allow \`null\`, or leave the class strict`
         )
       }
-      if (f.optional) {
+      if (f.optional && !this.probe) {
         return this.refuse(
           pointer,
           `an optional field whose initial value is not valid (${this.unmet}) has no typed-JSON form: a missing key would decode to it; ${settable}list it in \`required\` or allow \`null\``
@@ -3269,16 +3280,14 @@ export class SchemaGen {
       }
       value = t.zero
       f.placeholder = true
-      f.comments.push(
-        `not valid against the schema; a successful decode always replaces it: ${commentLines(this.unmet).join(" ")}`
-      )
+      f.comments.push(`${PLACEHOLDER_NOTE}${commentLines(this.unmet).join(" ")}`)
     }
     if (t.ctorValue.length === 0) {
       f.init = value
     }
     const extra: string[] = []
     if (f.optional && this.defaultOf(v, pointer) < 0) {
-      extra.push("Written by encode even when the input left it out.")
+      extra.push(WRITTEN_NOTE)
     }
     f.doc = this.jsdoc(notes, extra)
     cls.fields.push(f)
@@ -3665,6 +3674,7 @@ export const generateSchema = (gen: SchemaGen, root: i32, fileStem: string): voi
     const schemas =
       components >= 0 && doc.kind(components) === JSON_VALUE_OBJECT ? doc.get(components, "schemas") : -1
     findEntryVariants(gen, schemas)
+    gen.openapi = true
     generateComponents(gen, root)
   } else if (gen.options.defsOnly) {
     generateDefs(gen, root)
@@ -3981,6 +3991,23 @@ const variantNames = (cls: SchemaClass): string[] => {
 }
 
 /**
+ * Whether a field of `classes` holds a `JsonNumber`. A `$defs` entry that is no
+ * class can be one too, and it is written nowhere unless a field refers to it.
+ */
+const importsJsonNumber = (classes: SchemaClass[]): boolean => {
+  for (const cls of classes) {
+    for (const f of cls.fields) {
+      const type = f.type.startsWith("Map<string, ") ? f.type.substring(12) : f.type
+      // What follows the name tells the type from a class whose name starts with it.
+      if (type.startsWith("JsonNumber") && ">[ ".indexOf(type.substring(10, 11)) >= 0) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+/**
  * The module for `gen`'s classes, headed with the schema's file name, `$id`,
  * hash and the flags that shaped it (§9.3). Every name in it is an ASCII
  * identifier, so what `plainText` escapes is in a comment or a string literal.
@@ -3988,12 +4015,15 @@ const variantNames = (cls: SchemaClass): string[] => {
 export const emitSchema = (gen: SchemaGen, file: string, sha256: string, flags: string): string => {
   const out = new StringBuilder()
   out.add(`// Generated by nish schema from ${commentLines(file).join(" ")}; do not edit.\n`)
+  if (gen.openapi) {
+    out.add(`${OPENAPI_HEADER}\n`)
+  }
   if (gen.schemaId.length > 0) {
     out.add(`// Schema id: ${gen.schemaId}\n`)
   }
   out.add(`// Schema sha256: ${sha256}\n`)
   out.add(`// Flags: ${flags.length > 0 ? commentLines(flags).join(" ") : "(none)"}\n`)
-  if (gen.usesJsonNumber) {
+  if (importsJsonNumber(gen.classes)) {
     out.add('\nimport { JsonNumber } from "nish/json-typed";\n')
   }
   for (const cls of gen.classes) {

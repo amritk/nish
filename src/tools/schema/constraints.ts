@@ -27,7 +27,7 @@ import {
 } from "./decimal"
 
 /** The integer types an integer schema narrows to, with their ranges (§4.3). */
-const INT_TYPES = (): string[] => ["u32", "i32", "u64", "i64"]
+export const INT_TYPES = (): string[] => ["u32", "i32", "u64", "i64"]
 const INT_MIN = (): string[] => ["0", "-2147483648", "0", "-9223372036854775808"]
 const INT_MAX = (): string[] => ["4294967295", "2147483647", "18446744073709551615", "9223372036854775807"]
 
@@ -377,7 +377,7 @@ const addRawBounds = (c: SchemaConstraints, b: NumberBounds, step: string): void
 }
 
 /** The first integer type that holds everything from `low` to `high`, either of which may be "", or "". */
-const narrowed = (low: string, high: string): string => {
+export const narrowed = (low: string, high: string): string => {
   if (low.length > 0 && high.length > 0) {
     for (const type of INT_TYPES()) {
       if (integerHolds(type, low) && integerHolds(type, high)) {

@@ -16,12 +16,21 @@
  * nothing and print exactly `refused/<name>.err` on stderr: the keyword and
  * its JSON Pointer. A `refused/<name>.args` passes flags the same way.
  *
+ * Every module is then read back with `--emit-schema` and must come out of its
+ * own schema unchanged (`round-trip.js`). A `<name>.schema.expected`, where
+ * there is one, holds that schema; to start one, create it empty and pass
+ * `--update`. `edits.js` holds the modules `--emit-schema` refuses.
+ *
  * Prints one line per file, `ok <name>` or `FAIL <name>` with the first
  * differing line, and exits 1 when any fails or a golden has no `.json`.
  */
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
+import os from "node:os"
 import path from "node:path"
+
+import { EDITS } from "./edits.js"
+import { reverse, roundTrip } from "./round-trip.js"
 
 const here = path.dirname(new URL(import.meta.url).pathname)
 const root = path.resolve(here, "..", "..")
@@ -30,12 +39,18 @@ const update = argv.includes("--update")
 const nishAt = argv.indexOf("--nish")
 const nish = nishAt >= 0 ? path.resolve(argv[nishAt + 1]) : path.join(root, "build", "nish-test")
 
+const work = fs.mkdtempSync(path.join(os.tmpdir(), "nish-schema-goldens-"))
+process.on("exit", () => fs.rmSync(work, { recursive: true, force: true }))
+
 let failed = 0
 
-/** `ok`, or `FAIL` with the first line where `before` and `after` differ. */
-const compare = (name, before, after) => {
-  if (update || before === after) {
-    console.log(`${update ? "wrote" : "ok"} ${name}`)
+/**
+ * `ok`, or `FAIL` with the first line where `before` and `after` differ.
+ * `rewritten` is false for an answer `--update` has no golden to write to.
+ */
+const compare = (name, before, after, rewritten = update) => {
+  if (rewritten || before === after) {
+    console.log(`${rewritten ? "wrote" : "ok"} ${name}`)
     return
   }
   failed++
@@ -103,6 +118,19 @@ for (const source of sources(here)) {
   if (!update && warnedBefore !== run.stderr) {
     compare(`${name} warnings`, warnedBefore, run.stderr)
   }
+  const back = roundTrip({ nish, work, module: run.module, flags: flagsOf(name) })
+  if (back.error !== null) {
+    failed++
+    console.log(`FAIL ${name} round trip: ${back.error}`)
+  }
+  const reversed = path.join(here, `${name}.schema.expected`)
+  const schemaBefore = readOrNull(reversed)
+  if (schemaBefore !== null && back.schema !== null) {
+    if (update) {
+      fs.writeFileSync(reversed, back.schema)
+    }
+    compare(`${name} schema`, schemaBefore, back.schema)
+  }
 }
 
 for (const source of sources(path.join(here, "refused"))) {
@@ -123,6 +151,27 @@ for (const source of sources(path.join(here, "refused"))) {
   compare(name, before, run.stderr)
 }
 
+// One edit each to a module nish schema wrote, and the refusal it must get.
+for (const { golden, from, to, message } of EDITS) {
+  const module = readOrNull(path.join(here, `${golden}.ts.expected`)) ?? ""
+  const name = `edited ${golden}: ${JSON.stringify(to)}`
+  const edited = module.replace(from, () => to)
+  if (edited === module) {
+    failed++
+    console.log(`FAIL ${name}: the golden holds no ${from}`)
+    continue
+  }
+  const run = reverse(nish, work, edited)
+  if (run.status !== 1 || run.text !== null) {
+    failed++
+    console.log(
+      `FAIL ${name}: exit ${run.status}, ${run.text === null ? "no" : "wrote a"} schema\n${run.stderr}`
+    )
+    continue
+  }
+  compare(name, `schema: reversed.ts: ${message}\n`, run.stderr, false)
+}
+
 // A golden whose schema was renamed or removed would pass silently forever.
 const orphans = (dir, prefix, suffixes) => {
   for (const file of fs.readdirSync(dir).sort()) {
@@ -133,6 +182,6 @@ const orphans = (dir, prefix, suffixes) => {
     }
   }
 }
-orphans(here, "", [".ts.expected", ".warn", ".args"])
+orphans(here, "", [".ts.expected", ".schema.expected", ".warn", ".args"])
 orphans(path.join(here, "refused"), "refused/", [".err", ".args"])
 process.exit(failed === 0 ? 0 : 1)

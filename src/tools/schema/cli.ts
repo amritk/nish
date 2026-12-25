@@ -1,15 +1,18 @@
 // `nish schema <schema.json> -o <out.ts> [flags]`: one JSON Schema becomes one
 // Nish module of typed JSON classes (docs/wp62-json-schema-classes.md §9). A
 // refused schema writes nothing; `--check` writes nothing and says whether the
-// module on disk is the one this run would write.
+// module on disk is the one this run would write. `--emit-schema <module.ts>`
+// goes the other way, from such a module to its schema (§8.1).
 
 import { JsonDocument } from "nish/json-value"
 import { JsonLimits } from "nish/json-tokenizer"
-import { realPath, writeTextFile } from "../../driver/files"
+import { realPath } from "../../driver/files"
 import { CLI } from "../../driver/branding"
 import { basename, basenameWithout } from "../../support/paths"
 import { splitByte } from "../../support/strings"
-import { emitSchema, generateSchema, isRenameIdentifier, SchemaGen, SchemaOptions } from "./emit"
+import { emitSchema, generateSchema, isRenameIdentifier, plainText, SchemaGen, SchemaOptions } from "./emit"
+import { ModuleReader } from "./read-module"
+import { SchemaWriter } from "./reverse"
 import { sha256Hex } from "../../driver/run-cache"
 
 const SCHEMA_USAGE: string = "schema <schema.json> -o <out.ts> [--check] [flags]"
@@ -20,12 +23,22 @@ class SchemaArgs {
   out: string = ""
   status: i32 = -1
   check: boolean = false
+  /** `--emit-schema`: the input is a generated module and the output its schema. */
+  emitSchema: boolean = false
+  /** The first flag given that only shapes a module, or "". */
+  shapes: string = ""
   options: SchemaOptions = new SchemaOptions()
+}
+
+// Every message goes through here, because each quotes the command line or the
+// input, and a control character in either must not reach the terminal.
+const sayError = (message: string): void => {
+  console.error(plainText(`schema: ${message}`, false))
 }
 
 /** A usage error: the message and the usage line, status 2. */
 const schemaUsage = (args: SchemaArgs, message: string): SchemaArgs => {
-  console.error(`schema: ${message}`)
+  sayError(message)
   console.error(`usage: ${CLI} ${SCHEMA_USAGE}`)
   args.status = 2
   return args
@@ -49,6 +62,10 @@ const schemaHelp = (): void => {
   console.log("  --allow-unknown <name>    keep an unknown keyword as a JSDoc tag")
   console.log("  --drop-vendor             drop x-* keywords")
   console.log("  --formats-as-tags         keep format as a @format tag, unchecked")
+  console.log(
+    "  --emit-schema             the other way: the schema of a module nish schema wrote; only with"
+  )
+  console.log("                            -o and --check")
 }
 
 /** The value after flag `i`, or "" when there is none. */
@@ -72,6 +89,9 @@ const schemaArgs = (argv: string[]): SchemaArgs => {
       return args
     }
     const value = flagValue(argv, i)
+    if (args.shapes.length === 0 && arg.startsWith("--") && arg !== "--check" && arg !== "--emit-schema") {
+      args.shapes = arg
+    }
     if (arg === "-o") {
       if (value.length === 0) {
         return schemaUsage(args, "-o needs a value")
@@ -131,6 +151,9 @@ const schemaArgs = (argv: string[]): SchemaArgs => {
     } else if (arg === "--check") {
       args.check = true
       i++
+    } else if (arg === "--emit-schema") {
+      args.emitSchema = true
+      i++
     } else if (arg === "--defs-only") {
       opts.defsOnly = true
       i++
@@ -161,11 +184,14 @@ const schemaArgs = (argv: string[]): SchemaArgs => {
       i++
     }
   }
+  if (args.emitSchema && args.shapes.length > 0) {
+    return schemaUsage(args, `${args.shapes} shapes a module, and --emit-schema writes a schema`)
+  }
   if (opts.defsOnly && opts.root.length > 0) {
     return schemaUsage(args, "--root names the class --defs-only leaves out; give one of them")
   }
   if (args.input.length === 0) {
-    return schemaUsage(args, "no schema file given")
+    return schemaUsage(args, args.emitSchema ? "no module given" : "no schema file given")
   }
   if (args.out.length === 0) {
     return schemaUsage(args, "no output file given (-o)")
@@ -244,6 +270,41 @@ const flagsLine = (opts: SchemaOptions): string => {
   return flags.join(" ")
 }
 
+/** The module of the schema `text`, or "" after a refusal, which it reports. */
+const moduleOfSchema = (args: SchemaArgs, text: string): string => {
+  const doc = new JsonDocument(new JsonLimits())
+  const root = doc.parseText(text)
+  if (root < 0) {
+    sayError(`${args.input}: not JSON (at byte ${doc.errorAt})`)
+    return ""
+  }
+  const gen = new SchemaGen(doc, args.options)
+  generateSchema(gen, root, basenameWithout(basename(args.input), ".json"))
+  if (gen.failure.length > 0) {
+    sayError(`${args.input}: ${gen.failure}`)
+    return ""
+  }
+  for (const warning of gen.warnings) {
+    sayError(`${args.input}: warning: ${warning}`)
+  }
+  return emitSchema(gen, basename(args.input), sha256Hex(text), flagsLine(args.options))
+}
+
+/** The schema of the generated module `text`, or "" after a refusal, which it reports. */
+const schemaOfModule = (args: SchemaArgs, text: string): string => {
+  const reader = new ModuleReader(text)
+  if (!reader.read()) {
+    sayError(`${args.input}: ${reader.failure}`)
+    return ""
+  }
+  const writer = new SchemaWriter(reader)
+  const schema = writer.write(text)
+  if (writer.failure.length > 0) {
+    sayError(`${args.input}: ${writer.failure}`)
+  }
+  return schema
+}
+
 /** Runs `nish schema`; its exit status. */
 export const schemaCommand = (argv: string[]): i32 => {
   const args = schemaArgs(argv)
@@ -255,39 +316,34 @@ export const schemaCommand = (argv: string[]): i32 => {
   if (inAbs === null || read.isErr()) {
     // As for a compile, an input that is not there is a refused run, not a
     // usage error: the command line itself was well formed.
-    console.error(`schema: cannot read ${args.input}`)
+    sayError(`cannot read ${args.input}`)
     return 1
   }
   const text = read.value
   const outAbs = realPath(args.out)
   if (outAbs !== null && outAbs === inAbs) {
-    schemaUsage(args, `-o ${args.out} is the schema itself, which the module would overwrite`)
+    const what = args.emitSchema
+      ? "the module itself, which the schema would overwrite"
+      : "the schema itself, which the module would overwrite"
+    schemaUsage(args, `-o ${args.out} is ${what}`)
     return 2
   }
-  const doc = new JsonDocument(new JsonLimits())
-  const root = doc.parseText(text)
-  if (root < 0) {
-    console.error(`schema: ${args.input}: not JSON (at byte ${doc.errorAt})`)
+  const written = args.emitSchema ? schemaOfModule(args, text) : moduleOfSchema(args, text)
+  if (written.length === 0) {
     return 1
   }
-  const gen = new SchemaGen(doc, args.options)
-  generateSchema(gen, root, basenameWithout(basename(args.input), ".json"))
-  if (gen.failure.length > 0) {
-    console.error(`schema: ${args.input}: ${gen.failure}`)
-    return 1
-  }
-  for (const warning of gen.warnings) {
-    console.error(`schema: ${args.input}: warning: ${warning}`)
-  }
-  const module = emitSchema(gen, basename(args.input), sha256Hex(text), flagsLine(args.options))
   if (args.check) {
     const old = readFileSync(args.out)
-    if (old.isErr() || old.value !== module) {
-      console.error(`schema: ${args.out} is stale; regenerate it`)
+    if (old.isErr() || old.value !== written) {
+      sayError(`${args.out} is stale; regenerate it`)
       return 1
     }
     return 0
   }
-  writeTextFile(args.out, module)
+  // Not `writeTextFile`, whose message prints the path as it was given.
+  if (writeFileSync(args.out, written).isErr()) {
+    sayError(`cannot write ${args.out}`)
+    return 1
+  }
   return 0
 }

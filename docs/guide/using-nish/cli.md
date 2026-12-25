@@ -867,18 +867,22 @@ The flags:
 | `--allow-unknown <name>` | keep an unknown keyword as a JSDoc tag instead of refusing it |
 | `--drop-vendor` | leave `x-*` keywords out of the JSDoc |
 | `--formats-as-tags` | keep `format` as a `@format` tag in the JSDoc instead of checking it |
+| `--emit-schema` | the other way: `nish schema --emit-schema <module.ts> -o <schema.json>` writes the schema of a module `nish schema` wrote. Only `--check` goes with it |
 
 The module's header names the schema's file, its `$id`, its SHA-256 and the
 flags that shaped it, quoted so the line pastes back into a shell, so
 `--check` in CI fails when either the schema or the
 command line moved since the module was written.
 
+[A schema from a module](schema-classes.md#a-schema-from-a-module) says what
+`--emit-schema` keeps and what it refuses.
+
 ## Exit codes
 
 | Code | Meaning |
 | ---: | --- |
 | 0 | success |
-| 1 | the program was rejected: a compile error, or an input file that does not exist; for `nish proto` and `nish schema`, a refused `.proto` file or schema, or `--check` finding the module stale |
+| 1 | the program was rejected: a compile error, or an input file that does not exist; for `nish proto` and `nish schema`, a refused `.proto` file, schema or module, or `--check` finding the output stale |
 | 2 | usage error: an unknown flag, a missing argument, no input files |
 | 3 | toolchain error: no usable `clang`, or the link failed (the `.ll` files are still written); for `nish upgrade`, no answer from the release server, or the installer failed; for `nish c-import`, `clang` cannot run |
 | 70 | internal compiler error: a bug in `nish`, not in your program — please [report it](https://github.com/amritk/nish/issues) with the input, the command line and the message it printed |

@@ -114,21 +114,21 @@ stages:
     title: WP62 S6 — the reverse generator
     goal: nish schema --emit-schema writes a 2020-12 schema from a generated module, and the round trip of §8.1 holds on every corpus schema the generator accepts.
     verification: node tests/run.js schema && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
-    status: pending
+    status: done
     issue: 3612
     todos:
       - id: s6-read
         content: Read a generated module's classes, options and doc comments, with a comment reader of its own because the lexer discards comments, and refuse a module nish schema did not write — see WP62 S6 — the reverse generator
-        status: pending
+        status: done
       - id: s6-write
         content: Write the 2020-12 schema, with x-nish hints for what a flag or a hint decided, and $defs only for a module with no root class — see WP62 S6 — the reverse generator
-        status: pending
+        status: done
       - id: s6-round-trip
         content: Test both halves of §8.1's fidelity rule on every accepted corpus schema, and amend §8.1 in the design note for the header, the rerun's flags and the class-to-class verdicts — see WP62 S6 — the reverse generator
-        status: pending
+        status: done
       - id: s6-docs
         content: Add the flag to the help text, cli.md and the guide page, and give §12 its S6 — see WP62 S6 — the reverse generator
-        status: pending
+        status: done
 ---
 
 # WP62 — Nish classes from a JSON Schema
