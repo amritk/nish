@@ -1514,9 +1514,13 @@ const refuseCollectionMember = (ctx: CheckContext, info: StructInfo, at: Node, c
     return true
   }
   if (name === "entries") {
+    // The walk to use instead: a `Set`'s callback takes the element alone.
+    const walk = isMap
+      ? "`forEach((value, key) => ...)` visits each key with its value"
+      : "`for...of` walks a `Set`'s elements"
     ctx.errorAtProperty(
       at,
-      `\`entries\` is not available on \`${shown}\`: a \`Map\` or \`Set\` has no \`entries\`; \`forEach((value, key) => ...)\` visits each key with its value`
+      `\`entries\` is not available on \`${shown}\`: a \`Map\` or \`Set\` has no \`entries\`; ${walk}`
     )
     return true
   }

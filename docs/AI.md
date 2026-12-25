@@ -2637,8 +2637,9 @@ console.log(`${total}`);                 // 121
   spread are refused. Pass the map itself and walk it where it is used.
 - `for (const e of m)` over a `Map` itself is refused, and there is no
   `entries()`: `m.forEach((value, key) => ...)` visits each key with its value.
-  To stop early, walk `m.keys()` and call `m.get(k)`, since a `forEach` callback
-  cannot `break`, or `return` from the function around it.
+  To stop early or to add up, walk `m.keys()` and call `m.get(k)`: a `forEach`
+  callback cannot `break`, `return` from the function around it, assign that
+  function's locals or read its `let`s.
 
 <!-- nish:err-body NL2375 -->
 ```ts

@@ -5666,7 +5666,7 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-…`: a `Map` or `Set` has no `entries`; `forEach((value, key) => ...)` visits each key with its value
+…`: a `Map` or `Set` has no `entries`; …
 ```
 
 [`nl2356_map_entries.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2356_map_entries.ts):

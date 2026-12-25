@@ -217,9 +217,10 @@ million, which is what proves `total += age` fits an `i32`.
 A `Map` or `Set` has no `entries()`, and `for...of` over a `Map` itself is
 refused. To walk keys with their values, call
 `ages.forEach((age, name) => ...)` (see [forEach](#foreach)). A walk that has to
-stop early walks `keys()` and calls `get`, because a `forEach` callback cannot
-`break`, or `return` from the function around it. For the values alone, walk
-`values()`.
+stop early or to add up walks `keys()` and calls `get`, because a `forEach`
+callback cannot `break`, `return` from the function around it, assign that
+function's locals or read its `let`s. For the values alone, walk `values()`,
+and `for...of` walks a `Set`'s elements.
 
 <!-- nish:err NL2375 -->
 ```ts
