@@ -30,7 +30,7 @@ Fifteen findings (CRED-1 to CRED-15): eight open, seven decided.
 
 | File | What |
 | --- | --- |
-| `std/credential.ts` | where the store is (`baseDirectory`, `validService`); what may be used (`inspect`); reading (`readWhole`, `readText`, `parseIndex`, `validName`, `lockAge`, `parseSeconds`); writing (`replaceFile`, `isTemporary`, `sweep`, `indexText`); what a tool is sent and what it answers (`hasControl`, `quoted`, `putText`, `toolInput`, `decodeAnswer`, `unfinished`); the two tools (`security`, `secretTool`); `CredentialStore` with `get`, `set`, `delete`, `backendOf`, `accounts` and `breakLock`, its `lock`, `unlock`, `readEntries` and `writeEntries`, its `itemInput`, `runItem`, `runTool`, `answered`, `lookFor`, `findItem`, `clearItem` and `putItem`, and its `store`, `putFile`, `removeFile`, `moveToFile` and `remove` |
+| `std/credential.ts` | where the store is (`baseDirectory`, `validService`); what may be used (`inspect`); reading (`readWhole`, `readText`, `parseIndex`, `validName`, `lockAge`, `parseSeconds`); writing (`replaceFile`, `isTemporary`, `sweep`, `indexText`); what a tool is sent and what it answers (`hasControl`, `quoted`, `putText`, `toolInput`, `decodeAnswer`, `unfinished`); the two tools (`security`, `secretTool`); `CredentialStore` with `get`, `set`, `delete`, `backendOf`, `accounts` and `breakLock`, its `lock`, `unlock`, `readEntries` and `writeEntries`, its `itemInput`, `askable`, `runItem`, `runTool`, `answered`, `lookFor`, `findItem`, `clearItem` and `putItem`, and its `store`, `putFile`, `removeFile`, `moveToFile` and `remove` |
 
 Out of scope: the file calls themselves (`createFileSync`,
 `lstatOwnerModeSync`, the mode writers) and `spawnPipedWithin`, which
@@ -94,8 +94,7 @@ Each property below is pinned by a test that fails if it stops holding. The
 tests are the checks of `tests/link/std_credential`, run by "link/std_credential:
 exits with 0 and stdout matches expected.out", unless another is named. Each was
 run with its guard taken out of the module, and failed, but for those under
-["On macOS"](#on-macos), which run in CI alone and were not run that way, and
-those ["On a Secret Service"](#on-a-secret-service) says otherwise of.
+["On macOS"](#on-macos), which run in CI alone and were not run that way.
 
 - **What is made is private.** The directory is made 0700, and so is a base
   directory that was missing; the secret and the index are 0600: "the base
@@ -264,6 +263,11 @@ the backend, on Ubuntu 24.04.
   stopped keeps its line, and auto writes no file over it" and
   "credential-secret-service: a store that was stopped over a file removes what it
   stored and keeps the file".
+- **A delete leaves no copy behind**: "credential-secret-service: a delete removes
+  the item and a file left beside it".
+- **An account the index names is checked again before a tool is asked.** The
+  index can be written by hand, and a control character is refused whatever
+  backend reads it: "a control character in a line that names the service".
 - **An explicit backend does not write over what another holds**:
   "credential-secret-service: a store made with one backend does not write over
   what another holds". A line whose backend holds nothing is no such thing, and is
@@ -298,10 +302,10 @@ no check stages. They were checked by reading only.
 - **A failure to lock after `breakLock` removed the lock**: the call gives that
   failure back.
 - **The clean-up of the index on macOS** (`store`): when `security` refuses a new
-  account, its line is taken out, as the Linux checks pin for `secret-tool`. CI's runner is stopped at the deadline where a
-  refusal was expected, so no job is known to reach this. When the index then
-  cannot be written, the call answers for `security`, and the account stays
-  listed with no secret.
+  account, its line is taken out, as the Linux checks pin for `secret-tool`. CI's
+  runner is stopped at the deadline where a refusal was expected, so no job is
+  known to reach this. When the index then cannot be written, the call answers for
+  the tool, and the account stays listed with no secret.
 - **The wipe of what was read or built** (`secureZero` in `readWhole` and
   `store`): nothing reads the memory back afterwards.
 - **Races between two calls**: a file removed between the check in `get` and its
@@ -336,8 +340,8 @@ The index is written before a new secret and after a removed one, so a writer
 that is killed between the two, or whose second write fails, leaves a name with
 no file, never a file with no name. `get` answers `CRED_E_NOT_FOUND` for such a
 name and `accounts` leaves it out: "a listed account with no file", "is not in
-accounts", "and can be stored again". `accounts` and `backendOf` ask neither the Keychain nor the Secret
-Service, so an account whose item another program removed is still listed. And after a write that failed, "a first
-secret: the account has none", "delete, the index: the name stays, unlisted". The
-name stays in the index until a `delete` of that account: "a first secret: delete
+accounts", "and can be stored again". `accounts` and `backendOf` ask neither the Keychain nor
+the Secret Service, so an account whose item another program removed is still
+listed. And after a write that failed, "a first secret: the account has none",
+"delete, the index: the name stays, unlisted". The name stays in the index until a `delete` of that account: "a first secret: delete
 takes its name back", "delete, the index: again".
