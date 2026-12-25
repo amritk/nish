@@ -156,6 +156,24 @@ export const zeroBasedLinks = (target: string): boolean => {
 }
 
 /**
+ * Whether the C ABI has whoever writes a narrow value into a register extend
+ * it to 32 bits: a caller its arguments, a callee its result. clang then
+ * writes `signext` or `zeroext` on both sides, and LLVM drops the reader's own
+ * extension on the strength of it. AAPCS64 leaves the high bits undefined and
+ * has the reader extend, for `_Bool` too; Win64 does the same for `char` and
+ * `short`. Its `_Bool` arrives extended, and `false` for the whole target only
+ * costs one the extension it did not need. `target` as `zeroBasedLinks` takes
+ * it; a machine with no triple gets `false`, which is right everywhere.
+ */
+export const cExtendsNarrow = (target: string): boolean => {
+  const resolved = resolveTarget(target.length === 0 ? "host" : target)
+  if (resolved === null) {
+    return false
+  }
+  return resolved.triple !== "aarch64-unknown-linux-gnu" && resolved.triple !== WINDOWS_TRIPLE
+}
+
+/**
  * Resolve a `--target` argument: a supported triple, one of its aliases, or
  * `host`. Null for anything else, so the driver can list what it accepts.
  */

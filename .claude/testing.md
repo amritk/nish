@@ -521,6 +521,8 @@ against a compiler that has no hook.
 ```bash
 node tests/run.js locals            # only cases whose name contains "locals"
 node tests/run.js --shard 2/9       # one of CI's nine shards (docs/wp10-ci.md)
+node tests/run.js --sections ciScope,buildId  # these sections and nothing else
+node tests/run.js --links caps_lock_bad_json --cases add_plain  # this link program, this golden
 npm run test:update                 # write missing .ll goldens and tests/self/goldens/
 npm run test:diff                   # the full differential set
 node tests/differential/fuzz.js --stage1 --count 200
@@ -530,9 +532,37 @@ npm run test:cli                    # the CLI contract, through the Nish harness
 ```
 
 A filter is what a session runs before pushing: one for every section or
-program the change touches. The unfiltered suite is CI's nine `test` shards,
-read per [`CLAUDE.md`](../CLAUDE.md#definition-of-done); run it locally only for
-a change to the suite itself or a fork PR.
+program the change touches. The unfiltered suite is CI's `test` shards, read per
+[`CLAUDE.md`](../CLAUDE.md#definition-of-done); run it locally only for a change
+to the suite itself, a fork PR, or [a receipt](#a-receipt-from-cilocal).
+
+**`--sections`, `--links` and `--cases` take exact names**, comma-separated: a
+key of `tests/suite/sections.js`, a program of `tests/link/`, a case of
+`tests/cases/`. Together they run the union, and nothing they do not name.
+`--cases` limits the plain golden run only; a section that reads the same case
+is asked for by its key. An unknown name or an empty selection is an error, so
+a typo never passes as a run of nothing. With `--shard I/N` each shard runs its
+own part of the selection. The one-word filter is the loose form, for a person
+at a prompt, and the two do not combine.
+
+**`tests/section-reads.json` says which files each section reads**, one row to
+a key. A new section, or one that starts to read something else, refreshes its
+row, and the `section-reads` section fails on a missing row, a leftover row and
+a row that names a file that is gone:
+
+```bash
+npm run section-reads -- ciScope    # this row; `startup` is what every run reads
+npm run section-reads               # every row: hours, and it resumes after a stop
+```
+
+It runs each section alone under `strace` (Linux, `apt-get install -y strace`),
+so use a machine with the suite's whole toolchain, `git add` new fixtures first
+(a row names tracked files alone), and read its `skipped here` lines: a check
+that did not run left no reads. A section whose answer changes
+under the trace, or that cannot run on the recording machine, gets a row by
+hand in `BY_HAND` in `scripts/section-reads.mjs`, with the reason, and is
+marked `"traced": false`. The script's header is the table's format.
+
 `scripts/smoke.sh`, `docs/cookbook/regen.sh --check` and the size report are
 not part of `npm test`: CI runs them in its `examples` job, beside the shards.
 A change to `examples/` or `docs/IR_COOKBOOK.md` runs the first two locally
@@ -626,6 +656,42 @@ node tests/diagnostic-coverage.js --update              # rewrite the .err pins
 
 Take the counts from the summary line the tool prints rather than from here —
 they move, and they have.
+
+### A receipt from `ci:local`
+
+`npm run ci:local` runs what the change selects of the suite and records it on
+the unpushed commit, so CI's `test` shards do not run it again
+([docs/wp10-ci.md](../docs/wp10-ci.md#a-receipt-for-checks-already-run) has every
+rule). See what the change selects first:
+
+```bash
+git diff --name-only origin/main...HEAD | node scripts/ci-scope.mjs --files /dev/stdin
+```
+
+`shards=[]` is nothing to run, `shards=[1]` a few sections, and all nine the
+whole suite. The preview takes every file as modified, so it holds only when
+`git diff --name-status -M origin/main...HEAD` shows nothing but `M` lines. With
+any added, deleted, renamed or copied file, take the change as selecting the
+whole suite. Do not run `ci:local` when:
+
+- **The change selects the whole suite and this is a cloud session.** It can
+  take about three hours there, past the 2-hour limit of one background command.
+- **The account is not listed.** CI accepts a receipt only when the pull
+  request's author and the login that triggered the run are both in the
+  repository variable `NISH_RECEIPT_LOGINS`. For anyone else CI runs as before,
+  and the command does not check, so the time is lost. Unless you were told the
+  account is listed, or the `scope` summary of its earlier pull request says
+  `receipt accepted`, leave the suite to CI.
+- **The change voids a receipt anyway.** It touches `tests/run.js`, a path in
+  `RECEIPT_VOIDS` or a file of a `PLATFORM_LANES` job (both lists are in
+  `scripts/ci-scope.mjs`). The command exits 2.
+- **The machine lacks a tool it needs.** It exits 2 and names what is missing;
+  that is no failed check.
+
+With a receipt CI still runs `lint`, the compiler jobs a change selects
+(`nish-cmp` and `bootstrap` among them) and the sections the trailer names in
+`rest`. One tree in ten is run in full anyway. A commit made after the receipt
+has none until the command is run on it, before it is pushed.
 
 ## Fuzzing
 

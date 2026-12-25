@@ -387,6 +387,38 @@ with what they say and how far the peers' order there matches the board's.
 every `httparena-*` container when it starts and exits, so run it where that
 is safe. `run.mjs` refuses to start while another one runs on the machine.
 
+### Measure a local build
+
+This measures a compiler before a release ships it. From a clean checkout of
+the commit to measure:
+
+```sh
+npm ci && npm run build
+bench/httparena/placement/setup.sh --local . ~/httparena-board
+node bench/httparena/placement/run.mjs --arena ~/httparena-board --local --profile json-tls
+node bench/httparena/placement/report.mjs --group tls \
+  --results bench/httparena/placement/results/local/$(git rev-parse HEAD)
+```
+
+Leave `--profile` out, or pass `--group`, to measure more than one. Run nothing
+else on the machine meanwhile. A profile whose band is too wide to rank by is
+measured a second time with `--results <the same directory>/again`, and both
+are kept.
+
+The committed samples are of `7b65ee0f`, and
+[docs/wp109-httparena-first.md](../../docs/wp109-httparena-first.md) says what
+they show. `run.mjs` leaves a finished profile as it is, so to repeat one of
+them, build that commit in a worktree and save the rows somewhere else:
+
+```sh
+git worktree add ../nish-7b65ee0f 7b65ee0f466996622edcee50ca5436968a4b30ff
+(cd ../nish-7b65ee0f && npm ci && npm run build)
+bench/httparena/placement/setup.sh --local ../nish-7b65ee0f ~/httparena-board
+node bench/httparena/placement/run.mjs --arena ~/httparena-board --local \
+  --profile json-tls --results build/bench/httparena/repeat
+node bench/httparena/placement/report.mjs --group tls --results build/bench/httparena/repeat
+```
+
 ### What the host file scales
 
 `host-nish4.sh` gives each profile one connection count, as HttpArena's own
@@ -452,6 +484,10 @@ to start on the container's kernel. It changes no load shape or metric:
   hands that work to the kernel on the board, so its TLS rows here are not its
   board configuration. `run.mjs` records which files of a side's entry
   `setup.sh` changed, and the report names them under the table's machine line.
+- `genhttp-ioxide` is built with YamlDotNet 18.1.2 where the GenHTTP source its
+  commit names pins 18.1.0. `dotnet restore` refuses 18.1.0 since the advisory
+  GHSA-r5w3-c3gf-w53h was published, so the side no longer builds as it is
+  pinned. This happens on every machine, and the report gives both versions.
 - The official base images come from `mirror.gcr.io`, because Docker Hub limits
   anonymous pulls. Behind a proxy that re-signs TLS they also get its CA and
   `https://` apt sources.

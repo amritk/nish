@@ -98,7 +98,9 @@ Each part of the header becomes one kind of declaration:
 
 The C integer types become the Nish width of the same size and sign on the
 target: `int` is `i32`, `int64_t` and `long long` are `i64`, `size_t` is `u64`
-on a 64-bit target and `u32` on wasm32. `float` and `double` are `f32` and
+on a 64-bit target and `u32` on wasm32. `short` is `i16` and `signed char` is
+`i8`; a plain `char` is `i8` or `u8` by the
+[target](#targets-and-the-data-model). `float` and `double` are `f32` and
 `f64`. A `_Bool` parameter or result is `boolean`; a struct with a `_Bool`
 field and a pointer to `_Bool` are not bound.
 
@@ -242,10 +244,44 @@ the module that declares it. Call it there, from a function of your own in
 that module, or generate the module with `allow` naming only the functions a
 program imports.
 
+## Variables
+
+An `extern` variable is declared too: `declare const` when the header says
+`const`, `declare let` otherwise.
+
+```c
+extern int opened;
+extern const int limit;
+extern const char *version;
+extern const struct point origin;
+```
+
+```ts
+export declare let opened: i32
+export declare const limit: i32
+export declare let version: CPtr | null
+declare const origin: point & CPtr
+```
+
+Import one and use its name: a read loads C's current value. Only the module
+that declares a `declare let` may assign to it, so write a C variable through a
+C function, or through your own module's `declare let`. A pointer to an opaque
+struct has that struct's class as its type (`cell | null`), and any other
+pointer variable is a `CPtr`. That includes a `char *`, because C may free the
+text while you hold it: copy the name to a local, test it for `null` and pass
+it to [`readCString`](../language/memory.md). It also includes a pointer to a
+struct with a [handle class](#handle-classes-a-result-the-caller-owns): the
+`CPtr` is not a handle, so nothing in Nish frees it. A struct variable is not
+exported, as a struct's layout is read only in its own module:
+`readStruct(origin)` there copies it, in a build with `--allow-panics`. A
+struct with a `volatile` field is listed and not bound. A program with threads
+may read a variable and not write it. See
+[C variables](interop.md#c-variables-declare-const-and-declare-let).
+
 ## What is not bound
 
-The comment at the end of the module names every function, struct and macro
-the command skipped, and why. Nothing is skipped silently. What it does not
+The comment at the end of the module names every function, variable, struct and
+macro the command skipped, and why. Nothing is skipped silently. What it does not
 bind today:
 
 - a variadic function (`printf`), one that takes a `va_list`, one that takes
@@ -264,15 +300,11 @@ bind today:
 - a union, a struct with a bitfield, a packed struct or one with an
   `aligned` attribute or under `#pragma pack`, whose layout a `declare class`
   cannot copy;
-- a struct with an array field whose element is not an `i32`, `i64`, `u8`,
-  `u16`, `u32`, `u64`, `f32` or `f64` (an array of pointers, structs, arrays,
-  `_Bool`, plain `char` where the target makes it signed, or an `aligned`
-  typedef; on AArch64 Linux an array of plain `char` is a `u8` array), a
-  flexible array
+- a struct with an array field whose element is not an `i32`, `i64`, `i8`,
+  `i16`, `u8`, `u16`, `u32`, `u64`, `f32` or `f64` (an array of pointers, structs, arrays,
+  `_Bool`, or an `aligned` typedef), a flexible array
   member (`int data[]`) and a zero-length array;
 - `long double`, `__int128` and `_Complex`, in any spelling or word order;
-- `signed char` and `short`, which have no Nish width, and a plain `char`
-  where the target makes it signed;
 - a type clang does not resolve to one of the above, an unnamed struct,
   union or enum, a `typeof` type, and a type with an attribute;
 - an enum whose values need more than 4 bytes, and a packed enum, narrower
@@ -282,7 +314,12 @@ bind today:
 - a function declared `_Noreturn` or `noreturn`, with a calling convention
   other than the C default (`ms_abi`), with another attribute in its type,
   or without a prototype (`int f()`, which C17 reads as unknown parameters);
-- a variable (`extern int counter`);
+- a variable that is an array, a union, a struct with no `declare class`,
+  `volatile`, thread-local, `static`, weak, `dllimport` on a Windows target,
+  or declared with an `asm` label, an `alias` attribute or its own alignment;
+  a variable called `errno`, or named like a function the C library or the
+  start-up code defines (`puts`, `main`); and every variable on wasm32, which
+  links none;
 - a name that is not an ASCII identifier: clang accepts `$` and Unicode
   letters in a C name (`get$value`, a Cyrillic `а` in `pаss`), which a Nish
   module does not copy. The declaration is listed, or the struct holding the
@@ -291,14 +328,14 @@ bind today:
 - a name Nish reserves (`eval`, `Array`, an out class name such as `OutI64`),
   and a name two declarations want: a function and a struct both called
   `stat`, or a macro with an enum constant's name. The function, then the out
-  class, then the struct, then the enum constant, then the macro keeps it; the
-  others are listed. A parameter with a reserved name is renamed with a
-  trailing `_` instead;
-- a function from another header the first one includes, unless `--include`
-  covers that header or `allow` names the function (both below). These are not
-  listed: only the functions of the header and of the headers `--include`
-  covers are, including those `allow` leaves out. A struct from any other
-  included header is never a `declare class`: a pointer to it is a `CPtr`.
+  class, then the struct, then the variable, then the enum constant, then the
+  macro keeps it; the others are listed. A parameter with a reserved name is
+  renamed with a trailing `_` instead;
+- a function or variable from another header the first one includes, unless
+  `--include` covers that header or `allow` names it (both below). These are
+  not listed: only the functions and variables of the header and of the headers
+  `--include` covers are, including those `allow` leaves out. A struct from any
+  other included header is never a `declare class`: a pointer to it is a `CPtr`.
 
 Write those by hand, beside the generated module, in a file of your own.
 
@@ -322,13 +359,14 @@ type. An overrides file, in JSON, says so; pass it with `--overrides`:
 
 `header` is the header this file is for; a different header is refused.
 
-`allow` lists the functions to bind, as globs (`*` matches any run of
-characters, `?` any one character). Without it, every function in the
-header itself, and in the headers `--include` covers, is bound; with it, only the
-functions it names are, from whatever header declared them, and every other
-function is listed as not bound. It does not select structs, enums or macros:
-those still come from the header itself and the headers `--include` covers, and
-a macro `macros` types is bound whether or not `allow` names it.
+`allow` lists the functions and variables to bind, as globs (`*` matches any
+run of characters, `?` any one character). Without it, every function and
+variable in the header itself, and in the headers `--include` covers, is bound;
+with it, only those it names are, from whatever header declared them, and every
+other function and variable of those headers is listed as not bound. It does not
+select structs, enums or macros: those still come from the header itself and the
+headers `--include` covers, and a macro `macros` types is bound whether or not
+`allow` names it.
 
 `macros` gives function-like macros their C signatures, such as
 `"store_flush": "int(struct store *)"`: see
@@ -378,7 +416,7 @@ that is not bound (variadic, `inline` but not `static`, declared with an `asm` l
 `allow`, or not in the header), a file with none of `allow`, `functions` and `macros`,
 an empty `functions` or `macros`, an empty object for a function or a parameter, `"nullable": false`, `"readonly": false`, an empty
 `"buffer"`, `"nullable"` with `"buffer"`, an `allow` glob that matches no
-function, `"nullable"` on a parameter already bound as nullable or as an out
+function and no variable, `"nullable"` on a parameter already bound as nullable or as an out
 class or marked `_Nonnull` in the header, a `"return"` that asks for what the
 result already is, an `"owned"` free function that is not bound, or a key
 written twice in one object. Each function's override is checked once
@@ -518,13 +556,13 @@ export const main = (): i32 => {
   constructor, and each function that takes the object is a method, which
   borrows it. One that takes two handles is a method of the first.
 - Only `[Symbol.dispose]` calls the function that frees the object, and the
-  module does not export that function. A macro in `macros` whose text names any
-  function marked as taking or holding such an object is not bound either. A C
-  function that frees the object with no `ownership_takes` mark, or a macro that
-  reaches the free through another macro, is not seen: keep it out of what
-  `allow` matches.
-  `using` calls it when the block ends. The rules are in
+  module does not export that function. `using` calls it when the block ends.
+  The rules are in
   [A handle class](../../reference/language/declarations.md#a-handle-class-a-class-that-owns-a-cptr).
+- A macro in `macros` whose text names any function marked as taking or holding
+  such an object is not bound. A C function that frees the object with no
+  `ownership_takes` mark, or a macro that reaches the free through another
+  macro, is not seen: keep it out of what `allow` matches.
 - `opened()` says whether C gave an object. A method called on a handle C gave
   none for stops the program with a misuse panic, so test `opened()` first. A
   class has no `opened()` when the header says the function never returns
@@ -594,9 +632,10 @@ List it with the library's own sources in the package's `package.json`, and
   typedef of the header carries it).
   clang compiles the wrapper, and a signature that passes the macro an
   incompatible pointer, or an integer where a pointer belongs or the reverse,
-  is refused. Any other conversion is the one C makes: a `long` given to an
-  `int`, or a `double` result returned as an `int`, is cut down with no error,
-  so copy the types from the library's documentation.
+  is refused. Two pointers whose integers differ only in sign (`char *` and
+  `unsigned char *`) pass. Any other conversion is the one C makes: a `long`
+  given to an `int`, or a `double` result returned as an `int`, is cut down
+  with no error, so copy the types from the library's documentation.
 - clang checks the wrappers as far as LLVM IR. An error only the assembler or
   the code generator reports, such as a bad inline `asm` line, appears when the
   package compiles the companion.
@@ -704,6 +743,25 @@ limits.ts:3:16: error: this module was written by nish c-import for ILP32, and t
 
 Regenerate the module with `--target` for that build, and keep one module per
 data model if you build for both.
+
+The target also decides whether a plain `char` is signed: it is on x86-64 and on
+Apple's arm64, where it becomes `i8`, and it is not on AArch64 Linux, where it
+becomes `u8`. A module that binds one says which it assumed (`// Plain char:
+signed`), and a build for a target that disagrees refuses it (NL3073):
+
+```console
+$ nish c-import letters.h --target aarch64-linux-gnu -o letters.ts
+$ nish main.ts
+letters.ts:4:16: error: this module was written by nish c-import for a target whose plain `char` is unsigned, and this build's is signed: ...
+```
+
+An enumerator or a macro whose value depends on the sign, such as `'\377'` or
+`(char)200`, writes the line too. Three things that depend on it do not: a value
+the header picks with `#ifdef __CHAR_UNSIGNED__`, one it takes from `CHAR_MIN` or `CHAR_MAX`,
+and an array length or a `sizeof` of a type whose length is such an expression
+(`int a['\377' < 0 ? 1 : 2]`). Regenerate a module that holds one for each
+target yourself. A `const char *` is a `string` on every target, and a
+header that uses `char` nowhere else writes no such line.
 
 ## Exit codes
 

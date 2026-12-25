@@ -28446,7 +28446,6 @@ const DECLARED = [
       "examples/relay/main.ts": ["bytes.ll", "frame.ll", "hpack.ll", "json.ll", "peers.ll"],
       "tests/cases/ovf_loop_guard.ts": ["ovf_loop_guard.ll"],
       "tests/cases/storage_lend_bytes.ts": ["storage_lend_bytes.ll"],
-      "tests/link/crypto_p384/main.ts": ["der.ll"],
       "tests/link/json_encode_keys/main.ts": ["bytes.ll"],
       "tests/link/json_enum_string/main.ts": ["bytes.ll"],
       "tests/link/json_merge_patch/main.ts": ["bytes.ll"],
@@ -35003,6 +35002,33 @@ const DECLARED = [
     changelog: "interface method signatures and T extends I",
     why: "a snippet new in this change: its interface declares a method signature, which the reference refuses as an interface member that runs",
   },
+  // WP99 S8 (#2799): programs new in this change, whose `declare const` and `declare let` the reference cannot parse.
+  ...[
+    "tests/cases/ffi_global.ts",
+    "docs/cookbook/decl-ffi-global.ts",
+    "tests/link/ffi_global_libc_variable/main.ts",
+    "tests/link/ffi_global_modules/main.ts",
+    "tests/link/ffi_global_private_function/main.ts",
+    "tests/link/ffi_global_threads_read/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "declare const and declare let bind a C global variable",
+    why: "a program new in this change: it declares a C variable with `declare const` or `declare let`, which the reference refuses as a syntax error at module level",
+  })),
+  // The same change: these programs now reach the emitter, through src/features/module-storage/c-global-rules.ts.
+  ...[
+    ["src/features/module-storage/c-global-rules.ts", "c-global-rules.h"],
+    ["src/features/module-storage/c-globals.ts", "c-globals.h"],
+    ["src/tools/c-import/c-import.ts", "c-import.h"],
+  ].flatMap(([program, header]) =>
+    ["abi.ll", "attributes.ll", "compilation.ll", header].map((file) => ({
+      program,
+      file,
+      changelog: RETURNED_SORT_OR_WRAP,
+      why: "the program now holds `analyzeFunctions`, whose `units` is no longer `readonly` (nor `const` in the header), as `settleBuilderScopes` hands it to `map`'s template",
+    })),
+  ),
   // WP95 S2 (#2479): a `??` default in std/net/fetch.ts and std/release.ts lowers to a select where the ternary branched.
   ...[
     ["bench/std-release.ts", "fetch.ll"],
@@ -35536,6 +35562,44 @@ const DECLARED = [
     file: "main.h",
     changelog: "write lengths and Postgres integers two digits a step",
     why: "a case new in this change that imports the HTTP/1 codecs: the reference's std/ lacks structs they have gained since, so the header names and orders them differently",
+  },
+  // WP99 S2 (#2793): the programs that name `i8` or `i16`, which no released nish has.
+  ...[
+    "docs/cookbook/expr-small-signed.ts",
+    "tests/cases/ffi_global_small_signed.ts",
+    "tests/cases/ffi_narrow_aarch64.ts",
+    "tests/cases/ffi_narrow_windows.ts",
+    "tests/cases/ffi_small_signed.ts",
+    "tests/cases/ffi_small_signed_callback.ts",
+    "tests/cases/i8_i16_arith.ts",
+    "tests/cases/i8_i16_const_fold.ts",
+    "tests/cases/i8_i16_overflow.ts",
+    "tests/cases/i8_i16_places.ts",
+    "tests/cases/port_num_ushr_small_signed.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "c-import maps signed char, short, _Bool and plain char",
+    why: "the program is new with this change and names i8 or i16, which the reference does not know, so the reference refuses it",
+  })),
+  {
+    program: "tests/link/c_import_char_sign/main.ts",
+    file: "exit",
+    changelog: "c-import maps signed char, short, _Bool and plain char",
+    why: "the module records that it was written for an unsigned plain `char`, which the reference does not read and the candidate refuses (NL3073)",
+  },
+  {
+    program: "tests/link/struct_reach_ranged/main.ts",
+    file: "main.ll",
+    changelog: "c-import maps signed char, short, _Bool and plain char",
+    why: "the program is new with this change: the reference reads a range's low bound as a type id and declares a struct the module never reaches",
+  },
+  // Differs only when the comparison targets aarch64 Linux: on x86-64 both compilers write the attribute.
+  {
+    program: "tests/cases/ffi_narrow_zeroext.ts",
+    file: "ffi_narrow_zeroext.ll",
+    changelog: "c-import maps signed char, short, _Bool and plain char",
+    why: "AArch64 Linux and Win64 promise no extension on a narrow result, so the `declare` and the `call` of a C function that returns a `u8` or a `boolean` drop the `zeroext` the reference writes there; the parameters keep theirs",
   },
   // WP109 S3 (#3764): `HttpServer` keeps the connections it owes a send, so its struct and its slot's grow.
   ...Object.entries({

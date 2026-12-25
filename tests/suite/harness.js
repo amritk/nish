@@ -14,6 +14,7 @@ import { extraArgs as corpusArgs } from "../self/corpus.js"
 import { panicOracle } from "../panics-oracle.js"
 import { blockingStdio } from "../stdio.js"
 import { suiteSource } from "../suite-source.js"
+import { creditedList, exactFlagsAt, exactLists, sectionKeys } from "./sections.js"
 
 export const require = createRequire(import.meta.url)
 
@@ -594,6 +595,78 @@ if (SHARDS < 1 || SHARD < 1 || SHARD > SHARDS) {
  */
 export const shardJob = (i) => `shard ${i}/${SHARDS} of this job`
 
+// ---- What the run selects ----------------------------------------------------------
+//
+// The filter is the first argument that is neither a flag nor the value of
+// one (`--shard 2/4`, `--jobs 4`), and an exact list (`EXACT`) replaces it.
+const jobsAt = process.argv.indexOf("--jobs")
+// `--link-results <file>`: where the link programs' results are kept between
+// runs (tests/link-results.js). Read here because its value is not a filter.
+export const linkResultsAt = process.argv.indexOf("--link-results")
+{
+  const value = linkResultsAt >= 0 ? process.argv[linkResultsAt + 1] : ""
+  if (
+    value === undefined ||
+    value.startsWith("-") ||
+    process.argv.some((a) => a.startsWith("--link-results="))
+  ) {
+    console.error("tests/run.js: --link-results wants a file after it, as `--link-results <file>`")
+    process.exit(2)
+  }
+}
+export const only = withoutSeed(
+  process.argv
+    .slice(2)
+    .filter(
+      (_, i) =>
+        ![shardAt, jobsAt, linkResultsAt, ...exactFlagsAt(process.argv)].some(
+          (at) => at >= 0 && (i + 2 === at || i + 1 === at)
+        )
+    )
+).find((arg) => !arg.startsWith("-"))
+const creditedCases = (names) => creditedList(names, casesDir, (name) => path.join(casesDir, `${name}.ts`))
+export const cases = creditedCases(
+  fs
+    .readdirSync(casesDir)
+    .filter((f) => f.endsWith(".ts"))
+    .map((f) => f.slice(0, -3))
+    .sort()
+)
+export const linkDir = path.join(root, "tests", "link")
+export const linkTests = creditedList(
+  fs.existsSync(linkDir)
+    ? fs
+        .readdirSync(linkDir)
+        .filter((d) => fs.existsSync(path.join(linkDir, d, "main.ts")))
+        .sort()
+    : [],
+  linkDir,
+  (name) => path.join(linkDir, name, "main.ts")
+)
+/**
+ * What `--sections`, `--links` and `--cases` name, or `null` in a run given
+ * none of them (tests/suite/sections.js). It is read before the compiler under
+ * test is built, so a misspelt name stops the run at once.
+ *
+ * An exact run has no filter: `only` is undefined, so a section it picks makes
+ * every check it has. Two sections check what the run itself did, and so check
+ * less: `linkSpecimensSize0` has only the sets of defines the run linked with,
+ * and the floor under what `panicOracle` read is a whole run's alone. `--cases`
+ * limits the golden run alone (`goldenCases`); a section that walks
+ * `tests/cases` still walks all of it.
+ */
+export const EXACT = (() => {
+  const known = { sections: sectionKeys(root), links: linkTests, cases }
+  const { exact, error } = exactLists(process.argv.slice(2), known, only)
+  if (error !== undefined) {
+    console.error(`tests/run.js: ${error}`)
+    process.exit(2)
+  }
+  return exact
+})()
+/** Whether the run may reach the section `key`: every run but an exact one that leaves it out. */
+export const picks = (key) => EXACT === null || EXACT.sections.has(key)
+
 // ---- The compiler under test -----------------------------------------------------
 //
 // One stage1 for the whole run, linked by the seed: `--seed <nish>`, then
@@ -640,35 +713,6 @@ if (
 // takes only the cases `caseShard` deals it, and a later section that reads a
 // case another shard owns compiles it on demand (`caseLl`). The checks are
 // reported in corpus order, which keeps the output the same at any width.
-// The filter is the first argument that is neither a flag nor the value of
-// one (`--shard 2/4`, `--jobs 4`).
-const jobsAt = process.argv.indexOf("--jobs")
-// `--link-results <file>`: where the link programs' results are kept between
-// runs (tests/link-results.js). Read here because its value is not a filter.
-export const linkResultsAt = process.argv.indexOf("--link-results")
-{
-  const value = linkResultsAt >= 0 ? process.argv[linkResultsAt + 1] : ""
-  if (
-    value === undefined ||
-    value.startsWith("-") ||
-    process.argv.some((a) => a.startsWith("--link-results="))
-  ) {
-    console.error("tests/run.js: --link-results wants a file after it, as `--link-results <file>`")
-    process.exit(2)
-  }
-}
-export const only = withoutSeed(
-  process.argv
-    .slice(2)
-    .filter(
-      (_, i) => ![shardAt, jobsAt, linkResultsAt].some((at) => at >= 0 && (i + 2 === at || i + 1 === at))
-    )
-).find((arg) => !arg.startsWith("-"))
-export const cases = fs
-  .readdirSync(casesDir)
-  .filter((f) => f.endsWith(".ts"))
-  .map((f) => f.slice(0, -3))
-  .sort()
 
 /**
  * Whether a case's `.panics` lists its panicking runs (one argv per line, for
@@ -729,7 +773,31 @@ export const caseEnv = (file) => {
   return env
 }
 
-export const selectedCases = cases.filter((name) => !only || name.includes(only))
+export const selectedCases = creditedCases(cases.filter((name) => !only || name.includes(only)))
+/** The first of the `linked` cases without `--threads` and the first with it: what `linkSpecimensSize0` links again. */
+export const specimensOf = (linked) =>
+  [false, true]
+    .map((threads) => linked.find((name) => caseArgs(name).includes("--threads") === threads))
+    .filter((name) => name !== undefined)
+/**
+ * The cases an exact run links so that `linkSpecimensSize0` has some to link
+ * again. The section asks for them too, so that a trace of it shows what they
+ * were chosen from.
+ */
+export const linkedSpecimens = () =>
+  specimensOf(cases.filter((name) => fs.existsSync(path.join(casesDir, `${name}.out`))))
+/**
+ * The cases of the golden run: the filter's, or in an exact run those `--cases`
+ * names. `linkSpecimensSize0` links again what the run linked, so an exact run
+ * that picks it also runs the first linked case with `--threads` and without.
+ */
+export const goldenCases = (() => {
+  if (EXACT === null) {
+    return selectedCases
+  }
+  const specimens = picks("linkSpecimensSize0") ? linkedSpecimens() : []
+  return cases.filter((name) => EXACT.cases.has(name) || specimens.includes(name))
+})()
 // Only when a file case can run: no filter, a filter naming one, the guard of
 // the file-window wasi section below (which builds the fixture cases whatever
 // it matches), or a filter naming no case at all, which is another section's
@@ -816,6 +884,9 @@ export const reportCase = ({ steps }) => {
       case "log":
         console.log(step.text)
         break
+      case "off-host":
+        skip(step.offHost)
+        break
       case "specimen":
         keepSpecimen(step.key, step.specimen)
         break
@@ -825,8 +896,14 @@ export const reportCase = ({ steps }) => {
   }
 }
 // Section A's compile of each case the filter selected, `null` for one dealt
-// to another shard: what `caseReaders` below starts from.
-export const caseCompiles = new Map()
+// to another shard: what `caseReaders` below starts from. An exact run starts
+// each case its golden run leaves out at `null` too, so a section that reads
+// one compiles it.
+export const caseCompiles = new Map(
+  EXACT === null
+    ? []
+    : selectedCases.filter((name) => !goldenCases.includes(name)).map((name) => [name, null])
+)
 
 /**
  * The two ways a check below reads a golden case again. `compileOf(name)` is
@@ -1059,13 +1136,6 @@ export const noGetrandomHelper = (dir, label, allowed) => {
 // before the first dealt section, the `term-io` one below, because a section
 // that every shard used to repeat is dealt too: what decides where it runs has
 // to be known before it is reached.
-export const linkDir = path.join(root, "tests", "link")
-export const linkTests = fs.existsSync(linkDir)
-  ? fs
-      .readdirSync(linkDir)
-      .filter((d) => fs.existsSync(path.join(linkDir, d, "main.ts")))
-      .sort()
-  : []
 
 /** `indexOfAny`'s edge sets (empty, over 16 bytes, non-ASCII), each a link program run under Node after the loop. */
 export const INDEX_OF_ANY_EDGES = [
@@ -1089,43 +1159,58 @@ export const TEXT_REFUSALS = [
 ]
 
 /**
- * The link programs whose output a check after the loop reads: by path, from
- * `build/test/link/<name>/`. They always run in shard 1, the shard that makes
- * those checks; a new check that reads another program's output adds its name
- * here, or it reads nothing in a sharded run.
+ * The link programs whose output a section after the loop reads, by the
+ * section's key: by path, from `build/test/link/<name>/`. They always run in
+ * shard 1, the shard that makes those checks, and an exact run that picks the
+ * section runs them too. A new check that reads another program's output adds
+ * its name here, or it reads nothing in a sharded run.
  */
-export const LINK_READ_LATER = [
-  "async_await_all_retain",
-  "async_poller_fail",
-  "net_tls_resume_bench",
-  "par_dst_short",
-  "par_map_idle",
-  "par_map_join_small",
-  "par_map_reclaim",
-  "par_map_release",
-  "range_exit_export",
-  "range_export",
-  "range_export_dts",
-  "range_export_foreign",
-  "range_export_header",
-  "range_export_napi",
-  "range_export_napi_async",
-  "range_export_unproven",
-  ...INDEX_OF_ANY_EDGES,
-  ...TEXT_EDGES,
-  ...TEXT_REFUSALS.map(([name]) => name),
-  "std_compress_node",
-  "std_gzip_into",
-  "std_gzip_small",
-  "std_json_conformance",
-  "std_json_tokenizer",
-  "std_json_typed",
-  "std_json_value",
-  "std_temporal_zoned",
-  "thread_channel_string_many",
-  "thread_scope_reclaim",
-  "thread_task_release",
-]
+const SECTION_LINKS = {
+  parDstShort: ["par_dst_short"],
+  netTlsResumeBench: ["net_tls_resume_bench"],
+  threadChannelStringMany: [
+    "async_await_all_retain",
+    "async_poller_fail",
+    "par_map_idle",
+    "par_map_join_small",
+    "par_map_reclaim",
+    "par_map_release",
+    "thread_channel_string_many",
+    "thread_scope_reclaim",
+    "thread_task_release",
+  ],
+  stdJsonTokenizer: ["std_json_tokenizer"],
+  stdTextIndexOf: [
+    ...INDEX_OF_ANY_EDGES,
+    ...TEXT_EDGES,
+    ...TEXT_REFUSALS.map(([name]) => name),
+    "std_compress_node",
+    "std_gzip_into",
+    "std_gzip_small",
+    "std_json_conformance",
+    "std_json_typed",
+    "std_json_value",
+    "std_temporal_zoned",
+  ],
+  rangeExport: [
+    "range_exit_export",
+    "range_export",
+    "range_export_dts",
+    "range_export_foreign",
+    "range_export_header",
+    "range_export_napi",
+    "range_export_napi_async",
+    "range_export_unproven",
+  ],
+}
+export const LINK_READ_LATER = Object.values(SECTION_LINKS).flat()
+/** The programs an exact run links because a section it picks reads them. */
+const sectionLinks = [...(EXACT?.sections ?? [])].flatMap((key) => SECTION_LINKS[key] ?? [])
+/** Whether the run links the program `name`, in this shard or another. */
+export const linkPicked = (name) =>
+  EXACT === null ? !only || name.includes(only) : EXACT.links.has(name) || sectionLinks.includes(name)
+/** The programs the run links, in every shard: found at import, so that no section is credited with the listing. */
+export const pickedLinkTests = linkTests.filter(linkPicked)
 /** Whether the run's filter selects a section gated on any of `words`. */
 export const selects = (...words) => !only || words.some((word) => word.includes(only))
 /**
@@ -1330,6 +1415,13 @@ export const DEALT_SECTIONS = {
   },
   uiPrograms: { name: "the std/ui programs", selected: true, tail: true },
 }
+// An exact run deals the sections it names, and their own filters all pass.
+if (EXACT !== null) {
+  for (const [key, section] of Object.entries(DEALT_SECTIONS)) {
+    section.selected = picks(key)
+  }
+}
+
 /**
  * The shard each link program runs in, and the shard each of `DEALT_SECTIONS`
  * runs in: a greedy deal by cost, so that the shards finish together.
@@ -1353,7 +1445,7 @@ export const DEALT_SECTIONS = {
  * between them there, about half a second each. A rejection (`expected.err`)
  * compiles and stops, and costs a tenth of that.
  *
- * A filtered run deals only what its filter selects, and starts shard 1 at
+ * A filtered or exact run deals only what it selects, and starts shard 1 at
  * nothing, since the sections it alone runs are filtered too: dealt from the
  * whole table, the 188 `net_` programs the macOS `runtime-net` job runs fell
  * 1.3, 4.2, 7.4 and 7.6 minutes to its four shards rather than about 5 each.
@@ -1364,7 +1456,7 @@ export const { linkShard, sectionShard } = (() => {
   const cost = (name) => Math.max(costs.link[name] ?? 0, linkFloor(name))
   const shardOf = new Map()
   const load = Array.from({ length: SHARDS }, () => 0)
-  load[0] = only ? 0 : costs.shardOne
+  load[0] = only || EXACT !== null ? 0 : costs.shardOne
   const sections = new Map()
   const items = []
   for (const [key, section] of Object.entries(DEALT_SECTIONS)) {
@@ -1380,10 +1472,7 @@ export const { linkShard, sectionShard } = (() => {
       items.push({ section: key, cost: costs[key] ?? 1 })
     }
   }
-  for (const name of linkTests) {
-    if (only && !name.includes(only)) {
-      continue
-    }
+  for (const name of pickedLinkTests) {
     if (SHARDS === 1 || LINK_READ_LATER.includes(name)) {
       shardOf.set(name, 1)
       load[0] += cost(name)
@@ -1438,6 +1527,12 @@ export const linkProfile = (name, args = []) =>
 // harness compares the process exit code with `expected.code`; `expected.out` is the
 // expected stdout (empty for now). Other optional files:
 //   expected.err   compile must fail and stderr must contain this text
+//   expected.status  beside expected.err: the status the refused compile exits with, 1
+//                  (a diagnostic) without the file; 2 is a usage error. Any other
+//                  value, or no expected.err, fails the case. With it the
+//                  compile runs with NISH_SYSROOT empty, and the case is a counted
+//                  skip where its `--target` is the host's own or the host is not
+//                  Linux, since what `--link --target` refuses depends on the host
 //   expected.json  beside expected.err: the `--json` diagnostics of the refused compile,
 //                  one object per line and paths relative to the repository, compared
 //                  whole. One needle pins one diagnostic; this pins a program that has
@@ -1635,6 +1730,27 @@ export const runLinkProgram = async (name) => {
     record.irDelegated = true
     return record
   }
+  const usageRefusal = fs.existsSync(side("expected.status"))
+  const statusText = usageRefusal ? read("expected.status").trim() : "1"
+  if ((statusText !== "1" && statusText !== "2") || (usageRefusal && !fs.existsSync(side("expected.err")))) {
+    expect(
+      `link/${name}: expected.status is 1 or 2, beside an expected.err`,
+      false,
+      `expected.status: ${JSON.stringify(statusText)}`
+    )
+    return record
+  }
+  const refusedStatus = Number(statusText)
+  if (usageRefusal && targetAt >= 0) {
+    const hostTriple = `${process.arch === "arm64" ? "aarch64" : "x86_64"}-unknown-linux-gnu`
+    if (process.platform !== "linux" || args[targetAt + 1] === hostTriple) {
+      steps.push({
+        kind: "off-host",
+        offHost: `link/${name}: \`--link --target ${args[targetAt + 1]}\` is not refused this way on ${process.platform} ${process.arch}`,
+      })
+      return record
+    }
+  }
   // The link reads the suite's runtime cache, which concurrent links share
   // safely (CLI-5; see above).
   const r = await spawnAsync(
@@ -1648,16 +1764,16 @@ export const runLinkProgram = async (name) => {
       ...linkProfile(name, linkArgs),
       ...capsArgs,
     ]),
-    { cwd: root }
+    { cwd: root, ...(usageRefusal ? { env: { ...process.env, NISH_SYSROOT: "" } } : {}) }
   )
   const stderr = String(r.stderr)
 
   if (fs.existsSync(side("expected.err"))) {
     const needle = read("expected.err").trim()
     expect(
-      `link/${name}: rejected with "${needle}"`,
-      r.status === 1 && stderr.includes(needle),
-      stderr || "(compiled successfully)"
+      `link/${name}: rejected with "${needle}"${refusedStatus === 1 ? "" : `, exit ${refusedStatus}`}`,
+      r.status === refusedStatus && stderr.includes(needle),
+      `exit ${r.status}: ${stderr || "(compiled successfully)"}`
     )
     if (fs.existsSync(side("expected.json"))) {
       const json = await spawnAsync(NISH, panicScope([side("main.ts"), "-o", outDir, "--json", ...args]), {

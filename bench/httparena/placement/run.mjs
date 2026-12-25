@@ -14,7 +14,10 @@
 //     --local         the Nish image is setup.sh --local's: its rows name the
 //                     commit it was built from and are saved under
 //                     results/local/<commit>, never beside a release's. A
-//                     build of uncommitted changes takes --smoke only
+//                     build of uncommitted changes takes --smoke only.
+//                     A profile measured a second time, for a band too wide
+//                     to rank by, takes --results <that directory>/again, a
+//                     path from where the command runs
 //     --retry-failed  takes a failed run again, beside the record of the first
 //
 // The sides take turns inside a round and each round starts one side later, so
@@ -32,6 +35,7 @@ import path from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 
 import {
+  BUMP,
   buildProblem,
   entryDir,
   GROUPS,
@@ -227,11 +231,13 @@ const patchedFiles = (framework) =>
     : read("git", ["-C", arena, "diff", "--name-only", "--", `frameworks/${framework}`])
         .split("\n")
         .filter((file) => file !== "")
+const buildOf = (framework) => {
+  const patched = patchedFiles(framework)
+  const image = imageIds([`httparena-${framework}`])
+  return patched.includes(BUMP.file) ? { image, patched, bump: BUMP } : { image, patched }
+}
 const builds = Object.fromEntries(
-  [...new Set(SIDES.map((side) => side.framework))].map((framework) => [
-    framework,
-    { image: imageIds([`httparena-${framework}`]), patched: patchedFiles(framework) },
-  ])
+  [...new Set(SIDES.map((side) => side.framework))].map((framework) => [framework, buildOf(framework)])
 )
 const identityOf = (side) => ({ ...shared, ...builds[side.framework] })
 

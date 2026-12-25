@@ -266,6 +266,12 @@ other Linux architecture's triple (`aarch64-unknown-linux-gnu` on x86-64,
 given its C library in `NISH_SYSROOT` and `ld.lld` on `PATH`:
 [Cross-compiling](cross-compiling.md).
 
+**`--lib static` or `--lib shared`** — makes `--link <file>` write a library
+for a C host, a `.a` or a `.so`/`.dylib`, that shows only the program's
+exported functions and the runtime's `nish_` entry points. It needs
+`--emit-header <file.h>` too, and exits 2 without it:
+[Building a library for C](building-a-library.md).
+
 **`--host <file.ts>`** — makes that file a host module: a TypeScript file
 of the page's whose exported functions a `--target wasm32` build imports
 from the page. Repeat it for each one; a root `package.json`'s
@@ -703,13 +709,13 @@ Applied, `n / 2` reads `toI32(n / 2)`, and the warning is gone. Apply a
 run's edits together, from the end of the file back, each placed in the
 original text: `a / b / c` gets two edits that both insert `toI32(` at one
 place, and applied that way they nest, `toI32(toI32(a / b) / c)`. Wrapping
-arithmetic (`NL8007`) and `>>>` on an `i32` (`NL8008`) get no `review`: no
+arithmetic (`NL8007`) and `>>>` on an `i8`, `i16` or `i32` (`NL8008`) get no `review`: no
 spelling of them reads the same under Node without costing an instruction
 here. A division gets none either in a generic function; where an operand's
 type differs from the conversion's; for an `i64` or `u64`, which no
 conversion leaves alone; for a `/=` on a field, an element or a ranged
 target, or with a comment before it; or in a file that binds a name
-`toI32`, `toU8`, `toU16` or `toU32` of its own (a function, `const`,
+`toI32`, `toI8`, `toI16`, `toU8`, `toU16` or `toU32` of its own (a function, `const`,
 parameter, loop variable, field, method or import), which the edit would
 call instead of the conversion. The full list is NL8006's row in
 [the language reference](../../reference/language/semantics-decisions/diagnostics-and-debugging-flags.md).
