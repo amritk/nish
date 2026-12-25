@@ -163,8 +163,7 @@ Shared, own entries only, every stage: `docs/sqlite-cursor.md`,
 `docs/guide/using-nish/sqlite.md`, `docs/LANGUAGE.md` (the SQLite section),
 `docs/BENCHMARKS.md` (the cursor sections), `bench/sqlite/main.ts` and
 `bench/sqlite/run.mjs` (S2–S4: own workloads or variant only),
-`tests/run.js` (own sqlite checks), `tests/nish-cmp.js` (own `DECLARED`
-entries). Generated, regenerated with the repo's tooling, never hand-edited:
+`tests/run.js` (own sqlite checks), `tests/nish-cmp/` (a file of the PR's own). Generated, regenerated with the repo's tooling, never hand-edited:
 `tests/self/goldens/checked/**`, `docs/reference/**`, `scalar.config.json`,
 `docs/IR_COOKBOOK.md`, `tests/link/*/expected.caps.json`,
 `tests/wordings/*.err`, `docs/reference/diagnostics/**`,

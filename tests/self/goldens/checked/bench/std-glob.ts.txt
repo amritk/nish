@@ -385,7 +385,7 @@ function mergeParts(a: i32[][], b: i32[][]): i32[][] -> @nish.mergeParts
 function sortParts(parts: i32[][]): i32[][] -> @nish.sortParts
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.map$arr.i32$arr.arr.i32$fn.21.nish.sortParts$arrow0 nish.mergeParts nish_array_grow
-  pointer parts: size=0 writesThrough=false captured=false
+  pointer parts: size=0 writesThrough=true captured=false passedTo=nish.map$arr.i32$arr.arr.i32$fn.21.nish.sortParts$arrow0#0
   stackSites=0 stackLocals=0
   local +0:7 runs: i32[][][] (let)
   callee +0:25 map<i32[], i32[][], (part) => ...> -> @nish.map$arr.i32$arr.arr.i32$fn.21.nish.sortParts$arrow0
@@ -1974,7 +1974,7 @@ function GlobMini.spellOne(this: GlobMini, node: i32, group: boolean, codes: i32
   escaping: node
   calls: nish.GlobTable.charge nish.advance nish.classClose nish.dropCode nish.groupClose nish.map$i32$i32$fn.29.nish.GlobMini.spellOne$arrow0 nish.slotOf nish_array_grow
   pointer this: size=112 writesThrough=true captured=false
-  pointer codes: size=0 writesThrough=true captured=false passedTo=nish.groupClose#0 nish.classClose#0 nish.dropCode#0
+  pointer codes: size=0 writesThrough=true captured=false passedTo=nish.groupClose#0 nish.classClose#0 nish.dropCode#0 nish.map$i32$i32$fn.29.nish.GlobMini.spellOne$arrow0#0
   pointer nodes: size=0 writesThrough=true captured=false
   pointer lengths: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -2627,7 +2627,7 @@ function globExpandWithin(patterns: string[], root: string, maxDirectories: i32)
 function (alt) => ...(alt: GlobItem[]): boolean -> @nish.holdsNot$arrow0
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.some$$GlobItem$fn.13.nish.holdsNot
-  pointer alt: size=0 writesThrough=false captured=false
+  pointer alt: size=0 writesThrough=true captured=false passedTo=nish.some$$GlobItem$fn.13.nish.holdsNot#0
   stackSites=0 stackLocals=0
   callee +0:74 some<GlobItem, holdsNot> -> @nish.some$$GlobItem$fn.13.nish.holdsNot
 function (part) => ...(part: i32[]): i32[][] -> @nish.sortParts$arrow0

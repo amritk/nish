@@ -214,7 +214,7 @@ const computed = <C, T>(rt: Rt, ctx: C, fn: Derive<C, T>): Computed<C, T> => { c
 - a `tests/link` `expected.err` per new code (the next free code from `node scripts/gen-diagnostic-codes.mjs`)
 - `docs/LANGUAGE.md` "Function references" rule, `docs/IR_COOKBOOK.md` entry, and the [`docs/guide/language/function-references.md`](../../docs/guide/language/function-references.md) section
 
-A program NL1054 or NL2736 used to refuse that now compiles gets its `file: "exit"` `DECLARED` entries in `tests/nish-cmp.js`.
+A program NL1054 or NL2736 used to refuse that now compiles gets its `file: "exit"` `DECLARED` entries in a file of its own under `tests/nish-cmp/`.
 
 ## WP93 S2 — dispatch for sets wider than eight, measured
 
@@ -294,7 +294,7 @@ Each gets a negative that the pointer alone already provokes, rewritten through 
 - native and wasm32 round trips; negatives with `tests/link` `expected.err` per new code
 - `docs/LANGUAGE.md` "Closures" rule, cookbook entry, a [`docs/guide/language/functions.md`](../../docs/guide/language/functions.md) section
 - NL2731's rewritten message, and `docs/ARCHITECTURE.md:136-146`'s paragraph
-- `tests/nish-cmp.js` `DECLARED` entries for each refused corpus program this flips
+- `tests/nish-cmp/` `DECLARED` entries for each refused corpus program this flips
 
 ## WP93 S5 — a signals-shaped acceptance program and its cost
 

@@ -79,9 +79,44 @@ The other workflows: `rebuild.yml`, which builds the latest release again
 from its tag every week and compares it with what was published (SC-28);
 `release.yml`, `release-pr.yml` and `release-lock.yml`
 ([wp12-release.md](wp12-release.md#release-procedure)); `pr-title.yml`, which
-checks a pull request title with `changelog-gen.mjs --check-subject`; and
+checks a pull request title with `changelog-gen.mjs --check-subject`;
 `ct-timing.yml`, a weekly dudect-style timing test of the constant-time crypto
-code that files an issue rather than failing a pull request.
+code that files an issue rather than failing a pull request; and
+`nish-cmp-main.yml`, which compares `main` with a release that was just
+published ([below](#main-against-a-new-release)).
+
+### `main` against a new release
+
+`nish-cmp` compares a pull request with the newest release, so publishing one
+moves the reference under `main` itself. What merged after the release was cut,
+and every program the release before it did not have, is undeclared from that
+moment, and every up-to-date pull request goes red for a reason none of them
+caused. After 0.75.0 that lasted about eight hours (#3995).
+
+`nish-cmp-main.yml` says so instead. It takes the rows `seed-matrix.sh` gives
+`nish-cmp`, runs the same two passes (with sidecars, then `--no-sidecars` over
+the programs both compilers refuse) with `tests/nish-cmp.js --report`, which
+writes every undeclared file where the text prints the first 20, and gives the
+reports to `scripts/nish-cmp-main.mjs`. That keeps one open issue, labelled
+`nish-cmp-main`: every undeclared file with the rows that saw it, the commits on
+`main` after the release's tag, and any pass that left no result. A rerun
+rewrites the issue and comments on it; a run that agrees closes it. The run is
+red while they differ. It declares, pushes and merges nothing: the fix is a pull
+request that adds the declarations.
+
+`release.yml`'s `nish-cmp-main` job dispatches it on `main` once `release` has
+published. The dispatch is what makes it run: the release is made with
+`GITHUB_TOKEN`, and an event that token causes starts no workflow, except
+`workflow_dispatch` and `repository_dispatch`, so `on: release` would never
+fire. No job waits for that one, so it holds up nothing in the release. After
+the fix merges, or to look at any other time:
+
+```bash
+gh workflow run nish-cmp-main.yml --ref main
+```
+
+`node tests/run.js nish-cmp-main` holds the workflow to `ci.yml`'s rows, tools
+and passes, and the script to the issue it keeps.
 
 `--delegate-fixed-point` makes `tests/run.js` record its own copy of the
 bootstrap fixed point (`IR(stage1) == IR(stage2)`, `stage3 == stage2`, about
@@ -150,7 +185,7 @@ is, which is the better trade.
 
 | Lane | Jobs | Runs when a changed path is under |
 | --- | --- | --- |
-| `nish_cmp` | `nish-cmp` | the compiler (`src/`, `std/`, `runtime/`, `scripts/`, `bin/`, `nish-capabilities.lock.json`) or the corpus (`tests/cases`, `examples`, `docs/cookbook`, `bench`, `tests/parser`, `tests/differential`, `tests/link`, `tests/self`, `tests/nish-cmp.js`, `tests/pool.js`, `tests/driver.c`, `CHANGELOG.md`, `changelog/`) |
+| `nish_cmp` | `nish-cmp` | the compiler (`src/`, `std/`, `runtime/`, `scripts/`, `bin/`, `nish-capabilities.lock.json`) or the corpus (`tests/cases`, `examples`, `docs/cookbook`, `bench`, `tests/parser`, `tests/differential`, `tests/link`, `tests/self`, `tests/nish-cmp.js`, `tests/nish-cmp-declared.js`, `tests/nish-cmp/`, `tests/pool.js`, `tests/driver.c`, `CHANGELOG.md`, `changelog/`) |
 | `elision` | `nish-cmp-elision` | the same as `nish_cmp` |
 | `bootstrap` | `bootstrap` | the compiler, `tests/nish/`, `tests/self/`, and `tests/cases/` and `tests/link/` (the built `nish-cli` compiles fixtures from both) |
 | `sha256_macos`, `fuzz` | `sha256-macos`, `fuzz-smoke` | the compiler, any file under `tests/` but `tests/ci-scope/` (a `tests/run.js` section can open any fixture there), `bench/`, `examples/` |
