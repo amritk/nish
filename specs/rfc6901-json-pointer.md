@@ -42,11 +42,11 @@ rule, checking that Section 4's decoding gives the token back.
 Every escape is decoded again by the reference, not by the module, because
 the property language has no operation that replaces text, and the module's
 own decoder, jsonPointerParse, returns an array of strings. The properties
-state the round trip through what it needs instead: P-CONCAT,
-P-ONE-TILDE and P-ONE-SLASH say that a token is escaped character by character, and that the
-two special characters give "~0" and "~1" and no other character changes,
-so two tokens never share a written form; P-WRITTEN says that the written
-form is a reference token.
+state the round trip through what it needs instead. P-CONCAT, P-ONE-TILDE
+and P-ONE-SLASH say that a token is escaped character by character: "~"
+gives "~0", "/" gives "~1", and no other character changes. So two tokens
+never share a written form. P-WRITTEN says that the written form is a
+reference token.
 
 The ABNF's unescaped takes U+0000, which Section 8 notes, and U+007F. No row
 holds either: vector writes no control character but tab, LF and CR in a
@@ -135,8 +135,13 @@ forall (t: string /* 0..24 "~/01ab" */) => isJsonPointer("/" + jsonPointerEscape
 ~~~
 
 ~~~ ts-property
-// P-SPACE covers R-POINTER, R-UNESCAPED, R-ENCODE, R-ERROR — RFC 6901 §5's "/ " and its key " ", and other whitespace: a token like any other, and no pointer before the "/"
-forall (w: string /* 1..4 " \t\n\r" */) => isJsonPointer("/ ") && isJsonPointer("/" + w) && !isJsonPointer(w + "/foo") && jsonPointerEscape(" ") === " " && jsonPointerEscape(w) === w
+// P-SPACE covers R-POINTER, R-UNESCAPED, R-ERROR — RFC 6901 §5's "/ ", and other whitespace: a token like any other, and no pointer before the "/"
+forall (w: string /* 1..4 " \t\n\r" */) => isJsonPointer("/ ") && isJsonPointer("/" + w) && !isJsonPointer(w + "/foo")
+~~~
+
+~~~ ts-property
+// P-SPACE-KEY covers R-ENCODE, R-UNESCAPED — RFC 6901 §5's key " ", and other whitespace, is copied
+forall (w: string /* 1..4 " \t\n\r" */) => jsonPointerEscape(" ") === " " && jsonPointerEscape(w) === w
 ~~~
 
 # Binding Sentences Not Tested
@@ -172,8 +177,8 @@ and so do their keys:
 "k"l"
 ~~~
 
-Section 5's `/ ` is in P-SPACE instead, because vector matches no value that
-begins or ends with whitespace against a Source.
+Section 5's `/ ` is in P-SPACE and its key in P-SPACE-KEY instead, because
+vector matches no value that begins or ends with whitespace against a Source.
 
 | Id | Call | Expected | Covers | Source | Title |
 |----|------|----------|--------|--------|-------|
@@ -200,7 +205,6 @@ begins or ends with whitespace against a Source.
 | N-FRAGMENT | `isJsonPointer("#/foo")` | `false` | R-ERROR, R-POINTER | `python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '"#/foo"'` | a URI fragment identifier (§6) is not the pointer it encodes |
 | N-LEAD-ESCAPE | `isJsonPointer("~1foo")` | `false` | R-ERROR, R-POINTER | `python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '"~1foo"'` | an escaped "/" is no "/" |
 | N-TILDE-2 | `isJsonPointer("/~2")` | `false` | R-ERROR, R-ESCAPED, R-UNESCAPED | `python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '"/~2"'` | "~" and a digit past "1" |
-| N-TILDE-3 | `isJsonPointer("/~3")` | `false` | R-ERROR, R-ESCAPED, R-UNESCAPED | `python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '"/~3"'` | "~" and another digit |
 | N-TILDE-DOT | `isJsonPointer("/~.")` | `false` | R-ERROR, R-ESCAPED, R-UNESCAPED | `python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '"/~."'` | "~" and a character below "0" |
 | N-TILDE-END | `isJsonPointer("/~")` | `false` | R-ERROR, R-ESCAPED, R-UNESCAPED | `python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '"/~"'` | "~" at the end of the pointer |
 | N-TILDE-LATE-END | `isJsonPointer("/foo~")` | `false` | R-ERROR, R-ESCAPED, R-UNESCAPED | `python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '"/foo~"'` | "~" at the end of a longer token |

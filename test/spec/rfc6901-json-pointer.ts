@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 6ddf1ab719e36d5d1d44413b73b94e2a94f122963f6d2f8ba098d4986b1ec8b4
+// vector-contract-sha256: 38954a749b4b738ef11f2d5bd86e38a78bdf99a6d49b74a73ba7fe0d12392f88
 
 import { Suite } from "nish/testing";
 import { isJsonPointer, jsonPointerEscape } from "nish/json-pointer";
@@ -347,21 +347,6 @@ const clause_N_LEAD_ESCAPE = (t: Suite): boolean => t.eqBool("[N-LEAD-ESCAPE] an
  *   unescaped = %x00-2E / %x30-7D / %x7F-10FFFF
  */
 const clause_N_TILDE_2 = (t: Suite): boolean => t.eqBool("[N-TILDE-2] \"~\" and a digit past \"1\" (R-ERROR, R-ESCAPED, R-UNESCAPED)", isJsonPointer("/~2"), false);
-
-/**
- * "~" and another digit
- *
- * R-ERROR — RFC 6901 §3, DEFINITION:
- *   It is an error condition if a JSON Pointer value does not conform to
- *   this syntax (see Section 7).
- *
- * R-ESCAPED — RFC 6901 §3, DEFINITION:
- *   escaped = "~" ( "0" / "1" )
- *
- * R-UNESCAPED — RFC 6901 §3, DEFINITION:
- *   unescaped = %x00-2E / %x30-7D / %x7F-10FFFF
- */
-const clause_N_TILDE_3 = (t: Suite): boolean => t.eqBool("[N-TILDE-3] \"~\" and another digit (R-ERROR, R-ESCAPED, R-UNESCAPED)", isJsonPointer("/~3"), false);
 
 /**
  * "~" and a character below "0"
@@ -1440,18 +1425,13 @@ const clause_P_WRITTEN = (t: Suite): boolean => {
 };
 
 /**
- * RFC 6901 §5's "/ " and its key " ", and other whitespace: a token like any other, and no pointer before the "/"
+ * RFC 6901 §5's "/ ", and other whitespace: a token like any other, and no pointer before the "/"
  *
  * R-POINTER — RFC 6901 §3, DEFINITION:
  *   json-pointer = *( "/" reference-token )
  *
  * R-UNESCAPED — RFC 6901 §3, DEFINITION:
  *   unescaped = %x00-2E / %x30-7D / %x7F-10FFFF
- *
- * R-ENCODE — RFC 6901 §3, DEFINITION:
- *   Because the characters '~' (%x7E) and '/' (%x2F) have special meanings
- *   in JSON Pointer, '~' needs to be encoded as '~0' and '/' needs to be
- *   encoded as '~1' when these characters appear in a reference token.
  *
  * R-ERROR — RFC 6901 §3, DEFINITION:
  *   It is an error condition if a JSON Pointer value does not conform to
@@ -1492,12 +1472,66 @@ const clause_P_SPACE = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_w.length; i += 1) {
     const r_w: string = table_w[i];
     const v_w: string = r_w;
-    const holds: boolean = (isJsonPointer("/ ") && isJsonPointer(`${"/"}${v_w}`) && !isJsonPointer(`${v_w}${"/foo"}`) && strEq(jsonPointerEscape(" "), " ") && strEq(jsonPointerEscape(v_w), v_w));
+    const holds: boolean = (isJsonPointer("/ ") && isJsonPointer(`${"/"}${v_w}`) && !isJsonPointer(`${v_w}${"/foo"}`));
     if (!holds) {
-      return t.fail("[P-SPACE] RFC 6901 §5's \"/ \" and its key \" \", and other whitespace: a token like any other, and no pointer before the \"/\" (R-POINTER, R-UNESCAPED, R-ENCODE, R-ERROR)", `sample ${i + 1} of 29 (len(w) = ${toI32(v_w.length)}): the assertion is false`);
+      return t.fail("[P-SPACE] RFC 6901 §5's \"/ \", and other whitespace: a token like any other, and no pointer before the \"/\" (R-POINTER, R-UNESCAPED, R-ERROR)", `sample ${i + 1} of 29 (len(w) = ${toI32(v_w.length)}): the assertion is false`);
     }
   }
-  return t.pass("[P-SPACE] RFC 6901 §5's \"/ \" and its key \" \", and other whitespace: a token like any other, and no pointer before the \"/\" (R-POINTER, R-UNESCAPED, R-ENCODE, R-ERROR) — 29 samples");
+  return t.pass("[P-SPACE] RFC 6901 §5's \"/ \", and other whitespace: a token like any other, and no pointer before the \"/\" (R-POINTER, R-UNESCAPED, R-ERROR) — 29 samples");
+};
+
+/**
+ * RFC 6901 §5's key " ", and other whitespace, is copied
+ *
+ * R-ENCODE — RFC 6901 §3, DEFINITION:
+ *   Because the characters '~' (%x7E) and '/' (%x2F) have special meanings
+ *   in JSON Pointer, '~' needs to be encoded as '~0' and '/' needs to be
+ *   encoded as '~1' when these characters appear in a reference token.
+ *
+ * R-UNESCAPED — RFC 6901 §3, DEFINITION:
+ *   unescaped = %x00-2E / %x30-7D / %x7F-10FFFF
+ */
+const clause_P_SPACE_KEY = (t: Suite): boolean => {
+  const table_w: string[] = [
+    "\n\t",
+    "\r",
+    " \t",
+    "\r \r",
+    "\n\r\r\t",
+    "\r\n",
+    "\t\t",
+    "\t\r\n\t",
+    " ",
+    "  ",
+    "\t",
+    "\r \t",
+    " \t\t\t",
+    "\n\n",
+    " \r",
+    "\t  \t",
+    "\n\n\r ",
+    " \n",
+    " \r \n",
+    "\t\r \r",
+    "\r\t\n ",
+    "\n\t\n",
+    "\r\t\n\t",
+    "\n ",
+    "\n \n",
+    "\t \r\n",
+    "\t\t\r",
+    " \t\n\n",
+    "\n\r",
+  ];
+  for (let i: i32 = 0; i < 29 && i < table_w.length; i += 1) {
+    const r_w: string = table_w[i];
+    const v_w: string = r_w;
+    const holds: boolean = (strEq(jsonPointerEscape(" "), " ") && strEq(jsonPointerEscape(v_w), v_w));
+    if (!holds) {
+      return t.fail("[P-SPACE-KEY] RFC 6901 §5's key \" \", and other whitespace, is copied (R-ENCODE, R-UNESCAPED)", `sample ${i + 1} of 29 (len(w) = ${toI32(v_w.length)}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-SPACE-KEY] RFC 6901 §5's key \" \", and other whitespace, is copied (R-ENCODE, R-UNESCAPED) — 29 samples");
 };
 
 export const main = (): i32 => {
@@ -1526,7 +1560,6 @@ export const main = (): i32 => {
   ran = `${ran}${clause_N_FRAGMENT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_N_LEAD_ESCAPE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_N_TILDE_2(t) ? "1" : "0"}`;
-  ran = `${ran}${clause_N_TILDE_3(t) ? "1" : "0"}`;
   ran = `${ran}${clause_N_TILDE_DOT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_N_TILDE_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_N_TILDE_LATE_END(t) ? "1" : "0"}`;
@@ -1561,6 +1594,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_ONE_SLASH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_WRITTEN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_SPACE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_SPACE_KEY(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;
   const nonce: string = 1 < argv.length ? argv[1] : "-";

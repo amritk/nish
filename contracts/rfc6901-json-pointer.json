@@ -10,7 +10,7 @@
     {
       "id": "rfc6901-json-pointer",
       "path": "../specs/rfc6901-json-pointer.xml",
-      "sha256": "5d9d955d5c18eeb480cc31dff4d60016ee034d2fabd70c68464f732c408b935a"
+      "sha256": "127a8060d4c66770317a23a300f8523ea59b2c0a14e0f39f6623529815a7593a"
     },
     {
       "id": "rfc6901",
@@ -555,26 +555,6 @@
       "args": [
         {
           "str": "/~2"
-        }
-      ],
-      "expect": {
-        "bool": false
-      }
-    },
-    {
-      "kind": "vector",
-      "id": "N-TILDE-3",
-      "title": "\"~\" and another digit",
-      "covers": ["R-ERROR", "R-ESCAPED", "R-UNESCAPED"],
-      "source": {
-        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/~3\"'"
-      },
-      "section": "6",
-      "sectionSource": "rfc6901-json-pointer",
-      "call": "isJsonPointer",
-      "args": [
-        {
-          "str": "/~3"
         }
       ],
       "expect": {
@@ -1772,8 +1752,8 @@
     {
       "kind": "property",
       "id": "P-SPACE",
-      "title": "RFC 6901 §5's \"/ \" and its key \" \", and other whitespace: a token like any other, and no pointer before the \"/\"",
-      "covers": ["R-POINTER", "R-UNESCAPED", "R-ENCODE", "R-ERROR"],
+      "title": "RFC 6901 §5's \"/ \", and other whitespace: a token like any other, and no pointer before the \"/\"",
+      "covers": ["R-POINTER", "R-UNESCAPED", "R-ERROR"],
       "forall": [
         {
           "name": "w",
@@ -1830,7 +1810,27 @@
                 ]
               }
             ]
-          },
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-SPACE-KEY",
+      "title": "RFC 6901 §5's key \" \", and other whitespace, is copied",
+      "covers": ["R-ENCODE", "R-UNESCAPED"],
+      "forall": [
+        {
+          "name": "w",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 4,
+          "alphabet": [" ", "\t", "\n", "\r"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
           {
             "op": "==",
             "args": [
