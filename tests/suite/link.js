@@ -7747,11 +7747,11 @@ export const twice = (n: number): number => n + n;
     )
     const sharedExt = IS_MACHO ? "dylib" : "so"
     // Compiles the library into its own directory, with its header beside it.
-    const buildLibrary = async (dir, kind, args) => {
+    const buildLibrary = async (dir, kind, args, source = lib) => {
       const out = path.join(work, dir)
       fs.mkdirSync(out, { recursive: true })
       const file = path.join(out, `libhost.${kind === "static" ? "a" : sharedExt}`)
-      const line = [lib, "-o", `${out}/`]
+      const line = [source, "-o", `${out}/`]
       line.push("--emit-header", path.join(out, "lib.h"), "--lib", kind, "--link", file, ...args)
       return {
         out,
@@ -8041,6 +8041,85 @@ export const twice = (n: number): number => n + n;
         shown(r)
       )
     }
+
+    // WP99 S8: a C variable the library reads is C's, so no list of the
+    // library's exports names it, `export declare` or not. The host has
+    // variables of the same names, which meet the library's own in a link if
+    // one is exported.
+    const cGlobals = path.join(work, "c-globals")
+    fs.mkdirSync(path.join(cGlobals, "c"), { recursive: true })
+    const globalsLib = path.join(cGlobals, "lib.ts")
+    fs.writeFileSync(
+      globalsLib,
+      `import { readStruct } from "nish:unsafe";
+
+declare class Spot {
+  x: i32;
+  y: i32;
+}
+declare const limit: i32;
+export declare let level: i32;
+declare const origin: Spot & CPtr;
+
+export const lift = (by: i32): i32 => {
+  const at: Spot = readStruct(origin);
+  level += by;
+  return level + limit + at.y;
+};
+`
+    )
+    fs.writeFileSync(
+      path.join(cGlobals, "c", "state.c"),
+      "const int limit = 7;\nint level = 10;\nstruct { int x, y; } origin = {1, 2};\n"
+    )
+    fs.writeFileSync(
+      path.join(cGlobals, "package.json"),
+      '{ "name": "c-globals", "private": true, "nish": { "link": { "sources": ["c/state.c"] } } }\n'
+    )
+    const globalsHost = path.join(cGlobals, "host.c")
+    fs.writeFileSync(
+      globalsHost,
+      `#include "lib.h"
+#include <stdio.h>
+int limit = 100, level = 200, origin = 300;
+int main(void) {
+  nish_init(NISH_LIB_THREADS, NISH_LIB_ABI);
+  printf("%d ", (int)lift(3));
+  printf("%d %d %d\\n", limit, level, origin);
+  return 0;
+}
+`
+    )
+    const globalsNm = IS_MACHO ? "nm" : (["llvm-nm", "llvm-nm-18"].find(has) ?? "nm")
+    await Promise.all(
+      ["static", "shared"].map(async (kind) => {
+        const { out, file, built } = await buildLibrary(`c-globals-${kind}`, kind, [], globalsLib)
+        const header = built.status === 0 ? fs.readFileSync(path.join(out, "lib.h"), "utf8") : ""
+        check(
+          `interop-lib c-globals-${kind}: the header declares the function and none of the C variables it reads`,
+          /\blift\(/.test(header) && !/\b(limit|level|origin)\b/.test(header),
+          `${shown(built)}\n${header}`
+        )
+        const flags = IS_MACHO ? ["-gU"] : ["-g", "--defined-only", ...(kind === "shared" ? ["-D"] : [])]
+        const nm = spawnSync(globalsNm, [...flags, file], limit)
+        const variables = nm.stdout.split("\n").filter((l) => /\b_?(limit|level|origin)$/.test(l))
+        check(
+          `interop-lib c-globals-${kind}: the library exports the function and no C variable`,
+          nm.status === 0 && /\b_?lift$/m.test(nm.stdout) && variables.length === 0,
+          shown(nm)
+        )
+        const exe = path.join(out, "host")
+        const line = ["-Wall", "-Werror", "-I", out, "-I", path.join(root, "runtime"), globalsHost, file]
+        line.push(`-Wl,-rpath,${out}`, "-lm", "-pthread", "-o", exe)
+        const linked = spawnSync("clang", line, limit)
+        const ran = linked.status === 0 ? spawnSync(exe, [], limit) : linked
+        check(
+          `interop-lib c-globals-${kind}: a host with variables of those names links it, and each side keeps its own`,
+          ran.status === 0 && ran.stdout === "22 100 200 300\n",
+          shown(ran)
+        )
+      })
+    )
   }
 }
 
