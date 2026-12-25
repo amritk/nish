@@ -77,6 +77,7 @@ import {
   linkSpecimensSize0Sections,
   cImportSections,
   cImport2Sections,
+  interopLibSections,
   stdJsonValueRangesSections,
   yamlJsonOptionsNodeSections,
   stdJsonRecoverSections,
@@ -318,6 +319,7 @@ cryptoPkiPublicSuffixSections()
 signalsSections()
 netSseAllocSections()
 await ctAsmConstantTimeSections()
+await interopLibSections()
 tfbLockStressSections()
 cryptoDitSections()
 await netRelayF64Sections()

@@ -82,7 +82,7 @@ ones.
   it with the library, and neither are `buffer`, `nonnull` and `nullable`
   (D11 moves all four into the header).
 - **A host must build with the library's `NISH_THREADS` setting**
-  (`runtime/nish.h:49`). Nothing checks that it did (S14).
+  (`runtime/nish.h:49`). `nish_init` checks that it did (S14).
 
 ## 3. Measured: what `nish c-import` binds today
 
@@ -481,6 +481,9 @@ of the root package (S11):
     version, and `nish_init` checks both. A host built otherwise fails at
     startup with a message, not with corrupt TLS.
   - A host can scope the arena per call (`nish_arena_mark`/`release`).
+  - Landed as `nish <file> --link <out> --lib static|shared`: the compiler has
+    no `build` subcommand, so `--lib` says what `--link` writes. It needs
+    `--emit-header`, whose checks decide what C can call.
 - **Panic policy at an export (D5, decided).** The host installs a hook
   (`nish_set_panic_hook`) that runs with the message before the process
   aborts. Recoverable errors are `Result`s. Nish does not unwind into the

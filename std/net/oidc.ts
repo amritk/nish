@@ -587,6 +587,47 @@ const oidcMakeKey = (json: JsonDocument, o: JsonValue, alg: i32): JwtKey | null 
   return point === null ? null : jwtEcKey(alg, point)
 }
 
+/** What a JWK's `key_ops` came to: whether it is malformed, and whether it leaves the key free to verify. */
+class OidcKeyOps {
+  wrong: boolean = false
+  verifies: boolean = true
+}
+
+/**
+ * Read `key_ops` of `o` (RFC 7517 section 4.3): an array of case-sensitive
+ * strings, none of them twice. Absent, it says nothing against the key; an
+ * array without `"verify"`, the empty one included, does not let it verify.
+ */
+const readKeyOps = (json: JsonDocument, o: JsonValue): OidcKeyOps => {
+  const out: OidcKeyOps = new OidcKeyOps()
+  const list: JsonValue = json.get(o, "key_ops")
+  if (list < 0) {
+    return out
+  }
+  out.verifies = false
+  if (json.kind(list) !== JSON_VALUE_ARRAY) {
+    out.wrong = true
+    return out
+  }
+  const seen: Set<string> = new Set<string>()
+  const n: i32 = json.length(list)
+  for (let i: i32 = 0; i < n; i += 1) {
+    const v: JsonValue = json.at(list, i)
+    if (json.kind(v) !== JSON_VALUE_STRING) {
+      out.wrong = true
+      return out
+    }
+    const op: string = json.string(v)
+    if (seen.has(op)) {
+      out.wrong = true
+      return out
+    }
+    seen.add(op)
+  }
+  out.verifies = seen.has("verify")
+  return out
+}
+
 /** What one JWK came to: a key, a skip, or the reason the whole set is refused. */
 class OidcEntry {
   key: JwtKey | null = null
@@ -616,11 +657,16 @@ const oidcEntry = (json: JsonDocument, o: JsonValue): OidcEntry => {
     out.error = OIDC_ERR_JSON
     return out
   }
+  const ops: OidcKeyOps = readKeyOps(json, o)
+  if (ops.wrong) {
+    out.error = OIDC_ERR_JSON
+    return out
+  }
   if (kid.present && !oidcKidAllowed(kid.text)) {
     out.error = OIDC_ERR_KEY
     return out
   }
-  if (use.present && use.text !== "sig") {
+  if ((use.present && use.text !== "sig") || !ops.verifies) {
     return out
   }
   const named: i32 = algName.present ? oidcAlgByName(algName.text) : 0
@@ -665,10 +711,15 @@ const oidcEntry = (json: JsonDocument, o: JsonValue): OidcEntry => {
  *    set (`OIDC_ERR_PRIVATE`), whatever its `use` or type: a publisher that
  *    leaks a private or symmetric key has a set no verifier should trust.
  * 3. An entry without `kty`, or whose `kty`, `use`, `alg`, `kid` or `crv` is
- *    present and not a string, refuses the set (`OIDC_ERR_JSON`).
+ *    present and not a string, refuses the set (`OIDC_ERR_JSON`), and so does
+ *    one whose `key_ops` is present and not an array of strings, or names a
+ *    value twice (RFC 7517 section 4.3).
  * 4. A `kid` that is not 1 to `OIDC_MAX_KID` bytes of printable ASCII refuses
  *    the set (`OIDC_ERR_KEY`), whatever the entry's `use`.
- * 5. An entry whose `use` is present and not `"sig"` is skipped.
+ * 5. An entry whose `use` is present and not `"sig"`, or whose `key_ops` is
+ *    present and does not hold `"verify"`, is skipped. Each member is read on
+ *    its own, so where the two disagree the entry is skipped. The values are
+ *    case-sensitive, and an empty `key_ops` allows nothing.
  * 6. An entry whose `alg` names an algorithm `nish/crypto/jwt` does not have
  *    is skipped.
  * 7. An entry whose `kty`/`crv` is not RSA, EC P-256, EC P-384 or OKP Ed25519

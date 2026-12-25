@@ -1,6 +1,6 @@
 ---
 name: WP97 — Nish in Vite apps and every Vite-based framework
-overview: A Nish module can already reach a Vite page as wasm, but no Vite app can call Nish from server code, and no component can react to a Nish module's state. Target Vite itself rather than named frameworks. Add a socket-free request entry (HTTP/1.1 bytes in and out over the existing codec and serve.ts handler), a Web Fetch adapter over a Node addon, SSR entries in nish/vite, and a framework-neutral store with thin React, Vue and Solid bindings. Any Vite meta-framework (Nuxt, TanStack Start, SolidStart, SvelteKit, Astro, React Router) then uses Nish through the seams they all share, while component rendering stays with the framework.
+overview: A Nish module can already reach a Vite page as wasm, but no Vite app can call Nish from server code, and no component can react to a Nish module's state. Target Vite itself rather than named frameworks. Add a socket-free request entry (HTTP/1.1 bytes in and out over the existing codec and serve.ts handler), a Web Fetch adapter over a Node addon, SSR entries in nish/vite, and a framework-neutral store with thin React, Vue and Solid bindings. Then replace that store with one built on nish/signals (S9 to S14), where one Nish class holds the state for a nish/ui app and for a web page. Any Vite meta-framework (Nuxt, TanStack Start, SolidStart, SvelteKit, Astro, React Router) then uses Nish through the seams they all share, while component rendering stays with the framework.
 priority: 310
 labels: [ready]
 issue: 2716
@@ -139,6 +139,139 @@ stages:
       - id: s8-plan
         content: Write this stage's plan once WP54 ships async on wasm — see WP97 S8
         status: pending
+  - id: s9-multi-file
+    title: WP97 S9 — nish/vite builds an entry that imports other modules
+    goal: An entry that imports nish/signals, another std module or the app's own Nish files builds and serves through nish/vite, and an edit to any file it reads reloads the page.
+    verification: node tests/run.js vite && node tests/run.js web_store && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    labels: [needs-decision]
+    issue: 4050
+    todos:
+      - id: s9-compile
+        content: Compile each entry into a fresh directory with -o dir/, link every .ll the compiler wrote, and decide whether the runtime is needed over all of them — see WP97 S9
+        status: pending
+      - id: s9-watch
+        content: Watch every source file the build read, taken from the source_filename line of each .ll, and rebuild and reload when one changes — see WP97 S9
+        status: pending
+      - id: s9-serve
+        content: Under vite serve, run an entry that reads a nish/ package module as wasm, and keep an entry of only the app's files as TypeScript — see WP97 S9
+        status: pending
+      - id: s9-tests
+        content: Extend the vite checks with an entry over nish/signals run by a dev server, one over a second local file, a removed import that must not link the old .ll, and an edit to the second file — see WP97 S9
+        status: pending
+      - id: s9-docs
+        content: Drop the one-file limit from interop.md and store.md — see WP97 S9
+        status: pending
+  - id: s10-strings-in
+    title: WP97 S10 — a page passes a string to a wasm export
+    goal: An exported wasm function with a string parameter is called from JavaScript with an ordinary string, with no buffer in the page's code.
+    verification: node tests/run.js wasm && node tests/run.js host-import && node tests/run.js runtime-budget && node tests/run.js c-symbols && node examples/gfx/demos/build.mjs --check && node examples/break-web/build.mjs --check && node tests/run.js selfhost && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/security-scope.mjs && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    labels: [needs-decision]
+    issue: 4051
+    todos:
+      - id: s10-cross
+        content: Let a string parameter cross in wasmType, wasmCrosses, wasmSkipReason and the emitted .d.ts, for every export form that already carries a string result — see WP97 S10
+        status: pending
+      - id: s10-loader
+        content: Add a runtime helper that builds a Nish string from bytes the page wrote, mark it as a crossing in the emitter and export it in build.sh, and have the loader encode with encodeInto and pass the one pointer it answers, leaving the loader of a module with no string parameter byte-identical — see WP97 S10
+        status: pending
+      - id: s10-tests
+        content: Add the round trip (empty, ASCII, astral, a lone surrogate, 1 MiB), a call that panics after its argument crossed, a growth of memory during the encode, and one-memory and two-memory runs of each — see WP97 S10
+        status: pending
+      - id: s10-docs
+        content: Update the wasm-host security record, LANGUAGE.md, the interop guide and every place that says a string crosses only as a result — see WP97 S10
+        status: pending
+  - id: s11-list-signal
+    title: WP97 S11 — ListSignal, a list in nish/signals that knows which items changed
+    goal: nish/signals has a list signal whose readers rerun when it changes and whose items each carry a stamp, so a reader can tell which items are new without comparing them.
+    verification: node tests/run.js signals && node tests/run.js std-panics && node scripts/gen-reference.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    labels: [needs-decision]
+    issue: 4052
+    todos:
+      - id: s11-list
+        content: Add ListSignal with push, set, insert, remove, retain, clear, at and length, a count Ref and a version Ref, each write giving the written item a new stamp that moves with it — see WP97 S11
+        status: pending
+      - id: s11-tests
+        content: Add tests/cases/signals_list with every operation at the first, middle, last and out-of-range index, stamps after each, a computed and an effect over the list, and stamp renumbering — see WP97 S11
+        status: pending
+      - id: s11-bench
+        content: Add bench/std-signals-list.ts and record its instruction count, with a retain over 10,000 items that stays linear — see WP97 S11
+        status: pending
+      - id: s11-docs
+        content: Document it in signals.md and show it feeding a virtualList count in ui.md — see WP97 S11
+        status: pending
+  - id: s12-store-class
+    title: WP97 S12 — an exported store class reaches the page
+    goal: nish --target wasm32 --emit-dts accepts an entry that exports a store class and writes a loader and a .d.ts through which JavaScript creates instances, calls their public methods and watches their public signals.
+    verification: node tests/run.js store_class && node tests/run.js wasm && node tests/run.js host-import && node tests/run.js wasm-size && node tests/run.js selfhost && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/gen-diagnostic-codes.mjs --check && NISH=build/nish bash docs/cookbook/regen.sh --check && node scripts/security-scope.mjs && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    labels: [needs-decision]
+    issue: 4053
+    todos:
+      - id: s12-recognise
+        content: Recognise a store class in a wasm32 entry by its constructor and treat its methods as reached only through the generated bridge in hostVisible and refuseHostReferences — see WP97 S12
+        status: pending
+      - id: s12-bridge
+        content: Generate the bridge as a Nish module added after parsing and before checking, holding instances in a root table and exporting create, dispose, each public method, each signal read, watch, unwatch and the dirty list — see WP97 S12
+        status: pending
+      - id: s12-items
+        content: Carry a ListSignal of a class whose public fields are readonly scalars and strings, with an export that gives its stamps and one that gives one item's fields — see WP97 S12
+        status: pending
+      - id: s12-loader
+        content: Write the loader's class descriptor and the .d.ts, with only the public members of the class — see WP97 S12
+        status: pending
+      - id: s12-refusals
+        content: Refuse each unsupported public member, constructor parameter, item field and field a root cannot hold, private ones included, with a diagnostic that names the rewrite — see WP97 S12
+        status: pending
+      - id: s12-tests
+        content: Add the store_class check, the size row for the todo store, the golden IR, the negative tests and the security record rows — see WP97 S12
+        status: pending
+  - id: s13-create-store
+    title: WP97 S13 — nish/store, createStore and the signal hooks
+    goal: A page imports a Nish class, makes a shared store or as many separate ones as it wants with createStore, and a component re-renders only when the signal it uses changes, with types and no list of read-only exports.
+    verification: node tests/run.js web_signals_store && node tests/run.js vite && node tests/run.js web_store && node tests/run.js wasm-size && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    labels: [needs-decision]
+    related: [4017]
+    issue: 4054
+    todos:
+      - id: s13-core
+        content: Add nish/store with createStore, the page signal object, reuse of unchanged list items and dispose, with one wasm instance per entry shared by all its stores — see WP97 S13
+        status: pending
+      - id: s13-hooks
+        content: Let useNish in nish/react and nish/vue and createNish in nish/solid take a page signal alone, beside the form that takes a store and a reader — see WP97 S13
+        status: pending
+      - id: s13-vite
+        content: Have nish/vite serve a store-class entry as wasm in vite serve, vite build and a server-side load — see WP97 S13
+        status: pending
+      - id: s13-types
+        content: Ship a generated nish/signals declaration file and type-check a page, every store .d.ts and vite.d.ts under strict flags — see WP97 S13
+        status: pending
+      - id: s13-mounts
+        content: Mount one real component each in React, Vue, Solid and Svelte against a built store and count renders — see WP97 S13
+        status: pending
+      - id: s13-bench
+        content: Add the 10,000-item list bench, and the counter built with the old store and the new one for size and for the time of one action, with their rows in BENCHMARKS.md — see WP97 S13
+        status: pending
+      - id: s13-guide
+        content: Teach the class store first in store.md, above the option it will replace — see WP97 S13
+        status: pending
+  - id: s14-replace
+    title: WP97 S14 — the signals store replaces the store option
+    goal: There is one way to share Nish state with a page. The store option, readOnly and the reader form of the hooks are gone, and the guide says how to move.
+    verification: node tests/run.js web_store && node tests/run.js web_signals_store && node tests/run.js vite && node tests/run.js gfx && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    labels: [needs-decision]
+    issue: 4055
+    todos:
+      - id: s14-remove
+        content: Remove the store option, readOnly, NishStore and the reader form of useNish and createNish, and refuse the option by name with a message pointing at the guide — see WP97 S14
+        status: pending
+      - id: s14-example
+        content: Add examples/ui/shared, where one Todos class drives a nish/ui window and a web page — see WP97 S14
+        status: pending
+      - id: s14-guide
+        content: Rewrite store.md around the class store with a section on moving over, and rewrite section 6 of the design note — see WP97 S14
+        status: pending
+      - id: s14-callers
+        content: Move the route bench, the web_store check and every other caller to createStore — see WP97 S14
+        status: pending
 ---
 
 # WP97 — Nish in Vite apps and every Vite-based framework
@@ -169,7 +302,8 @@ What is missing:
 
   Nish supports those once, and each framework gets a recipe in the guide rather than code of its own. A framework that needs more than a recipe gets its own stage later, if someone asks.
 - **The framework renders; Nish holds logic and state and answers server routes.** See Out of scope.
-- **Client: a store, framework-neutral.** The module `nish/vite` generates for a wasm entry gains `subscribe(fn)`, which follows Svelte's store contract (call at once, return an unsubscribe), and `version()`. So Svelte needs no binding. React, Vue and Solid each get one of a few lines over their own external-store primitive. This needs nothing from the compiler. A finer store over WP92's `std/signals` can come later.
+- **Client: a store, framework-neutral.** The module `nish/vite` generates for a wasm entry gains `subscribe(fn)`, which follows Svelte's store contract (call at once, return an unsubscribe), and `version()`. So Svelte needs no binding. React, Vue and Solid each get one of a few lines over their own external-store primitive. This needs nothing from the compiler.
+- **Then one store over `nish/signals`** (owner, 2026-12-25). S9 to S14 replace that first store. State lives in one Nish class whose public fields are signals. A `nish/ui` app uses the class directly, and a page gets a typed wrapper over the same signals, so a component re-renders for the signal it uses and nobody lists read-only exports. It sits here and not in [WP92](wp92-ui.plan.md) because the work is in the page's code, the Vite plugin and the bindings this plan owns; only S11's list signal touches WP92's module.
 - **Server: one ABI, HTTP/1.1 bytes in and out.** The host writes the request as an HTTP/1.1 message, and Nish parses it with [`http1-codec.ts`](../../std/net/http1-codec.ts), which is already audited, then routes it with the same `Router`. One serialisation a request is the cost, and S1's spike measures it.
 - **One handler, three hosts.** `serve`, `dispatch` and `nishRoute` all run the same `handle`, and S2's and S4's tests compare their answers byte for byte.
 - **The addon build is a JS helper, not a CLI flag.** `buildAddon` wraps the two documented commands and caches the result, so no `--help` text, exit code or contract surface changes.
@@ -305,8 +439,278 @@ The `web_vite_ssr` check builds it and requests the page and a route. It needs V
 
 Deferred on [WP54](../../docs/wp54-async-wasm.md): `async` is refused on wasm32 (NL2652), and `dispatch` runs an async handler. Once WP54 lands, `dispatch` builds for wasm32 behind a wasm `nishRoute`, for the edge presets Vite meta-frameworks deploy to. A client entry loaded server-side then gets this form instead of a refusal.
 
+## The signals store — what S9 to S14 build
+
+One class holds the state. This file is the whole Nish side:
+
+```ts
+// src/todos.ts
+import { ListSignal, Ref, Rt, Signal, Store, signal } from "nish/signals";
+
+export class Todo {
+  readonly id: i32;
+  readonly text: string;
+  readonly done: boolean;
+  constructor(id: i32, text: string, done: boolean) { /* … */ }
+}
+
+export class Todos {
+  readonly items: ListSignal<Todo>;
+  readonly left: Ref<i32>; // a computed over items
+  constructor(rt: Rt, lists: Store<ListSignal<Todo>>) { /* … */ }
+  add(text: string): void { /* … */ }
+  toggle(id: i32): void { /* … */ }
+  rename(id: i32, text: string): void { /* … */ }
+}
+```
+
+A page uses it like this:
+
+```tsx
+import { createStore } from "nish/store";
+import { useNish } from "nish/react";
+import { Todos } from "./todos.ts";
+
+export const todos = createStore(Todos);      // made once at module level: shared by the page
+
+function List() {
+  const items = useNish(todos.items);         // re-renders only when items changes
+  return <ul>{items.map((t) => <li key={t.id}>{t.text}</li>)}</ul>;
+}
+todos.add("Buy milk");
+```
+
+A component that wants its own store calls `createStore(Todos)` for itself and `dispose()`s it. A `nish/ui` app constructs the same class with its own `Rt` and `Store`, as [`examples/ui/todos.ts`](../../examples/ui/todos.ts) does today.
+
+The names in it are a sketch. What is settled is in **Decisions**.
+
+**What was tried first** (2026-12-25, nish 0.75.0, hand-written programs, one run each unless said):
+
+| Question | Answer |
+| --- | --- |
+| Does an exported class over signals build as a wasm entry today? | No. It is refused with "Field `updaters` of `Rt` holds a function reference that code outside this program can reach", in the entry or in a module it imports. So accepting it changes no program that builds now. |
+| Does the same program work with the class private and the bridge by hand? | Yes, in one file. It links to 27,961 bytes, 8,278 gzipped (`wasm-host`, no `wasm-opt`), and runs in Node 22. |
+| Can two stores share one graph? | Yes. Two `Todos` on one `Rt` count separately, and disposing one's `Scope` leaves the other working. |
+| Can each store have its own wasm instance? | Not safely. Chromium here ran out after 125 instances with one memory and 62 with two. |
+| Can TypeScript type the page from the class itself? | Yes, with one mapped type, and private members drop out. Importing the class also type-checks `std/signals.ts` under the app's flags, which fails under `noUncheckedIndexedAccess` and `erasableSyntaxOnly`. A declaration file for `nish/signals` clears those errors. |
+| Is wasm quick enough to rebuild on each edit in `vite serve`? | Compile 0.08 s and link 0.75 s for the todo store. |
+
+**Shared (append-only, except where a stage says it edits an existing check):** `tests/run.js`, `tests/runtime-budgets.js`, `tests/runner-costs.json`, `tests/shard-costs.json`, `scripts/old-idioms.txt`, `scripts/ci-scope.mjs`, `bench/run.mjs`, `bench/instructions.json`, `docs/BENCHMARKS.md`, `std/README.md`, `docs/wp48-layout-survey.txt`, and new files under `tests/nish-cmp/`. [#4016](https://github.com/amritk/nish/pull/4016) splits `tests/run.js` by area; a stage that starts after it merges adds its section where that split puts the neighbour.
+
+**Order.** S9 and S11 can start at once. S10 merges after S9 (both edit `interop.md`). S12 needs S10 and S11. S13 needs S9 and S12, and settles one rule with S5 ([#2721](https://github.com/amritk/nish/issues/2721)): whichever of the two lands second adapts. S14 needs S13 and a released 0.76.0. Only S12 adds diagnostic codes; it renumbers if `main` takes one first.
+
+## WP97 S9 — nish/vite builds an entry that imports other modules
+
+**Owns:** `runtime/vite.mjs`, `runtime/vite.d.ts`, `docs/guide/using-nish/interop.md`, `docs/guide/using-nish/store.md`
+**Depends on:** nothing. S5 ([#2721](https://github.com/amritk/nish/issues/2721)) also moves the compile and link steps in `runtime/vite.mjs`: whichever lands second adapts.
+
+Today the plugin passes `-o x.ll`, and an entry that imports anything exits 1 with "2 modules would be written (sig.ts, std/signals.ts); pass `-o <dir>/`".
+
+- **Compile into a fresh directory** for each build. `-o dir/` writes one `.ll` for each module. A directory kept from the last build would link a module the entry no longer imports.
+- **Link all of them.** `needsRuntime` is asked of every `.ll`, not only the entry's.
+- **Watch what was read.** Each `.ll` has a `source_filename` line (`"todos.ts"`, `"std/signals.ts"`). The plugin watches the ones that are the app's files, and an edit to any of them rebuilds the entries that read it.
+- **An entry with one file** still generates the module it does today, byte for byte. The existing check pins that.
+- **`vite serve` runs the wasm when the entry reads a `nish/` package module,** directly or through another file. Today it serves the TypeScript, and `std/signals.ts` calls builtins such as `toI32` that a browser does not have. An entry that reads only the app's own files stays TypeScript, as the guide says now.
+- **The host-import route is unchanged**, and an error in an imported file reports that file's name and line.
+
+**Tests**, in the `vite` section: an entry over `nish/signals`, built and also called through a dev server; one over a second local file; an import removed between two builds; an edit to the second file, which must rebuild; a type error in the second file. Each fails with today's plugin.
+
+## WP97 S10 — a page passes a string to a wasm export
+
+**Owns:** `src/interop/wasm.ts`, `src/interop/dts.ts`, `src/interop/abi.ts`, `src/codegen/emit.ts`, `runtime/runtime-wasm.c`, `scripts/build.sh`, `docs/wp7-runtime.md`, `examples/break-web/help.ts`, `docs/site/break/**`, `examples/gfx/demos/manifest.json`, `std/host/text.ts`, `tests/link/wasm_string_param/**`, `tests/host-import/text/**`, `tests/nish-cmp.js`, `tests/perf-baseline.json`, `docs/security/wasm-host.md`, `docs/wp50-wasm-host.md`, `docs/LANGUAGE.md`, `docs/IR_COOKBOOK.md`, `docs/guide/using-nish/interop.md`, `docs/reference/host/text.md`, `docs/reference/language/**`, `tests/self/goldens/checked/src/**`, `tests/self/goldens/checked/std/host/**`
+**Depends on:** S9 (merge order only). [JSON views S4](https://github.com/amritk/nish/issues/3696) edits `wasmType` and `wasmSkipReason` too: whichever lands second merges `main` first.
+
+`export const add = (text: string): void` is skipped today: a string crosses "only as a result", and the page must `encodeInto` module storage and pass a byte count.
+
+- **What the export takes.** One pointer to a Nish string, which is a `u64` byte count followed by the bytes. That is the same signature the export has natively, so the emitted function does not change.
+- **The loader does the encoding.** It asks for room for `3 × length` bytes, encodes with `encodeInto`, and hands the bytes to a new runtime helper (`nish_string_from` here), which builds the string and answers its pointer. With two memories the page writes to the exchange area in memory 1 and the helper copies into memory 0. It is the reverse of `nish_string_out`.
+- **The helper is linked only where it is used.** The emitter marks it with a `; nish.crossing` line and `scripts/build.sh` exports it from that mark; the script refuses a name it does not list. Its bytes go in the `docs/wp7-runtime.md` row, and the two-memory growth ceiling the owner accepted in [#1953](https://github.com/amritk/nish/issues/1953) still holds.
+- **Valid UTF-8, always.** `encodeInto` always writes valid UTF-8, and turns a lone surrogate into U+FFFD; the guide says so.
+- **Memory may grow** while making room, so the loader takes its view after the allocation, never before.
+- **The bytes live as long as the call.** They are released where the loader releases a string result now. A callee that keeps the string in module storage is covered by the root copy ([WP55](../../docs/wp55-persistent-root.md)); a test keeps one and reads it after the next call.
+- **Cost, stated in the guide:** one allocation and one copy for each string argument on each call. `nish/host/text` stays for a page that sends text every frame.
+- **No cost for others.** A module with no string parameter gets the loader it gets now, byte for byte.
+- **Still refused:** `string | null`, `string[]` and a `string` inside a class, each with today's reason.
+- **The security record** for the wasm host gains the row: length arithmetic, growth during the encode, and a page passing something that is not a string (`TypeError` before any memory is touched).
+
+**Tests:** `tests/link/wasm_string_param` runs the cases in the todo with one memory and with two. The old skip message for a string parameter goes. This stage edits the existing checks in `tests/run.js` that pin it (the `host-import-text` one among them) into positive ones.
+
+## WP97 S11 — ListSignal, a list in nish/signals that knows which items changed
+
+**Owns:** `std/signals.ts`, `bench/std-signals-list.ts`, `tests/cases/signals_list/**`, `tests/std-panics.json`, `docs/wp92-signals.md`, `docs/guide/using-nish/signals.md`, `docs/guide/using-nish/ui.md`, `docs/reference/signals.md`, `THIRD_PARTY_NOTICES.md`, `tests/differential/**`, `tests/self/goldens/checked/std/signals*`, `tests/self/goldens/checked/tests/**`, `tests/self/goldens/checked/bench/**`
+**Depends on:** nothing. [#3873](https://github.com/amritk/nish/issues/3873) lists small fixes in the same files; this stage does not take them.
+
+A `Signal<T[]>` cannot tell its readers what changed: writing an element is not a write to the signal. `ListSignal<T>` owns its array.
+
+```ts
+export type Keep<C, T> = (context: C, item: T) => boolean;
+
+export class ListSignal<T> {
+  constructor(rt: Rt);
+  readonly count: Ref<i32>;            // moves only when the length does: a virtualList binds this
+  readonly version: Ref<i32>;          // moves on every write
+  length(): i32;
+  at(i: i32): T | null;                // null out of range
+  stamp(i: i32): i32;                  // 0 out of range
+  epoch(): i32;                        // moves only when the stamps start again
+  push(item: T): void;
+  set(i: i32, item: T): boolean;       // false out of range, and nothing changes
+  insert(i: i32, item: T): boolean;
+  remove(i: i32): boolean;
+  retain<C>(context: C, keep: Keep<C, T>): i32;  // how many were dropped
+  clear(): void;
+}
+```
+
+- **A stamp is a number no other item in the list has had.** A write gives the written item the next one, and it moves with the item. So "same stamp" means "same item, unchanged". A second `i32` array holds them, four bytes an item.
+- **When the stamps run out** at 2^31 − 1 writes, the list renumbers from 1 and raises `epoch()`, which a reader compares, so an old stamp is never mistaken for a new one. The test starts a list near the end through an `@internal` constructor argument.
+- **What a read tracks.** `length`, `at`, `stamp` and `epoch` read through `version`, so a computed or an effect that calls any of them reruns on every write. A reader that needs only the length reads `count`.
+- **`Keep` is a named type** because the compiler stops with "index out of range" when a generic method in a generic class takes the function type written in place (nish 0.75.0). That is a compiler bug of its own, and this stage does not wait for it.
+- **`T` is a class or a string.** `at` answers `T | null`, which Nish has only for pointer types. The checker refuses a list of numbers with its general message about `i32 | null`, which does not mention lists, so the doc comment and the guide carry the rewrite: wrap the number in a class.
+- **`insert` and `remove` move the items after them,** so removing many is `retain`, which is one pass. The doc comments say this, and the bench runs `retain` over 10,000 items.
+- **No panic sites.** Every index is checked and answered, and `tests/std-panics.json` stays as it is for this module.
+- **Writes batch** as `Signal.set` does: many in one handler rerun a reader once.
+- **Nothing is paid by programs without a list.** Existing signals programs keep their instruction counts, which `bench/instructions.json` pins.
+
+**Tests:** `tests/cases/signals_list` checks every operation at the first, middle, last and out-of-range index. It fails if a stamp is reused, stays the same after `set`, or stays behind when an item moves.
+
+## WP97 S12 — an exported store class reaches the page
+
+**Owns:** `src/interop/**`, `src/driver/**`, `src/features/fnrefs/fnrefs.ts`, `src/checker/visibility.ts`, `src/compile.ts`, `src/diagnostics/codes.ts`, `tests/link/store_class/**`, `tests/cases/store_class_*`, `tests/wordings/**`, `tests/differential/**`, `tests/self/goldens/checked/tests/**`, `tests/nish-cmp.js`, `tests/perf-baseline.json`, `docs/LANGUAGE.md`, `docs/IR_COOKBOOK.md`, `docs/ARCHITECTURE.md`, `docs/wp50-wasm-host.md`, `docs/wp51-function-references.md`, `docs/wp55-persistent-root.md`, `docs/security/wasm-host.md`, `docs/guide/using-nish/interop.md`, `docs/reference/**`, `tests/self/goldens/checked/src/**`
+**Depends on:** S10 and S11.
+
+**What a store class is.** A class exported from a `--target wasm32` entry whose constructor's first parameter is `Rt` from `nish/signals`. Any further parameters are `Store<X>`. No marker, no new syntax. Such an export is refused today, so no program that builds now changes. On any other target the class is an ordinary class.
+
+**The bridge is Nish.** After parsing and before checking, the compiler adds a generated module to the program. This is new: [`src/checker/script.ts`](../../src/checker/script.ts) rewrites a script's own statements at the same point, but nothing adds a whole module today. [`src/driver/compilation.ts`](../../src/driver/compilation.ts) does it, and three things about it are fixed here:
+
+- its name cannot be written in an import, so no program can reach it or clash with it;
+- it is written as one more `.ll` in the output directory, so `-o x.ll` refuses a store entry as it refuses any program of two modules;
+- a diagnostic never points into it. What the bridge cannot do is found on the class first and reported there, and a test asserts that no message names the generated file.
+
+The checker, the panic prover and the root-storage rules apply to it as to any module, and nothing is emitted by hand. It holds:
+
+- one `Rt` for the entry, one `Store<X>` for each `X` used, and an array of instances, each with its own `Scope`. They sit in fields of one application object held by a fixed root slot, because a constant table cannot hold classes and a root slot cannot grow;
+- `create` and `dispose`, which take and free a table slot. A slot number carries a generation, so a call on a disposed store is refused and never reaches the store that took its slot;
+- one function for each public method, run as one batch, and one for each public signal's value;
+- `watch` and `unwatch` for one signal of one instance. A watch is an effect that writes the signal's number into a dirty list. A computed nobody watches is not computed;
+- for a `ListSignal<Item>`, its epoch, all its stamps as one `i32[]` copied in a single call, and one item's fields by index.
+
+The loader reads the dirty list after each action and calls the listeners for those signals only. It never holds a pointer between calls, because a root collection moves objects.
+
+**Function references.** The refusal at [`fnrefs.ts`](../../src/features/fnrefs/fnrefs.ts) protects a function reference that code outside the program can reach. A store class is reached only through the bridge, whose functions carry none, so `hostVisible` answers no for its methods. An export of any other class or function that reaches `Rt` stays refused, and a test holds each.
+
+**What crosses:**
+
+| Public member | On the page |
+| --- | --- |
+| `Signal<T>` or `Ref<T>` of a number, boolean or string | a page signal of that value (`bigint` for `i64` and `u64`) |
+| `ListSignal<string>` | a page signal of a read-only array of strings |
+| `ListSignal<Item>`, `Item` having only `readonly` scalar and string fields | a page signal of a read-only array of plain objects |
+| a method over scalars and strings | a method |
+| `private` and `protected` members | absent |
+| a public member of any other type a root can hold, such as a class or an array | refused at the member, with the rewrite: make it `private`, or give a signal of a type that crosses |
+| a `Map`, a `Set`, an interface a class implements, a `Region`, a `Secret`, a `CPtr` or a handle, in any field, **`private` ones too** | refused at the field, with the rewrite: keep an array of a class |
+| a list item with a field that is not `readonly` | refused: mark it `readonly` and replace the item with `set(i, new Item(…))` |
+| a constructor parameter that is not a `Store<X>` | refused: take it in a method called after `createStore` |
+
+**The `Map` limit is the one a store's author will meet.** An instance lives between calls, so it is root storage, and the root rules refuse those types today anywhere a root reaches ([WP55](../../docs/wp55-persistent-root.md)). A store looks an item up by scanning its list, or keeps a sorted array. Lifting the limit is WP55's work and not in this plan.
+
+A mutable item field is refused because writing it would move no stamp, and the page would show the old value with no error.
+
+**Size.** `WASM_HOST_SIZE_BUDGETS` gains the todo store. The hand-written bridge measured 27,961 bytes and 8,278 gzipped. The generated one may add at most 10 % to that; past it, the stage says what grew before it raises the row.
+
+**Tests:** `store_class` builds the todo store and drives its loader in Node, with one memory and with two: two instances side by side, a disposed slot reused, a call on a disposed store, a listener that calls an action, a panic in one store (every store of the entry then throws, as every export does today), 3,000 creates and disposes with flat memory, and a root collection between two reads. Each table row has a negative or a positive case. The golden IR and the cookbook entry are the todo store's.
+
+## WP97 S13 — nish/store, createStore and the signal hooks
+
+**Owns:** `runtime/store.mjs`, `runtime/store.d.ts`, `runtime/signals.d.ts`, `scripts/gen-signals-dts.mjs`, `runtime/store-*.mjs`, `runtime/store-*.d.ts`, `runtime/vite.mjs`, `runtime/vite.d.ts`, `package.json`, `package-lock.json`, `knip.json`, `tests/web-store/**`, `bench/web-store-list/**`, `docs/guide/using-nish/store.md`, `docs/guide/using-nish/interop.md`, `docs/INSTALL.md`
+**Depends on:** S9 and S12. S5 ([#2721](https://github.com/amritk/nish/issues/2721)) decides what a client entry does on the server: whichever lands second adapts.
+
+```ts
+// nish/store
+export interface PageSignal<T> { readonly value: T; subscribe(run: (value: T) => void): () => void }
+export function createStore<C>(cls: new (rt: Rt, ...stores: Store<any>[]) => C): PageStore<C>
+// nish/react and nish/vue; nish/solid has createNish
+export function useNish<T>(signal: PageSignal<T>): T            // React; Vue answers a read-only ref
+```
+
+- **Two forms of each hook until S14.** `useNish(signal)` takes a page signal; `useNish(store, read)` is the old form. The second argument tells them apart, so no old call changes.
+- **Shared or separate.** `createStore` at module level is a singleton. Called again, it makes an independent store. All stores of one entry share one wasm instance.
+- **`dispose()`** frees a store's slot and ends its subscriptions. A store the page drops without calling it is freed by a `FinalizationRegistry`, which is a backstop and not a promise; the guide says to call `dispose`.
+- **`subscribe` calls `run` at once** and returns the unsubscribe, which is Svelte's store contract, so `$items` works with no binding.
+- **A list is an ordinary array.** On a read after a change, `nish/store` reads the stamps, keeps the object it already has for a stamp it knows, copies only the new items, and returns a new array. `value` returns the same array until the list changes, so React sees a stable snapshot. Each such read copies every stamp, four bytes an item, in one call. A model of this in plain JavaScript, with no wasm, took a median 0.6 ms after a change to one of 10,000 items, and copied one item.
+- **Types come from the class.** `PageStore<C>` maps each public field and method, so nothing is cast. `./signals` in `package.json` gets a `types` entry for a declaration file that `scripts/gen-signals-dts.mjs` writes from `std/signals.ts`, so an app's own compiler flags never reach that source. Its `--check` in `npm run lint` fails when the file is stale. Nish itself still resolves `nish/signals` to the source.
+- **`vite serve` runs the wasm too,** which follows from S9's rule, since a store class reads `nish/signals`. Serving the TypeScript would need a second implementation of the bridge that could disagree with the first. The build took under a second.
+- **Server-side loads.** A store entry loaded by the server runs the same wasm under Node, so a component renders there. S5 refuses other client entries on the server, and this is its one exception. A test loads the todo store through Vite's server-side loader and renders its items. The guide warns that a module-level store on a server is shared by every request, and shows creating one per request.
+- **Safari** needs the one-memory build (`NISH_WASM_MEMORIES=1`) until it runs two; the guide says so where it shows the config.
+- **The old `store` option keeps working,** unchanged, until S14.
+
+**Tests.** `web_signals_store` installs pinned React, Vue, Solid and Svelte from a lock file in `tests/web-store/`, as `bench/vite-route` does, and mounts one component in each. It counts renders: changing `left` must not render the list, changing one item must copy one item, and an unmount must leave no watch behind. It type-checks a page under `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and `erasableSyntaxOnly`, with a wrong argument, a private member and a write to `value` as expected errors. This closes [#4017](https://github.com/amritk/nish/issues/4017)'s gaps in mounts and type checks; the rest of that issue goes when S14 removes the code it is about.
+
+**Speed.** `bench/web-store-list/run.mjs` changes one item of 10,000 and reads the list, in Node, over 5 or more interleaved rounds. The target is a median under 2 ms through wasm; the 0.6 ms above is not a wasm figure. The copy count is the gate in CI, because it does not vary; the time is recorded.
+
+**Against the old store.** Nothing measured yet says how the two compare. The same counter is built both ways, and `docs/BENCHMARKS.md` records for each its wasm, loader and page module in bytes and gzipped, and the time from an action to its listener, interleaved. CI gates two things: `nish/store`'s own size, at a ceiling this stage sets 10 % above what it measures, and the calls, where one action that changes one signal calls that signal's listeners once and no others.
+
+## WP97 S14 — the signals store replaces the store option
+
+**Owns:** `runtime/vite.mjs`, `runtime/vite.d.ts`, `runtime/store*.mjs`, `runtime/store*.d.ts`, `bench/vite-route/**`, `examples/ui/shared/**`, `tests/gfx/checks/ui.js`, `docs/wp97-web-frameworks.md`, `docs/guide/index.md`, `docs/guide/using-nish/store.md`, `docs/guide/using-nish/interop.md`, `docs/guide/using-nish/signals.md`, `docs/guide/using-nish/ui.md`, `docs/FAQ.md`
+**Depends on:** S13, and 0.76.0 released ([#3993](https://github.com/amritk/nish/pull/3993)), so that release ships the option as it is. If S7 ([#2723](https://github.com/amritk/nish/issues/2723)) has landed, this stage also moves `examples/web/vite-ssr` and its guide page.
+
+- **Goes:** the `store` option, `readOnly`, `NishStore`, `version()`, and `useNish(store, read)` and `createNish(store, read)`. It is one breaking change, `feat!`, in one 0.x release.
+- **An app still using it is told.** `nish({ store: … })` throws at config time, naming `createStore` and the guide section.
+- **An entry of plain functions keeps working** as an ordinary wasm module. Only the subscribing half is gone.
+- **The guide** has "Moving from the `store` option": the counter from the old page, before and after, in each framework.
+- **The example** is one `todos.ts` imported by a `nish/ui` window and by a web page. The `gfx` section builds and drives the window beside the other `examples/ui` programs, in `tests/gfx/checks/ui.js`, and `web_signals_store` builds the page and drives its store in Node.
+- **The design note's** section 6 describes the class store. The old contract stays as one paragraph saying what it was and why it went: a forgotten `readOnly` mark went unnoticed in Svelte, or failed with an error about Svelte's internals.
+
+**Tests:** `web_store` keeps its cases for plain entries and gains the refusal. This stage edits that section in place: its store cases go, and each has a named replacement in `web_signals_store`.
+
+## Decisions
+
+From the owner, 2026-12-25:
+
+- **What happens to the `store` option and hooks that ship in 0.76.0?** Replace them later. 0.76.0 ships as it is. The signals store then removes them in one breaking release, with a guide section on moving. Changing them before 0.76.0 would have held that release for six stages; changing them after costs its early users one move.
+- **How does a list reach the page?** As an ordinary array of plain objects. Only items that changed are copied again, and the rest stay the same JavaScript objects. It needs a list signal in `nish/signals`, which `nish/ui` can use too.
+- **What does the Nish side look like?** An exported class with signals as public fields and actions as methods. Public parts reach the page and private parts do not, and the same class can drive a `nish/ui` app.
+- **One shared store, or many?** Either. "We should be able to do either a Singleton or not."
+
+Defaults this plan sets. None is waiting for an answer: a stage builds what is written here unless the owner changes it first. Where a default refuses something, allowing it later breaks nobody.
+
+- **Assumed:** a store class is known by its constructor taking `Rt`, with no marker of its own.
+- **Assumed:** a store class holds no `Map` or `Set`, private or not, because the root-storage rules refuse them today.
+- **Assumed:** the function is `createStore` from `nish/store`, and the hooks keep their names. `Store` in `nish/signals` keeps its meaning, a pool of contexts; nothing on the page is called that. This is the one default that is costly to change after S13 ships, because apps will import the name.
+- **Assumed:** a page signal has `value` and `subscribe` and cannot be written. Every change goes through a method, so the Nish class keeps its own rules.
+- **Assumed:** list items have only `readonly` fields, which are numbers, booleans and strings.
+- **Assumed:** a constructor takes no arguments from the page.
+- **Assumed:** `vite serve` runs the wasm for any entry that reads a `nish/` package module, and the TypeScript for the rest.
+- **Assumed:** [JSON views](json-typed-flat-views.plan.md) stay separate. They read a large network document in place; a store holds state an app changes. They share the shape of `subscribe` only.
+- **Assumed:** a panic ends every store of its entry, as it ends every export today.
+
+`needs-decision` on S9 to S14 means one thing: the owner has not approved building them. If that is never answered, nothing is built.
+
+If the generated bridge cannot be made to pass the root-storage rules, S12 stops and reports; it does not fall back to a hand-emitted bridge. If S13's 2 ms is missed, the stage records the figure and says where the time goes, and still lands if the copy count holds.
+
+**Before the run:** the owner paused new stages on 2026-12-24 until 15 or fewer pull requests are open. S9 to S14 wait for that and for the owner's approval of this section.
+
+A run covers S9 to S13. S14 follows by itself once 0.76.0 is out. S13 changes the `exports` map in `package.json`, which is what npm users can import, so approving a run approves that merge too.
+
+**Run:** merges on its own · report as a file · deadline 15h
+
+## Acceptance
+
+Each is checked on merged `main`. 1 to 5 cover S9 to S13; 6 and 7 cover S14.
+
+1. `node tests/run.js web_signals_store` passes: in React, Vue, Solid and Svelte, a component showing `todos.items` renders again after `todos.add("Buy milk")`, and one showing only `todos.left` does not render after `todos.rename(1, "Buy bread")`.
+2. In that run, two `createStore(Todos)` calls hold separate lists, and disposing one leaves the other working.
+3. In that run, changing one item of 10,000 copies one item.
+4. `node tests/run.js wasm-size` passes, with the todo store's row in `WASM_HOST_SIZE_BUDGETS` at no more than 30,757 bytes and 9,105 gzipped, or the PR that raised it says why.
+5. The type check reports an error for `todos.add(1)`, for a private member and for a write to `todos.items.value`, and no other error.
+6. `examples/ui/shared` builds as a window and as a page from one `todos.ts`.
+7. `nish({ store: … })` throws and names `createStore`, and `git grep -n readOnly -- 'runtime/vite*' 'runtime/store*'` finds nothing.
+
 ## Out of scope
 
+- **In the signals store (S9 to S14):** constructor arguments beyond the graph and its stores, nested classes or arrays inside a list item, a page writing a signal directly, sharing one store between two entries or two threads, and saving a store's state across a page reload.
 - **Next.js, in any form,** and other bundlers (webpack, Turbopack, Rspack) (owner, 2026-12-03).
 - **Framework-specific modules or plugins** (a Nuxt module, a SvelteKit adapter). Recipes cover them until a stage is asked for.
 - **Rendering components in Nish:** SSR, hydration, RSC, or compiling Vue, React, Solid or Svelte components. Rendering runs each framework's own JS runtime. Nish does not compile JSX (a parse error, and NL3049 in host modules) or SFCs, and this WP adds neither.
@@ -322,6 +726,11 @@ Deferred on [WP54](../../docs/wp54-async-wasm.md): `async` is refused on wasm32 
 | `tests/link/node_route` | S4 | `tests/link/range_export_napi_async` |
 | the `nish/vite` hook checks (extended) | S5 | themselves |
 | `web_store` and `web_vite_ssr` in `tests/run.js` | S6, S7 | the `nish/vite` hook checks |
+| the `nish/vite` hook checks, with multi-file entries | S9 | themselves |
+| `tests/link/wasm_string_param` | S10 | the string-result cases of the `wasm` section |
+| `tests/cases/signals_list` | S11 | `tests/cases/signals_api` |
+| `store_class` in `tests/run.js`, `tests/link/store_class` | S12 | `tests/host-import/text` |
+| `web_signals_store` in `tests/run.js` | S13 | `web_store`, and `bench/vite-route` for the pinned frameworks |
 
 ## Verification
 
@@ -332,9 +741,13 @@ node tests/run.js node_route
 node tests/run.js vite
 node tests/run.js web_store
 node tests/run.js web_vite_ssr
+node tests/run.js signals
+node tests/run.js store_class
+node tests/run.js web_signals_store
+node tests/run.js wasm-size
 node scripts/security-scope.mjs
 node scripts/gen-reference.mjs --check
 npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
 ```
 
-S2 changes `std/`, so it also regenerates `tests/self/goldens/checked/` and `docs/reference/`. S3 changes `src/`, so it also runs `node tests/run.js wasi` and `node tests/run.js performance` and regenerates the goldens.
+S2 changes `std/`, so it also regenerates `tests/self/goldens/checked/` and `docs/reference/`. S3 changes `src/`, so it also runs `node tests/run.js wasi` and `node tests/run.js performance` and regenerates the goldens. S10 and S12 change `src/`, so they run `node tests/run.js selfhost` and `WASI_SYSROOT=/usr node tests/run.js wasi` and regenerate the goldens. S11 changes `std/`, so it regenerates what S2 does.
