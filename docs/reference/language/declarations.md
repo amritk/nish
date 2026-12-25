@@ -420,7 +420,8 @@ for a module storage's length (`reject_const_declared_below_table`,
 would skip (`reject_const_declared_below_skipped`).
 - A function or arrow body and a class field's initialiser run later, so
   they may read a constant declared anywhere in the module
-  (`tests/link/const_read_later`).
+  (`tests/link/const_read_later`). [Top-level code](#top-level-code) that
+  calls such a function above the constant's line is refused.
 - **An imported constant is not checked for order**
   (`tests/link/const_import_order`). A module runs after the modules it
   imports, except in an import cycle, where the program's entry decides
