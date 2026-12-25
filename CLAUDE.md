@@ -47,15 +47,17 @@ that changes only CI's own files runs just the sections that read them, in
 shard 1, and that is its gate. Run
 the whole `npm test` locally only when the change is to the suite itself
 (`tests/run.js`'s structure, `tests/pool.js`) or CI cannot answer (a fork PR),
-and say so in the PR body.
+and say so in the PR body; `ci:local`, next, is the one other local run of it.
 
 **`npm run ci:local` comes last**, on a finished, clean commit that is not
-pushed yet, and only when CI will accept its receipt and the change selects few
-sections ([when not to run it](.claude/testing.md#a-receipt-from-cilocal)). It runs the
+pushed yet, and only when CI will accept its receipt and, in a cloud session, the
+change does not select the whole suite
+([when not to run it](.claude/testing.md#a-receipt-from-cilocal)). It runs the
 `test` job's work here and amends that commit with a `Checked-Locally:` trailer,
-so CI's `test` job does not repeat it; every other job still runs. Any later
-push, a merge of `main` included, voids it. Never write the trailer by hand: it
-records that the checks ran, and is no way round one that fails.
+so CI's `test` job does not repeat it; every other job still runs. Any commit
+added after it, a merge of `main` included, needs a new run. Never write the
+trailer by hand: it records that the checks ran, and is no way round one that
+fails.
 
 **`npm run lint` is not CI's lint job.** Before pushing, also run
 `npm run lint:dead` and `node docs/check-links.mjs` (the job's full list is in

@@ -95,7 +95,7 @@ npm install                 # install (npm ci in CI)
 bash scripts/fetch-seed.sh  # the last release into build/seed/, once (or set NISH_BOOTSTRAP)
 npm run build               # build/nish to keep; npm test builds its own
 npm run check               # ambient tsc --noEmit over src/, std/, tests/nish
-npm test                    # the full suite: goldens, llvm-as, native, runtime, differential; CI runs nine shards
+npm test                    # the full suite: goldens, llvm-as, native, runtime, differential; CI runs up to nine shards of it, fewer or none with a ci:local receipt
 node tests/run.js <sub>     # only cases whose name contains <sub>
 npm run test:update         # write missing .ll goldens for new cases
 npm run lint                # file names, install scripts, RFC specs, cast wraps, old idioms, then biome (formatting included); any error fails CI

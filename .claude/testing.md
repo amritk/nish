@@ -639,6 +639,9 @@ git diff --name-only origin/main...HEAD | node scripts/ci-scope.mjs --files /dev
 ```
 
 `shards=[]` is nothing to run, `shards=[1]` a few sections, and all nine the
+whole suite. The preview takes every file as modified, so it holds only when
+`git diff --name-status -M origin/main...HEAD` shows nothing but `M` lines. With
+any added, deleted, renamed or copied file, take the change as selecting the
 whole suite. Do not run `ci:local` when:
 
 - **The change selects the whole suite and this is a cloud session.** It can
@@ -649,8 +652,9 @@ whole suite. Do not run `ci:local` when:
   and the command does not check, so the time is lost. Unless you were told the
   account is listed, or the `scope` summary of its earlier pull request says
   `receipt accepted`, leave the suite to CI.
-- **The change voids a receipt anyway**, as one to `tests/run.js` or CI's own
-  files does; the linked section has the list. The command exits 2.
+- **The change voids a receipt anyway.** It touches `tests/run.js`, a path in
+  `RECEIPT_VOIDS` or a file of a `PLATFORM_LANES` job (both lists are in
+  `scripts/ci-scope.mjs`). The command exits 2.
 - **The machine lacks a tool it needs.** It exits 2 and names what is missing;
   that is no failed check.
 
