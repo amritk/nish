@@ -1,4 +1,4 @@
 PASS  no frame differs from one drawn from nothing
 PASS  most frames drew less than the window
-PASS  ranges that nothing uses are taken out
+PASS  the list stays about as long as the tree
 ui_paint_tree: 3 passed, 0 failed, 0 skipped

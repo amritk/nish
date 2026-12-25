@@ -21,10 +21,13 @@ PASS  a rectangle that is not there has no size
 PASS  the first update makes the list, even of an empty black window
 PASS  eight rectangles are kept apart
 PASS  nine are the whole window
+PASS  and the eight of the frame before are gone
 PASS  one across three others takes them all in
 PASS  all that was drawn there is walked
 PASS  a span that is not there is empty
 PASS  nothing of a node with no opacity is walked
+PASS  the one op walked is past the first of the list
+PASS  a walk of no rectangle finds nothing, and nothing of the walk before
 PASS  ops that nothing uses are taken out
 PASS  and so are bytes
 PASS  and the picture stays right
@@ -32,4 +35,4 @@ PASS  a colour set while a frame is laid out is not drawn in it
 PASS  but in the next one
 PASS  where it shows
 PASS  and what is drawn after that has the whole picture
-ui_paint_damage: 34 passed, 0 failed, 0 skipped
+ui_paint_damage: 37 passed, 0 failed, 0 skipped

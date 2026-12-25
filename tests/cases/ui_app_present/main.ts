@@ -78,7 +78,7 @@ const fills = (t: Suite): void => {
 const kept = (app: UiApp, isDrag: boolean): i32 => {
   let count: i32 = 0
   for (let i: i32 = 0; i < 100; i++) {
-    GFX_FRAMEBUFFER_WINDOW[0] = isDrag ? 22 + i : 20 + (i % 2)
+    GFX_FRAMEBUFFER_WINDOW[0] = isDrag ? 22 + i : (i % 2 === 0 ? 20 : 21)
     const before = Arena.mark()
     app.draw()
     // 20 by 8 pixels are 640 bytes.

@@ -6,6 +6,12 @@ PASS  and one with a round corner is not
 PASS  an opacity is from 0 to 1
 PASS  an op that is not there has no numbers
 PASS  nor a picture, nor a byte
+PASS  after clear, an op has no number, colour or kind
+PASS  after clear, it has no picture and its text no bytes
+PASS  after a clear of text, an op has no number, colour or kind
+PASS  after a clear of text, it has no picture and its text no bytes
+PASS  after cut, an op has no number, colour or kind
+PASS  after cut, it has no picture and its text no bytes
 PASS  an op made where another was has none of its numbers
 PASS  a stop needs an op
 PASS  which is a gradient
@@ -36,4 +42,4 @@ PASS  the same size keeps the pixels
 PASS  and so does a refused one
 PASS  a limit is cut to the picture
 PASS  and holds what is drawn
-ui_paint_list: 38 passed, 0 failed, 0 skipped
+ui_paint_list: 44 passed, 0 failed, 0 skipped
