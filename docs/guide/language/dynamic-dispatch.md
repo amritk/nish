@@ -87,6 +87,11 @@ that can reach that call, not every class that implements `Shape`. There is no
 vtable and no field added to the object. A call that more than eight classes
 can reach still compiles, with warning NL9031.
 
+A `switch` you write by hand on a `kind` field is faster in one case we
+measured: a hot loop that picks one of two classes for every call, following a
+stored pattern that repeats. The `Dyn` version of that loop took about 12%
+longer. If a loop like that matters to your program, time both.
+
 ## Where a `Dyn` can be
 
 A `Dyn<Shape>` lives in a local, a parameter or a return. Storing one in a

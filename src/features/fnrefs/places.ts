@@ -999,12 +999,13 @@ export class Builder {
     const clauses: Node[] = []
     let k = 0
     while (k < callees.length && k < tags.length) {
+      const tag = tags[k]
       const arm = this.arm(callees[k], arity, returnType)
       if (k === callees.length - 1) {
         clauses.push(this.node(NodeKind.Default, "", [arm]))
       } else {
         const none: Node[] = []
-        const label = this.node(NodeKind.Number, `${tags[k]}`, none)
+        const label = this.node(NodeKind.Number, `${tag}`, none)
         clauses.push(this.node(NodeKind.Case, "", [label, arm]))
       }
       k = k + 1
