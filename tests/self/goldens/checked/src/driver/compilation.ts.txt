@@ -7139,7 +7139,7 @@ function normalizedGrant(name: string, arg: string): string -> @normalizedGrant
   calls: nish_str_concat normalizePath
   stackSites=0 stackLocals=0
   callee +0:75 normalizePath -> @normalizePath
-function addOnce(list: string[], value: string): void -> @addOnce
+function addOnce(list: string[], value: string): void -> @addOnce [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: value
