@@ -989,7 +989,7 @@ The async pool's tests:
 - `tests/link/std_postgres_async_reconnect` (PG-50)
 - `tests/run.js` "std_postgres_async: the wipes survive opt -O2 (the hashers,
   the keys, the pads, the proof, the signature and the nonce)" (PG-50)
-- `tests/run.js`: "std_postgres_async: PgScramScratch.prove computes between
+- `tests/run.js` "std_postgres_async: PgScramScratch.prove computes between
   ditEnter and ditLeave" (PG-50)
 - `tests/link/std_postgres_async_cancel` (PG-33, PG-37)
 - `tests/link/std_postgres_async_pipeline` (PG-31, PG-39, PG-42, PG-43)
