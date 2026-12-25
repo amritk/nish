@@ -915,7 +915,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR
+…: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR…
 ```
 
 [`nl3068_cross_darwin.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl3068_cross_darwin.ts) (compiled with `--link build/test/wordings-cross/app --target aarch64-apple-darwin`):
@@ -927,5 +927,5 @@ export const main = (): number => 0;
 ```
 
 ```log
---link --target aarch64-apple-darwin: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR
+--link --target aarch64-apple-darwin: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR. A GitHub Actions macOS runner can build it: https://nishlang.com/using-nish/releasing-binaries
 ```

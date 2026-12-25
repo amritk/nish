@@ -15,4 +15,9 @@ PASS  TEST SHA(abc): signature
 PASS  TEST SHA(abc): verifies
 PASS  S + L is refused
 PASS  another message is refused
-ed25519 (f64 mode): 17 passed, 0 failed, 0 skipped
+PASS  Wycheproof ed25519: 117 of 117 valid cases verify
+PASS  Wycheproof ed25519: 64 of 64 invalid cases are refused
+PASS  Wycheproof ed25519: 8 of 8 acceptable cases under a small-order key verify (ECC-5)
+PASS  Wycheproof ed25519: 21 of 21 acceptable cases under a mixed-order key verify (ECC-5)
+PASS  Wycheproof ed25519: 210 of 210 cases ran, 0 skipped
+ed25519 (f64 mode): 22 passed, 0 failed, 0 skipped
