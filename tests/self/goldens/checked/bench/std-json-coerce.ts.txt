@@ -5839,10 +5839,10 @@ function main(): i32 -> @nish_main [exported entry]
   callee +8:5 JsonCoerceDecoder.reset -> @nish.JsonCoerceDecoder.reset
   callee +9:5 jsonDecodeCoerce<Batch> -> @nish.jsonDecodeCoerce$$Batch
   local +14:16 r: Reading (const)
-  local +18:9 fold: i64 (let)
-  local +19:14 i: i32 (let)
-  callee +20:33 JsonCoerceDecoder.repairAt -> @nish.JsonCoerceDecoder.repairAt
-  callee +20:60 JsonCoerceDecoder.repairAction -> @nish.JsonCoerceDecoder.repairAction
+  local +19:9 fold: i64 (let)
+  local +20:14 i: i32 (let)
+  callee +21:33 JsonCoerceDecoder.repairAt -> @nish.JsonCoerceDecoder.repairAt
+  callee +21:60 JsonCoerceDecoder.repairAction -> @nish.JsonCoerceDecoder.repairAction
 function (_, i) => ...(_: i32, i: i32): string -> @document$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: i
