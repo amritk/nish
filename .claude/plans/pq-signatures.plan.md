@@ -105,7 +105,7 @@ M1 adds the primitive. M2 and M3 each use it in one consumer, need only M1, and 
 
 ## Files more than one stage touches
 
-**Shared (append-only):** `tests/nish-cmp.js` (a new `DECLARED` entry) · `tests/run.js` · `docs/security/README.md` · `std/README.md` · `docs/guide/using-nish/standard-library.md` · `bench/instructions.json` · `bench/instructions-exempt.txt` · `THIRD_PARTY_NOTICES.md` · `.refcache/**` · `rfcs/**` · `scripts/rfc-unspecified.txt` · `scripts/old-idioms.txt` · `scripts/no-regress.mjs` · `tests/std-panics.json` · `tests/speed-link.txt` · `tests/runner-costs.json` · `tests/shard-costs.json` · `docs/wp48-layout-survey.txt` · `docs/wp68-shared-libraries.md` · `docs/wp95-adoption.md`
+**Shared (append-only):** `tests/nish-cmp/**` (each stage declares in a new file of its own) · `tests/suite/**` · `scripts/split-suite.mjs` (a new top-level block of `tests/suite/` is named in its `AREAS`) · `docs/security/README.md` · `std/README.md` · `docs/guide/using-nish/standard-library.md` · `bench/instructions.json` · `bench/instructions-exempt.txt` · `THIRD_PARTY_NOTICES.md` · `.refcache/**` · `rfcs/**` · `scripts/rfc-unspecified.txt` · `scripts/old-idioms.txt` · `scripts/no-regress.mjs` · `tests/std-panics.json` · `tests/speed-link.txt` · `tests/runner-costs.json` · `tests/shard-costs.json` · `docs/wp48-layout-survey.txt` · `docs/wp68-shared-libraries.md` · `docs/wp95-adoption.md`
 
 A stage adds its own entries to these. It also edits the entries that already belong to a module it owns, and no others: M2 the `x509` and `pki` rows and line pins, M3 the `jwt` ones. A conflict in a generated file is settled by regenerating it.
 
@@ -148,7 +148,7 @@ Both files' notices go in [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.m
 
 ## PQ signatures M2 — ML-DSA-65 certificate chains in x509 and pki
 
-**Owns:** `std/crypto/x509.ts` · `std/crypto/pki.ts` · `specs/rfc9881-mldsa-x509.*` · `contracts/rfc9881-mldsa-x509*` · `test/spec/rfc9881-mldsa-x509.ts` · `tests/link/crypto_pki/**` · `tests/link/crypto_pki_f64/**` · `tests/link/crypto_pki_limbo/**` · `tests/link/crypto_pki_malformed/**` · `tests/link/crypto_x509/**` · `tests/link/crypto_x509_f64/**` · `tests/link/crypto_x509_malformed/**` · `tests/link/net_tls_client_tcp/**` · `docs/security/crypto-x509.md` · `docs/security/crypto-pki.md` · `docs/security/tls.md` · `docs/guide/using-nish/tls-certificates.md`
+**Owns:** `std/crypto/x509.ts` · `std/crypto/pki.ts` · `specs/rfc9881-mldsa-x509.*` · `contracts/rfc9881-mldsa-x509*` · `test/spec/rfc9881-mldsa-x509.ts` · `tests/link/crypto_pki/**` · `tests/link/crypto_pki_f64/**` · `tests/link/crypto_pki_limbo/**` · `tests/link/crypto_pki_malformed/**` · `tests/link/crypto_pki_dns_constraint/**` · `tests/link/crypto_x509/**` · `tests/link/crypto_x509_f64/**` · `tests/link/crypto_x509_malformed/**` · `tests/link/net_tls_client_tcp/**` · `docs/security/crypto-x509.md` · `docs/security/crypto-pki.md` · `docs/security/tls.md` · `docs/guide/using-nish/tls-certificates.md`
 
 **Merge order:** after M1, and after any other run that holds `x509.ts` or `pki.ts` in an unmerged stage.
 
@@ -195,7 +195,7 @@ A contract for `nish/crypto/pki` could not build a certificate, since that modul
 
 ## PQ signatures M3 — verify ML-DSA-65 JWTs
 
-**Owns:** `std/crypto/jwt.ts` · `specs/rfc9964-mldsa-jose.*` · `contracts/rfc9964-mldsa-jose*` · `test/spec/rfc9964-mldsa-jose.ts` · `tests/link/crypto_jwt/**` · `tests/link/crypto_jwt_f64/**` · `tests/link/crypto_jwt_refusals/**` · `docs/security/crypto-jwt.md` · `docs/guide/using-nish/auth.md`
+**Owns:** `std/crypto/jwt.ts` · `specs/rfc9964-mldsa-jose.*` · `contracts/rfc9964-mldsa-jose*` · `test/spec/rfc9964-mldsa-jose.ts` · `tests/link/crypto_jwt/**` · `tests/link/crypto_jwt_f64/**` · `tests/link/crypto_jwt_refusals/**` · `tests/link/crypto_jwt_reuse/**` · `tests/fuzz/targets/jwt.ts` · `docs/security/crypto-jwt.md` · `docs/guide/using-nish/auth.md`
 
 **Merge order:** after M1, and after any other run that holds `jwt.ts` in an unmerged stage. It does not wait for M2.
 
