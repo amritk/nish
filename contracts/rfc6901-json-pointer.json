@@ -1,0 +1,1892 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc6901-json-pointer",
+  "source": {
+    "rfc": 6901,
+    "title": "JavaScript Object Notation (JSON) Pointer: syntax and escaping",
+    "sha256": "12f9f4fc13d686aa4fbe7d144d70166cd3fcd4ab89174c2b13bda8f4b55e49da"
+  },
+  "sources": [
+    {
+      "id": "rfc6901-json-pointer",
+      "path": "../specs/rfc6901-json-pointer.xml",
+      "sha256": "5d9d955d5c18eeb480cc31dff4d60016ee034d2fabd70c68464f732c408b935a"
+    },
+    {
+      "id": "rfc6901",
+      "rfc": 6901,
+      "file": "rfcs/rfc6901.txt",
+      "sha256": "12f9f4fc13d686aa4fbe7d144d70166cd3fcd4ab89174c2b13bda8f4b55e49da"
+    }
+  ],
+  "target": {
+    "module": "nish/json-pointer"
+  },
+  "requirements": [
+    {
+      "id": "R-POINTER",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "json-pointer = *( \"/\" reference-token )"
+    },
+    {
+      "id": "R-TOKEN",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "reference-token = *( unescaped / escaped )"
+    },
+    {
+      "id": "R-UNESCAPED",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "unescaped = %x00-2E / %x30-7D / %x7F-10FFFF"
+    },
+    {
+      "id": "R-ESCAPED",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "escaped = \"~\" ( \"0\" / \"1\" )"
+    },
+    {
+      "id": "R-ERROR",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "It is an error condition if a JSON Pointer value does not conform to this syntax (see Section 7)."
+    },
+    {
+      "id": "R-ENCODE",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "Because the characters '~' (%x7E) and '/' (%x2F) have special meanings in JSON Pointer, '~' needs to be encoded as '~0' and '/' needs to be encoded as '~1' when these characters appear in a reference token."
+    },
+    {
+      "id": "R-ORDER",
+      "section": "4",
+      "level": "DEFINITION",
+      "quote": "By performing the substitutions in this order, an implementation avoids the error of turning '~01' first into '~1' and then into '/', which would be incorrect (the string '~01' correctly becomes '~1' after transformation)."
+    }
+  ],
+  "exclusions": [
+    {
+      "section": "4",
+      "quote": "If the currently referenced value is a JSON array, the reference token MUST contain either: * characters comprised of digits (see ABNF below; note that leading zeros are not allowed) that represent an unsigned base-10 integer value, making the new referenced value the array element with the zero-based index identified by the token, or * exactly the single character \"-\", making the new referenced value the (nonexistent) member after the last array element.",
+      "reason": "binds evaluation against a document, jsonPointerResolve, which is out of scope below; the repository's tests/link/std_json_pointer tests its array indices"
+    },
+    {
+      "section": "5",
+      "quote": "Per [RFC4627], Section 2.5, all instances of quotation mark '\"' (%x22), reverse solidus '\\' (%x5C), and control (%x00-1F) characters MUST be escaped.",
+      "reason": "binds whoever writes a pointer into a JSON string; the functions here take and give the pointer itself"
+    }
+  ],
+  "functions": [
+    {
+      "name": "isJsonPointer",
+      "params": [
+        {
+          "name": "s",
+          "type": "string"
+        }
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "jsonPointerEscape",
+      "params": [
+        {
+          "name": "token",
+          "type": "string"
+        }
+      ],
+      "returns": "string"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "P-WHOLE",
+      "title": "RFC 6901 §5's pointer to the whole document: zero reference tokens",
+      "covers": ["R-POINTER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": ""
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "P-FOO",
+      "title": "RFC 6901 §5's pointer to the member \"foo\"",
+      "covers": ["R-POINTER", "R-TOKEN", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/foo\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/foo"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "P-FOO-0",
+      "title": "RFC 6901 §5's pointer to an array's first element: two reference tokens",
+      "covers": ["R-POINTER", "R-TOKEN", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/foo/0\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/foo/0"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "P-EMPTY-KEY",
+      "title": "RFC 6901 §5's pointer to the member \"\": one empty reference token",
+      "covers": ["R-POINTER", "R-TOKEN", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "P-SLASH",
+      "title": "RFC 6901 §5's pointer to the member \"a/b\", its slash escaped",
+      "covers": ["R-POINTER", "R-TOKEN", "R-UNESCAPED", "R-ESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/a~1b\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/a~1b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "P-PERCENT",
+      "title": "RFC 6901 §5's pointer to the member \"c%d\"; a \"%\" is unescaped",
+      "covers": ["R-POINTER", "R-TOKEN", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/c%d\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/c%d"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "P-CARET",
+      "title": "RFC 6901 §5's pointer to the member \"e^f\"",
+      "covers": ["R-POINTER", "R-TOKEN", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/e^f\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/e^f"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "P-BAR",
+      "title": "RFC 6901 §5's pointer to the member \"g\", a vertical bar, \"h\"",
+      "covers": ["R-POINTER", "R-TOKEN", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/g\\u007ch\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/g|h"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "P-BACKSLASH",
+      "title": "RFC 6901 §5's pointer to the member \"i\\j\", the JSON string already decoded",
+      "covers": ["R-POINTER", "R-TOKEN", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/i\\\\j\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/i\\j"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "P-QUOTE",
+      "title": "RFC 6901 §5's pointer to the member 'k\"l', the JSON string already decoded",
+      "covers": ["R-POINTER", "R-TOKEN", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/k\\\"l\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/k\"l"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "P-TILDE",
+      "title": "RFC 6901 §5's pointer to the member \"m~n\", its tilde escaped",
+      "covers": ["R-POINTER", "R-TOKEN", "R-UNESCAPED", "R-ESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/m~0n\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/m~0n"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "P-DASH",
+      "title": "a \"-\" token is well formed; that it names no element is for evaluation",
+      "covers": ["R-POINTER", "R-TOKEN", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/foo/-\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/foo/-"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "P-LEADING-ZERO",
+      "title": "an index with a leading zero is well formed; that it names no element is for evaluation",
+      "covers": ["R-POINTER", "R-TOKEN", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/foo/01\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/foo/01"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "P-EMPTY-TOKENS",
+      "title": "empty reference tokens first, between others and last",
+      "covers": ["R-POINTER", "R-TOKEN", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"//a//\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "//a//"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "P-TILDE-0-1",
+      "title": "\"~0\" and then an unescaped \"1\"",
+      "covers": ["R-POINTER", "R-TOKEN", "R-UNESCAPED", "R-ESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/~01\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/~01"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "P-EDGES",
+      "title": "the characters on either side of \"/\" and \"~\" that are unescaped",
+      "covers": ["R-POINTER", "R-TOKEN", "R-UNESCAPED", "R-ESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/.0}~0~1\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/.0}~0~1"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "P-NOT-ASCII",
+      "title": "characters of two, three and four octets of UTF-8 are unescaped",
+      "covers": ["R-POINTER", "R-TOKEN", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/é日😀\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/é日😀"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-NO-SLASH",
+      "title": "a first token with no \"/\" before it",
+      "covers": ["R-ERROR", "R-POINTER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"foo\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "foo"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-LATE-SLASH",
+      "title": "a \"/\" later in the text does not make up for the first",
+      "covers": ["R-ERROR", "R-POINTER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"a/b\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "a/b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-ONE",
+      "title": "one character that is not \"/\"",
+      "covers": ["R-ERROR", "R-POINTER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"a\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-FRAGMENT",
+      "title": "a URI fragment identifier (§6) is not the pointer it encodes",
+      "covers": ["R-ERROR", "R-POINTER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"#/foo\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "#/foo"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-LEAD-ESCAPE",
+      "title": "an escaped \"/\" is no \"/\"",
+      "covers": ["R-ERROR", "R-POINTER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"~1foo\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "~1foo"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-TILDE-2",
+      "title": "\"~\" and a digit past \"1\"",
+      "covers": ["R-ERROR", "R-ESCAPED", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/~2\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/~2"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-TILDE-3",
+      "title": "\"~\" and another digit",
+      "covers": ["R-ERROR", "R-ESCAPED", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/~3\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/~3"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-TILDE-DOT",
+      "title": "\"~\" and a character below \"0\"",
+      "covers": ["R-ERROR", "R-ESCAPED", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/~.\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/~."
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-TILDE-END",
+      "title": "\"~\" at the end of the pointer",
+      "covers": ["R-ERROR", "R-ESCAPED", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/~\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/~"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-TILDE-LATE-END",
+      "title": "\"~\" at the end of a longer token",
+      "covers": ["R-ERROR", "R-ESCAPED", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/foo~\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/foo~"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-TILDE-NEXT-TOKEN",
+      "title": "\"~\" at the end of a token, with another token after it",
+      "covers": ["R-ERROR", "R-ESCAPED", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/~/1\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/~/1"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-TILDE-TILDE",
+      "title": "a \"~\" does not escape the \"~\" of an escape",
+      "covers": ["R-ERROR", "R-ESCAPED", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/~~0\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/~~0"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-TILDE-LATER",
+      "title": "a bad escape after good ones",
+      "covers": ["R-ERROR", "R-ESCAPED", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/a~0/b~1/c~x\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/a~0/b~1/c~x"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-TILDE-WIDE",
+      "title": "\"~\" and U+0661, a digit one that is not ASCII",
+      "covers": ["R-ERROR", "R-ESCAPED", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/~١\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/~١"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-TILDE",
+      "title": "RFC 6901 §3: \"~\" is written \"~0\"",
+      "covers": ["R-ENCODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py escape '\"~\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "jsonPointerEscape",
+      "args": [
+        {
+          "str": "~"
+        }
+      ],
+      "expect": {
+        "str": "~0"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-SLASH",
+      "title": "RFC 6901 §3: \"/\" is written \"~1\"",
+      "covers": ["R-ENCODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py escape '\"/\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "jsonPointerEscape",
+      "args": [
+        {
+          "str": "/"
+        }
+      ],
+      "expect": {
+        "str": "~1"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-TILDE-1",
+      "title": "RFC 6901 §4: \"~01\" decodes to \"~1\", so \"~1\" is written \"~01\", not \"~1\" nor \"~001\"",
+      "covers": ["R-ENCODE", "R-ORDER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py escape '\"~1\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "jsonPointerEscape",
+      "args": [
+        {
+          "str": "~1"
+        }
+      ],
+      "expect": {
+        "str": "~01"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-TILDE-0",
+      "title": "text that reads as an escape is escaped again",
+      "covers": ["R-ENCODE", "R-ORDER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py escape '\"~0\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "jsonPointerEscape",
+      "args": [
+        {
+          "str": "~0"
+        }
+      ],
+      "expect": {
+        "str": "~00"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-A-B",
+      "title": "RFC 6901 §5's key \"a/b\"",
+      "covers": ["R-ENCODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py escape '\"a/b\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "jsonPointerEscape",
+      "args": [
+        {
+          "str": "a/b"
+        }
+      ],
+      "expect": {
+        "str": "a~1b"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-M-N",
+      "title": "RFC 6901 §5's key \"m~n\"",
+      "covers": ["R-ENCODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py escape '\"m~n\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "jsonPointerEscape",
+      "args": [
+        {
+          "str": "m~n"
+        }
+      ],
+      "expect": {
+        "str": "m~0n"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-BOTH",
+      "title": "both characters, side by side",
+      "covers": ["R-ENCODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py escape '\"~/\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "jsonPointerEscape",
+      "args": [
+        {
+          "str": "~/"
+        }
+      ],
+      "expect": {
+        "str": "~0~1"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-BOTH-2",
+      "title": "both characters, the other way round",
+      "covers": ["R-ENCODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py escape '\"/~\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "jsonPointerEscape",
+      "args": [
+        {
+          "str": "/~"
+        }
+      ],
+      "expect": {
+        "str": "~1~0"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-RUN",
+      "title": "runs of each, with text before, between and after",
+      "covers": ["R-ENCODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py escape '\"a//b~~c\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "jsonPointerEscape",
+      "args": [
+        {
+          "str": "a//b~~c"
+        }
+      ],
+      "expect": {
+        "str": "a~1~1b~0~0c"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-EMPTY",
+      "title": "the empty token",
+      "covers": ["R-ENCODE", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py escape '\"\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "jsonPointerEscape",
+      "args": [
+        {
+          "str": ""
+        }
+      ],
+      "expect": {
+        "str": ""
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-FOO",
+      "title": "RFC 6901 §5's key \"foo\", with nothing to escape",
+      "covers": ["R-ENCODE", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py escape '\"foo\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "jsonPointerEscape",
+      "args": [
+        {
+          "str": "foo"
+        }
+      ],
+      "expect": {
+        "str": "foo"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-PERCENT",
+      "title": "RFC 6901 §5's key \"c%d\": no percent-encoding",
+      "covers": ["R-ENCODE", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py escape '\"c%d\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "jsonPointerEscape",
+      "args": [
+        {
+          "str": "c%d"
+        }
+      ],
+      "expect": {
+        "str": "c%d"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-CARET",
+      "title": "RFC 6901 §5's key \"e^f\"",
+      "covers": ["R-ENCODE", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py escape '\"e^f\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "jsonPointerEscape",
+      "args": [
+        {
+          "str": "e^f"
+        }
+      ],
+      "expect": {
+        "str": "e^f"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-BAR",
+      "title": "RFC 6901 §5's key \"g\", a vertical bar, \"h\"",
+      "covers": ["R-ENCODE", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py escape '\"g\\u007ch\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "jsonPointerEscape",
+      "args": [
+        {
+          "str": "g|h"
+        }
+      ],
+      "expect": {
+        "str": "g|h"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-BACKSLASH",
+      "title": "RFC 6901 §5's key \"i\\j\": no JSON string escape",
+      "covers": ["R-ENCODE", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py escape '\"i\\\\j\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "jsonPointerEscape",
+      "args": [
+        {
+          "str": "i\\j"
+        }
+      ],
+      "expect": {
+        "str": "i\\j"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-QUOTE",
+      "title": "RFC 6901 §5's key 'k\"l': no JSON string escape",
+      "covers": ["R-ENCODE", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py escape '\"k\\\"l\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "jsonPointerEscape",
+      "args": [
+        {
+          "str": "k\"l"
+        }
+      ],
+      "expect": {
+        "str": "k\"l"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-EDGES",
+      "title": "the characters on either side of \"/\" and \"~\"",
+      "covers": ["R-ENCODE", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py escape '\".0}\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "jsonPointerEscape",
+      "args": [
+        {
+          "str": ".0}"
+        }
+      ],
+      "expect": {
+        "str": ".0}"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "E-NOT-ASCII",
+      "title": "characters of two, three and four octets of UTF-8 are copied whole",
+      "covers": ["R-ENCODE", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py escape '\"é/日~😀\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "jsonPointerEscape",
+      "args": [
+        {
+          "str": "é/日~😀"
+        }
+      ],
+      "expect": {
+        "str": "é~1日~0😀"
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-TOKENS",
+      "title": "tokens without \"~\", each led by \"/\", are a pointer",
+      "covers": ["R-POINTER", "R-TOKEN", "R-UNESCAPED"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 24,
+          "alphabet": [
+            "/",
+            " ",
+            "!",
+            "\"",
+            "#",
+            "$",
+            "&",
+            "'",
+            "(",
+            ")",
+            "*",
+            "+",
+            ",",
+            "-",
+            ".",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            ":",
+            ";",
+            "<",
+            "=",
+            ">",
+            "?",
+            "@",
+            "A",
+            "Z",
+            "[",
+            "\\",
+            "]",
+            "^",
+            "_",
+            "`",
+            "a",
+            "z",
+            "{",
+            "|",
+            "}"
+          ]
+        }
+      ],
+      "assert": {
+        "call": "isJsonPointer",
+        "args": [
+          {
+            "op": "strConcat",
+            "args": [
+              {
+                "str": "/"
+              },
+              {
+                "var": "a"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-NO-SLASH",
+      "title": "text whose first character is not \"/\" is no pointer",
+      "covers": ["R-POINTER", "R-ERROR"],
+      "forall": [
+        {
+          "name": "c",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [
+            " ",
+            "!",
+            "\"",
+            "#",
+            "$",
+            "%",
+            "&",
+            "'",
+            "(",
+            ")",
+            "*",
+            "+",
+            ",",
+            "-",
+            ".",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            ":",
+            ";",
+            "<",
+            "=",
+            ">",
+            "?",
+            "@",
+            "A",
+            "Z",
+            "[",
+            "\\",
+            "]",
+            "^",
+            "_",
+            "`",
+            "a",
+            "z",
+            "{",
+            "|",
+            "}",
+            "~"
+          ]
+        },
+        {
+          "name": "t",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 24,
+          "alphabet": ["/", "a", "b", "0", "1"]
+        }
+      ],
+      "assert": {
+        "op": "not",
+        "args": [
+          {
+            "call": "isJsonPointer",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "var": "c"
+                  },
+                  {
+                    "var": "t"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-BAD-ESCAPE",
+      "title": "\"~\" is followed by \"0\" or \"1\" and nothing else",
+      "covers": ["R-ESCAPED", "R-UNESCAPED", "R-ERROR"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 12,
+          "alphabet": ["/", "a", "b", "0", "1"]
+        },
+        {
+          "name": "c",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 1,
+          "alphabet": [
+            " ",
+            "!",
+            "\"",
+            "#",
+            "$",
+            "%",
+            "&",
+            "'",
+            "(",
+            ")",
+            "*",
+            "+",
+            ",",
+            "-",
+            ".",
+            "/",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            ":",
+            ";",
+            "<",
+            "=",
+            ">",
+            "?",
+            "@",
+            "A",
+            "Z",
+            "[",
+            "\\",
+            "]",
+            "^",
+            "_",
+            "`",
+            "a",
+            "z",
+            "{",
+            "|",
+            "}",
+            "~"
+          ]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 12,
+          "alphabet": ["/", "a", "b"]
+        }
+      ],
+      "assert": {
+        "op": "not",
+        "args": [
+          {
+            "call": "isJsonPointer",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "str": "/"
+                              },
+                              {
+                                "var": "a"
+                              }
+                            ]
+                          },
+                          {
+                            "str": "~"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "c"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "b"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-GOOD-ESCAPE",
+      "title": "\"~0\" and \"~1\" stand anywhere in a token",
+      "covers": ["R-ESCAPED"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 12,
+          "alphabet": ["/", "a", "b", "0", "1"]
+        },
+        {
+          "name": "d",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": ["0", "1"]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 12,
+          "alphabet": ["/", "a", "b", "0", "1"]
+        }
+      ],
+      "assert": {
+        "call": "isJsonPointer",
+        "args": [
+          {
+            "op": "strConcat",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "/"
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "~"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "d"
+                  }
+                ]
+              },
+              {
+                "var": "b"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-CONCAT",
+      "title": "a token is escaped piece by piece",
+      "covers": ["R-ENCODE"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 16,
+          "alphabet": ["~", "/", "0", "1", "a", "b"]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 16,
+          "alphabet": ["~", "/", "0", "1", "a", "b"]
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "jsonPointerEscape",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "var": "a"
+                  },
+                  {
+                    "var": "b"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "strConcat",
+            "args": [
+              {
+                "call": "jsonPointerEscape",
+                "args": [
+                  {
+                    "var": "a"
+                  }
+                ]
+              },
+              {
+                "call": "jsonPointerEscape",
+                "args": [
+                  {
+                    "var": "b"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-ONE-TILDE",
+      "title": "\"~\" becomes \"~0\" and the text around it is copied",
+      "covers": ["R-ENCODE", "R-UNESCAPED"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 16,
+          "alphabet": [
+            " ",
+            "!",
+            "\"",
+            "#",
+            "$",
+            "%",
+            "&",
+            "'",
+            "(",
+            ")",
+            "*",
+            "+",
+            ",",
+            "-",
+            ".",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            ":",
+            ";",
+            "<",
+            "=",
+            ">",
+            "?",
+            "@",
+            "A",
+            "Z",
+            "[",
+            "\\",
+            "]",
+            "^",
+            "_",
+            "`",
+            "a",
+            "z",
+            "{",
+            "|",
+            "}"
+          ]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 16,
+          "alphabet": [" ", ".", "0", "1", "a", "b", "}"]
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "jsonPointerEscape",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "var": "a"
+                      },
+                      {
+                        "str": "~"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "b"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "strConcat",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "var": "a"
+                  },
+                  {
+                    "str": "~0"
+                  }
+                ]
+              },
+              {
+                "var": "b"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-ONE-SLASH",
+      "title": "\"/\" becomes \"~1\" and the text around it is copied",
+      "covers": ["R-ENCODE", "R-UNESCAPED"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 16,
+          "alphabet": [
+            " ",
+            "!",
+            "\"",
+            "#",
+            "$",
+            "%",
+            "&",
+            "'",
+            "(",
+            ")",
+            "*",
+            "+",
+            ",",
+            "-",
+            ".",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            ":",
+            ";",
+            "<",
+            "=",
+            ">",
+            "?",
+            "@",
+            "A",
+            "Z",
+            "[",
+            "\\",
+            "]",
+            "^",
+            "_",
+            "`",
+            "a",
+            "z",
+            "{",
+            "|",
+            "}"
+          ]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 16,
+          "alphabet": [" ", ".", "0", "1", "a", "b", "}"]
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "jsonPointerEscape",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "var": "a"
+                      },
+                      {
+                        "str": "/"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "b"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "strConcat",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "var": "a"
+                  },
+                  {
+                    "str": "~1"
+                  }
+                ]
+              },
+              {
+                "var": "b"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-WRITTEN",
+      "title": "\"/\" and any token as it is written are a pointer",
+      "covers": ["R-ENCODE", "R-TOKEN", "R-ESCAPED"],
+      "forall": [
+        {
+          "name": "t",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 24,
+          "alphabet": ["~", "/", "0", "1", "a", "b"]
+        }
+      ],
+      "assert": {
+        "call": "isJsonPointer",
+        "args": [
+          {
+            "op": "strConcat",
+            "args": [
+              {
+                "str": "/"
+              },
+              {
+                "call": "jsonPointerEscape",
+                "args": [
+                  {
+                    "var": "t"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-SPACE",
+      "title": "RFC 6901 §5's \"/ \" and its key \" \", and other whitespace: a token like any other, and no pointer before the \"/\"",
+      "covers": ["R-POINTER", "R-UNESCAPED", "R-ENCODE", "R-ERROR"],
+      "forall": [
+        {
+          "name": "w",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 4,
+          "alphabet": [" ", "\t", "\n", "\r"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "call": "isJsonPointer",
+            "args": [
+              {
+                "str": "/ "
+              }
+            ]
+          },
+          {
+            "call": "isJsonPointer",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "str": "/"
+                  },
+                  {
+                    "var": "w"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isJsonPointer",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "var": "w"
+                      },
+                      {
+                        "str": "/foo"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "jsonPointerEscape",
+                "args": [
+                  {
+                    "str": " "
+                  }
+                ]
+              },
+              {
+                "str": " "
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "jsonPointerEscape",
+                "args": [
+                  {
+                    "var": "w"
+                  }
+                ]
+              },
+              {
+                "var": "w"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "jsonPointerResolve",
+      "reason": "takes a JsonDocument, a class whose constructor takes another class, JsonLimits, and which holds no text until its parseText runs. vector builds a class argument only from plain values, and refuses the constructor: \"in /* make */, limits is a class, JsonLimits: these parameters are plain values\". The repository's tests/link/std_json_pointer resolves Section 5's pointers"
+    },
+    {
+      "name": "jsonPointerParse",
+      "reason": "returns an array of strings, which no ts-interface type declares"
+    },
+    {
+      "name": "isRelativeJsonPointer",
+      "reason": "checks the relative JSON Pointer of draft-bhutton-relative-json-pointer-00, which RFC 6901 does not define"
+    },
+    {
+      "name": "JSON_POINTER_NONE",
+      "reason": "a constant that only jsonPointerResolve answers"
+    },
+    {
+      "name": "JSON_POINTER_ERR_SYNTAX",
+      "reason": "a constant that only jsonPointerResolve answers"
+    }
+  ]
+}

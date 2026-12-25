@@ -71,7 +71,6 @@ std/json-format.ts RFC5321
 std/json-format.ts RFC5322
 std/json-format.ts RFC6570
 std/json-number.ts RFC8259
-std/json-pointer.ts RFC6901
 std/json-tokenizer.ts RFC3629
 std/json-tokenizer.ts RFC8259
 std/json-typed.ts RFC7396
@@ -239,7 +238,7 @@ std/yaml-json.ts RFC8259
 std/crypto/rsa-sign.ts RFC6979 cites: named for how the PSS salt is derived from the key and message, as RFC 6979 derives an ECDSA nonce; the module implements no part of RFC 6979
 std/crypto/x509.ts RFC8017 cites: names the PKCS#1 RSAPrivateKey a PEM block carries; nish/crypto/rsa-sign's rsaParsePrivateKey parses it, under that module's RFC 8017 spec
 std/crypto/x509.ts RFC822 cites: rfc822Name, a subjectAltName form RFC 5280 names after RFC 822; the module checks only that it is an IA5String and parses no address from it
-std/net/http-fields.ts RFC7578 cites: formDataDispositionParse reads the Content-Disposition parameters RFC 7578 Section 4.2 names, for nish/net/multipart alone; it returns a class vector does not call, and contracts/multipart-form-data.json tests what it reads through multipartFieldData and multipartFieldFilename
 std/net/fetch.ts RFC1952 cites: the private httpClientGzipHeader reads the header RFC 1952 Section 2.3 lays out, for a gzip response body alone; no exported function takes a gzip body without a server to send it, so vector has nothing to call, nish/compress/gzip is the module for the format, and tests/link/net_http_fetch tests what the reader accepts and refuses
-std/net/http2-client.ts RFC9113 cites: Http2ClientConnection is a stateful class whose answers depend on every frame before, and it exports no function, so vector has nothing to call; tests/link/net_http2_client drives it against the server of nish/net/http2 and tests/link/net_http2_client_errors sends it each protocol error a server can cause
+std/net/http-fields.ts RFC7578 cites: formDataDispositionParse reads the Content-Disposition parameters RFC 7578 Section 4.2 names, for nish/net/multipart alone; it returns a class vector does not call, and contracts/multipart-form-data.json tests what it reads through multipartFieldData and multipartFieldFilename
 std/net/http2-client.ts RFC9110 cites: a 2xx to a CONNECT is a tunnel with no content-length (RFC 9110 Section 9.3.6), which the private response method of the same class decides; tests/link/net_http2_client ("a tunnel has no length") and tests/link/net_http2_client_errors ("a refused CONNECT has a body with a length") test it
+std/net/http2-client.ts RFC9113 cites: Http2ClientConnection is a stateful class whose answers depend on every frame before, and it exports no function, so vector has nothing to call; tests/link/net_http2_client drives it against the server of nish/net/http2 and tests/link/net_http2_client_errors sends it each protocol error a server can cause
