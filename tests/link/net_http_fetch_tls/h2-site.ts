@@ -39,6 +39,24 @@ export const H2_SLOT: i32 = 2000;
 export const H2_BIG: i32 = 3000000;
 /** The size of the value `/wide` sends in its head. */
 export const H2_WIDE: i32 = 8000;
+/**
+ * The size of one field of a GET of `/head-room` whose head fits the
+ * client's output only once the preface, SETTINGS and WINDOW_UPDATE a new
+ * connection starts with are sent, and the size of those three frames. A
+ * head `H2_OPENING` bytes longer fits no output, which is what shows that
+ * this one is in that window.
+ */
+export const H2_HEAD_ROOM: i32 = 65165;
+export const H2_OPENING: i32 = 76;
+
+/** A field value of `n` bytes, which Huffman coding would only lengthen. */
+export const headFill = (n: i32): string => {
+  const out: u8[] = [];
+  for (let i: i32 = 0; i < n; i++) {
+    out.push(126);
+  }
+  return String.fromBytes(out, 0, toI32(out.length));
+};
 
 const H2_SLOTS: i32 = 16;
 const REFUSED_STREAM: i32 = 7;
@@ -102,7 +120,11 @@ export class H2Site {
     this.goodPort = goodPort;
     this.listener = tcpListen("127.0.0.1", 0, 8);
     this.port = netLocalPort(this.listener);
-    this.server = new Http2TlsServer(config, new Http2Config(), this.listener, H2_SLOTS);
+    const settings: Http2Config = new Http2Config();
+    // Room for a request's head that fills all of the client's output (`H2_HEAD_ROOM`).
+    settings.maxHeaderListSize = 70000;
+    settings.maxHeaderBlock = 70000;
+    this.server = new Http2TlsServer(config, settings, this.listener, H2_SLOTS);
     this.slots = [];
     for (let i: i32 = 0; i < H2_SLOTS; i++) {
       this.slots.push(new H2Slot());
@@ -135,8 +157,12 @@ export class H2Site {
     const s: H2Slot = this.slots[slot];
     const conn: Http2Connection = this.server.connection(slot);
     let event: i32 = this.server.next(slot);
-    while (event !== H2_NEED_MORE && event !== H2_ERROR) {
-      if (!this.answer(slot, s, conn, event)) {
+    // `next` can answer H2_NEED_MORE inside a long head while TLS still holds the
+    // rest of it, which no event of the socket announces: ask again before waiting.
+    let idle: i32 = 0;
+    while (event !== H2_ERROR && idle < 8) {
+      idle = event === H2_NEED_MORE ? idle + 1 : 0;
+      if (event !== H2_NEED_MORE && !this.answer(slot, s, conn, event)) {
         // Gone without a close_notify.
         this.server.flush(slot);
         this.server.tls.connection(slot).abort();

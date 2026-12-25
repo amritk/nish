@@ -1985,7 +1985,10 @@ export class HpackEncoder {
    *   panics.
    */
   constructor(maxSize: i32) {
-    this.table = new HpackTable(maxSize)
+    // `resize` holds the check: a table built from an unchecked `maxSize` would keep the table constructor's
+    // panic live for every caller of either constructor, a decoder with proven sizes included.
+    this.table = new HpackTable(0)
+    this.table.resize(maxSize)
     this.huffman = new HpackHuffman()
     this.owedMinimum = -1
   }

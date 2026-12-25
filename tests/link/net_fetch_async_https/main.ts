@@ -14,10 +14,10 @@ import { awaitAll } from "nish:async"
 import { writeFileSync } from "nish:fs"
 import { netClose, netLocalPort, tcpListen } from "nish:net"
 import { spawn as spawnProcess } from "nish:process"
-import { HTTP_E_BLOCKED, HTTP_E_BODY_TOO_LARGE, HTTP_E_CERTIFICATE, HTTP_E_PROTOCOL, HTTP_E_READ_TIMEOUT, HTTP_E_TLS, FetchResponse, FetchSyncClient, HttpOptions, HttpRequest, HttpResponse, RequestInit, fetch, httpErrorName } from "nish/net/fetch"
+import { HTTP_E_BLOCKED, HTTP_E_BODY_TOO_LARGE, HTTP_E_CERTIFICATE, HTTP_E_PROTOCOL, HTTP_E_READ_TIMEOUT, HTTP_E_REQUEST, HTTP_E_TLS, FetchResponse, FetchSyncClient, HttpOptions, HttpRequest, HttpResponse, RequestInit, fetch, httpErrorName } from "nish/net/fetch"
 import { OutboundPolicy } from "nish/net/outbound"
 import { strangerRootPem, trustedRootPem } from "../net_http_fetch_tls/certs"
-import { H2_BIG, echoed } from "../net_http_fetch_tls/h2-site"
+import { H2_BIG, H2_HEAD_ROOM, H2_OPENING, echoed, headFill } from "../net_http_fetch_tls/h2-site"
 import { Servers, Site, Tally, parsePort, selfPath } from "../net_http_fetch_tls/servers"
 
 /** What a fetch answered: a response, or its error's code and text. */
@@ -136,6 +136,15 @@ async function h2Checks(t: Tally, port: i32, goodPort: i32, trusted: string): Pr
   t.check(cut.res === null && cut.code !== 0, "h2: a connection dropped in a body is an error, not a short body")
   const early: Outcome = await post(`${site}/early`, sent, options)
   t.check(body(early) === "early", "h2: a response that comes before the body is sent is the answer")
+
+  const filled: RequestInit = initFor(options)
+  filled.header("X-Fill", headFill(H2_HEAD_ROOM))
+  const waited = await fetch(`${site}/head-room`, filled)
+  t.check(waited.isOk() && waited.value.status === 200, "h2: a head with no room beside the preface waits for it to be sent")
+  const overfilled: RequestInit = initFor(options)
+  overfilled.header("X-Fill", headFill(H2_HEAD_ROOM + H2_OPENING))
+  const unsent = await fetch(`${site}/head-room`, overfilled)
+  t.check(!unsent.isOk() && unsent.error.code === HTTP_E_REQUEST, "h2: and one with no room even then is refused")
 
   const limited: HttpOptions = trusting(trusted)
   limited.maxBodyBytes = toI64(H2_BIG - 1)

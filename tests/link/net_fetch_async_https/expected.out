@@ -25,6 +25,8 @@ PASS  h2: and no more than once, failing as fetchSync does
 PASS  h2: a stream reset in a body is an error, not a short body
 PASS  h2: a connection dropped in a body is an error, not a short body
 PASS  h2: a response that comes before the body is sent is the answer
+PASS  h2: a head with no room beside the preface waits for it to be sent
+PASS  h2: and one with no room even then is refused
 PASS  h2: maxBodyBytes ends a body with no length
 PASS  h2: decodeContent decodes a gzip body
 PASS  h2: a server that never answers is a read timeout
@@ -37,4 +39,4 @@ PASS  h2: whose maxBodyBytes holds
 good: GET /beside HTTP/1.1
 silent: io
 PASS  the silent handshake fails only once its listener closes, and the good fetch beside it answered first
-fetch async https: 37 passed, 0 failed, 0 skipped
+fetch async https: 39 passed, 0 failed, 0 skipped

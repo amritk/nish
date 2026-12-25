@@ -57,6 +57,8 @@ PASS  h2: the URL's host is :authority, and no host field is sent
 PASS  h2: a field's name is sent in lower case, its value as it is
 PASS  h2: the fields of an HTTP/1.1 connection are not sent
 PASS  h2: te: trailers is sent
+PASS  h2: a head with no room beside the preface waits for it to be sent
+PASS  h2: and one with no room even then is refused
 PASS  h2: a POST the server says it did not process is sent once more
 PASS  h2: and no more than once
 PASS  h2: a stream reset in a body is an error, not a short body
@@ -92,4 +94,4 @@ PASS  h2: is not used under one that refuses its address
 PASS  h2: a POST under a policy that permits it
 PASS  h2: the same policy uses the connection again
 PASS  h2: another policy opens its own, and its maxBodyBytes holds
-http fetch tls: 94 passed, 0 failed, 0 skipped
+http fetch tls: 96 passed, 0 failed, 0 skipped

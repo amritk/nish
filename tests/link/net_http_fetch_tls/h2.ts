@@ -2,9 +2,9 @@
 // the site of `h2-site.ts`, which speaks nothing but HTTP/2. What each path
 // answers is described there.
 
-import { HTTP_E_BLOCKED, HTTP_E_BODY_TOO_LARGE, HTTP_E_CERTIFICATE, HTTP_E_IO, HTTP_E_PROTOCOL, HTTP_E_READ_TIMEOUT, HTTP_E_TLS, HTTP_E_TOTAL_TIMEOUT, FetchSyncClient, HttpOptions, HttpRequest, HttpResponse } from "nish/net/fetch";
+import { HTTP_E_BLOCKED, HTTP_E_BODY_TOO_LARGE, HTTP_E_CERTIFICATE, HTTP_E_IO, HTTP_E_PROTOCOL, HTTP_E_READ_TIMEOUT, HTTP_E_REQUEST, HTTP_E_TLS, HTTP_E_TOTAL_TIMEOUT, FetchSyncClient, HttpOptions, HttpRequest, HttpResponse } from "nish/net/fetch";
 import { OutboundPolicy } from "nish/net/outbound";
-import { H2_BIG, H2_WIDE, echoed } from "./h2-site";
+import { H2_BIG, H2_HEAD_ROOM, H2_OPENING, H2_WIDE, echoed, headFill } from "./h2-site";
 import { bodyOf, conn, fails, get, rootKey, trusting } from "./client";
 import { Tally } from "./servers";
 import { trustedRootPem } from "./certs";
@@ -129,6 +129,20 @@ const fields = (t: Tally, site: string, trusted: string): void => {
   trailing.header("TE", "trailers");
   t.check(bodyOf(client.fetch(trailing)).indexOf("\nte=trailers\n") > 0, "h2: te: trailers is sent");
   client.close();
+};
+
+/** A head that has no room beside what a new connection sends first waits for that to go out. */
+const waits = (t: Tally, site: string, trusted: string): void => {
+  const fits: FetchSyncClient = new FetchSyncClient(trusting(trusted));
+  const req: HttpRequest = get(`${site}/head-room`);
+  req.header("X-Fill", headFill(H2_HEAD_ROOM));
+  t.check(bodyOf(fits.fetch(req)) === "GET /head-room HTTP/2", "h2: a head with no room beside the preface waits for it to be sent");
+  fits.close();
+  const over: FetchSyncClient = new FetchSyncClient(trusting(trusted));
+  const longer: HttpRequest = get(`${site}/head-room`);
+  longer.header("X-Fill", headFill(H2_HEAD_ROOM + H2_OPENING));
+  t.check(fails(over, over.fetch(longer), HTTP_E_REQUEST), "h2: and one with no room even then is refused");
+  over.close();
 };
 
 const failures = (t: Tally, site: string, trusted: string): void => {
@@ -262,6 +276,7 @@ export const runH2 = (t: Tally, port: i32, goodPort: i32, proxy: i32, trusted: s
   const good: string = `https://localhost:${goodPort}`;
   requests(t, site, good, trusted);
   fields(t, site, trusted);
+  waits(t, site, trusted);
   failures(t, site, trusted);
   reuse(t, site, proxy, trusted, stranger);
 };
