@@ -4530,6 +4530,7 @@ hand: by hand, since its timing
 section-reads: traceless passes, but not under strace (${log("traceless")}): give it a row in BY_HAND, with the reason
 `
     )
+    fs.writeFileSync(table, '{ "sections": { "gone": { "files": [] } } }')
     const resumed = recordWith("", [])
     const top = { files: ["top.txt"] }
     const wholeTable = sectionReads.render({
@@ -4537,7 +4538,7 @@ section-reads: traceless passes, but not under strace (${log("traceless")}): giv
       sections: { good: top, hand: { traced: false, ...top }, traceless: top, unmarked: top },
     })
     wants(
-      "a recording that stopped goes on from its last row, and writes the table when it has them all",
+      "a recording that stopped goes on from its last row, and writes the table anew when it has them all",
       `${resumed.status} ${resumed.ran}\n${written()}${fs.existsSync(path.dirname(log("good")))}`,
       `0 traceless traced, unmarked traced\n${wholeTable}false`
     )
