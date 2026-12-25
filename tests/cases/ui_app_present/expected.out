@@ -1,0 +1,12 @@
+PASS  with no window and no viewport nothing is presented
+PASS  a viewport is presented in device pixels
+PASS  with the node in it
+PASS  and the backdrop around it
+PASS  a frame that changed nothing presents the same picture
+PASS  the backdrop can be set
+PASS  a viewport larger than the window is cut to it
+PASS  a painter of its own is called in its place
+PASS  and null brings the picture back, up to date
+PASS  with no viewport the picture is as large as the window
+PASS  a viewport with no area presents nothing
+ui_app_present: 11 passed, 0 failed, 0 skipped

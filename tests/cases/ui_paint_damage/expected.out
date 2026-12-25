@@ -1,0 +1,34 @@
+PASS  the first frame is the whole window
+PASS  a frame that changed nothing has no damage
+PASS  a colour is damage in its own box
+PASS  and a second update finds none
+PASS  a colour that shows nowhere is no damage
+PASS  a move is damage where it was and where it is, children too
+PASS  rectangles that meet are one
+PASS  opacity is damage in what the node holds
+PASS  a background taken away is damage where it was
+PASS  a border is damage in the box
+PASS  text is damage past the box it does not fit
+PASS  a node made later is damage, cut to the window
+PASS  one that moves outside the window is none
+PASS  a node put in another is damage, for what it is drawn after and under
+PASS  a new backdrop is the whole window
+PASS  and so is a frame that was missed
+PASS  and a new size
+PASS  and a new scale
+PASS  which damage is measured in
+PASS  a rectangle that is not there has no size
+PASS  eight rectangles are kept apart
+PASS  nine are the whole window
+PASS  one across three others takes them all in
+PASS  all that was drawn there is walked
+PASS  a span that is not there is empty
+PASS  nothing of a node with no opacity is walked
+PASS  ops that nothing uses are taken out
+PASS  and so are bytes
+PASS  and the picture stays right
+PASS  a colour set while a frame is laid out is not drawn in it
+PASS  but in the next one
+PASS  where it shows
+PASS  and what is drawn after that has the whole picture
+ui_paint_damage: 33 passed, 0 failed, 0 skipped

@@ -21,26 +21,32 @@
  *
  * **In a window**, the program exports a `draw` that calls `UiApp.draw`, and
  * hands it to `runApp`. A user interface sets the `App`'s `mode` to
- * `GFX_RUN_WAIT_EVENTS`. A game leaves the mode alone, draws its own pass first
- * and then calls `UiApp.draw`, which puts the tree over the game in the same
- * frame. The program holds the `App` itself because in the browser the page
- * calls the hooks the program exports.
+ * `GFX_RUN_WAIT_EVENTS`. A game leaves the mode alone, sets `painter`, draws its
+ * own pass first and then calls `UiApp.draw`, so the tree is over the game in
+ * the same frame. The program holds the `App` itself because in the browser the
+ * page calls the hooks the program exports.
  *
- * **One frame** hands the waiting events to `onEvent`, lays out and paints what
- * is marked, and then calls `painter`. So a change an event makes is on the
- * screen in the frame the event caused. A change `painter` makes is not: it asks
- * for the next frame.
+ * **One frame** hands the waiting events to `onEvent`, lays out what is marked,
+ * and then draws. So a change an event makes is on the screen in the frame the
+ * event caused.
  *
- * `nish/ui/layout` gives each node its box. There is no painter yet, so a program
- * sets `painter` to draw the nodes itself.
+ * **What draws** is `nish/ui/paint` and `nish/ui/paint-cpu`, which draw only what
+ * changed and give the runner the whole picture as the frame's framebuffer. The
+ * picture is opaque and is under the frame's sprites, so a tree over a game needs
+ * `painter` instead: a function of the program's own that draws the nodes. A
+ * change `painter` makes is in the next frame, which it asks for.
  */
 
 import { requestRedraw } from "../gfx/clock"
+import { GFX_FRAMEBUFFER_WINDOW, gfxPresentPixels } from "../gfx/framebuffer"
 import { GFX_EVENT_WORDS, GFX_INPUT, gfxReadInput } from "../gfx/input"
 import { ringFree } from "../host/ring"
+import { rasterFrame } from "../raster"
 import { TermEvent } from "../term"
 import { Dirty } from "./dirty"
 import { Ui } from "./node"
+import { Paint } from "./paint"
+import { CpuPainter } from "./paint-cpu"
 
 /**
  * What `UiApp.painter` holds. It is called once for each frame, after layout.
@@ -52,10 +58,6 @@ export type Painter = (ui: Ui) => void
 /** What `UiApp.onEvent` holds: called with each key, mouse and focus event, oldest first. */
 export type OnEvent = (event: TermEvent) => void
 
-const noPainter = (_ui: Ui): void => {
-  // Nothing is drawn until the program sets one.
-}
-
 const wake = (_dirty: Dirty): void => {
   requestRedraw()
 }
@@ -64,12 +66,31 @@ const already = (_dirty: Dirty): void => {
   // The frame being drawn has yet to lay out and paint, so it shows the change.
 }
 
+/**
+ * How many device pixels of the window the tree has, along one side.
+ *
+ * @param asked - the side `Ui.viewport` was given, or below 0 for none.
+ * @param scale - the device pixels for each of those.
+ * @param window - the window's own side, or 0 when no runner has written it.
+ * @returns the pixels, at most `window` when that is known: the runner draws no picture larger than the window.
+ */
+const sidePixels = (asked: i32, scale: f64, window: i32): i32 => {
+  if (asked < 0) {
+    return window
+  }
+  const side = Math.round(toF64(asked) * scale)
+  return window > 0 && side > toF64(window) ? window : toI32(side)
+}
+
 /** One `Ui`, on the frame loop. */
 export class UiApp {
   /** The tree this draws. */
   readonly ui: Ui
-  /** Draws the tree. It draws nothing until it is set. */
-  painter: Painter
+  /** Draws the tree in place of `paint`. `null` for the picture that `paint` describes. */
+  painter: Painter | null = null
+  /** What is drawn while `painter` is `null`. Its `backdrop` is the colour of the window behind the nodes. */
+  readonly paint: Paint
+  private readonly pixels: CpuPainter = new CpuPainter()
   /**
    * Given each event before the frame it caused is laid out. Leave it `null` in
    * a game that calls `gfxReadInput()` itself: an event is read once, so the two
@@ -93,7 +114,7 @@ export class UiApp {
    */
   constructor(ui: Ui) {
     this.ui = ui
-    this.painter = noPainter
+    this.paint = new Paint(ui)
     ui.dirty.requestRedraw = wake
     if (ui.dirty.waiting) {
       requestRedraw()
@@ -137,8 +158,32 @@ export class UiApp {
     if (dirty.waiting) {
       ask(dirty)
     }
-    this.painter(this.ui)
+    const painter = this.painter
+    if (painter === null) {
+      this.present()
+    } else {
+      painter(this.ui)
+    }
     this.drawing = false
     return true
+  }
+
+  /**
+   * Brings the picture up to date and gives it to the runner. The runner starts
+   * each frame empty, so the picture is presented even when nothing in it changed.
+   */
+  private present(): void {
+    const { ui, paint, pixels } = this
+    const width = sidePixels(ui.windowW, ui.scale, GFX_FRAMEBUFFER_WINDOW[0])
+    const height = sidePixels(ui.windowH, ui.scale, GFX_FRAMEBUFFER_WINDOW[1])
+    if (!pixels.resize(width, height)) {
+      return
+    }
+    paint.update(width, height)
+    pixels.repaint(paint)
+    const { frame } = pixels
+    if (frame !== null) {
+      gfxPresentPixels(rasterFrame(frame.pixelData()), width, height)
+    }
   }
 }

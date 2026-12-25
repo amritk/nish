@@ -145,7 +145,7 @@ const MUTANTS = [
     program: "todos",
     edits: [
       ["    dirty.requestRedraw = ask\n", ""],
-      ["    this.painter(this.ui)\n", "    this.painter(this.ui)\n    dirty.requestRedraw = ask\n"],
+      ["      painter(this.ui)\n", "      painter(this.ui)\n      dirty.requestRedraw = ask\n"],
     ],
     turns: 5,
     fails: "marked",
@@ -185,7 +185,7 @@ const MUTANTS = [
     program: "todos",
     edits: [
       ["    dirty.frame()\n", ""],
-      ["    this.painter(this.ui)\n", "    this.painter(this.ui)\n    dirty.frame()\n"],
+      ["      painter(this.ui)\n", "      painter(this.ui)\n      dirty.frame()\n"],
     ],
     turns: 1,
     fails: "pressed",
