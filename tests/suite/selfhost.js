@@ -66,6 +66,7 @@ import {
   srcModules,
   stdModuleFiles,
   stripHeader,
+  picks,
 } from "./harness.js"
 
 /** The file suffix of a wasm32 twin, the module a `--target wasm32` build reads in place of its sibling `.ts`. */
@@ -3037,7 +3038,7 @@ export const portabilitySections = () => {
   // `"severity":"portability"` under `--json`, after the performance warnings and
   // on the same streams. The rows themselves are pinned by the `port_*` cases'
   // `.portability` goldens; what is checked here is the class.
-  if (!only || "portability".includes(only) || only.startsWith("port_")) {
+  if (picks("portability") && (!only || "portability".includes(only) || only.startsWith("port_"))) {
     const compile = (source, out, extra = []) =>
       spawnNish([source, "-o", path.join(buildDir, out), ...extra], { cwd: root, encoding: "utf8" })
     const summaries = (text) => text.split("\n").filter((l) => /:\d+:\d+: portability: /.test(l))
@@ -3738,7 +3739,7 @@ export const main = (): i32 => {
   // replaces with a check, and are gone: a call to either is the unknown-builtin
   // error (NL2244), whose list of what is supported no longer names them, while
   // `Arena.mark` and `Arena.used`, which read the arena and free nothing, stay.
-  if (!only || "arena_removed".includes(only)) {
+  if (picks("arenaRemoved") && (!only || "arena_removed".includes(only))) {
     const source = path.join(buildDir, "arena_removed.ts")
     fs.writeFileSync(
       source,
@@ -6536,6 +6537,9 @@ export const faultEvalSections = async () => {
 }
 
 export const arrowCorpusSections = () => {
+  if (!picks("arrowCorpus")) {
+    return
+  }
   // ---- WP22 stage C: the test corpus spells functions as arrows ----------------
   //
   // Biome reads `src/`, `std/` and `examples/`, not `tests/`, so its WP22 rule
@@ -6880,6 +6884,9 @@ export const arrowCorpusSections = () => {
 }
 
 export const gatheredGuardSections = () => {
+  if (!picks("gatheredGuard")) {
+    return
+  }
   // --- a rewrite in the checker that moves a node's children has the parent links taken again ---
   if (selects("gathered-guard")) {
     const ts = require("typescript")

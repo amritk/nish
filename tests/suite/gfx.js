@@ -23,6 +23,7 @@ import {
   skip,
   spawnNish,
   stripHeader,
+  picks,
 } from "./harness.js"
 
 export const gfxDemosSections = () => {
@@ -189,6 +190,9 @@ export const uiProgramsSections = () => {
 }
 
 export const gfxMat4AllocSections = () => {
+  if (!picks("gfxMat4Alloc")) {
+    return
+  }
   // --- nish/gfx/mat4: no function allocates ---
   // std/gfx/mat4.ts says its seven functions allocate nothing on any path. This
   // reads the module's IR as tests/link/gfx_mat4 compiles it: every `call` there
@@ -222,6 +226,9 @@ export const gfxMat4AllocSections = () => {
 }
 
 export const gfxPageScopeSections = () => {
+  if (!picks("gfxPageScope")) {
+    return
+  }
   // --- the security scope sees nish/page/gfx's files and the parts table (WP111 S15) ---
   if (selects("gfx-page-scope")) {
     const files = [
