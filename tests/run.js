@@ -21848,7 +21848,7 @@ if (dealtHere("cryptoChecks")) {
         const allocates = /@nish_(?:alloc|arena|array)\w*/
         const irBody = (name) => text.match(new RegExp(`\\ndefine [^\\n]*@nish\\.${name}\\([\\s\\S]*?\\n\\}\\n`))?.[0]
         // Every five-limb function but the ladder itself, which allocates and is the control.
-        const loop = [...text.matchAll(/\ndefine [^\n]*@nish\.(f25519\w*51)\(/g)]
+        const loop = [...text.matchAll(/\ndefine [^\n]*@nish\.(f25519(?:\w*51|Load64|Store64))\(/g)]
           .map((match) => match[1])
           .filter((name) => name !== "f25519Ladder51")
         const wrong = loop.filter((name) => allocates.test(irBody(name) ?? "@nish_alloc: no such function"))
@@ -21856,6 +21856,8 @@ if (dealtHere("cryptoChecks")) {
           "ct_asm: no function of x25519's five-limb ladder loop allocates",
           loop.includes("f25519LadderLoop51") &&
             loop.includes("f25519Mul51") &&
+            loop.includes("f25519Load64") &&
+            loop.includes("f25519Store64") &&
             wrong.length === 0 &&
             allocates.test(irBody("f25519Ladder51") ?? ""),
           built.status === 0 ? `allocates: ${wrong.join(", ")}; read: ${loop.join(", ")}` : shown(built)
@@ -22288,7 +22290,7 @@ if (dealtHere("cryptoChecks")) {
         // X25519 keeps its ten-limb field where the wide multiply is not
         // native, so a wasm32 module does not carry the five-limb one.
         if (module === "x25519") {
-          const linked = [...new Set(asm.stdout.match(/^nish\.f25519\w*51:/gm) ?? [])]
+          const linked = [...new Set(asm.stdout.match(/^nish\.f25519(?:\w*51|Load64|Store64):/gm) ?? [])]
           check(
             "mul_high: for wasm32 std's x25519 module leaves its five-limb field out of the machine code",
             asm.status === 0 && asm.stdout.includes("nish.x25519") && linked.length === 0,
