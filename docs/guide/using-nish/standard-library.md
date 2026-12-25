@@ -273,6 +273,7 @@ shown).
 | [`nish/testing`](#nishtesting) | `Suite`, a test runner whose report is the exit code |
 | [`nish/text`](#nishtext) | `split`, `splitLines`, `splitWhitespace`, `trim`, `trimStart`, `trimEnd`, `contains`, `replaceAll`, `asciiUpper`, `asciiLower`, `padStart`, `padEnd`, `firstDifference`, `codePointLength`, `indexOfAny`, `splitLimit`, `toFixed` |
 | [`nish/regex`](#nishregex) | `regexCompile`: JavaScript-syntax regular expressions, matched in time linear in the input |
+| [`nish/glob`](#nishglob) | `globCompile` and `minimatchCompile`: glob patterns in fast-glob's or minimatch's dialect; `globExpand` for the files they stand for |
 | [`nish/collate`](#nishcollate) | `collateCompare`: puts strings in the order people expect of words, with accents and case in their places |
 | [`nish/json`](#nishjson) | `jsonField` and `jsonFields` to read the fields of one flat JSON object; `JsonWriter` to write JSON into a byte buffer, minified or indented, with an optional strict mode for NaN and the infinities |
 | [`nish/json-tokenizer`](#nishjson-tokenizer) | `JsonTokenizer`, which checks any JSON text and reads it one token at a time, with limits |
@@ -682,6 +683,103 @@ sort together as one letter, as some in Tibetan and Indic scripts do. A
 program that calls `collateCompare` grows by about 274 KB, 259 KB of it the
 order's tables; one that does not call it carries none of them.
 
+## `nish/glob`
+
+Glob patterns, and the files they stand for. `globCompile(pattern)` reads the
+dialect of fast-glob 3.2 with `dot: true`. `minimatchCompile(pattern,
+matchBase)` reads minimatch 3's, where `matchBase` lets a pattern with no slash
+match a file's name in any directory. Each answers a `Result`: the `Glob`, or
+the reason the pattern is refused.
+
+<!-- nish:ok -->
+```ts
+import { globCompile, minimatchCompile } from "nish/glob";
+
+export const main = (): i32 => {
+  const sources = globCompile("src/**/*.{ts,tsx}");
+  const specs = minimatchCompile("*.yaml", true);
+  if (sources.isErr() || specs.isErr()) {
+    return 1;
+  }
+  console.log(`${sources.value.matches("src/a/b.tsx")}`);
+  console.log(`${sources.value.matches("lib/a.ts")}`);
+  console.log(`${specs.value.matches("api/v1/openapi.yaml")}`);
+  const bad = globCompile("");
+  if (bad.isErr()) {
+    console.log(bad.error);
+  }
+  return 0;
+};
+```
+
+```console
+$ nish run glob.ts
+true
+false
+true
+glob: the pattern is empty
+```
+
+A pattern may hold `*`, `?`, `[a-z]`, `[!a]`, `**` as a whole path segment,
+`{a,b}`, `{1..3}`, the groups `?(…)`, `*(…)`, `+(…)`, `@(…)` and `!(…)`, a
+backslash before a character that stands for itself, and a leading `!` that
+inverts the answer. The dialects differ in two ways you are likely to meet:
+
+- A name that starts with a dot is matched by `*` in fast-glob's, and in
+  minimatch's only where the pattern spells the dot.
+- `{1..12}` is the numbers 1 to 12 in minimatch's. In fast-glob's it is the
+  characters `[1-12]`, which are `1` and `2`; write the numbers out there.
+
+Both differ from the libraries they follow in a few patterns. The ones you may
+meet: `?` and `[...]` match one character, where JavaScript's match half of an
+emoji (and so does `nish/glob` where Node runs your source rather than what
+`nish --emit-ts` writes); and in fast-glob's dialect `\d`,
+`\w`, `\s` and `\x41` are the letter after the backslash, not a kind of
+character. The [reference page](../../reference/glob.md) lists the rest.
+
+A match takes time linear in the path and allocates nothing. A pattern of more
+than 10,000 bytes (UTF-16 units where Node runs your source) or states, or with
+groups more than 32 deep, is refused.
+In minimatch's dialect, braces inside `[...]`, inside a group such as `@(…)`, or
+after a `!(…)` in the same path segment are written out in full and count
+towards the 10,000, so `x!(a){b,c}{d,e}…` runs out after about ten sets. (At the
+very start of a pattern, `!` negates the whole pattern instead.)
+
+`globExpand(patterns, root)` answers the absolute paths of the files the
+patterns stand for:
+
+<!-- nish:ok -->
+```ts
+import { globExpand } from "nish/glob";
+
+export const main = (): i32 => {
+  const files = globExpand(["src/**/*.ts", "!**/*.d.ts"], ".");
+  if (files.isErr()) {
+    console.error(files.error);
+    return 1;
+  }
+  for (const file of files.value) {
+    console.log(file);
+  }
+  return 0;
+};
+```
+
+A pattern that is the path of a file is that file. A `!` pattern takes its files
+out, wherever it stands in the list. Each file comes once, in the order of the
+patterns and then of the walk, which reads each directory in the byte order of
+its names; sort the answer for another order. The walk follows links to
+directories and does not loop on one that leads back to a directory above it. It
+stops with an error after 1,000,000 directories, which can take about a minute
+where links make many paths to one directory; `globExpandWithin` takes another
+limit. A directory that cannot be read, or a `root` that is a file, is an error
+too. A link that leads nowhere, or round to itself, is left out. Where `root` is
+itself a link, the files are answered under the directory it leads to.
+
+Expanding needs the `fs.read` [capability](../../reference/language/builtins.md#capabilities), and matching needs
+none. `root` is where relative patterns start and not a fence: a pattern may lead
+out of it with `..`, with a leading `/` or through a link.
+
 ## `nish/json`
 
 `jsonField(object, name)` answers the value of one field of a flat JSON
@@ -901,6 +999,9 @@ field type is refused at the call (NL2485), an `f32`, a `Set` and a `Map` whose
 keys are not strings among them, and so is a value that is neither a class
 nor such a union (NL2486). `jsonEncode` writes a union you hand it directly;
 reading one back takes `jsonDecodeUnion`, [below](#tagged-unions).
+
+If you already have a JSON Schema, `nish schema` writes the classes and the
+options below from it: [Classes from a JSON Schema](schema-classes.md).
 
 <!-- nish:ok -->
 ```ts
