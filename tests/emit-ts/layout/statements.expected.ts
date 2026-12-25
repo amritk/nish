@@ -1,8 +1,9 @@
 // Statements that end at their line, with no semicolon. A rewrite can start a
 // statement with `(` or `[`, which JavaScript reads as more of the line before
 // it, and can turn `u++`, which ends there, into an assignment that does not.
-// `--emit-ts` writes a `;` before such a statement in every list of statements,
-// and none before a body that has no braces, which a `;` would empty.
+// `--emit-ts` writes a `;` before such a statement in every list of statements
+// (a type alias before it has its own rule), and none before a body that has no
+// braces, which a `;` would empty.
 import { Result, irem, Ok, idiv, Err } from "nish/runtime"
 import type { i32, u32, f32 } from "nish/runtime"
 interface Pair {
@@ -106,11 +107,15 @@ const hoisted = (n: i32): Result<i32, string> => {
 let top: u32 = 4
 say(top)
 ;(((top = ((top + 1) >>> 0)) - 1) >>> 0) > 3 && say(top)
-// Node erases an alias together with a `;` after it, so none is written here.
+// Node erases an alias together with the first `;` after it: one that ends by
+// its line gets none, and one that has its `;` gets a second.
 type Total = u32
 (((top = ((top + 1) >>> 0)) - 1) >>> 0) > 3 && say(top)
 const total: Total = top
 say(total)
+type Again = Total; ;(((top = ((top + 1) >>> 0)) - 1) >>> 0) > 3 && say(top)
+const again: Again = top
+say(again)
 const counter = new Counter(5)
 say(((counter.last + counter.hits) >>> 0))
 console.log(each("s", 6))

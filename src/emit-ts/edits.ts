@@ -1097,8 +1097,11 @@ const joinsLine = (text: string, at: i32): boolean => {
  * rewrite of one of the two: `u++ > 3 && f(u)` gains a leading `(`, and
  * `u++`, which nothing can continue, becomes `u = (u + 1) >>> 0`, which a `(`
  * can. A rewritten block statement still ends in `}`, which already ends it.
- * After a type alias there is no `;` to write: Node erases one as the alias's
- * own, and with none it keeps the two statements around the alias apart.
+ *
+ * A type alias is the other way about, since Node erases it with the first `;`
+ * after it. One that has its `;` can leave the statement above it to be joined,
+ * so a second is written; one that ends by its line gets none, which would be
+ * erased as its own, and Node keeps the statements around it apart.
  */
 const separate = (
   walk: Walk,
@@ -1108,12 +1111,9 @@ const separate = (
   out: Operands,
   slot: i32
 ): void => {
-  if (previous.kind === NodeKind.TypeAlias) {
-    return
-  }
   const text = walk.source.text
   const last = previous.end > 0 ? text.charCodeAt(previous.end - 1) : 59
-  if (last === 59) {
+  if ((last === 59) !== (previous.kind === NodeKind.TypeAlias)) {
     return
   }
   const joined = joinsLine(text, stmt.start)
