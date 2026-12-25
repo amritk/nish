@@ -173,6 +173,11 @@ const elsewhere = (): i32 => {
   t.eqStr("a file store over it", `${putText(file, "carol", "x")} ${file.detail()}`, held)
   t.eqStr("none of them changed the index", textOf(index), mixed)
 
+  // This store wrote no such line: only the file backend takes that account.
+  writeFileSync(index, `nish-credential 1\nsecret-service ${hex("a\nb")}\nend 1\n`).isOk()
+  t.eqStr("a control character in a line that names the service", `${take(file, "a\nb")} ${codeName(file.delete("a\nb"))}`, "ACCOUNT ACCOUNT")
+  writeFileSync(index, mixed).isOk()
+
   // A line whose file is gone holds nothing, and any backend may take it.
   unlinkSync(`${at}/tool/${hex("alice")}`).isOk()
   t.eqStr("where a file that is gone is", where(store, "alice"), "NOT_FOUND")

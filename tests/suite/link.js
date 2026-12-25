@@ -8130,6 +8130,7 @@ if (command === "store") {
   delete items[key]
   save()
   if (mode.includes("cleared")) end(1)
+  if (mode.includes("cut")) process.kill(process.pid, "SIGKILL")
 }
 `
       const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, "config") }
@@ -8340,6 +8341,8 @@ if (command === "store") {
           [
             ["", auto("set", "alice", "old"), OK_SERVICE, inService],
             ["full,cleared", auto("set", "alice", "new"), OK_FILE, inFile],
+            ["", auto("set", "alice", "back"), OK_SERVICE, inService],
+            ["full,cut", auto("set", "alice", "newer"), OK_FILE, inFile],
             ["", auto("set", "alice", "again"), OK_SERVICE, inService],
           ],
           () => {
@@ -8353,8 +8356,20 @@ if (command === "store") {
           [
             ["killed", auto("set", "alice", "x"), `STORE secret-service\n${stopped}`, inService],
             ["", auto("get", "alice"), "x secret-service\n", inService],
+            ["", auto("delete", "alice"), "OK NOT_FOUND\n", ""],
+            ["killed", service("set", "alice", "y"), `STORE secret-service\n${stopped}`, inService],
+            ["", service("get", "alice"), "y secret-service\n", inService],
           ],
           () => files().length === 0
+        )
+        story(
+          "a delete removes the item and a file left beside it",
+          [["", auto("set", "alice", "x"), OK_SERVICE, inService]],
+          () => {
+            fs.writeFileSync(path.join(path.dirname(index), hex("alice")), "old", { mode: 0o600 })
+            const gone = call("", ...auto("delete", "alice")) === "OK NOT_FOUND\n" && listed() === ""
+            return gone && files().length === 0 && !(key in held())
+          }
         )
         story(
           "a store that was stopped over a file removes what it stored and keeps the file",

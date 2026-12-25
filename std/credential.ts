@@ -160,6 +160,7 @@ const SECURITY_LOCKED: i32 = 36
 const SECRET_TOOL: string = "secret-tool"
 
 /** Why nothing can be asked of the Secret Service. */
+const NO_SECRET: string = "no secret for that account"
 const NO_SECRET_TOOL: string = "no absolute PATH entry has secret-tool"
 
 /** Why an account name that a tool could not be given is refused. */
@@ -194,11 +195,6 @@ const KIND_FILE: i64 = 0x8000
 const PATH_MISSING: i32 = 0
 const PATH_PRIVATE: i32 = 1
 const PATH_REFUSED: i32 = 2
-
-/** What writing an item came to: stored, not stored, or no telling which. */
-const ITEM_STORED: i32 = 0
-const ITEM_REFUSED: i32 = 1
-const ITEM_UNKNOWN: i32 = 2
 
 /** The value of a lowercase hex digit, or -1. */
 const hexValue = (c: i32): i32 => {
@@ -657,7 +653,7 @@ const security = (line: readonly u8[], answer: u8[]): i32 => {
 }
 
 /**
- * The path of the first `secret-tool` that is a file someone may run in an
+ * The path of the first `secret-tool` that is a file this user may run in an
  * absolute entry of `PATH`, or "". An empty or relative entry is skipped: it
  * names whatever the working directory holds.
  */
@@ -669,7 +665,7 @@ const secretTool = (): string => {
     const path: string = `${dir}/${SECRET_TOOL}`
     // The entry may be a link, so what it leads to is looked at.
     const mode: i64 = lstatOwnerModeSync(realpathSync(path).unwrapOr(path)).unwrapOr(toI64(0))
-    if ((mode & 0xf000) === KIND_FILE && (mode & 0o111) !== 0) {
+    if ((mode & 0xf000) === KIND_FILE && isExecutableSync(path)) {
       return path
     }
   }
@@ -963,7 +959,7 @@ export class CredentialStore {
   /** The answer for an account file that `inspect` did not pass, or that would not read. */
   private refuse(state: i32, path: string): i32 {
     if (state === PATH_MISSING) {
-      return this.finish(CRED_E_NOT_FOUND, "no secret for that account")
+      return this.finish(CRED_E_NOT_FOUND, NO_SECRET)
     }
     const why: string =
       state === PATH_REFUSED ? "is not a file only this user can reach" : "could not be read"
@@ -1026,18 +1022,27 @@ export class CredentialStore {
   }
 
   /**
+   * Whether an item that `holder` keeps can be asked for: `here` is whether this
+   * is its system. An index line names a holder whatever backend this store was
+   * made with, so the account is checked again.
+   */
+  private askable(here: boolean, holder: string, account: string): boolean {
+    if (!here) {
+      this.finish(CRED_E_STORE, `${holder} holds that account`)
+    } else if (hasControl(account)) {
+      this.finish(CRED_E_ACCOUNT, CONTROL_IN_ACCOUNT)
+    } else {
+      return true
+    }
+    return false
+  }
+
+  /**
    * Runs the `command` that finds or deletes an account's Keychain item, and
-   * answers the exit status. An index line names the Keychain here whatever
-   * backend this store was made with, so the account and the system are checked
-   * again.
+   * answers the exit status.
    */
   private runItem(command: string, account: string, answer: u8[]): i32 {
-    if (process.platform !== "darwin") {
-      this.finish(CRED_E_STORE, "a macOS Keychain holds that account")
-      return -1
-    }
-    if (hasControl(account)) {
-      this.finish(CRED_E_ACCOUNT, CONTROL_IN_ACCOUNT)
+    if (!this.askable(process.platform === "darwin", "a macOS Keychain", account)) {
       return -1
     }
     const line: string = `${command}${this.item(account)}${this.commandEnd()}`
@@ -1047,7 +1052,7 @@ export class CredentialStore {
     }
     const status: i32 = security(bytesOf(line), answer)
     if (status === SECURITY_NOT_FOUND) {
-      this.finish(CRED_E_NOT_FOUND, "no secret for that account")
+      this.finish(CRED_E_NOT_FOUND, NO_SECRET)
       return status
     }
     return this.answered(SECURITY, status)
@@ -1056,16 +1061,10 @@ export class CredentialStore {
   /**
    * Runs one `secret-tool` command on an account's item, with `input` on its
    * standard input, and answers the exit status. The attributes go after `--`,
-   * or an account that starts with `-` would be read as an option. The account
-   * and the system are checked again, as in `runItem`.
+   * or an account that starts with `-` would be read as an option.
    */
   private runTool(command: string, account: string, input: readonly u8[], answer: u8[]): i32 {
-    if (process.platform !== "linux") {
-      this.finish(CRED_E_STORE, "a Linux Secret Service holds that account")
-      return -1
-    }
-    if (hasControl(account)) {
-      this.finish(CRED_E_ACCOUNT, CONTROL_IN_ACCOUNT)
+    if (!this.askable(process.platform === "linux", "a Linux Secret Service", account)) {
       return -1
     }
     const tool: string = secretTool()
@@ -1109,7 +1108,7 @@ export class CredentialStore {
       // is locked and no service at all. `search` tells them apart.
       const status: i32 = this.runTool("search", account, [], answer)
       if (status === 0 && answer.length === 0) {
-        this.finish(CRED_E_NOT_FOUND, "no secret for that account")
+        this.finish(CRED_E_NOT_FOUND, NO_SECRET)
       }
     }
     secureZero(answer)
@@ -1151,7 +1150,7 @@ export class CredentialStore {
     return this.lastCode
   }
 
-  /** Stores an item in this store's own backend. */
+  /** Stores an item in this store's own backend, and answers the tool's exit status. */
   private putItem(account: string, input: readonly u8[]): i32 {
     const answer: u8[] = []
     const status: i32 =
@@ -1159,10 +1158,7 @@ export class CredentialStore {
         ? this.answered(SECURITY, security(input, answer))
         : this.runTool("store", account, input, answer)
     secureZero(answer)
-    if (status === 0) {
-      return ITEM_STORED
-    }
-    return unfinished(status) ? ITEM_UNKNOWN : ITEM_REFUSED
+    return status
   }
 
   /** The index's lines, empty when nothing was stored yet, or null with the code set. */
@@ -1239,9 +1235,9 @@ export class CredentialStore {
       if (held === "" && !this.writeEntries(entries, had, own, token)) {
         return this.lastCode
       }
-      const put: i32 = this.putItem(account, input)
+      const status: i32 = this.putItem(account, input)
       const { lastCode, lastDetail } = this
-      if (put === ITEM_STORED) {
+      if (status === 0) {
         if (held === inFile && !this.writeEntries(entries, had, own, token)) {
           // The file is still the copy the list names.
           const failed: string = this.lastDetail
@@ -1253,21 +1249,18 @@ export class CredentialStore {
       // A run that did not finish may have stored the item, so its line stays
       // and no file is written beside it. The line may be the old file's, which
       // names no item: one that was stored is then removed.
-      if (put === ITEM_UNKNOWN) {
-        if (held === inFile) {
-          this.clearItem(own, account)
-        }
-        return this.finish(lastCode, lastDetail)
+      const unknown: boolean = unfinished(status)
+      if (unknown && held === inFile) {
+        this.clearItem(own, account)
+      } else if (!unknown && held === "") {
+        this.writeEntries(entries, had, "", token)
       }
-      if (!this.auto) {
-        if (held === "") {
-          this.writeEntries(entries, had, "", token)
-        }
+      if (unknown || !this.auto) {
         return this.finish(lastCode, lastDetail)
       }
     }
     if (held === own && own !== inFile) {
-      return this.moveToFile(entries, own, inFile, account, value, token)
+      return this.moveToFile(entries, own, name, account, value, token)
     }
     if (held === "" && !this.writeEntries(entries, had, inFile, token)) {
       return this.lastCode
@@ -1300,7 +1293,7 @@ export class CredentialStore {
   private moveToFile(
     entries: readonly string[],
     own: string,
-    inFile: string,
+    name: string,
     account: string,
     value: Secret<u8[]>,
     token: string
@@ -1311,16 +1304,16 @@ export class CredentialStore {
     } else if (this.lastCode !== CRED_E_NOT_FOUND) {
       return this.lastCode
     }
-    const path: string = `${this.dir}/${nameOf(inFile)}`
+    const path: string = `${this.dir}/${name}`
     if (this.putFile(path, value, token) !== CRED_OK) {
       return this.lastCode
     }
-    if (!this.writeEntries(entries, own, inFile, token)) {
+    if (!this.writeEntries(entries, own, `${FILE_PREFIX}${name}`, token)) {
       const failed: string = this.lastDetail
       this.removeFile(path)
       return this.finish(CRED_E_STORE, failed)
     }
-    if (old === null || this.clearItem(own, account) !== CRED_E_STORE) {
+    if (this.clearItem(own, account) !== CRED_E_STORE) {
       return this.finish(CRED_OK, "")
     }
     const why: string = this.lastDetail

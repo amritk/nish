@@ -21,6 +21,7 @@ PASS  auto over it
 PASS  auto over a Keychain account
 PASS  a file store over it
 PASS  none of them changed the index
+PASS  a control character in a line that names the service
 PASS  where a file that is gone is
 PASS  a new secret over its line
 PASS  the line "secret-service "
@@ -32,7 +33,7 @@ PASS  the line "Secret-service 61"
 PASS  the line "secret-service 64617665"
 PASS  a list that cannot be read has no backend
 PASS  no such backend
-credential: a system with no secret-tool: 34 passed, 0 failed, 0 skipped
+credential: a system with no secret-tool: 35 passed, 0 failed, 0 skipped
 PASS  the backend
 PASS  get
 PASS  set
@@ -56,6 +57,7 @@ PASS  auto over it
 PASS  auto over a Keychain account
 PASS  a file store over it
 PASS  none of them changed the index
+PASS  a control character in a line that names the service
 PASS  where a file that is gone is
 PASS  a new secret over its line
 PASS  the line "secret-service "
@@ -67,4 +69,4 @@ PASS  the line "Secret-service 61"
 PASS  the line "secret-service 64617665"
 PASS  a list that cannot be read has no backend
 PASS  no such backend
-credential: a system with no secret-tool: 34 passed, 0 failed, 0 skipped
+credential: a system with no secret-tool: 35 passed, 0 failed, 0 skipped
