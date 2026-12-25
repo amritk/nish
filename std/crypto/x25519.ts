@@ -47,15 +47,15 @@
  * ladder runs on five unsigned limbs of 51 bits in `u64` instead: 25 products
  * a multiplication and 15 a square, each a `mulHigh` and a low product.
  * `f25519Mul51` says how those split at bit 51 without a 128-bit sum. The two
- * fields answer the same bytes, and only the one a target uses is in its
- * binary. The names ending in `51` are the five-limb ones and are private.
+ * fields answer the same bytes. wasm32 and Node never run the five-limb one, whose
+ * names end in `51` and are private; Ed25519 uses the ten-limb one everywhere.
  *
  * Signed `i64` overflow is undefined behaviour in this language (only
  * `wrappingAdd`, `wrappingSub` and `wrappingMul` from `nish:unsafe` define a
  * wrap, at the site that calls one), so the limb bounds below are not a nicety:
  * each function states what it accepts and what it answers, and `f25519Mul`
  * says why its sums fit. The five-limb field is `u64` throughout, where a wrap
- * is defined, and only `f25519Mul51`'s low products use one.
+ * is defined: the low products and `f25519Swap51`'s mask wrap, and no sum does.
  *
  * **Constant time, by construction, and in part by disassembly.** Nothing
  * branches on, or indexes by, a secret: the ladder swaps with a mask and runs

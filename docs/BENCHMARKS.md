@@ -8809,19 +8809,21 @@ node examples/wasi-host.mjs curves.wasm x25519 32 1000        # then x25519-base
 ```
 
 Against the other languages, `node bench/crypto/run.mjs --only
-x25519,x25519-base` on the same machine (11 rounds, OpenSSL 3.0.13, Go 1.27.5,
+x25519,x25519-base` at `fb17381ce` on the same CPU model (11 rounds, OpenSSL 3.0.13, Go 1.27.5,
 rustc 1.97.0) reads, in op/s at the median:
 
 | Workload | Nish | Nish portable | OpenSSL | OpenSSL portable | Go | Go purego | Rust | Node | Band |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| x25519 | 25,034 | 24,689 | 29,529 | 25,140 | 25,462 | 21,798 | 23,548 | 25,423 | ±9.7% |
-| x25519-base | 20,337 | 25,749 | 27,843 | — | 24,084 | 21,029 | 72,127 | 14,353 | ±21.2% |
+| x25519 | 23,703 | 21,971 | 27,854 | 22,811 | 24,473 | 21,061 | 18,816 | 23,511 | ±10.1% |
+| x25519-base | 28,504 | 24,074 | 28,679 | — | 24,327 | 15,759 | 53,023 | 13,069 | ±13.4% |
 
-Nish portable is inside the band of the fastest portable twin on both rows:
-OpenSSL's for `x25519`, Go purego's for `x25519-base`. OpenSSL has no portable
-`x25519-base`: it runs the same C whatever the mask.
-Rust's `x25519-base` reads a precomputed table, which Nish does not have, and is
-3.547x ahead. The table in
+For `x25519`, Nish portable is within the band of OpenSSL's portable build, the
+fastest portable twin (1.038x). For `x25519-base` it takes 0.655x the time of Go
+purego's. OpenSSL has no portable `x25519-base`: it runs the same C whatever the
+mask. Rust's `x25519-base` reads a precomputed table, which Nish does not have,
+and is 1.860x ahead here. An earlier run of the same command, whose commit was
+not recorded, read 3.547x with a band of ±21.2%, so the lead is real and its size
+is not settled. The table in
 [Crypto against other languages](#crypto-against-other-languages) is from before
 this change and is left as it was recorded.
 

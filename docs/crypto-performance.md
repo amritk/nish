@@ -99,7 +99,8 @@ nothing changed there.
 
 `x25519Base` is still the same 255-step ladder from u = 9, with no precomputed
 table, so it runs at about the rate of `x25519` while Rust's table base multiply
-is 3.547x ahead of it.
+is ahead of it: 1.860x in the recorded run, whose band is ±13.4%, and more in an
+earlier, noisier one.
 
 *Not built:* a precomputed table for `x25519Base`, and taking the per-call
 allocations out of the ten-limb field.
