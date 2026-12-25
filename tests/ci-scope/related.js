@@ -478,6 +478,19 @@ export const planFailures = (ciScope, root, dealt) => {
     }
   }
 
+  // A step that runs a script of the repository answers for it, so a change to
+  // the script starts the step.
+  for (const step of steps.filter(needOf)) {
+    for (const [, script] of step.matchAll(/\bnode ((?:bench|scripts|tests)\/\S+\.m?js)\b/g)) {
+      const change = { event: "pull_request", files: asFiles([script]), jobs: [], tree }
+      const { suite, lanes } = ciScope.decide(change)
+      const { shards, plan } = ciScope.planTests(suite, lanes, null, tree)
+      if (!shards.some((n) => plan[`s${n}`].needs.includes(needOf(step)))) {
+        wrong.push(`a change to ${script} does not start the ${needOf(step)} step that runs it`)
+      }
+    }
+  }
+
   // The `scope` job's checkout: links to the paths it lists, and the index.
   const scopeJob = /\n {2}scope:\n[\s\S]*?(?=\n {2}[\w-]+:\n)/.exec(workflow)?.[0] ?? ""
   const listed = /sparse-checkout: \|\n((?: {12}\S+\n)+)/.exec(scopeJob)?.[1].trim().split(/\s+/) ?? []

@@ -752,11 +752,10 @@ jobs:
       # the commit, and every shard built the same compiler. A step that reads
       # a section's binaries or lines runs in the shard that ran the section
       # (NEEDS in scripts/ci-scope.mjs, which a check in tests/run.js holds
-      # these `if:`s to), and those of `whole` in shard 1 of a run of the
-      # whole suite. Those that
-      # require a line of the suite read it from the Test step's log rather
-      # than run its section again, which built stage1 anew each time: three
-      # minutes of shard 1, then the longest of the four.
+      # these `if:`s to). Those that require a line of the suite read it from
+      # the Test step's log rather than run its section again, which built
+      # stage1 anew each time: three minutes of shard 1, then the longest of
+      # the four.
 
       # WP38 S1 and S6a: the `simd` section passes when a kernel's paths
       # agree, which they also do when the AVX2 path did not run at all. These
@@ -896,7 +895,7 @@ jobs:
       # here can hand it a stale one, and when the suite fails this step and
       # every step after it are skipped.
       - name: Keep the compiler the suite tested
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'whole')
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'bench')
         run: cp build/nish-test build/nish
 
       # bench/crc32.mjs builds bench/crc32.ts with the compiler just kept and
@@ -904,14 +903,14 @@ jobs:
       # against the one it pins: the benchmark the PR tables come from still
       # measures the same answers.
       - name: The CRC-32 benchmark answers the same on both paths
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'whole')
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'bench')
         run: node bench/crc32.mjs --check
 
       # bench/adler32.mjs the same way: the bench's own kernel, the Nish loop
       # and the shipped adler32Update with NISH_ADLER32 unset, each checksum
       # against the one it pins.
       - name: The Adler-32 benchmark answers the same on every path
-        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'whole')
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'bench')
         run: node bench/adler32.mjs --check
 
       # The diagnostic-code registry's `gen-diagnostic-codes.mjs --check` and

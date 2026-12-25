@@ -2917,7 +2917,7 @@ process.exitCode = stub === "fails" || stub === "crashes" || missed > 0 ? 1 : 0
         run: |
           set -o pipefail
           npm test -- --seed build/seed/bin/nish "\${args[@]}" --link-results "$RUNNER_TEMP/r" "\${delegate[@]}" | tee "$RUNNER_TEMP/test.log"
-${step("The AVX2 path ran", "simd", `run: |\n          grep '^PASS  avx2' "$RUNNER_TEMP/test.log"`)}${step("The CRC-32 benchmark answers the same on both paths", "whole", 'run: test "$STUB" != bench')}${step("Upload the Windows executables", "wine", "uses: actions/upload")}`
+${step("The AVX2 path ran", "simd", `run: |\n          grep '^PASS  avx2' "$RUNNER_TEMP/test.log"`)}${step("The CRC-32 benchmark answers the same on both paths", "bench", 'run: test "$STUB" != bench')}${step("Upload the Windows executables", "wine", "uses: actions/upload")}`
     write(".github/workflows/ci.yml", `${stubWorkflow}  after:\n    steps: []\n`)
     write("scripts/fetch-seed.sh", 'test "$STUB" != seedless && test "$1" = --force\n')
     write(

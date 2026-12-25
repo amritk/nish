@@ -1663,8 +1663,8 @@ export const NEEDS = {
   "par-map-vector": { sections: ["parMapVector"], words: ["par_map_vector"], shard: 1 },
   "cpu-level": { sections: ["cpuLevel"], words: ["cpu-level"], shard: 1 },
   hardening: { sections: ["hardening"], words: ["hardening"], shard: 1 },
-  // Once in a run of the whole suite: what it keeps for later, and the timed benchmarks.
-  whole: { sections: [], words: [], shard: 1 },
+  // The compiler kept as build/nish, and the two checksum benchmarks it builds.
+  bench: { sections: ["bench"], words: [], shard: 1 },
 }
 
 /** The names of `NEEDS` that some sections and filters have. */
