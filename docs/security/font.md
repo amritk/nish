@@ -18,7 +18,7 @@ open. What no test reaches is under [Untested](#untested).
 | File | Functions |
 | --- | --- |
 | `std/font/ttf.ts` | `parseFont`, and the tables `Font.open` reads (`openMap`, `openGpos`, `openLookup`, `openKern`); `Font.glyphOf`, `advance`, `kern`; `Font.outline` with `record`, `simple`, `composite` and `part`; `Outline` |
-| `std/font/raster.ts` | `coverGlyph`, with `RasterPen` and `rasterContours`; `Coverage` |
+| `std/font/raster.ts` | `coverGlyph`, with `Pen` and `drawContours`; `Coverage` |
 
 Out of scope: `readBytesSync` itself ([runtime.md](runtime.md)), the atlas that
 keeps the bitmaps and the layout that asks for them (`std/ui/atlas.ts`,
@@ -68,7 +68,7 @@ check proved unless its row in `tests/std-panics.json` says otherwise, and
 neither has a row. Pinned by: `node tests/run.js std-panics`.
 
 **Every read is checked against the length of the file.** Bytes are read through
-`ttfU8`, `ttfU16` and the functions made from them, which answer -1 outside the
+`readU8`, `readU16` and the functions made from them, which answer -1 outside the
 file, and each table is placed inside the file before it is used. Pinned by:
 `tests/cases/font_refused`, which cuts each table a byte short and moves it a
 byte past the end, and by the fuzz target.
@@ -89,7 +89,7 @@ again. These could be dropped without a test that fails. None is a check a font 
 get past, because another one refuses the same bytes:
 
 - The clauses that say an index or a count is not negative, or is at most 65,535,
-  after `ttfU16` or `ttfOffset` has read it. They hold by what those functions
+  after `readU16` or `readOffset` has read it. They hold by what those functions
   return, and are there so that the compiler can prove the read after them.
 - In `Font.record`, the order of the two offsets and that both are after the start
   of `glyf`: `Font.part` refuses the same glyph because its data would pass its end.
