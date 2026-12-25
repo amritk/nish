@@ -374,10 +374,15 @@ applies decides it, and a refusal refuses the whole set:
    set (`OIDC_ERR_PRIVATE`), whatever its `use` or type: a publisher that
    leaks a private or symmetric key has a set no verifier should trust.
 3. An entry without `kty`, or whose `kty`, `use`, `alg`, `kid` or `crv` is
-   present and not a string, refuses the set (`OIDC_ERR_JSON`).
+   present and not a string, refuses the set (`OIDC_ERR_JSON`), and so does
+   one whose `key_ops` is present and not an array of strings, or names a
+   value twice (RFC 7517 section 4.3).
 4. A `kid` that is not 1 to `OIDC_MAX_KID` bytes of printable ASCII refuses
    the set (`OIDC_ERR_KEY`), whatever the entry's `use`.
-5. An entry whose `use` is present and not `"sig"` is skipped.
+5. An entry whose `use` is present and not `"sig"`, or whose `key_ops` is
+   present and does not hold `"verify"`, is skipped. Each member is read on
+   its own, so where the two disagree the entry is skipped. The values are
+   case-sensitive, and an empty `key_ops` allows nothing.
 6. An entry whose `alg` names an algorithm `nish/crypto/jwt` does not have
    is skipped.
 7. An entry whose `kty`/`crv` is not RSA, EC P-256, EC P-384 or OKP Ed25519
