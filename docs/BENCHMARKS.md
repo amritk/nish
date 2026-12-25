@@ -5435,6 +5435,99 @@ The server µs and the p99 are medians of 5, with the min to max in brackets; th
 **Near saturation.** `bash bench/handler-ring/run.sh --conns 4000 --rate 120000 --rounds 7 --designs "ring ring-copy ring-nap" --min-events "1 64" --max-wait-ms 1`, seven rounds, the offered 120,000 a second above what one core answers. The medians were 76,313 requests a second for `ring@64`, 72,242 for `ring@1`, 76,164 for `ring-copy@1`, 75,243 for `ring-copy@64` and 75,729 for the nap. CPU a request was 12.99, 13.73, 13.00, 13.16 and 13.10 µs: `ring@64` 5.4% below `ring@1` against a 5.3% band, p50 -4.10 ms, p99 -1.02 ms. This run printed no stats line, so it does not say how full the windows were. The batch answers as many requests as plain `pollWait` within noise.
 
 **`ring@1` against main.** `bash bench/handler-ring/run.sh --conns 18000 --think 4.5 --warmup 5 --rounds 12 --compiler <1908baed4 build> --base-compiler <3dbe610b0 build> --designs "ring ring-copy ring-base ring-base-copy" --min-events 1`, run from a worktree at `1908baed4` (#2278's squash commit, the ring side) with `run.sh` as the squash commit of the pull request that added this paragraph carries it (its `ring-base-copy` design is new there), and the base built at `3dbe610b0`, its parent on `main`; `ring-base-copy` is a byte-identical copy of the base build. The four designs interleave over twelve rounds. Medians of twelve: `ring@1` 27.00 µs a request (23.25 to 30.75), `ring-copy@1` 28.13 (25.25 to 34.00), `ring-base@1` 27.26 (20.75 to 35.51), `ring-base-copy@1` 27.50 (25.01 to 34.75). The script reads `ring@1` 0.9% below `ring-base@1`, inside the 4.2% between the branch's two copies and at the 0.9% between the base's two copies, with every per-round range overlapping. Those ranges reach 14 to 30% from their medians, too wide to resolve a gap of a few percent, so this run resolves no difference between the builds, on one workload (18,000 connections, 4.5 ms think). p50 is 0.17 ms against 0.16, and p99 0.49 against 0.48, each inside its build's round-to-round spread. A `minEvents` of 1 never reaches `nr_batch`; what #2278 adds on that path is one counter increment per `io_uring_enter`, for the stats line's `enters`, and since this run resolves no cost from it, the counter stays ungated. Two earlier, shorter runs against an older base read 7.9% above and 3.7% below; this run replaces both.
+
+### Newest first and shedding under overload
+
+**Neither `lifoAfterMs` nor `shedAfterMs` passed the test set for it before the runs**: a lower p50 and p99 in every saturated round, no loss of requests a second past the band, and no change at a light load. Newest first (`lifo`) lowers the median in every saturated round and raises the p99 in 14 of the 15. With shedding as well (`lifo-shed`), the tail falls in every round only at the longer of the two pairs of limits tried, where the server refused 15% to 41% of the requests. Both limits stay off by default. The [networking guide](guide/using-nish/networking.md) says what they do.
+
+`bash bench/handler-ring/run.sh --conns 90000 --think T --rounds 5 --warmup 8 --seconds 15 --designs "ring fifo fifo-copy lifo lifo-shed"` for T = 1.6, 2 and 4, on an Intel(R) Xeon(R) Processor @ 2.10GHz, 4 vCPUs, 15.7 GiB, kernel 6.18.44 under Docker, hard `RLIMIT_NOFILE` 20,000, the server on CPU 0 and the load on CPUs 1 to 3. The bench code is that of this section's commit, the squash commit of the pull request that added it, except that the option parsing at start-up and the script's median function were tidied after the runs; the loop and what it links are the same. `std/` is that of `1fbcc8be1`. The 90,000 connections think T seconds between requests, so they offer up to 56,250, 45,000 and 22,500 requests a second. The last is the light load.
+
+Every design is one ring process of the same build. `fifo`, `lifo` and `lifo-shed` answer at most 64 requests a turn, so that a backlog stays in the handler's queue, where the limits act on it. `lifo` sets `lifoAfterMs` to 20, and `lifo-shed` sets that and `shedAfterMs` to 200. The two `lifo` designs also read the oldest request's age before each take, to count the requests taken newest first; their CPU figures include it. `fifo-copy` is a byte-identical copy of `fifo` and gives the noise band. `ring` empties the queue every turn. A fourth run, `--think 1.6 --lifo-after 100 --shed-after 500 --designs "fifo lifo lifo-shed"` with the other options the same, tries longer limits. It has no `fifo-copy`, so it has no band of its own, and its `fifo` was slower than the first run's: compare within a run only.
+
+A lost request is one sent in the window with no answer two seconds after it ended. A shed one was answered `503`, after which its connection thinks and asks again. Neither is in req/s or in a percentile, so where a cell below shows some, that round's percentiles leave them out. `bench/fd-limit/loadgen.c` would count a `503` as answers, so `run.sh` builds these runs a copy that counts them apart.
+
+Per round, p50 / p99 / p99.9 in ms:
+
+| T | limits, ms | round | fifo | fifo-copy | lifo | lifo-shed | ring |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.6 s | 20 / 200 | 1 | 170 / 893 / 909 | 120 / 422 / 438 | 1.7 / 3,506 / 9,306 | 2.1 / 332 / 356 | 108 / 471 / 479 |
+| 1.6 s | 20 / 200 | 2 | 85.0 / 827 / 827 | 324 / 598 / 614 | 1.4 / 2,392 / 4,260 | 137 / 549 / 549 | 59.9 / 332 / 332 |
+| 1.6 s | 20 / 200 | 3 | 105 / 406 / 406 | 42.5 / 565 / 582 | 1.6 / 3,965 / 5,308 | 12.7 / 422 / 446 | 51.7 / 170 / 174 |
+| 1.6 s | 20 / 200 | 4 | 44.5 / 186 / 186 | 59.9 / 291 / 291 | 1.3 / 778 / 1,491 | 133 / 365 / 373 | 26.9 / 549 / 549 |
+| 1.6 s | 20 / 200 | 5 | 42.5 / 130 / 133 | 42.5 / 150 / 150 | 1.4 / 1,982 / 3,113 | 4.8 / 170 / 182 | 41.5 / 51.7 / 53.8 |
+| 2 s | 20 / 200 | 1 | 5.1 / 38.4 / 42.5 | 4.4 / 78.8 / 108 | 1.9 / 7,668 / 9,568 | 2.8 / 114 / 190 | 17.7 / 236 / 248 |
+| 2 s | 20 / 200 | 2 | 87.0 / 762 / 778 | 6.1 / 48.6 / 51.7 | 2.1 / 496 / 1,655 | 4.4 / 162 / 186 | 5.8 / 22.8 / 29.4 |
+| 2 s | 20 / 200 | 3 | 315 / 397 / 406 | 4.5 / 45.6 / 57.9 | 1.5 / 1,262 / 1,786 | 2.8 / 114 / 182 | 16.0 / 252 / 266 |
+| 2 s | 20 / 200 | 4 | 27.4 / 260 / 291 | 74.8 / 565 / 582 | 1.8 / 2,327 / 5,308 | 2.8 / 91.1 / 182 | 17.2 / 582 / 598 |
+| 2 s | 20 / 200 | 5 | 28.9 / 422 / 430 | 4.5 / 89.1 / 99.3 | 1.7 / 2,015 / 3,047 | 3.2 / 57.9 / 162 | 137 / 266 / 274 |
+| 4 s | 20 / 200 | 1 | 3.7 / 13.7 / 16.6 | 4.5 / 16.0 / 19.7 | 4.8 / 16.3 / 26.4 | 4.3 / 14.5 / 17.2 | 5.6 / 15.5 / 19.2 |
+| 4 s | 20 / 200 | 2 | 5.1 / 14.5 / 16.6 | 4.3 / 14.5 / 18.2 | 4.2 / 15.5 / 19.7 | 4.5 / 15.5 / 22.3 | 5.7 / 16.6 / 21.8 |
+| 4 s | 20 / 200 | 3 | 4.8 / 15.7 / 18.7 | 4.8 / 15.5 / 20.2 | 3.9 / 19.2 / 62.0 | 4.3 / 15.5 / 19.2 | 5.2 / 17.7 / 23.8 |
+| 4 s | 20 / 200 | 4 | 3.8 / 18.7 / 22.8 | 4.8 / 15.5 / 22.8 | 4.7 / 16.6 / 22.3 | 3.9 / 16.3 / 20.7 | 5.3 / 16.6 / 21.8 |
+| 4 s | 20 / 200 | 5 | 4.3 / 15.7 / 20.7 | 4.7 / 15.5 / 18.7 | 4.9 / 16.6 / 41.5 | 4.7 / 17.2 / 21.2 | 5.7 / 17.2 / 21.2 |
+| 1.6 s | 100 / 500 | 1 | 365 / 762 / 778 | – | 1.4 / 2,982 / 4,162 | 3.8 / 122 / 126 | – |
+| 1.6 s | 100 / 500 | 2 | 496 / 893 / 909 | – | 1.7 / 2,327 / 4,784 | 4.0 / 283 / 430 | – |
+| 1.6 s | 100 / 500 | 3 | 332 / 893 / 893 | – | 1.6 / 6,357 / 8,520 | 2.8 / 166 / 471 | – |
+| 1.6 s | 100 / 500 | 4 | 647 / 877 / 893 | – | 1.6 / 4,522 / 9,306 | 2.6 / 45.6 / 55.8 | – |
+| 1.6 s | 100 / 500 | 5 | 614 / 860 / 877 | – | 1.6 / 6,619 / 7,406 | 2.2 / 130 / 324 | – |
+
+Per round, req/s, with the window's lost or shed requests in brackets, and the share of requests `lifo` and `lifo-shed` took newest first:
+
+| T | limits, ms | round | fifo | fifo-copy | lifo | lifo-shed | ring | lifo newest | lifo-shed newest |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.6 s | 20 / 200 | 1 | 47,443 | 52,131 | 44,346 (17,821 lost) | 37,185 (240,713 shed) | 50,841 | 98.8% | 90.6% |
+| 1.6 s | 20 / 200 | 2 | 51,295 | 47,072 | 51,499 | 27,671 (315,346 shed) | 53,447 | 91.6% | 95.3% |
+| 1.6 s | 20 / 200 | 3 | 52,212 | 52,568 | 49,839 | 32,221 (280,148 shed) | 53,867 | 85.0% | 86.7% |
+| 1.6 s | 20 / 200 | 4 | 54,506 | 53,579 | 55,432 | 28,089 (311,895 shed) | 53,433 | 73.2% | 86.2% |
+| 1.6 s | 20 / 200 | 5 | 54,679 | 54,370 | 53,672 (1,424 lost) | 37,235 (243,670 shed) | 54,984 | 79.0% | 68.6% |
+| 2 s | 20 / 200 | 1 | 44,924 | 44,714 | 41,338 | 39,784 (70,927 shed) | 43,692 | 77.1% | 38.2% |
+| 2 s | 20 / 200 | 2 | 40,094 | 44,493 | 44,645 | 41,150 (48,794 shed) | 44,923 | 34.6% | 21.8% |
+| 2 s | 20 / 200 | 3 | 39,587 | 44,785 | 44,518 | 42,488 (33,302 shed) | 43,606 | 50.6% | 31.9% |
+| 2 s | 20 / 200 | 4 | 43,639 | 41,887 | 42,335 (6,304 lost) | 32,212 (168,969 shed) | 43,521 | 72.0% | 61.7% |
+| 2 s | 20 / 200 | 5 | 42,927 | 44,636 | 43,607 | 44,449 (4,135 shed) | 42,157 | 43.3% | 14.4% |
+| 4 s | 20 / 200 | 1 | 22,473 | 22,469 | 22,452 | 22,464 | 22,447 | 0.6% | 0.0% |
+| 4 s | 20 / 200 | 2 | 22,480 | 22,467 | 22,454 | 22,476 | 22,448 | 0.0% | 0.0% |
+| 4 s | 20 / 200 | 3 | 22,470 | 22,462 | 22,461 | 22,478 | 22,467 | 1.0% | 0.0% |
+| 4 s | 20 / 200 | 4 | 22,443 | 22,468 | 22,457 | 22,458 | 22,467 | 0.3% | 0.0% |
+| 4 s | 20 / 200 | 5 | 22,444 | 22,442 | 22,474 | 22,501 | 22,454 | 0.4% | 0.0% |
+| 1.6 s | 100 / 500 | 1 | 45,319 | – | 52,094 (10,313 lost) | 28,765 (301,260 shed) | – | 87.0% | 100.0% |
+| 1.6 s | 100 / 500 | 2 | 43,255 | – | 44,606 | 29,857 (275,423 shed) | – | 100.0% | 97.5% |
+| 1.6 s | 100 / 500 | 3 | 44,795 | – | 47,167 (7,702 lost) | 44,293 (118,212 shed) | – | 93.3% | 58.3% |
+| 1.6 s | 100 / 500 | 4 | 41,835 | – | 48,084 (9,225 lost) | 30,775 (290,855 shed) | – | 92.0% | 100.0% |
+| 1.6 s | 100 / 500 | 5 | 42,512 | – | 50,427 | 37,193 (211,594 shed) | – | 81.3% | 86.1% |
+
+Medians of 5 (min to max). Lost and shed are shares of the window's requests, and server µs is CPU per answered request:
+
+| T | limits, ms | design | req/s | p50 ms | p99 ms | p99.9 ms | lost | shed | server µs/req |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.6 s | 20 / 200 | fifo | 52,212 (47,443–54,679) | 85.0 (42.5–170) | 406 (130–893) | 406 (133–909) | 0 | 0 | 18.59 (17.79–20.73) |
+| 1.6 s | 20 / 200 | fifo-copy | 52,568 (47,072–54,370) | 59.9 (42.5–324) | 422 (150–598) | 438 (150–614) | 0 | 0 | 18.29 (17.82–20.82) |
+| 1.6 s | 20 / 200 | lifo | 51,499 (44,346–55,432) | 1.4 (1.3–1.7) | 2,392 (778–3,965) | 4,260 (1,491–9,306) | 0.0% (0.0%–2.6%) | 0 | 18.98 (17.59–22.34) |
+| 1.6 s | 20 / 200 | lifo-shed | 32,221 (27,671–37,235) | 12.7 (2.1–137) | 365 (170–549) | 373 (182–549) | 0 | 36.5% (29.9%–43.4%) | 30.23 (25.98–34.96) |
+| 1.6 s | 20 / 200 | ring | 53,447 (50,841–54,984) | 51.7 (26.9–108) | 332 (51.7–549) | 332 (53.8–549) | 0 | 0 | 17.89 (17.46–19.14) |
+| 2 s | 20 / 200 | fifo | 42,927 (39,587–44,924) | 28.9 (5.1–315) | 397 (38.4–762) | 406 (42.5–778) | 0 | 0 | 21.03 (18.55–24.40) |
+| 2 s | 20 / 200 | fifo-copy | 44,636 (41,887–44,785) | 4.5 (4.4–74.8) | 78.8 (45.6–565) | 99.3 (51.7–582) | 0 | 0 | 18.89 (18.61–22.11) |
+| 2 s | 20 / 200 | lifo | 43,607 (41,338–44,645) | 1.8 (1.5–2.1) | 2,015 (496–7,668) | 3,047 (1,655–9,568) | 0.0% (0.0%–1.0%) | 0 | 20.00 (19.37–22.95) |
+| 2 s | 20 / 200 | lifo-shed | 41,150 (32,212–44,449) | 2.8 (2.8–4.4) | 114 (57.9–162) | 182 (162–190) | 0 | 7.3% (0.6%–25.9%) | 20.90 (18.61–29.24) |
+| 2 s | 20 / 200 | ring | 43,606 (42,157–44,923) | 17.2 (5.8–137) | 252 (22.8–582) | 266 (29.4–598) | 0 | 0 | 20.19 (18.27–22.42) |
+| 4 s | 20 / 200 | fifo | 22,470 (22,443–22,480) | 4.3 (3.7–5.1) | 15.7 (13.7–18.7) | 18.7 (16.6–22.8) | 0 | 0 | 22.67 (21.18–25.34) |
+| 4 s | 20 / 200 | fifo-copy | 22,467 (22,442–22,469) | 4.7 (4.3–4.8) | 15.5 (14.5–16.0) | 19.7 (18.2–22.8) | 0 | 0 | 21.84 (21.42–23.03) |
+| 4 s | 20 / 200 | lifo | 22,457 (22,452–22,474) | 4.7 (3.9–4.9) | 16.6 (15.5–19.2) | 26.4 (19.7–62.0) | 0 | 0 | 21.70 (21.49–23.45) |
+| 4 s | 20 / 200 | lifo-shed | 22,476 (22,458–22,501) | 4.3 (3.9–4.7) | 15.5 (14.5–17.2) | 20.7 (17.2–22.3) | 0 | 0 | 21.77 (21.34–22.92) |
+| 4 s | 20 / 200 | ring | 22,454 (22,447–22,467) | 5.6 (5.2–5.7) | 16.6 (15.5–17.7) | 21.8 (19.2–23.8) | 0 | 0 | 21.47 (20.61–22.98) |
+| 1.6 s | 100 / 500 | fifo | 43,255 (41,835–45,319) | 496 (332–647) | 877 (762–893) | 893 (778–909) | 0 | 0 | 22.70 (21.59–23.33) |
+| 1.6 s | 100 / 500 | lifo | 48,084 (44,606–52,094) | 1.6 (1.4–1.7) | 4,522 (2,327–6,619) | 7,406 (4,162–9,306) | 1.1% (0.0%–1.3%) | 0 | 20.55 (18.95–21.98) |
+| 1.6 s | 100 / 500 | lifo-shed | 30,775 (28,765–44,293) | 2.8 (2.2–4.0) | 130 (45.6–283) | 324 (55.8–471) | 0 | 38.2% (15.2%–41.1%) | 31.87 (22.02–33.91) |
+
+**The band is wide.** `fifo` and `fifo-copy` run the same bytes, and at 2 s their median p99s are 397 and 79 ms. In a saturated round their req/s differ by up to 13.1% and their p99s by up to 15.7 times, in either direction. The cost of a request moves with the host: across `fifo`'s 2 s rounds it was 18.55 to 24.40 µs of server CPU, and its two dearest rounds are its two slowest. Their median req/s differ by 0.7% at 1.6 s and 4.0% at 2 s. At 4 s the two are within 0.11% of each other in req/s in every round.
+
+**Newest first alone moves the wait into the tail.** At 1.6 s and 20 ms, `lifo` cuts the median p50 from 85.0 to 1.4 ms and raises the median p99 from 406 to 2,392 ms. The p99 is higher than `fifo`'s in all five rounds there, in four of five at 2 s and in all five at 100 ms, and the p99.9 is higher in all 15. In 6 of the 15 rounds it also lost requests; `fifo` lost none. The order decides which request waits, so the ones it passes over wait longer. At 20 ms its req/s is above `fifo`'s in 5 of the 10 saturated rounds. At 100 ms it is above in all five, by 3.1% to 18.6%, in the run that has no band to hold that against. At 4 s it took at most 1.0% of requests newest first, its median p99 was 16.6 ms against 15.7, and its p99.9 reached 62.0 ms in one round against a highest of 22.8 for `fifo`.
+
+**Shedding bounds the tail by refusing work.** At 1.6 s with 20 / 200 `lifo-shed` answers 21.6% to 48.5% fewer requests a second than `fifo`, and its p99 is lower in only two of five rounds. At 2 s its p99 is lower than `fifo`'s in four of five rounds, but lower than `fifo-copy`'s in two, so that run resolves no gain. At 100 / 500 its p50, p99 and p99.9 are lower in all five rounds, with a median p99 of 130 ms against 877, and it answers 1.1% to 36.5% fewer requests a second. At 4 s it shed nothing and took nothing newest first. `shedAfterMs` is not a bound on what a client sees, and the p99 passes it at 1.6 s: a request's age leaves out its time in the kernel, and is compared only at each `wait`.
+
+**A `503` costs about what an answer does.** That is where the lost req/s goes. Counting the server's own `503`s with its answers, `lifo-shed` handled a median of 50,601 requests a second at 1.6 s with 20 / 200, for 19.25 µs of CPU each, against 52,212 and 18.59 for `fifo`, and both used 0.97 of the server's one CPU. A shed request still has to be read and replied to, and its client asks again after T. An answer here is one SQLite lookup and 129 bytes. A route that costs much more than a `503` would save more by shedding; this run does not measure one.
+
+**The bounded take.** `ring` against `fifo` is the cost of answering at most 64 a turn, apart from any policy. The median req/s of `fifo` is 2.3% lower at 1.6 s and 1.6% lower at 2 s. The second is inside the 4.0% between the identical copies' medians. The first is outside their 0.7%, though inside the 9.9% of their widest round, and goes with a dearer request: 18.59 µs of server CPU against 17.89. At 1.6 s `fifo`'s p50 is higher in all five rounds, a median of 85.0 ms against 51.7, and its p99 in four. At 4 s, `fifo`'s p50 is lower in all five rounds, a median of 4.3 ms against 5.6, and req/s is level.
 <!-- handler-ring:end -->
 
 <!-- handler-wins:begin -->

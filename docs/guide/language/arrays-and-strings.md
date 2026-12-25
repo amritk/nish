@@ -392,9 +392,9 @@ export const main = (): i32 => {
 };
 ```
 
-- **Each element is a constant**: a number, another module constant, or
-  arithmetic over them, and it must fit the element type; `256` in a
-  `readonly u8[]` is refused. A table has at least one element.
+- **Each element is a constant**: a number, a module constant that is imported or
+  declared above the table, or arithmetic over them, and it must fit the element
+  type; `256` in a `readonly u8[]` is refused. A table has at least one element.
 - **It is spelled `readonly`.** Reading it — indexing, `length`, `slice`,
   `indexOf`, `map`, a `for...of` — works as on any array; writing an element,
   `push`, `sort`, or handing it where a writable `u8[]` is expected is

@@ -35678,6 +35678,44 @@ const DECLARED = [
     changelog: "write lengths and Postgres integers two digits a step",
     why: "a case new in this change that imports the HTTP/1 codecs: the reference's std/ lacks structs they have gained since, so the header names and orders them differently",
   },
+  // WP99 S2 (#2793): the programs that name `i8` or `i16`, which no released nish has.
+  ...[
+    "docs/cookbook/expr-small-signed.ts",
+    "tests/cases/ffi_global_small_signed.ts",
+    "tests/cases/ffi_narrow_aarch64.ts",
+    "tests/cases/ffi_narrow_windows.ts",
+    "tests/cases/ffi_small_signed.ts",
+    "tests/cases/ffi_small_signed_callback.ts",
+    "tests/cases/i8_i16_arith.ts",
+    "tests/cases/i8_i16_const_fold.ts",
+    "tests/cases/i8_i16_overflow.ts",
+    "tests/cases/i8_i16_places.ts",
+    "tests/cases/port_num_ushr_small_signed.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "c-import maps signed char, short, _Bool and plain char",
+    why: "the program is new with this change and names i8 or i16, which the reference does not know, so the reference refuses it",
+  })),
+  {
+    program: "tests/link/c_import_char_sign/main.ts",
+    file: "exit",
+    changelog: "c-import maps signed char, short, _Bool and plain char",
+    why: "the module records that it was written for an unsigned plain `char`, which the reference does not read and the candidate refuses (NL3073)",
+  },
+  {
+    program: "tests/link/struct_reach_ranged/main.ts",
+    file: "main.ll",
+    changelog: "c-import maps signed char, short, _Bool and plain char",
+    why: "the program is new with this change: the reference reads a range's low bound as a type id and declares a struct the module never reaches",
+  },
+  // Differs only when the comparison targets aarch64 Linux: on x86-64 both compilers write the attribute.
+  {
+    program: "tests/cases/ffi_narrow_zeroext.ts",
+    file: "ffi_narrow_zeroext.ll",
+    changelog: "c-import maps signed char, short, _Bool and plain char",
+    why: "AArch64 Linux and Win64 promise no extension on a narrow result, so the `declare` and the `call` of a C function that returns a `u8` or a `boolean` drop the `zeroext` the reference writes there; the parameters keep theirs",
+  },
   // WP109 S3 (#3764): `HttpServer` keeps the connections it owes a send, so its struct and its slot's grow.
   ...Object.entries({
     "tests/link/net_http_server_flush/main.ts": [

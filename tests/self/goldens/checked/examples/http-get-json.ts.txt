@@ -11222,8 +11222,8 @@ function (s) => ...(s: Http2ClientStream, delta: i64): boolean -> @nish.Http2Cli
   callee +0:51 addHeld -> @nish.addHeld
 module std/net/hpack.ts [package nish]
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
-unsafe import 86:10 wrappingAdd from "nish:unsafe"
-unsafe call 1718:26 wrappingAdd (node 6696)
+unsafe import 87:10 wrappingAdd from "nish:unsafe"
+unsafe call 1720:26 wrappingAdd (node 6696)
 const HPACK_OK: i32 = 0 [exported]
 const HPACK_LIST_TOO_LARGE: i32 = 1 [exported]
 const HPACK_ERR_TRUNCATED: i32 = -1 [exported]

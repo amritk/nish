@@ -183,11 +183,12 @@ everywhere, a template literal instead of `String(n)`.
 - A module is one `.ts` file. At the top level it may hold **only**
   declarations: `const` arrows (functions), `class`, `interface`, module
   `const`s, `type` aliases, `enum`s (numeric or string), and `import`s. There is no
-  top-level code, so there is no initialisation order to think about. The
-  one exception is an entry module with no `main`: its top-level statements
-  run as `main` ([Top-level code](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#top-level-code)). Declare every
-  function above the first statement, and pass a function what it needs
-  rather than naming a variable of the code.
+  top-level code; the one order to keep is that a `const` stands below the
+  constants its initialiser reads. The exception is an entry module with no
+  `main`: its top-level statements run as `main` ([Top-level
+  code](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#top-level-code)).
+  Declare every function above the first statement, and pass a function what it
+  needs rather than naming a variable of the code.
 - `export const main` lives in the entry module only, takes no parameters, and
   returns `void` or an `i32`-lowered `number` — the process exit code. Under
   `--number-mode f64`, declare it `main(): i32`.
@@ -340,6 +341,7 @@ compatible only when their types are identical.
 | --- | --- | --- |
 | `number` | `i32`, or `f64` under `--number-mode f64` | the mode's default width |
 | `i32`, `i64` | signed integers | overflow not proven to fit is a compile error by default, and **panics** (exit 1) under `--allow-panics`; `wrappingAdd`/`wrappingSub`/`wrappingMul` from `nish:unsafe` wrap |
+| `i8`, `i16` | small signed integers, C's `signed char` and `short` | checked at their own width and never proven: `+`, `-`, `*`, unary `-`, `++` and `--` need `--allow-panics`, so compute in `i32` and convert with `toI8`/`toI16` |
 | `u8`, `u16`, `u32`, `u64` | unsigned integers | arithmetic **always** wraps; `>>` is logical |
 | `f32`, `f64` | IEEE-754 | `f32` is never the lowering of `number` |
 | `boolean` | `i1` | no truthiness anywhere |
@@ -381,12 +383,12 @@ export const hash = (bytes: u8[]): i32 => {
 
 **Mixing widths is an error, always.** `f32 + f64`, `i64 + number`, even
 `u32 + i32` (same LLVM type, different signedness) are rejected. Convert
-explicitly: `toI32` `toI64` `toU8` `toU16` `toU32` `toU64` `toF32` `toF64`.
+explicitly: `toI32` `toI64` `toI8` `toI16` `toU8` `toU16` `toU32` `toU64` `toF32` `toF64`.
 
 **Signed overflow panics.** By default an operation the compiler cannot
 prove fits is a compile error (NL2457). Under `--allow-panics`, `+ - *`,
 unary `-`, `++`, `--` and `op=` on an
-`i32` or `i64` stop the program with `attempt to add with overflow` (or
+`i8`, `i16`, `i32` or `i64` stop the program with `attempt to add with overflow` (or
 `subtract`, `multiply`, `negate`) and exit 1 when the result leaves the type;
 it is never a silent wrap and never undefined. The compiler drops the check
 where it can prove the result fits — a loop counter under `i < n`, a byte
@@ -1589,10 +1591,10 @@ A top-level `const` names a value the compiler already knows. **No symbol is
 emitted and no initialiser runs** — every use lowers to the value itself.
 
 - The **type annotation is required**, and so is an initialiser.
-- The type must be a number type (`i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
+- The type must be a number type (`i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`,
   `f32`, `f64`, `number`), `boolean`, or `string`. A class or interface
   constant would need an allocation, and there is no code to run it.
-- The initialiser is literals, other constants (declared anywhere, or
+- The initialiser is literals, other constants (declared above it, or
   imported), arithmetic over them — on integers the shifts and bitwise
   operators too — and the conversions `toI32` … `toF64`. Any other call, a
   local — anything else — is rejected. The one `new` allowed is module
@@ -2390,7 +2392,7 @@ or `u32`; `clz64(x)` `ctz64(x)` `popcount64(x)` on an `i64` or `u64`. Bare
 names, not `Math`'s: `mulHigh(a, b)` (high 64 bits of a `u64` product) and
 `mulHighIsNative()`.
 
-**Conversions.** `toI32` `toI64` `toU8` `toU16` `toU32` `toU64` `toF32`
+**Conversions.** `toI32` `toI64` `toI8` `toI16` `toU8` `toU16` `toU32` `toU64` `toF32`
 `toF64`; `f64ToBits(x)` / `bitsToF64(b)` and `f32ToBits(x)` / `bitsToF32(b)`
 reinterpret; `Number(x)`, `parseFloat(s)`, `parseInt(s)` (base 10, `i32`, no
 `NaN`: no digits give `0`).
@@ -2963,7 +2965,12 @@ its fix:
 - **Bound a signed `+ - *`, or say it wraps**: an `i32`/`i64` operation the
   checker cannot prove fits is an `overflow` site; bound its operands (a loop
   below a length, a guard on the value), compute in `u32`/`u64`, or write
-  `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`.
+  `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`. An `i8` or
+  `i16` operation is never proven: widen the operands to `i32` locals, compute
+  there, and convert the result with `toI8` or `toI16`. A guard that holds each
+  operand between 0 and a limit proves the `i32` operation; where one may be
+  negative use the matching `wrapping*` function, which is exact on widened
+  values.
 - **Swap `expect` for `orReturn` or `unwrapOr`**, which hand the error on or
   supply a value instead of stopping.
 

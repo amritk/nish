@@ -21,11 +21,12 @@ or `IfStatement` (`tests/cases/reject_top_level_stmt`); a top-level `let`
 names the reason instead (`` Top-level `let` is not supported; a module has no
 top-level code, so only `const` is available ``,
 `reject_const_top_level_let`), and `var` is refused wherever it is written
-([Forbidden constructs](forbidden-constructs-phase-0-validator.md)). Modules have no top-level code, so there is no
-initialisation order to worry about — which is exactly why a top-level `const`
-must be a value the compiler can compute for itself. The one piece of state a
-module keeps is [module storage](#module-storage), a `const` array laid out
-and zero-filled at compile time, which is a declaration, not code.
+([Forbidden constructs](forbidden-constructs-phase-0-validator.md)). A module has
+no top-level code to run, which is why a top-level `const` must be a value the
+compiler can compute for itself; the one order it keeps is that a constant
+[stands below the constants it reads](#module-constants). The one piece of
+state a module keeps is [module storage](#module-storage), a `const` array laid
+out and zero-filled at compile time, which is a declaration, not code.
 
 ## Top-level code
 
@@ -308,13 +309,14 @@ global variable**: no symbol is emitted, no initialiser runs, and every use of
 the name lowers to the value itself — `AREA` below is the literal `64` in the
 IR, not a load (`tests/cases/const_basic`, `const_fold`, `dump_checked_const`).
 That is what lets a module keep its table of kinds and limits while still
-having no top-level code and therefore no initialisation order.
+having no top-level code. Under Node the declarations do run, from the top, so
+their order is held to what works there (below).
 
 **The type annotation is required**, as on every other top-level declaration
 (`` Module constant `answer` needs a type annotation ``,
 `tests/cases/reject_const_no_annotation`), and so is an initialiser.
 
-**The type must be a number type — `i32`, `i64`, `u8`, `u16`, `u32`,
+**The type must be a number type — `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`,
 `u64`, `f32`, `f64` or `number` — or `boolean` or `string`.**
 A class or interface constant would need an allocation, and there is
 no code to run it (`` must be a number, boolean, string, or a `readonly`
@@ -326,10 +328,10 @@ a `new Array<T>(n)` or typed-array `new` of a compile-time length, which is
 
 **The initialiser is an ordinary Nish expression restricted to literals
 and other constants**: the operators of [Operators](expressions.md#operators) over numeric,
-boolean, and string literals, other module constants (declared anywhere in
+boolean, and string literals, other module constants (declared above it in
 the module, or imported), parentheses, and the
-[numeric conversions](builtins.md#numeric-conversions) `toI32`, `toI64`, `toU8`,
-`toU16`, `toU32`, `toU64`, `toF32` and `toF64`. Anything else — any other
+[numeric conversions](builtins.md#numeric-conversions) `toI32`, `toI64`, `toI8`,
+`toI16`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32` and `toF64`. Anything else — any other
 call, a `new` (other than [module storage](#module-storage)'s), a local, a
 parameter — is
 `` A module constant's initialiser must be a literal, another constant, or arithmetic over them ``
@@ -406,10 +408,32 @@ module constant `` covers `=`, `op=`, `++` and `--`
 **A local shadows a constant of the same name**, as it would in TypeScript:
 the scope chain is consulted first (`tests/cases/const_shadow`).
 
-**A constant may name a constant declared later**, in the same module or in
-an imported one, because folding is by need rather than in source order. A
-cycle is `` Module constant `A` is defined in terms of itself ``
-(`tests/cases/reject_const_cycle`).
+**A constant names only constants declared above it.** Under Node an
+initialiser runs where it stands, so reading a constant further down the file
+throws as the module loads. That read is refused, for a native build too:
+`` `LAST` is declared below the module constant `COUNT` on line 4 that reaches it ``
+(NL2657, `tests/cases/reject_const_declared_below`). It is the wording
+[top-level code](#top-level-code) has, and the fix is the same: move the
+constant that is read up. The rule holds for a constant table's elements and
+for a module storage's length (`reject_const_declared_below_table`,
+`reject_const_declared_below_storage`), and for an operand that `&&` or `||`
+would skip (`reject_const_declared_below_skipped`).
+- A function or arrow body and a class field's initialiser run later, so
+  they may read a constant declared anywhere in the module
+  (`tests/link/const_read_later`). In a file with
+  [top-level code](#top-level-code), declare constants above the first
+  statement: a call that runs before the constant's line fails under Node.
+  The compiler looks for one by name within the file, so it does not see a
+  call made through another module.
+- **An imported constant is not checked for order**
+  (`tests/link/const_import_order`). A module runs after the modules it
+  imports, except in an import cycle, where the program's entry decides
+  which runs first and one of them can read the other's constant too early.
+  The compiler does not report that: the native program runs, and under
+  Node the read throws `Cannot access 'Z' before initialization`. A
+  constants module that imports nothing is in no cycle.
+- A cycle is `` Module constant `A` is defined in terms of itself ``
+  (`tests/cases/reject_const_cycle`).
 
 **A string constant is a value**, so it is a receiver like any other string:
 `NAME.length` is the folded literal's byte length
@@ -432,7 +456,7 @@ code runs to build it and nothing can write it (`tests/cases/const_array_u8`,
 parameter all work, and `CLASS[c]` with `c: u8` into a 256-entry table is one
 load the bounds prover has already discharged.
 
-**The element type is `u8`, `u16`, `u32`, `i32`, `i64` or `f64`** — the
+**The element type is `i8`, `i16`, `u8`, `u16`, `u32`, `i32`, `i64` or `f64`** — the
 numbers whose bytes are their value. Anything else is
 `` Constant table `XS` cannot hold string ``
 (`tests/cases/reject_const_array_element_type`).
@@ -749,7 +773,8 @@ is the syntax error an inline object type is anywhere else
 
 **Order does not matter.** An alias may name a class, an interface or an
 alias declared further down the file, because resolution is by need rather
-than in source order — the rule module constants follow. A cycle is
+than in source order: a type is erased, so no order can fail under Node as
+a [module constant](#module-constants)'s can. A cycle is
 `` Type alias `Feet` is defined in terms of itself ``
 (`tests/cases/reject_type_alias_cycle`), the wording the constant cycle uses,
 because it is the same mistake.
@@ -6166,7 +6191,7 @@ The spelling is TypeScript's own ambient declaration, and `declare` is a
 **A parameter is a scalar, a `CPtr`, a borrowed `string`, a typed-array
 buffer with its count or a borrowed `declare class`; a return is a scalar, a `CPtr` or
 a copied `string`** — `i32`,
-`i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `boolean`, `void`, the foreign
+`i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `boolean`, `void`, the foreign
 pointer below, `string` and `string | null` in either position, and
 [a buffer](#a-typed-array-parameter-a-buffer-and-its-count) and
 [a C struct](#a-declare-class-a-c-struct-lent-by-pointer) as a parameter. Any
@@ -6192,7 +6217,8 @@ stay correct without knowing anything about the callee.
 ABIs give the caller that job and a callee clang built reads the whole
 register, so the `declare` and every `call` carry `zeroext` on each such
 parameter and result; `toU8(511)` reaches C as 255
-(`tests/cases/ffi_narrow_zeroext`):
+(`tests/cases/ffi_narrow_zeroext`). A **parameter** carries it on every target;
+a **result** only where the C ABI promises it, [below](#calling-c):
 
 ```llvm
 declare i32 @widen_u8(i8 zeroext)
@@ -6200,7 +6226,25 @@ declare zeroext i1 @is_odd(i32)
   %3 = call i32 @widen_u8(i8 zeroext %2)
 ```
 
-Nish has no signed integer narrower than `i32`, so no argument takes `signext`.
+An `i8` or `i16` crosses as C's `signed char` or `short` the same way, with
+`signext` where those have `zeroext`; `toI8(-3)` reaches C as -3
+(`tests/cases/ffi_small_signed`):
+
+```llvm
+declare i32 @widen_i8(i8 signext)
+declare signext i16 @halve_i16(i16 signext)
+```
+
+A callee clang built for AArch64 Linux or 64-bit Windows leaves the high bits of
+a narrow result undefined, and a C caller there those of a narrow argument. So
+on `aarch64-unknown-linux-gnu` and `x86_64-w64-windows-gnu` a narrow or `boolean`
+**result**, and a narrow or `boolean` **parameter of a Nish function C calls
+back**, has no `zeroext` or `signext`, and Nish extends the value itself where it
+widens it (`tests/cases/ffi_narrow_aarch64`, `ffi_narrow_windows`):
+
+```llvm
+declare i8 @ext8(i32)
+```
 
 ### A `string` parameter: borrowed for the length of the call
 
@@ -7044,7 +7088,7 @@ the struct's size: C may compare or hash the whole struct, and a
 `--profile wasi` (wasm32), where the struct's size and offsets are the ones
 clang gives the same C struct for that target (`tests/ffi-struct.js`).
 
-**A field is `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `CPtr`,
+**A field is `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `CPtr`,
 `CPtr | null`, or another `declare class`, embedded by value** — C's
 `struct timespec it_value;`, not a pointer to one. A `number` field is
 refused whatever the mode and however it is spelled — in parentheses, through a
@@ -7113,7 +7157,7 @@ against clang).
 `tests/link/ffi_array_field_key`: a range from 1, a `string` key, a
 length past the limit).
 
-**An element is `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32` or
+**An element is `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32` or
 `f64`**: `` which has no C element layout `` (NL2814,
 `ffi_array_field_element`: a `CPtr` and a `declare class` element).
 
@@ -7342,8 +7386,8 @@ one, not a `volatile` one, so LLVM may merge two reads with no call or store
 between them: read a variable a signal handler or a device changes through a
 C function.
 
-**The type is written, and is what C declared**: `i32`, `i64`, `u8`, `u16`,
-`u32`, `u64`, `f32`, `f64`, `boolean` (C's `_Bool`), `CPtr`, an opaque
+**The type is written, and is what C declared**: `i8`, `i16`, `i32`, `i64`,
+`u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `boolean` (C's `_Bool`), `CPtr`, an opaque
 `declare class`, either pointer with `| null`, or a `declare class` with
 fields, joined with `& CPtr`. Nothing here checks it against C's own declaration; `nish c-import`
 writes it from the header.
@@ -7798,8 +7842,9 @@ wasm32-wasi --emit-dts` links C, so it keeps `declare function` legal.
 takes it. The loader passes a function through by reference when every
 value crosses as it stands, and wraps it once, at `load`, when a value
 converts. A `u32` or `u64` argument arrives signed and is read unsigned
-(`>>> 0`, `BigInt.asUintN(64, …)`); a `u8` or `u16` argument needs nothing,
-since the module zero-extends it. A `u8` or `u16` result is masked, a
+(`>>> 0`, `BigInt.asUintN(64, …)`); an `i8`, `i16`, `u8` or `u16` argument
+needs nothing, since the module extends it. A `u8` or `u16` result is masked,
+an `i8` or `i16` one is sign-extended from its low bits, a
 `boolean` crosses as 0 or 1, and a ranged integer result is checked by the
 loader's `rangeOut` (`RangeError` naming the function).
 

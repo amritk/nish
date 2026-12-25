@@ -38,6 +38,7 @@ import { foreignCountWidth } from "../checker/structs"
 import {
   isFloat,
   isForeignBuffer,
+  isNarrowSigned,
   isUnsigned,
   T_BOOL,
   T_F32,
@@ -139,7 +140,7 @@ export const stringifyCallee = (type: i32): string => {
   if (isUnsigned(type)) {
     return "nish_str_from_u64"
   }
-  if (type === T_I32) {
+  if (isNarrowSigned(type) || type === T_I32) {
     return "nish_str_from_i32"
   }
   if (type === T_I64) {
@@ -174,6 +175,11 @@ const emitToString = (emitter: Emitter, expr: Node): string => {
   if (isUnsigned(type) && ty !== "i64") {
     value = emitter.fn.emitValue(`zext ${ty} ${value} to i64`)
     ty = "i64"
+  }
+  // `i8` and `i16` keep their sign on the way to the i32 formatter.
+  if (isNarrowSigned(type)) {
+    value = emitter.fn.emitValue(`sext ${ty} ${value} to i32`)
+    ty = "i32"
   }
   // `fpext` is exact, so an `f32`'s digits are JavaScript's for the float's
   // *value*, and the runtime needs no second formatter.

@@ -5222,8 +5222,8 @@ export const main = (): i32 => {
       // one cost left is the copy a `const char *` result is made into a
       // `string` with, which is what keeps it valid after C frees it.
       const INTEROP_PINS = {
-        "runtime/sqlite/sqlite3.h": { bound: 242, typed: 66, untypedPositions: 243, atCost: 221 },
-        "tests/c-import/survey.h": { bound: 25, typed: 18, untypedPositions: 7, atCost: 24 },
+        "runtime/sqlite/sqlite3.h": { bound: 243, typed: 67, untypedPositions: 243, atCost: 222 },
+        "tests/c-import/survey.h": { bound: 28, typed: 21, untypedPositions: 7, atCost: 27 },
       }
       const surveyRun = spawnSync(
         process.execPath,
@@ -5277,6 +5277,181 @@ export const main = (): i32 => {
           ].every((name) => surveyRow.atCostNames.includes(name)) &&
           surveyRow.costs.map((c) => c.name).join() === "survey_name",
         JSON.stringify(surveyRow === undefined ? null : surveyRow.costs)
+      )
+
+      // WP99 S2: `tests/c-import/chars.h` for this host, linked with the C it
+      // declares and run on negative values, and the module's record of the
+      // plain `char` it assumed. The refusal of the other signedness is
+      // `tests/link/c_import_char_sign`; here the same target passes and a
+      // module that binds no plain `char` records nothing to refuse.
+      const charsModule = path.join(cImportDir, "chars.ts")
+      const chars = cImport(["chars.h", "-o", charsModule])
+      const charsText = chars.status === 0 ? fs.readFileSync(charsModule, "utf8") : ""
+      fs.writeFileSync(
+        charsModule,
+        `${charsText}
+declare function chars_letters(): CPtr
+export const run = (): i32 => {
+  const s = new sample()
+  s.small = chars_schar(toI8(-5))
+  s.wide = chars_short(toI16(-300))
+  s.pair[0] = chars_int16(toI16(-30000))
+  s.pair[1] = toI16(chars_int8(toI8(-128)))
+  const b = new OutI16()
+  const small = s.small
+  const wide = s.wide
+  console.log(\`\${small} \${wide} \${chars_sum(s)} \${chars_not(small < 0)}\`)
+  chars_store(null, b, chars_letters())
+  console.log(\`\${b.value}\`)
+  return 0
+}
+`
+      )
+      const charsC = path.join(cImportDir, "chars.c")
+      fs.writeFileSync(
+        charsC,
+        `#include <stddef.h>
+#include ${JSON.stringify(path.join(fixtures, "chars.h"))}
+signed char chars_schar(signed char c) { return c; }
+short chars_short(short s) { return s; }
+int8_t chars_int8(int8_t c) { return c; }
+int16_t chars_int16(int16_t s) { return s; }
+char chars_plain(char c) { return c; }
+bool chars_not(bool b) { return !b; }
+int chars_sum(const struct sample *s) { return s->small + s->wide + s->pair[0] + s->pair[1]; }
+void chars_store(signed char *a, short *b, char *c) { if (a != NULL) *a = -7; *b = -32768; *c = 0; }
+char *chars_letters(void) { static char letters[4]; return letters; }
+int chars_flags(bool *flags) { return flags[0]; }
+int run(void);
+int main(void) { return run(); }
+`
+      )
+      const charsLl = path.join(cImportDir, "chars.ll")
+      const charsBuilt = spawnNish([charsModule, "-o", charsLl], { encoding: "utf8" })
+      const charsExe = path.join(cImportDir, "chars")
+      const charsLinked =
+        charsBuilt.status === 0
+          ? spawnSync(
+              "bash",
+              [
+                path.join(root, "scripts", "build.sh"),
+                charsLl,
+                path.join(root, "runtime", "runtime.c"),
+                charsC,
+                "-o",
+                charsExe,
+              ],
+              { encoding: "utf8" }
+            )
+          : charsBuilt
+      const charsRun = charsLinked.status === 0 ? spawnSync(charsExe, [], { encoding: "utf8" }) : charsLinked
+      check(
+        "c-import: signed char, short, int8_t, int16_t and bool cross to C and back with their values, by value, in a struct and through a short out cell",
+        charsRun.status === 0 && charsRun.stdout === "-5 -300 -30433 false\n-32768\n",
+        shown(charsRun)
+      )
+      const armChars = path.join(cImportDir, "chars-arm.ts")
+      const armShort = path.join(cImportDir, "chars-short-arm.ts")
+      const arm = ["--target", "aarch64-unknown-linux-gnu"]
+      const armRuns = [
+        cImport(["chars.h", ...arm, "-o", armChars]),
+        cImport(["chars-short.h", ...arm, "-o", armShort]),
+      ]
+      const armText = armRuns.every((r) => r.status === 0) ? fs.readFileSync(armChars, "utf8") : ""
+      // nish-function: the `declare function` lines c-import writes, not a Nish program
+      check(
+        "c-import: a plain char is a u8 for aarch64 Linux, and the module records that it is unsigned there",
+        armText.includes("\n// Plain char: unsigned\n") &&
+          armText.includes("function chars_plain(c: u8): u8\n") &&
+          armText.includes("function chars_schar(c: i8): i8\n"),
+        `${armRuns.map(shown).join("\n")}\n${armText}`
+      )
+      // A header whose constants alone read a plain `char`: the enumerators and
+      // the macro record the sign, and their values follow it.
+      const constRuns = [
+        ["char-consts.h", "consts-x86.ts", "x86_64-unknown-linux-gnu"],
+        ["char-consts.h", "consts-arm.ts", arm[1]],
+        ["char-consts-plain.h", "consts-plain-arm.ts", arm[1]],
+      ].map(([header, name, target]) => {
+        const file = path.join(cImportDir, name)
+        const run = cImport([header, "--target", target, "-o", file])
+        return { file, run, text: run.status === 0 ? fs.readFileSync(file, "utf8") : shown(run) }
+      })
+      const constValues = (text) =>
+        [...text.matchAll(/^export const (\w+): \w+ = (-?\d+)$/gm)].map((m) => `${m[1]}=${m[2]}`).join(" ")
+      check(
+        "c-import: a constant that depends on whether plain char is signed records the sign, and one that does not records nothing",
+        constRuns[0].text.includes("\n// Plain char: signed\n") &&
+          constValues(constRuns[0].text) ===
+            "MARK_TOP=-1 MARK_NEXT=0 MARK_NARROW=-56 MARK_COPY=-1 MARK_BYTE=-128" &&
+          constRuns[1].text.includes("\n// Plain char: unsigned\n") &&
+          constValues(constRuns[1].text) ===
+            "MARK_TOP=255 MARK_NEXT=256 MARK_NARROW=200 MARK_COPY=255 MARK_BYTE=128" &&
+          constValues(constRuns[2].text) ===
+            "KEY_A=65 KEY_NEXT=66 KEY_PAIR=24930 KEY_FIXED=200 KEY_SIZE=1 KEY_ESC=27" &&
+          !constRuns[2].text.includes("// Plain char"),
+        constRuns.map((r) => r.text).join("\n")
+      )
+      // Each source of the dependence on its own, so no other one hides its loss.
+      const lonely = [
+        ["literal", "enum lone { LONE = '\\377' };\n"],
+        ["cast", "enum lone { LONE = (char)200 };\n"],
+        ["typedef", "typedef char letter;\nenum lone { LONE = (letter)200 };\n"],
+        ["macro", "#define LONE '\\377'\n"],
+        ["reference", '#include "lone-literal.h"\nenum copy { COPY = LONE };\n'],
+        ["pair", "enum pair { FIRST = '\\377', SECOND };\n"],
+        ["next", '#include "lone-pair.h"\nenum next { NEXT = SECOND };\n'],
+        ["nested", "struct outer {\n  enum { INNER = '\\377' } mark;\n};\n#define LONE INNER\n"],
+      ].map(([name, text]) => {
+        const header = path.join(cImportDir, `lone-${name}.h`)
+        const file = path.join(cImportDir, `lone-${name}.ts`)
+        fs.writeFileSync(header, text)
+        const run = cImport([header, "--target", "x86_64-unknown-linux-gnu", "-o", file])
+        return { name, text: run.status === 0 ? fs.readFileSync(file, "utf8") : shown(run) }
+      })
+      check(
+        "c-import: a character constant, a cast to char or its typedef, a macro, a copy of an enumerator, the one after it and one inside a struct each record the sign alone",
+        lonely.every((l) => l.text.includes("\n// Plain char: signed\n")),
+        lonely.map((l) => `${l.name}:\n${l.text}`).join("\n")
+      )
+      const buildFor = (file, target) =>
+        spawnNish([file, "--target", target, "-o", path.join(cImportDir, "for.ll")], { encoding: "utf8" })
+      const x86 = "x86_64-unknown-linux-gnu"
+      const armOnArm = buildFor(armChars, arm[1])
+      const armOnX86 = buildFor(armChars, x86)
+      const shortOnX86 = buildFor(armShort, x86)
+      const constsOnX86 = buildFor(constRuns[1].file, x86)
+      check(
+        "c-import: the unsigned-char module builds for aarch64 Linux and is refused for x86-64, and one that binds no plain char builds for both",
+        armOnArm.status === 0 &&
+          armOnX86.status === 1 &&
+          armOnX86.stderr.includes("a target whose plain `char` is unsigned, and this build's is signed") &&
+          constsOnX86.status === 1 &&
+          constsOnX86.stderr.includes("a target whose plain `char` is unsigned") &&
+          shortOnX86.status === 0,
+        [armOnArm, armOnX86, constsOnX86, shortOnX86].map(shown).join("\n")
+      )
+      // C variables of the small signed types (S8): a plain `char` that only a
+      // variable binds still records the sign, so the other target refuses it.
+      const armGlobals = path.join(cImportDir, "globals-chars-arm.ts")
+      const armGlobalsRun = cImport(["globals-chars.h", ...arm, "-o", armGlobals])
+      const armGlobalsText = armGlobalsRun.status === 0 ? fs.readFileSync(armGlobals, "utf8") : ""
+      const globalsOnArm = buildFor(armGlobals, arm[1])
+      const globalsOnX86 = buildFor(armGlobals, x86)
+      check(
+        "c-import: a C variable of plain char is a u8 for aarch64 Linux, a signed char an i8 and a short an i16, and its module is refused for x86-64",
+        armGlobalsText.includes("\n// Plain char: unsigned\n") &&
+          [
+            "declare let small: i8",
+            "declare let wide: i16",
+            "declare const floor_of: i16",
+            "declare let ready: boolean",
+            "declare let letter: u8",
+          ].every((line) => armGlobalsText.includes(`${line}\n`)) &&
+          globalsOnArm.status === 0 &&
+          globalsOnX86.status === 1 &&
+          globalsOnX86.stderr.includes("a target whose plain `char` is unsigned, and this build's is signed"),
+        `${[armGlobalsRun, globalsOnArm, globalsOnX86].map(shown).join("\n")}\n${armGlobalsText}`
       )
 
       const out = path.join(cImportDir, "out.ts")
