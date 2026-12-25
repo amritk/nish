@@ -1,0 +1,2 @@
+define internal noundef i32 @readFoot(%struct.Metre* noundef
+call i32 @metres(%struct.Metre*
