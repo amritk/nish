@@ -44,7 +44,7 @@
 // functions of `std/crypto/x25519.ts` are copied here, each under the name of
 // the function it mirrors (`f25519X` as `fieldX`, `f25519Swap` as
 // `condSwap`, `x25519LadderX` as `ladderX`), the ten-limb field first and the
-// five-limb one after it. tests/run.js holds every copy to the module's text:
+// five-limb one after it. tests/suite/crypto.js holds every copy to the module's text:
 // it renames the module's functions so, drops the early `return` on a short
 // array (it guards a public length, but it is a branch), drops comments and
 // blank lines, writes `a[i]` as the `uncheckedGet` or `uncheckedSet` of
