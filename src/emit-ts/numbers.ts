@@ -49,8 +49,8 @@
 // spliced into any parent without asking how tightly that parent binds. The
 // exceptions keep the precedence of what they replace: `x op= e` is written
 // `x = …`, still an assignment, and a step standing as a statement is too,
-// since a statement opening with `(` would call the line before it when that
-// line has no semicolon.
+// which reads better. A statement whose text then opens with `(` or `[` is
+// kept apart from the line before it by the composer (`separate`).
 
 import { ConstInfo } from "../checker/program"
 import { Operands, Walk } from "./edits"
@@ -743,9 +743,8 @@ const stepped = (walk: Walk, node: Node, name: string, postfix: boolean, bare: b
 
 /**
  * An expression statement that is only a step: its value is unused, so it is
- * the bare assignment. That reads better than taking a postfix step's old
- * value back, and a statement that opened with `(` would be read as a call
- * on the line before it when that line has no semicolon.
+ * the bare assignment, which reads better than taking a postfix step's old
+ * value back.
  */
 const statementRow = (walk: Walk, node: Node): string | null => {
   const expr = node.children[0]

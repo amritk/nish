@@ -1457,9 +1457,9 @@ const typeParameterSlot = (node: Node): i32 => {
 /**
  * WP32: `for (const x of s)` over the global `Set` walks it as `s.values()`
  * does, and records the reader, `keyAt`, on the loop (docs/wp32-map.md §6.3).
- * The same loop over a `Map` is refused: JavaScript walks its `entries()`,
- * `[key, value]` pairs that need destructuring. Answers whether `iterable` was
- * one of the two, having reported the second.
+ * The same loop over a `Map` is refused: its walks are `keys()`, `values()`
+ * and `forEach`. Answers whether `iterable` was one of the two, having
+ * reported the second.
  */
 /**
  * WP29 P3: `for (const x of ch)` over a `Channel` from `nish/threads`, which
@@ -1493,7 +1493,7 @@ const checkCollectionWalk = (ctx: CheckContext, stmt: Node, iterable: i32): bool
   if (isMapOwner(info)) {
     ctx.error(
       stmt.children[1],
-      `\`for...of\` over \`${ctx.table.typeName(iterable)}\` needs \`entries()\`, whose \`[key, value]\` pairs are two-type tuples, which this version does not have: walk \`keys()\` or \`values()\` instead, as in \`for (const k of ${ctx.textOf(unwrapParens(stmt.children[1]))}.keys())\``
+      `\`for...of\` over \`${ctx.table.typeName(iterable)}\` is refused: walk \`keys()\` or \`values()\`, as in \`for (const k of ${ctx.textOf(unwrapParens(stmt.children[1]))}.keys())\`, or call \`forEach((value, key) => ...)\`, which visits each key with its value`
     )
     return true
   }

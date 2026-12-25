@@ -9200,16 +9200,16 @@ struct ReadField (class) size=72 align=8 exported
   field carried: string index=6 offset=48 initialized
   field comments: string[] index=7 offset=56 initialized
   field doc: string[] index=8 offset=64 initialized
-struct ReadClass (class) size=64 align=8 exported
+struct ReadClass (class) size=56 align=8 exported
   field name: string index=0 offset=0 initialized
-  field isUnion: boolean index=1 offset=8 initialized
-  field variants: string[] index=2 offset=16 initialized
-  field comments: string[] index=3 offset=24 initialized
-  field doc: string[] index=4 offset=32 initialized
-  field fields: ReadField[] index=5 offset=40 initialized
-  field tag: string index=6 offset=48 initialized
-  field unknownError: boolean index=7 offset=56 initialized
-  field coerce: boolean index=8 offset=57 initialized
+  field variants: string[] index=1 offset=8 initialized
+  field comments: string[] index=2 offset=16 initialized
+  field doc: string[] index=3 offset=24 initialized
+  field fields: ReadField[] index=4 offset=32 initialized
+  field tag: string index=5 offset=40 initialized
+  field isUnion: boolean index=6 offset=48 initialized
+  field unknownError: boolean index=7 offset=49 initialized
+  field coerce: boolean index=8 offset=50 initialized
 struct LineScan (class) size=16 align=8
   field text: string index=0 offset=0
   field at: i32 index=1 offset=8 initialized
@@ -9318,22 +9318,23 @@ function LineScan.done(this: LineScan): boolean -> @LineScan.done [method]
   pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function flagWords(text: string): string[] -> @flagWords
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringBuilder.addChar
-  calls: StringBuilder.addChar StringBuilder.constructor StringBuilder.toText nish_alloc_struct nish_array_grow nish_panic_index
+  calls: StringBuilder.addChar StringBuilder.constructor StringBuilder.toText nish_alloc_struct nish_array_grow
   stackSites=0 stackLocals=0
   local +0:9 words: string[] (const)
   local +1:7 word: StringBuilder (let)
   callee +1:14 new StringBuilder -> @StringBuilder.constructor
   local +2:7 quoted: boolean (let)
-  local +3:7 i: i32 (let)
+  local +3:7 escaped: boolean (let)
+  local +4:12 i: i32 (let)
   local +5:11 c: i32 (const)
-  callee +9:7 StringBuilder.addChar -> @StringBuilder.addChar
-  callee +11:18 StringBuilder.toText -> @StringBuilder.toText
-  callee +12:14 new StringBuilder -> @StringBuilder.constructor
-  callee +15:7 StringBuilder.addChar -> @StringBuilder.addChar
-  callee +17:7 StringBuilder.addChar -> @StringBuilder.addChar
-  callee +21:14 StringBuilder.toText -> @StringBuilder.toText
+  callee +7:7 StringBuilder.addChar -> @StringBuilder.addChar
+  callee +12:7 StringBuilder.addChar -> @StringBuilder.addChar
+  callee +14:18 StringBuilder.toText -> @StringBuilder.toText
+  callee +15:14 new StringBuilder -> @StringBuilder.constructor
+  callee +19:7 StringBuilder.addChar -> @StringBuilder.addChar
+  callee +22:14 StringBuilder.toText -> @StringBuilder.toText
 function VALUE_FLAGS(): string[] -> @VALUE_FLAGS
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -9427,7 +9428,11 @@ function ModuleReader.notes(this: ModuleReader, indent: string, comments: string
   pointer comments: size=0 writesThrough=true captured=false
   pointer doc: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee -5:12 ModuleReader.line -> @ModuleReader.line
+  local -8:11 lines: i32 (const)
+  local -7:11 slashes: string (const)
+  local -6:11 comment: string (const)
+  local -5:14 k: i32 (let)
+  callee -5:40 ModuleReader.line -> @ModuleReader.line
   local -4:13 line: string (const)
   callee -4:20 ModuleReader.line -> @ModuleReader.line
   callee -2:16 ModuleReader.refuse -> @ModuleReader.refuse
@@ -9435,11 +9440,16 @@ function ModuleReader.notes(this: ModuleReader, indent: string, comments: string
   local +4:13 only: string (const)
   callee +4:20 textBetween -> @textBetween
   callee +4:32 ModuleReader.line -> @ModuleReader.line
-  callee +12:12 ModuleReader.line -> @ModuleReader.line
-  local +13:13 line: string (const)
-  callee +13:20 ModuleReader.line -> @ModuleReader.line
-  callee +14:11 ModuleReader.atEnd -> @ModuleReader.atEnd
-  callee +15:16 ModuleReader.refuse -> @ModuleReader.refuse
+  local +12:11 star: string (const)
+  local +13:11 text: string (const)
+  local +14:11 end: string (const)
+  local +15:9 ours: boolean (let)
+  local +16:14 k: i32 (let)
+  callee +16:48 ModuleReader.line -> @ModuleReader.line
+  local +17:13 line: string (const)
+  callee +17:20 ModuleReader.line -> @ModuleReader.line
+  callee +18:15 ModuleReader.atEnd -> @ModuleReader.atEnd
+  callee +25:14 ModuleReader.refuse -> @ModuleReader.refuse
 function ModuleReader.declaration(this: ModuleReader): boolean -> @ModuleReader.declaration [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -9463,7 +9473,7 @@ function ModuleReader.union(this: ModuleReader, cls: ReadClass): boolean -> @Mod
   sharedWrite: +0:5
   calls: LineScan.constructor LineScan.done LineScan.expect LineScan.name LineScan.takes ModuleReader.expect ModuleReader.line ModuleReader.refuse nish_array_grow nish_panic_overflow nish_str_at nish_str_concat textBetween
   pointer this: size=48 writesThrough=true captured=false passedTo=ModuleReader.line#0 ModuleReader.refuse#0 ModuleReader.expect#0 ModuleReader.line#0 ModuleReader.expect#0 ModuleReader.line#0
-  pointer cls: size=64 writesThrough=true captured=false
+  pointer cls: size=56 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local -2:11 scan: LineScan (const)
   callee -2:18 new LineScan -> @LineScan.constructor
@@ -9478,8 +9488,9 @@ function ModuleReader.union(this: ModuleReader, cls: ReadClass): boolean -> @Mod
   callee +7:10 LineScan.done -> @LineScan.done
   callee +8:14 ModuleReader.refuse -> @ModuleReader.refuse
   callee +12:10 ModuleReader.expect -> @ModuleReader.expect
-  callee +15:12 textBetween -> @textBetween
-  callee +15:24 ModuleReader.line -> @ModuleReader.line
+  local +15:14 k: i32 (let)
+  callee +15:52 textBetween -> @textBetween
+  callee +15:64 ModuleReader.line -> @ModuleReader.line
   callee +18:10 ModuleReader.expect -> @ModuleReader.expect
   callee +21:9 ModuleReader.line -> @ModuleReader.line
 function ModuleReader.pairs(this: ModuleReader, open: string, into: ReadPairs): boolean -> @ModuleReader.pairs [exported method]
@@ -9517,7 +9528,7 @@ function ModuleReader.classBody(this: ModuleReader, cls: ReadClass): boolean -> 
   sharedWrite: +0:9
   calls: ModuleReader.constraints ModuleReader.expect ModuleReader.field ModuleReader.line ModuleReader.optionals ModuleReader.pairs ModuleReader.refuse ReadPairs.valueOf nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_at nish_str_concat nish_str_eq nish_str_new presenceNote textBetween
   pointer this: size=48 writesThrough=true captured=false passedTo=ModuleReader.expect#0 ModuleReader.line#0 ModuleReader.line#0 ModuleReader.pairs#0 ModuleReader.optionals#0 ModuleReader.pairs#0 ModuleReader.constraints#0 ModuleReader.refuse#0 ModuleReader.line#0 ModuleReader.line#0 ModuleReader.field#0 ModuleReader.expect#0 ModuleReader.expect#0 ModuleReader.line#0 ModuleReader.expect#0 ModuleReader.line#0 ModuleReader.expect#0 ModuleReader.expect#0
-  pointer cls: size=64 writesThrough=true captured=false
+  pointer cls: size=56 writesThrough=true captured=false
   stackSites=3 stackLocals=3
   callee -18:10 ModuleReader.expect -> @ModuleReader.expect
   local -15:11 renames: ReadPairs (const)
@@ -9525,7 +9536,8 @@ function ModuleReader.classBody(this: ModuleReader, cls: ReadClass): boolean -> 
   local -13:11 presence: ReadPairs (const)
   local -12:11 limitNames: string[] (const)
   local -11:11 limits: ReadPairs[] (const)
-  callee -10:12 ModuleReader.line -> @ModuleReader.line
+  local -10:14 k: i32 (let)
+  callee -10:52 ModuleReader.line -> @ModuleReader.line
   local -9:13 line: string (const)
   callee -9:20 ModuleReader.line -> @ModuleReader.line
   local -8:11 known: boolean (let)
