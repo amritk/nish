@@ -11,29 +11,38 @@ stages:
       The nish-cmp job's second step compares the IR of every program its first
       step refused, and is green on main.
     verification: >-
-      node tests/run.js selfhost && npm run check && npm run lint && set -o pipefail &&
-      NISH_BOOTSTRAP=$PWD/build/seed/bin/nish node tests/nish-cmp.js --jobs 4 --verbose | (sleep 1; cat) > build/nish-cmp.log &&
+      node tests/run.js selfhost && node tests/run.js ci.yml && npm run check && npm run lint &&
+      npm run lint:dead && node docs/check-links.mjs && set -o pipefail &&
+      export NISH_BOOTSTRAP=$PWD/build/seed/bin/nish &&
+      node tests/nish-cmp.js --jobs 4 --verbose | (head -c 1; sleep 1; cat) > build/nish-cmp.log &&
       mapfile -t refused < <(sed -n 's/^  refused \([^:]*\): both refuse it: .*/\1/p' build/nish-cmp.log) &&
-      test "${#refused[@]}" -gt 0 &&
-      NISH_BOOTSTRAP=$PWD/build/seed/bin/nish node tests/nish-cmp.js --jobs 4 --no-sidecars --candidate build/self/compile "${refused[@]}"
+      test "${#refused[@]}" -gt 0 && tail -n 1 build/nish-cmp.log | grep -q " ${#refused[@]} refused by both" &&
+      node tests/nish-cmp.js --jobs 4 --no-sidecars --candidate build/self/compile "${refused[@]}"
     todos:
       - id: exit
         content: tests/nish-cmp.js sets process.exitCode instead of calling process.exit, so Node flushes a piped stdout before it ends
         status: pending
       - id: pipe-check
         content: >
-          tests/nish-cmp-checks.js runs the tool over a generated corpus large
-          enough to overflow a pipe, through a reader that starts late, and
-          fails when a refused row or the summary line is missing; it takes the
-          refused rows with the sed expression ci.yml's second step uses, read
-          from ci.yml, and compares their count with the summary's "N refused by
-          both". Show it fails with process.exit put back
+          tests/nish-cmp-checks.js runs the tool with more output than a pipe
+          holds, through a reader that takes the first bytes, stalls, then
+          reads on. It fails when the summary is missing or the refused rows
+          are fewer than its "N refused by both". Show it fails 5 times of 5
+          with process.exit put back
+        status: pending
+      - id: sed-check
+        content: >
+          One check in tests/suite/ci.js's ci.yml section, which a CI-only PR
+          runs, takes the sed expression from ci.yml and fails when it no
+          longer reads the program out of a refused row as nish-cmp.js writes it
         status: pending
       - id: stale-note
         content: >
-          A full run does not print "nothing differs at …; the declaration can
-          go" for a program it refused, because the IR-only pass is the one
-          that uses that declaration; with a check
+          For a .ll declaration of a program both compilers refused, a full run
+          no longer says the declaration can go. It prints one line with the
+          count of those and says only --no-sidecars compares them. Every other
+          stale note stays, sidecars of refused programs included. A check
+          covers a .ll and a sidecar entry, and tests/nish-cmp/README.md says so
         status: pending
       - id: declare
         content: >
@@ -73,22 +82,26 @@ Measured on d34466dfe against 0.75.0, x86_64:
 ## Decisions
 
 - **`process.exitCode`, not a second mechanism.** Node then ends on its own
-  after the last write. If `main` throws or never settles, the status is not 0
-  and `pipefail` stops the job, so a log without its summary line can no
-  longer reach the second step.
+  after the last write. A throw ends with status 1, an await that never settles
+  with 13, and a reader that closes early with an EPIPE and 1, so `pipefail`
+  stops the job.
+- **The second step still passes on a log with no summary.** The issue asks for
+  it to fail. That guard is in `ci.yml`, so it is a follow-up issue unless the
+  owner wants it here; until then `pipe-check` guards the cause.
 - **`.github/workflows/ci.yml` is not edited.** #3977 has a pending row that
   owns it.
 - **New declarations go under `tests/nish-cmp/`**, never in `DECLARED`.
-- **Declarations are against 0.75.0.** When 0.76.0 ships they match nothing and
-  a full run names their files for deletion; it does not fail.
+- **Declarations are against 0.75.0.** When 0.76.0 ships they match nothing. A
+  full run names their files for deletion, and counts those only the IR-only
+  pass can use; it does not fail.
 
 ## Stages
 
 ### S1. Keep every nish-cmp row through a pipe
 
 **Owns:** `tests/nish-cmp.js` (its last statement and the stale-declaration
-note in `main`, nothing else), `tests/nish-cmp-checks.js`, new files under
-`tests/nish-cmp/`
+note in `main`, nothing else), `tests/nish-cmp-checks.js`, `tests/suite/ci.js`
+(one check), `tests/nish-cmp/README.md`, new files under `tests/nish-cmp/`
 **Shared (append-only):** none
 
 #4032 and #3763 are open and add entries to other parts of `tests/nish-cmp.js`.
@@ -105,7 +118,7 @@ Whichever merges second takes the other in.
 ## Acceptance
 
 1. `node tests/nish-cmp.js --jobs 4 --verbose` on `main`, read through a pipe
-   whose reader starts late, delivers its summary line and exactly as many
+   whose reader stalls after the first byte, delivers its summary line and exactly as many
    `refused` rows as that line counts.
 2. `node tests/nish-cmp.js --no-sidecars --candidate build/self/compile` over
    those programs exits 0 on `main` against 0.75.0, or against the release that
