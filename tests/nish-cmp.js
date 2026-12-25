@@ -82,12 +82,15 @@
  *     it, `selfCheckVersions` drives it over fabricated inputs on every run,
  *     and the summary counts the files that needed it.
  *
- * **A difference must be named in the release notes.** `DECLARED` below is
- * how: an entry names the program and the file that may differ, the sentence
- * saying why, and the words the notes have to carry for the declaration to
- * hold. It names at least a program, a file or an `undo`: one naming none
- * would excuse every difference in every program, and `selfCheckDeclarations`
- * refuses it before anything is compiled. The notes are `CHANGELOG.md` for what has been released, and for what
+ * **A difference must be named in the release notes.** A declaration is how. A
+ * change writes its own in one new file under `tests/nish-cmp/`, whose
+ * `README.md` is the format; `DECLARED` below holds the ones written before
+ * that directory existed, and takes no new entries. An entry names the program
+ * and the file that may differ, the sentence saying why, and the words the
+ * notes have to carry for the declaration to hold. It names at least a program,
+ * a file or an `undo`: one naming none would excuse every difference in every
+ * program, and `selfCheckDeclarations` refuses it before anything is compiled.
+ * The notes are `CHANGELOG.md` for what has been released, and for what
  * has not, the section `scripts/changelog-gen.mjs` would render from the
  * commits since the last release tag — the words a pull request's own subject
  * will land as. `CHANGELOG.md` is written by that generator when a release is
@@ -95,9 +98,9 @@
  * the generator's pending section instead lets a pull request name its change
  * without touching the file. A difference no entry covers fails the run; an
  * entry whose words are in neither fails the run as well, so the release note
- * and the tool cannot drift apart. The intent is that the list stays short: it
- * is a record of intended output changes for one release, not an allowlist to
- * grow.
+ * and the tool cannot drift apart. The intent is that the declarations stay
+ * few: they are a record of intended output changes for one release, not an
+ * allowlist to grow.
  */
 import fs from "node:fs"
 import os from "node:os"
@@ -105,6 +108,7 @@ import path from "node:path"
 import { spawn, spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { extraArgs, linkPrograms, programs, root } from "./self/corpus.js"
+import { declaredDirectory, loadDeclared } from "./nish-cmp-declared.js"
 import { defaultJobs } from "./pool.js"
 import { seedArgs } from "./self/seed.js"
 
@@ -474,7 +478,8 @@ const declareStringExports = (moved, changelog, why) =>
 
 /**
  * Output differences that are decided rather than broken, each with the words
- * `CHANGELOG.md` must carry before this run can go green. Shape:
+ * `CHANGELOG.md` must carry before this run can go green. A new one goes in a
+ * file of its own under `tests/nish-cmp/`, not in this list. Shape:
  *
  *   {
  *     program: "tests/cases/str_concat.ts",  // omit only with a `file` or an `undo`
@@ -36438,7 +36443,22 @@ const declarationsProblem = (entries) => {
 }
 
 /**
- * `declarationsProblem` over fabricated lists, then over `DECLARED` itself, on
+ * The declarations the per-change files make, read once when this module loads
+ * so that everything below can stay synchronous. An error is kept, not thrown:
+ * `selfCheckDeclarations` answers with it, which stops a run before it compiles
+ * anything and fails the suite's check by name.
+ */
+const perChange = await loadDeclared(declaredDirectory, DECLARED)
+
+/**
+ * Every declaration in force. The per-change files come first because the first
+ * match wins: the shared list has entries for one file in every program, and
+ * behind those a narrow new entry would never be read.
+ */
+const ALL_DECLARED = [...(perChange.entries ?? []), ...DECLARED]
+
+/**
+ * `declarationsProblem` over fabricated lists, then over `ALL_DECLARED`, on
  * every run, for the reason `selfCheckRoots` gives: an entry that covers
  * everything turns the comparison into a pass whatever HEAD emits. The
  * fabricated half first shows that such an entry really does excuse an
@@ -36490,7 +36510,7 @@ const selfCheckDeclarations = () => {
       return `isTwoStds(${JSON.stringify(program)}, ${JSON.stringify(difference)}) is ${!want}, not ${want}`
     }
   }
-  return declarationsProblem(DECLARED)
+  return perChange.error ?? declarationsProblem(ALL_DECLARED)
 }
 
 /**
@@ -36853,7 +36873,7 @@ const judge = (pair, job, reference, candidate, limit) => {
     // An `undo` is tried on the files as written too: removing a root can
     // rewrite a relative path on one side only (a `--host` import that climbs
     // out of the temporary directory), which no undo can put back.
-    const undone = DECLARED.find(
+    const undone = ALL_DECLARED.find(
       (entry) =>
         entry.undo !== undefined && (entry.undo(gotPlain) === wantPlain || entry.undo(gotText) === wantText)
     )
@@ -36875,7 +36895,7 @@ const judge = (pair, job, reference, candidate, limit) => {
  * the file, both optional, so a declaration says exactly as much as its author
  * meant it to and no more.
  */
-const declaredFor = (program, surface, entries = DECLARED) => {
+const declaredFor = (program, surface, entries = ALL_DECLARED) => {
   for (const entry of entries) {
     // An `undo` covers a file only when it turns one side into the other,
     // which `compare` decides with both texts in hand.
@@ -37148,11 +37168,35 @@ const main = async (argv) => {
     byReason.set(row.declared, (byReason.get(row.declared) ?? 0) + 1)
   }
   const reasons = [...byReason.keys()]
-  const pending = reasons.some((r) => !changelogText.includes(r.changelog)) ? pendingNotes() : null
-  const unnamed = reasons.filter((r) => !isNamed(r.changelog, changelogText, pending))
+  // Two declarations can name one place, and only the first covers it. Where a
+  // per-change file is one of the two, the other is still live: its words are
+  // checked like the first one's, and it is not called stale.
+  const covered = new Map()
+  for (const entry of ALL_DECLARED) {
+    if (byReason.has(entry) || entry.program === undefined || entry.file === undefined) {
+      continue
+    }
+    const row = declared.find(
+      (r) =>
+        r.program === entry.program &&
+        r.surface === entry.file &&
+        (perChange.sources?.has(entry) || perChange.sources?.has(r.declared))
+    )
+    if (row !== undefined) {
+      covered.set(entry, row.declared)
+    }
+  }
+  const claims = [...reasons, ...covered.keys()]
+  const pending = claims.some((r) => !changelogText.includes(r.changelog)) ? pendingNotes() : null
+  const unnamed = claims.filter((r) => !isNamed(r.changelog, changelogText, pending))
   for (const [reason, count] of byReason) {
     const where = `${reason.program ?? "every program"} ${reason.file ?? ""}`.trim()
     process.stdout.write(`declared: ${count} × ${where} — ${reason.why}\n`)
+  }
+  for (const [entry, first] of covered) {
+    process.stdout.write(
+      `declared: ${entry.program} ${entry.file} — ${entry.why} (already covered by "${first.changelog}")\n`
+    )
   }
   for (const reason of unnamed) {
     process.stdout.write(
@@ -37168,10 +37212,12 @@ const main = async (argv) => {
   // because an allowlist nobody prunes is how the next real difference gets
   // waved through.
   if (named.length === 0) {
-    for (const entry of DECLARED) {
-      if (!byReason.has(entry)) {
+    for (const entry of ALL_DECLARED) {
+      if (!byReason.has(entry) && !covered.has(entry)) {
         const where = `${entry.program ?? "every program"} ${entry.file ?? ""}`.trim()
-        process.stdout.write(`note: nothing differs at ${where}; the declaration can go\n`)
+        const source = perChange.sources?.get(entry)
+        const from = source === undefined ? "" : ` in tests/${source}`
+        process.stdout.write(`note: nothing differs at ${where}; the declaration${from} can go\n`)
       }
     }
     for (const program of TWO_STDS) {

@@ -94,7 +94,7 @@ files.
 and asks to be coordinated with S3b to S3d. Neither is being built on
 2026-12-23; whichever merges second takes in `main`.
 
-**Shared (append-only):** `tests/nish-cmp.js` (`DECLARED` entries), `tests/run.js`, `tests/shard-costs.json`, `tests/runner-costs.json`
+**Shared (append-only):** `tests/nish-cmp/` (a file of the PR's own), `tests/run.js`, `tests/shard-costs.json`, `tests/runner-costs.json`
 
 ## Acceptance criteria
 1. Two modules that each declare a private `class Node` with different fields compile, link and run, and the exit code comes out right only if each field is read at its own offset. The IR holds `a$.Node` and `b$.Node`.
@@ -126,7 +126,7 @@ The user-visible stage. The design is note §7b "S3d"; its gate is §8. Construc
 - **Names people read.** Diagnostics, `--explain-*`, `--emit-ts` and `.d.ts` print the source name. `tsKeyword` (`src/interop/abi.ts`) moves from `nameOf` to it, and an instantiation prints there as it does today. Where a message names two different types with one source name (`expected Shape, got Shape`), it says which module declares each.
 - **Tests that flip.** Every negative in `tests/link` whose clashing parties are private, or one private and one exported, turns positive or keeps a stated reason: `iface_clash_private`, `iface_same_name_class`, `class_clash_constructor`, `class_clash_method`, `class_clash_fields`, `class_clash_package`, `class_clash_package_after_root`, `class_clash_after_package`, `generic_class_clash`, `generic_class_clash_signature`, `generic_class_clash_after_package`, `package_generic_class_clash`. The `generic_constraint_same_name*` four keep a negative where the constraint is not met, now for that reason. `tests/nish/cli.ts` pins several of them.
 - **A forged handle stays refused.** `tests/link/net_router_handle_lookalike` declares its own `RouteSeal` to forge a router handle, and today only the name clash refuses it. Under this stage the program's `RouteSeal` is another type, so the test must stay negative, now as a type mismatch, and `docs/security/router.md`, which quotes the old message as evidence, the comment in the test and the one above `RouteSeal` in `std/net/router.ts` say so. Look for any other std module that counts on a private class name being unique.
-- **New tests.** Acceptance criteria 1 to 6, a case each; also typed JSON decoding two private classes of one name, and a private class spawned, stored in module storage and put in a `Map`, because each reaches a struct by its own path. Each new positive program needs a `DECLARED` entry in `tests/nish-cmp.js`.
+- **New tests.** Acceptance criteria 1 to 6, a case each; also typed JSON decoding two private classes of one name, and a private class spawned, stored in module storage and put in a `Map`, because each reaches a struct by its own path. Each new positive program needs a `DECLARED` entry in a file of its own under `tests/nish-cmp/`.
 - **Cost.** Nothing at run time: a program with no clash keeps its IR, and qualifying moves only a symbol's spelling.
 
 Release note: `feat(checker): two modules may each keep a private class or interface of one name`.
