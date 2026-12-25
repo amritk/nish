@@ -167,6 +167,9 @@ who write programs in Nish. A page there follows these rules:
   paragraphs, each opening with a bold lead, and steps that need numbers carry
   them in their headings (`### 1. Link it`). `node tests/run.js guide` fails a
   longer item.
+- **A paragraph holds 120 words at most.** The limit binds every page written
+  for readers, not only the guide: see
+  [Paragraph length](#paragraph-length).
 - **A shown error or log is fenced `log`.** What the compiler, a program or
   a tool prints as a diagnostic, a panic, a refusal, a status line or a log
   line goes in a ` ```log ` block, which the site highlights as a log. A
@@ -542,6 +545,32 @@ instead.
    rest as the body; otherwise the whole paragraph is the body.
 7. Every other paragraph is shown as written.
 
+## Paragraph length
+
+A paragraph over 120 words fills a phone's screen, so
+`node docs/check-links.mjs` fails on one, and on a list item as long. CI's
+`lint` job runs it on every pull request.
+
+**What it binds:** the pages under `docs/guide/`, `docs/reference/` and
+`docs/security/`, `docs/LANGUAGE.md`, `docs/INSTALL.md`,
+`docs/RUN_UNDER_NODE.md`, `docs/BENCHMARKS.md`, `std/README.md` and every
+`README.md` under `bench/`. Design notes (`docs/wp*.md`) and this file are not
+bound. A page under `docs/reference/` is fixed in the source it is generated
+from. A guide page's list items keep the lower limit of 100 words above.
+
+**What it counts:** words are what stands between spaces. A list item is its
+bullet line and all its own text under it, later paragraphs included; an item
+nested in it is counted apart. Headings, tables, code blocks and HTML comments
+are not counted.
+
+**The list of old breaches:** `scripts/long-paragraphs.txt` has a line for each
+file that broke the rule when it came in, with how many long paragraphs and
+items it may hold. A file with more than its count fails, and one with no line
+may hold none. A file with fewer passes with a notice. Run
+`node docs/check-links.mjs --update` to lower the counts that can come down and
+drop the lines that reach zero. It never raises a count or adds a file, and
+neither do you: split the paragraph instead.
+
 ## Tooling for these docs
 
 - `node scripts/gen-reference.mjs` regenerates `docs/reference/` and its
@@ -553,5 +582,6 @@ instead.
   this repository at `github.com/amritk/nish/blob/main/`, and their heading
   anchors in `README.md`, `CHANGELOG.md`, and `docs/**/*.md`; that a routed
   page links only routed pages relatively, with anchors that land on the site
-  too; and that
-  `scalar.config.json`'s routes and the pages under `docs/guide/` match.
+  too; that `scalar.config.json`'s routes and the pages under `docs/guide/`
+  match; and that no paragraph is [too long](#paragraph-length).
+  `--update` lowers the counts of the long ones it still allows.
