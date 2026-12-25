@@ -76,8 +76,12 @@ export const EXTRA: i32 = 8
 // Where a glyph run keeps its first byte.
 const FIRST_BYTE: i32 = 3
 
-// More ops than memory holds, and few enough that the products below fit.
-const OPS: i32 = 100000000
+/**
+ * More ops than memory holds, and few enough that their products fit.
+ *
+ * @internal
+ */
+export const OPS: i32 = 100000000
 
 const NONE: f64 = 0
 const FULL: f64 = 1
@@ -546,17 +550,17 @@ export class DisplayList {
   }
 
   /**
-   * Whether two ranges of `count` ops draw the same. Neither has an image.
+   * Whether two ranges of `count` ops draw the same. An image is only the same as one of its own `Picture`.
    *
    * @internal
    */
-  same(a: i32, b: i32, count: i32, aByte: i32, bByte: i32): boolean {
-    if (a < 0 || a >= OPS || b < 0 || b >= OPS || aByte < 0 || aByte >= OPS || bByte < 0 || bByte >= OPS) {
+  same(a: i32, b: i32, count: i32): boolean {
+    if (a < 0 || a >= OPS || b < 0 || b >= OPS) {
       return false
     }
     for (let k: i32 = 0; k < count && k < OPS; k++) {
       const kind = this.kind(a + k)
-      if (kind !== this.kind(b + k)) {
+      if (kind !== this.kind(b + k) || !isOne(this.picture(a + k), this.picture(b + k))) {
         return false
       }
       for (let i: i32 = 0; i < OP_NUMS; i++) {
@@ -572,7 +576,11 @@ export class DisplayList {
       }
       if (kind === Op.Glyphs) {
         const bytes = toI32(this.num(a + k, 4))
-        // A node has one run, so its text is the whole of its bytes.
+        const aByte = toI32(this.num(a + k, FIRST_BYTE))
+        const bByte = toI32(this.num(b + k, FIRST_BYTE))
+        if (aByte < 0 || aByte >= OPS || bByte < 0 || bByte >= OPS) {
+          return false
+        }
         for (let i: i32 = 0; i < bytes && i < OPS; i++) {
           if (this.byte(aByte + i) !== this.byte(bByte + i)) {
             return false
@@ -679,5 +687,8 @@ export class DisplayList {
     return op
   }
 }
+
+const isOne = (a: Picture | null, b: Picture | null): boolean =>
+  a === null || b === null ? a === null && b === null : a === b
 
 const fitting = (fit: f64, side: f64, radii: f64): f64 => (radii > side ? smaller(fit, side / radii) : fit)

@@ -33,7 +33,7 @@
 
 import { rasterText } from "../raster"
 import { Framebuffer, tryFramebuffer } from "../term-pixels"
-import { DisplayList, EXTRA, Op, STOPS } from "./display-list"
+import { DisplayList, EXTRA, Op, OPS, STOPS } from "./display-list"
 import { Paint } from "./paint"
 
 const NONE: f64 = 0
@@ -376,7 +376,7 @@ export class CpuPainter {
 
   private run(list: DisplayList, from: i32, count: i32): void {
     for (let k: i32 = 0; k < count; k++) {
-      if (from >= 0 && from < 100000000 && k < 100000000) {
+      if (from >= 0 && from < OPS && k < OPS) {
         this.op(list, from + k)
       }
     }
@@ -496,7 +496,7 @@ export class CpuPainter {
     this.blue = channel(colour, 0) * a
   }
 
-  // Finds the pixels that a box grown by `more` may touch, inside the limit and the clips.
+  // Finds the pixels that a box with these sides may touch, inside the limit and the clips.
   private bounds(left: f64, top: f64, right: f64, bottom: f64): void {
     let x0 = this.left
     let y0 = this.top
@@ -521,6 +521,7 @@ export class CpuPainter {
     this.y1 = whole(Math.ceil(bottom), y0, y1)
   }
 
+  // The same for a box grown by `more`.
   private box(b: Round, more: f64): void {
     this.bounds(b.left - more, b.top - more, b.right + more, b.bottom + more)
   }
@@ -667,8 +668,11 @@ export class CpuPainter {
       const cy = toF64(y) + HALF
       for (let x = this.x0; x < this.x1; x++) {
         const cx = toF64(x) + HALF
-        this.between(list, op, count, HALF + ((cx - mx) * dx + (cy - my) * dy) / line)
-        this.blend(x, y, outer.coverage(cx, cy) * this.through(cx, cy))
+        const k = outer.coverage(cx, cy) * this.through(cx, cy)
+        if (k > 0) {
+          this.between(list, op, count, HALF + ((cx - mx) * dx + (cy - my) * dy) / line)
+          this.blend(x, y, k)
+        }
       }
     }
   }
@@ -776,7 +780,7 @@ export class CpuPainter {
     const scale = list.num(op, 2)
     const first = toI32(list.num(op, 3))
     const count = toI32(list.num(op, 4))
-    if (scale <= 0 || first < 0 || first > 100000000) {
+    if (scale <= 0 || first < 0 || first >= OPS) {
       return
     }
     const advance = scale * toF64(GLYPH_ACROSS)
@@ -790,7 +794,7 @@ export class CpuPainter {
     const to = whole(Math.ceil((toF64(this.x1) - left) / advance), NO_PIXEL, count)
     const { x0, x1 } = this
     for (let i = from; i < to; i++) {
-      if (i < 0 || i > 100000000) {
+      if (i < 0 || i >= OPS) {
         return
       }
       const x = left + advance * toF64(i)
@@ -852,9 +856,12 @@ export class CpuPainter {
       const v = held((cy - outer.top) * down - HALF, picture.height)
       for (let x = this.x0; x < this.x1; x++) {
         const cx = toF64(x) + HALF
-        const u = held((cx - outer.left) * across - HALF, picture.width)
-        this.sample(picture.pixels, picture.width, u, v)
-        this.blend(x, y, outer.coverage(cx, cy) * this.through(cx, cy))
+        const k = outer.coverage(cx, cy) * this.through(cx, cy)
+        if (k > 0) {
+          const u = held((cx - outer.left) * across - HALF, picture.width)
+          this.sample(picture.pixels, picture.width, u, v)
+          this.blend(x, y, k)
+        }
       }
     }
   }

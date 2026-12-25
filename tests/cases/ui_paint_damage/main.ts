@@ -96,6 +96,11 @@ const windows = (t: Suite): void => {
   dot.background(0x00ff00)
   t.eqStr('which damage is measured in', frame(paint), '2,2,6,6')
   t.ok('a rectangle that is not there has no size', paint.damageRight(1) === 0 && paint.damageRight(-1) === 0)
+  const small = new Paint(makeUi(new Rt()))
+  small.backdrop = 0
+  small.ui.dirty.frame()
+  small.update(0, 0)
+  t.eqI32('the first update makes the list, even of an empty black window', small.list.length, 1)
 }
 
 const many = (t: Suite): void => {

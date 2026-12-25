@@ -134,6 +134,28 @@ const pictures = (t: Suite): void => {
   t.eqI32('and nothing next to it', marked(painter), 2)
 }
 
+// What `Paint` asks of the list, to find a node that would look as it did.
+const sameness = (t: Suite): void => {
+  const s = new Shape()
+  const list = new DisplayList()
+  const none: u32[] = []
+  const first = new Picture(none, 4, 4)
+  list.image(s.place(0, 0, 8, 8), first)
+  list.image(s, first)
+  list.image(s, new Picture(none, 4, 4))
+  t.ok('two images of one picture are the same', list.same(0, 1, 1))
+  t.ok('and of two pictures are not', !list.same(1, 2, 1))
+  list.clear()
+  list.glyphs(0, 0, 1, opaque(RED), 'one')
+  list.glyphs(0, 8, 1, opaque(RED), 'two')
+  list.glyphs(0, 0, 1, opaque(RED), 'one')
+  list.glyphs(0, 8, 1, opaque(RED), 'two')
+  list.glyphs(0, 0, 1, opaque(RED), 'one')
+  list.glyphs(0, 8, 1, opaque(RED), 'ten')
+  t.ok('runs of the same text are the same, wherever their bytes are', list.same(0, 2, 2))
+  t.ok('and a second run of other text is not', !list.same(2, 4, 2))
+}
+
 const sizes = (t: Suite): void => {
   const s = new Shape()
   const painter = new CpuPainter()
@@ -159,6 +181,7 @@ export const main = (): i32 => {
   stops(t)
   pairs(t)
   pictures(t)
+  sameness(t)
   sizes(t)
   return t.done()
 }

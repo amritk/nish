@@ -142,6 +142,7 @@ export class Paint {
   damageCount: i32 = 0
   /** The number of spans the last `walk` found. */
   spanCount: i32 = 0
+  private wasted: i32 = 0
   // Where `pack` copies the list to. The two change places.
   private spare: DisplayList = new DisplayList()
   private readonly damage: i32[] = []
@@ -151,9 +152,9 @@ export class Paint {
   // `null` ends the opacity of a node whose children are done.
   private readonly stack: (UiNode | null)[] = []
   private readonly box: Shape = new Shape()
-  // What the list was made for.
+  // What the list was made for. No tree has a scale of 0, so the first `update` makes the whole list.
   private frames: f64 = 0
-  private scale: f64 = 1
+  private scale: f64 = 0
   // The sides of what the node being built draws.
   private left: f64 = 0
   private top: f64 = 0
@@ -163,9 +164,7 @@ export class Paint {
   private width: i32 = 0
   private height: i32 = 0
   private behind: i32 = 0
-  private wasted: i32 = 0
   private wastedBytes: i32 = 0
-  private made: boolean = false
 
   /**
    * Starts with an empty list, which the first `update` fills.
@@ -188,14 +187,12 @@ export class Paint {
     const { ui } = this
     const { frames, laidOut, painted } = ui.dirty
     const isSame =
-      this.made &&
       this.width === width &&
       this.height === height &&
       this.scale === ui.scale &&
       this.behind === this.backdrop
     const isNext = frames === this.frames + 1
     const isSeen = frames === this.frames
-    this.made = true
     this.frames = frames
     this.width = width
     this.height = height
@@ -466,13 +463,18 @@ export class Paint {
     }
   }
 
-  // Makes the whole list again, without damage.
-  private restart(): void {
-    const { list } = this
+  // Empties a list but for its first op, the end of an opacity that `walk` uses for every node.
+  private begin(list: DisplayList): void {
     list.clear()
     list.popOpacity()
     this.wasted = 0
     this.wastedBytes = 0
+  }
+
+  // Makes the whole list again, without damage.
+  private restart(): void {
+    const { list } = this
+    this.begin(list)
     for (const n of this.ui.nodes) {
       const { id } = n
       this.reserve(id)
@@ -538,7 +540,7 @@ export class Paint {
       !isOver &&
       count === this.word(id, COUNT) &&
       byteCount === this.word(id, BYTE_COUNT) &&
-      list.same(start, oldStart, count, byteStart, oldByteStart)
+      list.same(start, oldStart, count)
     ) {
       list.cut(start, byteStart)
       return
@@ -566,8 +568,7 @@ export class Paint {
   // changed since would come out as it will look, and then the next frame would find no damage.
   private pack(): void {
     const { list: from, spare: to } = this
-    to.clear()
-    to.popOpacity()
+    this.begin(to)
     for (const n of this.ui.nodes) {
       const { id } = n
       const { length: start, byteLength: byteStart } = to
@@ -581,8 +582,6 @@ export class Paint {
     }
     this.list = to
     this.spare = from
-    this.wasted = 0
-    this.wastedBytes = 0
   }
 
   // Adds the ops of a node at the end of the list, and works out the sides of what they draw.
