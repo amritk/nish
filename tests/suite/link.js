@@ -6138,7 +6138,8 @@ export const main = (): i32 => {
   console.log(\`\${m.meter_above(-505, false)} \${m.meter_above(-505, true)} \${m.METER_SET(-7)}\`)
   console.log(\`\${narrow_inline_(-257)} \${is_odd_inline(-1)} \${next_letter_inline(65)}\`)
   console.log(\`\${HALF_macro_(-300)} \${NOT_macro(true)} \${NOT_macro(false)}\`)
-  console.log(\`\${narrow_inline} \${HALF_macro} \${meter_default === meter_fixed}\`)
+  const lent = meter_default
+  console.log(\`\${narrow_inline} \${HALF_macro} \${lent !== null && lent === meter_fixed}\`)
   return 0
 }
 `
