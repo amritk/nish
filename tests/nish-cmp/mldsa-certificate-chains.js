@@ -22,6 +22,8 @@ const WRITES_MLDSA = [
   "examples/http-get-json.ts",
   "examples/prefork-server.ts",
   "examples/relay/main.ts",
+  "tests/link/crypto_jwt_wycheproof/main.ts",
+  "tests/link/crypto_jwt_wycheproof_f64/main.ts",
   "tests/link/crypto_p256/main.ts",
   "tests/link/crypto_p256_f64/main.ts",
   "tests/link/crypto_p384/main.ts",
