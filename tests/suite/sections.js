@@ -45,6 +45,7 @@ export const KEYED_SECTIONS = [
   "portability",
   "arenaRemoved",
   "ciScope",
+  "sectionReads",
   "classPrivate",
   "workflowPermissions",
   "stdRelativeImport",

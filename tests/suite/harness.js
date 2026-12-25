@@ -656,6 +656,14 @@ export const EXACT = (() => {
 })()
 /** Whether the run may reach the section `key`: every run but an exact one that leaves it out. */
 export const picks = (key) => EXACT === null || EXACT.sections.has(key)
+/**
+ * Mark the end of start-up for `scripts/section-reads.mjs`, which reads a trace
+ * of the run: what is read after this is a section's. The path does not exist,
+ * and the attempt to open it is all there is to see.
+ */
+export const markStartUpOver = () => {
+  fs.existsSync("/nish-section-start")
+}
 
 // ---- The compiler under test -----------------------------------------------------
 //

@@ -1,0 +1,397 @@
+#!/usr/bin/env node
+/**
+ * Rewrite `tests/section-reads.json`: which files of the repository each
+ * section of the suite reads.
+ *
+ *   node scripts/section-reads.mjs              every row; after a stop, it goes on from the last
+ *                                               one finished (kept in build/section-reads/)
+ *   node scripts/section-reads.mjs <key> ...    these rows (`startup` is one)
+ *
+ * Each section runs alone, as `node tests/run.js --sections <key>`, under
+ * `strace -f`, with a scratch directory of its own, an empty `build/test/` and
+ * no saved link results, and its row is what every process of that run opened,
+ * looked at or listed. A row can only name what a run did, so record on a
+ * machine with the suite's whole toolchain: the summary lists the checks a
+ * section skipped here.
+ *
+ * **The table.** `startup` is what a run reads before its first section: the
+ * suite's own modules and the build of the compiler under test, which are in
+ * every run. `sections` has one row for each key of `sectionKeys`:
+ *
+ * - `files`: the files read, by path. `dir/**` stands for a directory with
+ *   more than one file, every one of which was read, at any depth.
+ * - `lists`: the directories whose entries were read and which no `files` glob
+ *   covers, so a file added there can change the section. `**` is git's index,
+ *   which names every file.
+ * - `everything`: the section read more than half of the tree. Such a row
+ *   names no file: any change can reach the section.
+ * - `traced: false`: the row is `BY_HAND`'s, not a trace's.
+ *
+ * Only files git tracks are named, so a row holds no build output, scratch
+ * path or absolute path. tests/link programs and golden cases have no row:
+ * `--links` and `--cases` name them, and each reads what its name says.
+ *
+ * `node tests/run.js section-reads` holds the table to the tree with
+ * `tableProblems` below. It neither traces nor needs strace.
+ */
+import { spawnSync } from "node:child_process"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import readline from "node:readline"
+import { fileURLToPath } from "node:url"
+import { sectionKeys } from "../tests/suite/sections.js"
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+
+/** The path the harness opens when start-up is over. It does not exist: only a trace sees the attempt. */
+export const START_MARK = "/nish-section-start"
+
+/** The share of the tracked files past which a section reads `everything`. */
+const EVERYTHING = 0.5
+
+/**
+ * The rows no trace can give, each with the reason: the trace changes what a
+ * check of the section answers, or the recording machine cannot run it. Such a
+ * section is not run for its row. Every other key of an entry goes in the row.
+ */
+export const BY_HAND = {
+  sectionReads: {
+    reason: "it fails until the table has a row for every section, its own included",
+    files: [
+      "scripts/section-reads.mjs",
+      "tests/section-reads.json",
+      "tests/suite/harness.js",
+      "tests/suite/sections.js",
+    ],
+    lists: ["**"],
+  },
+}
+
+/** What a trace has to hold: the calls that name a file, and the ones that move a process's directory. */
+const FILE_CALLS =
+  "open openat openat2 access faccessat faccessat2 stat lstat newfstatat statx readlink readlinkat execve getdents64"
+const CWD_CALLS = "chdir fchdir clone clone3 fork vfork"
+
+/** A C string literal as strace prints one, without its quotes. */
+const unquote = (text) =>
+  text.replace(/\\(?:([0-7]{1,3})|(.))/g, (_, octal, c) =>
+    octal === undefined
+      ? ({ n: "\n", t: "\t", r: "\r" }[c] ?? c)
+      : String.fromCharCode(Number.parseInt(octal, 8))
+  )
+
+/**
+ * A reader of `strace -f -y` lines, one at a time. `reads` is what was touched
+ * before `START_MARK` (`startup`) and after it (`section`): absolute paths, in
+ * `files` for a path a call named or an open answered with, and in `lists` for
+ * a directory whose entries were read.
+ */
+export const traceReader = () => {
+  const phase = () => ({ files: new Set(), lists: new Set() })
+  const reads = { startup: phase(), section: phase(), started: false }
+  /** Each live process's directory, and the relative paths of one whose directory is not known yet. */
+  const cwds = new Map()
+  const waiting = new Map()
+  const now = () => (reads.started ? reads.section : reads.startup)
+  const touch = (pid, name, into = now()) => {
+    if (path.isAbsolute(name)) {
+      into.files.add(path.normalize(name))
+    } else if (cwds.has(pid)) {
+      into.files.add(path.join(cwds.get(pid), name))
+    } else {
+      waiting.set(pid, [...(waiting.get(pid) ?? []), [name, into]])
+    }
+  }
+  const enter = (pid, dir) => {
+    cwds.set(pid, dir)
+    for (const [name, into] of waiting.get(pid) ?? []) {
+      touch(pid, name, into)
+    }
+    waiting.delete(pid)
+  }
+  const line = (text) => {
+    const [, pid, rest = ""] = text.match(/^(\d+) +(.*)$/s) ?? []
+    if (rest.startsWith("+++")) {
+      cwds.delete(pid)
+      return
+    }
+    const [, call, args] = rest.match(/^(?:<\.\.\. )?(\w+)(?:\(| resumed>)(.*)$/s) ?? []
+    if (call === undefined) {
+      return
+    }
+    // A child starts in its parent's directory, and may run before the call that made it returns.
+    const [, child] = /^(?:clone3?|v?fork)$/.test(call) ? (args.match(/\) += (\d+)/) ?? []) : []
+    if (child !== undefined) {
+      if (cwds.has(pid) && !cwds.has(child)) {
+        enter(child, cwds.get(pid))
+      }
+      return
+    }
+    const [, answered] = args.match(/\) += \d+<(\/.*?)>$/) ?? []
+    if (answered !== undefined) {
+      touch(pid, answered)
+    }
+    if (rest.startsWith("<...")) {
+      return
+    }
+    const [, fd, dir] = args.match(/^(AT_FDCWD|\d+)<(.*?)>/) ?? []
+    if (fd === "AT_FDCWD") {
+      enter(pid, dir)
+    }
+    if (call === "getdents64" || call === "fchdir") {
+      if (dir !== undefined) {
+        call === "fchdir" ? enter(pid, dir) : now().lists.add(dir)
+      }
+      return
+    }
+    const [, quoted] = args.match(/^(?:(?:AT_FDCWD|\d+)(?:<.*?>)?, )?"((?:[^"\\]|\\.)*)"/) ?? []
+    if (quoted === undefined || quoted === "") {
+      return
+    }
+    const name = unquote(quoted)
+    if (name === START_MARK) {
+      reads.started = true
+    } else if (call === "chdir") {
+      if (/\) += 0$/.test(args) && (path.isAbsolute(name) || cwds.has(pid))) {
+        enter(pid, path.resolve(cwds.get(pid) ?? "/", name))
+      }
+    } else {
+      touch(pid, dir !== undefined && fd !== "AT_FDCWD" ? path.join(dir, name) : name)
+    }
+  }
+  return { reads, line }
+}
+
+/** Each directory of `files`, with every file under it. */
+const directories = (files) => {
+  const under = new Map()
+  for (const file of files) {
+    for (let dir = path.posix.dirname(file); dir !== "."; dir = path.posix.dirname(dir)) {
+      under.set(dir, [...(under.get(dir) ?? []), file])
+    }
+  }
+  return under
+}
+
+/** The row for `reads` (absolute paths under `root`), of which only the `tracked` files count. */
+export const rowOf = (reads, root, tracked) => {
+  const inRepo = (paths) => new Set([...paths].map((p) => path.relative(root, p) || "."))
+  const touched = inRepo(reads.files)
+  const read = tracked.filter((file) => touched.has(file))
+  if (read.length > tracked.length * EVERYTHING) {
+    return { everything: true }
+  }
+  const whole = new Map(directories(read))
+  const under = directories(tracked)
+  for (const [dir, files] of whole) {
+    if (files.length < 2 || files.length < under.get(dir).length) {
+      whole.delete(dir)
+    }
+  }
+  /** The outermost whole directory `name` is in or is, if any. */
+  const covering = (name) => {
+    let found
+    for (let dir = name; dir !== "."; dir = path.posix.dirname(dir)) {
+      found = whole.has(dir) ? dir : found
+    }
+    return found
+  }
+  const files = new Set(read.map((file) => (covering(file) === undefined ? file : `${covering(file)}/**`)))
+  const listed = [...inRepo(reads.lists)].filter(
+    (dir) => dir === "." || (under.has(dir) && covering(dir) === undefined)
+  )
+  const lists = touched.has(".git/index") ? ["**"] : listed
+  return { files: [...files].sort(), ...(lists.length > 0 ? { lists: lists.sort() } : {}) }
+}
+
+/** The table as its file holds it: one row to a line of keys, sorted. */
+export const render = (table) => {
+  const sections = Object.fromEntries(Object.entries(table.sections).sort(([a], [b]) => (a < b ? -1 : 1)))
+  return `${JSON.stringify({ startup: table.startup, sections }, null, 2)}\n`
+}
+
+/** What is wrong with the table in `text`, for a suite with these section keys and a tree of these files. */
+export const tableProblems = (text, keys, tracked, byHands = BY_HAND) => {
+  const table = JSON.parse(text)
+  const again = "node scripts/section-reads.mjs"
+  const problems = []
+  if (render(table) !== text) {
+    problems.push(`the table is not as ${again} writes it`)
+  }
+  const files = new Set(tracked)
+  const dirs = directories(tracked)
+  const exists = (name) => (name.endsWith("/**") ? dirs.has(name.slice(0, -3)) : files.has(name))
+  const listable = (dir) => dir === "**" || dir === "." || dirs.has(dir)
+  const rows = { ...(table.startup === undefined ? {} : { startup: table.startup }), ...table.sections }
+  const wantedKeys = ["startup", ...keys]
+  for (const key of wantedKeys.filter((name) => rows[name] === undefined)) {
+    problems.push(`${key} has no row: ${again} ${key}`)
+  }
+  for (const [key, row] of Object.entries(rows)) {
+    if (!wantedKeys.includes(key)) {
+      problems.push(`${key} has a row and is no section: delete the row`)
+      continue
+    }
+    if (row.everything !== true && !Array.isArray(row.files)) {
+      problems.push(`${key} does not say what it reads: ${again} ${key}`)
+    }
+    for (const name of [
+      ...(row.files ?? []).filter((file) => !exists(file)),
+      ...(row.lists ?? []).filter((dir) => !listable(dir)),
+    ]) {
+      problems.push(`${key} reads ${name}, which is gone: ${again} ${key}`)
+    }
+    const { reason, ...byHand } = byHands[key] ?? {}
+    const wanted = reason === undefined ? undefined : JSON.stringify({ traced: false, ...byHand })
+    if ((row.traced === false || wanted !== undefined) && JSON.stringify(row) !== wanted) {
+      problems.push(`${key} is not the row BY_HAND in scripts/section-reads.mjs gives: ${again} ${key}`)
+    }
+  }
+  return problems
+}
+
+/** The files git tracks in the checkout at `root`. */
+export const trackedFiles = (root) => {
+  const { stdout, status } = spawnSync("git", ["ls-files", "-z"], {
+    cwd: root,
+    encoding: "utf8",
+    maxBuffer: 2 ** 28,
+  })
+  return status === 0
+    ? stdout.split("\0").filter((file) => file !== "" && fs.existsSync(path.join(root, file)))
+    : []
+}
+
+const tablePath = path.join(repoRoot, "tests", "section-reads.json")
+/** The rows a whole recording has finished, a file each, so that a stop loses only the row it was on. */
+const progress = path.join(repoRoot, "build", "section-reads")
+
+/** Run the section `key` alone, traced into `trace` or not at all, and answer its exit code, output and skips. */
+const runSection = (key, trace) => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "section-reads-"))
+  const skips = path.join(scratch, "skips")
+  fs.writeFileSync(skips, "")
+  fs.rmSync(path.join(repoRoot, "build", "test"), { recursive: true, force: true })
+  const calls = `${FILE_CALLS} ${CWD_CALLS}`.replaceAll(/(\w+) ?/g, "?$1,").slice(0, -1)
+  const strace = [
+    "strace",
+    "-f",
+    "--seccomp-bpf",
+    "-qq",
+    "-y",
+    "-s",
+    "4096",
+    "-e",
+    "signal=none",
+    "-e",
+    `trace=${calls}`,
+  ]
+  const run = [process.execPath, "tests/run.js", "--sections", key]
+  const [command, ...args] = trace === undefined ? run : [...strace, "-o", trace, ...run]
+  const tmp = path.join(scratch, "tmp")
+  fs.mkdirSync(tmp)
+  const { status, stdout, stderr } = spawnSync(command, args, {
+    cwd: repoRoot,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      TMPDIR: tmp,
+      XDG_CACHE_HOME: path.join(scratch, "cache"),
+      NISH_SKIP_REPORT: skips,
+    },
+    maxBuffer: 2 ** 30,
+  })
+  const skipped = fs.readFileSync(skips, "utf8").split("\n").filter(Boolean)
+  fs.rmSync(scratch, { recursive: true, force: true })
+  return {
+    passed: status === 0,
+    output: `${stdout}${stderr}`,
+    skipped: skipped.map((line) => JSON.parse(line).reason),
+  }
+}
+
+const fail = (message) => {
+  console.error(`section-reads: ${message}`)
+  process.exit(1)
+}
+
+/** The row of `key`, or of start-up, from a run of its own; it says what the run skipped. */
+const record = async (key, keys, tracked) => {
+  if (BY_HAND[key] !== undefined) {
+    const { reason, ...byHand } = BY_HAND[key]
+    console.log(`${key}: by hand, since ${reason}`)
+    return { traced: false, ...byHand }
+  }
+  const started = Date.now()
+  // Any section gives the start-up row; the compiler is built anew for it, since a kept one is only copied.
+  const section = key === "startup" ? keys[0] : key
+  if (key === "startup") {
+    fs.rmSync(path.join(repoRoot, "build", "cache", "compiler-under-test"), { recursive: true, force: true })
+  }
+  const trace = path.join(progress, `${key}.trace`)
+  const run = runSection(section, trace)
+  if (!run.passed) {
+    const log = path.join(progress, `${key}.log`)
+    fs.writeFileSync(log, run.output)
+    fail(
+      runSection(section).passed
+        ? `${key} passes, but not under strace (${log}): give it a row in BY_HAND, with the reason`
+        : `${key} fails here (${log}), so its reads would be a failing run's: fix it, or give it a row in BY_HAND`
+    )
+  }
+  const { reads, line } = traceReader()
+  for await (const text of readline.createInterface({ input: fs.createReadStream(trace) })) {
+    line(text)
+  }
+  fs.rmSync(trace)
+  if (!reads.started) {
+    fail(`the run of ${key} never opened ${START_MARK}, which tests/run.js does before its first section`)
+  }
+  const row = rowOf(key === "startup" ? reads.startup : reads.section, repoRoot, tracked)
+  const size = row.everything ? "everything" : `${row.files.length} names`
+  console.log(`${key}: ${size}, ${Math.round((Date.now() - started) / 1000)} s`)
+  for (const skip of run.skipped) {
+    console.log(`  skipped here: ${skip}`)
+  }
+  return row
+}
+
+const main = async (named) => {
+  const keys = sectionKeys(repoRoot)
+  const unknown = named.filter((key) => key !== "startup" && !keys.includes(key))
+  if (unknown.length > 0) {
+    fail(`no such section: ${unknown.join(", ")}`)
+  }
+  if (spawnSync("strace", ["-V"]).status !== 0) {
+    fail("strace is missing, and it is what sees the reads: `apt-get install -y strace` (Linux only)")
+  }
+  fs.mkdirSync(progress, { recursive: true })
+  const tracked = trackedFiles(repoRoot)
+  const old = fs.existsSync(tablePath) ? JSON.parse(fs.readFileSync(tablePath, "utf8")) : { sections: {} }
+  // A whole recording starts from no rows, so a section that is gone takes its row with it.
+  const table = named.length > 0 ? old : { sections: {} }
+  const whole = named.length === 0
+  for (const key of whole ? ["startup", ...keys] : named) {
+    const kept = path.join(progress, `${key}.json`)
+    const isKept = whole && fs.existsSync(kept)
+    const row = isKept ? JSON.parse(fs.readFileSync(kept, "utf8")) : await record(key, keys, tracked)
+    if (whole) {
+      fs.writeFileSync(kept, JSON.stringify(row))
+    }
+    if (key === "startup") {
+      table.startup = row
+    } else {
+      table.sections[key] = row
+    }
+  }
+  fs.writeFileSync(tablePath, render(table))
+  if (whole) {
+    fs.rmSync(progress, { recursive: true, force: true })
+  }
+  console.log("wrote tests/section-reads.json")
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  await main(process.argv.slice(2))
+}

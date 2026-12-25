@@ -113,7 +113,8 @@
     "format": "biome format --write .",
     "prepublishOnly": "npm run check && npm test",
     "changelog": "node scripts/changelog-gen.mjs",
-    "sync-main": "node scripts/sync-main.mjs"
+    "sync-main": "node scripts/sync-main.mjs",
+    "section-reads": "node scripts/section-reads.mjs"
   },
   "engines": {
     "node": ">=22.18.0"

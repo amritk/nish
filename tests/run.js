@@ -44,6 +44,7 @@ import {
   linkPicked,
   linkShard,
   linkTests,
+  markStartUpOver,
   only,
   sectionShard,
   shardJob,
@@ -177,7 +178,7 @@ import {
   arrowCorpusSections,
   gatheredGuardSections,
 } from "./suite/selfhost.js"
-import { ciScopeSections, workflowPermissionsSections } from "./suite/ci.js"
+import { ciScopeSections, sectionReadsSections, workflowPermissionsSections } from "./suite/ci.js"
 import {
   breakWebSections,
   guideJsonLinesSections,
@@ -185,6 +186,7 @@ import {
   playgroundSections,
 } from "./suite/docs.js"
 
+markStartUpOver()
 await fileSections()
 await termSections()
 await netTcpSections()
@@ -267,6 +269,7 @@ if (SHARD > 1) {
   summarise()
 }
 await ciScopeSections()
+sectionReadsSections()
 classPrivateSections()
 await workflowPermissionsSections()
 stdRelativeImportSections()

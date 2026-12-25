@@ -12,6 +12,7 @@ import * as ciLocal from "../../scripts/ci-local.mjs"
 import * as ciScope from "../../scripts/ci-scope.mjs"
 import * as ciVerdict from "../../scripts/ci-verdict.mjs"
 import { nishCmpMain } from "../nish-cmp-main.js"
+import * as sectionReads from "../../scripts/section-reads.mjs"
 import {
   adopt as adoptSplit,
   differences as splitDifferences,
@@ -1137,26 +1138,40 @@ export const ciScopeSections = async () => {
     // .claude/plans/ or a docs/*.md note SUITE_READ leaves out, or lists docs/
     // or the checkout's root except as the walks below do. Code is every
     // tracked file of a code type, less the changelog's release notes and the
-    // recorded pull requests' file lists, which name notes as data.
+    // three files that name notes as data: the recorded pull requests' file
+    // lists, the table of what each section reads, and ci-scope.mjs, which
+    // defines the list.
     const CODE_FILE =
       /\.(m?js|cjs|ts|sh|ya?ml|json|py|c|h|go|rs|toml)$|(^|\/)(Dockerfile[^/]*|Makefile|[^/]*\.dockerfile)$/
-    const codeFiles = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
+    const namesAsData = new Set([
+      "scripts/ci-scope.mjs",
+      "tests/ci-scope/backtest-prs.json",
+      "tests/section-reads.json",
+    ])
+    const isCode = (f) =>
+      CODE_FILE.test(f) &&
+      !f.startsWith("changelog/") &&
+      !f.startsWith(".claude/plans/") &&
+      !namesAsData.has(f)
+    const allFiles = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
       cwd: root,
       maxBuffer: 1 << 28,
     })
       .toString()
       .split("\0")
-      .filter(
-        (f) =>
-          CODE_FILE.test(f) &&
-          !f.startsWith("changelog/") &&
-          !f.startsWith(".claude/plans/") &&
-          f !== "tests/ci-scope/backtest-prs.json" &&
-          f !== "scripts/ci-scope.mjs" &&
-          fs.existsSync(path.join(root, f))
-      )
+      .filter((f) => fs.existsSync(path.join(root, f)))
+    const codeFiles = allFiles.filter(isCode)
+    const exempt = allFiles.filter(
+      (f) => CODE_FILE.test(f) && !/^(changelog|\.claude\/plans)\//.test(f) && !isCode(f)
+    )
+    check(
+      "ci-scope: scripts/ci-scope.mjs, the recorded pull requests and the section-reads table are the only code files exempt by name from the read check",
+      exempt.sort().join() ===
+        "scripts/ci-scope.mjs,tests/ci-scope/backtest-prs.json,tests/section-reads.json",
+      exempt.join("\n")
+    )
     // Comments are prose, not reads; the suite's own ci-scope and ci-receipt
-    // blocks name the paths as changes to decide about, and ci-scope.mjs defines the list.
+    // blocks name the paths as changes to decide about.
     const ownBlocks = ["ci-scope", "ci-receipt"].map((word) =>
       SUITE.statements.find((s) => s.expression?.getText() === `selects("${word}", "ci.yml")`)
     )
@@ -1228,6 +1243,11 @@ export const ciScopeSections = async () => {
       ["scripts/arrow-verify.mjs", '["ls-files", "-z"]', "copies the tree and compiles src/ in the copy"],
       [
         "scripts/check-filenames.mjs",
+        '["ls-files", "-z"]',
+        "reads names, and a new note's name runs the suite",
+      ],
+      [
+        "scripts/section-reads.mjs",
         '["ls-files", "-z"]',
         "reads names, and a new note's name runs the suite",
       ],
@@ -4187,6 +4207,360 @@ console.log(\`\${ran} ran\`, twice(import.meta.filename))
         testJobSteps.indexOf(suite) < testJobSteps.indexOf(save),
       `restore:\n${restore || "(none)"}\nsave:\n${save || "(none)"}\nrestore-keys prefix: ${prefix}`
     )
+  }
+}
+
+export const sectionReadsSections = () => {
+  if (!picks("sectionReads")) {
+    return
+  }
+  // What each section reads, in tests/section-reads.json, is recorded by
+  // scripts/section-reads.mjs. These hold the table to the sections and the
+  // tree, and the recorder to what it says of a trace; none needs strace.
+  if (selects("section-reads")) {
+    const again = "node scripts/section-reads.mjs"
+    const text = fs.readFileSync(path.join(root, "tests", "section-reads.json"), "utf8")
+    const problems = sectionReads.tableProblems(text, sectionKeys(root), sectionReads.trackedFiles(root))
+    check(
+      "section-reads: every section has a row, every row a section, and every file and directory a row names is there",
+      problems.length === 0,
+      problems.join("\n")
+    )
+
+    // Each rule of the table, on a made-up one that breaks it alone.
+    const tree = ["lib/a.txt", "lib/b.txt", "lib/deep/c.txt", "top.txt"]
+    const byHand = { hand: { reason: "its timing", files: ["top.txt"] } }
+    const sound = {
+      startup: { files: ["top.txt"], lists: ["."] },
+      sections: {
+        all: { everything: true },
+        hand: { traced: false, files: ["top.txt"] },
+        none: { files: [] },
+        some: { files: ["lib/**"], lists: ["**", "lib/deep"] },
+      },
+    }
+    const said = (change, as = sectionReads.render) => {
+      const table = structuredClone(sound)
+      change(table)
+      return sectionReads.tableProblems(as(table), ["some", "none", "hand", "all"], tree, byHand).join("; ")
+    }
+    const handSaid = (key) =>
+      `${key} is not the row BY_HAND in scripts/section-reads.mjs gives: ${again} ${key}`
+    const tableCases = [
+      ["a sound table", said((t) => t), ""],
+      ["no row for start-up", said((t) => delete t.startup), `startup has no row: ${again} startup`],
+      ["a section with no row", said((t) => delete t.sections.some), `some has no row: ${again} some`],
+      [
+        "a row with no section",
+        said((t) => (t.sections.old = { files: ["gone.txt"] })),
+        "old has a row and is no section: delete the row",
+      ],
+      [
+        "a file that is gone",
+        said((t) => t.sections.some.files.push("lib/gone.txt")),
+        `some reads lib/gone.txt, which is gone: ${again} some`,
+      ],
+      [
+        "a directory that is gone",
+        said((t) => t.sections.some.files.push("old/**")),
+        `some reads old/**, which is gone: ${again} some`,
+      ],
+      [
+        "a listed directory that is gone",
+        said((t) => t.sections.some.lists.push("old")),
+        `some reads old, which is gone: ${again} some`,
+      ],
+      [
+        "a file start-up read that is gone",
+        said((t) => t.startup.files.push("gone.txt")),
+        `startup reads gone.txt, which is gone: ${again} startup`,
+      ],
+      [
+        "a row that says nothing",
+        said((t) => (t.sections.some = {})),
+        `some does not say what it reads: ${again} some`,
+      ],
+      [
+        "a row by hand that BY_HAND does not give",
+        said((t) => (t.sections.none.traced = false)),
+        handSaid("none"),
+      ],
+      ["a row by hand that is not BY_HAND's", said((t) => (t.sections.hand.files = [])), handSaid("hand")],
+      ["a traced row BY_HAND gives", said((t) => delete t.sections.hand.traced), handSaid("hand")],
+      [
+        "rows out of order",
+        said(
+          (t) => t,
+          ({ startup, sections }) =>
+            `${JSON.stringify({ startup, sections: Object.fromEntries(Object.entries(sections).reverse()) }, null, 2)}\n`
+        ),
+        `the table is not as ${again} writes it`,
+      ],
+    ]
+    const wrongTables = tableCases.filter(([, got, want]) => got !== want)
+    check(
+      "section-reads: a missing, extra, empty, reordered or stale row is named, with the command that mends it",
+      wrongTables.length === 0,
+      wrongTables.map(([name, got, want]) => `${name}: ${got}\n  want ${want}`).join("\n")
+    )
+
+    // What a trace says was read. Process 7 runs in /r.
+    const readBy = (...lines) => {
+      const { reads, line } = sectionReads.traceReader()
+      lines.forEach(line)
+      const shown = ({ files, lists }) =>
+        [...files, ...[...lists].map((listed) => `${listed}/`)].sort().join(" ")
+      return `${shown(reads.startup)} | ${shown(reads.section)}`
+    }
+    const marked = `7 access("${sectionReads.START_MARK}", F_OK) = -1 ENOENT (No such file or directory)`
+    const at = '7 openat(AT_FDCWD</r>, "a", O_RDONLY) = 3</r/a>'
+    const traceCases = [
+      ["an open", [at], "/r/a | "],
+      [
+        "a read after the mark",
+        [at, marked, '7 openat(AT_FDCWD</r>, "b", O_RDONLY) = 3</r/b>'],
+        "/r/a | /r/b",
+      ],
+      [
+        "a file that is missing",
+        ['7 stat("/r/no", 0x7ffd) = -1 ENOENT (No such file or directory)'],
+        "/r/no | ",
+      ],
+      [
+        "a program that is run",
+        ['7 execve("/r/bin/../tool", ["tool"], 0x7ffd /* 9 vars */) = 0'],
+        "/r/tool | ",
+      ],
+      ["a path through a link", ['7 open("/r/link", O_RDONLY) = 3</r/real>'], "/r/link /r/real | "],
+      ["an open in a directory", ['7 openat(4</r/d>, "x", O_RDONLY) = 5</r/d/x>'], "/r/d/x | "],
+      ["a stat of an open file", ['7 newfstatat(4</r/d>, "", {st_mode=S_IFREG}, AT_EMPTY_PATH) = 0'], " | "],
+      ["a listing", ["7 getdents64(4</r/d>, 0x5 /* 3 entries */, 32768) = 80"], "/r/d/ | "],
+      [
+        "a call another interrupts",
+        [
+          '7 openat(AT_FDCWD</r>, "a", O_RDONLY <unfinished ...>',
+          '8 open("/r/b", O_RDONLY) = 3</r/b>',
+          "7 <... openat resumed>) = 3</r/real>",
+        ],
+        "/r/a /r/b /r/real | ",
+      ],
+      [
+        "a name with an escape",
+        ['7 open("/r/\\303\\251\\"\\t", O_RDONLY) = -1 ENOENT (…)'],
+        '/r/\u00c3\u00a9"\t | ',
+      ],
+      ["a move", [at, '7 chdir("d") = 0', '7 access("x", F_OK) = 0'], "/r/a /r/d/x | "],
+      ["a move that fails", [at, '7 chdir("d") = -1 ENOENT (…)', '7 access("x", F_OK) = 0'], "/r/a /r/x | "],
+      ["a move to an open directory", ["7 fchdir(4</r/d>) = 0", '7 access("x", F_OK) = 0'], "/r/d/x | "],
+      [
+        "a child, in its parent's directory",
+        [
+          at,
+          '8 access("x", F_OK) = 0',
+          "7 clone(child_stack=NULL, flags=SIGCHLD) = 8",
+          '8 access("y", F_OK) = 0',
+        ],
+        "/r/a /r/x /r/y | ",
+      ],
+      [
+        "a child's read before the mark, placed after it",
+        [at, '8 access("x", F_OK) = 0', marked, "7 vfork() = 8"],
+        "/r/a /r/x | ",
+      ],
+      [
+        "a process id used again",
+        [
+          at,
+          "7 +++ exited with 0 +++",
+          '7 access("x", F_OK) = 0',
+          '7 openat(AT_FDCWD</q>, "z", O_RDONLY) = 3</q/z>',
+        ],
+        "/q/x /q/z /r/a | ",
+      ],
+      ["what is no file call", ["7 --- SIGCHLD {si_signo=SIGCHLD} ---", ""], " | "],
+    ]
+    const wrongReads = traceCases
+      .map(([name, lines, want]) => [name, readBy(...lines), want])
+      .filter(([, got, want]) => got !== want)
+    check(
+      "section-reads: a trace gives every path opened, looked at, run or listed, wherever its process stood",
+      wrongReads.length === 0,
+      wrongReads.map(([name, got, want]) => `${name}: ${got}\n  want ${want}`).join("\n")
+    )
+
+    // The row those reads make, for a tree of twelve files.
+    const twelve = [...tree, "one/only.txt", ...Array.from({ length: 7 }, (_, i) => `rest/${i}.txt`)]
+    const row = (files, lists = []) =>
+      JSON.stringify(
+        sectionReads.rowOf(
+          {
+            files: new Set(files.map((f) => `/r/${f}`)),
+            lists: new Set(lists.map((d) => path.join("/r", d))),
+          },
+          "/r",
+          twelve
+        )
+      )
+    const lib = ["lib/a.txt", "lib/b.txt", "lib/deep/c.txt"]
+    const rowCases = [
+      ["no reads", row([]), { files: [] }],
+      ["a whole directory", row(lib), { files: ["lib/**"] }],
+      ["part of one", row(lib.slice(1)), { files: lib.slice(1) }],
+      ["a directory of one file", row(["one/only.txt"]), { files: ["one/only.txt"] }],
+      ["what git does not track", row(["build/out", "../x", "top.txt"]), { files: ["top.txt"] }],
+      [
+        "listings",
+        row(["top.txt"], ["one", "lib", "", "build", "../x"]),
+        { files: ["top.txt"], lists: [".", "lib", "one"] },
+      ],
+      ["a listing its glob covers", row(lib, ["lib", "lib/deep"]), { files: ["lib/**"] }],
+      ["git's index", row([".git/index"], ["lib"]), { files: [], lists: ["**"] }],
+      [
+        "half of the tree",
+        row(twelve.slice(0, 6), ["lib"]),
+        { files: ["lib/**", "one/only.txt", "rest/0.txt", "top.txt"] },
+      ],
+      ["more than half", row(twelve.slice(0, 7), ["lib"]), { everything: true }],
+    ]
+    const wrongRows = rowCases.filter(([, got, want]) => got !== JSON.stringify(want))
+    check(
+      "section-reads: a row names tracked files alone, a directory as one name only when all of it was read, and nothing when most of the tree was",
+      wrongRows.length === 0,
+      wrongRows.map(([name, got, want]) => `${name}: ${got}\n  want ${JSON.stringify(want)}`).join("\n")
+    )
+
+    // The mark is the first thing a run does, so nothing a section reads is
+    // taken for start-up, and it is the path the recorder looks for.
+    const first = SUITE.statements.find(
+      (s) => s.getSourceFile().fileName === "tests/run.js" && !s.getText().startsWith("import ")
+    )
+    const harness = fs.readFileSync(path.join(root, "tests/suite/harness.js"), "utf8")
+    const [, mark] = harness.match(/^export const markStartUpOver = .*?existsSync\("(.*?)"\)/ms) ?? []
+    check(
+      "section-reads: the suite marks the end of start-up, with the recorder's path, before anything else",
+      first.getText() === "markStartUpOver()" && mark === sectionReads.START_MARK,
+      `${first.getText()}\n${mark}`
+    )
+
+    // The command, over a checkout of its own whose suite is a stub, with a
+    // `strace` that has the stub write the trace.
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "section-reads-suite-"))
+    const dir = fs.realpathSync(scratch)
+    const write = (name, body, mode = 0o644) => {
+      fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true })
+      fs.writeFileSync(path.join(dir, name), body, { mode })
+    }
+    const script = fs.readFileSync(path.join(root, "scripts/section-reads.mjs"), "utf8")
+    write(
+      "scripts/section-reads.mjs",
+      script.replace(
+        /^export const BY_HAND = \{.*?\}$/ms,
+        'export const BY_HAND = { hand: { reason: "its timing", files: ["top.txt"] } }'
+      )
+    )
+    write("package.json", '{ "type": "module" }\n')
+    write(".gitignore", "build/\nbin/\nran\nbroken\n")
+    write(
+      "tests/suite/sections.js",
+      'export const sectionKeys = () => ["good", "hand", "traceless", "unmarked"]\n'
+    )
+    write(
+      "tests/run.js",
+      `import fs from "node:fs"
+const [, , , key] = process.argv
+const { FAKE_TRACE: trace, NISH_SKIP_REPORT: skips } = process.env
+const broken = fs.existsSync("broken") ? fs.readFileSync("broken", "utf8") : ""
+fs.appendFileSync("ran", key + (trace ? " traced\\n" : " plain\\n"))
+fs.appendFileSync(skips, key === "good" ? '{"reason":"no such tool"}\\n' : "")
+const open = (name) => \`7 openat(AT_FDCWD<\${process.cwd()}>, "\${name}", O_RDONLY) = 3<\${process.cwd()}/\${name}>\\n\`
+if (trace) {
+  const mark = broken === "unmarked" && key === broken ? "" : '7 access("${sectionReads.START_MARK}", F_OK) = -1 ENOENT\\n'
+  fs.writeFileSync(trace, open("package.json") + mark + open("top.txt"))
+}
+process.exit(broken === "all" || (broken === key && key === "traceless" && trace) ? 1 : 0)
+`
+    )
+    write("top.txt", "")
+    write(
+      "bin/strace",
+      '#!/bin/sh\nif [ "$1" = -V ]; then exit 0; fi\nwhile [ "$1" != -o ]; do shift; done\nFAKE_TRACE="$2"\nexport FAKE_TRACE\nshift 2\nexec "$@"\n',
+      0o755
+    )
+    execFileSync("git", ["init", "-q"], { cwd: dir })
+    execFileSync("git", ["add", "."], { cwd: dir })
+    const recordWith = (broken, args, env = { PATH: `${dir}/bin:${process.env.PATH}` }) => {
+      write("broken", broken)
+      write("ran", "")
+      const { status, stdout, stderr } = spawnSync(process.execPath, ["scripts/section-reads.mjs", ...args], {
+        cwd: dir,
+        encoding: "utf8",
+        env: { ...process.env, ...env },
+      })
+      const ran = fs.readFileSync(path.join(dir, "ran"), "utf8").trim().split("\n").join(", ")
+      return { status, ran, out: `${stdout}${stderr}`.replaceAll(/, \d+ s$/gm, "") }
+    }
+    const table = path.join(dir, "tests/section-reads.json")
+    const written = () => (fs.existsSync(table) ? fs.readFileSync(table, "utf8") : "")
+    const log = (key) => path.join(dir, "build/section-reads", `${key}.log`)
+    const wants = (name, got, want) =>
+      check(`section-reads: ${name}`, got === want, `${got}\n\nwant\n${want}`)
+
+    const unknown = recordWith("", ["good", "bad"])
+    wants(
+      "the recorder refuses a name that is no section, and runs nothing",
+      `${unknown.status} ${unknown.ran}${unknown.out}`,
+      "1 section-reads: no such section: bad\n"
+    )
+    const missing = recordWith("", ["good"], { PATH: "" })
+    wants(
+      "the recorder says when strace is missing, and runs nothing",
+      `${missing.status} ${missing.ran}${missing.out}`,
+      "1 section-reads: strace is missing, and it is what sees the reads: `apt-get install -y strace` (Linux only)\n"
+    )
+    const stopped = recordWith("traceless", [])
+    wants(
+      "a section that passes only without strace stops the recording, which says to give it a row by hand",
+      `${stopped.status} ${stopped.ran}\n${stopped.out}${written()}`,
+      `1 good traced, good traced, traceless traced, traceless plain
+startup: 1 names
+  skipped here: no such tool
+good: 1 names
+  skipped here: no such tool
+hand: by hand, since its timing
+section-reads: traceless passes, but not under strace (${log("traceless")}): give it a row in BY_HAND, with the reason
+`
+    )
+    const resumed = recordWith("", [])
+    const top = { files: ["top.txt"] }
+    const wholeTable = sectionReads.render({
+      startup: { files: ["package.json"] },
+      sections: { good: top, hand: { traced: false, ...top }, traceless: top, unmarked: top },
+    })
+    wants(
+      "a recording that stopped goes on from its last row, and writes the table when it has them all",
+      `${resumed.status} ${resumed.ran}\n${written()}${fs.existsSync(path.dirname(log("good")))}`,
+      `0 traceless traced, unmarked traced\n${wholeTable}false`
+    )
+    fs.writeFileSync(table, wholeTable.replaceAll('"top.txt"', '"old.txt"'))
+    const one = recordWith("", ["traceless"])
+    wants(
+      "a key alone refreshes its own row and no other",
+      `${one.status} ${one.ran}\n${written()}`,
+      `0 traceless traced\n${wholeTable.replaceAll('"top.txt"', '"old.txt"').replace(/("traceless": .*?)old/s, "$1top")}`
+    )
+    const failing = recordWith("all", ["good"])
+    wants(
+      "a section that fails with strace and without gets no row",
+      `${failing.status} ${failing.ran}\n${failing.out}`,
+      `1 good traced, good plain\nsection-reads: good fails here (${log("good")}), so its reads would be a failing run's: fix it, or give it a row in BY_HAND\n`
+    )
+    const unmarked = recordWith("unmarked", ["unmarked"])
+    wants(
+      "a run that never marks the end of start-up gets no row",
+      `${unmarked.status} ${unmarked.out}`,
+      `1 section-reads: the run of unmarked never opened ${sectionReads.START_MARK}, which tests/run.js does before its first section\n`
+    )
+    fs.rmSync(scratch, { recursive: true, force: true })
   }
 }
 
