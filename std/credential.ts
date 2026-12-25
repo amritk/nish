@@ -1297,9 +1297,7 @@ export class CredentialStore {
     let held: string = had
     const others: boolean = item !== "" && item !== own && !(filed && own === inFile)
     if (others || (filed && own !== inFile && !this.auto)) {
-      const code: i32 = others
-        ? this.lookFor(item, account)
-        : this.refuse(inspect(path, KIND_FILE), path)
+      const code: i32 = others ? this.lookFor(item, account) : this.refuse(inspect(path, KIND_FILE), path)
       if (code !== CRED_E_NOT_FOUND) {
         return this.finish(CRED_E_STORE, "another backend holds that account: delete it first")
       }

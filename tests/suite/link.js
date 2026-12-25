@@ -8334,11 +8334,11 @@ if (command === "store") {
             ["", auto("get", "alice"), "two secret-service\n", inService],
           ],
           () => {
-            const moved = files().length === 0 && key in held()
+            const there = files().length === 0 && key in held()
             const back = call("full", ...auto("set", "alice", "three"))
             const read = call("", ...auto("get", "alice"))
             return (
-              moved && back === OK_FILE && read === "three file\n" && listed() === inFile && !(key in held())
+              there && back === OK_FILE && read === "three file\n" && listed() === inFile && !(key in held())
             )
           }
         )
