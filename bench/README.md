@@ -3087,7 +3087,8 @@ The calls one query makes, on each side:
   connection, and `nish:net`'s `tcpConnect` does not. `main.ts` sets it with
   `setsockopt` after the connect, so the kernel does the same work for both.
   With Nagle on, the Nish side's CPU per `pk` query measured 44.9 % under the
-  twin's, from the kernel's time rather than the module's (below).
+  twin's in the earlier run (below), from the kernel's time rather than the
+  module's.
   `tcpConnect`'s default is outside this benchmark; it is
   [#942](https://github.com/amritk/nish/issues/942).
 - **Plain TCP on both.** The twin sets `sslmode=disable` and
@@ -3102,7 +3103,7 @@ The calls one query makes, on each side:
   (`-O3 -DNDEBUG`, `-fno-plt`, the section and unwind flags) less `-flto`,
   since libpq is a shared library and the twin has nothing for LTO to inline,
   and linked with the link's flags on Linux: `--gc-sections`, `--as-needed`,
-  `-O2`, no build id, stripped, and `lld` when there is one.
+  `-O2`, a SHA-1 build id, stripped, and `lld` when there is one.
 - **Hardening, the same on both.** The twin takes the hardening
   `scripts/build.sh` gives every object of a native build. `run.mjs` reads it
   from that script's own block (through `bench/compiler.mjs`), run for the
@@ -3118,24 +3119,26 @@ The calls one query makes, on each side:
   non-executable stack, and the x86 feature note naming IBT and SHSTK. It
   needs `llvm-readelf` or `readelf` to read the twin, and stops without one.
 - **libpq** is the system's, 17 or later, found through `pg_config`. Here it
-  is the PostgreSQL project's Ubuntu package (18.6-1.pgdg24.04+2), as its
-  packagers built it: its code carries that build's flags, not the speed
-  profile's, and its own feature note names IBT and SHSTK too.
+  is the PostgreSQL project's Ubuntu package (19.0-2.pgdg24.04+1, beside an
+  18.7 server), as its packagers built it: its code carries that build's
+  flags, not the speed profile's, and its own feature note names IBT and SHSTK
+  too.
 
 **The protocol.**
 
 - A warm-up round runs first and is not counted. Then come `--rounds` rounds,
-  rounded up to a multiple of 3.
-- Each round runs every workload on the build, its copy and the C twin, in an
-  order that rotates by round, so over a multiple of 3 rounds each binary goes
-  first, second and third equally often.
+  rounded up to a multiple of the number of sides: 4 with the
+  [Rust twin](#against-tokio-postgres), 3 without it.
+- Each round runs every workload on every side, in an order that rotates by
+  round, so each binary takes each place in the order equally often.
 - A run connects, runs one batch untimed (the connect, SCRAM and the prepares
   fall in it), then times its own loop. Every run of a workload must print the
   same row count and checksum.
 - The report is the client's CPU time per query, user and system, from
   `getrusage` of the client process only, with the system part's median
-  beside it, and queries per second: min, median and interquartile range over
-  the rounds. The server's time is in qps, not in the CPU figure.
+  beside it, and queries per second: min (for qps, max), median and
+  interquartile range over the rounds. The server's time is in qps, not in the
+  CPU figure.
 - Nish − C is the build less the twin, given beside the copy less the twin:
   the two Nish binaries are the same bytes, so the module's difference is the
   range between them. The noise band is the build against its copy.
@@ -3145,17 +3148,50 @@ The calls one query makes, on each side:
   this machine cannot see. A result where Nish is faster is unexplained until a
   measurement says why. The min is reported but is not judged.
 
-**The figures.** Twelve rounds on a four-core virtual machine whose CPU
-reports itself as an Intel Xeon of family 6, model 173 (Granite Rapids), at
-2.7 GHz, with
-Ubuntu clang 18.1.3 and PostgreSQL and libpq 18.6, the server on the same
-machine. CPU is µs per query of the client; qps is the median.
+**The figures.** One run of `node bench/postgres/run.mjs --rounds 12` at commit
+`6ddecf12`, all four sides in one rotation, on a four-core virtual machine
+whose CPU reports itself as `Intel(R) Xeon(R) Processor @ 2.30GHz` (family 6,
+model 207), with Ubuntu clang 18.1.3, PostgreSQL 18.7 and libpq 19.0, the
+server on the same machine. That run's own header says libpq 18.7, which is
+what `pg_config --version` answers there; `PQlibVersion()` in the library the
+twin loads answers 19.0, and `run.mjs` now prints that. The Rust side of the
+run is [below](#against-tokio-postgres). CPU is µs per query of the client.
 
-| Workload | Nish min / median (IQR) | Copy min / median (IQR) | C min / median (IQR) | Nish − C, median, build / copy | Noise band, median | System, median, Nish / C | qps Nish / C |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `pk` | 6.52 / 7.09 (0.44) | 6.61 / 6.94 (0.19) | 7.82 / 8.35 (0.24) | −1.26 / −1.42 (−15.1 % / −17.0 %) | 0.15 | 6.30 / 5.83 | 44,460 / 43,508 |
-| `list` | 30.61 / 34.12 (2.47) | 29.22 / 34.24 (3.53) | 40.03 / 43.51 (1.92) | −9.39 / −9.28 (−21.6 % / −21.3 %) | 0.12 | 17.87 / 20.33 | 595 / 599 |
-| `insert` | 15.76 / 16.11 (0.54) | 15.38 / 15.92 (0.34) | 15.74 / 17.37 (1.67) | −1.26 / −1.45 (−7.2 % / −8.3 %) | 0.19 | 14.96 / 16.37 | 5,060 / 4,942 |
+| Workload | Nish min / median (IQR) | Copy min / median (IQR) | C min / median (IQR) | Nish − C, median, build / copy | Noise band, median | System, median, Nish / Copy / C |
+| --- | --- | --- | --- | --- | --- | --- |
+| `pk` | 5.87 / 6.11 (0.14) | 5.84 / 6.08 (0.31) | 7.33 / 7.51 (0.26) | −1.40 / −1.43 (−18.6 % / −19.0 %) | 0.03 | 5.23 / 5.12 / 5.11 |
+| `list` | 27.83 / 39.18 (5.63) | 32.62 / 39.09 (2.00) | 41.84 / 53.13 (3.03) | −13.95 / −14.04 (−26.3 % / −26.4 %) | 0.09 | 15.32 / 17.25 / 15.81 |
+| `insert` | 13.09 / 14.24 (1.13) | 13.18 / 13.84 (0.80) | 13.92 / 14.82 (1.19) | −0.59 / −0.99 (−4.0 % / −6.7 %) | 0.40 | 13.34 / 12.65 / 12.79 |
+
+Queries per second in the same run, median (IQR). The noise band is the build
+against its copy:
+
+| Workload | Nish | Copy | C | Rust | Nish − C, median | Noise band, median |
+| --- | --- | --- | --- | --- | --- | --- |
+| `pk` | 44,663 (2,827) | 45,051 (2,089) | 44,671 (555) | 44,789 (3,471) | −0.0 % | 0.9 % |
+| `list` | 452 (50) | 461 (16) | 455 (10) | 464 (10) | −0.5 % | 2.0 % |
+| `insert` | 8,170 (831) | 8,732 (1,093) | 8,595 (465) | 8,110 (926) | −4.9 % | 6.9 % |
+
+On every workload the qps band is wider than the difference between Nish and
+C, so this machine sees no throughput difference between them.
+
+**The server sets the qps figure, not the client.** On one connection the
+module saves client CPU, not throughput. The client's median CPU per query
+times its median qps is the share of the loop it spends on a CPU: for Nish
+about 27 % on `pk`, 2 % on `list` and 12 % on `insert`, and for libpq 34 %,
+2 % and 13 %. The rest of the time it waits for answers.
+
+- Measured: `pk`, Nish against libpq: 44,663 qps (IQR 2,827) against 44,671
+  (IQR 555), −0.0 %, inside the 0.9 % noise band; client CPU 6.11 µs a query
+  (IQR 0.14) against 7.51 (IQR 0.26), −18.6 %, outside the 0.03 µs band and
+  both IQRs.
+- Measured: `list`, Nish against libpq: 452 qps (IQR 50) against 455 (IQR 10),
+  −0.5 %, inside the 2.0 % noise band; client CPU 39.18 µs a query (IQR 5.63)
+  against 53.13 (IQR 3.03), −26.3 %, outside the 0.09 µs band and both IQRs.
+- Measured: `insert`, Nish against libpq: 8,170 qps (IQR 831) against 8,595
+  (IQR 465), −4.9 %, inside the 6.9 % noise band; client CPU 14.24 µs a query
+  (IQR 1.13) against 14.82 (IQR 1.19), −4.0 %, outside the 0.40 µs band but
+  inside both IQRs, so not claimed.
 
 **System calls.** `strace -f -c` over one run of each side, against the same
 server, counts the calls each makes; `strace -f -e
@@ -3180,10 +3216,17 @@ reading its shared libraries, come before the timed loop.
 
 **What the figures say.** The module's client CPU per query is under libpq's
 in `pk` and `list`, by more than the noise band and both IQRs, for the build
-and the copy alike; in `insert` it is under by less than the twin's IQR, so no
-difference is claimed there. qps is the server's figure more than the client's,
-and its differences are within a few per cent. The user and system figures
-below are each part's own median, so they do not add up to the total's.
+and the copy alike; in `insert` it is under by less than either side's IQR, so
+no difference is claimed there.
+
+**Where the CPU goes, from an earlier run.** The bullets below, and the two
+paragraphs on the module's fixes and on Nagle, quote an earlier run of the same
+protocol, not the table above. It was twelve rounds without the Rust side, on a
+four-core virtual machine whose CPU reports itself as an Intel Xeon of family 6,
+model 173 (Granite Rapids), at 2.7 GHz, with PostgreSQL 18.6. Its client CPU
+medians were 7.09 µs for Nish against 8.35 for the twin on `pk`, 34.12 against
+43.51 on `list` and 16.11 against 17.37 on `insert`. The user and system
+figures are each part's own median, so they do not add up to the total's.
 
 - **`pk`:** −1.26 µs (−1.42 µs for the copy). The system times, 6.30 µs
   against 5.83, are as far apart as the build's and its copy's (5.95), so the
@@ -3228,16 +3271,16 @@ below are each part's own median, so they do not add up to the total's.
   18.6's `fe-protocol3.c` (519 to 689, inlined into `pqParseInput3`), calls
   from them included, with libpq's debug symbols (`libpq5-dbgsym`) installed.
 
-**Before the module's fixes.** The same protocol on the module before this
-measurement's changes, in the same session as the figures above, put `list` at
+**Before the module's fixes.** The same protocol on the module before that
+measurement's changes, in the same session as the earlier run, put `list` at
 35.47 µs median (IQR 1.69) and `pk` at 6.80 µs (IQR 0.15), against 34.12 and
 7.09 after. Neither difference is outside both IQRs, so the clock cannot see
 the change. Callgrind can: `list` went from 133,970 instructions per query to
 114,920 (−14 %) and `pk` from 4,120 to 3,930; `insert`, 2,690 before, counts
 2,640 after, a difference inside how much the count moves between runs (how
 many messages one read brings). The "before" binary is
-`main.ts` built the same way with `std/net/postgres.ts` as it was before this
-PR's change to it. The changes, with no
+`main.ts` built the same way with `std/net/postgres.ts` as it was before
+those changes. The changes, with no
 change in what the module accepts or answers:
 
 - **`readRow`** decoded each column's length with a call to `getI32BE`, a fifth
@@ -3254,9 +3297,9 @@ allocation per row and no string per column. Binary `int8` results were not
 tried: the module reads results as text only, and a binary format would change
 its API.
 
-**Nagle.** With the `TCP_NODELAY` call taken out of `main.ts`, the same
-protocol put the module's `pk` CPU at 4.60 µs median (IQR 0.36) against the
-twin's 8.35 µs (−44.9 %). The difference is the kernel's: the module's system
+**Nagle.** With the `TCP_NODELAY` call taken out of `main.ts`, the
+earlier run's protocol put the module's `pk` CPU at 4.60 µs median (IQR 0.36)
+against the twin's 8.35 µs (−44.9 %). The difference is the kernel's: the module's system
 time drops to 3.68 µs, from 6.30 with Nagle off, while its user time stays
 near 0.9 µs. Its qps is 3.2 % under the twin's. The benchmark keeps Nagle off
 on both sides, as libpq does.
@@ -3290,23 +3333,15 @@ cargo it is left out with a note.
   LTO, `panic=abort`, stripped. Its glue is not built with the C twin's
   hardening flags.
 
-**The figures.** Twelve rounds of the bench code at commit `5aee9afb`, on a
-four-core Intel Xeon virtual machine that reports 2.10 GHz (not the machine of
-the table above), with Ubuntu clang 18.1.3, rustc 1.97.0 and PostgreSQL and
-libpq 18.7, the server on the same machine. CPU is µs per query of the client,
-min / median (IQR); qps is the median.
+**The figures.** The same run as [the PostgreSQL tables](#postgresql) above,
+with rustc 1.100.1. CPU is µs per query of the client; the other sides, the
+noise band and queries per second are in the tables there.
 
-| Workload | Nish | C (libpq) | Rust (tokio-postgres) | Noise band | System, median, Nish / C / Rust | qps Nish / C / Rust |
-| --- | --- | --- | --- | --- | --- | --- |
-| `pk` | 5.84 / 6.26 (0.13) | 7.60 / 7.80 (0.32) | 8.55 / 8.79 (0.30) | 0.16 | 5.12 / 5.06 / 5.18 | 44,582 / 42,938 / 44,708 |
-| `list` | 42.86 / 46.58 (3.28) | 53.77 / 59.04 (3.77) | 52.01 / 58.08 (2.18) | 0.42 | 24.27 / 23.48 / 21.90 | 431 / 427 / 434 |
-| `insert` | 14.08 / 15.86 (1.22) | 14.93 / 16.85 (1.52) | 17.94 / 19.19 (1.43) | 0.34 | 14.79 / 15.29 / 14.86 | 4,946 / 5,317 / 5,011 |
-
-| Workload | Nish − C | Rust − C | Nish − Rust |
-| --- | --- | --- | --- |
-| `pk` | −1.53 (−19.7 %), seen | +1.00 (+12.8 %), seen | −2.53 (−28.8 %), seen |
-| `list` | −12.47 (−21.1 %), seen | −0.96 (−1.6 %), inside the noise | −11.51 (−19.8 %), seen |
-| `insert` | −1.00 (−5.9 %), inside the noise | +2.33 (+13.8 %), seen | −3.33 (−17.4 %), seen |
+| Workload | Rust min / median (IQR) | Rust system, median | Rust − C, median | Nish − Rust, median |
+| --- | --- | --- | --- | --- |
+| `pk` | 8.18 / 8.51 (0.23) | 4.49 | +1.00 (+13.3 %), seen | −2.40 (−28.2 %), seen |
+| `list` | 49.40 / 52.40 (2.27) | 14.32 | −0.72 (−1.4 %), inside the noise | −13.22 (−25.2 %), seen |
+| `insert` | 15.74 / 16.93 (1.85) | 13.20 | +2.11 (+14.2 %), seen | −2.70 (−15.9 %), seen |
 
 "Seen" is the rule above: the median difference is larger than the noise band
 and than the IQR of both sides. On this run:
@@ -3314,15 +3349,17 @@ and than the IQR of both sides. On this run:
 - The module costs the client less CPU than tokio-postgres on every workload.
 - tokio-postgres costs more than libpq on `pk` and `insert`, and the same as
   libpq on `list`, as far as this machine can see.
-- The system time is within 0.5 µs across the three sides on `pk` and
-  `insert` and within 2.4 µs on `list`, where the differences are 11 to 12 µs.
-  So the differences come from user time.
+- The system medians of the three sides are within 0.74 µs on `pk`, 0.55 µs on
+  `insert` and 1.49 µs on `list`, less than every difference marked seen on
+  the same row. So the system time alone does not explain those differences.
 
-Why tokio-postgres's user time is higher was not measured. Its requests pass
+Why tokio-postgres costs more was not measured. Its requests pass
 through a channel to the connection task, and each query allocates its
-`Vec<Row>`. A profile would say how much each costs. qps is within 7.0 % on
-every row. The server answers in about the same time for every client, so
-client CPU barely moves throughput at these depths.
+`Vec<Row>`. A profile would say how much each costs.
+
+No qps difference is seen on any row by the same rule. Two on `list` are just
+past the 2.0 % band, Rust over C by 2.1 % and Nish under Rust by 2.5 %, but
+each is inside the IQR of at least one of its sides.
 
 ### Over the Unix socket (`--unix`)
 
