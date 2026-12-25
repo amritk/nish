@@ -485,10 +485,15 @@ export const DEFERRED =
  * changed files is here creates no `test` shard and no `examples` job; `lint`
  * still runs, since docs/check-links.mjs reads every Markdown file.
  * `node tests/run.js ci-scope` proves each entry: no code file names a path
- * under `.claude/plans/`, and no code file names a note of `docs/*.md` that
- * {@link SUITE_READ} does not list, or lists `docs/` itself.
+ * under `.claude/plans/`, none but lint's own names a guide of `.claude/*.md`
+ * or a page of `docs/reference/` outside {@link SUITE_READ_DIRS}, and none
+ * names a note of `docs/*.md` that {@link SUITE_READ} does not list, or lists
+ * `docs/` itself.
  */
-export const SUITE_UNREAD = [".claude/plans/**", "docs/*.md"]
+export const SUITE_UNREAD = [".claude/plans/**", ".claude/*.md", "docs/reference/**", "docs/*.md"]
+
+/** The directories under {@link SUITE_UNREAD} some section does read. */
+export const SUITE_READ_DIRS = ["docs/reference/diagnostics/**"]
 
 /**
  * The globs of {@link SUITE_UNREAD} proven name by name rather than as a
@@ -536,7 +541,8 @@ export const SUITE_READ = [
 ]
 
 /** {@link SUITE_UNREAD} in words, for the job summary and the decision's reason. */
-const unreadWords = () => `${SUITE_UNREAD.join(", ")}, less the ${SUITE_READ.length} notes SUITE_READ lists`
+const unreadWords = () =>
+  `${SUITE_UNREAD.join(", ")}, less ${SUITE_READ_DIRS.join(", ")} and the ${SUITE_READ.length} notes SUITE_READ lists`
 
 /**
  * Whether the suite never reads a changed file, before or after the change.
@@ -545,7 +551,9 @@ const unreadWords = () => `${SUITE_UNREAD.join(", ")}, less the ${SUITE_READ.len
  * @returns {boolean} true when its change alone may skip the suite
  */
 const suiteUnread = (f) =>
-  [f.path, f.previous].filter(Boolean).every((p) => matches(p, SUITE_UNREAD) && !matches(p, SUITE_READ)) &&
+  [f.path, f.previous]
+    .filter(Boolean)
+    .every((p) => matches(p, SUITE_UNREAD) && !matches(p, [...SUITE_READ, ...SUITE_READ_DIRS])) &&
   !(matches(f.path, SUITE_UNREAD_BY_NAME) && ["added", "copied", "renamed"].includes(f.status ?? ""))
 
 /** The lanes a pull request leaves to the Release PR and the release. */

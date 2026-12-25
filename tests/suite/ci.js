@@ -1231,10 +1231,23 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "an unread note": on([unreadNote]),
       "a plan and an unread note": on([".claude/plans/a.plan.md", unreadNote]),
       "a new plan": on([{ path: ".claude/plans/c.plan.md", status: "added" }]),
+      "a .claude guide": on([".claude/testing.md"]),
+      "reference pages": on([
+        "docs/reference/language/types.md",
+        { path: "docs/reference/x.md", status: "added" },
+      ]),
     }
     const suiteRuns = {
       "a plan and a test": on([".claude/plans/a.plan.md", "tests/run.js"]),
-      "another .claude file": on([".claude/testing.md"]),
+      "another .claude file": on([".claude/settings.json"]),
+      "a diagnostic's reference page": on(["docs/reference/diagnostics/nl2xxx.md"]),
+      "a reference page renamed from a diagnostic's": on([
+        {
+          path: "docs/reference/x.md",
+          status: "renamed",
+          previous: "docs/reference/diagnostics/nl2xxx.md",
+        },
+      ]),
       "a note SUITE_READ lists": on(["docs/LANGUAGE.md"]),
       "a guide page": on(["docs/guide/index.md"]),
       "a nested docs page": on(["docs/security/README.md"]),
@@ -1262,7 +1275,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       .filter(([, r]) => kindOf(r.suite) !== "none" || r.suite.examples)
       .map(([n]) => n)
     check(
-      "ci-scope: the test shards and examples skip for a pull request that changes only .claude/plans/ and docs/*.md notes SUITE_READ does not list, some shard runs for every other change, and an event that is no pull request runs the whole suite",
+      "ci-scope: the test shards and examples skip for a pull request that changes only .claude/plans/, .claude/*.md, docs/reference/ less its diagnostics and docs/*.md notes SUITE_READ does not list, some shard runs for every other change, and an event that is no pull request runs the whole suite",
       ranWrongly.length === 0 &&
         skippedWrongly.length === 0 &&
         fullCases.every(([, r]) => r.suite.everything !== null && r.suite.examples),
@@ -1405,11 +1418,38 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       misreadShapes.length === 0,
       misreadShapes.join("\n")
     )
+    // The guides of `.claude/` and the generated reference are proven as whole
+    // directories: each code file that names a path in one, and why that is no
+    // read of the suite.
+    const namesGuides = [
+      ["docs/check-links.mjs", "lint's link check"],
+      ["scripts/check-filenames.mjs", "a message"],
+      ["tests/check-links.test.mjs", "a fixture's file"],
+      ["tests/perf-baseline.json", "a comment"],
+      ["tests/suite/selfhost.js", "a message"],
+    ]
+    const namesReference = [
+      ["docs/check-links.mjs", "lint's link check"],
+      ["scripts/gen-reference.mjs", "the generator, whose --check lint runs"],
+      ["scripts/language-pages.mjs", "the generator's language half"],
+      ["scalar.config.json", "the site's routes, which the generator writes"],
+    ]
+    const GUIDE_NAME = /\.claude\/([\w-]+|\*+(\/\*)?)\.md\b|readdirSync\([^)]*["'`]\.claude["'`]\s*\)/
+    const REFERENCE_NAME =
+      /docs\/reference(?!\/diagnostics)\b|["'`]docs["'`],\s*["'`]reference["'`](?!,\s*["'`]diagnostics)/
+    const guideNamers = new Set()
+    const referenceNamers = new Set()
     const named = new Map()
     const listings = []
     const usedNotReads = new Set()
     for (const f of codeFiles) {
       const text = codeIn(f)
+      if (GUIDE_NAME.test(text)) {
+        guideNamers.add(f)
+      }
+      if (REFERENCE_NAME.test(text)) {
+        referenceNamers.add(f)
+      }
       for (const [note, re] of noteRes) {
         if (re.test(text)) {
           named.set(note, [...(named.get(note) ?? []), f])
@@ -1432,7 +1472,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const staleNotReads = notReads.filter((_, i) => !usedNotReads.has(i)).map(([f, t]) => `${f}: ${t}`)
     check(
       `ci-scope: no code file names .claude/plans, names a docs/*.md note SUITE_READ does not list (${ciScope.SUITE_READ.length} listed), or lists docs/ or the root but as the ${notReads.length} recorded listings do, so the suite never reads SUITE_UNREAD`,
-      ciScope.SUITE_UNREAD.join() === ".claude/plans/**,docs/*.md" &&
+      ciScope.SUITE_UNREAD.join() === ".claude/plans/**,.claude/*.md,docs/reference/**,docs/*.md" &&
         ciScope.SUITE_UNREAD_BY_NAME.join() === "docs/*.md" &&
         codeFiles.length > 5000 &&
         notes.length > 50 &&
@@ -1448,6 +1488,18 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         `recorded listings no longer there: ${staleNotReads.join("; ") || "none"}`,
         `of ${codeFiles.length} code files and ${notes.length} notes`,
       ].join("\n")
+    )
+    const namers = (found) => [...found].sort().join()
+    const rowNames = Object.values(ciScope.readTree(root).rows)
+      .flatMap((row) => row.files ?? [])
+      .filter((f) => /^\.claude\/([^/]*\.md|\*\*)$|^docs\/reference\//.test(f))
+    check(
+      "ci-scope: no code file but lint's own names a .claude/*.md guide or a docs/reference/ page outside its diagnostics, and no section's row does",
+      namers(guideNamers) === namers(namesGuides.map(([f]) => f)) &&
+        namers(referenceNamers) === namers(namesReference.map(([f]) => f)) &&
+        ciScope.SUITE_READ_DIRS.join() === "docs/reference/diagnostics/**" &&
+        [...new Set(rowNames)].join() === "docs/reference/diagnostics/**",
+      `guides: ${namers(guideNamers)}\nreference: ${namers(referenceNamers)}\nrows: ${[...new Set(rowNames)].join()}`
     )
     // ci.yml: a job this run does not need is never created, so each job's own
     // `if:` and `unselected`, which the gate reads, must say the same thing.
@@ -2017,7 +2069,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     check(
       "ci-scope: the why= output of a change to an unread note names every lane as off, the rows it defers, then the suite's skip",
       whyOf(goodLabels) ===
-        `why=lanes off: ${lanes.join(", ")}; ${unread}; deferred: ${rowsWhy}; ${ciScope.DEFERRED}; the test shards skip: every changed path is one the suite never reads (.claude/plans/**, docs/*.md, less the ${ciScope.SUITE_READ.length} notes SUITE_READ lists)`,
+        `why=lanes off: ${lanes.join(", ")}; ${unread}; deferred: ${rowsWhy}; ${ciScope.DEFERRED}; the test shards skip: every changed path is one the suite never reads (.claude/plans/**, .claude/*.md, docs/reference/**, docs/*.md, less docs/reference/diagnostics/** and the ${ciScope.SUITE_READ.length} notes SUITE_READ lists)`,
       JSON.stringify(goodLabels.lines)
     )
     check(
