@@ -8,25 +8,35 @@
 //   refused   the port has no listener
 //   fails     the server asks for SCRAM, reads the client's first message and
 //             answers an ErrorResponse, so the connection dies mid-handshake
-//   trust     the server accepts, and the connection is released with
-//             `reusable` false, so the next pass connects again
+//   trust     the server accepts, a task asks one query, and its release with
+//             `reusable` false closes the connection, so the next pass
+//             connects again
 //   scram     the same after a whole SCRAM-SHA-256 exchange, of two iterations
 //             and a password longer than SHA-256's block, which HMAC hashes
 //             first; the server answers it with `nish/crypto/scram`
 //
 // `answered` counts the connections whose server got to its last message, so
 // `fails` is a handshake the server refused and not a socket that never opened.
+// The query runs in a task because one asked from `main` itself keeps its
+// result until `main` returns, which is the query's cost and not the connect's.
 // Each path may grow by `SLACK` KiB, a thirtieth of what `RUNS` handshakes that
 // are kept cost (about 10 KiB each). The resident set is read from /proc, so off Linux
 // the paths run and the same lines are printed, without a measurement.
-import { readable, spawn } from "nish:async"
+import { readable, sleep, spawn } from "nish:async"
 import { netClose, netLocalPort, tcpAccept, tcpListen } from "nish:net"
 import { platform } from "nish:process"
 import { secret, wipe } from "nish:secret"
 import { base64StdPadEncode } from "nish/crypto/base64url"
 import { scramSha256SaltedPassword, scramSha256ServerSignature } from "nish/crypto/scram"
 import { PgConfig, PgTarget, pgTarget } from "nish/net/postgres"
-import { PgAsyncPool, pgAsyncClaim, pgAsyncConnect, pgAsyncRelease } from "nish/net/postgres-async"
+import {
+  PgAsyncParams,
+  PgAsyncPool,
+  pgAsyncClaim,
+  pgAsyncConnect,
+  pgAsyncQuery,
+  pgAsyncRelease,
+} from "nish/net/postgres-async"
 import { Out, Wire, flush, nextMessage } from "../std_postgres_async/server"
 
 const WARM: i32 = 500
@@ -45,9 +55,11 @@ const ITERATIONS: i32 = 2
 /** 70 bytes, past SHA-256's block of 64. */
 const PASSWORD: string = "a password of seventy bytes, which HMAC-SHA-256 has to hash before use"
 
-/** How many connections one path's server answered to the end. */
 class Tally {
+  /** Connections one path's server answered to the end. */
   answered: i32 = 0
+  /** Queries that read back their row. */
+  rows: i32 = 0
 }
 
 declare function open(path: string, flags: i32): i32
@@ -174,9 +186,31 @@ async function serve(listen: i32, path: i32, tally: Tally): Promise<void> {
   if (ready) {
     const sent: boolean = await flush(fd, o)
     tally.answered += sent ? 1 : 0
-    await nextMessage(fd, w, true)
+    typed = await nextMessage(fd, w, true)
+    // The query's batch: a Sync ends it, and any other message is part of it.
+    while (typed >= 0) {
+      if (typed === 83) {
+        o.begin(49)
+        o.finish()
+        o.begin(50)
+        o.finish()
+        o.row("one")
+        o.complete("SELECT 1")
+        o.ready(73)
+        await flush(fd, o)
+      }
+      typed = await nextMessage(fd, w, true)
+    }
   }
   netClose(fd)
+}
+
+/** Asks one query on the pool's connection and closes it. */
+async function ask(pool: PgAsyncPool, tally: Tally): Promise<void> {
+  const ticket: i32 = await pgAsyncClaim(pool)
+  const r = await pgAsyncQuery(pool, ticket, "select one", new PgAsyncParams())
+  tally.rows += r.ok() && r.rows === 1 && r.text(0, 0) === "one" ? 1 : 0
+  pgAsyncRelease(pool, ticket, false)
 }
 
 const nameOf = (path: i32): string =>
@@ -212,19 +246,22 @@ export async function main(): Promise<i32> {
       const live: i32 = await pgAsyncConnect(pool, config, password, path === REFUSED ? shut : open)
       if (live > 0) {
         connected += live
-        const ticket: i32 = await pgAsyncClaim(pool)
-        pgAsyncRelease(pool, ticket, false)
+        spawn(ask(pool, tally))
+        while (pool.live() > 0) {
+          await sleep(0)
+        }
       }
     }
-    const grew: i64 = rssKib() - before
+    const after: i64 = rssKib()
+    const grew: i64 = after - before
     if (platform !== "linux") {
       console.error(`resident set: skipped, not measured on ${platform} (no VmRSS)`)
     } else {
       console.error(`${nameOf(path)}: ${grew} KiB over ${RUNS} connects`)
     }
-    const held: boolean = before >= 0 && grew < SLACK
+    const held: boolean = before >= 0 && after >= 0 && grew < SLACK
     console.log(
-      `${nameOf(path)}: ${WARM + RUNS} dialled, ${tally.answered} answered, ${connected} connected, resident set flat: ${held}`
+      `${nameOf(path)}: ${WARM + RUNS} dialled, ${tally.answered} answered, ${connected} connected, ${tally.rows} queried, resident set flat: ${held}`
     )
     flat = flat && held
   }

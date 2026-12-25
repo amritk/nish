@@ -117,9 +117,11 @@
  *  (a `text[]` or a multi-dimensional one among them).
  *
  * **Authentication.** SCRAM-SHA-256 (RFC 5802, RFC 7677) or none (`trust`), the
- * key derivation and proofs from `nish/crypto/scram`. The password arrives as a `Secret<u8[]>`; the connection keeps a copy in a holder
- * that is wiped as soon as the proof is computed, or when the connection fails
- * or is disposed. The server's signature is checked in constant time before
+ * key derivation and proofs from `nish/crypto/scram`, or, for the connections
+ * of `nish/net/postgres-async`, from hashers the pool keeps, which compute the
+ * same bytes. The password arrives as a `Secret<u8[]>`; a `PgConnection` keeps a
+ * copy in a holder that is wiped as soon as the proof is computed, or when the
+ * connection fails or is disposed. The server's signature is checked in constant time before
  * `AuthenticationOk` is believed, and an `AuthenticationOk` that skips the end
  * of an exchange SCRAM began is refused.
  *

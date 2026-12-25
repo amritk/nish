@@ -3916,6 +3916,23 @@ export const netStartupSections = () => {
           calls[0] === "nish.ditEnter" && keyed.every((at) => at > 0 && at < calls.indexOf("nish.ditLeave")),
           failure || `prove calls: ${calls.join(", ")}`
         )
+        // The counts below cannot see a wipe that only one way out of the connect
+        // reaches: the wipes of the signature and the raw nonce belong to the block
+        // the awaited handshake returns to, before it branches on whether it worked.
+        const dialBody =
+          failure === ""
+            ? (/^define [^\n]*@nish\.pgAsyncDial\.resume\([\s\S]*?\n\}/m.exec(
+                fs.readFileSync(path.join(dir, "postgres-async.ll"), "utf8")
+              )?.[0] ?? "")
+            : ""
+        const settled =
+          /@nish\.pgAsyncStartup\.resume\([\s\S]*?\nawait\.ready[\w.]*:([\s\S]*?)\n\s*br /.exec(dialBody)?.[1] ?? ""
+        const settledWipes = (settled.match(/call void @"?nish\.wipe\$/g) ?? []).length
+        check(
+          "std_postgres_async: a connect wipes the signature and the raw nonce whether or not its handshake worked",
+          settledWipes === 2,
+          failure || `${settledWipes} wipes before the branch, want 2:\n${settled}`
+        )
         // None of these functions recurses.
         const wipesUnder = (symbol) => {
           const body = bodies.get(symbol) ?? ""
@@ -3933,7 +3950,7 @@ export const netStartupSections = () => {
         ]
         const wrong = roots.filter(([symbol, want]) => wipesUnder(symbol) !== want)
         check(
-          "std_postgres_async: the wipes survive opt -O2 (the hashers, the keys, the pads, the proof, the signature and the nonce)",
+          "std_postgres_async: the wipes survive opt -O2 (the hashers, the keys, the pads, the proof, the signature and the raw nonce)",
           failure === "" && wrong.length === 0,
           failure ||
             wrong
