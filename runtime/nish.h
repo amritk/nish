@@ -358,6 +358,37 @@ void nish_panic_claim(void);
    (scripts/fuzz.sh) it and `nish_panic` call `abort()`. */
 __attribute__((noreturn)) void nish_fatal_exit(void);
 extern void (*nish_fatal_hook)(void);
+/* `malloc` failed: "nish: out of memory" and `_exit(1)`, by the same path as
+   a failed check. */
+__attribute__((noreturn)) void nish_oom(void);
+/* A host that links a Nish library (WP99 S14, `scripts/build.sh --lib`).
+   `nish_init(NISH_LIB_THREADS, NISH_LIB_ABI)` comes before any export and any
+   other name here but `nish_set_panic_hook`: the two macros record how the
+   *host* was compiled, the library knows how it was, and a difference ends the
+   process with a message that says which way to compile the host. NISH_LIB_ABI
+   moves when a declaration in this header changes in a way a host already
+   compiled against it would not survive. */
+#ifdef NISH_THREADS
+#define NISH_LIB_THREADS 1
+#else
+#define NISH_LIB_THREADS 0
+#endif
+#define NISH_LIB_ABI 1
+void nish_init(int32_t threads, int32_t abi);
+/* Runs `hook` once, on the thread that failed, when a panic is about to end
+   the process: after the message is on stderr, with the same bytes less the
+   final newline, not NUL-terminated and valid only during the call. An
+   `expect` that prints an error chain passes its first 1024 bytes. The process
+   still ends when the hook returns, so a host logs or flushes here: it must
+   not call back into Nish code, `longjmp` out or throw. A failed index, slice
+   or integer operation, no memory and a refused `nish_init` then end in
+   `_exit`; every other panic, `panic` and `expect` among them, ends in
+   `exit`, which runs the host's `atexit` handlers, and those must not call
+   back either. A library that holds the terminal in raw mode
+   (`setRawMode(true)`) still holds it while the hook runs: the restore comes
+   after, on both paths. A memory fault under `--debug-arena` ends the process
+   without the hook. Null removes the hook. Native only. */
+void nish_set_panic_hook(void (*hook)(const char *msg, size_t len));
 /* The threaded wasm runtime's heap and lock (runtime-wasm.c, WP89 §21): a
    freestanding module has no libc, so runtime-cross.c and runtime-parallel.c
    allocate and lock through these, and end in `nish_wasm_oom`, a memory
@@ -1010,12 +1041,12 @@ bool nish_is_executable(const nish_str *path);
  * one datagram, or several `UDP_GRO` coalesced, writes the sender into `from`
  * and into `meta` (element type `int32_t`, at least 2) the segment size, 0
  * when none was coalesced, and the ECN bits.
- * `nish_udp_send_batch(fd, buf, offs, lens, addrs, addr_offs, segs, n)` sends
- * `n` messages (element type `int32_t` for the four index arrays), message
- * `i` being `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at
- * `addrs[addr_offs[i]]` with `UDP_SEGMENT` `segs[i]` when above 0: one
- * `sendmmsg` per 64 on Linux, a `sendmsg` each on Darwin, where any segment
- * above 0 is -95. `nish_udp_recv_batch(fd, buf, stride, n, lens, from)` takes
+ * `nish_udp_send_batch(fd, buf, offs, lens, addrs, addr_offs, segs, ecns, n)`
+ * sends `n` messages (element type `int32_t` for the five index arrays),
+ * message `i` being `buf[offs[i], offs[i] + lens[i])` to the 18-byte address
+ * at `addrs[addr_offs[i]]` with `UDP_SEGMENT` `segs[i]` when above 0 and the
+ * ECN bits `ecns[i]` (0..3): one `sendmmsg` per 64 on Linux, a `sendmsg` each
+ * on Darwin, where any segment or mark above 0 is -95. `nish_udp_recv_batch(fd, buf, stride, n, lens, from)` takes
  * up to `n` waiting datagrams without blocking, datagram `i` into
  * `buf[i * stride, + stride)`, cut to `stride`, its length into `lens[i]` and
  * its sender into `from[i * 18]`; -11 when none waits. Both check every
@@ -1085,7 +1116,7 @@ int32_t nish_udp_recv_from(int32_t fd, nish_array *buf, int64_t off, int64_t len
                            nish_array *meta);
 int32_t nish_udp_send_batch(int32_t fd, const nish_array *buf, const nish_array *offs, const nish_array *lens,
                             const nish_array *addrs, const nish_array *addr_offs, const nish_array *segs,
-                            int32_t n);
+                            const nish_array *ecns, int32_t n);
 int32_t nish_udp_recv_batch(int32_t fd, nish_array *buf, int32_t stride, int32_t n, nish_array *lens,
                             nish_array *from);
 int32_t nish_poll_create(void);

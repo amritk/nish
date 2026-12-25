@@ -143,21 +143,23 @@ The callback follows the comparator's rule above: a top-level function, or an
 arrow that reads only `const` locals and parameters. Each callback compiles to
 its own loop that calls it directly. Three things differ from JavaScript:
 
-- **There is no `find`.** TypeScript says it answers `T | undefined`, and Nish
-  has no `undefined`. Use `findIndex` and index the array:
-  `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }`.
-- **A callback takes at most two parameters.** JavaScript passes the array as
-  a third; read the array you called the method on instead.
-- **`slice` checks its range**, as string `slice` does:
-  `xs.slice(start, end)` needs `0 <= start <= end <= xs.length`. A guard that
-  says so, `if (start >= 0 && start <= end && end <= xs.length)`, proves it to
-  the compiler; a call nothing proves is refused by default, and under
-  `--allow-panics` a bad range stops the program. A negative
-  index does not count from the end, and an end past the length is not
-  clamped. `xs.slice()` copies the whole array, and `xs.slice(start)` copies
-  from `start` to the end. The range check is the caller's: `--emit-panics`
-  lists it at your call, so a call you proved shows no unproven
-  `std/array.ts` site, and one you did not shows its own.
+**There is no `find`.** TypeScript says it answers `T | undefined`, and Nish
+has no `undefined`. Use `findIndex` and index the array:
+`const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }`.
+
+**A callback takes at most two parameters.** JavaScript passes the array as
+a third; read the array you called the method on instead.
+
+**`slice` checks its range**, as string `slice` does:
+`xs.slice(start, end)` needs `0 <= start <= end <= xs.length`. A guard that
+says so, `if (start >= 0 && start <= end && end <= xs.length)`, proves it to
+the compiler; a call nothing proves is refused by default, and under
+`--allow-panics` a bad range stops the program. A negative
+index does not count from the end, and an end past the length is not
+clamped. `xs.slice()` copies the whole array, and `xs.slice(start)` copies
+from `start` to the end. The range check is the caller's: `--emit-panics`
+lists it at your call, so a call you proved shows no unproven
+`std/array.ts` site, and one you did not shows its own.
 
 `map`, `filter` and `slice` each build a new array, and `sort` reorders the
 whole array in place, so the compiler warns where that work is thrown away or
@@ -311,7 +313,7 @@ function the module does not export, passes on what its returns leave: when
 `this.bytes[at]` needs no test of its own. A public method or an exported
 function passes nothing on, since another module may run a different body
 behind it, so its caller keeps its own test
-([Panic sites](../../reference/language/semantics-decisions.md#panic-sites)).
+([Panic sites](../../reference/language/semantics-decisions/panic-sites.md)).
 
 <!-- nish:ok -->
 ```ts
@@ -390,9 +392,9 @@ export const main = (): i32 => {
 };
 ```
 
-- **Each element is a constant**: a number, another module constant, or
-  arithmetic over them, and it must fit the element type; `256` in a
-  `readonly u8[]` is refused. A table has at least one element.
+- **Each element is a constant**: a number, a module constant that is imported or
+  declared above the table, or arithmetic over them, and it must fit the element
+  type; `256` in a `readonly u8[]` is refused. A table has at least one element.
 - **It is spelled `readonly`.** Reading it — indexing, `length`, `slice`,
   `indexOf`, `map`, a `for...of` — works as on any array; writing an element,
   `push`, `sort`, or handing it where a writable `u8[]` is expected is

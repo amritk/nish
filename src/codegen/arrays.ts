@@ -39,7 +39,7 @@ import {
   recordStoreType,
 } from "../analysis/bounds"
 import { numericLiteralValue, parseIntegerLiteral } from "../checker/constants"
-import { crossesMemories, Emitter, LoopTarget } from "./emit"
+import { crossesPage, Emitter, LoopTarget } from "./emit"
 import { emitPanicTail, emitRangedStore } from "./builtins"
 import {
   emitFloatArithmetic,
@@ -87,6 +87,7 @@ import {
   intBits,
   isFloat,
   isInteger,
+  isNarrowSigned,
   isNumeric,
   isUnsigned,
   T_BOOL,
@@ -380,7 +381,7 @@ const pathOf = (emitter: Emitter, expr: Node): ArrayPath => {
   if (below.root === null || !emitter.table.isStruct(below.type)) {
     return NO_PATH()
   }
-  const info = emitter.program.struct(emitter.table.nameOf(below.type))
+  const info = emitter.program.structByType(below.type)
   if (info === null) {
     return NO_PATH()
   }
@@ -449,7 +450,7 @@ const inlineField = (emitter: Emitter, expr: Node): FieldInfo | null => {
   if (!emitter.table.isStruct(receiver)) {
     return null
   }
-  const info = emitter.program.struct(emitter.table.nameOf(receiver))
+  const info = emitter.program.structByType(receiver)
   if (info === null) {
     return null
   }
@@ -459,7 +460,7 @@ const inlineField = (emitter: Emitter, expr: Node): FieldInfo | null => {
 
 /** The `%struct.<symbol>` a struct-typed expression points at. */
 const inlineOwnerOf = (emitter: Emitter, expr: Node): StructInfo => {
-  const info = emitter.program.struct(emitter.table.nameOf(emitter.table.stripNull(emitter.typeOf(expr))))
+  const info = emitter.program.structByType(emitter.table.stripNull(emitter.typeOf(expr)))
   if (info === null) {
     process.exit(internalErrorFor("emitter: an inline array field with no class", emitter.opts.json))
   }
@@ -1646,6 +1647,7 @@ export const newArrayLengthChecked = (
   return (
     isFloat(type) ||
     intBits(type) === 64 ||
+    isNarrowSigned(type) ||
     type === T_I32 ||
     (type === T_U32 && numberMode === NUMBER_MODE_I32)
   )
@@ -1786,7 +1788,7 @@ const cArrayElementPointer = (emitter: Emitter, site: Node): string | null => {
   }
   const member = unwrapParens(receiver)
   const holder = emitter.table.stripNull(emitter.typeOf(member.children[0]))
-  const info = emitter.program.struct(emitter.table.nameOf(holder))
+  const info = emitter.program.structByType(holder)
   if (info === null) {
     process.exit(internalErrorFor(`emitter: no struct behind \`${member.text}\``, emitter.opts.json))
   }
@@ -3341,7 +3343,7 @@ export const storageGlobals = (emitter: Emitter, info: ConstInfo, traces: RootTr
   // offset of memory 1 (`docs/wp59-wasm-arena-memory.md` §5.3), and needs its
   // size in bytes, which the `[N x %struct.P]` spelling does not say to
   // `scripts/build.sh`. A comment: code generation drops it.
-  if (!info.root && emitter.panicSites !== null && crossesMemories()) {
+  if (!info.root && crossesPage(emitter.opts)) {
     const bytes = info.intValue * toI64(elementSize(emitter, info.storageElem))
     emitter.declareGlobal(`; nish.mirror ${info.storageSymbol}.data ${bytes}`)
   }

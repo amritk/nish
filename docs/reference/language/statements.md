@@ -46,41 +46,46 @@ let [a, , c] = xs             // a = xs[0], c = xs[2]
 for (const { x, y } of points) { ... }
 ```
 
-- **An object pattern** reads a class or interface value. Each entry is a
-  field's name, `x`, or a field renamed, `y: py`; the name's type is the
-  field's. A missing field is `` Cannot destructure field `z`: Point has no
-  such field `` (NL2778, `reject_destructure_field`).
-- **An array pattern** reads an array. Each name is one element read by its
-  position, with the bounds check of `xs[i]`; a hole, `[a, , c]`, skips a
-  position. An element past the end panics, `index out of range: 5 >= 3`
-  (`destructure_out_of_range`), where TypeScript would bind `undefined`: a
-  name in Nish always holds a value of its type.
-- **A `for...of` head** destructures each element of an array
-  (`destructure_for_of`). Over a `Set` or an iterator it is NL2785
-  (`reject_destructure_for_of_set`). Over a `Map` it is NL2375, the
-  refusal any `for...of` over a `Map` gets, before the pattern is read: a
-  `Map`'s entries are `[key, value]` pairs of two types, a tuple, which this
-  version does not have (`reject_destructure_for_of_map`,
-  `reject_map_iter_entries`).
-- A name is a fresh local: `let` names may be assigned, `const` names may
-  not. A struct's fields are read through its pointer, so
-  `const { x } = p` on a stack-allocated `p` costs one load
-  (`destructure_stack`).
-- **The receiver.** Over a name or a field path (`p`, `xs`, `this`,
-  `o.pt`, `this.a.items`) each name is read straight off it, and the function
-  compiles to the body of its hand-written reads, so every rule about an
-  element of `o.items` applies to the pattern as to `o.items[0]`
-  (`reject_destructure_moved_field`). Any other receiver (a call, a
-  `for...of` element) is evaluated once into a hidden copy of its pointer,
-  which no rule names, as no rule names the call in `f()[0]`
-  (`reject_destructure_moved_call`): unoptimised that is one alloca and one
-  store more than the hand-written reads, and after `opt -O2` the bodies are
-  the same (`destructure_zero_cost`). A pattern works over `this`
-  in a method, in an arrow's or an async body, and in a C-style `for`
-  initialiser (`destructure_forms`).
-- **An empty pattern**, `const {} = p`, `const [] = xs` or `const [,] = xs`,
-  binds nothing; its receiver is still evaluated once, for any effect it has
-  (`destructure_empty`).
+**An object pattern** reads a class or interface value. Each entry is a
+field's name, `x`, or a field renamed, `y: py`; the name's type is the
+field's. A missing field is `` Cannot destructure field `z`: Point has no
+such field `` (NL2778, `reject_destructure_field`).
+
+**An array pattern** reads an array. Each name is one element read by its
+position, with the bounds check of `xs[i]`; a hole, `[a, , c]`, skips a
+position. An element past the end panics, `index out of range: 5 >= 3`
+(`destructure_out_of_range`), where TypeScript would bind `undefined`: a
+name in Nish always holds a value of its type.
+
+**A `for...of` head** destructures each element of an array
+(`destructure_for_of`). Over a `Set` or an iterator it is NL2785
+(`reject_destructure_for_of_set`). Over a `Map` it is NL2375, the
+refusal any `for...of` over a `Map` gets, before the pattern is read:
+`m.forEach((value, key) => ...)` visits each key with its value, and a walk
+of `m.keys()` with `m.get(k)` is the one that can stop early
+(`reject_destructure_for_of_map`, `reject_map_iter_entries`).
+
+A name is a fresh local: `let` names may be assigned, `const` names may
+not. A struct's fields are read through its pointer, so
+`const { x } = p` on a stack-allocated `p` costs one load
+(`destructure_stack`).
+
+**The receiver.** Over a name or a field path (`p`, `xs`, `this`,
+`o.pt`, `this.a.items`) each name is read straight off it, and the function
+compiles to the body of its hand-written reads, so every rule about an
+element of `o.items` applies to the pattern as to `o.items[0]`
+(`reject_destructure_moved_field`). Any other receiver (a call, a
+`for...of` element) is evaluated once into a hidden copy of its pointer,
+which no rule names, as no rule names the call in `f()[0]`
+(`reject_destructure_moved_call`): unoptimised that is one alloca and one
+store more than the hand-written reads, and after `opt -O2` the bodies are
+the same (`destructure_zero_cost`). A pattern works over `this`
+in a method, in an arrow's or an async body, and in a C-style `for`
+initialiser (`destructure_forms`).
+
+**An empty pattern**, `const {} = p`, `const [] = xs` or `const [,] = xs`,
+binds nothing; its receiver is still evaluated once, for any effect it has
+(`destructure_empty`).
 
 Refused, each with its own diagnostic and test:
 
@@ -154,31 +159,32 @@ The condition must be `boolean`: there is no truthiness
 
 ## `for (const x of a)`
 
-- `a` must be an array (`` `for...of` requires an array, got string ``,
-  `tests/cases/reject_arr_forof_non_array`;
-  [the compatibility dialect](semantics-decisions.md#the-compatibility-dialect) walks a string one
-  code point at a time under `for-of-string`), or a walk of the global `Map` or
-  `Set`: `m.keys()`, `m.values()`, a `Set` itself, `s.keys()` or `s.values()`
-  ([`Map` and `Set`](builtins.md#map-and-set)), or a `Channel` from `nish/threads`, which
-  takes values off it ([Channels](declarations.md#channels-channelt)); `x` gets the element type and
-  must not be annotated
-  (`` The `for...of` variable takes the element type; remove the annotation ``,
-  `tests/cases/reject_arr_forof_annotation`) or initialised
-  (`` The `for...of` variable cannot have an initializer ``,
-  `tests/cases/reject_arr_forof_initializer`); exactly one variable
-  (`` `for...of` declares exactly one variable ``,
-  `tests/cases/reject_arr_forof_two_vars`); the head is a declaration rather
-  than an assignment to something already declared
-  (`` `for...of` needs a `const` or `let` declaration ``,
-  `tests/cases/reject_arr_forof_expression`); `let x` makes
-  it assignable, `const x` does not (`tests/cases/reject_arr_forof_const_assign`).
-  `for await` is not supported (`` `for await` is not supported here ``,
-  `tests/wordings/nl2133_for_await`), and `for...in` is forbidden
-  ([Rejected statements](#rejected-statements)).
-- `a` is evaluated once; `a.length` is re-read every iteration, so a `push`
-  inside the body extends the iteration, as JavaScript's array iterator does
-  (`tests/cases/arr_for_of`). `break` and `continue` work
-  (`tests/cases/arr_for_of`).
+`a` must be an array (`` `for...of` requires an array, got string ``,
+`tests/cases/reject_arr_forof_non_array`;
+[the compatibility dialect](semantics-decisions/the-compatibility-dialect.md) walks a string one
+code point at a time under `for-of-string`), or a walk of the global `Map` or
+`Set`: `m.keys()`, `m.values()`, a `Set` itself, `s.keys()` or `s.values()`
+([`Map` and `Set`](builtins.md#map-and-set)), or a `Channel` from `nish/threads`, which
+takes values off it ([Channels](declarations.md#channels-channelt)); `x` gets the element type and
+must not be annotated
+(`` The `for...of` variable takes the element type; remove the annotation ``,
+`tests/cases/reject_arr_forof_annotation`) or initialised
+(`` The `for...of` variable cannot have an initializer ``,
+`tests/cases/reject_arr_forof_initializer`); exactly one variable
+(`` `for...of` declares exactly one variable ``,
+`tests/cases/reject_arr_forof_two_vars`); the head is a declaration rather
+than an assignment to something already declared
+(`` `for...of` needs a `const` or `let` declaration ``,
+`tests/cases/reject_arr_forof_expression`); `let x` makes
+it assignable, `const x` does not (`tests/cases/reject_arr_forof_const_assign`).
+`for await` is not supported (`` `for await` is not supported here ``,
+`tests/wordings/nl2133_for_await`), and `for...in` is forbidden
+([Rejected statements](#rejected-statements)).
+
+`a` is evaluated once; `a.length` is re-read every iteration, so a `push`
+inside the body extends the iteration, as JavaScript's array iterator does
+(`tests/cases/arr_for_of`). `break` and `continue` work
+(`tests/cases/arr_for_of`).
 
 ## `switch`
 
@@ -194,55 +200,61 @@ switch (node.kind) {
 }
 ```
 
-- The discriminant is an **integer** (`i32`, `i64`, `u8`, `u16`, `u32`, `u64`;
-  so a `number` in the default mode but not under `--number-mode f64`) or a
-  **`enum`** of either kind ([Enums](declarations.md#enums)), which is an `i32` in the jump
-  table: a string enum switches on its members' ordinals, never on their
-  strings.
-  Any other type is `` `switch` requires an integer discriminant, got <type> ``
-  (`tests/cases/reject_switch_string`). Only an integer switch lowers to
-  LLVM's `switch` and a jump table; a string switch would have been a chain
-  of `nish_str_eq` calls wearing a switch's clothes, and `if`/`else` says that
-  honestly. [The compatibility dialect](semantics-decisions.md#the-compatibility-dialect) admits
-  that chain under `string-switch`.
-- Every `case` label is an **integer constant expression** of the
-  discriminant's type: a literal, its negation, a module constant, or an enum
-  member
-  (`` `case` label must be an integer literal, a module constant, or an enum member ``,
-  `tests/cases/reject_switch_case_not_constant`; `` `case` label is i64 but
-  the discriminant is i32 ``, `reject_switch_case_type`). A literal takes the
-  discriminant's width, so `case 1:` on an `i64` switch is an `i64` one — and
-  on an enum switch it is `` `case` label is i32 but the discriminant is Kind ``
-  (`reject_enum_case_label`), because the integer a member stands for is not
-  the member.
-- Labels are distinct (``Duplicate `case` label `1` in this `switch` ``,
-  `tests/cases/reject_switch_duplicate_case`), and there is at most one
-  `default` (`` `switch` has more than one `default` clause `` *(CLI only)*),
-  which may appear anywhere among the clauses.
-- **A clause falls through, as in TypeScript.** A clause whose statements do
-  not end in `break`, `return`, `continue` or `process.exit` runs on into the
-  next clause's statements; the IR branches into the next clause's block, with
-  no flag (`tests/cases/cf_switch_fallthrough`, `cf_label_walks`). An **empty**
-  clause falls through the same way, which is how `case 1: case 2:` gives
-  several labels one body (`tests/cases/cf_switch`). A clause reached by
-  falling into it is reached with either label's value: a tag test does not
-  narrow there (`reject_switch_fall_narrow`), and a local the clauses above it
-  assigned holds its declared type.
-- A clause cannot declare a variable directly; wrap its body in a block
-  (``A `case` clause cannot declare a variable directly ``,
-  `tests/cases/reject_switch_case_declaration`). Clauses share one scope in
-  TypeScript, so a declaration in one would be visible but unassigned in the
-  ones below it.
-- `break` inside a `switch` leaves the switch, not an enclosing loop;
-  `continue` looks past the switch to the loop
-  (`tests/cases/cf_switch_break`). A labelled `break` or `continue` names
-  the loop instead (see below, `cf_label_switch`).
-- A `switch` terminates (see Termination) when no `break` targets it, its
-  last clause terminates, and it has a `default` or is a complete `switch` on a
-  union's tag, whose labels name every variant
-  ([Discriminated unions](types.md#discriminated-unions), `tests/cases/union_switch`).
-  A `switch` on an integer or a plain enum without a `default` never
-  terminates, whatever its labels (`reject_union_switch_enum`).
+The discriminant is an **integer** (`i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`;
+so a `number` in the default mode but not under `--number-mode f64`) or a
+**`enum`** of either kind ([Enums](declarations.md#enums)), which is an `i32` in the jump
+table: a string enum switches on its members' ordinals, never on their
+strings.
+Any other type is `` `switch` requires an integer discriminant, got <type> ``
+(`tests/cases/reject_switch_string`). Only an integer switch lowers to
+LLVM's `switch` and a jump table; a string switch would have been a chain
+of `nish_str_eq` calls wearing a switch's clothes, and `if`/`else` says that
+honestly. [The compatibility dialect](semantics-decisions/the-compatibility-dialect.md) admits
+that chain under `string-switch`.
+
+Every `case` label is an **integer constant expression** of the
+discriminant's type: a literal, its negation, a module constant, or an enum
+member
+(`` `case` label must be an integer literal, a module constant, or an enum member ``,
+`tests/cases/reject_switch_case_not_constant`; `` `case` label is i64 but
+the discriminant is i32 ``, `reject_switch_case_type`). A literal takes the
+discriminant's width, so `case 1:` on an `i64` switch is an `i64` one — and
+on an enum switch it is `` `case` label is i32 but the discriminant is Kind ``
+(`reject_enum_case_label`), because the integer a member stands for is not
+the member.
+
+Labels are distinct (``Duplicate `case` label `1` in this `switch` ``,
+`tests/cases/reject_switch_duplicate_case`), and there is at most one
+`default` (`` `switch` has more than one `default` clause `` *(CLI only)*),
+which may appear anywhere among the clauses.
+
+**A clause falls through, as in TypeScript.** A clause whose statements do
+not end in `break`, `return`, `continue` or `process.exit` runs on into the
+next clause's statements; the IR branches into the next clause's block, with
+no flag (`tests/cases/cf_switch_fallthrough`, `cf_label_walks`). An **empty**
+clause falls through the same way, which is how `case 1: case 2:` gives
+several labels one body (`tests/cases/cf_switch`). A clause reached by
+falling into it is reached with either label's value: a tag test does not
+narrow there (`reject_switch_fall_narrow`), and a local the clauses above it
+assigned holds its declared type.
+
+A clause cannot declare a variable directly; wrap its body in a block
+(``A `case` clause cannot declare a variable directly ``,
+`tests/cases/reject_switch_case_declaration`). Clauses share one scope in
+TypeScript, so a declaration in one would be visible but unassigned in the
+ones below it.
+
+`break` inside a `switch` leaves the switch, not an enclosing loop;
+`continue` looks past the switch to the loop
+(`tests/cases/cf_switch_break`). A labelled `break` or `continue` names
+the loop instead (see below, `cf_label_switch`).
+
+A `switch` terminates (see Termination) when no `break` targets it, its
+last clause terminates, and it has a `default` or is a complete `switch` on a
+union's tag, whose labels name every variant
+([Discriminated unions](types.md#discriminated-unions), `tests/cases/union_switch`).
+A `switch` on an integer or a plain enum without a `default` never
+terminates, whatever its labels (`reject_union_switch_enum`).
 
 <a id="break--continue" style="scroll-margin-top: 65px"></a>
 
@@ -331,79 +343,89 @@ error, because it is a bug far more often than it is a choice. Each rule fires o
 where the answer is certain, and each has a spelling that says "on purpose".
 Rules (`src/checker/hygiene.ts`):
 
-- **A local is read at least once** (NL2712). A `let` or `const`, a
-  `for...of` binding included, that nothing reads is
-  `` `x` is declared but never read `` (`reject_unread_local`,
-  `reject_unread_for_of`). Storing into a local is not reading it: `n++` or
-  `n += 1` on a line of its own, or as a `for` loop's step, writes `n` and
-  uses nothing, so a counter nothing reports is
-  `` `n` is assigned but its value is never read ``
-  (`reject_unread_local_written`); `const m = n++` reads it. A capture by an
-  arrow is a read. A lone name on its own line, `x;`, is not a read
-  (`reject_unread_lone_name`). A name that starts with `_` is never reported,
-  which is how a loop that only counts its turns is written:
-  `for (const _item of xs)` (`hygiene_quiet`). A `using` binding is exempt,
-  because its block's end uses it. A `Result` local has its own rule (NL2032,
-  [Result and error handling](result-and-error-handling.md)).
-- **A statement has an effect** (NL2713). An expression statement with no
-  call, `new`, store, `++`, `--` or `await` anywhere in it is
-  `This statement has no effect` (`reject_no_effect_statement`,
-  `reject_no_effect_member`). `state === next;` adds
-  `` (to assign, write `=`) ``. A lone name is left to the rule above.
-- **A value is not assigned to itself** (NL2714). `x = x`, `p.x = p.x`
-  and `xs[i] = xs[i]` do nothing (`reject_self_assign`).
-- **An operator has two different operands** (NL2715). With the same
-  operand on both sides, `===` `!==` `==` `!=` `<` `<=` `>` `>=` `&&` `||` `&`
-  `|` `^` `-` `/` `%` give an answer that does not depend on it, so the
-  expression is refused (`reject_same_operands`, `reject_same_operands_index`).
-  Two operands are the same when they are the same pure expression over the
-  same variables: the same local, field path, element by the same index, or
-  the same operators over those. A literal-only expression is not refused. On
-  `f32` and `f64`, `x !== x` is the NaN test and `x - x === 0` the finite
-  test, so only `<` and `>` are refused there, which are false for every
-  value (`reject_same_operands_float_ordered`). To compare a value with
-  itself on purpose, copy it to a second `const` first (`hygiene_quiet`).
-- **An `else if` tests something new** (NL2716). A condition the same as an
-  earlier one in the same `if`/`else if` chain can never pass, because the
-  earlier branch took every case it would match (`reject_repeated_condition`).
-  A condition with a call in it can answer differently the second time, and
-  is not compared.
-- **An unsigned value is not compared with zero for its sign** (NL2717).
-  `u < 0` and `0 > u` are always false, and `u >= 0` and `0 <= u` always
-  true, for a `u8`, `u16`, `u32` or `u64` (`reject_unsigned_zero`,
-  `reject_unsigned_zero_reversed`).
-- **An `if` decides something** (NL2868). Two branches that are the same
-  code, `if (c) { a } else { a }`, run `a` whatever `c` is
-  (`reject_same_branches`). The finding offers a `review` edit, never a
-  `fix`, that keeps one branch, and none when the condition holds a call.
-- **A conditional decides something** (NL2869). `c ? x : x` is `x` whatever
-  `c` is (`reject_same_arms`), with a `review` edit the same way.
-- **A block is not empty by accident** (NL2870). An empty `else` block,
-  `else {}`, is deleted by `--fix` (`reject_empty_else`), or offered for
-  review when a comment sits between the `}` and the `else`; an empty `if`
-  block with an `else` becomes the test the other way round,
-  `if (!(c)) { … }`, or `a > b` for `a <= b` on integers (`reject_empty_then`),
-  wrapped in braces where it is the unbraced branch of an outer `if` that has
-  an `else` of its own, which would otherwise bind to it; an empty `if` with
-  no `else` is deleted when its condition holds no call, indexes nothing and
-  reads only locals this body declares that something else reads too, and
-  is otherwise offered for review (`reject_empty_if`). A condition that can
-  panic on `/`, `%` or an overflow is deleted with it, as a statement with no
-  effect is. A block that holds a comment is empty on purpose and
-  is not reported (`hygiene_quiet`).
-- **An odd test holds for negative numbers** (NL2871). A remainder takes
-  the sign of its left operand, so on a signed integer `n % 2 === 1` is false
-  and `n % 2 !== 1` true for every negative odd `n`; `--fix` writes
-  `n % 2 !== 0` and `n % 2 === 0` (`reject_signed_remainder`,
-  `reject_signed_remainder_i64`). An unsigned value is never negative, and
-  its `% 2 === 1` is left alone, and so is a literal one, `7 % 2 === 1`
-  (`hygiene_quiet`).
-- **A `switch` names every member or has a `default`** (NL2872). A `switch`
-  over an enum or a union's tag with no `default` whose labels leave a
-  member out runs none of its clauses for that member, and the finding names
-  the members it misses (`reject_switch_missing_enum`,
-  `reject_switch_missing_union`). A `default`, even an empty one with a
-  comment, says the rest are meant to fall past.
+**A local is read at least once** (NL2712). A `let` or `const`, a
+`for...of` binding included, that nothing reads is
+`` `x` is declared but never read `` (`reject_unread_local`,
+`reject_unread_for_of`). Storing into a local is not reading it: `n++` or
+`n += 1` on a line of its own, or as a `for` loop's step, writes `n` and
+uses nothing, so a counter nothing reports is
+`` `n` is assigned but its value is never read ``
+(`reject_unread_local_written`); `const m = n++` reads it. A capture by an
+arrow is a read. A lone name on its own line, `x;`, is not a read
+(`reject_unread_lone_name`). A name that starts with `_` is never reported,
+which is how a loop that only counts its turns is written:
+`for (const _item of xs)` (`hygiene_quiet`). A `using` binding is exempt,
+because its block's end uses it. A `Result` local has its own rule (NL2032,
+[Result and error handling](result-and-error-handling.md)).
+
+**A statement has an effect** (NL2713). An expression statement with no
+call, `new`, store, `++`, `--` or `await` anywhere in it is
+`This statement has no effect` (`reject_no_effect_statement`,
+`reject_no_effect_member`). `state === next;` adds
+`` (to assign, write `=`) ``. A lone name is left to the rule above.
+
+**A value is not assigned to itself** (NL2714). `x = x`, `p.x = p.x`
+and `xs[i] = xs[i]` do nothing (`reject_self_assign`).
+
+**An operator has two different operands** (NL2715). With the same
+operand on both sides, `===` `!==` `==` `!=` `<` `<=` `>` `>=` `&&` `||` `&`
+`|` `^` `-` `/` `%` give an answer that does not depend on it, so the
+expression is refused (`reject_same_operands`, `reject_same_operands_index`).
+Two operands are the same when they are the same pure expression over the
+same variables: the same local, field path, element by the same index, or
+the same operators over those. A literal-only expression is not refused. On
+`f32` and `f64`, `x !== x` is the NaN test and `x - x === 0` the finite
+test, so only `<` and `>` are refused there, which are false for every
+value (`reject_same_operands_float_ordered`). To compare a value with
+itself on purpose, copy it to a second `const` first (`hygiene_quiet`).
+
+**An `else if` tests something new** (NL2716). A condition the same as an
+earlier one in the same `if`/`else if` chain can never pass, because the
+earlier branch took every case it would match (`reject_repeated_condition`).
+A condition with a call in it can answer differently the second time, and
+is not compared.
+
+**An unsigned value is not compared with zero for its sign** (NL2717).
+`u < 0` and `0 > u` are always false, and `u >= 0` and `0 <= u` always
+true, for a `u8`, `u16`, `u32` or `u64` (`reject_unsigned_zero`,
+`reject_unsigned_zero_reversed`).
+
+**An `if` decides something** (NL2868). Two branches that are the same
+code, `if (c) { a } else { a }`, run `a` whatever `c` is
+(`reject_same_branches`). The finding offers a `review` edit, never a
+`fix`, that keeps one branch, and none when the condition holds a call.
+
+**A conditional decides something** (NL2869). `c ? x : x` is `x` whatever
+`c` is (`reject_same_arms`), with a `review` edit the same way.
+
+**A block is not empty by accident** (NL2870). An empty `else` block,
+`else {}`, is deleted by `--fix` (`reject_empty_else`), or offered for
+review when a comment sits between the `}` and the `else`; an empty `if`
+block with an `else` becomes the test the other way round,
+`if (!(c)) { … }`, or `a > b` for `a <= b` on integers (`reject_empty_then`),
+wrapped in braces where it is the unbraced branch of an outer `if` that has
+an `else` of its own, which would otherwise bind to it; an empty `if` with
+no `else` is deleted when its condition holds no call, indexes nothing and
+reads only locals this body declares that something else reads too, and
+is otherwise offered for review (`reject_empty_if`). A condition that can
+panic on `/`, `%` or an overflow is deleted with it, as a statement with no
+effect is. A block that holds a comment is empty on purpose and
+is not reported (`hygiene_quiet`).
+
+**An odd test holds for negative numbers** (NL2871). A remainder takes
+the sign of its left operand, so on a signed integer `n % 2 === 1` is false
+and `n % 2 !== 1` true for every negative odd `n`; `--fix` writes
+`n % 2 !== 0` and `n % 2 === 0` (`reject_signed_remainder`,
+`reject_signed_remainder_i64`). An unsigned value is never negative, and
+its `% 2 === 1` is left alone, and so is a literal one, `7 % 2 === 1`
+(`hygiene_quiet`).
+
+**A `switch` names every member or has a `default`** (NL2872). A `switch`
+over an enum or a union's tag with no `default` whose labels leave a
+member out runs none of its clauses for that member, and the finding names
+the members it misses (`reject_switch_missing_enum`,
+`reject_switch_missing_union`). A `default`, even an empty one with a
+comment, says the rest are meant to fall past.
 
 These findings are reported only once every other rule has passed: a program
 with any other error is told that error alone (`reject_hygiene_held`), so

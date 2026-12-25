@@ -536,11 +536,14 @@ is queued once.
 
 | property | kind | marks |
 | --- | --- | --- |
-| gap, padding, text, font size, child list | layout, inside | the node, then its ancestors up to the nearest fixed box |
-| width, height, flex | layout, its own size | the node **and its parent**, then on up to the nearest fixed box |
+| gap, text, font size, child list, how the children are placed | layout, inside | the node, then its ancestors up to the nearest fixed box |
+| width, height, their limits, padding, border, grow, shrink, basis, margin, position | layout, its own size | the node **and its parent**, then on up to the nearest fixed box |
 | colour, background, opacity, checked and pressed looks | paint | the node's rectangle, and nothing else |
 
-- A **fixed box** has both a width and a height set, and no flex. It is marked
+- A **fixed box** has both a width and a height in pixels, each at least its
+  padding and border, no grow and no basis. Its parent did not look inside it for
+  the least it can shrink to, and no row above it that lines up by baseline, the
+  parent or one further up, takes its baseline through it. It is marked
   itself and the walk stops there: what is inside it moved, but its own size did
   not (`bindings.ts`: "the mark stops at the fixed box").
 - A property of its own size also marks the parent even on a fixed box, because
@@ -561,7 +564,8 @@ runs, because the text computed has already compared its bytes.
    that writes a signal runs its readers in the same flush.
 2. Bindings mark nodes. They do not measure.
 3. Layout runs over the marked subtrees.
-4. Paint runs over the marked rectangles.
+4. Paint makes the ops of the marked nodes again, and draws only the rectangles
+   they changed (`nish/ui/paint`).
 5. One `requestRedraw()`.
 
 Steps 1 and 2 are one queue, not two passes: an app effect may write what a
@@ -572,8 +576,8 @@ one ("three writes ask for one frame"). `requestRedraw` is a function-reference
 field the runner sets, `onRedraw` in the sketch, and headless it does nothing.
 
 The sketch ([`lib/ui.ts`](wp92-signals/lib/ui.ts)) lays out rows and columns
-without flex and counts `measured` and `painted` nodes. S3 replaces both; the
-marking rules are what it keeps.
+without flex and counts `measured` and `painted` nodes. `nish/ui/layout` and
+`nish/ui/paint` replace both; the marking rules are what they keep.
 
 ## 8. The four scenarios
 

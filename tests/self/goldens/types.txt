@@ -150,7 +150,7 @@ intern member 1
 member not enum 0
 member mangle em.p1.en$Kind en$Kind
 member base 1
-table size 59
+table size 61
 error name error
 error to i32 1
 error from i32 1

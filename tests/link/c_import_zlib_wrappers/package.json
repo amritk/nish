@@ -1,0 +1,5 @@
+{
+  "name": "c-import-zlib-wrappers",
+  "private": true,
+  "nish": { "link": { "sources": ["stream.c", "c/stream-impl.c"], "libraries": ["z"] } }
+}

@@ -33,8 +33,9 @@
  * `lib.es2022`'s**, which a program is checked against: a second declaration
  * would clash with it, so the interfaces at the foot of this file merge into
  * lib's, adding Nish's documentation and no signature narrower than lib's.
- * `nish`'s surface is lib's less what it defers — no `entries`, no `for...of`
- * over a `Map` itself — with `keys()` and `values()` admitted
+ * `nish`'s surface is lib's less what it refuses — no `entries`, no `for...of`
+ * over a `Map` itself, since `forEach((value, key) => ...)` walks keys with
+ * values — with `keys()` and `values()` admitted
  * only as the iterable of a `for...of`, and `get`'s `V | undefined` only as a
  * `const`'s initialiser, the left of `??` or an operand of `=== undefined`,
  * none of which `tsc` can know (docs/LANGUAGE.md -> `Map` and `Set`).
@@ -62,6 +63,14 @@ type i32 = number;
  * overflow panics, and it crosses to JavaScript as a `bigint`.
  */
 type i64 = number;
+/**
+ * An 8-bit signed integer, C's `signed char`. It never mixes with another width
+ * without a conversion, and signed overflow panics, as an `i32`'s does; `toI8`
+ * converts to it.
+ */
+type i8 = number;
+/** A 16-bit signed integer, C's `short`. Its overflow panics; `toI16` converts to it. */
+type i16 = number;
 /**
  * An 8-bit unsigned integer, the element of a byte buffer (`u8[]`). Unsigned
  * arithmetic wraps, in both number modes; `toU8` converts to it.
@@ -707,7 +716,7 @@ declare function parseFloat(s: string): f64;
  * of `x`, so `const r: integer<0, 255> = toI32(b)` costs no check for a `u8`
  * `b`; under `--number-mode f64` this is how a `number` enters an `integer<Lo,
  * Hi>`. An argument that is not a number is refused, as `` `toI32` expects a
- * number (i32, i64, u8, u16, u32, u64, f32, or f64), got string ``.
+ * number (i32, i64, i8, i16, u8, u16, u32, u64, f32, or f64), got string ``.
  * Capability: none.
  *
  * @param x the value to convert.
@@ -723,6 +732,23 @@ declare function toI32(x: number | boolean): i32;
  * @returns `x` in 64 signed bits.
  */
 declare function toI64(x: number | boolean): i64;
+/**
+ * `x` as an `i8`: a wider integer keeps its low 8 bits, read as signed, so
+ * `toI8(200)` of an `i32` is `-56`, and a float saturates into `-128 .. 127`
+ * (NaN is 0). Capability: none.
+ *
+ * @param x the value to convert.
+ * @returns `x` in 8 signed bits.
+ */
+declare function toI8(x: number | boolean): i8;
+/**
+ * `x` as an `i16`, by `toI8`'s rules at 16 bits: a float saturates into
+ * `-32768 .. 32767`. Capability: none.
+ *
+ * @param x the value to convert.
+ * @returns `x` in 16 signed bits.
+ */
+declare function toI16(x: number | boolean): i16;
 /**
  * `x` as a `u8`: a wider integer is truncated, and a float saturates into
  * `0 .. 255`, so a negative value is 0. An integer source of the same width
@@ -833,7 +859,7 @@ declare function bitsToF32(bits: i32): f32;
  * operand is one type, `u32` or `u64`. Both are `number` here, so one generic
  * declaration stands for the two. Any other type is refused, as `` `ctEq` takes
  * u32 or u64 operands (convert with toU32 or toU64), got i64 `` (NL2399):
- * `i32`, `i64`, `u8`, `u16`, a ranged integer, `f32`, `f64` and `boolean`
+ * `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, a ranged integer, `f32`, `f64` and `boolean`
  * included, and a boolean mask in particular.
  *
  * Operands of two types are `` `ctSelect` needs every operand of one type, got
@@ -1016,9 +1042,9 @@ declare function misuse(message: string): never;
 
 /**
  * `xs[i]` with no bounds check: undefined behaviour when `i` is out of range,
- * which is the whole of the trade. The array holds numbers (`i32`, `i64`, `u8`,
- * `u16`, `u32`, `u64`, `f32` or `f64`) and nothing else, or it is ``
- * `uncheckedGet` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or
+ * which is the whole of the trade. The array holds numbers (`i32`, `i64`, `i8`,
+ * `i16`, `u8`, `u16`, `u32`, `u64`, `f32` or `f64`) and nothing else, or it is ``
+ * `uncheckedGet` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or
  * f64), got string[] `` (NL2455). The index is an `i32`, so an `f64` one is ``
  * `uncheckedGet` expects an argument of type i32, got f64 ``. A `readonly`
  * array may be read.
@@ -2236,8 +2262,9 @@ declare function udpRecvFrom(fd: i32, buf: u8[], off: i32, len: i32, from: u8[],
  * `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at `addrs[addrOffs[i]]`. On Linux the
  * messages go 64 at a time in one `sendmmsg` each, message `i` cut by the kernel into datagrams of
  * `segs[i]` bytes when that is above 0, as `udpSendTo`'s `segment` is; on Darwin each goes in its
- * own `sendmsg`, and any `segs[i]` above 0 is Err(95) before anything is sent. At most 1,024
- * messages a call: a larger `n` is clamped to 1,024, and the count answered says how many went.
+ * own `sendmsg`, and any `segs[i]` or `ecns[i]` above 0 is Err(95) before anything is sent. At
+ * most 1,024 messages a call: a larger `n` is clamped to 1,024, and the count answered says how
+ * many went.
  * `n` of 0 is Ok(0) with no system call. Every range is checked before the first send, and a
  * refused one is Err(22) with nothing sent. The answer must be handled. Not `willreturn`, as
  * `udpSendTo`. Not callable in a `scope()` task or a parallel body. Refused at compile time on
@@ -2254,6 +2281,8 @@ declare function udpRecvFrom(fd: i32, buf: u8[], off: i32, len: i32, from: u8[],
  *   `readonly`.
  * @param segs at least `n` slots: message `i`'s datagram size when above 0, 0 for one datagram;
  *   outside 0..65535 is Err(22). May be `readonly`.
+ * @param ecns at least `n` slots: the ECN bits of message `i`, 0..3, on every datagram it is cut
+ *   into; anything else is Err(22). May be `readonly`.
  * @param n how many messages, from 0; a negative one is Err(22). One above 1,024 is clamped to
  *   1,024 before the slot and range checks, which then hold the arrays to the clamped count.
  * @returns Ok with the count of messages sent, short when the kernel took fewer or refused a later
@@ -2268,6 +2297,7 @@ declare function udpSendBatch(
   addrs: readonly u8[],
   addrOffs: readonly i32[],
   segs: readonly i32[],
+  ecns: readonly i32[],
   n: i32
 ): Result<i32, i32>;
 /**
@@ -3929,8 +3959,9 @@ declare module "nish:net" {
    * `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at `addrs[addrOffs[i]]`. On Linux the
    * messages go 64 at a time in one `sendmmsg` each, message `i` cut by the kernel into datagrams of
    * `segs[i]` bytes when that is above 0, as `udpSendTo`'s `segment` is; on Darwin each goes in its
-   * own `sendmsg`, and any `segs[i]` above 0 is Err(95) before anything is sent. At most 1,024
-   * messages a call: a larger `n` is clamped to 1,024, and the count answered says how many went.
+   * own `sendmsg`, and any `segs[i]` or `ecns[i]` above 0 is Err(95) before anything is sent. At
+   * most 1,024 messages a call: a larger `n` is clamped to 1,024, and the count answered says how
+   * many went.
    * `n` of 0 is Ok(0) with no system call. Every range is checked before the first send, and a
    * refused one is Err(22) with nothing sent. The answer must be handled. Not `willreturn`, as
    * `udpSendTo`. Not callable in a `scope()` task or a parallel body. Refused at compile time on
@@ -3947,6 +3978,8 @@ declare module "nish:net" {
    *   `readonly`.
    * @param segs at least `n` slots: message `i`'s datagram size when above 0, 0 for one datagram;
    *   outside 0..65535 is Err(22). May be `readonly`.
+   * @param ecns at least `n` slots: the ECN bits of message `i`, 0..3, on every datagram it is cut
+   *   into; anything else is Err(22). May be `readonly`.
    * @param n how many messages, from 0; a negative one is Err(22).
    * @returns Ok with the count of messages sent, short when the kernel took fewer, or Err with a
    *   positive errno when the first message failed: Err(11) when the send buffer is full.
@@ -3959,6 +3992,7 @@ declare module "nish:net" {
     addrs: readonly u8[],
     addrOffs: readonly i32[],
     segs: readonly i32[],
+    ecns: readonly i32[],
     n: i32
   ): Result<i32, i32>;
   /**
@@ -4417,7 +4451,7 @@ declare module "nish:unsafe" {
    * an index proven before it stays proven after; it records no passed check
    * of its own.
    *
-   * @param xs An array of numbers: `i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
+   * @param xs An array of numbers: `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`,
    *   `f32` or `f64` elements (NL2455 otherwise). A `readonly` array may be
    *   read.
    * @param i The index, an `i32`. Undefined behaviour outside
@@ -6364,6 +6398,10 @@ declare module "nish" {
   export type i32 = number;
   /** A 64-bit signed integer, a `bigint` on the page. */
   export type i64 = bigint;
+  /** An 8-bit signed integer, a `number` on the page. */
+  export type i8 = number;
+  /** A 16-bit signed integer, a `number` on the page. */
+  export type i16 = number;
   /** An 8-bit unsigned integer, a `number` on the page. */
   export type u8 = number;
   /** A 16-bit unsigned integer, a `number` on the page. */
@@ -7173,15 +7211,19 @@ interface StringConstructor {
  * arguments in this version"); the type arguments are written out, except that
  * a `const` or `let` annotated with the type takes them from the annotation,
  * and a bare `new Map()` is refused: "`Map` is generic: it must be written with
- * its type arguments". The members are JavaScript's, less `entries` (there
- * is no destructuring); `forEach(f)` is the `for...of` walk with `f`, an arrow
+ * its type arguments". The members are JavaScript's, less `entries`;
+ * `forEach(f)` is the `for...of` walk with `f`, an arrow
  * or a top-level function of the value and optionally the key, inlined;
  * anything else is refused as if it did not exist. `set` answers the receiver,
  * so calls chain.
  *
  * `keys()` and `values()` are iterators, admitted only as the iterable of a
  * `for...of`: stored, passed, returned or dropped, they are refused (NL2372,
- * NL2373, NL2374, NL2358), and `for (const e of m)` needs `entries()` (NL2375).
+ * NL2373, NL2374, NL2358), and `for (const e of m)` over a `Map` is refused (NL2375):
+ * `forEach((value, key) => ...)` visits each key with its value, and a walk
+ * that has to stop early, or to assign a local, walks `keys()` and calls `get`,
+ * since a `forEach` callback cannot `break`, `return` from the function around it,
+ * assign that function's locals or read its `let`s.
  * The walk visits entries in insertion order, skips a deleted key not yet
  * reached, visits a key set during the walk later in the same walk, and keeps a
  * re-set key in its place, as JavaScript's does.

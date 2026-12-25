@@ -103,6 +103,6 @@ function sortScores(xs: i32[]): i32[] -> @sortScores [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sortWith$i32$fn.9.ascending
   calls: nish.sortWith$i32$fn.9.ascending
-  pointer xs: size=0 writesThrough=true captured=false
+  pointer xs: size=0 writesThrough=true captured=true passedTo=nish.sortWith$i32$fn.9.ascending#0
   stackSites=0 stackLocals=0
   callee +0:49 sortWith<i32, ascending> -> @nish.sortWith$i32$fn.9.ascending

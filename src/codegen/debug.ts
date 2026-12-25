@@ -78,6 +78,8 @@ import {
   T_I32,
   T_I64,
   T_STRING,
+  T_I16,
+  T_I8,
   T_U16,
   T_U32,
   T_U64,
@@ -101,6 +103,10 @@ const basicType = (type: i32, json: boolean): string => {
       return '!DIBasicType(name: "int", size: 32, encoding: DW_ATE_signed)'
     case T_I64:
       return '!DIBasicType(name: "long", size: 64, encoding: DW_ATE_signed)'
+    case T_I8:
+      return '!DIBasicType(name: "signed char", size: 8, encoding: DW_ATE_signed_char)'
+    case T_I16:
+      return '!DIBasicType(name: "short", size: 16, encoding: DW_ATE_signed)'
     case T_U8:
       return '!DIBasicType(name: "unsigned char", size: 8, encoding: DW_ATE_unsigned_char)'
     case T_U16:
@@ -303,7 +309,7 @@ export class DebugInfo {
     } else if (this.table.isArray(type)) {
       ref = this.pointerTo(this.arrayHeader(this.table.refOf(type), this.table.typeName(type)))
     } else if (this.table.isStruct(type)) {
-      const info = this.program.struct(this.table.nameOf(type))
+      const info = this.program.structByType(type)
       if (info === null) {
         process.exit(
           internalErrorFor(`debug: no struct recorded for \`${this.table.nameOf(type)}\``, this.table.json)

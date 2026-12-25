@@ -95,7 +95,7 @@ returns an array:
 ```console
 $ nish stats.ts -o stats.ll --emit-dts stats.d.ts
 $ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c -o stats.wasm --profile wasm
-stats.wasm: 1667 bytes (wasm)
+stats.wasm: 1699 bytes (wasm)
 ```
 
 ```js
@@ -143,17 +143,24 @@ under any WASI host.
 A game — a framebuffer, keys, sounds, a loop at the display's rate — has a
 page of its own: [Writing a browser game](browser-games.md).
 
-For a page, link with the `wasm-host` profile instead. It takes the same
-inputs but exports only what the loader calls: your exported functions,
-`memory`, and the arena entry points when `runtime-wasm.c` is linked. That
-makes the module smaller than the `wasm` profile's (`examples/arrays.ts`:
-3,116 bytes down to 2,249). `--inline` also writes the bytes as an ES module, so
-the page needs no `fetch` and no `await`:
+For a page, compile with `--target wasm32` and link with the `wasm-host`
+profile instead. It exports your exported functions, `memory`, and the
+runtime's entry points a loader may call: the arena's (`nish_arena_mark`,
+`nish_arena_release` and the rest) when `runtime-wasm.c` is among the inputs. A
+two-memory module also has the page helpers (`nish_page_copy_in` and the
+others), and one whose loader calls the arena's entry points has those without
+naming the runtime. The
+one-memory module (`--memories 1`, below) is smaller than the `wasm` profile's
+(`examples/arrays.ts`: 3,148 bytes down to 2,249); the default two-memory
+module carries the code that copies each value across memories, about 1.5 KB
+more (3,741 bytes). `--inline` also writes the bytes as an ES module, so the
+page needs no `fetch` and no `await`:
 
 ```console
+$ nish stats.ts --target wasm32 -o stats.ll --emit-dts stats.d.ts
 $ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c -o stats.wasm \
     --profile wasm-host --inline stats.bytes.mjs
-stats.wasm: 769 bytes (wasm-host, no wasm-opt)
+stats.wasm: 2230 bytes (wasm-host, no wasm-opt)
 ```
 
 ```js
@@ -173,20 +180,65 @@ Two flags work with `wasm-host` only. `--memory <MiB>` fixes the memory size,
 initial and maximum (1 to 4096); an allocation that outgrows it is a panic
 of kind `memory` ([below](#when-the-module-panics)) in a program that keeps
 storage or imports a host module, and a bare `RuntimeError` in one that does
-neither. Without the flag the
+neither. In a two-memory module (below) it fixes the
+[exchange area](#the-exchange-area) too. Without the flag the
 memory grows on demand. `--inline <file.mjs>` writes the bytes
-module. Any other profile refuses either flag with exit 2. The stack is a
-fixed 64 KiB. If `wasm-opt` (binaryen) is on `PATH`, `build.sh` runs
-`wasm-opt -Oz --strip-target-features` on the module (`-O2` under `--opt speed`, below; `examples/arrays.ts`:
-2,249 bytes down to 1,851), and the build line says whether it ran.
+module. Any other profile refuses either flag with exit 2.
+
+A `wasm-host` module has two memories. The arena, storage and stack live
+in memory 0, which the module does not export, so the page cannot read or
+overwrite the arena or the stack. The module exports a second memory as
+`memory`: every string, array and result crosses through an exchange area
+there, and it holds the copy of [module storage](#sharing-memory-with-the-page)
+that the page reads and writes. That is
+the default for a `--target wasm32` compile and for a `wasm-host` link
+without `--threads`: compile for wasm32, as
+[Writing a browser game](browser-games.md) does, and link with no flag.
+Chrome and Edge 120, Firefox 125, Node 22 and Deno 1.38 run it; stable
+Safari does not yet. A page that must run in Safari builds the one-memory
+module instead, its memory exported whole: pass `--memories 1` to `nish`
+and to `build.sh`. A `--threads` link has one memory too, since a threaded
+page's memory is shared. The compile and the link must agree: a link
+refuses IR compiled for two memories with exit 2 when it is asked for one
+(the `wasm` profile is always one). A `wasm-host` link with no flag follows
+the IR: IR compiled for one memory, such as the `stats.ll` a host
+`--emit-dts` compile writes above, links one, with no warning, and a link
+that asks for two with `--memories 2` or `NISH_WASM_MEMORIES=2` warns
+about it: only numbers and booleans cross between that module and the page,
+not an array, a string or its module storage.
+The stack is a fixed 64 KiB. If `wasm-opt` (binaryen) is on `PATH`,
+`build.sh` runs `wasm-opt -Oz --strip-target-features` on the module (`-O2`
+under `--opt speed`, below; `examples/arrays.ts`, one memory: 2,249 bytes
+down to 1,851), and the build line says whether it ran.
 `NISH_WASM_OPT=0` skips it even when binaryen is installed, and so does
 clang's own `wasm-opt` call after the link:
 
 ```console
 $ NISH_WASM_OPT=0 $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
     -o stats.wasm --profile wasm-host
-stats.wasm: 769 bytes (wasm-host, no wasm-opt, NISH_WASM_OPT=0)
+stats.wasm: 2230 bytes (wasm-host, no wasm-opt, NISH_WASM_OPT=0)
 ```
+
+#### The exchange area
+
+The strings and arrays a call passes and returns cross a two-memory module
+through its exchange area, 1 MiB unless `--exchange <MiB>` (1 to 4095) says
+otherwise. A one-memory link refuses the flag with exit 2.
+
+Without `--memory` the area grows when a call needs more. With `--memory`
+it cannot, however much room the arena has: a call whose values do not fit
+panics with `exchange area full` in a program that keeps storage or imports a
+host module, and ends in a bare `RuntimeError: unreachable` in one that does
+neither. Under `--memory 16`, an export that sums a `Float64Array` takes
+100,000 elements (800 KB) and not 200,000 (1.6 MB). Raise the area with
+`--exchange` to fit the largest call you make:
+
+```console
+$ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
+    -o stats.wasm --profile wasm-host --memory 16 --exchange 4
+```
+
+#### Size or speed
 
 A wasm build is linked for size by default. Two `build.sh` flags trade some
 of that for speed, on the `wasm`, `wasm-host` and `wasi` profiles; any other
@@ -241,6 +293,8 @@ build line says `wasm-opt -Oz -g`. `--strip-target-features` runs as before.
 module is several times larger, so ship the build without `-g`; without it,
 the module is the same bytes as before.
 
+#### Building with Vite
+
 With Vite, `nish/vite` does all of this in `vite build`:
 
 ```js
@@ -258,6 +312,15 @@ the project root. An import of a file listed in `entries` may leave out the
 import is left to Vite. Vite's extension order still holds: with a `stats.js`
 beside `stats.ts`, `"../stats"` is the JavaScript file.
 
+The wasm build has two memories, which stable Safari does not run yet. For a
+page that must run there, set `NISH_WASM_MEMORIES=1` in the environment of the
+build: the plugin's compile and link both read it, and the module has one
+memory. The plugin has no option for it.
+
+```console
+$ NISH_WASM_MEMORIES=1 npx vite build
+```
+
 The generated module calls the loader's `loadSync`, which a compiler older
 than 0.36.0 does not write. With one, the build stops with an error
 naming it:
@@ -266,28 +329,39 @@ naming it:
 Error: nish/vite: the compiler /usr/local/bin/nish (nish 0.34.1) wrote a loader with no `loadSync` export: it predates `loadSync` (nish 0.36.0), which the generated module calls. Use a newer one: update the nish package, or pass its path as `nish({ compiler })`.
 ```
 
+An entry is one Nish file, besides the host modules it imports. One that
+imports another Nish file, the standard library's included, stops the build
+with `modules would be written`. `vite serve` can still run such an entry, so
+try a `vite build` too.
+
+A page cannot tell when a call changed the state a module keeps. The plugin's
+`store` option makes an entry a store the page subscribes to, with bindings
+for React, Vue and Solid and Svelte's own store contract:
+[The Nish store: sharing state with a page](store.md).
+
 #### Putting a framebuffer on a canvas: `nish/page/frame`
 
 A program that draws into an `Int32Array` of 0xRRGGBB pixels, row by row,
 can show it on a `<canvas>` with `nish/page/frame`. Like `nish/page`, it is
 plain JavaScript with no imports and no build step. It has two exports:
 
-- **`createPresenter(canvas, options?)`** tries WebGPU, then WebGL 2, then
-  Canvas 2D, and keeps the first that works. Its `present(pixels, width,
-  height)` uploads the pixels and draws them scaled with nearest-neighbour
-  sampling, letterboxed in black to keep their aspect. Pass the module's own
-  view: the presenter reads it in place and copies nothing first. It keeps
-  its textures, buffers and descriptors from frame to frame, making them
-  again only when the framebuffer's size changes.
-- **`runFixedStep({ stepsPerSecond, step, render })`** calls `step` at a
-  fixed rate and `render(alpha, frameMs)` on every animation frame, so a
-  120 Hz or 240 Hz display gets that many renders even when the program
-  steps 60 times a second. `alpha` is how far the frame is between two
-  steps. A frame over a quarter second (a hidden tab, a debugger pause)
-  counts as a quarter second, and at most `maxStepsPerFrame` steps (8 by
-  default) run in one frame; the backlog past that is dropped. The loop's
-  `refreshHz` reads the display's rate from the fastest recent frames, its
-  `fps` counts renders a second, and `stop()` ends it.
+**`createPresenter(canvas, options?)`** tries WebGPU, then WebGL 2, then
+Canvas 2D, and keeps the first that works. Its `present(pixels, width,
+height)` uploads the pixels and draws them scaled with nearest-neighbour
+sampling, letterboxed in black to keep their aspect. Pass the module's own
+view: the presenter reads it in place and copies nothing first. It keeps
+its textures, buffers and descriptors from frame to frame, making them
+again only when the framebuffer's size changes.
+
+**`runFixedStep({ stepsPerSecond, step, render })`** calls `step` at a
+fixed rate and `render(alpha, frameMs)` on every animation frame, so a
+120 Hz or 240 Hz display gets that many renders even when the program
+steps 60 times a second. `alpha` is how far the frame is between two
+steps. A frame over a quarter second (a hidden tab, a debugger pause)
+counts as a quarter second, and at most `maxStepsPerFrame` steps (8 by
+default) run in one frame; the backlog past that is dropped. The loop's
+`refreshHz` reads the display's rate from the fastest recent frames, its
+`fps` counts renders a second, and `stop()` ends it.
 
 The program keeps the pixels in [module storage](#sharing-memory-with-the-page):
 
@@ -409,11 +483,11 @@ own name. The `.d.ts` gains
 passes a host object short of a function.
 
 The loader passes a function through as it stands when every value crosses
-unchanged (`i32`, `i64`, `f32`, `f64`, an enum, a handle, and a `u8` or `u16`
-argument), and wraps it once, at `load`, when a value needs converting: a `u32`
-or `u64` argument is read unsigned, a `u8` or `u16` result is masked to its
-width (a `u32` or `u64` one wraps as wasm's own conversion to `i32` or `i64`
-makes it), a `boolean` crosses as 0 or 1, and a ranged integer result is
+unchanged (`i32`, `i64`, `f32`, `f64`, an enum, a handle, and a `u8`, `u16`,
+`i8` or `i16` argument), and wraps it once, at `load`, when a value needs
+converting: a `u32` or `u64` argument is read unsigned, a `u8` or `u16` result is
+masked to its width and an `i8` or `i16` one sign-extended from it (a `u32` or
+`u64` one wraps as wasm's own conversion to `i32` or `i64` makes it), a `boolean` crosses as 0 or 1, and a ranged integer result is
 range-checked (`RangeError` naming the function).
 
 `HostHandle<"kind">` names an object the page keeps in its own table: an `i32`
@@ -478,9 +552,14 @@ freestanding wasm module.
 ### Sharing memory with the page
 
 A module keeps its state in [module storage](../language/arrays-and-strings.md#module-storage),
-and under `--profile wasm-host` that storage is memory the page can read and
-write directly, with no call into the module
+and under `--profile wasm-host` the page reads and writes that storage as
+plain memory, with no call into the module
 ([Host modules](../../reference/language/declarations.md#host-modules-the-functions-a-page-supplies)).
+With two memories, what it reads and writes is a copy the loader keeps in
+step at each crossing. The module's writes reach the page when an export
+returns or the module calls a host function; the page's writes reach the
+module when the page next calls an export, or when the host function that
+made them returns. With `--memories 1` both sides share the storage itself.
 The loaded module carries two things for it, and `--emit-dts` types both:
 
 - **`layout`** has one entry per storage, under its name:
@@ -595,17 +674,21 @@ several times its size. At worst the peak is
 where an array counts as two objects (its header and its data). That bound
 is loose but safe, so use it when you cannot measure. The peak grows with the
 live graph, so a measurement holds only for a graph as large as the one
-measured: run the module once without `--memory` through the largest session
-the program will reach (the longest game, the biggest level), read the largest
+measured: compile and link the module once with `--memories 1` and without
+`--memory`, run it through the largest session the program will reach (the
+longest game, the biggest level), read the largest
 `memory.buffer.byteLength` it reaches, and give `--memory` about 1.5 times
-that.
+that. The measuring build needs `--memories 1` because with two memories the
+page's `memory` is the second one, whose size says nothing about the graph.
 
 - What a root reaches must be numbers, booleans, enums, strings, arrays,
   classes and unions of classes. A `Map`, a `Set`, an interface or a C type
   is refused with NL2766.
 - Root storage is not exported and has no `layout` entry: its objects move,
   so the page reads them through exported functions (NL2767).
-- The page must not write into kept objects through `memory`. If it points
+- The page cannot reach kept objects: they are in the module's own memory,
+  not in `memory`. Under `--memories 1` they are in the one memory, and the
+  page must not write into them. If it points
   one outside the module's heap or gives an array a length past its end, the
   next compaction refuses it: the call throws a `NishPanic` of kind `panic`
   ("root storage: a pointer in the kept graph names memory outside the
@@ -629,8 +712,8 @@ The rules and the IR: [LANGUAGE.md → Root storage](../../reference/language/de
 ### Lending an array to the page
 
 A host function may take an array as a *buffer window*: the array, then two
-`u32` parameters, `at` and `n`. The page works on elements `[at, at + n)` of
-the program's own array, in place, with no copy:
+`u32` parameters, `at` and `n`. The page works on elements `[at, at + n)`, and
+what it writes there is in the program's array once the host function returns:
 
 ```ts
 // web/host.ts
@@ -651,27 +734,34 @@ export const tick = (): void => {
 };
 ```
 
-- **Six element types lend**: `u8[]`, `u16[]`, `u32[]`, `i32[]`, `f32[]` and
-  `f64[]`, their `readonly` forms and their typed-array names (`Uint8Array`,
-  `Float32Array`, …). Any other array is refused (NL2681); so is a window
-  without `at: u32, n: u32` after it (NL2682), or with them of another type
-  (NL2683). Module storage and a local array both lend; a storage of records
-  does not.
-- **The module checks the window before the page runs.** A window the
-  compiler cannot prove in bounds is a compile error under the default; under
-  `--allow-panics`, one that reaches past the end of the array panics, naming
-  your parameters:
-  `` `scale`: argument 2 (at) plus argument 3 (n) reaches past the end of argument 1 (xs) ``.
-  `at + n` is added in 64 bits, so huge values cannot wrap around the check.
-  Lending `0, toU32(xs.length)` of a local array `xs` is proven in bounds
-  and costs no check. A window of module storage, such as `DATA` here,
-  always keeps the check, even `0, toU32(DATA.length)`, so lending one needs
-  `--allow-panics`: a window is proven from facts about locals, not about
-  storage, though an index into storage is proven like a local's.
-- **The page is handed a view of all of memory and an index**, so its
-  `xs[at]` is the program's `DATA[at]`. Read and write only `[at, at + n)`:
-  past it is the rest of the module's memory
-  ([security record](../../security/wasm-host.md)).
+**Six element types lend**: `u8[]`, `u16[]`, `u32[]`, `i32[]`, `f32[]` and
+`f64[]`, their `readonly` forms and their typed-array names (`Uint8Array`,
+`Float32Array`, …). Any other array is refused (NL2681); so is a window
+without `at: u32, n: u32` after it (NL2682), or with them of another type
+(NL2683). Module storage and a local array both lend; a storage of records
+does not.
+
+**The module checks the window before the page runs.** A window the
+compiler cannot prove in bounds is a compile error under the default; under
+`--allow-panics`, one that reaches past the end of the array panics, naming
+your parameters:
+`` `scale`: argument 2 (at) plus argument 3 (n) reaches past the end of argument 1 (xs) ``.
+`at + n` is added in 64 bits, so huge values cannot wrap around the check.
+Lending `0, toU32(xs.length)` of a local array `xs` is proven in bounds
+and costs no check. A window of module storage, such as `DATA` here,
+always keeps the check, even `0, toU32(DATA.length)`, so lending one needs
+`--allow-panics`: a window is proven from facts about locals, not about
+storage, though an index into storage is proven like a local's.
+
+**The page is handed a view of all of `memory` and an index**, which is
+not the `at` the program passed: its `xs[at]` is the program's `DATA[at]`.
+The window is a copy, made before the host function runs and copied back
+after it, so do not keep the view. Read and write only `[at, at + n)`: past
+it are the module's other storage copies and the values that are crossing.
+
+Under `--memories 1` the window is the array itself, with no copy, and past
+it is the rest of the module's memory
+([security record](../../security/wasm-host.md)).
 
 ### Strings and the page
 
@@ -763,36 +853,41 @@ try {
 }
 ```
 
-- **`kind`** is one of `panic`, `index`, `slice`, `overflow`, `divide`,
-  `memory` and `exit` for a panic the program reports, `trap` for a bare
-  WebAssembly trap, `reentry` for a call back into a busy module left
-  uncaught, and `exception` for anything else a host function throws that
-  escapes the module.
-- **`onPanic`** is called with `{ message, kind, site }` before the
-  exception is thrown. Without one, the loader writes `nish: <message>` to
-  the console, as `reportPanic` from `nish/page` does.
-- **Where it happened.** `build.sh` writes `<out>.sites.json` beside the
-  module (`app.wasm.sites.json` for `-o app.wasm`), a list of `{ kind, at }` with `at` a `path:line:col`. Pass the
-  parsed list as `sites` and each message ends with ` at <path:line:col>`;
-  `site` is the index into that list, or -1.
-- **A panicked module is dead.** Its memory is left as it was, for a page
-  that wants to read it, but every later call throws `NishPanic` ("the
-  module is dead: …") before the module runs. Load the bytes again to start
-  over. An exception a host function throws that escapes the module kills it
-  the same way.
-- **A bad argument does not.** A number of the wrong type, a `Result` that is
-  not `{ ok: true, value }` or `{ ok: false, error }` with a payload of the
-  right type, or an array argument that is not the typed array it names (a
-  `Proxy` and a re-prototyped `DataView` included) throws a `TypeError`
-  before the module runs, and the module stays alive. A typed array whose
-  buffer is detached is not refused: it reads as length 0 and is passed as
-  an empty array. So does a
-  getter on a `Result` argument that throws: its own error reaches the
-  caller.
-- **One call at a time.** A host function that calls back into the module
-  while a call is still running gets `NishReentry`, and the inner call never
-  runs. Left uncaught, it kills the module too. `onPanic` runs once the
-  module is already dead, so a call it makes throws `NishPanic` instead.
+**`kind`** is one of `panic`, `index`, `slice`, `overflow`, `divide`,
+`memory` and `exit` for a panic the program reports, `trap` for a bare
+WebAssembly trap, `reentry` for a call back into a busy module left
+uncaught, and `exception` for anything else a host function throws that
+escapes the module.
+
+**`onPanic`** is called with `{ message, kind, site }` before the
+exception is thrown. Without one, the loader writes `nish: <message>` to
+the console, as `reportPanic` from `nish/page` does.
+
+**Where it happened.** `build.sh` writes `<out>.sites.json` beside the
+module (`app.wasm.sites.json` for `-o app.wasm`), a list of `{ kind, at }` with `at` a `path:line:col`. Pass the
+parsed list as `sites` and each message ends with ` at <path:line:col>`;
+`site` is the index into that list, or -1.
+
+**A panicked module is dead.** Its memory is left as it was, for a page
+that wants to read it, but every later call throws `NishPanic` ("the
+module is dead: …") before the module runs. Load the bytes again to start
+over. An exception a host function throws that escapes the module kills it
+the same way.
+
+**A bad argument does not.** A number of the wrong type, a `Result` that is
+not `{ ok: true, value }` or `{ ok: false, error }` with a payload of the
+right type, or an array argument that is not the typed array it names (a
+`Proxy` and a re-prototyped `DataView` included) throws a `TypeError`
+before the module runs, and the module stays alive. A typed array whose
+buffer is detached is not refused: it reads as length 0 and is passed as
+an empty array. So does a
+getter on a `Result` argument that throws: its own error reaches the
+caller.
+
+**One call at a time.** A host function that calls back into the module
+while a call is still running gets `NishReentry`, and the inner call never
+runs. Left uncaught, it kills the module too. `onPanic` runs once the
+module is already dead, so a call it makes throws `NishPanic` instead.
 
 ### `nish/page` and `nish/host/ring`
 
@@ -1016,6 +1111,10 @@ array may be a
 [constant table](../language/arrays-and-strings.md#lookup-tables) in read-only
 memory, so the host must not write through it.
 
+Only an exported class or interface has a stable C name: the header renames a
+private one's `struct` when another file of the program declares a class or
+interface of the same name. Export any class or interface your C code uses.
+
 A `Result` crosses too: the header gives it a C struct, and the addon and the
 wasm loader turn it into `{ ok: true, value }` or `{ ok: false, error }`. See
 [Interop](../../reference/language/result-and-error-handling.md#interop) for which `Result`s each host takes.
@@ -1058,6 +1157,9 @@ there would call one of the program's functions, not one of yours.
 
 A compact class crosses as an opaque handle, and its host links the range
 runtime: see [A compact class in a C host](../language/compact-classes.md#a-compact-class-in-a-c-host).
+
+To hand a C host one `.a`, `.so` or `.dylib` instead of IR to build, see
+[Building a library for C](building-a-library.md).
 
 ## Calling C from Nish: `declare function`
 
@@ -1132,7 +1234,10 @@ reads it, and `nish run` and `--link` link what it names:
 
 A dependency's `nish.link` takes effect only when your root `package.json`
 grants it, entry by entry, under `nish.link.dependencies`. Each library or
-source a dependency names that you have not granted is refused (NL3061). The
+source a dependency names that you have not granted is refused (NL3061). A
+grant is for the package your root resolves that name to, not for another copy
+nested inside a dependency. If only another dependency can resolve the package,
+as under pnpm, add it to your own `dependencies` so that your grant applies. The
 dependency still needs the `ffi` capability to call its C:
 
 ```json package.json
@@ -1163,7 +1268,8 @@ $ $NISH/scripts/build.sh app.ll $NISH/runtime/runtime.c mylib.c -o app
 
 Scalars cross: the integer and float widths (`i32`, `u8`, `u64`, `f64` and
 the rest), `boolean` and `void`. A `u8`, `u16` and `boolean` are C's
-`unsigned char`, `unsigned short` and `_Bool`, and Nish widens them at the call
+`unsigned char`, `unsigned short` and `_Bool`, an `i8` and `i16` are its
+`signed char` and `short`, and Nish widens them at the call
 as the C ABI expects, so `toU8(511)` reaches C as 255. So does a `string` *parameter*, which C reads
 as a NUL-terminated `const char *`:
 
@@ -1675,7 +1781,7 @@ export const main = (): i32 => {
 };
 ```
 
-A field is `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `CPtr`,
+A field is `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `CPtr`,
 `CPtr | null`, or another `declare class`, which is embedded by value as C
 embeds one struct in another. `stamp.at.sec` reads a field of the embedded
 struct in place, and `clock_gettime(1, stamp.at)` hands C its address inside
@@ -1704,7 +1810,7 @@ export const main = (): i32 => {
 A C struct that holds an array, such as OpenSSL's `SHA_CTX` with its
 `unsigned int h[5]`, or Linux's `struct utsname` with its `char` arrays, spells
 that field `Record<integer<0, Hi>, T>`: `T name[Hi + 1]`, laid out inside the
-struct as C lays it out. `T` is `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`
+struct as C lays it out. `T` is `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32`
 or `f64`. Read and write it by index:
 
 <!-- nish:ok -->
@@ -1929,12 +2035,52 @@ wasm32 build without `--profile wasi` has no C library, so `cErrno` is refused
 there. The rules are in
 [`cErrno`](../../reference/language/declarations.md#cerrno-the-errno-a-c-call-left).
 
+### C variables: `declare const` and `declare let`
+
+A variable a C library defines is declared the same way: `declare const` to
+read it, `declare let` to read and write it. The type is written, there is no
+initialiser, and the name is the C symbol:
+
+<!-- nish:ok -->
+```ts
+declare const limit: i32;
+declare let level: i32;
+declare function reload(): void;
+
+export const main = (): i32 => {
+  level = limit;
+  reload();
+  return level;
+};
+```
+
+Each read loads what C holds at that moment, and each assignment stores to it.
+A test does not narrow a C variable, because C may change it before the next
+read, so copy a pointer to a local first: `const held = handle`, then
+`if (held !== null)`. A `char *` variable is a `CPtr`, not a `string`: copy it
+with `readCString`. A `declare class` with fields is the struct itself. Write
+its type with `& CPtr`, `declare const origin: Point & CPtr`, and copy it out
+with `readStruct(origin)`. That call panics on a `NULL` pointer, so it needs a
+build with `--allow-panics`.
+
+A write is refused in a program with threads, because another thread may be
+using the variable: set it through a C function that takes the library's lock.
+A wasm32 module links no C variable, so there each one is refused; declare a
+function that returns the value. C's `errno` is a macro rather than a
+variable, and is read with `cErrno()`. The rules and every refusal are in
+[A C variable](../../reference/language/declarations.md#a-c-variable-declare-const-and-declare-let).
+
+### Sharing one binding between modules
+
 A declared function has no body. One module can bind a library and export
 its functions and opaque classes for the others to import: each module that
 calls one is charged `ffi`, and a `declare class` with fields stays in the
 module that declares it, as
 [A binding exported from one module](../../reference/language/declarations.md#a-binding-exported-from-one-module)
-sets out. A module that imports a binding cannot export it again. Calling C
+sets out. A C variable is exported and imported the same way, but an importer
+only reads it: to change one, export a function that assigns it from the module
+that declares it. A struct variable is not exported. A module that imports a
+binding cannot export it again. Calling C
 has a cost beyond the call: the compiler cannot prove anything about code it
 cannot see, so it drops the optimisation facts (LLVM's `readnone` and
 `willreturn`) it would otherwise give the caller and everything that calls it. The rules are in

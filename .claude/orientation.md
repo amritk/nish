@@ -89,6 +89,7 @@ bin/                the npm command: hands over to the prebuilt native compiler
 tests/              run.js + cases/ (goldens), link/, ir/, layout/,
                     differential/, self/ (goldens, bootstrap, the surviving
                     oracles), wordings/, nish-cmp.js (last release vs HEAD),
+                    nish-cmp/ (the differences each change declares),
                     nish/run.ts (the golden runner, in Nish: npm run test:nish),
                     nish/cli.ts (the CLI contract, in Nish: npm run test:cli)
 docs/               LANGUAGE, ARCHITECTURE, IR_COOKBOOK, MASTER_PLAN, wp*.md
@@ -125,7 +126,7 @@ npm ci                      # install (typescript and biome are dev dependencies
 bash scripts/fetch-seed.sh  # the last release into build/seed/ (or set NISH_BOOTSTRAP)
 npm run build               # build/nish to keep; npm test builds its own
 npm run check               # ambient tsc --noEmit over src/, std/, tests/nish
-npm test                    # the whole suite; builds its own stage1 from the seed (CI runs it in nine shards)
+npm test                    # the whole suite; builds its own stage1 from the seed (CI runs what a change needs of it, on up to nine shards)
 node tests/run.js <sub>     # only checks whose name contains <sub>
 node tests/run.js self      # the WP14 self-hosting section alone
 npm run test:update         # write missing .ll goldens (the whole suite)
@@ -156,7 +157,7 @@ takes `src/` to the fixed point with `scripts/bootstrap.sh --verify`.
 ## Definition of done
 
 [`CLAUDE.md`](../CLAUDE.md#definition-of-done) states it — targeted local
-runs, and CI's `test` shards as the full-suite gate — and the checklist is
+runs, and a green `ci-gate` as the gate — and the checklist is
 `docs/ARCHITECTURE.md` → "How to add a construct".
 
 ## Where to read next
@@ -167,7 +168,7 @@ runs, and CI's `test` shards as the full-suite gate — and the checklist is
 | I am quoting a measurement, moving an instruction baseline or writing a security record | [`evidence.md`](./evidence.md) |
 | How do I add a construct? | `docs/ARCHITECTURE.md` → "How to add a construct" |
 | What does the language allow? | `docs/LANGUAGE.md` |
-| I am writing a *program*, not the compiler | `docs/AI.md` — the same rules in one pass, examples compiled by `npm test` |
+| I am writing a *program*, not the compiler | `docs/AI.md` — a digest of the same rules, examples compiled by `npm test` |
 | How do I learn the language, or teach a change to it? | `docs/guide/index.md` — the user guide; its page rules are `docs/README.md` → "Writing a guide page" |
 | What IR does X compile to? | `docs/IR_COOKBOOK.md` |
 | How do I write the code? | [`typescript.md`](./typescript.md) |

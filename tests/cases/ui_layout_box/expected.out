@@ -1,0 +1,27 @@
+border_center_child: 0 0 100 100, 45 40 10 10
+border_container_match_child: 0 0 30 30, 10 10 10 10
+border_flex_child: 0 0 100 100, 10 10 80 80
+border_no_child: 0 0 20 20
+border_no_size: 0 0 20 20
+border_stretch_child: 0 0 100 100, 10 10 10 80
+padding_align_end_child: 0 0 200 200, 100 100 100 100
+padding_border_overrides_max_size: 0 0 22 14, 0 0 22 14
+padding_border_overrides_min_size: 0 0 22 14, 0 0 22 14
+padding_border_overrides_size: 0 0 22 14, 0 0 22 14
+padding_border_overrides_size_flex_basis_0_growable: 0 0 34 14, 0 0 28 14, 28 0 6 12
+padding_border_overrides_size_root: 0 0 22 14, 15 3 0 0
+padding_center_child: 0 0 100 100, 40 40 10 10
+padding_container_match_child: 0 0 30 30, 10 10 10 10
+padding_flex_child: 0 0 100 100, 10 10 80 80
+padding_no_child: 0 0 20 20
+padding_no_size: 0 0 20 20
+padding_stretch_child: 0 0 100 100, 10 10 0 10
+rounding_flex_basis_flex_grow_row_prime_number_width: 0 0 113 100, 0 0 23 100, 23 0 22 100, 45 0 23 100, 68 0 22 100, 90 0 23 100
+rounding_flex_basis_flex_grow_row_width_of_100: 0 0 100 100, 0 0 33 100, 33 0 34 100, 67 0 33 100
+rounding_flex_basis_flex_shrink_row: 0 0 101 100, 0 0 67 100, 67 0 17 100, 84 0 17 100
+rounding_flex_basis_overrides_main_size: 0 0 100 113, 0 0 100 64, 0 64 100 25, 0 89 100 24
+rounding_fractial_input_6: 0 0 7 20, 0 0 4 20, 0 0 2 10, 0 10 2 10, 4 0 3 20, 0 0 2 10, 0 10 2 10
+rounding_fractial_input_7: 0 0 7 20, 0 0 2 20, 0 0 1 10, 0 10 1 10, 2 0 2 20, 0 0 1 10, 0 10 1 10, 4 0 1 20, 0 0 1 10, 0 10 1 10, 5 0 2 20, 0 0 1 10, 0 10 1 10
+rounding_inner_node_controversy_combined: 0 0 640 320, 0 0 213 320, 213 0 214 320, 0 0 214 107, 0 107 214 106, 0 0 214 106, 0 213 214 107, 427 0 213 320
+rounding_inner_node_controversy_horizontal: 0 0 320 10, 0 0 107 10, 107 0 106 10, 0 0 106 10, 213 0 107 10
+rounding_inner_node_controversy_vertical: 0 0 10 320, 0 0 10 107, 0 107 10 106, 0 0 10 106, 0 213 10 107

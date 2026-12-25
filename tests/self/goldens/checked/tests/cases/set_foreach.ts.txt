@@ -367,7 +367,7 @@ function pairs(s: Set<i32>, x: i32): void -> @pairs
   sharedWrite: via nish.forEachElement$i32$fn.12.pairs$arrow0
   escaping: x
   calls: nish.forEachElement$i32$fn.12.pairs$arrow0
-  pointer s: size=48 writesThrough=true captured=false
+  pointer s: size=48 writesThrough=true captured=false passedTo=nish.forEachElement$i32$fn.12.pairs$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:3 forEachElement<i32, (y) => ...> -> @nish.forEachElement$i32$fn.12.pairs$arrow0
 function main(): void -> @nish_main [exported entry]

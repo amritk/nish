@@ -2,7 +2,7 @@
 
 # NL3xxx\: modules and the driver
 
-The 67 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 72 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL3001
 
@@ -77,7 +77,26 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…; a class or interface name is still program-wide, so two packages cannot both declare one
+…, so two packages cannot both declare it
+```
+
+[`nl3009_class_two_packages.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl3009_class_two_packages.ts):
+
+```ts
+// NL3009: this module and the package `clash_class` each export a class
+// `Shared`. A struct's symbol carries no package prefix, so an exported class
+// name is program-wide.
+import { shared } from "./nl3_clash/node_modules/clash_class/index";
+
+export class Shared {
+  x: i32 = 0;
+}
+
+export const main = (): i32 => new Shared().x + shared();
+```
+
+```log
+Class `Shared` is declared in package the program itself and again in package `clash_class`; an exported class or interface name is still program-wide, so two packages cannot both declare it
 ```
 
 ## NL3010
@@ -136,7 +155,30 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…; a class or interface name must be unique across the program, and an instantiation is named after its template
+…; two generic classes or interfaces may not share one symbol, because an instantiation is named after its template
+```
+
+[`nl3013_generic_class_clash.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl3013_generic_class_clash.ts):
+
+```ts
+// NL3013: this module and `nl3_generic/lib.ts` each export a generic class
+// `Box` and instantiate it. An instantiation is named after its template, and an
+// exported template keeps its bare name, so the two would share `Box$i32`.
+import { unbox } from "./nl3_generic/lib";
+
+export class Box<T> {
+  value: T;
+
+  constructor(value: T) {
+    this.value = value;
+  }
+}
+
+export const main = (): i32 => new Box<i32>(1).value + unbox();
+```
+
+```log
+Generic class `Box` is also declared in tests/wordings/nl3013_generic_class_clash.ts, and both are exported, so each keeps its bare name as its symbol; two generic classes or interfaces may not share one symbol, because an instantiation is named after its template
 ```
 
 ## NL3014
@@ -208,17 +250,17 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…; a constructor or method is named after its class, so two classes that share a name anywhere in the program cannot both declare it, whether or not either is exported; rename one of the classes
+…; a constructor or method is named after its class, so two classes that share a symbol anywhere in the program cannot both declare it; rename one of the classes
 ```
 
-**No program provokes it**: a member symbol carries its package's prefix, so only two same-named structs of one package share one; declaredStructs compares each with its own package's first and refuses the pair first, a declared class as NL3028 and an instantiation at its template as NL3013, and skips their members (#193)
+**No program provokes it**: a member symbol carries its package's prefix, so only two structs of one package and one symbol share one; declaredStructs compares each with its own package's first and refuses the pair first, a declared class as NL3028 and an instantiation at its template as NL3013, and skips their members (#193)
 
 ## NL3023
 
 The message of an error contains:
 
 ```log
-…; a constructor or method is named after its class, so two classes that share a name within one package cannot both declare it, whether or not either is exported; rename one of the classes
+…; a constructor or method is named after its class, so two classes that share a symbol within one package cannot both declare it; rename one of the classes
 ```
 
 **No program provokes it**: NL3022 inside a package, preempted by NL3028 or NL3013 the same way (#193)
@@ -325,19 +367,20 @@ Function `hidden` is also defined in tests/wordings/nl3_clash/node_modules/clash
 The message of an error contains:
 
 ```log
-…; a class or interface name must be unique across the program whether or not it is exported, because a struct type is identified by its name alone
+…; two classes or interfaces may not share one symbol, because a struct type is identified by its symbol
 ```
 
 [`nl3028_class_name_clash.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl3028_class_name_clash.ts):
 
 ```ts
-// NL3028: this module and `nl3_clash/lib.ts` each declare a class `Base`. A
-// struct type is identified by its name alone, so the two would be one type;
-// the later declaration in load order, `lib.ts`'s, is refused (#193). The two
-// also share `Base.constructor`, which is not reported a second time.
+// NL3028: this module and `nl3_clash/lib.ts` each export a class `Base`. An
+// exported class keeps its bare name as its symbol, and a struct type is
+// identified by its symbol, so the two would be one type; the later declaration
+// in load order, `lib.ts`'s, is refused (#193). The two also share
+// `Base.constructor`, which is not reported a second time.
 import { anchor } from "./nl3_clash/lib";
 
-class Base {
+export class Base {
   x: i32 = 0;
 
   constructor(x: i32) {
@@ -349,7 +392,43 @@ export const main = (): i32 => new Base(anchor()).x;
 ```
 
 ```log
-Class `Base` is also declared in tests/wordings/nl3028_class_name_clash.ts; a class or interface name must be unique across the program whether or not it is exported, because a struct type is identified by its name alone
+Class `Base` is also declared in tests/wordings/nl3028_class_name_clash.ts, and both are exported, so each keeps its bare name as its symbol; two classes or interfaces may not share one symbol, because a struct type is identified by its symbol
+```
+
+[`nl3028_class_no_strict_exports.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl3028_class_no_strict_exports.ts) (compiled with `--no-strict-exports`):
+
+```ts
+// NL3028 under `--no-strict-exports` (this case's `.args`): `Base` is private
+// here and exported by `nl3_clash/lib.ts`. By default this one would be
+// qualified by its module's path and the program would build (WP57 S3d); the
+// flag keeps every class at its bare symbol.
+import { anchor } from "./nl3_clash/lib";
+
+class Base {
+  y: f64 = 0;
+}
+
+export const main = (): i32 => anchor() + toI32(new Base().y);
+```
+
+```log
+Class `Base` is also declared in tests/wordings/nl3028_class_no_strict_exports.ts, and under `--no-strict-exports` every class and interface keeps its bare name as its symbol; two classes or interfaces may not share one symbol, because a struct type is identified by its symbol
+```
+
+[`nl3028_class_one_symbol.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl3028_class_one_symbol.ts):
+
+```ts
+// NL3028 between two private classes: `nl3_residual/util.ts` and
+// `nl3_residual_util.ts` each keep a `Node`, and both paths qualify it to one
+// symbol, so the message names the symbol (WP57 S3d).
+import { fromNested } from "./nl3_residual/util";
+import { fromFlat } from "./nl3_residual_util";
+
+export const main = (): i32 => fromNested() + fromFlat();
+```
+
+```log
+Class `Node` is also declared in tests/wordings/nl3_residual/util.ts, and both modules' paths qualify it to one symbol, `nl3_residual_util$.Node`, so rename one of the modules or one of the two; two classes or interfaces may not share one symbol, because a struct type is identified by its symbol
 ```
 
 ## NL3029
@@ -365,18 +444,19 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…`; a class or interface name is program-wide, so one program cannot have both (rename this one)
+…`; only a private class or interface, under `--strict-exports`, may share a global one's name (rename this one)
 ```
 
 [`nl3030_map_clash.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl3030_map_clash.ts):
 
 ```ts
-// NL3030: this module declares a class `Map` of its own, which is legal by
-// itself, while `map_clash_global.ts` names the global one. A class name is
-// program-wide, so the program cannot have both.
+// NL3030: this module exports a class `Map` of its own, which is legal by
+// itself, while `map_clash_global.ts` names the global one. An exported class
+// keeps its bare name as its symbol, so the program cannot have both; a private
+// one is qualified by its module's path and may stay (WP57 S3d).
 import { counted } from "./map_clash_global";
 
-class Map {
+export class Map {
   size: i32 = 0;
 }
 
@@ -384,7 +464,7 @@ export const main = (): i32 => new Map().size + counted();
 ```
 
 ```log
-`Map` is declared here and tests/wordings/map_clash_global.ts uses the global `Map`; a class or interface name is program-wide, so one program cannot have both (rename this one)
+`Map` is declared here and tests/wordings/map_clash_global.ts uses the global `Map`; only a private class or interface, under `--strict-exports`, may share a global one's name (rename this one)
 ```
 
 ## NL3031
@@ -835,7 +915,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR
+…: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR…
 ```
 
 [`nl3068_cross_darwin.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl3068_cross_darwin.ts) (compiled with `--link build/test/wordings-cross/app --target aarch64-apple-darwin`):
@@ -847,5 +927,45 @@ export const main = (): number => 0;
 ```
 
 ```log
---link --target aarch64-apple-darwin: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR
+--link --target aarch64-apple-darwin: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR. A GitHub Actions macOS runner can build it: https://nishlang.com/using-nish/releasing-binaries
+```
+
+## NL3069
+
+The message of an error contains:
+
+```log
+` in a program with threads: another thread may be reading or writing it, so set it through a C function that takes C's own lock
+```
+
+## NL3070
+
+The message of an error contains:
+
+```log
+` has the name of a function the C library or the program's own start-up defines, so no variable of that name can be linked
+```
+
+## NL3071
+
+The message of an error contains:
+
+```log
+…; C has one variable of a name, so every declaration of it must agree on the type
+```
+
+## NL3072
+
+The message of an error contains:
+
+```log
+…; the linker has one symbol of a name, so rename the function or correct the declaration
+```
+
+## NL3073
+
+The message of an error contains:
+
+```log
+… above 127 is another number there, so regenerate the module with `nish c-import --target` for this build
 ```

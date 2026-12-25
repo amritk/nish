@@ -183,11 +183,12 @@ everywhere, a template literal instead of `String(n)`.
 - A module is one `.ts` file. At the top level it may hold **only**
   declarations: `const` arrows (functions), `class`, `interface`, module
   `const`s, `type` aliases, `enum`s (numeric or string), and `import`s. There is no
-  top-level code, so there is no initialisation order to think about. The
-  one exception is an entry module with no `main`: its top-level statements
-  run as `main` ([Top-level code](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#top-level-code)). Declare every
-  function above the first statement, and pass a function what it needs
-  rather than naming a variable of the code.
+  top-level code; the one order to keep is that a `const` stands below the
+  constants its initialiser reads. The exception is an entry module with no
+  `main`: its top-level statements run as `main` ([Top-level
+  code](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#top-level-code)).
+  Declare every function above the first statement, and pass a function what it
+  needs rather than naming a variable of the code.
 - `export const main` lives in the entry module only, takes no parameters, and
   returns `void` or an `i32`-lowered `number` — the process exit code. Under
   `--number-mode f64`, declare it `main(): i32`.
@@ -340,6 +341,7 @@ compatible only when their types are identical.
 | --- | --- | --- |
 | `number` | `i32`, or `f64` under `--number-mode f64` | the mode's default width |
 | `i32`, `i64` | signed integers | overflow not proven to fit is a compile error by default, and **panics** (exit 1) under `--allow-panics`; `wrappingAdd`/`wrappingSub`/`wrappingMul` from `nish:unsafe` wrap |
+| `i8`, `i16` | small signed integers, C's `signed char` and `short` | checked at their own width and never proven: `+`, `-`, `*`, unary `-`, `++` and `--` need `--allow-panics`, so compute in `i32` and convert with `toI8`/`toI16` |
 | `u8`, `u16`, `u32`, `u64` | unsigned integers | arithmetic **always** wraps; `>>` is logical |
 | `f32`, `f64` | IEEE-754 | `f32` is never the lowering of `number` |
 | `boolean` | `i1` | no truthiness anywhere |
@@ -381,12 +383,12 @@ export const hash = (bytes: u8[]): i32 => {
 
 **Mixing widths is an error, always.** `f32 + f64`, `i64 + number`, even
 `u32 + i32` (same LLVM type, different signedness) are rejected. Convert
-explicitly: `toI32` `toI64` `toU8` `toU16` `toU32` `toU64` `toF32` `toF64`.
+explicitly: `toI32` `toI64` `toI8` `toI16` `toU8` `toU16` `toU32` `toU64` `toF32` `toF64`.
 
 **Signed overflow panics.** By default an operation the compiler cannot
 prove fits is a compile error (NL2457). Under `--allow-panics`, `+ - *`,
 unary `-`, `++`, `--` and `op=` on an
-`i32` or `i64` stop the program with `attempt to add with overflow` (or
+`i8`, `i16`, `i32` or `i64` stop the program with `attempt to add with overflow` (or
 `subtract`, `multiply`, `negate`) and exit 1 when the result leaves the type;
 it is never a silent wrap and never undefined. The compiler drops the check
 where it can prove the result fits — a loop counter under `i < n`, a byte
@@ -1026,15 +1028,15 @@ export const main = (): i32 => {
   a function, constant, alias, enum or second class of that name is refused
   whichever was written first: `` `Box` is already declared in this module ``,
   or `` Duplicate declaration of `Box` `` for a second class.
-- **Two modules may not both declare a generic class of one name** once both
-  instantiate it: `%struct.Box$i32` is program-wide, so
-  `` Generic class `Holder` is also declared in helper.ts ``.
+- **Two modules may each keep a private generic class of one name**: each has
+  its own `%struct.<module>$.Box$i32`. Two *exported* ones are refused once
+  both are instantiated at the same type arguments:
+  `` Generic class `Holder` is also declared in helper.ts, and both are exported ``.
 - **A generic class or interface may be imported**, and the rule is a generic
   function's: `%struct.Box$i32` and every `@Box$i32.*` symbol are defined once,
   by the module that declares `Box<T>`, and `declare`d by every module that
-  holds one. Unlike a declared class it may be renamed on import, because the
-  name that crosses the ABI is the template's. Named without its type arguments
-  it is `` `Crate` is generic: it must be written with its type arguments ``.
+  holds one. It may be renamed on import, as a declared class may. Named
+  without its type arguments it is `` `Crate` is generic: it must be written with its type arguments ``.
 - **A class or interface may constrain its parameters** — `class Holder<T
   extends Shape>` — by the rules a function's follow: its methods may read
   `this.item.area` through a field of type `T`, and `new Holder<Point>` or an
@@ -1538,6 +1540,13 @@ export const main = (): i32 => {
   signature (NL2746, NL2756). One module may `export declare function` and an
   opaque `export declare class Handle {}` for others to import; they are not
   re-exported.
+- **A C variable** is `declare const name: T` (read) or `declare let name: T`
+  (read and write), with no initialiser. Copy it to a local before a `!== null`
+  test. A `char *` is a `CPtr`; `errno` is `cErrno()`. An import of one only
+  reads it (NL2929): the declaring module writes it. A struct is
+  `declare const origin: Point & CPtr`, copied by `readStruct(origin)` and not
+  exported (NL2930). No write in a program with threads (NL3069), and no C
+  variable at all on wasm32 (NL2920).
 - **`nish:unsafe`** has `readCString(p)`, `const s: Stat = readStruct(p)` and
   `cErrno()` (read it straight after the call). The first two panic on `NULL`,
   so the no-panic default refuses them.
@@ -1582,10 +1591,10 @@ A top-level `const` names a value the compiler already knows. **No symbol is
 emitted and no initialiser runs** — every use lowers to the value itself.
 
 - The **type annotation is required**, and so is an initialiser.
-- The type must be a number type (`i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
+- The type must be a number type (`i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`,
   `f32`, `f64`, `number`), `boolean`, or `string`. A class or interface
   constant would need an allocation, and there is no code to run it.
-- The initialiser is literals, other constants (declared anywhere, or
+- The initialiser is literals, other constants (declared above it, or
   imported), arithmetic over them — on integers the shifts and bitwise
   operators too — and the conversions `toI32` … `toF64`. Any other call, a
   local — anything else — is rejected. The one `new` allowed is module
@@ -2207,13 +2216,20 @@ export const main = (): i32 => {
   `"engines": {"nish": ">=X.Y.Z"}` is above this compiler `` needs a newer
   compiler ``, and a `package.json` that is not JSON names its line and
   column — each with its own `--json` code (`NL3017`–`NL3021`).
-- Functions and enums may be renamed on import; classes and interfaces may
-  not — the type name is part of the ABI.
+- Anything exported may be renamed on import, classes and interfaces included:
+  `import { Point as P }`. Only `P` is bound; a private class of the module may
+  be called `Point`, except under `--no-strict-exports`. C headers and symbols
+  still say `Point`. An error message may say either.
 - Import cycles are allowed; a shared dependency is compiled once.
 - **An exported function name is unique across the whole program**; two
   modules may each keep a *private* function or generic of one name (its
   symbol becomes `<module>$.<name>`, e.g. `helper$.add`), except under
   `--no-strict-exports`, where every function name is unique.
+- **So is an exported class or interface name**, dependencies included; a
+  *private* one may share its name with any other module's. The two are
+  different types, whatever fields they share: a value of one is refused where
+  the other is expected. Under `--no-strict-exports` every class and interface
+  name is unique.
 - An `export`ed function is an external C-ABI symbol; every other function gets
   `internal` linkage so LLVM may inline or drop it.
 - **So an exported function is not named after a C library function**
@@ -2376,7 +2392,7 @@ or `u32`; `clz64(x)` `ctz64(x)` `popcount64(x)` on an `i64` or `u64`. Bare
 names, not `Math`'s: `mulHigh(a, b)` (high 64 bits of a `u64` product) and
 `mulHighIsNative()`.
 
-**Conversions.** `toI32` `toI64` `toU8` `toU16` `toU32` `toU64` `toF32`
+**Conversions.** `toI32` `toI64` `toI8` `toI16` `toU8` `toU16` `toU32` `toU64` `toF32`
 `toF64`; `f64ToBits(x)` / `bitsToF64(b)` and `f32ToBits(x)` / `bitsToF32(b)`
 reinterpret; `Number(x)`, `parseFloat(s)`, `parseInt(s)` (base 10, `i32`, no
 `NaN`: no digits give `0`).
@@ -2628,8 +2644,11 @@ console.log(`${total}`);                 // 121
 
 - An iterator is not a value: `keys()` / `values()` stored, passed, returned or
   spread are refused. Pass the map itself and walk it where it is used.
-- `for (const e of m)` over a `Map` itself is refused, because its
-  `[key, value]` pairs are two-type tuples: walk `m.keys()` and call `m.get(k)`.
+- `for (const e of m)` over a `Map` itself is refused, and there is no
+  `entries()`: `m.forEach((value, key) => ...)` visits each key with its value.
+  To stop early, or to assign a local, walk `m.keys()` and call `m.get(k)`: a
+  `forEach` callback cannot `break`, `return` from the function around it, assign
+  that function's locals or read its `let`s.
 
 <!-- nish:err-body NL2375 -->
 ```ts
@@ -2945,7 +2964,12 @@ its fix:
 - **Bound a signed `+ - *`, or say it wraps**: an `i32`/`i64` operation the
   checker cannot prove fits is an `overflow` site; bound its operands (a loop
   below a length, a guard on the value), compute in `u32`/`u64`, or write
-  `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`.
+  `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`. An `i8` or
+  `i16` operation is never proven: widen the operands to `i32` locals, compute
+  there, and convert the result with `toI8` or `toI16`. A guard that holds each
+  operand between 0 and a limit proves the `i32` operation; where one may be
+  negative use the matching `wrapping*` function, which is exact on widened
+  values.
 - **Swap `expect` for `orReturn` or `unwrapOr`**, which hand the error on or
   supply a value instead of stopping.
 

@@ -27,6 +27,10 @@
 //   `>>>` is `(a >>> n) | 0`, the signed reading of the logical shift.
 // - u8, u16 and u32 wrap: `& 0xff`, `& 0xffff` and `>>> 0` after the
 //   operation; a u8 or u16 shift masks its count to the width first.
+// - i8 and i16 are checked as i32 is, by the same helpers over operands
+//   shifted to the top of an i32, where the helper's overflow is the width's:
+//   `(checkedAdd(a << 24, b << 24) >> 24)`. A proven operation is written
+//   as JavaScript's, and a shift masks its count to the width.
 // - i64 and u64 are a `bigint`: a literal gains `n`, and an operation goes
 //   through `BigInt.asIntN(64, …)` / `asUintN`, the same checked helpers,
 //   or the core's shifts.
@@ -49,26 +53,30 @@
 // spliced into any parent without asking how tightly that parent binds. The
 // exceptions keep the precedence of what they replace: `x op= e` is written
 // `x = …`, still an assignment, and a step standing as a statement is too,
-// since a statement opening with `(` would call the line before it when that
-// line has no semicolon.
+// which reads better. A statement whose text then opens with `(` or `[` is
+// kept apart from the line before it by the composer (`separate`).
 
+import { conversionTarget } from "../checker/builtins"
 import { ConstInfo } from "../checker/program"
 import { Operands, Walk } from "./edits"
-import { elementArguments, idxArguments } from "./records"
+import { atomic, elementArguments, idxArguments } from "./records"
 import { bigLiteral, hasFraction, isAssignmentOperator } from "../codegen/util"
 import { FLAG_POSTFIX, Node, NodeKind } from "../syntax/nodes"
 import {
   T_BOOL,
   T_F32,
   T_F64,
+  T_I16,
   T_I32,
   T_I64,
+  T_I8,
   T_STRING,
   T_U16,
   T_U32,
   T_U64,
   T_U8,
   isInteger,
+  isNarrowSigned,
   isUnsigned,
 } from "../checker/types"
 
@@ -112,6 +120,12 @@ const kindName = (type: i32): string => {
   if (type === T_I64) {
     return "i64"
   }
+  if (type === T_I8) {
+    return "i8"
+  }
+  if (type === T_I16) {
+    return "i16"
+  }
   if (type === T_U8) {
     return "u8"
   }
@@ -141,8 +155,14 @@ const unchecked = (walk: Walk, site: Node): boolean => {
   return site.id >= 0 && site.id < proven.length && proven[site.id]
 }
 
+/** How far an i8 or i16 is shifted to reach the top of an i32, as text. */
+const toTop = (type: i32): string => (type === T_I8 ? "24" : "16")
+
 /** `expr` wrapped into the integer width `type`. */
 const wrapTo = (type: i32, expr: string): string => {
+  if (isNarrowSigned(type)) {
+    return `((${expr}) << ${toTop(type)} >> ${toTop(type)})`
+  }
   if (type === T_I32) {
     return `((${expr}) | 0)`
   }
@@ -415,7 +435,7 @@ const numberText = (x: f64): string => {
 
 /** The fixed-width type a type name spells, or -1. */
 const spelledType = (name: string): i32 => {
-  const types = [T_I32, T_I64, T_U8, T_U16, T_U32, T_U64, T_F32]
+  const types = [T_I32, T_I64, T_I8, T_I16, T_U8, T_U16, T_U32, T_U64, T_F32]
   for (const type of types) {
     if (kindName(type) === name) {
       return type
@@ -575,6 +595,19 @@ const binaryRow = (walk: Walk, node: Node, operands: Operands): string | null =>
 }
 
 /**
+ * `b`, the right operand of `site`, where it is joined to an operator. An
+ * ordinary operation's source already has the parentheses it needs, but the
+ * right side of `x op= e` takes any expression bare, such as `x -= c ? 1 : 2`.
+ */
+const joined = (site: Node, b: string): string =>
+  site.kind !== NodeKind.Binary ||
+  !isCompound(site.text) ||
+  site.children[1].kind === NodeKind.Unary ||
+  atomic(site.children[1])
+    ? b
+    : `(${b})`
+
+/**
  * `a op b` at `type`, or `null` when JavaScript's operator already answers
  * what the native one does. `site` is the node the compiler keyed its overflow
  * proof to: the operation, the compound assignment or the `++`.
@@ -582,11 +615,14 @@ const binaryRow = (walk: Walk, node: Node, operands: Operands): string | null =>
 const operation = (walk: Walk, site: Node, op: string, type: i32, a: string, b: string): string | null => {
   if (type === T_F32) {
     return op === "+" || op === "-" || op === "*" || op === "/" || op === "%"
-      ? `Math.fround(${a} ${op} ${b})`
+      ? `Math.fround(${a} ${op} ${joined(site, b)})`
       : null
   }
   if (!isInteger(type)) {
     return null
+  }
+  if (isNarrowSigned(type) && (op === "/" || op === "%")) {
+    return narrowDivision(walk, op, type, a, b)
   }
   if (op === "/") {
     return helper(walk, "idiv", `${a}, ${b}`)
@@ -598,10 +634,10 @@ const operation = (walk: Walk, site: Node, op: string, type: i32, a: string, b: 
     return arithmetic(walk, site, op, type, a, b)
   }
   if (op === "<<" || op === ">>" || op === ">>>") {
-    return shift(walk, op, type, a, b)
+    return shift(walk, site, op, type, a, b)
   }
   if ((op === "&" || op === "|" || op === "^") && type === T_U32) {
-    return wrapTo(type, `${a} ${op} ${b}`)
+    return wrapTo(type, `${a} ${op} ${joined(site, b)}`)
   }
   return null
 }
@@ -614,27 +650,56 @@ const opName = (op: string): string => {
   return op === "-" ? "Sub" : "Mul"
 }
 
+/**
+ * i8 or i16 division, whose `MIN / -1` the core's helpers know only at i32:
+ * the dividend goes to the top of an i32, so its minimum is theirs. Dividing
+ * the quotient back is exact, as truncating twice is truncating once; a
+ * remainder has no such step, so the helper only checks and `%` answers.
+ */
+const narrowDivision = (walk: Walk, op: string, type: i32, a: string, b: string): string => {
+  const top = toTop(type)
+  if (op === "/") {
+    return `(${helper(walk, "idiv", `(${a}) << ${top}, ${b}`)} / ${type === T_I8 ? "0x1000000" : "0x10000"} | 0)`
+  }
+  return `((x, y) => (${helper(walk, "irem", `x << ${top}, y`)}, x % y | 0))(${a}, ${b})`
+}
+
 const arithmetic = (walk: Walk, site: Node, op: string, type: i32, a: string, b: string): string => {
   const signed = isSigned(type)
+  if (isNarrowSigned(type) && !unchecked(walk, site)) {
+    // A product is scaled by one operand only.
+    const top = toTop(type)
+    const right = op === "*" ? b : `(${b}) << ${top}`
+    return `(${helper(walk, `checked${opName(op)}`, `(${a}) << ${top}, ${right}`)} >> ${top})`
+  }
   if (signed && !unchecked(walk, site)) {
     return helper(walk, `checked${opName(op)}`, `${a}, ${b}`)
   }
   if (op === "*" && (type === T_I32 || type === T_U32)) {
     return type === T_I32 ? `Math.imul(${a}, ${b})` : `(Math.imul(${a}, ${b}) >>> 0)`
   }
-  return wrapTo(type, `${a} ${op} ${b}`)
+  return wrapTo(type, `${a} ${op} ${joined(site, b)}`)
 }
 
-const shift = (walk: Walk, op: string, type: i32, a: string, b: string): string | null => {
+const shift = (walk: Walk, site: Node, op: string, type: i32, a: string, b: string): string | null => {
   if (type === T_I32) {
-    return op === ">>>" ? `((${a} >>> ${b}) | 0)` : null
+    return op === ">>>" ? `((${a} >>> ${joined(site, b)}) | 0)` : null
   }
   if (type === T_U32) {
-    return op === "<<" ? `((${a} << ${b}) >>> 0)` : `(${a} >>> ${b})`
+    return op === "<<" ? `((${a} << ${joined(site, b)}) >>> 0)` : `(${a} >>> ${joined(site, b)})`
   }
   if (type === T_U8 || type === T_U16) {
-    const count = `(${b} & ${type === T_U8 ? "7" : "15"})`
+    const count = `(${joined(site, b)} & ${type === T_U8 ? "7" : "15"})`
     return op === "<<" ? wrapTo(type, `${a} << ${count}`) : `(${a} >>> ${count})`
+  }
+  if (isNarrowSigned(type)) {
+    const count = `(${b} & ${type === T_I8 ? "7" : "15"})`
+    if (op === ">>") {
+      return `(${a} >> ${count})`
+    }
+    // `>>>` shifts the width's own bits, then reads the answer signed.
+    const bits = `(${a} & ${type === T_I8 ? "0xff" : "0xffff"})`
+    return wrapTo(type, op === "<<" ? `${a} << ${count}` : `${bits} >>> ${count}`)
   }
   const name = op === "<<" ? "shl" : "lshr"
   if (type === T_I64 && op === ">>") {
@@ -687,6 +752,9 @@ const negation = (walk: Walk, node: Node, type: i32, x: string): string | null =
     // `-0` is a negative zero in JavaScript and the integer zero natively.
     return zeroLiteral(node.children[0].text) ? zero : null
   }
+  if (isNarrowSigned(type) && !unchecked(walk, node)) {
+    return `(${helper(walk, "checkedNeg", `(${x}) << ${toTop(type)}`)} >> ${toTop(type)})`
+  }
   if (signed && !unchecked(walk, node)) {
     return helper(walk, "checkedNeg", x)
   }
@@ -730,9 +798,8 @@ const stepped = (walk: Walk, node: Node, name: string, postfix: boolean, bare: b
 
 /**
  * An expression statement that is only a step: its value is unused, so it is
- * the bare assignment. That reads better than taking a postfix step's old
- * value back, and a statement that opened with `(` would be read as a call
- * on the line before it when that line has no semicolon.
+ * the bare assignment, which reads better than taking a postfix step's old
+ * value back.
  */
 const statementRow = (walk: Walk, node: Node): string | null => {
   const expr = node.children[0]
@@ -816,6 +883,11 @@ const callRow = (walk: Walk, node: Node, operands: Operands): string | null => {
   } else if (method === "abs") {
     if (type === T_I64) {
       replacement = "absI64"
+    } else if (isNarrowSigned(type)) {
+      return wrapTo(
+        type,
+        `${operands.at(0)}${between(walk, callee.end, args.start)}${operands.at(1)}${between(walk, args.end, node.end)}`
+      )
     } else if (type === T_I32) {
       // `llvm.abs` with poison off: the minimum is its own absolute value.
       return `(${operands.at(0)}${between(walk, callee.end, args.start)}${operands.at(1)}${between(walk, args.end, node.end)} | 0)`
@@ -945,37 +1017,17 @@ const printed = (walk: Walk, node: Node, operands: Operands): string | null => {
 }
 
 /** The width a conversion builtin converts to, or "" for another name. */
-const conversionWidth = (name: string): string => {
-  if (name === "toI32") {
-    return "i32"
-  }
-  if (name === "toI64") {
-    return "i64"
-  }
-  if (name === "toU8") {
-    return "u8"
-  }
-  if (name === "toU16") {
-    return "u16"
-  }
-  if (name === "toU32") {
-    return "u32"
-  }
-  if (name === "toU64") {
-    return "u64"
-  }
-  if (name === "toF32") {
-    return "f32"
-  }
-  return name === "toF64" ? "f64" : ""
-}
+const conversionWidth = (name: string): string => kindName(conversionTarget(name))
 
 /** Whether the core's own `toI32`, `toI64` and `toF64` read and write `width` exactly. */
 const exactWidth = (width: string): boolean => width === "i32" || width === "i64" || width === "f64"
 
-/** Whether a width is an integer held in a JavaScript `number`: i32, u8, u16 or u32. */
+/** Whether a width is a signed integer narrower than i32: i8 or i16. */
+const narrowSignedWidth = (width: string): boolean => width === "i8" || width === "i16"
+
+/** Whether a width is an integer held in a JavaScript `number`: 32 bits or fewer. */
 const smallInt = (width: string): boolean =>
-  width === "i32" || width === "u8" || width === "u16" || width === "u32"
+  narrowSignedWidth(width) || width === "i32" || width === "u8" || width === "u16" || width === "u32"
 
 /** Whether a width is held in a `bigint`: i64 or u64. */
 const bigWidth = (width: string): boolean => width === "i64" || width === "u64"
@@ -990,10 +1042,10 @@ const narrowMask = (width: string): string => {
 
 /** The bits of an integer width, as `BigInt.asIntN` and `asUintN` take them. */
 const widthBits = (width: string): string => {
-  if (width === "u8") {
+  if (width === "u8" || width === "i8") {
     return "8"
   }
-  if (width === "u16") {
+  if (width === "u16" || width === "i16") {
     return "16"
   }
   return bigWidth(width) ? "64" : "32"
@@ -1041,24 +1093,30 @@ const integerConversion = (x: string, from: string, to: string): string => {
     return value
   }
   if (to === "f32") {
-    return ""
+    // Every i8 and i16 is a float exactly, and `convert` knows neither name.
+    return narrowSignedWidth(from) ? value : ""
   }
   if (smallInt(from)) {
     if (to === "f64") {
       return value
     }
-    if (to === "i64" || (to === "u64" && from !== "i32")) {
+    const signed = from === "i32" || narrowSignedWidth(from)
+    if (to === "i64" || (to === "u64" && !signed)) {
       return `BigInt${value}`
     }
     if (to === "u64") {
       return `BigInt.asUintN(64, BigInt${value})`
     }
     if (to === "i32") {
-      // A u8 or u16 is already an i32; a u32 past 2^31 wraps to negative.
+      // A narrower one is already an i32; a u32 past 2^31 wraps to negative.
       return from === "u32" ? `(${value} | 0)` : value
     }
     if (to === "u32") {
-      return from === "i32" ? `(${value} >>> 0)` : value
+      return signed ? `(${value} >>> 0)` : value
+    }
+    if (narrowSignedWidth(to)) {
+      // A u8 or an i8 is already an i16; anything else is cut and sign-extended.
+      return from === "i8" || (from === "u8" && to === "i16") ? value : wrapTo(to === "i8" ? T_I8 : T_I16, x)
     }
     // u8 or u16: a narrower source is already in range.
     if (from === "u8" || (from === "u16" && to === "u16")) {
@@ -1078,7 +1136,7 @@ const integerConversion = (x: string, from: string, to: string): string => {
   if (!smallInt(to)) {
     return ""
   }
-  const method = to === "i32" ? "asIntN" : "asUintN"
+  const method = to === "i32" || narrowSignedWidth(to) ? "asIntN" : "asUintN"
   return `Number(BigInt.${method}(${widthBits(to)}, ${x}))`
 }
 
@@ -1094,6 +1152,14 @@ const floatToI32 = (x: string, arg: Node, changed: boolean): string | null => {
   }
   return `(${x} >= 2147483647 ? 2147483647 : ${x} <= -2147483648 ? -2147483648 : ${x} | 0)`
 }
+
+/**
+ * `toI8` or `toI16` of an `f64` or `f32`, which `convert` does not know:
+ * `llvm.fptosi.sat`, whose clamps are `Math.min` and `Math.max` and whose
+ * truncation, with NaN as 0, is `| 0` of what they leave.
+ */
+const floatToNarrow = (x: string, to: string): string =>
+  to === "i8" ? `(Math.max(-128, Math.min(127, ${x})) | 0)` : `(Math.max(-32768, Math.min(32767, ${x})) | 0)`
 
 /**
  * `toU8(x)` and the rest. A conversion between integer widths, or from one to
@@ -1115,6 +1181,9 @@ const conversion = (walk: Walk, name: string, args: Node, operands: Operands): s
   const inline = integerConversion(operands.at(1), from, to)
   if (inline.length > 0) {
     return inline
+  }
+  if (narrowSignedWidth(to)) {
+    return floatToNarrow(operands.at(1), to)
   }
   if (to === "i32" && (from === "f64" || from === "f32")) {
     return floatToI32(operands.at(1), args.children[0], operands.changed[1])

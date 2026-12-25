@@ -1,7 +1,8 @@
 PASS  a new node says what was asked for
 PASS  a column is not a row, and a text node is
 PASS  the other lengths start at 0
-PASS  the font at 16 and the colours at 0
+PASS  the font at 16, the text black and no background
+PASS  a black background is a background
 PASS  with neither look and no text
 PASS  a second frame has nothing to do
 PASS  gap marks
@@ -10,21 +11,18 @@ PASS  gap again asks for no frame
 PASS  padding marks
 PASS  padding again marks nothing
 PASS  padding again asks for no frame
-PASS  width marks
-PASS  width again marks nothing
-PASS  width again asks for no frame
-PASS  height marks
-PASS  height again marks nothing
-PASS  height again asks for no frame
-PASS  flex marks
-PASS  flex again marks nothing
-PASS  flex again asks for no frame
 PASS  fontSize marks
 PASS  fontSize again marks nothing
 PASS  fontSize again asks for no frame
 PASS  text marks
 PASS  text again marks nothing
 PASS  text again asks for no frame
+PASS  width marks
+PASS  width again marks nothing
+PASS  width again asks for no frame
+PASS  height marks
+PASS  height again marks nothing
+PASS  height again asks for no frame
 PASS  color marks
 PASS  color again marks nothing
 PASS  color again asks for no frame
@@ -41,7 +39,7 @@ PASS  pressed marks
 PASS  pressed again marks nothing
 PASS  pressed again asks for no frame
 PASS  the lengths are kept
-PASS  and the share, the font and the text
+PASS  and the font and the text
 PASS  and the colours
 PASS  and the looks
 PASS  a constant style makes no graph node
@@ -51,7 +49,7 @@ PASS  a negative font size is 0
 PASS  NaN is transparent
 PASS  and marks once
 PASS  a new child marks what holds it
-PASS  and not a child that was laid out before
+PASS  it is laid out in its new place, and the first child is not again
 PASS  one made since is laid out with it
 PASS  a child of another node is refused
 PASS  a node is not its own child
@@ -65,4 +63,4 @@ PASS  the handler is the one to fire
 PASS  and it sets a look
 PASS  a second handler takes its place
 PASS  a disposed one answers false
-ui_bind_setters: 67 passed, 0 failed, 0 skipped
+ui_bind_setters: 65 passed, 0 failed, 0 skipped

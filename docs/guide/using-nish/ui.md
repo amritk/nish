@@ -5,12 +5,12 @@ keep. Give a property a value and it stays; **bind** it to a signal and it
 follows. `nish/ui/dirty` records what each change touched, so that the next
 frame redoes only that.
 
-It has no window yet, and neither computes a position nor draws. What works today
-is the tree, its bindings and the marks, which is also what a test of a screen
-needs.
+`nish/ui/layout` works out where each box goes, by the rules of CSS flexbox.
 
-Those two modules have no window of their own. A third, `nish/ui/app`, gives the
-tree [a window](#a-tree-in-a-window), where your program draws the nodes itself.
+Those three modules have no window of their own and draw nothing, which is also
+what a test of a screen needs. `nish/ui/app` gives the tree
+[a window](#a-tree-in-a-window) and draws it there, and
+[`nish/ui/paint` and `nish/ui/paint-cpu`](#drawing-a-tree) draw it into memory.
 
 | You need | Reach for |
 | --- | --- |
@@ -19,12 +19,20 @@ tree [a window](#a-tree-in-a-window), where your program draws the nodes itself.
 | a property that follows a signal | [its bind setter](#a-tree-that-follows-its-state): `bindGap(gap.ref)` |
 | what a click does | [`onClick`](#a-tree-that-follows-its-state) |
 | to know when to draw, and what | [`ui.dirty`](#what-a-change-touches) |
+| boxes that share the room, wrap or line up | [the layout setters](#where-each-box-goes): `grow`, `flexWrap`, `itemsCenter` |
+| where a box ended up | [`x`, `y`, `w` and `h`](#where-each-box-goes) |
 | to end the bindings of a part of the screen | [a `Scope`](#ending-a-binding) |
 | a window that sleeps until something changes | [`UiApp`](#a-tree-in-a-window) from `nish/ui/app` |
+| a tree's pixels, with no window | [`Paint` and `CpuPainter`](#drawing-a-tree) |
+| a shape, a shadow or a gradient of your own | [a `DisplayList`](#a-list-of-your-own) |
 
 Every declaration is in the library reference, under
-[`nish/ui/node`](../../reference/ui/node.md) and
-[`nish/ui/dirty`](../../reference/ui/dirty.md). The state comes from
+[`nish/ui/node`](../../reference/ui/node.md),
+[`nish/ui/dirty`](../../reference/ui/dirty.md),
+[`nish/ui/layout`](../../reference/ui/layout.md),
+[`nish/ui/paint`](../../reference/ui/paint.md),
+[`nish/ui/paint-cpu`](../../reference/ui/paint-cpu.md) and
+[`nish/ui/display-list`](../../reference/ui/display-list.md). The state comes from
 [`nish/signals`](signals.md), so read that page first.
 
 ## A tree that follows its state
@@ -97,12 +105,13 @@ Count: 1, 2 laid out
 ```
 
 - Each setter answers its node, so they chain. `child` answers the parent.
-- Every property has the pair: `gap`, `padding`, `width`, `height`, `flex`,
-  `fontSize`, `color`, `background`, `opacity`, `checked`, `pressed` and `text`,
-  each with a `bind` twin.
+- Every property has the pair: `fontSize`, `color`, `background`, `opacity`,
+  `checked`, `pressed` and `text` here, and the ones that size and place a box
+  [below](#where-each-box-goes), each with a `bind` twin.
 - A bind setter takes a `Ref`: the `ref` of a signal or a `Text`, or what a
-  store's `computedI32` and its siblings answer. `bindOpacity` takes a
-  `Ref<f64>`, `bindChecked` and `bindPressed` a `Ref<boolean>`, `bindText` a
+  store's `computedI32` and its siblings answer. `bindOpacity`,
+  `bindGrow`, `bindShrink`, `bindAspectRatio` and the percentages take a
+  `Ref<f64>`, `bindChecked`, `bindPressed` and `bindAbsolute` a `Ref<boolean>`, `bindText` a
   `Ref<TextBuf>`, and the rest a `Ref<i32>`.
 - A value setter adds nothing to the signal graph. A bind setter adds one effect.
 - The second frame laid out the text and the column around it. The button was
@@ -117,12 +126,23 @@ it can move:
 
 | You change | The next frame redoes |
 | --- | --- |
-| gap, padding, text, font size, the children | the layout of the node and what holds it, up to the nearest fixed box |
-| width, height, flex | the same, and always the parent |
+| gap, wrapping, how the children are packed, text, font size, the children | the layout of the node and what holds it, up to the nearest fixed box |
+| width, height, their limits, padding, border, `grow`, `shrink`, `basis`, margin, position | the same, and always the parent |
 | colour, background, opacity, checked, pressed | the node's paint, and no layout |
 
-A **fixed box** has a width and a height and no flex. Nothing inside it can move
-what is around it, so give one to anything that changes often.
+A **fixed box** has a width and a height in pixels, and neither `grow` nor
+`basis`. Nothing inside it can move
+what is around it, so give one to anything that changes often. Three things make
+such a box an ordinary one, and a change inside it then reaches its parent:
+
+- Its padding and border are larger than its size.
+- A row lines up by baseline and takes the baseline of one of its children through
+  the box: where the text in the box stands moves what is around it. The row lines up
+  with `itemsBaseline`, or that child has `selfBaseline`. The row can be the parent or
+  any row further up, because the baseline of a box is that of a child inside it.
+- The parent has too little room, so the box shrinks, and it has no least size: it
+  shrinks no further than its content. `shrink(0)`, or a `minWidth` in a row and a
+  `minHeight` in a column, keeps the box fixed.
 
 The first mark after a frame calls `requestRedraw`, and the ones after it do not,
 so any number of writes ask for one frame:
@@ -172,6 +192,206 @@ already asked, so the hook is not called again until the next frame.
 Call `ui.dirty.frame()` once for each frame. Afterwards `laidOut` and `painted`
 hold the nodes it visited.
 
+## Where each box goes
+
+Tell the tree how large the window is with `viewport`, and each frame gives every
+box a place. The third argument is how many device pixels one pixel of yours has,
+and edges are rounded to whole device pixels:
+
+<!-- nish:ok -->
+```ts split.ts
+import { Rt, signal } from "nish/signals";
+import { makeUi, UiNode } from "nish/ui/node";
+
+const show = (name: string, n: UiNode): void => {
+  console.log(`${name}: at ${n.x()},${n.y()}, ${n.w()} by ${n.h()}`);
+};
+
+export const main = (): i32 => {
+  const rt = new Rt();
+  const ui = makeUi(rt);
+  const width = signal(rt, 200);
+  const side = ui.column().bindWidth(width.ref);
+  const title = ui.text("Hello");
+  const body = ui.column().grow(1).padding(10).child(title);
+  const page = ui.row().heightPct(100).child(side).child(body);
+  ui.viewport(800, 600, 1);
+  ui.dirty.frame();
+  show("side", side);
+  show("body", body);
+  width.set(300);
+  ui.dirty.frame();
+  show("body", body);
+  show("title", title);
+  rt.close();
+  return page.children.length === 2 ? 0 : 1;
+};
+```
+
+```console
+$ nish run split.ts
+side: at 0,0, 200 by 600
+body: at 200,0, 600 by 600
+body: at 300,0, 500 by 600
+title: at 310,10, 480 by 16
+```
+
+The top of a tree is as wide as the window and as high as its content, so the page
+asks for the window's height with `heightPct(100)`. `x`, `y`, `w` and `h` answer
+what the last frame decided, and 0 before the first one.
+
+The setters have the names and the meanings of the CSS properties:
+
+| For | Setters |
+| --- | --- |
+| the direction | `flexRow`, `flexCol`, `flexRowReverse`, `flexColReverse` |
+| wrapping | `flexNowrap`, `flexWrap`, `flexWrapReverse` |
+| a child's share of the room | `grow`, `shrink`, `basis`, `basisPct`, `basisAuto` |
+| packing along the direction | `justifyStart`, and `End`, `Center`, `Between`, `Around`, `Evenly` |
+| lining up across it | `itemsStretch`, and `Start`, `End`, `Center`, `Baseline`; `self…` for one child |
+| the lines of a wrapped box | `contentStretch`, and `Start`, `End`, `Center`, `Between`, `Around`, `Evenly` |
+| size | `width`, `height`, and `min…` and `max…` of each, with `Pct` and `Auto` (`None` for a maximum); `aspectRatio` |
+| space | `gap`, `gapX`, `gapY`; `padding`, `border` and `margin`, each with `Left`, `Top`, `Right` and `Bottom`; `marginAuto` |
+| out of the flow | `absolute` and `relative`, then `left`, `top`, `right`, `bottom` |
+
+- A size includes the padding and the border, as `border-box` does in CSS.
+- A choice such as the direction is bound as a whole: `bindFlow`, `bindWrap`,
+  `bindJustify`, `bindItems`, `bindContent` and `bindSelf` follow a `Ref<i32>` of
+  the constants in `nish/ui/layout`, such as `FLOW_COL` or `PACK_CENTER`.
+- Pixels and percentages are two ways to set one property, so `bindWidthPct` ends
+  what `bindWidth` started.
+- A child shrinks when the room runs out, as in CSS. `shrink(0)` stops that.
+- `ui.image(w, h)` keeps its shape when you set one side.
+
+What to expect that differs from a browser:
+
+- A wrapping column with no width does not count a `maxHeightPct` of its own when it
+  works out how many columns it will have, so it can be too narrow for them. Give it
+  a width, or a `maxHeight` in pixels.
+- An `absolute` child with none of `left`, `top`, `right` and `bottom` can be as wide
+  as the inside of its parent. A browser takes off how far in the child starts.
+- `basisPct` in a column whose height depends on its content is as `basisAuto`, so it
+  starts from a `height` you set, where a browser starts from the content. In a row
+  whose width depends on its content, it is so only while the row finds its own width,
+  and then it is a share of that width.
+- Every edge is on a whole device pixel, where a browser keeps parts of one.
+- Percentages are for sizes and `basis` only, not for padding, margin, gap or
+  `left` and its siblings, which take pixels.
+- There is no right-to-left direction, no `display: none` and no scrolling box.
+- A text is measured with a built-in 5 by 7 pixel font. To measure it another way,
+  set `ui.layout.measure`. The function you set is asked about every node without
+  children, images and empty rows too. Keep the one that was there in a field of an
+  object of yours, and call it for the nodes you do not measure yourself.
+
+## Drawing a tree
+
+`Paint` turns a tree into a list of things to draw, and a `CpuPainter` draws the
+list into memory. A `UiApp` does both for you, so use them for a picture with no
+window: a test, an image file, a terminal.
+
+<!-- nish:ok -->
+```ts picture.ts
+import { Rt, signal } from "nish/signals";
+import { makeUi } from "nish/ui/node";
+import { Paint } from "nish/ui/paint";
+import { CpuPainter } from "nish/ui/paint-cpu";
+
+const damage = (paint: Paint): string =>
+  `${paint.damageLeft(0)},${paint.damageTop(0)} to ${paint.damageRight(0)},${paint.damageBottom(0)}`;
+
+export const main = (): i32 => {
+  const rt = new Rt();
+  const ui = makeUi(rt);
+  const dot = signal(rt, 0xff0000);
+  const light = ui.row().width(20).height(20).bindBackground(dot.ref);
+  ui.row().width(200).height(60).padding(10).gap(10).background(0xf0f0f0)
+    .child(light)
+    .child(ui.text("Recording"));
+
+  const paint = new Paint(ui);
+  const painter = new CpuPainter();
+  if (!painter.resize(200, 60)) {
+    return 1;
+  }
+
+  ui.dirty.frame();
+  paint.update(200, 60);
+  painter.repaint(paint);
+  console.log(`drew ${damage(paint)}, the dot is ${painter.pixel(15, 15)}`);
+
+  dot.set(0x00ff00);
+  ui.dirty.frame();
+  paint.update(200, 60);
+  painter.repaint(paint);
+  console.log(`drew ${damage(paint)}, the dot is ${painter.pixel(15, 15)}`);
+  rt.close();
+  return 0;
+};
+```
+
+```console
+$ nish run picture.ts
+drew 0,0 to 200,60, the dot is 16711680
+drew 10,10 to 30,30, the dot is 65280
+```
+
+- **A node draws** its background, its border and its text. The border has the
+  colour of the text. A node with no `background`, or with one below 0, shows
+  what is under it.
+- **Children are drawn over their parent**, in order. One that is larger than its
+  parent is not cut off.
+- **`opacity` makes each thing in a node fainter on its own**, its children
+  included. Where two of them overlap, the lower one shows through.
+- **Text is drawn in one small font**, scaled to the `fontSize`. It has the
+  printable characters of ASCII, and draws one `?` for each byte of any other
+  character, a tab or a line break included.
+- **An image is not drawn yet**, and `checked` and `pressed` change nothing you
+  can see.
+
+`update` also works out the **damage**: the rectangles whose pixels may have
+changed since the last `update`, at most 8 of them. `repaint` draws only those.
+`damageCount` says how many there are.
+
+### A list of your own
+
+A `DisplayList` takes more than a node draws: round corners, gradients, shadows,
+arcs, images and clips. Its lengths are in pixels, and its colours have an alpha
+in front, `0xAARRGGBB`:
+
+<!-- nish:ok -->
+```ts card.ts
+import { DisplayList, opaque, Shape } from "nish/ui/display-list";
+import { CpuPainter } from "nish/ui/paint-cpu";
+
+export const main = (): i32 => {
+  const list = new DisplayList();
+  const card = new Shape().place(10, 10, 80, 40).round(8);
+  list.shadow(card, 12, 0x60000000);
+  list.fill(card, opaque(0xffffff));
+  list.gradient(new Shape().place(20, 20, 60, 6).round(3), 90);
+  list.stop(0, opaque(0x3366cc));
+  list.stop(1, opaque(0xcc3366));
+
+  const painter = new CpuPainter();
+  if (!painter.resize(100, 60)) {
+    return 1;
+  }
+  painter.clear(0xe0e0e0);
+  painter.draw(list);
+  console.log(painter.pixel(50, 40) === 0xffffff);   // the card
+  console.log(painter.pixel(11, 11) === 0xffffff);   // outside its round corner
+  console.log(painter.pixel(50, 53) < 0xe0e0e0);     // its shadow
+  return 0;
+};
+```
+
+```console
+$ nish run card.ts
+true
+false
+true
+```
+
 ## Ending a binding
 
 A binding belongs to the [`Scope`](signals.md#freeing-what-you-made) that is
@@ -211,12 +431,14 @@ the node as usual, and the node keeps the first reason in `error`:
 | What happened | `error` |
 | --- | --- |
 | the `Ref` was disposed, belongs to another `Rt`, or `rt.close()` ran | `UiError.DeadRef` |
+| a bound choice is none of its constants | `UiError.BadChoice` |
 | a bind setter ran inside a computed | `UiError.NoBinding` |
 | the child has a parent already, holds this node, or is from another `Ui` | `UiError.BadChild` |
 
-A number outside its range is brought into it: a negative gap, padding, flex or
-font size is 0, and an opacity stays between 0 and 1. A negative width or height
-means as large as the content, which is also what a node starts with.
+A number outside its range is brought into it: a negative gap, padding, border,
+`grow`, `shrink` or font size is 0, and an opacity stays between 0 and 1. A
+negative width or height means as large as the content, and a negative `basis`
+means the width or height that is set. Those are also what a node starts with.
 
 ## What to know
 
@@ -224,6 +446,8 @@ means as large as the content, which is also what a node starts with.
   point it at another item instead.
 - **One `Ui` for each `Rt`.** A second `makeUi` on the same graph answers the
   same one.
+- **One thread, and the ordinary heap.** The compiler refuses `nish/ui/node` in a
+  program that also imports `nish/threads` or `nish:region` (NL2768).
 
 ## A tree in a window
 
@@ -319,22 +543,33 @@ run a program in a web page, where the page calls the exported `start` and `draw
 - **`onEvent` is not given touches or gamepads.** A turn of the mouse wheel is
   given as a press of a `MOUSE_WHEEL_*` button. How far it turned, `wheelX` and
   `wheelY`, is not given.
-- **`painter` draws every node, each frame.** Nothing works out positions or draws
-  text yet, so the program does. `ui.dirty.laidOut` and `ui.dirty.painted` are the
-  nodes that changed, so keep what you read from the others and read only those
-  again.
+- **`painter` draws every node, each frame.** [`x`, `y`, `w` and `h`](#where-each-box-goes)
+  say where each one is.
+  `ui.dirty.laidOut` and `ui.dirty.painted` are the nodes that changed, so keep
+  what you read from the others and read only those again.
+- **Leave `painter` unset and the tree is drawn for you**, as
+  [`Paint` draws it](#drawing-a-tree), over white. Give the bar a height and a
+  `background` and this program needs no `paint` of its own.
+  `app.paint.backdrop` is the colour behind the tree. A viewport with no
+  area draws nothing: that frame is left empty.
+- **A very large window is drawn smaller and stretched to fit.** This
+  starts above 7,864,320 pixels: a window of 3840 x 2160 is drawn at 3739 x 2103.
+  The layout, and the numbers in `event.x` and `event.y`, stay those of the
+  window.
 - **Keep one `Camera2D` and one `SpriteBatch`**, and set the batch's `count` to 0
   to start a frame. A new camera for each frame keeps its memory until the
   program ends.
 
-One frame does its work in this order: the events, the layout, the painter. A
-change the painter makes comes too late for its own frame, so it asks for the
+One frame does its work in this order: the events, the layout, the drawing. A
+change `painter` makes comes too late for its own frame, so it asks for the
 next one.
 
 ### Over a game
 
 A game keeps the loop's own mode, which draws all the time. It draws itself first
-and calls `UiApp.draw` last, and the tree lands on top, in the same frame. Leave
+and calls `UiApp.draw` last, and the tree lands on top, in the same frame. It
+needs a `painter` for that: the picture `UiApp` draws by itself has no see-through
+parts, and it is under the frame's sprites. Leave
 `onEvent` unset in a game that reads its own input: an event is read once, so the
 two would each see some of them.
 

@@ -38,6 +38,12 @@ link a native binary; the entry exports main
 
 </scalar-field>
 
+<scalar-field name="--lib" type="static|shared">
+
+--link a C library; needs --emit-header
+
+</scalar-field>
+
 <scalar-field name="--profile" type="speed|size|debug|wasi">
 
 the link recipe; speed is -O3 with LTO
@@ -83,6 +89,12 @@ trap a stale arena reference; for tests, slow
 <scalar-field name="--host" type="&lt;file.ts&gt;">
 
 a page module whose functions wasm imports
+
+</scalar-field>
+
+<scalar-field name="--memories" type="1|2">
+
+wasm32 memories, 2 by default; 1 for Safari
 
 </scalar-field>
 

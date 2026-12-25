@@ -841,6 +841,13 @@ export class TemplateInfo {
 export class StructTemplateInfo {
   /** The identifier as written; what every diagnostic about the template names. */
   sourceName: string
+  /**
+   * What an instantiation's symbol is built on (WP57 S3d): `sourceName`, or
+   * `a$.Box` for a private template whose name another module also declares.
+   */
+  symbol: string
+  /** Whether another module declares a class or interface of this name (WP57 S3d). */
+  clashes: boolean
   /** `STRUCT_CLASS` or `STRUCT_INTERFACE`; an instantiation inherits it. */
   kind: i32
   /** `<T, U>` in declaration order; an instantiation's tuple has the same order. */
@@ -866,6 +873,8 @@ export class StructTemplateInfo {
 
   constructor(sourceName: string, kind: i32, decl: Node, origin: SourceFile, home: CheckContext) {
     this.sourceName = sourceName
+    this.symbol = sourceName
+    this.clashes = false
     this.kind = kind
     this.typeParams = []
     this.constraints = new ConstraintList()
@@ -875,6 +884,11 @@ export class StructTemplateInfo {
     this.count = 0
     this.home = home
     this.implemented = false
+  }
+
+  /** Whether `symbol` carries the module's path (WP57 S3d). */
+  qualified(): boolean {
+    return this.symbol !== this.sourceName
   }
 }
 
@@ -1377,15 +1391,25 @@ export class OwnedField {
 
 /** A class or interface: one `%struct.<symbol>` LLVM type with fixed fields. */
 export class StructInfo {
-  /** The source name: what a module looks it up by and what a message prints. */
+  /**
+   * The source name: what a module looks a declared struct up by and what a
+   * message prints. An instantiation's is its mangled name over source names
+   * (`Box$i32`). Two structs of one program may share it, so it is never an
+   * identity: compare `symbol` or `type`.
+   */
   name: string
   /**
    * The symbol (WP57 S3a): the struct's identity across modules, the name its
-   * `TypeTable` id is interned under. Equal to `name` until S3d qualifies a
-   * private class or interface that would clash; an instantiation's is its
-   * mangled name (`Box$i32`), which `name` also holds.
+   * `TypeTable` id is interned under. Equal to `name`, except for a private
+   * class or interface whose name another module also declares (S3d,
+   * `a$.Node`) and an instantiation of or over one (`a$.Box$i32`).
    */
   symbol: string
+  /**
+   * Whether `symbol` starts with the module's package prefix and qualifier
+   * (WP57 S3d), so a member named after it takes no second prefix.
+   */
+  qualified: boolean
   kind: i32
   /** The `TypeTable` id of `%struct.<symbol>*`. */
   type: i32
@@ -1416,15 +1440,10 @@ export class StructInfo {
   /** The explicit constructor; without one, `new` stores the field initializers inline. */
   ctor: FunctionSig | null
   /**
-   * Interfaces named in `implements`. Each one's fields are the *first* fields
-   * of this struct — same order, same types, same offsets — so a
-   * `%struct.<name>*` may be `bitcast` to the interface's with no adjustment.
-   */
-  implementsNames: string[]
-  /**
-   * WP67: the interfaces `implementsNames` names, by record, for the one
-   * imported interface a class may implement, `std/failure.ts`'s `Error`
-   * (`implementsDeclaration`).
+   * Interfaces named in `implements`, by record: two modules may each declare
+   * an interface of one name. Each one's fields are the *first* fields of this
+   * struct — same order, same types, same offsets — so a `%struct.<symbol>*`
+   * may be `bitcast` to the interface's with no adjustment.
    */
   implementsInfos: StructInfo[]
   /**
@@ -1571,10 +1590,10 @@ export class StructInfo {
     this.methodTemplateList = []
     this.signatures = []
     this.ctor = null
-    this.implementsNames = []
     this.implementsInfos = []
     this.implemented = false
     this.compactImplementer = false
+    this.qualified = false
     this.decl = decl
     this.exported = false
     this.poisoned = false
@@ -1654,6 +1673,54 @@ export class StructInfo {
 }
 
 /**
+ * WP99 S8: a C extern variable, `declare const environ: CPtr` or
+ * `declare let optind: i32` at the top level. It is storage C owns, so it is
+ * never folded and never narrowed: each read is a fresh load of `@name`, and
+ * two reads may differ. Kept apart from `ConstInfo`, whose readers may treat
+ * the name as the value it folded to.
+ */
+export class CGlobalInfo {
+  name: string
+  /** What the name reads as: the declared type, or `CPtr` where `layout` is set. */
+  type: i32
+  /** `declare let`: the program may write it. */
+  mutable: boolean
+  exported: boolean
+  /** The declarator, whose first child is the name a diagnostic points at. */
+  decl: Node
+  origin: SourceFile
+  /**
+   * The `declare class` a struct variable is declared with, or `null`. C holds
+   * the struct itself under the name, not a pointer to it, so the name reads
+   * as its address and `readStruct` copies it out.
+   */
+  layout: StructInfo | null
+
+  constructor(name: string, type: i32, mutable: boolean, decl: Node, origin: SourceFile) {
+    this.name = name
+    this.type = type
+    this.mutable = mutable
+    this.exported = false
+    this.decl = decl
+    this.origin = origin
+    this.layout = null
+  }
+}
+
+/** One write of a `declare let` variable, which a build with threads refuses once every module is loaded. */
+export class CGlobalWrite {
+  info: CGlobalInfo
+  source: SourceFile
+  at: Node
+
+  constructor(info: CGlobalInfo, source: SourceFile, at: Node) {
+    this.info = info
+    this.source = source
+    this.at = at
+  }
+}
+
+/**
  * A module constant. It emits no symbol — every reference folds to the value —
  * so this record is the whole of its existence. The value lives in the field
  * its type selects: `intValue` for the integer widths and `boolean`,
@@ -1680,6 +1747,8 @@ export class ConstInfo {
   /** Memoised fold, and the in-progress mark that catches a cycle. */
   folded: boolean
   folding: boolean
+  /** The first constant above this one that reads it, or null (`noteLateRead`, `src/checker/constants.ts`). */
+  lateReader: ConstInfo | null
   /**
    * WP50 S3: module storage, `const sim = new Array<Sim>(4)` at the top level
    * (`src/features/module-storage/storage.ts`). It is not folded to a value: it names a global
@@ -1729,6 +1798,7 @@ export class ConstInfo {
     this.scope = null
     this.folded = false
     this.folding = false
+    this.lateReader = null
   }
 
   /** Whether `intValue` is the number itself: false for a `u64` past `i64`'s top, held as its bits. */
@@ -1934,14 +2004,16 @@ export class ImportBinding {
   sig: FunctionSig | null
   struct: StructInfo | null
   constant: ConstInfo | null
+  /** Or the C variable an `export declare const` or `export declare let` names (WP99 S8). */
+  cGlobal: CGlobalInfo | null
   /**
-   * Set instead of the three above when the specifier is a `nish:` module: the
+   * Set instead of the four above when the specifier is a `nish:` module: the
    * import names a builtin, so there is no signature to bind and no symbol to
    * declare, only the canonical spelling the builtin checkers are keyed by.
    */
   builtin: BuiltinExport | null
   /**
-   * Set instead of the four above when the imported name is an exported generic
+   * Set instead of the five above when the imported name is an exported generic
    * function (WP18 G7). There is no one signature to bind: the import names a
    * template, and each type-argument tuple a call site here picks becomes a
    * symbol of its own, defined by the module that declares it and listed in
@@ -1960,6 +2032,7 @@ export class ImportBinding {
     this.sig = null
     this.struct = null
     this.constant = null
+    this.cGlobal = null
     this.builtin = null
     this.template = null
     this.structTemplate = null
@@ -1988,35 +2061,27 @@ export class UnsafeCall {
 }
 
 /**
- * Every class and interface declared anywhere in the program, by name.
+ * Every class and interface declared anywhere in the program, by type.
  *
- * A struct name is already a program-wide symbol (`%struct.<name>` and
- * `@<name>.method`), so a collision is a broken program either way and the
- * first declaration wins here, as it does in stage0's `src/compilation.ts`.
+ * Two modules may each keep a private struct of one name (WP57 S3d), so a name
+ * finds nothing here. Two structs of one type share a symbol, which is refused,
+ * and the first declaration wins.
  */
 export class StructRegistry {
-  index: StringMap
-  /** Type id (decimal) -> index into `list` (WP57 S3a), for a walk that carries types. */
+  /** Type id (decimal) -> index into `list` (WP57 S3a). */
   typeIndex: StringMap
   list: StructInfo[]
 
   constructor() {
-    this.index = new StringMap()
     this.typeIndex = new StringMap()
     this.list = []
   }
 
   add(info: StructInfo): void {
-    if (!this.index.has(info.name)) {
-      this.index.set(info.name, this.list.length)
+    if (!this.typeIndex.has(`${info.type}`)) {
       this.typeIndex.set(`${info.type}`, this.list.length)
       this.list.push(info)
     }
-  }
-
-  get(name: string): StructInfo | null {
-    const at = this.index.get(name, -1)
-    return at < 0 ? null : this.list[at]
   }
 
   /** The struct whose `TypeTable` id is `type`, or `null`. */
@@ -2103,11 +2168,13 @@ export class CheckedProgram {
    */
   structs: StringMap
   /**
-   * Type id (decimal) -> index into `structList` (WP57 S3a): the same structs
-   * as `structs`, found by the type a value carries rather than by a name, so
-   * a walk across modules reaches a struct by its identity.
+   * Index into `structList` by type id, -1 for an id that is no struct known
+   * here (WP57 S3a): the same structs as `structs`, found by the type a value
+   * carries rather than by a name, so a walk across modules reaches a struct
+   * by its identity. It ends at the highest id recorded; read it with
+   * `structTypeAt`.
    */
-  structTypes: StringMap
+  structTypes: i32[]
   structList: StructInfo[]
   /**
    * WP93 S4: each `===` or `!==` between two function references, neither
@@ -2149,6 +2216,11 @@ export class CheckedProgram {
   /** Name -> index into `constantList`, for the constants visible here. */
   constants: StringMap
   constantList: ConstInfo[]
+  /** Name -> index into `cGlobalList`, for the C extern variables visible here (WP99 S8). */
+  cGlobals: StringMap
+  cGlobalList: CGlobalInfo[]
+  /** Every checked write of one, once per instance of a generic body that holds it. */
+  cGlobalWrites: CGlobalWrite[]
   /** Local name -> index into `builtinImportList`, for the `nish:` imports. */
   builtinImports: StringMap
   builtinImportList: BuiltinExport[]
@@ -2382,6 +2454,13 @@ export class CheckedProgram {
   nodeLocals: (Local | null)[]
   /** Identifier node id -> the module constant it names, when it is not a variable. */
   nodeConstants: (ConstInfo | null)[]
+  /**
+   * Identifier node id -> the C extern variable it reads or writes (WP99 S8),
+   * read through `cGlobalAt`: it is only as long as the last such use needs, so
+   * a module that names none pays nothing. One table serves every generic
+   * instance, because a name binds to the same variable in each.
+   */
+  nodeCGlobals: (CGlobalInfo | null)[]
   /** Call node id -> the callee, free functions and methods alike. */
   nodeCallees: (FunctionSig | null)[]
   /**
@@ -2573,7 +2652,7 @@ export class CheckedProgram {
     this.gathered = false
     this.indexReceiver = -1
     this.structs = new StringMap()
-    this.structTypes = new StringMap()
+    this.structTypes = []
     this.structList = []
     this.referenceCompares = []
     this.referenceCompareTypes = []
@@ -2585,6 +2664,9 @@ export class CheckedProgram {
     this.importsUsedAsTypes = new StringSet()
     this.constants = new StringMap()
     this.constantList = []
+    this.cGlobals = new StringMap()
+    this.cGlobalList = []
+    this.cGlobalWrites = []
     this.aliases = new StringMap()
     this.aliasList = []
     this.templates = new StringMap()
@@ -2657,6 +2739,7 @@ export class CheckedProgram {
     this.nodeTypes = new Array<i32>(nodeCount)
     this.nodeLocals = new Array<Local | null>(nodeCount)
     this.nodeConstants = new Array<ConstInfo | null>(nodeCount)
+    this.nodeCGlobals = []
     this.nodeCallees = new Array<FunctionSig | null>(nodeCount)
     this.nodeFnRefs = new Array<FunctionSig | null>(nodeCount)
     this.refCalls = []
@@ -2909,25 +2992,67 @@ export class CheckedProgram {
     return at < 0 ? null : this.structList[at]
   }
 
+  /** The index in `structList` recorded for the type id `type`, or -1. */
+  structTypeAt(type: i32): i32 {
+    return type >= 0 && type < this.structTypes.length ? this.structTypes[type] : -1
+  }
+
+  /** Record `at` as the index in `structList` of the type id `type`. */
+  setStructType(type: i32, at: i32): void {
+    while (this.structTypes.length <= type) {
+      this.structTypes.push(-1)
+    }
+    if (type >= 0 && type < this.structTypes.length) {
+      this.structTypes[type] = at
+    }
+  }
+
   /** The struct whose `TypeTable` id is `type` (WP57 S3a), or `null`. */
   structByType(type: i32): StructInfo | null {
-    const at = this.structTypes.get(`${type}`, -1)
+    const at = this.structTypeAt(type)
     return at < 0 ? null : this.structList[at]
   }
 
   /** Index of `info` in `structList` (WP57 S3a), or -1 when it is not registered here. */
   structIndex(info: StructInfo): i32 {
-    const at = this.structTypes.get(`${info.type}`, -1)
+    const at = this.structTypeAt(info.type)
     return at >= 0 && this.structList[at] === info ? at : -1
   }
 
   /** Register `info` under `name`; the caller has already checked for a clash. */
   addStruct(name: string, info: StructInfo): void {
-    if (!this.structTypes.has(`${info.type}`)) {
-      this.structTypes.set(`${info.type}`, this.structList.length)
+    if (this.structTypeAt(info.type) < 0) {
+      this.setStructType(info.type, this.structList.length)
     }
     this.structs.set(name, this.structList.length)
     this.structList.push(info)
+  }
+
+  /**
+   * Register a struct this module reaches without naming it. It is found by
+   * type; its symbol becomes a name here only when nothing has that name, so
+   * another module's exported `Node` never replaces this module's own private
+   * one (WP57 S3d).
+   */
+  addReachedStruct(info: StructInfo): void {
+    const own = this.structs.get(info.symbol, -1)
+    this.addStruct(info.symbol, info)
+    if (own >= 0) {
+      this.structs.set(info.symbol, own)
+    }
+  }
+
+  /**
+   * Move a declared struct to the type id its qualified symbol interns (WP57
+   * S3d). Called before any annotation is resolved, so nothing holds the old id.
+   * The old id then answers for no struct here, until this module reaches
+   * another module's exported struct of the name, whose id it is.
+   */
+  requalifyStruct(info: StructInfo, type: i32): void {
+    const at = this.structTypeAt(info.type)
+    this.setStructType(info.type, -1)
+    info.type = type
+    this.setStructType(type, at)
   }
 
   constant(name: string): ConstInfo | null {
@@ -2938,6 +3063,39 @@ export class CheckedProgram {
   addConstant(info: ConstInfo): void {
     this.constants.set(info.name, this.constantList.length)
     this.constantList.push(info)
+  }
+
+  /** The C extern variable called `name` in this module, or `null`. */
+  cGlobal(name: string): CGlobalInfo | null {
+    if (this.cGlobalList.length === 0) {
+      return null // asked of every name in the program, and most declare none
+    }
+    const at = this.cGlobals.get(name, -1)
+    return at < 0 ? null : this.cGlobalList[at]
+  }
+
+  /** `name` is the local one, which an import may have renamed; `info.name` stays C's. */
+  addCGlobal(name: string, info: CGlobalInfo): void {
+    this.cGlobals.set(name, this.cGlobalList.length)
+    this.cGlobalList.push(info)
+  }
+
+  /** Record that identifier node `id` names the C variable `info`. */
+  bindCGlobal(id: i32, info: CGlobalInfo): void {
+    const none: CGlobalInfo | null = null
+    while (this.nodeCGlobals.length < id) {
+      this.nodeCGlobals.push(none)
+    }
+    if (id < this.nodeCGlobals.length) {
+      this.nodeCGlobals[id] = info
+    } else {
+      this.nodeCGlobals.push(info)
+    }
+  }
+
+  /** The C variable identifier node `id` names, or `null`. */
+  cGlobalAt(id: i32): CGlobalInfo | null {
+    return id < this.nodeCGlobals.length ? this.nodeCGlobals[id] : null
   }
 
   /** The `type` alias called `name` in this module, or `null`. */
@@ -3059,6 +3217,16 @@ export class CheckedProgram {
     return at < 0 ? null : this.structTemplateList[at]
   }
 
+  /** Whether the class or interface `name` this module declares, generic or not, has a module-qualified symbol. */
+  qualifiesStruct(name: string): boolean {
+    const template = this.structTemplate(name)
+    if (template !== null && template.origin === this.source) {
+      return template.qualified()
+    }
+    const info = this.struct(name)
+    return info !== null && info.origin === this.source && info.qualified
+  }
+
   addStructTemplate(info: StructTemplateInfo): void {
     this.addStructTemplateAs(info.sourceName, info)
   }
@@ -3085,7 +3253,7 @@ export class CheckedProgram {
   }
 
   /**
-   * The arguments a mangled struct name was instantiated at, wherever the
+   * The arguments the struct id `type` was instantiated at, wherever the
    * layout came from (WP18 G7).
    *
    * Answered off the *layout* rather than off this module's request log, so
@@ -3095,8 +3263,8 @@ export class CheckedProgram {
    * — while `structInstance` above must not, because "has this module already
    * registered one?" is what tells two modules declaring one template apart.
    */
-  structArguments(name: string): StructInstantiation | null {
-    const info = this.struct(name)
+  structArguments(type: i32): StructInstantiation | null {
+    const info = this.structByType(type)
     return info === null ? null : info.instance
   }
 
@@ -3268,7 +3436,7 @@ export const inlineElementStruct = (
   if (!table.isStruct(elem)) {
     return null
   }
-  const info = program.struct(table.nameOf(elem))
+  const info = program.structByType(elem)
   if (info === null || info.kind !== STRUCT_INTERFACE || info.implemented) {
     return null
   }

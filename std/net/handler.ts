@@ -66,6 +66,19 @@
  * buffer grows to the body it holds, so a handler holds at most its slots
  * times the cap in bodies. `docs/security/handler.md` is the record.
  *
+ * **An overloaded server can answer the newest request first, and shed.** A
+ * program that takes fewer requests a turn than arrive leaves the rest queued,
+ * and first in, first out then answers every one of them late. With
+ * `HandlerLimits.lifoAfterMs` set, `take` gives out the newest request while
+ * the oldest has waited longer than that; with `HandlerLimits.shedAfterMs`
+ * set, `wait` answers a request queued longer than that 503 with `Retry-After`
+ * itself, so none is left waiting behind newer ones for good.
+ * `HttpHandler.oldestWaitMs` is the age both compare. A connection has at
+ * most one request in the queue, so its answers keep their order. The rest of
+ * its pipeline may count as new or go after the other connections' requests:
+ * which is not promised, so newest first alone does not share the server
+ * fairly between connections. Ages are as of the last `wait`.
+ *
  * **A compressed body is decoded under its own cap.** A body sent with one
  * `Content-Encoding` of `gzip`, `x-gzip` or `deflate` is decoded before the
  * program takes it, into at most `HandlerLimits.maxDecoded` bytes (one MiB):
@@ -206,6 +219,9 @@ const HANDLER_ACCEPT_REST: i64 = 100000000
 /** How often, at most, `wait` looks for a body past `bodyTimeout`: a second, in nanoseconds. */
 const HANDLER_BODY_SWEEP: i64 = 1000000000
 const HANDLER_NANOS_PER_MS: i64 = 1000000
+/** The problem object of the 503 a request queued past `shedAfterMs` is answered with: fixed text, made once, so that shedding builds no JSON. */
+const HANDLER_SHED_PROBLEM: string =
+  '{"type":"about:blank","title":"Service Unavailable","status":503,"detail":"the request waited too long to be served"}'
 /** `handlerFormByte`'s count of bytes taken, in its bits above the byte. */
 const HANDLER_TOOK_ONE: i32 = 256
 const HANDLER_TOOK_THREE: i32 = 768
@@ -275,12 +291,40 @@ export class HandlerLimits {
    * to this as well as to `http.maxBody`.
    */
   maxDecoded: i32 = 1048576
+  /**
+   * Milliseconds the oldest queued request may have waited before `take`
+   * gives out the newest one instead: while the queue is that far behind, the
+   * requests most likely to have a client still waiting are answered first,
+   * and the oldest are answered once it catches up. 0 (the default) always
+   * takes the oldest. Ages are as of the last `wait`. A pipelined request may
+   * count as new or go after the rest of the queue: which is not promised, so
+   * this alone does not share the server fairly between connections.
+   *
+   * Alone it also leaves an old request
+   * waiting while newer ones keep arriving, often until `http.idleTimeout`
+   * closes its connection unanswered, so set `shedAfterMs` above it too. At
+   * least 0.
+   */
+  lifoAfterMs: i32 = 0
+  /**
+   * Milliseconds a whole request may wait in the queue: at the end of each
+   * `wait` the handler answers those queued longer 503 with `Retry-After: 1`,
+   * and no step runs for them. `take` does not check it, so a request that
+   * passes the limit after that `wait` may still be handed over.
+   * Call `wait(0)` while `ready()` is true: a longer `wait` may block with
+   * requests still queued, and shed them when it returns. An answer can queue
+   * the next request of its connection, so ask `ready()` after the last
+   * answer. 0 (the default) sheds nothing. At or below
+   * `lifoAfterMs` it leaves that nothing to reorder. At least 0.
+   */
+  shedAfterMs: i32 = 0
 
   /**
    * The defaults: 256 slots, a 64 KiB JSON buffer, 256 events a turn and no
    * wait for a batch of them, a 30 second body timeout, a one MiB cap on a
-   * decoded body, and the carrier's own defaults with the body cap lowered to
-   * one MiB. Set a field to tune it.
+   * decoded body, a queue taken oldest first with nothing shed, and the
+   * carrier's own defaults with the body cap lowered to one MiB. Set a field
+   * to tune it.
    */
   constructor() {
     this.http = new Http1Config()
@@ -331,6 +375,11 @@ export class HttpRequest {
    * @internal Stamped and checked by `HttpHandler` in this module to close a connection whose body trickles past `bodyTimeout`.
    */
   since: i64 = 0
+  /**
+   * When the whole request was queued for `take` (`monotonicNanos`): the turn's time inside `wait`, else the clock's.
+   * @internal Stamped by `HttpHandler` in this module, which measures the queue's age from it.
+   */
+  queuedAt: i64 = 0
   /** The index `Router.add` answered for the route, or a negative `ROUTER_*` code. */
   route: i32 = 0
   /**
@@ -399,6 +448,11 @@ export class HttpRequest {
    * @internal Advanced by `HttpHandler` in this module as `write` keeps what the carrier had no room for.
    */
   pendingEnd: i32 = 0
+  /**
+   * The body bytes `holdBody` counted for its response, or 0.
+   * @internal Set by `HttpHandler.holdBody` and cleared as the request goes back.
+   */
+  held: i32 = 0
   /**
    * The steps `before` has still to hand out, one bit each; loaded from the router by the first `before`.
    * @internal Moved only by `HttpHandler.before` in this module.
@@ -766,6 +820,17 @@ export class HttpRequest {
   }
 }
 
+/** A ring of queued requests' places in the pool: `count` of them in `places`, from `start`. */
+class HandlerQueue {
+  places: i32[]
+  start: i32 = 0
+  count: i32 = 0
+
+  constructor() {
+    this.places = new Array<i32>(16)
+  }
+}
+
 /**
  * The HTTP/1.1 server: a carrier, its readiness loop, a router and a pool of
  * requests. One per thread; nothing in it is shared.
@@ -798,8 +863,23 @@ export class HttpHandler {
   /** Every request the pool has made, and the indices of the free ones. */
   private requests: HttpRequest[]
   private free: i32[]
-  /** Whole requests waiting for `take`, a ring of `queue.length` with `queueCount` from `queueStart`. */
-  private queue: i32[]
+  /** The sum of `held` over every request. Each is below 2^31, and 2^33 requests do not fit in memory, so it never wraps. */
+  private heldTotal: u64 = 0
+  /**
+   * Whole requests waiting for `take`. A request joins a queue at the end and
+   * leaves from either end, so each stays in `queuedAt` order and its head is
+   * its oldest. With `lifoAfterMs` set, one queued while `arriving` is false
+   * is in `behind`, which is only taken from the head: a connection that
+   * pipelines would otherwise have the newest request after each answer, and
+   * be served every one it had sent ahead of the others. One queued while
+   * `arriving` is true is in `queue`.
+   */
+  private queue: HandlerQueue
+  private behind: HandlerQueue
+  /** Whether `wait` is past its poll, so `turnAt` is the time now and `enqueue` need not read the clock. */
+  private turning: boolean = false
+  /** Whether a request queued now is completed by the bytes `wait` is reading, with every answer before it on its connection already made. */
+  private arriving: boolean = false
   /** Per slot: its generation, its request (-1 for none), and whether it holds a connection. */
   private slotGen: i32[]
   private current: i32[]
@@ -830,6 +910,10 @@ export class HttpHandler {
   private typeValue: u8[][]
   private allowNames: u8[][]
   private allowValues: u8[][]
+  /** The fields and the body of the 503 `shedOverdue` answers. */
+  private shedNames: u8[][]
+  private shedValues: u8[][]
+  private shedBody: u8[]
   /** Each `Allow` value made, by the bit mask of the methods it lists: made once a mask and kept. */
   private allowMasks: i64[]
   private allowBytes: u8[][]
@@ -855,6 +939,11 @@ export class HttpHandler {
    * @internal Read by std/net/upstream.ts, whose `pump` compares it with the last turn it saw to run once per handler turn.
    */
   turnAt: i64 = 0
+  /** `lifoAfterMs` and `shedAfterMs` in nanoseconds, 0 for off. */
+  private lifoAfter: i64 = 0
+  private shedAfter: i64 = 0
+  /** How many requests `shedOverdue` answered. */
+  private shedCount: i64 = 0
   /** When `wait` next looks for a body past `bodyTimeout`. */
   private bodyCheckAt: i64 = 0
   private listener: i32 = 0
@@ -863,8 +952,6 @@ export class HttpHandler {
    * @internal Read by std/net/upstream.ts to add its upstream sockets to the same loop, so one `wait` serves both.
    */
   loop: i32 = 0
-  private queueStart: i32 = 0
-  private queueCount: i32 = 0
   private owedCount: i32 = 0
   /** `HandlerLimits.maxDecoded`, 0 to decode nothing. */
   private maxDecoded: i32 = 0
@@ -887,9 +974,9 @@ export class HttpHandler {
    * open it with `limits.listen`, since a listener from `tcpListen` stays on
    * descriptors whatever `ring` says.
    * @param limits the caps and timeouts. `slots`, `jsonBytes`, `maxEvents`,
-   *   `bodyTimeout`, `minEvents` and `maxWaitMs` are read once here, so
-   *   changing them later has no effect; `http` is kept by the carrier, which reads its timeouts and
-   *   caps live
+   *   `bodyTimeout`, `minEvents`, `maxWaitMs`, `lifoAfterMs` and
+   *   `shedAfterMs` are read once here, so changing them later has no effect;
+   *   `http` is kept by the carrier, which reads its timeouts and caps live
    * @param listener the listening socket's descriptor, still the program's to close
    * @param router the routes, which the handler keeps and consults at each request head
    * @param loop a readiness loop from `pollCreate` for the handler to own, or
@@ -907,13 +994,16 @@ export class HttpHandler {
     this.bodyTimeout = toI64(limits.bodyTimeout) * HANDLER_NANOS_PER_MS
     this.minEvents = limits.minEvents
     this.maxWaitMs = limits.maxWaitMs
+    this.lifoAfter = toI64(limits.lifoAfterMs) * HANDLER_NANOS_PER_MS
+    this.shedAfter = toI64(limits.shedAfterMs) * HANDLER_NANOS_PER_MS
     this.server = new Http1Server(limits.http, listener, limits.slots)
     this.router = router
     this.listener = listener
     this.outputSize = limits.http.outputSize
     this.requests = []
     this.free = []
-    this.queue = new Array<i32>(16)
+    this.queue = new HandlerQueue()
+    this.behind = new HandlerQueue()
     this.slotGen = handlerInts(limits.slots, HANDLER_ZERO)
     this.current = handlerInts(limits.slots, -1)
     this.open = handlerFlags(limits.slots)
@@ -932,6 +1022,9 @@ export class HttpHandler {
     this.allowNames = [contentType, httpFieldBytes("allow")]
     // The `Allow` value, `allowValues[1]`, is set for each 405.
     this.allowValues = [this.problemType, this.problemType]
+    this.shedNames = [contentType, httpFieldBytes("retry-after")]
+    this.shedValues = [this.problemType, httpFieldBytes("1")]
+    this.shedBody = httpFieldBytes(HANDLER_SHED_PROBLEM)
     this.allowMasks = []
     this.allowBytes = []
     this.noFields = []
@@ -992,7 +1085,8 @@ export class HttpHandler {
   /**
    * One turn of the loop: waits up to `timeoutMs` (-1 for no limit) for a
    * socket to be ready, accepts, reads and writes what is, closes the
-   * connections past their timeouts, and answers how many whole requests
+   * connections past their timeouts, answers 503 to the requests queued
+   * longer than `HandlerLimits.shedAfterMs`, and says how many whole requests
    * are waiting for `take`.
    * @param timeoutMs the longest to block, in milliseconds, or -1 to block until something is ready
    * @returns how many whole requests are queued for `take` after this turn,
@@ -1022,7 +1116,7 @@ export class HttpHandler {
         timeout = rest
       }
     }
-    if (this.deferring && this.queueCount > 0) {
+    if (this.deferring && this.waiting() > 0) {
       // A send `flush` made let a parked request in: it is ready now. Only
       // owed sends can do that; without `deferSends` a request left queued
       // is the program's to take, and the turn blocks as it always has.
@@ -1035,6 +1129,7 @@ export class HttpHandler {
         : pollWait(this.loop, this.readyFds, timeout)
     const now: i64 = monotonicNanos()
     this.turnAt = now
+    this.turning = true
     const fds: i32[] = this.readyFds
     // Two numbers an event; the literal bound keeps `2 * k + 1` in an `i32`.
     for (let k: i32 = 0; k < n && k < 1048576; k++) {
@@ -1053,11 +1148,16 @@ export class HttpHandler {
         }
       } else if (token >= 0 && this.server.holds(token)) {
         if ((bits & HANDLER_READ_BITS) !== 0) {
+          // A request under way before this read has what follows it wait for
+          // its answer; one still being read is what the read may complete.
+          const r: HttpRequest | null = this.requestAt(this.currentOf(token))
+          this.arriving = r === null || r.state === HANDLER_READING
           this.server.readable(token)
         } else {
           this.server.writable(token)
         }
         this.drive(token)
+        this.arriving = false
       }
     }
     if (this.server.expire(now) > 0) {
@@ -1067,7 +1167,11 @@ export class HttpHandler {
       this.bodyCheckAt = handlerLater(now, HANDLER_BODY_SWEEP)
       this.expireBodies(now)
     }
-    return this.queueCount
+    if (this.shedAfter > 0) {
+      this.shedOverdue()
+    }
+    this.turning = false
+    return this.waiting()
   }
 
   /**
@@ -1181,6 +1285,30 @@ export class HttpHandler {
   }
 
   /**
+   * How many requests the handler answered 503 because they were queued longer than `HandlerLimits.shedAfterMs`.
+   * @returns the count since the handler was made, 0 while `shedAfterMs` is 0
+   */
+  shed(): i64 {
+    return this.shedCount
+  }
+
+  /**
+   * How long the oldest request waiting for `take` had been queued when the
+   * last `wait` heard its sockets: the age `HandlerLimits.lifoAfterMs` and
+   * `shedAfterMs` are compared with, and a measure of overload to export.
+   * Requests whose connection closed while queued do not count.
+   * @returns whole milliseconds, or 0 when nothing is queued or it all came in the last turn
+   */
+  oldestWaitMs(): i32 {
+    const r: HttpRequest | null = this.oldest()
+    if (r === null) {
+      return 0
+    }
+    const ms: i64 = this.queuedFor(r) / HANDLER_NANOS_PER_MS
+    return ms > toI64(2147483647) ? toI32(2147483647) : toI32(ms)
+  }
+
+  /**
    * Takes `slot`'s events until it needs the socket again, then sends what it
    * holds and re-arms it, or closes it once it is over. While `owable` allows,
    * the send waits for `flush`, so the answers behind this one go out with it.
@@ -1271,19 +1399,111 @@ export class HttpHandler {
     return at >= 0 && at < toI32(this.requests.length) ? this.requests[at] : null
   }
 
-  /** The request at the head of the queue, or null when the queue is empty. */
-  private queued(): HttpRequest | null {
-    const start: i32 = this.queueStart
-    if (this.queueCount <= 0 || start < 0 || start >= toI32(this.queue.length)) {
-      return null
-    }
-    return this.requestAt(this.queue[start])
+  /** How many requests are queued. */
+  private waiting(): i32 {
+    return handlerAdd(this.queue.count, this.behind.count)
   }
 
-  /** Drops the request at the head of the queue. */
-  private dequeue(): void {
-    this.queueStart = handlerRing(this.queueStart, 1, toI32(this.queue.length))
-    this.queueCount = handlerSub(this.queueCount, 1)
+  /** The request at one end of `q`, its tail or its head, or null when it is empty. */
+  private endOf(q: HandlerQueue, tail: boolean): HttpRequest | null {
+    if (q.count <= 0) {
+      return null
+    }
+    const at: i32 = tail ? handlerRing(q.start, handlerSub(q.count, 1), toI32(q.places.length)) : q.start
+    if (at < 0 || at >= toI32(q.places.length)) {
+      return null
+    }
+    return this.requestAt(q.places[at])
+  }
+
+  /** The queue `queued(newest)` answers from: `queue` for the newest, else the one with the older head. */
+  private source(newest: boolean): HandlerQueue {
+    if (newest || this.behind.count === 0) {
+      return this.queue
+    }
+    const a: HttpRequest | null = this.endOf(this.queue, false)
+    const b: HttpRequest | null = this.endOf(this.behind, false)
+    return a !== null && (b === null || a.queuedAt <= b.queuedAt) ? this.queue : this.behind
+  }
+
+  /** The newest request in `queue`, or the oldest of all; null when there is none. */
+  private queued(newest: boolean): HttpRequest | null {
+    return this.endOf(this.source(newest), newest)
+  }
+
+  /** Drops the request `queued(newest)` answers. */
+  private dequeue(newest: boolean): void {
+    const q: HandlerQueue = this.source(newest)
+    if (q.count <= 0) {
+      return
+    }
+    if (!newest) {
+      q.start = handlerRing(q.start, 1, toI32(q.places.length))
+    }
+    q.count = handlerSub(q.count, 1)
+  }
+
+  /** The oldest queued request whose connection is open, or null; the closed ones ahead of it are handed back. */
+  private oldest(): HttpRequest | null {
+    while (this.waiting() > 0) {
+      const r: HttpRequest | null = this.queued(false)
+      if (r !== null && this.live(r)) {
+        return r
+      }
+      this.dequeue(false)
+      if (r !== null) {
+        this.release(r)
+      }
+    }
+    return null
+  }
+
+  /** The nanoseconds `r` had been queued when this turn began. */
+  private queuedFor(r: HttpRequest): i64 {
+    return handlerSince(r.queuedAt, this.turnAt)
+  }
+
+  /**
+   * Whether `take` gives out the newest request: the oldest has waited past
+   * `lifoAfterMs`, and `queue` has one. With only `behind` left, its oldest goes.
+   */
+  private newestFirst(): boolean {
+    if (this.lifoAfter <= 0) {
+      return false
+    }
+    const r: HttpRequest | null = this.oldest()
+    return r !== null && this.queue.count > 0 && this.queuedFor(r) > this.lifoAfter
+  }
+
+  /**
+   * Answers 503 to every request queued longer than `shedAfterMs`. The answer
+   * may let a connection's next request into the queue; that one is stamped
+   * with this turn, so the walk ends.
+   */
+  private shedOverdue(): void {
+    let r: HttpRequest | null = this.oldest()
+    while (r !== null && this.queuedFor(r) > this.shedAfter) {
+      this.dequeue(false)
+      r.state = HANDLER_HELD
+      // Saturates, as `sent` does.
+      this.shedCount = handlerLater(this.shedCount, toI64(1))
+      const body: u8[] = this.shedBody
+      const sent: i32 = this.sendFieldsCore(
+        r,
+        toI32(503),
+        this.shedNames,
+        this.shedValues,
+        body,
+        HANDLER_ZERO,
+        toI32(body.length)
+      )
+      // Held above, with a status in range, so it is not refused; were it,
+      // the request goes back rather than staying held.
+      if (sent === HANDLER_REFUSED) {
+        this.release(r)
+      }
+      r = this.oldest()
+    }
   }
 
   /** Sends what `slot` holds and re-arms it, or closes it once it is over; enqueues a parked request once there is room. */
@@ -1516,28 +1736,68 @@ export class HttpHandler {
     r.decodedFrom = coding
   }
 
+  /**
+   * Queues `r`, stamped with the time now: the turn's inside `wait`, and the
+   * clock's for one that an answer between two turns lets in, since the
+   * program may have worked long since the last.
+   */
   private enqueue(r: HttpRequest): void {
     r.state = HANDLER_QUEUED
-    const old: i32[] = this.queue
-    const size: i32 = toI32(old.length)
-    if (this.queueCount >= size) {
-      const grown: i32[] = handlerInts(handlerAdd(size, size), -1)
-      for (let k: i32 = 0; k < size && k < toI32(grown.length); k++) {
-        const from: i32 = handlerRing(this.queueStart, k, size)
-        if (from >= 0 && from < toI32(old.length)) {
-          grown[k] = old[from]
-        }
-      }
-      this.queue = grown
-      this.queueStart = 0
+    r.queuedAt = this.turning ? this.turnAt : monotonicNanos()
+    const q: HandlerQueue = this.lifoAfter > 0 && !this.arriving ? this.behind : this.queue
+    if (q.count >= toI32(q.places.length)) {
+      this.makeRoom(q)
     }
-    const queue: i32[] = this.queue
+    const places: i32[] = q.places
     // `handlerRing` answers in `[0, size)` for a queue of `size` places.
-    const end: i32 = handlerRing(this.queueStart, this.queueCount, toI32(queue.length))
-    if (end >= 0 && end < toI32(queue.length)) {
-      queue[end] = r.index
-      this.queueCount = handlerAdd(this.queueCount, 1)
+    const end: i32 = handlerRing(q.start, q.count, toI32(places.length))
+    if (end >= 0 && end < toI32(places.length)) {
+      places[end] = r.index
+      q.count = handlerAdd(q.count, 1)
     }
+  }
+
+  /**
+   * Makes room in a full queue: hands back the requests whose connection
+   * closed, and doubles the ring only when the open ones fill over half of it.
+   * Taken newest first, an old request would otherwise keep every closed one
+   * behind it, and the queue would grow with the clients that hang up.
+   */
+  private makeRoom(q: HandlerQueue): void {
+    const old: i32[] = q.places
+    const size: i32 = toI32(old.length)
+    const count: i32 = q.count
+    let kept: i32 = 0
+    for (let k: i32 = 0; k < count && k < size; k++) {
+      const from: i32 = handlerRing(q.start, k, size)
+      const r: HttpRequest | null = from >= 0 && from < toI32(old.length) ? this.requestAt(old[from]) : null
+      if (r === null) {
+        continue
+      }
+      if (!this.live(r)) {
+        this.release(r)
+        continue
+      }
+      // `kept` is at most `k`, so this place has been read.
+      const to: i32 = handlerRing(q.start, kept, size)
+      if (to >= 0 && to < toI32(old.length)) {
+        old[to] = r.index
+        kept = handlerAdd(kept, 1)
+      }
+    }
+    q.count = kept
+    if (handlerAdd(kept, kept) <= size) {
+      return
+    }
+    const grown: i32[] = handlerInts(handlerAdd(size, size), -1)
+    for (let k: i32 = 0; k < kept && k < toI32(grown.length); k++) {
+      const from: i32 = handlerRing(q.start, k, size)
+      if (from >= 0 && from < toI32(old.length)) {
+        grown[k] = old[from]
+      }
+    }
+    q.places = grown
+    q.start = 0
   }
 
   /** `H1_WRITE`: the carrier has room again for the response under way. */
@@ -1613,9 +1873,33 @@ export class HttpHandler {
     return r
   }
 
+  /**
+   * The body bytes counted by `holdBody` for responses that have not ended.
+   * @internal Read by `nish/net/static` for `StaticLimits.maxWaitingBytes`.
+   */
+  heldBytes(): i64 {
+    return toI64(this.heldTotal)
+  }
+
+  /**
+   * Counts `n` body bytes against `r` until its response ends in any way:
+   * `release` is the one way a request goes back, and it takes them off.
+   * @internal Called by `nish/net/static` once `tryStart` has begun the response.
+   */
+  holdBody(r: HttpRequest, n: i32): void {
+    if (r.state === HANDLER_STREAMING && r.held === 0 && n > 0) {
+      r.held = n
+      this.heldTotal = this.heldTotal + toU64(n)
+    }
+  }
+
   private release(r: HttpRequest): void {
     if (r.state === HANDLER_FREE) {
       return
+    }
+    if (r.held > 0) {
+      this.heldTotal = this.heldTotal - toU64(r.held)
+      r.held = 0
     }
     r.state = HANDLER_FREE
     this.free.push(r.index)
@@ -1707,23 +1991,25 @@ export class HttpHandler {
 
   /**
    * Whether a whole request is waiting for `take`. Requests whose connection
-   * closed while queued are handed back here, and a body that decoded past
-   * `maxDecoded` (413) or did not decode (400) is answered here.
+   * closed while queued are handed back here as they are reached, and a body
+   * that decoded past `maxDecoded` (413) or did not decode (400) is answered
+   * here.
    * @returns true when `take` will give out a request whose connection is still open
    */
   ready(): boolean {
-    while (this.queueCount > 0) {
-      const r: HttpRequest | null = this.queued()
+    while (this.waiting() > 0) {
+      const newest: boolean = this.newestFirst()
+      const r: HttpRequest | null = this.queued(newest)
       if (r === null) {
-        // A place that names no request: none is ever queued, but it is passed over all the same.
-        this.dequeue()
+        // `newestFirst` passed over the last ones, or a place names no request: none ever does.
+        this.dequeue(newest)
         continue
       }
       const live: boolean = this.live(r)
       if (live && r.refusal === 0) {
         return true
       }
-      this.dequeue()
+      this.dequeue(newest)
       if (live) {
         r.state = HANDLER_HELD
         let sent: i32 = HANDLER_REFUSED
@@ -1756,7 +2042,9 @@ export class HttpHandler {
 
   /**
    * The next whole request, which the program now owes an answer, or null when none is `ready`.
-   * @returns the oldest queued request, the program's until it answers it, or null
+   * @returns the oldest queued request, or the newest while the oldest has
+   *   waited longer than `HandlerLimits.lifoAfterMs`; the program's until it
+   *   answers it, or null
    */
   take(): HttpRequest | null {
     return this.next()
@@ -1764,14 +2052,20 @@ export class HttpHandler {
 
   /**
    * The next whole request, as `take` hands it over, or null when none is `ready`.
-   * @returns the oldest queued request, the program's until it answers it, or null
+   * @returns the oldest queued request, or the newest while the oldest has
+   *   waited longer than `HandlerLimits.lifoAfterMs`; the program's until it
+   *   answers it, or null
    */
   next(): HttpRequest | null {
-    const r: HttpRequest | null = this.ready() ? this.queued() : null
+    if (!this.ready()) {
+      return null
+    }
+    const newest: boolean = this.newestFirst()
+    const r: HttpRequest | null = this.queued(newest)
     if (r === null) {
       return null
     }
-    this.dequeue()
+    this.dequeue(newest)
     r.state = HANDLER_HELD
     return r
   }
@@ -2114,9 +2408,10 @@ export class HttpHandler {
     const want: i32 = handlerAdd(live, len)
     if (handlerSub(toI32(r.pending.length), r.pendingEnd) < len) {
       if (r.pendingStart > 0 || toI32(r.pending.length) < want) {
+        // A held body gets its room at once: a buffer grown out of is not given back while the program runs.
         const target: u8[] =
           toI32(r.pending.length) < want
-            ? handlerBytes(handlerGrown(toI32(r.pending.length), want))
+            ? handlerBytes(handlerGrown(toI32(r.pending.length), want < r.held ? r.held : want))
             : r.pending
         if (!tryCopyBytes(target, HANDLER_ZERO, r.pending, r.pendingStart, live)) {
           return false
@@ -2759,6 +3054,9 @@ const handlerLimitsFault = (limits: HandlerLimits): string => {
   }
   if (limits.minEvents < 1 || limits.maxWaitMs < 0 || limits.maxWaitMs > HANDLER_MAX_WAIT_MS) {
     return `HttpHandler: minEvents ${limits.minEvents} and maxWaitMs ${limits.maxWaitMs} need at least 1 and 0 to ${HANDLER_MAX_WAIT_MS}`
+  }
+  if (limits.lifoAfterMs < 0 || limits.shedAfterMs < 0) {
+    return `HttpHandler: lifoAfterMs ${limits.lifoAfterMs} and shedAfterMs ${limits.shedAfterMs} need at least 0`
   }
   return ""
 }

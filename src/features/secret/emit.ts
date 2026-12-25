@@ -60,7 +60,7 @@ const emitZeroStorage = (emitter: Emitter, value: string, type: i32): void => {
     emitVolatileZero(emitter, data, bytes)
     return
   }
-  const info = emitter.program.struct(table.nameOf(type))
+  const info = emitter.program.structByType(type)
   if (info === null) {
     process.exit(
       internalErrorFor(

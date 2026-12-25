@@ -53,5 +53,5 @@ The stem never reaches the IR (`emitProgram` is not handed it), so changing `out
 
 If this is skipped, the stage takes option 1.
 
-This changes `src/`, so it follows the rolling freeze and the `wasi` and `performance` runs in CLAUDE.md.
+This changes `src/`, so it follows the rolling freeze and the `wasi` and `selfhost` runs in CLAUDE.md.
 Likely files: `src/driver/compilation.ts` (`outputStems` near line 5468, `pathStem` near line 5585, the resolver that sets a package module's `name`), `src/codegen/ir.ts` (`sourceFileName`), `tests/link/` or `tests/run.js`, `tests/self/goldens/checked/`.

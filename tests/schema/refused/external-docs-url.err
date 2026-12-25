@@ -1,0 +1,1 @@
+schema: refused/external-docs-url.json: #/properties/a/externalDocs/url: `url` is not a string

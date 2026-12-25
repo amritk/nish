@@ -1,6 +1,7 @@
 {
   "$schema": "https://registry.scalar.com/@scalar/schemas/config",
   "scalar": "2.0.0",
+  "publishOnMerge": true,
   "info": {
     "title": "Nish",
     "description": "Nish compiles TypeScript ahead of time to fast native binaries for x86_64, ARM64 and WebAssembly. No interpreter, no JIT, no garbage collector: just one small executable."
@@ -300,6 +301,18 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/cross-compiling" }]
                 }
               },
+              "/releasing-binaries": {
+                "type": "page",
+                "title": "Releasing binaries",
+                "filepath": "docs/guide/using-nish/releasing-binaries.md",
+                "head": {
+                  "title": "Releasing binaries · Nish",
+                  "meta": [{ "property": "og:title", "content": "Releasing binaries" }],
+                  "links": [
+                    { "rel": "canonical", "href": "https://nishlang.com/using-nish/releasing-binaries" }
+                  ]
+                }
+              },
               "/agent-skills": {
                 "type": "page",
                 "title": "Agent skills",
@@ -315,8 +328,8 @@
                 "title": "The compatibility dialect",
                 "filepath": "docs/guide/using-nish/compat.md",
                 "head": {
-                  "title": "The compatibility dialect · Nish",
-                  "meta": [{ "property": "og:title", "content": "The compatibility dialect" }],
+                  "title": "The compatibility dialect · Using Nish · Nish",
+                  "meta": [{ "property": "og:title", "content": "The compatibility dialect · Using Nish" }],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/compat" }]
                 }
               },
@@ -340,6 +353,30 @@
                   "title": "Calling Nish from other languages · Nish",
                   "meta": [{ "property": "og:title", "content": "Calling Nish from other languages" }],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/interop" }]
+                }
+              },
+              "/building-a-library": {
+                "type": "page",
+                "title": "Building a library for C",
+                "filepath": "docs/guide/using-nish/building-a-library.md",
+                "head": {
+                  "title": "Building a library for C · Nish",
+                  "meta": [{ "property": "og:title", "content": "Building a library for C" }],
+                  "links": [
+                    { "rel": "canonical", "href": "https://nishlang.com/using-nish/building-a-library" }
+                  ]
+                }
+              },
+              "/store": {
+                "type": "page",
+                "title": "The Nish store: sharing state with a page",
+                "filepath": "docs/guide/using-nish/store.md",
+                "head": {
+                  "title": "The Nish store: sharing state with a page · Nish",
+                  "meta": [
+                    { "property": "og:title", "content": "The Nish store: sharing state with a page" }
+                  ],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/store" }]
                 }
               },
               "/c-import": {
@@ -468,7 +505,7 @@
                 "type": "link",
                 "title": "Demos",
                 "icon": "phosphor/regular/play-circle",
-                "to": "https://demos.nishlang.com/",
+                "url": "https://demos.nishlang.com/",
                 "newTab": true
               },
               "/networking": {
@@ -479,6 +516,16 @@
                   "title": "Networking · Nish",
                   "meta": [{ "property": "og:title", "content": "Networking" }],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/networking" }]
+                }
+              },
+              "/datagram-server": {
+                "type": "page",
+                "title": "A fixed-tick datagram server",
+                "filepath": "docs/guide/using-nish/datagram-server.md",
+                "head": {
+                  "title": "A fixed-tick datagram server · Nish",
+                  "meta": [{ "property": "og:title", "content": "A fixed-tick datagram server" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/datagram-server" }]
                 }
               },
               "/unix-sockets": {
@@ -647,6 +694,16 @@
                   ]
                 }
               },
+              "/schema-classes": {
+                "type": "page",
+                "title": "Classes from a JSON Schema",
+                "filepath": "docs/guide/using-nish/schema-classes.md",
+                "head": {
+                  "title": "Classes from a JSON Schema · Nish",
+                  "meta": [{ "property": "og:title", "content": "Classes from a JSON Schema" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/schema-classes" }]
+                }
+              },
               "/websocket": {
                 "type": "page",
                 "title": "WebSocket",
@@ -697,6 +754,16 @@
                   "title": "Dates and times · Nish",
                   "meta": [{ "property": "og:title", "content": "Dates and times" }],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/dates-and-times" }]
+                }
+              },
+              "/typed-json": {
+                "type": "page",
+                "title": "Typed JSON",
+                "filepath": "docs/guide/using-nish/typed-json.md",
+                "head": {
+                  "title": "Typed JSON · Nish",
+                  "meta": [{ "property": "og:title", "content": "Typed JSON" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/typed-json" }]
                 }
               },
               "/json-lines": {
@@ -840,19 +907,258 @@
                       ]
                     }
                   },
-                  "/semantics-decisions": {
+                  "/memory-model": {
                     "type": "page",
-                    "title": "Semantics decisions",
-                    "filepath": "docs/reference/language/semantics-decisions.md",
+                    "title": "Memory model",
+                    "filepath": "docs/reference/language/memory-model.md",
                     "head": {
-                      "title": "Semantics decisions · Nish",
-                      "meta": [{ "property": "og:title", "content": "Semantics decisions" }],
+                      "title": "Memory model · Nish",
+                      "meta": [{ "property": "og:title", "content": "Memory model" }],
                       "links": [
-                        {
-                          "rel": "canonical",
-                          "href": "https://nishlang.com/reference/language/semantics-decisions"
-                        }
+                        { "rel": "canonical", "href": "https://nishlang.com/reference/language/memory-model" }
                       ]
+                    }
+                  },
+                  "/semantics-decisions": {
+                    "type": "group",
+                    "title": "Semantics decisions",
+                    "children": {
+                      "/": {
+                        "type": "page",
+                        "title": "Overview",
+                        "filepath": "docs/reference/language/semantics-decisions.md",
+                        "head": {
+                          "title": "Semantics decisions · Nish",
+                          "meta": [{ "property": "og:title", "content": "Semantics decisions" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/language/semantics-decisions/"
+                            }
+                          ]
+                        }
+                      },
+                      "/target-overflow-and-linkage-flags": {
+                        "type": "page",
+                        "title": "Target, overflow and linkage flags",
+                        "filepath": "docs/reference/language/semantics-decisions/target-overflow-and-linkage-flags.md",
+                        "head": {
+                          "title": "Target, overflow and linkage flags · Nish",
+                          "meta": [
+                            { "property": "og:title", "content": "Target, overflow and linkage flags" }
+                          ],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/language/semantics-decisions/target-overflow-and-linkage-flags"
+                            }
+                          ]
+                        }
+                      },
+                      "/the-cpu-level": {
+                        "type": "page",
+                        "title": "The CPU level",
+                        "filepath": "docs/reference/language/semantics-decisions/the-cpu-level.md",
+                        "head": {
+                          "title": "The CPU level · Nish",
+                          "meta": [{ "property": "og:title", "content": "The CPU level" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/language/semantics-decisions/the-cpu-level"
+                            }
+                          ]
+                        }
+                      },
+                      "/profile-guided-builds": {
+                        "type": "page",
+                        "title": "Profile-guided builds",
+                        "filepath": "docs/reference/language/semantics-decisions/profile-guided-builds.md",
+                        "head": {
+                          "title": "Profile-guided builds · Nish",
+                          "meta": [{ "property": "og:title", "content": "Profile-guided builds" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/language/semantics-decisions/profile-guided-builds"
+                            }
+                          ]
+                        }
+                      },
+                      "/the-debug-arena": {
+                        "type": "page",
+                        "title": "The debug arena",
+                        "filepath": "docs/reference/language/semantics-decisions/the-debug-arena.md",
+                        "head": {
+                          "title": "The debug arena · Nish",
+                          "meta": [{ "property": "og:title", "content": "The debug arena" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/language/semantics-decisions/the-debug-arena"
+                            }
+                          ]
+                        }
+                      },
+                      "/diagnostics-and-debugging-flags": {
+                        "type": "page",
+                        "title": "Diagnostics and debugging flags",
+                        "filepath": "docs/reference/language/semantics-decisions/diagnostics-and-debugging-flags.md",
+                        "head": {
+                          "title": "Diagnostics and debugging flags · Nish",
+                          "meta": [{ "property": "og:title", "content": "Diagnostics and debugging flags" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/language/semantics-decisions/diagnostics-and-debugging-flags"
+                            }
+                          ]
+                        }
+                      },
+                      "/writing-the-program-out-as-typescript": {
+                        "type": "page",
+                        "title": "Writing the program out as TypeScript",
+                        "filepath": "docs/reference/language/semantics-decisions/writing-the-program-out-as-typescript.md",
+                        "head": {
+                          "title": "Writing the program out as TypeScript · Nish",
+                          "meta": [
+                            { "property": "og:title", "content": "Writing the program out as TypeScript" }
+                          ],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/language/semantics-decisions/writing-the-program-out-as-typescript"
+                            }
+                          ]
+                        }
+                      },
+                      "/panic-sites": {
+                        "type": "page",
+                        "title": "Panic sites",
+                        "filepath": "docs/reference/language/semantics-decisions/panic-sites.md",
+                        "head": {
+                          "title": "Panic sites · Nish",
+                          "meta": [{ "property": "og:title", "content": "Panic sites" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/language/semantics-decisions/panic-sites"
+                            }
+                          ]
+                        }
+                      },
+                      "/the-no-panic-scope": {
+                        "type": "page",
+                        "title": "The no-panic scope",
+                        "filepath": "docs/reference/language/semantics-decisions/the-no-panic-scope.md",
+                        "head": {
+                          "title": "The no-panic scope · Nish",
+                          "meta": [{ "property": "og:title", "content": "The no-panic scope" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/language/semantics-decisions/the-no-panic-scope"
+                            }
+                          ]
+                        }
+                      },
+                      "/contracts-a-call-must-meet": {
+                        "type": "page",
+                        "title": "Contracts a call must meet",
+                        "filepath": "docs/reference/language/semantics-decisions/contracts-a-call-must-meet.md",
+                        "head": {
+                          "title": "Contracts a call must meet · Nish",
+                          "meta": [{ "property": "og:title", "content": "Contracts a call must meet" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/language/semantics-decisions/contracts-a-call-must-meet"
+                            }
+                          ]
+                        }
+                      },
+                      "/panics-the-standard-library-keeps": {
+                        "type": "page",
+                        "title": "Panics the standard library keeps",
+                        "filepath": "docs/reference/language/semantics-decisions/panics-the-standard-library-keeps.md",
+                        "head": {
+                          "title": "Panics the standard library keeps · Nish",
+                          "meta": [
+                            { "property": "og:title", "content": "Panics the standard library keeps" }
+                          ],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/language/semantics-decisions/panics-the-standard-library-keeps"
+                            }
+                          ]
+                        }
+                      },
+                      "/the-compatibility-dialect": {
+                        "type": "page",
+                        "title": "The compatibility dialect",
+                        "filepath": "docs/reference/language/semantics-decisions/the-compatibility-dialect.md",
+                        "head": {
+                          "title": "The compatibility dialect · Semantics decisions · Nish",
+                          "meta": [
+                            {
+                              "property": "og:title",
+                              "content": "The compatibility dialect · Semantics decisions"
+                            }
+                          ],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/language/semantics-decisions/the-compatibility-dialect"
+                            }
+                          ]
+                        }
+                      },
+                      "/retention-as-an-error": {
+                        "type": "page",
+                        "title": "Retention as an error",
+                        "filepath": "docs/reference/language/semantics-decisions/retention-as-an-error.md",
+                        "head": {
+                          "title": "Retention as an error · Nish",
+                          "meta": [{ "property": "og:title", "content": "Retention as an error" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/language/semantics-decisions/retention-as-an-error"
+                            }
+                          ]
+                        }
+                      },
+                      "/arena-placement": {
+                        "type": "page",
+                        "title": "Arena placement",
+                        "filepath": "docs/reference/language/semantics-decisions/arena-placement.md",
+                        "head": {
+                          "title": "Arena placement · Nish",
+                          "meta": [{ "property": "og:title", "content": "Arena placement" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/language/semantics-decisions/arena-placement"
+                            }
+                          ]
+                        }
+                      },
+                      "/explaining-kept-memory": {
+                        "type": "page",
+                        "title": "Explaining kept memory",
+                        "filepath": "docs/reference/language/semantics-decisions/explaining-kept-memory.md",
+                        "head": {
+                          "title": "Explaining kept memory · Nish",
+                          "meta": [{ "property": "og:title", "content": "Explaining kept memory" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/language/semantics-decisions/explaining-kept-memory"
+                            }
+                          ]
+                        }
+                      }
                     }
                   },
                   "/forbidden-constructs-phase-0-validator": {
@@ -1378,6 +1684,18 @@
                           ]
                         }
                       },
+                      "/glob": {
+                        "type": "page",
+                        "title": "glob",
+                        "filepath": "docs/reference/glob.md",
+                        "head": {
+                          "title": "glob · Nish",
+                          "meta": [{ "property": "og:title", "content": "glob" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/glob" }
+                          ]
+                        }
+                      },
                       "/json": {
                         "type": "page",
                         "title": "json",
@@ -1476,6 +1794,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/json-pointer"
+                            }
+                          ]
+                        }
+                      },
+                      "/json-recover": {
+                        "type": "page",
+                        "title": "json-recover",
+                        "filepath": "docs/reference/json-recover.md",
+                        "head": {
+                          "title": "json-recover · Nish",
+                          "meta": [{ "property": "og:title", "content": "json-recover" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/json-recover"
                             }
                           ]
                         }
@@ -2186,6 +2519,36 @@
                               ]
                             }
                           },
+                          "/display-list": {
+                            "type": "page",
+                            "title": "display-list",
+                            "filepath": "docs/reference/ui/display-list.md",
+                            "head": {
+                              "title": "display-list · Nish",
+                              "meta": [{ "property": "og:title", "content": "display-list" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/display-list"
+                                }
+                              ]
+                            }
+                          },
+                          "/layout": {
+                            "type": "page",
+                            "title": "layout",
+                            "filepath": "docs/reference/ui/layout.md",
+                            "head": {
+                              "title": "layout · Nish",
+                              "meta": [{ "property": "og:title", "content": "layout" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/layout"
+                                }
+                              ]
+                            }
+                          },
                           "/node": {
                             "type": "page",
                             "title": "node",
@@ -2197,6 +2560,36 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/ui/node"
+                                }
+                              ]
+                            }
+                          },
+                          "/paint": {
+                            "type": "page",
+                            "title": "paint",
+                            "filepath": "docs/reference/ui/paint.md",
+                            "head": {
+                              "title": "paint · Nish",
+                              "meta": [{ "property": "og:title", "content": "paint" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/paint"
+                                }
+                              ]
+                            }
+                          },
+                          "/paint-cpu": {
+                            "type": "page",
+                            "title": "paint-cpu",
+                            "filepath": "docs/reference/ui/paint-cpu.md",
+                            "head": {
+                              "title": "paint-cpu · Nish",
+                              "meta": [{ "property": "og:title", "content": "paint-cpu" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/paint-cpu"
                                 }
                               ]
                             }
@@ -2239,6 +2632,36 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/host/datagram.wasm32"
+                                }
+                              ]
+                            }
+                          },
+                          "/fetch": {
+                            "type": "page",
+                            "title": "fetch",
+                            "filepath": "docs/reference/host/fetch.md",
+                            "head": {
+                              "title": "fetch · host · Nish",
+                              "meta": [{ "property": "og:title", "content": "fetch · host" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/fetch"
+                                }
+                              ]
+                            }
+                          },
+                          "/fetch.wasm32": {
+                            "type": "page",
+                            "title": "fetch.wasm32",
+                            "filepath": "docs/reference/host/fetch.wasm32.md",
+                            "head": {
+                              "title": "fetch.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "fetch.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/fetch.wasm32"
                                 }
                               ]
                             }
@@ -2580,8 +3003,8 @@
                         "title": "fetch",
                         "filepath": "docs/reference/net/fetch.md",
                         "head": {
-                          "title": "fetch · Nish",
-                          "meta": [{ "property": "og:title", "content": "fetch" }],
+                          "title": "fetch · Networking · Nish",
+                          "meta": [{ "property": "og:title", "content": "fetch · Networking" }],
                           "links": [
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/net/fetch" }
                           ]
@@ -2739,6 +3162,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/net/http2-cleartext"
+                            }
+                          ]
+                        }
+                      },
+                      "/http2-client": {
+                        "type": "page",
+                        "title": "http2-client",
+                        "filepath": "docs/reference/net/http2-client.md",
+                        "head": {
+                          "title": "http2-client · Nish",
+                          "meta": [{ "property": "og:title", "content": "http2-client" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/net/http2-client"
                             }
                           ]
                         }
@@ -3541,6 +3979,21 @@
                           ]
                         }
                       },
+                      "/mldsa": {
+                        "type": "page",
+                        "title": "mldsa",
+                        "filepath": "docs/reference/crypto/mldsa.md",
+                        "head": {
+                          "title": "mldsa · Nish",
+                          "meta": [{ "property": "og:title", "content": "mldsa" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/mldsa"
+                            }
+                          ]
+                        }
+                      },
                       "/mlkem": {
                         "type": "page",
                         "title": "mlkem",
@@ -4262,6 +4715,16 @@
                       "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/host-datagram" }]
                     }
                   },
+                  "/host-fetch": {
+                    "type": "page",
+                    "title": "nish/host/fetch and its page half",
+                    "filepath": "docs/security/host-fetch.md",
+                    "head": {
+                      "title": "nish/host/fetch and its page half · Nish",
+                      "meta": [{ "property": "og:title", "content": "nish/host/fetch and its page half" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/host-fetch" }]
+                    }
+                  },
                   "/secret": {
                     "type": "page",
                     "title": "nish:secret",
@@ -4490,6 +4953,16 @@
                       "links": [
                         { "rel": "canonical", "href": "https://nishlang.com/security/http2-cleartext" }
                       ]
+                    }
+                  },
+                  "/http2-client": {
+                    "type": "page",
+                    "title": "HTTP/2 client connection",
+                    "filepath": "docs/security/http2-client.md",
+                    "head": {
+                      "title": "HTTP/2 client connection · Nish",
+                      "meta": [{ "property": "og:title", "content": "HTTP/2 client connection" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/http2-client" }]
                     }
                   },
                   "/http3": {

@@ -7,6 +7,7 @@ import {
   NISHGFX_BLEND_ADD,
   NISHGFX_BLEND_ALPHA,
   NISHGFX_BLEND_NONE,
+  NISHGFX_COLOR_NONE,
   NISHGFX_COMPUTE_STORAGES,
   NISHGFX_COMPUTE_UNIFORM_BINDING,
   NISHGFX_CREATED_BUFFERS,
@@ -44,6 +45,7 @@ import {
   NISHGFX_EVENT_TOUCH_UP,
   NISHGFX_EVENT_WHEEL,
   NISHGFX_EVENT_WORDS,
+  NISHGFX_FILTER_COMPARE,
   NISHGFX_FILTER_LINEAR,
   NISHGFX_FILTER_NEAREST,
   NISHGFX_PADS,
@@ -78,11 +80,14 @@ import {
   NishGfxTexture,
   NishGfxView,
   NishGfxWindow,
+  NishGfxWindowTarget,
   nishgfx_adapter_name,
   nishgfx_adapter_release,
   nishgfx_adapter_request,
+  nishgfx_adapter_srgb_views,
   nishgfx_bind_group_buffer,
   nishgfx_bind_group_create,
+  nishgfx_bind_group_depth,
   nishgfx_bind_group_desc_buffer,
   nishgfx_bind_group_desc_new,
   nishgfx_bind_group_new,
@@ -125,10 +130,14 @@ import {
   nishgfx_offscreen_create,
   nishgfx_offscreen_create_depth,
   nishgfx_offscreen_create_format,
+  nishgfx_offscreen_create_samples,
   nishgfx_offscreen_read,
   nishgfx_offscreen_release,
+  nishgfx_offscreen_resize,
+  nishgfx_offscreen_srgb_views,
   nishgfx_offscreen_view,
   nishgfx_pass_begin,
+  nishgfx_pass_begin_depth,
   nishgfx_pass_draw,
   nishgfx_pass_draw_indexed,
   nishgfx_pass_end,
@@ -143,10 +152,12 @@ import {
   nishgfx_pipeline_desc_blend,
   nishgfx_pipeline_desc_cull,
   nishgfx_pipeline_desc_depth,
+  nishgfx_pipeline_desc_depth_state,
   nishgfx_pipeline_desc_instance_attribute,
   nishgfx_pipeline_desc_instances,
   nishgfx_pipeline_desc_new,
   nishgfx_pipeline_desc_pass_layout,
+  nishgfx_pipeline_desc_samples,
   nishgfx_pipeline_desc_step,
   nishgfx_pipeline_desc_topology,
   nishgfx_pipeline_release,
@@ -165,15 +176,20 @@ import {
   nishgfx_surface_configure,
   nishgfx_surface_create,
   nishgfx_surface_format,
+  nishgfx_surface_frame,
   nishgfx_surface_present,
   nishgfx_surface_present_mode,
   nishgfx_surface_release,
+  nishgfx_surface_srgb,
   nishgfx_texture_create,
   nishgfx_texture_release,
   nishgfx_texture_write,
   nishgfx_window_create,
   nishgfx_window_release,
   nishgfx_window_set_fullscreen,
+  nishgfx_window_target_create,
+  nishgfx_window_target_release,
+  nishgfx_window_target_view,
 } from "nish/gpu/sys";
 ```
 
@@ -197,6 +213,12 @@ Request an adapter.
 
 </scalar-card>
 
+<scalar-card title="nishgfx_​adapter_​srgb_​views" icon="phosphor/regular/function" href="#nishgfx_adapter_srgb_views">
+
+Whether the adapter lets a texture be viewed in its format's other sRGB form, which nishgfx_window_target_create() draws through when its format is not the frame's.
+
+</scalar-card>
+
 <scalar-card title="nishgfx_​bind_​group_​buffer" icon="phosphor/regular/function" href="#nishgfx_bind_group_buffer">
 
 Bind size bytes of buffer at offset to `binding` of a group from nishgfx_bind_group_new(), replacing what it bound; size 0 binds the rest of the buffer from offset.
@@ -206,6 +228,12 @@ Bind size bytes of buffer at offset to `binding` of a group from nishgfx_bind_gr
 <scalar-card title="nishgfx_​bind_​group_​create" icon="phosphor/regular/function" href="#nishgfx_bind_group_create">
 
 Build the bind group and free the builder, either way.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​bind_​group_​depth" icon="phosphor/regular/function" href="#nishgfx_bind_group_depth">
+
+Bind the depth of an offscreen target made to be sampled (nishgfx_offscreen_create_samples()) to `binding` of a group from nishgfx_bind_group_new(), replacing what it bound.
 
 </scalar-card>
 
@@ -403,7 +431,7 @@ How many reports found the device's ring full.
 
 <scalar-card title="nishgfx_​event_​read" icon="phosphor/regular/function" href="#nishgfx_event_read">
 
-Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key, button, modifiers, then x and y rounded to whole pixels, dx and dy (a wheel's or a motion's delta rounded, a gamepad axis's raw value), width and height.
+Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key, button, modifiers, then x and y rounded to whole pixels, dx and dy (a mouse's motion in 1/256 pixels, a wheel's in 1/256 notches, a finger's in whole pixels, a gamepad axis's raw value, a key's scancode in dx, and 1 in dx for a mouse button SDL made from a finger), width and height.
 
 </scalar-card>
 
@@ -451,13 +479,19 @@ A width x height RGBA8Unorm render target with readback; needs no window and ini
 
 <scalar-card title="nishgfx_​offscreen_​create_​depth" icon="phosphor/regular/function" href="#nishgfx_offscreen_create_depth">
 
-As `nishgfx_offscreen_create_format`, with a depth24plus attachment of the same size when `depth` is nonzero: a pass begun on the target's view carries it.
+As `nishgfx_offscreen_create_format`, with a depth attachment of the same size when `depth` is nonzero: a pass begun on the target's view carries it.
 
 </scalar-card>
 
 <scalar-card title="nishgfx_​offscreen_​create_​format" icon="phosphor/regular/function" href="#nishgfx_offscreen_create_format">
 
 A width x height render target with readback, as `nishgfx_offscreen_create` makes, in `format`: RGBA8Unorm (0x16), RGBA8UnormSrgb (0x17), whose samples are decoded to linear and whose stores are encoded from it, or RGBA16Float (0x28), which holds values past 1.0 and has no readback (nishgfx_offscreen_read answers -1).
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​offscreen_​create_​samples" icon="phosphor/regular/function" href="#nishgfx_offscreen_create_samples">
+
+As `nishgfx_offscreen_create_depth`, with a depth a draw may sample when `sampled` is nonzero, and with `samples` samples a pixel: at 4 a pass draws into a multisampled color that resolves into the target when the pass ends, and both are kept.
 
 </scalar-card>
 
@@ -473,6 +507,18 @@ Release an offscreen target.
 
 </scalar-card>
 
+<scalar-card title="nishgfx_​offscreen_​resize" icon="phosphor/regular/function" href="#nishgfx_offscreen_resize">
+
+Give an offscreen target another size.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​offscreen_​srgb_​views" icon="phosphor/regular/function" href="#nishgfx_offscreen_srgb_views">
+
+Let a window target draw into an offscreen target through its format's other sRGB form.
+
+</scalar-card>
+
 <scalar-card title="nishgfx_​offscreen_​view" icon="phosphor/regular/function" href="#nishgfx_offscreen_view">
 
 The target's view, valid until the offscreen is released.
@@ -482,6 +528,12 @@ The target's view, valid until the offscreen is released.
 <scalar-card title="nishgfx_​pass_​begin" icon="phosphor/regular/function" href="#nishgfx_pass_begin">
 
 A render pass on one color view. load != 0 keeps the view's contents; otherwise it is cleared to (r, g, b, a).
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​pass_​begin_​depth" icon="phosphor/regular/function" href="#nishgfx_pass_begin_depth">
+
+As nishgfx_pass_begin, clearing a depth attachment to `depth_clear`: 0.0 for reversed depth, whose far plane is 0.
 
 </scalar-card>
 
@@ -569,6 +621,12 @@ Set what the pipeline does with a depth24plus attachment; it starts as NISHGFX_D
 
 </scalar-card>
 
+<scalar-card title="nishgfx_​pipeline_​desc_​depth_​state" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_depth_state">
+
+Set every part of what the pipeline does with a depth attachment, in place of nishgfx_pipeline_desc_depth's three modes.
+
+</scalar-card>
+
 <scalar-card title="nishgfx_​pipeline_​desc_​instance_​attribute" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_instance_attribute">
 
 Add an attribute read from the second vertex buffer to a pipeline builder.
@@ -590,6 +648,12 @@ A render pipeline builder: one vertex buffer of `stride` bytes (0 for no vertex 
 <scalar-card title="nishgfx_​pipeline_​desc_​pass_​layout" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_pass_layout">
 
 Give a pipeline builder the device's pass layout in place of the layout WebGPU derives from the shader, so one bind group fits every pipeline built with it, whichever bindings its shader uses.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​pipeline_​desc_​samples" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_samples">
+
+The samples a pixel of the pass the pipeline draws in: 1 until this is called.
 
 </scalar-card>
 
@@ -701,6 +765,12 @@ The texture format nishgfx_surface_configure() picked.
 
 </scalar-card>
 
+<scalar-card title="nishgfx_​surface_​frame" icon="phosphor/regular/function" href="#nishgfx_surface_frame">
+
+The view nishgfx_surface_acquire() answered, for each later pass of its frame.
+
+</scalar-card>
+
 <scalar-card title="nishgfx_​surface_​present" icon="phosphor/regular/function" href="#nishgfx_surface_present">
 
 Present the frame nishgfx_surface_acquire() answered.
@@ -716,6 +786,12 @@ The present mode nishgfx_surface_configure() picked: Fifo for vsync, and without
 <scalar-card title="nishgfx_​surface_​release" icon="phosphor/regular/function" href="#nishgfx_surface_release">
 
 Release a surface.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​surface_​srgb" icon="phosphor/regular/function" href="#nishgfx_surface_srgb">
+
+The sRGB form of the configured format, or the one that is not, for a window target (nishgfx_window_target_create()) that draws through it.
 
 </scalar-card>
 
@@ -752,6 +828,24 @@ Release a window.
 <scalar-card title="nishgfx_​window_​set_​fullscreen" icon="phosphor/regular/function" href="#nishgfx_window_set_fullscreen">
 
 Make the window fill its display, or give it back its own size.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​window_​target_​create" icon="phosphor/regular/function" href="#nishgfx_window_target_create">
+
+The attachments of passes that draw straight into a frame's own view, of a surface or of an offscreen target: a multisampled color at 4 samples, and a depth when `depth` is nonzero.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​window_​target_​release" icon="phosphor/regular/function" href="#nishgfx_window_target_release">
+
+Release a window target.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​window_​target_​view" icon="phosphor/regular/function" href="#nishgfx_window_target_view">
+
+The view a pass into `frame` draws through: `frame` in the target's format, with its depth.
 
 </scalar-card>
 
@@ -869,6 +963,12 @@ An SDL3 window, with the ring its input and window events queue in.
 
 </scalar-card>
 
+<scalar-card title="Nish​Gfx​Window​Target" icon="phosphor/regular/cube" href="#nishgfxwindowtarget">
+
+The multisampled color and the depth of passes into a frame's own view, and the view they go through.
+
+</scalar-card>
+
 </scalar-grid>
 
 ## Functions
@@ -970,6 +1070,43 @@ the adapter, or null (and an instance error is queued) on failure
 
 </scalar-field>
 
+<a id="nishgfx_adapter_srgb_views" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_adapter_srgb_views
+
+Whether the adapter lets a texture be viewed in its format's other sRGB
+form, which nishgfx_window_target_create() draws through when its format is
+not the frame's. Metal and D3D12 do, GL does not, and Vulkan does for a
+target of its own; for a surface it depends on the driver, which is asked
+and answers no when it cannot be. Asking that loads Vulkan once more, so ask
+once.
+
+```ts
+const nishgfx_adapter_srgb_views: (
+  adapter: NishGfxAdapter,
+  surface: u32,
+) => u32
+```
+
+<scalar-field name="adapter" type="NishGfxAdapter" required>
+
+the adapter to ask
+
+</scalar-field>
+
+<scalar-field name="surface" type="u32" required>
+
+nonzero to ask about a window's surface, 0 about an offscreen
+target
+
+</scalar-field>
+
+<scalar-field name="returns" type="u32">
+
+1 when it does, 0 when it does not or for a null adapter
+
+</scalar-field>
+
 <a id="nishgfx_bind_group_buffer" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_bind_group_buffer
@@ -1053,6 +1190,47 @@ the builder, freed by this call
 <scalar-field name="returns" type="NishGfxBindGroup | null">
 
 the bind group, or null when it cannot be built
+
+</scalar-field>
+
+<a id="nishgfx_bind_group_depth" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_bind_group_depth
+
+Bind the depth of an offscreen target made to be sampled
+(nishgfx_offscreen_create_samples()) to `binding` of a group from
+nishgfx_bind_group_new(), replacing what it bound.
+
+```ts
+const nishgfx_bind_group_depth: (
+  group: NishGfxBindGroup,
+  binding: u32,
+  offscreen: NishGfxOffscreen,
+) => i32
+```
+
+<scalar-field name="group" type="NishGfxBindGroup" required>
+
+the group
+
+</scalar-field>
+
+<scalar-field name="binding" type="u32" required>
+
+the binding number
+
+</scalar-field>
+
+<scalar-field name="offscreen" type="NishGfxOffscreen" required>
+
+the target whose depth is bound
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for a null argument, a group nishgfx_bind_group_create()
+built, a 17th binding, or a target whose depth cannot be sampled
 
 </scalar-field>
 
@@ -1228,7 +1406,7 @@ the group, or null for a null argument
 An empty bind group on the device's pass layout
 (nishgfx_pipeline_desc_pass_layout()), filled and rebuilt as a group from
 nishgfx_bind_group_new() is, and set with
-nishgfx_pass_set_bind_group_offset(). Fill every binding from 0 to 7: the
+nishgfx_pass_set_bind_group_offset(). Fill every binding from 0 to 9: the
 device refuses a group with one missing.
 
 ```ts
@@ -1287,7 +1465,7 @@ the target bound
 <scalar-field name="returns" type="i32">
 
 0, or -1 for a null argument, a group nishgfx_bind_group_create()
-built, or a 17th binding
+built, a 17th binding, or a target with no colour (NISHGFX_COLOR_NONE)
 
 </scalar-field>
 
@@ -2144,8 +2322,9 @@ the count since the device was made
 
 Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key,
 button, modifiers, then x and y rounded to whole pixels, dx and dy (a
-wheel's or a motion's delta rounded, a gamepad axis's raw value), width and
-height. It is nishgfx_event_next() for a caller that has no struct layout.
+mouse's motion in 1/256 pixels, a wheel's in 1/256 notches, a finger's in
+whole pixels, a gamepad axis's raw value, a key's scancode in dx, and 1 in
+dx for a mouse button SDL made from a finger), width and height. It is nishgfx_event_next() for a caller that has no struct layout.
 
 ```ts
 const nishgfx_event_read: (
@@ -2376,9 +2555,10 @@ device answers none
 
 ### nishgfx_offscreen_create_depth
 
-As `nishgfx_offscreen_create_format`, with a depth24plus attachment of the
-same size when `depth` is nonzero: a pass begun on the target's view
-carries it.
+As `nishgfx_offscreen_create_format`, with a depth attachment of the same
+size when `depth` is nonzero: a pass begun on the target's view carries
+it. `format` may be NISHGFX_COLOR_NONE for a target of depth alone, which
+has no pixels to read or to bind.
 
 ```ts
 const nishgfx_offscreen_create_depth: (
@@ -2410,20 +2590,22 @@ the height in pixels, 1 to 16384
 
 <scalar-field name="format" type="u32" required>
 
-the WGPUTextureFormat, 0x16, 0x17 or 0x28
+the WGPUTextureFormat, 0x16, 0x17 or 0x28, or
+NISHGFX_COLOR_NONE with a depth attachment
 
 </scalar-field>
 
 <scalar-field name="depth" type="u32" required>
 
-nonzero for a depth attachment
+0 for no depth attachment, else its WGPUTextureFormat:
+Depth24Plus (0x2e, or 1) or Depth32Float (0x30)
 
 </scalar-field>
 
 <scalar-field name="returns" type="NishGfxOffscreen | null">
 
-the target, or null for another format, a side outside 1 to
-16384, or when the device answers none
+the target, or null for another format of either, neither
+attachment, a side outside 1 to 16384, or when the device answers none
 
 </scalar-field>
 
@@ -2477,6 +2659,78 @@ the target, or null for another format, a side outside 1 to
 
 </scalar-field>
 
+<a id="nishgfx_offscreen_create_samples" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_offscreen_create_samples
+
+As `nishgfx_offscreen_create_depth`, with a depth a draw may sample when
+`sampled` is nonzero, and with `samples` samples a pixel: at 4 a pass draws
+into a multisampled color that resolves into the target when the pass ends,
+and both are kept.
+
+```ts
+const nishgfx_offscreen_create_samples: (
+  device: NishGfxDevice,
+  width: u32,
+  height: u32,
+  format: u32,
+  depth: u32,
+  sampled: u32,
+  samples: u32,
+) => NishGfxOffscreen | null
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device it lives on
+
+</scalar-field>
+
+<scalar-field name="width" type="u32" required>
+
+the width in pixels, 1 to 16384
+
+</scalar-field>
+
+<scalar-field name="height" type="u32" required>
+
+the height in pixels, 1 to 16384
+
+</scalar-field>
+
+<scalar-field name="format" type="u32" required>
+
+as for `nishgfx_offscreen_create_depth`
+
+</scalar-field>
+
+<scalar-field name="depth" type="u32" required>
+
+as for `nishgfx_offscreen_create_depth`
+
+</scalar-field>
+
+<scalar-field name="sampled" type="u32" required>
+
+nonzero for a depth nishgfx_bind_group_depth() takes, which
+needs a depth attachment and 1 sample
+
+</scalar-field>
+
+<scalar-field name="samples" type="u32" required>
+
+1 or 4
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxOffscreen | null">
+
+the target, or null for what `nishgfx_offscreen_create_depth`
+refuses, another sample count, or a sampled depth that is absent or
+multisampled
+
+</scalar-field>
+
 <a id="nishgfx_offscreen_read" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_offscreen_read
@@ -2511,9 +2765,9 @@ the bytes dst holds
 
 <scalar-field name="returns" type="i32">
 
-0; -1 when cap < width * height * 4 or the target is RGBA16Float
-(dst untouched); -2 when the
-map fails (an error is queued on the device)
+0; -1 when cap < width * height * 4, or the target is RGBA16Float
+or has no colour (dst untouched); -2 when the map fails (an error is
+queued on the device)
 
 </scalar-field>
 
@@ -2532,6 +2786,75 @@ const nishgfx_offscreen_release: (
 <scalar-field name="offscreen" type="NishGfxOffscreen" required>
 
 the target to release
+
+</scalar-field>
+
+<a id="nishgfx_offscreen_resize" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_offscreen_resize
+
+Give an offscreen target another size. Of the size it already has it keeps
+what was drawn into it; of any other it is made again, empty, and what was
+bound of it is bound again by the caller. Its view stays valid.
+
+```ts
+const nishgfx_offscreen_resize: (
+  offscreen: NishGfxOffscreen,
+  width: u32,
+  height: u32,
+) => i32
+```
+
+<scalar-field name="offscreen" type="NishGfxOffscreen" required>
+
+the target
+
+</scalar-field>
+
+<scalar-field name="width" type="u32" required>
+
+the width in pixels
+
+</scalar-field>
+
+<scalar-field name="height" type="u32" required>
+
+the height in pixels
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0 on success, or -1 for a size `nishgfx_offscreen_create` refuses,
+with the target as it was
+
+</scalar-field>
+
+<a id="nishgfx_offscreen_srgb_views" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_offscreen_srgb_views
+
+Let a window target draw into an offscreen target through its format's other
+sRGB form. The target is made again, empty, the first time, and keeps this
+through nishgfx_offscreen_resize(). Ask nishgfx_adapter_srgb_views() first:
+an adapter that answers 0 queues an error on the device here.
+
+```ts
+const nishgfx_offscreen_srgb_views: (
+  offscreen: NishGfxOffscreen,
+) => i32
+```
+
+<scalar-field name="offscreen" type="NishGfxOffscreen" required>
+
+the target
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0 on success, or -1 for a null target or a format with no other
+sRGB form, with the target as it was
 
 </scalar-field>
 
@@ -2566,7 +2889,8 @@ the view, or null for a null target
 A render pass on one color view. load != 0 keeps the view's contents;
 otherwise it is cleared to (r, g, b, a). A view with a depth attachment
 (nishgfx_offscreen_create_depth) keeps or clears its depth with the
-colour, and clears it to 1.0.
+colour, and clears it to 1.0. A view with no colour ignores the four
+colour numbers.
 
 ```ts
 const nishgfx_pass_begin: (
@@ -2625,6 +2949,81 @@ the clear color's alpha, 0 to 1
 <scalar-field name="returns" type="NishGfxPass | null">
 
 the pass, or null for a null encoder or view or when it cannot begin
+
+</scalar-field>
+
+<a id="nishgfx_pass_begin_depth" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_pass_begin_depth
+
+As nishgfx_pass_begin, clearing a depth attachment to `depth_clear`: 0.0 for
+reversed depth, whose far plane is 0.
+
+```ts
+const nishgfx_pass_begin_depth: (
+  encoder: NishGfxEncoder,
+  view: NishGfxView,
+  load: u32,
+  r: f64,
+  g: f64,
+  b: f64,
+  a: f64,
+  depth_clear: f64,
+) => NishGfxPass | null
+```
+
+<scalar-field name="encoder" type="NishGfxEncoder" required>
+
+the encoder that records it
+
+</scalar-field>
+
+<scalar-field name="view" type="NishGfxView" required>
+
+the view it draws into
+
+</scalar-field>
+
+<scalar-field name="load" type="u32" required>
+
+nonzero to keep the view's contents, its depth among them
+
+</scalar-field>
+
+<scalar-field name="r" type="f64" required>
+
+the clear color's red, 0 to 1
+
+</scalar-field>
+
+<scalar-field name="g" type="f64" required>
+
+the clear color's green, 0 to 1
+
+</scalar-field>
+
+<scalar-field name="b" type="f64" required>
+
+the clear color's blue, 0 to 1
+
+</scalar-field>
+
+<scalar-field name="a" type="f64" required>
+
+the clear color's alpha, 0 to 1
+
+</scalar-field>
+
+<scalar-field name="depth_clear" type="f64" required>
+
+the depth a cleared pass starts from, 0 to 1
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxPass | null">
+
+the pass, or null for a null encoder or view, a `depth_clear` outside 0
+to 1, or when it cannot begin
 
 </scalar-field>
 
@@ -3156,6 +3555,70 @@ or NISHGFX_DEPTH_TEST_WRITE
 
 </scalar-field>
 
+<a id="nishgfx_pipeline_desc_depth_state" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_pipeline_desc_depth_state
+
+Set every part of what the pipeline does with a depth attachment, in place
+of nishgfx_pipeline_desc_depth's three modes. The format must be the one
+the pass's attachment has.
+
+```ts
+const nishgfx_pipeline_desc_depth_state: (
+  desc: NishGfxPipelineDesc,
+  format: u32,
+  compare: u32,
+  write: u32,
+  bias: i32,
+  slope: f32,
+) => i32
+```
+
+<scalar-field name="desc" type="NishGfxPipelineDesc" required>
+
+the builder
+
+</scalar-field>
+
+<scalar-field name="format" type="u32" required>
+
+Depth24Plus (0x2e) or Depth32Float (0x30)
+
+</scalar-field>
+
+<scalar-field name="compare" type="u32" required>
+
+the WGPUCompareFunction, 2 (less) to 8 (always) but not 6
+(not-equal): the six nish/gfx names
+
+</scalar-field>
+
+<scalar-field name="write" type="u32" required>
+
+nonzero for a kept fragment to store its depth
+
+</scalar-field>
+
+<scalar-field name="bias" type="i32" required>
+
+a constant added to a fragment's depth, in the format's
+smallest steps
+
+</scalar-field>
+
+<scalar-field name="slope" type="f32" required>
+
+a bias scaled by the triangle's steepest depth slope
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for another format or compare, a slope that is not
+finite, or a null builder (the depth state is unchanged)
+
+</scalar-field>
+
 <a id="nishgfx_pipeline_desc_instance_attribute" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_pipeline_desc_instance_attribute
@@ -3241,6 +3704,11 @@ vertex stride of 0 (the builder is unchanged)
 A render pipeline builder: one vertex buffer of `stride` bytes (0 for no
 vertex buffer), one color target of `color_format`, triangle list.
 
+An empty `fs_entry` builds a depth-only pipeline: it writes the depth
+attachment and leaves the color target alone. NISHGFX_COLOR_NONE takes
+only such a pipeline, and such a pipeline needs a depth format:
+nishgfx_pipeline_create answers null for either without the other.
+
 ```ts
 const nishgfx_pipeline_desc_new: (
   shader: NishGfxShader,
@@ -3265,13 +3733,15 @@ the vertex stage's entry point, NUL-terminated
 
 <scalar-field name="fs_entry" type="string" required>
 
-the fragment stage's entry point, NUL-terminated
+the fragment stage's entry point, NUL-terminated, or empty
+for depth only
 
 </scalar-field>
 
 <scalar-field name="color_format" type="u32" required>
 
-the color target's WGPUTextureFormat
+the color target's WGPUTextureFormat, or
+NISHGFX_COLOR_NONE for a pass with no color
 
 </scalar-field>
 
@@ -3296,10 +3766,10 @@ WebGPU derives from the shader, so one bind group fits every pipeline built
 with it, whichever bindings its shader uses. Group 0 holds a filtering
 sampler at 0, a float 2D texture at each of 1 to 3, a uniform buffer of at
 least NISHGFX_PASS_UNIFORM_BYTES at 4 set with a dynamic offset
-(nishgfx_pass_set_bind_group_offset()), a filtering sampler at 5 and a
-uniform buffer of at least NISHGFX_PASS_FRAME_BYTES at 7, each seen by both
-stages, and a read-only storage buffer at 6, seen by the stages the device
-allows one in. The device makes the layout the first time it is
+(nishgfx_pass_set_bind_group_offset()), a filtering sampler at 5, a
+uniform buffer of at least NISHGFX_PASS_FRAME_BYTES at 7, a depth 2D texture
+at 8 and a comparison sampler at 9, each seen by both stages, and a
+read-only storage buffer at 6, seen by the stages the device allows one in. The device makes the layout the first time it is
 asked for and keeps it until it is released.
 
 ```ts
@@ -3325,6 +3795,38 @@ the device whose pass layout it takes
 
 0, or -1 for a null argument or a layout the device refused (the
 builder is unchanged)
+
+</scalar-field>
+
+<a id="nishgfx_pipeline_desc_samples" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_pipeline_desc_samples
+
+The samples a pixel of the pass the pipeline draws in: 1 until this is
+called.
+
+```ts
+const nishgfx_pipeline_desc_samples: (
+  desc: NishGfxPipelineDesc,
+  samples: u32,
+) => i32
+```
+
+<scalar-field name="desc" type="NishGfxPipelineDesc" required>
+
+the builder
+
+</scalar-field>
+
+<scalar-field name="samples" type="u32" required>
+
+1 or 4
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for another count or a null builder (it is unchanged)
 
 </scalar-field>
 
@@ -3665,7 +4167,8 @@ the device it lives on
 <scalar-field name="filter" type="u32" required>
 
 NISHGFX_FILTER_NEAREST or NISHGFX_FILTER_LINEAR, for
-magnifying and minifying both
+magnifying and minifying both, or NISHGFX_FILTER_COMPARE to compare a
+depth texture with a reference, linearly
 
 </scalar-field>
 
@@ -3950,6 +4453,31 @@ a WGPUTextureFormat, or 0 for a null surface
 
 </scalar-field>
 
+<a id="nishgfx_surface_frame" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_surface_frame
+
+The view nishgfx_surface_acquire() answered, for each later pass of its
+frame.
+
+```ts
+const nishgfx_surface_frame: (
+  surface: NishGfxSurface,
+) => NishGfxView | null
+```
+
+<scalar-field name="surface" type="NishGfxSurface" required>
+
+the configured surface
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxView | null">
+
+the view, or null when the frame took none
+
+</scalar-field>
+
 <a id="nishgfx_surface_present" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_surface_present
@@ -4008,6 +4536,51 @@ const nishgfx_surface_release: (
 <scalar-field name="surface" type="NishGfxSurface" required>
 
 the surface to release
+
+</scalar-field>
+
+<a id="nishgfx_surface_srgb" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_surface_srgb
+
+The sRGB form of the configured format, or the one that is not, for a window
+target (nishgfx_window_target_create()) that draws through it. The surface
+is configured again, once, when that is not the format it was configured
+with, so ask before the frame is acquired. Where the adapter cannot view a
+surface in another form (nishgfx_adapter_srgb_views()) the surface stays as
+it is and the answer is the configured format, so read which form it names.
+
+```ts
+const nishgfx_surface_srgb: (
+  surface: NishGfxSurface,
+  adapter: NishGfxAdapter,
+  srgb: u32,
+) => u32
+```
+
+<scalar-field name="surface" type="NishGfxSurface" required>
+
+the configured surface
+
+</scalar-field>
+
+<scalar-field name="adapter" type="NishGfxAdapter" required>
+
+the adapter it was configured with
+
+</scalar-field>
+
+<scalar-field name="srgb" type="u32" required>
+
+nonzero for the sRGB form
+
+</scalar-field>
+
+<scalar-field name="returns" type="u32">
+
+the WGPUTextureFormat to draw in: the configured one when it has no
+other form or the adapter cannot view it in that; 0 for a null surface or
+one not configured
 
 </scalar-field>
 
@@ -4202,6 +4775,131 @@ the window
 <scalar-field name="returns" type="i32">
 
 0, or -1 when SDL refuses it or the window is null
+
+</scalar-field>
+
+<a id="nishgfx_window_target_create" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_window_target_create
+
+The attachments of passes that draw straight into a frame's own view, of a
+surface or of an offscreen target: a multisampled color at 4 samples, and a
+depth when `depth` is nonzero.
+
+```ts
+const nishgfx_window_target_create: (
+  device: NishGfxDevice,
+  width: u32,
+  height: u32,
+  format: u32,
+  depth: u32,
+  samples: u32,
+) => NishGfxWindowTarget | null
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device it lives on
+
+</scalar-field>
+
+<scalar-field name="width" type="u32" required>
+
+the frame's width in pixels, 1 to 16384
+
+</scalar-field>
+
+<scalar-field name="height" type="u32" required>
+
+the frame's height in pixels, 1 to 16384
+
+</scalar-field>
+
+<scalar-field name="format" type="u32" required>
+
+the WGPUTextureFormat drawn in: the frame's own, or its other
+sRGB form
+
+</scalar-field>
+
+<scalar-field name="depth" type="u32" required>
+
+0 for no depth attachment, else Depth24Plus (0x2e) or
+Depth32Float (0x30)
+
+</scalar-field>
+
+<scalar-field name="samples" type="u32" required>
+
+1 or 4
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxWindowTarget | null">
+
+the target, or null for another depth format or sample count, a
+side outside 1 to 16384, or when the device answers none
+
+</scalar-field>
+
+<a id="nishgfx_window_target_release" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_window_target_release
+
+Release a window target.
+
+```ts
+const nishgfx_window_target_release: (
+  target: NishGfxWindowTarget,
+) => void
+```
+
+<scalar-field name="target" type="NishGfxWindowTarget" required>
+
+the target to release
+
+</scalar-field>
+
+<a id="nishgfx_window_target_view" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_window_target_view
+
+The view a pass into `frame` draws through: `frame` in the target's format,
+with its depth. At 4 samples it is the multisampled color, which the last
+pass resolves into the frame.
+
+```ts
+const nishgfx_window_target_view: (
+  target: NishGfxWindowTarget,
+  frame: NishGfxView,
+  last: u32,
+) => NishGfxView | null
+```
+
+<scalar-field name="target" type="NishGfxWindowTarget" required>
+
+the target
+
+</scalar-field>
+
+<scalar-field name="frame" type="NishGfxView" required>
+
+a view from nishgfx_surface_frame() or nishgfx_offscreen_view()
+
+</scalar-field>
+
+<scalar-field name="last" type="u32" required>
+
+nonzero for the frame's last pass through the target, which
+resolves and keeps neither the depth nor the multisampled color
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxView | null">
+
+the view, valid until the next call or the target's release, or
+null for a null argument, a frame with no color, or a view the device
+refused
 
 </scalar-field>
 
@@ -4435,6 +5133,18 @@ class NishGfxWindow
 | --- | --- |
 | `new NishGfxWindow()` |  |
 
+### NishGfxWindowTarget
+
+The multisampled color and the depth of passes into a frame's own view, and the view they go through.
+
+```ts
+class NishGfxWindowTarget
+```
+
+| Member | |
+| --- | --- |
+| `new NishGfxWindowTarget()` |  |
+
 ## Limits
 
 <scalar-grid cols="2">
@@ -4506,6 +5216,15 @@ Straight alpha: src * srcAlpha + dst * (1 - srcAlpha).
 `NISHGFX_BLEND_NONE: i32`
 
 The fragment's color replaces the target's.
+
+</scalar-card>
+
+<scalar-card title="256" icon="phosphor/regular/hash">
+
+`NISHGFX_COLOR_NONE: i32`
+
+The color format of a target or a pipeline with no color attachment, in
+place of a WGPUTextureFormat: no value webgpu.h assigns.
 
 </scalar-card>
 
@@ -4649,7 +5368,7 @@ The window moved to another display, whose refresh rate may differ.
 
 `NISHGFX_EVENT_KEY_DOWN: i32`
 
-A key went down: `button` is 1 for SDL's key repeat, else 0.
+A key went down: `button` is 1 for SDL's key repeat, else 0, and `dx` its scancode.
 
 </scalar-card>
 
@@ -4657,7 +5376,7 @@ A key went down: `button` is 1 for SDL's key repeat, else 0.
 
 `NISHGFX_EVENT_KEY_UP: i32`
 
-A key came up.
+A key came up: `dx` is its scancode.
 
 </scalar-card>
 
@@ -4673,7 +5392,7 @@ A mouse button went down.
 
 `NISHGFX_EVENT_MOUSE_MOVE: i32`
 
-The pointer moved.
+The pointer moved: `dx` and `dy` are the motion in 1/256 of the mouse's own pixels, whatever the density.
 
 </scalar-card>
 
@@ -4786,6 +5505,16 @@ The wheel turned.
 `NISHGFX_EVENT_WORDS: i32`
 
 The words nishgfx_event_read() writes: kind, key, button, modifiers, x, y, dx, dy, width, height.
+
+</scalar-card>
+
+<scalar-card title="3" icon="phosphor/regular/hash">
+
+`NISHGFX_FILTER_COMPARE: i32`
+
+A comparison sampler: how much of the four nearest depths the reference is
+at or before. It is NISHGFX_FILTER_LINEAR with the bit 2 for the comparison;
+2 alone, a comparison of the nearest depth, is refused.
 
 </scalar-card>
 

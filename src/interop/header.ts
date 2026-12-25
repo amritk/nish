@@ -98,6 +98,12 @@ const elementNote = (program: CheckedProgram, table: TypeTable, t: i32): string 
   return c.length > 0 ? `${c} elements` : "nish_array * elements"
 }
 
+/** ` implements A, B` in a struct's comment, or nothing. */
+const implementsClause = (info: StructInfo): string => {
+  const names = info.implementsInfos.map((iface) => iface.name)
+  return names.length > 0 ? ` implements ${names.join(", ")}` : ""
+}
+
 /**
  * `struct <Name> { ... };` for every class and interface of every module but
  * a `declare class`:
@@ -139,11 +145,13 @@ const structDefinitions = (compilation: Compilation): string[] => {
   for (const info of structs) {
     lines.push(`struct ${cStructName(info.symbol)};`)
   }
+  // Three arrays of one length: the tests on the last two drop their bounds checks.
+  const clauses = structs.map(implementsClause)
   let i = 0
-  while (i < structs.length) {
+  while (i < structs.length && i < files.length && i < clauses.length) {
     const info = structs[i]
     const file = files[i]
-    const ifaces = info.implementsNames.length > 0 ? ` implements ${info.implementsNames.join(", ")}` : ""
+    const ifaces = clauses[i]
     const kind = info.kind === STRUCT_CLASS ? "class" : "interface"
     const cName = cStructName(info.symbol)
     lines.push("")
@@ -289,6 +297,21 @@ const prototypeComment = (table: TypeTable, fn: ExternalFunction): string => {
   return tsSignatureLine(table, fn.sig, "/* ", `${alias}${elementNotes(table, fn)} */`)
 }
 
+/**
+ * The symbols of the functions `generateHeader` declares, for the export list
+ * of a `--lib` library: what the header cannot spell, a host cannot call.
+ */
+export const headerSymbols = (compilation: Compilation, fns: ExternalFunction[]): string[] => {
+  const symbols: string[] = []
+  for (const fn of fns) {
+    if (cPrototype(compilation.table, fn).length === 0) {
+      continue
+    }
+    symbols.push(fn.sig.name)
+  }
+  return symbols
+}
+
 export const generateHeader = (
   compilation: Compilation,
   fns: ExternalFunction[],
@@ -299,10 +322,19 @@ export const generateHeader = (
   const lines: string[] = []
   lines.push(banner(compilation, "--emit-header", "/* "))
   lines.push(" *")
-  lines.push(` * C ABI of the ${LANGUAGE} modules listed below. Link the .ll module(s),`)
-  lines.push(" * runtime/runtime.c, runtime/runtime-text.c (strings and number formatting)")
-  lines.push(" * and runtime/runtime-os.c, compiled with -ffp-contract=off, next to your C")
-  lines.push(" * code, or hand runtime/runtime.c to scripts/build.sh, which does both;")
+  // WP99 S14: a library holds the runtime, so there is one file to link, and
+  // the settings its host was compiled with are checked by `nish_init`.
+  if (compilation.opts.lib.length > 0) {
+    lines.push(` * C ABI of the ${LANGUAGE} modules listed below, for the library --lib`)
+    lines.push(" * wrote: link that one file, which holds the runtime. Before anything else")
+    lines.push(" * call nish_init(NISH_LIB_THREADS, NISH_LIB_ABI) once, and give")
+    lines.push(" * nish_set_panic_hook a function to hear a panic before the process exits;")
+  } else {
+    lines.push(` * C ABI of the ${LANGUAGE} modules listed below. Link the .ll module(s),`)
+    lines.push(" * runtime/runtime.c, runtime/runtime-text.c (strings and number formatting)")
+    lines.push(" * and runtime/runtime-os.c, compiled with -ffp-contract=off, next to your C")
+    lines.push(" * code, or hand runtime/runtime.c to scripts/build.sh, which does both;")
+  }
   lines.push(` * include runtime/${RUNTIME_HEADER}'s`)
   lines.push(" * directory with -I. Strings (nish_str) and arrays (nish_array, { len, cap,")
   lines.push(" * data }) live in the arena: a returned value is valid until")
@@ -316,11 +348,16 @@ export const generateHeader = (
   if (compilation.opts.compactLinks) {
     lines.push(" * slot. The comment above each prototype says which.")
     lines.push(" *")
-    lines.push(" * This program has compact classes (WP48): compile every runtime unit with")
-    lines.push(" * -DNISH_ARENA_RANGE=1, or build the runtime with scripts/build.sh")
-    lines.push(" * --arena-range. That runtime reserves the range their 32-bit links count")
-    lines.push(" * from. A class that holds a link is opaque: C holds it and passes it back")
-    lines.push(" * to an exported function. */")
+    if (compilation.opts.lib.length > 0) {
+      lines.push(" * This program has compact classes (WP48). A class that holds a link is")
+      lines.push(" * opaque: C holds it and passes it back to an exported function. */")
+    } else {
+      lines.push(" * This program has compact classes (WP48): compile every runtime unit with")
+      lines.push(" * -DNISH_ARENA_RANGE=1, or build the runtime with scripts/build.sh")
+      lines.push(" * --arena-range. That runtime reserves the range their 32-bit links count")
+      lines.push(" * from. A class that holds a link is opaque: C holds it and passes it back")
+      lines.push(" * to an exported function. */")
+    }
   } else {
     lines.push(" * slot. The comment above each prototype says which. */")
   }
