@@ -1547,8 +1547,14 @@ export class HpackDecoder {
    *   panics.
    */
   constructor(settingsLimit: i32, maxHeaderListSize: i32) {
-    if (maxHeaderListSize < 0) {
-      panic(`HpackDecoder: a header-list limit of ${maxHeaderListSize}`)
+    // The table's own check is made here as well, so that a caller whose limit is known to be positive is
+    // known never to panic.
+    if (maxHeaderListSize < 0 || settingsLimit < 0) {
+      panic(
+        maxHeaderListSize < 0
+          ? `HpackDecoder: a header-list limit of ${maxHeaderListSize}`
+          : `HpackTable: a maximum size of ${settingsLimit}`
+      )
     }
     this.table = new HpackTable(settingsLimit)
     this.huffman = new HpackHuffman()
