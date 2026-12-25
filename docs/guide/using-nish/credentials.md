@@ -220,8 +220,10 @@ and Arch.
   `secret-tool clear service weather account alice`.
 - **Another program's item can match too.** `secret-tool` takes any item with this
   service and account, whatever else it has. That command and `delete` remove it as
-  well, and while a newer one is there `get` is `CRED_E_STORE`. Choose a service name
-  that is your program's own.
+  well, and while a newer one is there `get` is `CRED_E_STORE`. While any that matches
+  is locked, so is `delete`, and the account stays listed even when your own item was
+  removed: unlock the keyring and call it again. Choose a service name that is your
+  program's own.
 
 On any other system its calls answer `CRED_E_STORE`, or `CRED_E_LOCATION`, as the
 Keychain's do away from macOS.
@@ -260,12 +262,15 @@ store's list and does not ask the system.
   works, the next `set` stores there and removes the file. When it stops taking the
   secret, the new one goes in a file and the old item is removed. If the old item
   cannot be read, or refuses to be removed, `set` is `CRED_E_STORE` and the old secret
-  stays.
+  stays. If a locked item with the same names is left once the old one may be gone,
+  `set` is `CRED_E_STORE` too, but the new secret is the one kept.
 - **A program that was stopped is not a refusal.** When `secret-tool` or `security`
   does not finish, for example because nobody answered a password prompt for a
   minute, the secret may have been stored. `set` is then `CRED_E_STORE`. The new
   secret may be the one kept, or the old one, and `detail()` says when an old copy may
-  be left. `delete` removes every copy, or says that it could not.
+  be left. A later `set` that has to use the file again answers `CRED_OK` and leaves
+  that copy where it is. On Linux `delete` removes every copy, or says that it could
+  not.
 - **An account name has no control character**, as with the system's own store.
 
 To keep secrets out of files altogether, name the backend instead.

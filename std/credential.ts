@@ -87,6 +87,7 @@ import {
 } from "nish:fs"
 import { expose, exposeWith, Secret, secret, wipe } from "nish:secret"
 import { base64StdPadDecodeRange, base64StdPadEncodeRange } from "nish/crypto/base64url"
+import { timingSafeEqual } from "nish/crypto/ct"
 import { split, splitLimit } from "nish/text"
 
 /** The call did what it was asked. */
@@ -801,7 +802,7 @@ export class CredentialStore {
    *
    * @param account Whose secret: 1 to `CRED_MAX_ACCOUNT` bytes, with no control character for any backend but the file's.
    * @param value The secret, of at most `CRED_MAX_SECRET` bytes. It is borrowed: the caller still wipes it.
-   * @returns `CRED_OK` or an error code. After an error the account's old secret is still the one stored, unless `detail()` says that a tool did not finish, when either may be, or that an old copy could not be removed.
+   * @returns `CRED_OK` or an error code. After an error the account's old secret is still the one stored, unless `detail()` says that a tool did not finish, when either may be, or that there may be an old copy, when the new one is.
    */
   set(account: string, value: Secret<u8[]>): i32 {
     if (!this.ready(account)) {
@@ -1211,9 +1212,16 @@ export class CredentialStore {
     if (entry.startsWith(KEYCHAIN_PREFIX)) {
       this.runItem("delete-generic-password", account, answer)
     } else {
+      // `clear` removes the unlocked matches, and ends with 0 when a locked one
+      // stays, so a `search` has the last word.
       const status: i32 = this.runTool("clear", account, [], answer)
-      if (status !== 0 && !unfinished(status) && this.lookFor(entry, account) === CRED_OK) {
-        this.finish(CRED_E_STORE, "the Secret Service item is locked or could not be removed")
+      if (!unfinished(status)) {
+        const left: i32 = this.lookFor(entry, account)
+        if (left === CRED_OK) {
+          this.finish(CRED_E_STORE, "the Secret Service item is locked or could not be removed")
+        } else if (left === CRED_E_NOT_FOUND && status === 0) {
+          this.finish(CRED_OK, "")
+        }
       }
     }
     secureZero(answer)
@@ -1371,7 +1379,9 @@ export class CredentialStore {
    * Stores in a file what the system's store refused, for an account whose old
    * secret is there. The old one is read first: when it cannot be, it could not
    * be removed either, so it stays and nothing is written. The item goes last,
-   * and the line names it until it is known to be gone.
+   * and the line names it until it is known to be gone. The file is taken back
+   * only while the old secret can still be read: it may have been removed while
+   * another match stayed.
    */
   private moveToFile(
     entries: readonly string[],
@@ -1382,11 +1392,28 @@ export class CredentialStore {
     token: string
   ): i32 {
     const old: Secret<u8[]> | null = this.findItem(own, account)
+    let before: u8[] = []
     if (old !== null) {
+      before = expose(old, plainCopy)
       wipe(old)
     } else if (this.lastCode !== CRED_E_NOT_FOUND) {
       return this.lastCode
     }
+    const code: i32 = this.moveOver(entries, own, name, account, value, before, token)
+    secureZero(before)
+    return code
+  }
+
+  /** `moveToFile` once the old secret, `before`, was read; it is empty when there was none. */
+  private moveOver(
+    entries: readonly string[],
+    own: string,
+    name: string,
+    account: string,
+    value: Secret<u8[]>,
+    before: u8[],
+    token: string
+  ): i32 {
     const path: string = `${this.dir}/${name}`
     if (this.putFile(path, value, token) !== CRED_OK) {
       return this.lastCode
@@ -1398,13 +1425,17 @@ export class CredentialStore {
     }
     const cleared: i32 = this.clearItem(own, account)
     const why: string = this.lastDetail
-    const left: i32 = cleared === CRED_E_STORE ? this.lookFor(own, account) : CRED_E_NOT_FOUND
-    if (left === CRED_E_NOT_FOUND) {
+    const now: Secret<u8[]> | null = cleared === CRED_E_STORE ? this.findItem(own, account) : null
+    let kept: boolean = false
+    if (now !== null) {
+      kept = exposeWith(now, before, timingSafeEqual)
+      wipe(now)
+    } else if (cleared !== CRED_E_STORE || this.lastCode === CRED_E_NOT_FOUND) {
       // When this write fails the line still names the item: `delete` looks for it.
       this.writeEntries(entries, own, `${FILE_PREFIX}${name}`, token)
       return this.finish(CRED_OK, "")
     }
-    if (left === CRED_OK && this.writeEntries(entries, own, own, token)) {
+    if (kept && this.writeEntries(entries, own, own, token)) {
       this.removeFile(path)
       return this.finish(CRED_E_STORE, why)
     }

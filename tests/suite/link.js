@@ -8102,6 +8102,9 @@ export const stdJsonRecoverSections = async () => {
       // MODE says how it fails: a comma-separated list of the words below. The
       // name of a command kills that command before it does anything. "moving"
       // has another process move the secret to a file just before a lookup.
+      // "twice" has a second match in a locked collection: `clear` removes the
+      // first and ends with 0, and only `search` still finds the other. "older"
+      // has that match unlocked, with another secret in it.
       const stub = `#!${process.execPath}
 const fs = require("node:fs")
 const [command, ...args] = process.argv.slice(2)
@@ -8128,13 +8131,15 @@ if (command === "store") {
   save()
   if (mode.includes("killed")) process.kill(process.pid, "SIGKILL")
 } else if (command === "search") {
-  if (key in items) process.stdout.write("[/1]\\nlabel = tool\\n" + (mode.includes("locked") ? "" : "secret = " + items[key] + "\\n"))
+  if (mode.includes("twice")) process.stdout.write("[/2]\\nlabel = tool\\n")
+  else if (key in items) process.stdout.write("[/1]\\nlabel = tool\\n" + (mode.includes("locked") ? "" : "secret = " + items[key] + "\\n"))
 } else if (command === "lookup") {
   if (mode.includes("locked") || !(key in items)) end(1)
   process.stdout.write(items[key])
 } else if (command === "clear") {
   if (mode.includes("locked") || mode.includes("kept") || !(key in items)) end(1)
-  delete items[key]
+  if (mode.includes("older")) items[key] = "nish-credential:b2xkZXI="
+  else delete items[key]
   save()
   if (mode.includes("cleared")) end(1)
   if (mode.includes("cut")) process.kill(process.pid, "SIGKILL")
@@ -8245,6 +8250,7 @@ if (command === "store") {
               },
               { command: "lookup", args: attributes, input: "" },
               { command: "clear", args: attributes, input: "" },
+              { command: "search", args: attributes, input: "" },
             ]
             return JSON.stringify(recorded()) === JSON.stringify(want) && files().length === 0
           }
@@ -8289,6 +8295,22 @@ if (command === "store") {
             inService,
           ],
           ["", service("get", "alice"), "x secret-service\n", inService],
+        ])
+        const matchLeft = "the Secret Service item is locked or could not be removed"
+        story("a delete whose clear left a locked match keeps the line until that is gone", [
+          ["", service("set", "alice", "x"), OK_SERVICE, inService],
+          ["twice", service("delete", "alice"), `STORE secret-service\n${matchLeft}`, inService],
+          ["", service("delete", "alice"), GONE, ""],
+        ])
+        story("a delete that cannot look after its clear keeps the line", [
+          ["", service("set", "alice", "x"), OK_SERVICE, inService],
+          [
+            "search",
+            service("delete", "alice"),
+            `STORE secret-service\n${tool} did not finish: status 137`,
+            inService,
+          ],
+          ["", service("delete", "alice"), GONE, ""],
         ])
         story("a delete whose clear failed after it worked drops the line", [
           ["", service("set", "alice", "x"), OK_SERVICE, inService],
@@ -8458,14 +8480,32 @@ if (command === "store") {
           ],
           nothing
         )
-        const mayBeLeft = `the secret is in a file, and an old copy may be left: ${stopped}`
+        const mayBeLeft = "the secret is in a file, and an old copy may be left: "
+        story(
+          "a move to a file whose clear left a locked match keeps the file, and names the item",
+          [
+            ["", auto("set", "alice", "old"), OK_SERVICE, inService],
+            ["full,twice", auto("set", "alice", "new"), `STORE file\n${mayBeLeft}${matchLeft}`, inBoth],
+            ["twice", auto("get", "alice"), "new file\n", inBoth],
+            ["full,twice", auto("set", "alice", "newer"), OK_FILE, inBoth],
+            ["twice", auto("delete", "alice"), `STORE file\n${matchLeft}`, inBoth],
+            ["", auto("get", "alice"), "newer file\n", inBoth],
+            ["", auto("delete", "alice"), "OK NOT_FOUND\n", ""],
+          ],
+          nothing
+        )
+        story("a move to a file does not go back to a secret that is not the old one", [
+          ["", auto("set", "alice", "old"), OK_SERVICE, inService],
+          ["full,older", auto("set", "alice", "new"), `STORE file\n${mayBeLeft}${matchLeft}`, inBoth],
+          ["", auto("get", "alice"), "new file\n", inBoth],
+        ])
         story(
           "a delete removes an old item that a move to a file could not",
           [
             ["", auto("set", "alice", "old"), OK_SERVICE, inService],
             ["full,clear", auto("set", "alice", "new"), `STORE secret-service\n${stopped}`, inService],
             ["", auto("get", "alice"), "old secret-service\n", inService],
-            ["full,clear,search", auto("set", "alice", "new"), `STORE file\n${mayBeLeft}`, inBoth],
+            ["full,cut,search", auto("set", "alice", "new"), `STORE file\n${mayBeLeft}${stopped}`, inBoth],
             ["", auto("get", "alice"), "new file\n", inBoth],
             ["", file("delete", "alice"), "OK NOT_FOUND\n", ""],
           ],
@@ -8542,6 +8582,7 @@ if (command === "store") {
             "answers || exit 90",
             '"$1" trips || exit 91',
             '"$1" service set locked hunter2 || exit 92',
+            '"$1" service set twice hunter2 || exit 94',
             // secret-tool reads its arguments in the locale's encoding.
             "echo ---",
             'LC_ALL=C "$1" service set é plain',
@@ -8552,6 +8593,16 @@ if (command === "store") {
             '"$1" service delete locked',
             '"$1" service set locked other',
             '"$1" auto set locked other',
+            // Another item with the same names, in the collection that is never locked.
+            "echo ---",
+            `other() { printf nish-credential:${b64("x")} | secret-tool store --collection=session --label=other service tool account twice of other; }`,
+            "other || exit 95",
+            '"$1" service delete twice',
+            "secret-tool search -- service tool account twice of other 2>&1",
+            '"$1" service where twice',
+            "other || exit 96",
+            '"$1" auto set twice "#6130"',
+            "secret-tool search -- service tool account twice of other 2>&1",
           ].join("\n")
           // With a display, the daemon would ask the person there to unlock what
           // the test locked. `timeout` stops everything the session started, the
@@ -8568,7 +8619,7 @@ if (command === "store") {
             },
           })
           const found = onPath("secret-tool")
-          const [trips, locale, locked] = String(real.stdout).split("---\n")
+          const [trips, locale, locked, twice] = String(real.stdout).split("---\n")
           const said = `status ${real.status}\n${real.stdout}${real.stderr}`
           check(
             "credential-secret-service: every round trip passes against a real Secret Service",
@@ -8588,6 +8639,16 @@ if (command === "store") {
                 "STORE secret-service\nthe Secret Service item is locked or could not be removed\n",
                 `STORE secret-service\n${found} ended with status 1\n`,
                 "STORE secret-service\nthe Secret Service item is locked or could not be read\n",
+              ].join(""),
+            said
+          )
+          check(
+            "credential-secret-service: a real clear that leaves a locked match is not the end of a delete or a move",
+            twice ===
+              [
+                `STORE secret-service\n${matchLeft}\n`,
+                "secret-service secret-service\n\n",
+                `STORE file\nthe secret is in a file, and an old copy may be left: ${matchLeft}\n`,
               ].join(""),
             said
           )

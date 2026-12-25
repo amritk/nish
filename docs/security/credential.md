@@ -32,7 +32,7 @@ Sixteen findings (CRED-1 to CRED-16): nine open, seven decided.
 
 | File | What |
 | --- | --- |
-| `std/credential.ts` | where the store is (`baseDirectory`, `validService`); what may be used (`inspect`); reading (`readWhole`, `readText`, `parseIndex`, `itemOf`, `nameOf`, `validName`, `lockAge`, `parseSeconds`); writing (`replaceFile`, `isTemporary`, `sweep`, `indexText`); what a tool is sent and what it answers (`hasControl`, `quoted`, `putText`, `toolInput`, `decodeAnswer`, `unfinished`); the two tools (`security`, `secretTool`); `CredentialStore` with `get`, `set`, `delete`, `backendOf`, `accounts` and `breakLock`, its `lock`, `unlock`, `readEntries`, `writeEntries`, `lineOf`, `settled` and `read`, its `itemInput`, `askable`, `runItem`, `runTool`, `answered`, `lookFor`, `findItem`, `clearItem` and `putItem`, and its `store`, `putFile`, `removeFile`, `moveToFile` and `remove` |
+| `std/credential.ts` | where the store is (`baseDirectory`, `validService`); what may be used (`inspect`); reading (`readWhole`, `readText`, `parseIndex`, `itemOf`, `nameOf`, `validName`, `lockAge`, `parseSeconds`); writing (`replaceFile`, `isTemporary`, `sweep`, `indexText`); what a tool is sent and what it answers (`hasControl`, `quoted`, `putText`, `toolInput`, `decodeAnswer`, `unfinished`); the two tools (`security`, `secretTool`); `CredentialStore` with `get`, `set`, `delete`, `backendOf`, `accounts` and `breakLock`, its `lock`, `unlock`, `readEntries`, `writeEntries`, `lineOf`, `settled` and `read`, its `itemInput`, `askable`, `runItem`, `runTool`, `answered`, `lookFor`, `findItem`, `clearItem` and `putItem`, and its `store`, `putFile`, `removeFile`, `moveToFile`, `moveOver` and `remove` |
 
 Out of scope: the file calls themselves (`createFileSync`,
 `lstatOwnerModeSync`, the mode writers) and `spawnPipedWithin`, which
@@ -88,8 +88,8 @@ directory: it is this user's and 0700, so nobody else can put anything in it.
 | CRED-12 | Low | `std/credential.ts` (`store`, `moveToFile`) | With `CRED_BACKEND_AUTO` a secret goes in a plain, unencrypted file whenever the system's store is missing or refuses it, and `set` answers `CRED_OK`. Whatever makes that store fail, a long secret or a `PATH` with no `secret-tool` among them, decides it. | **Decided**, in the stage's plan: a tool has to work on a server with no Secret Service. `backendOf` says which backend holds an account, the module and its guide page say it in bold, and a program that must not use a file names a backend. |
 | CRED-13 | Low | `std/credential.ts` (`runTool`) | A Secret Service item belongs to no program: anything on the user's session bus can read it, change it or remove it while its collection is unlocked. | **Decided**: the Secret Service has no item of one program's own. The module and its guide page say so. |
 | CRED-14 | Low | `std/credential.ts` (`secretTool`) | `secret-tool` has no fixed path, so it is looked up on `PATH`, and the program found there is handed the secret. Someone who can set `PATH`, or write to a directory in it that comes before the real one, is given every secret stored. The owner and mode of those directories are not checked. | **Decided**, in the stage's plan: only absolute entries count, so the working directory is never one, and with no `PATH` nothing is run. The guide page names the risk. |
-| CRED-15 | Low | `std/credential.ts` (`store`, `moveToFile`) | A tool that is stopped may or may not have done its work, and a clean-up can fail too. What can be left is an old copy of the secret in the system's store beside the file that holds the new one, or a file beside an item. The runtime answers the same for a tool that could not be started, so that counts as stopped. | **Open.** The copy stays until a later call removes it. The index names it: the line `file+secret-service …` says that a file holds the secret and that an item may be there too, and is written before the tool that could leave one is started. `delete` removes both, and answers `CRED_OK` only once `clear`, or a `search` after it, says that the item is gone. `set` answers `CRED_E_STORE` where a tool did not finish. |
-| CRED-16 | Low | `std/credential.ts` (`findItem`, `clearItem`) | `secret-tool` matches every item that has at least the attributes it is given. A `delete`, or a move to a file by the auto backend, therefore also removes another program's item with the same `service` and `account` and more attributes of its own. A newer item like that hides this store's, so `get` answers `CRED_E_STORE`. | **Open.** `secret-tool` has no exact match. Nothing of the other program's is handed out as this store's secret, because it lacks the prefix. The guide page says to choose a service name that is the program's own. |
+| CRED-15 | Low | `std/credential.ts` (`store`, `moveToFile`) | A tool that is stopped may or may not have done its work, and a clean-up can fail too, or remove one item and leave another that is locked. What can be left is an old copy of the secret in the system's store beside the file that holds the new one, or a file beside an item. The runtime answers the same for a tool that could not be started, so that counts as stopped. | **Open.** The copy stays until a later call removes it. The index names it: the line `file+secret-service …` says that a file holds the secret and that an item may be there too, and is written before the tool that could leave one is started. `delete` removes both, and on Linux answers `CRED_OK` only once a `search` after the `clear` finds no item. `set` answers `CRED_E_STORE` where a tool did not finish or an item stayed. A later `set` that goes to the file alone, for a secret too long for the system's store, answers `CRED_OK` and leaves the old copy, still named. On macOS `delete-generic-password` is taken at its word: nothing looks for a second item. |
+| CRED-16 | Low | `std/credential.ts` (`findItem`, `clearItem`) | `secret-tool` matches every item that has at least the attributes it is given. A `delete`, or a move to a file by the auto backend, therefore also removes another program's item with the same `service` and `account` and more attributes of its own. A newer item like that hides this store's, so `get` answers `CRED_E_STORE`. One that is locked cannot be removed, so `delete` answers `CRED_E_STORE` and keeps the account's line, even once this store's own item is gone, until that item is unlocked or removed. | **Open.** `secret-tool` has no exact match, and `search` does not say whose a locked item is. Nothing of the other program's is handed out as this store's secret, because it lacks the prefix. The guide page says to choose a service name that is the program's own. |
 
 ## Properties verified
 
@@ -223,7 +223,7 @@ which runs on Linux, and by `tests/link/std_credential_secret_service`, run by
 "link/std_credential_secret_service: exits with 0 and stdout matches
 expected.out" on a `PATH` with no `secret-tool`. **Most of the section runs
 against a stand-in** for `secret-tool` that records its arguments and its standard
-input and fails as it is told. Three checks run the real `secret-tool` against a
+input and fails as it is told. Four checks run the real `secret-tool` against a
 `gnome-keyring-daemon` of their own, and are skipped by name where either is not
 installed. CI installs neither, so they were run by hand for the change that added
 the backend, on Ubuntu 24.04.
@@ -248,6 +248,18 @@ the backend, on Ubuntu 24.04.
   "credential-secret-service: a delete whose clear failed after it worked drops
   the line". Against the real service: "credential-secret-service: a locked item is
   neither missing, dropped nor written over".
+- **A `clear` that ended with 0 is not taken at its word.** It removes the unlocked
+  matches and says nothing of a locked one, so a `search` follows every `clear` that
+  finished. While one is found, or the `search` fails, `delete` is `CRED_E_STORE` and
+  the line stays: "credential-secret-service: a delete whose clear left a locked match
+  keeps the line until that is gone" and "credential-secret-service: a delete that
+  cannot look after its clear keeps the line". A move to a file then keeps the new
+  file, because the old secret may be the one removed, and the line names both:
+  "credential-secret-service: a move to a file whose clear left a locked match keeps
+  the file, and names the item" and "credential-secret-service: a move to a file does
+  not go back to a secret that is not the old one". Against the real service:
+  "credential-secret-service: a real clear that leaves a locked match is not the end
+  of a delete or a move".
 - **An item another program wrote is not taken for a secret**:
   "credential-secret-service: an item another program wrote is refused".
 - **A secret comes back as it was**: "credential-secret-service: every round trip
@@ -257,10 +269,12 @@ the backend, on Ubuntu 24.04.
   file", "credential-secret-service: auto moves a secret between a file and the
   service, and leaves no old copy", and "credential-secret-service: auto moves to a
   file when the old item is gone, before or in spite of a failed clear". When the
-  old item cannot be removed the old secret stays the one stored:
+  old item cannot be removed and can still be read, the old secret stays the one
+  stored:
   "credential-secret-service: auto leaves the old secret stored when it cannot
   remove it".
-- **A `delete` never answers `CRED_OK` over an item that may still be there.** A
+- **On Linux a `delete` never answers `CRED_OK` over an item that `search` finds, or
+  that it could not look for.** A
   `set` stopped over a file, or a move to a file whose clean-up did not finish,
   leaves a line that names the item, and `delete` acts on it:
   "credential-secret-service: a delete removes an item that a stopped set left
@@ -349,7 +363,8 @@ no check stages. They were checked by reading only.
   in the Keychain** (`runItem`): only an index some other program wrote can name
   such an account.
 - **The wipe of the command and of the answer** (`secureZero` in `set`,
-  `putItem`, `findItem`, `lookFor`, `clearItem`, `runTool` and `security`): nothing
+  `putItem`, `findItem`, `lookFor`, `clearItem`, `runTool`, `moveToFile` and
+  `security`, with the `wipe` in `moveToFile` and `moveOver`): nothing
   reads the memory back.
 
 ## Notes
