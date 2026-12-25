@@ -27,7 +27,7 @@
 // closes the connection, close_notify included, instead of answering.
 
 import { monotonicNanos } from "nish:process";
-import { netLocalPort, pollAdd, pollModify, tcpListen } from "nish:net";
+import { netLocalPort, netShutdown, pollAdd, pollModify, tcpListen } from "nish:net";
 import { Secret, secret, wipe } from "nish:secret";
 import { DEFLATE_FAST, compressBound } from "nish/compress/deflate";
 import { gzipCompress } from "nish/compress/gzip";
@@ -304,7 +304,11 @@ export class H2Site {
       this.head(conn, s, 200, "content-length", "10", false);
       conn.writeData(s.stream, httpFieldBytes("half."), 0, 5, false);
       if (path === "/cut") {
-        return false;
+        // Only the write side ends: a close with bytes of the client's unread is a reset, which the
+        // client would report instead of the missing close_notify.
+        this.server.flush(slot);
+        netShutdown(this.server.fd(slot), 1);
+        return true;
       }
       if (path === "/reset") {
         this.server.flush(slot);

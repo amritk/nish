@@ -1528,8 +1528,8 @@ export class Http2ClientConnection {
     for (let k: i32 = 0; k < toI32(names.length) && k < toI32(values.length); k++) {
       bound = bound + toU64(toI64(names[k].length)) + toU64(toI64(values[k].length)) + toU64(11)
     }
-    // The smallest SETTINGS_MAX_FRAME_SIZE there is cuts a block into the most frames.
-    const frames: u64 = bound / toU64(H2_DEFAULT_MAX_FRAME) + toU64(1)
+    // The smallest SETTINGS_MAX_FRAME_SIZE there is, 2^14, cuts a block into the most frames.
+    const frames: u64 = (bound >> toU64(14)) + toU64(1)
     return bound + frames * toU64(H2_FRAME_HEADER_SIZE)
   }
 
