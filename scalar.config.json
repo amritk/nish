@@ -732,6 +732,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/dates-and-times" }]
                 }
               },
+              "/typed-json": {
+                "type": "page",
+                "title": "Typed JSON",
+                "filepath": "docs/guide/using-nish/typed-json.md",
+                "head": {
+                  "title": "Typed JSON · Nish",
+                  "meta": [{ "property": "og:title", "content": "Typed JSON" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/typed-json" }]
+                }
+              },
               "/json-lines": {
                 "type": "page",
                 "title": "JSON Lines",
