@@ -4,9 +4,17 @@ const why =
   "`std/crypto/jwt.ts` now imports `nish/crypto/mldsa`, which imports `nish/crypto/sha3`, so a program that reaches the JWT module compiles both; the reference ships the older std/, whose JWT module imports neither"
 
 export const declared = [
-  ...["bench/jwt-verify/main.ts", "bench/sha256-block/main.ts", "tests/link/crypto_jwt_reuse/main.ts"].flatMap((program) =>
-    ["mldsa.ll", "sha3.ll"].map((file) => ({ program, file, changelog, why })),
-  ),
+  ...[
+    "bench/jwt-verify/main.ts",
+    "bench/sha256-block/main.ts",
+    "tests/link/crypto_jwt_reuse/main.ts",
+  ].flatMap((program) => ["mldsa.ll", "sha3.ll"].map((file) => ({ program, file, changelog, why }))),
+  {
+    program: "tests/link/crypto_jwt_reuse/main.ts",
+    file: "main.h",
+    changelog,
+    why: "the header lists the structs of every module the program compiles, and those now include the SHA-3 ones",
+  },
   {
     program: "tests/link/crypto_jwt_refusals/main.ts",
     file: "exit",
