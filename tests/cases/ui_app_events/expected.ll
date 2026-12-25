@@ -2,12 +2,12 @@
 %struct.Rt = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1 }
 %struct.TermEvent = type { i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i8*, i32, i32, i32, i32, %struct.nish_array*, i1 }
 %struct.Suite = type { i8*, i32, i32, i32, %struct.nish_array* }
-%struct.UiApp = type { %struct.Ui*, i32, i32, i32, i32, i1 }
+%struct.UiApp = type { %struct.Ui*, i32, %struct.Paint*, %struct.CpuPainter*, i32, i32, i32, i1 }
 %struct.Signal$i32 = type { %struct.Ref$i32* }
 %struct.Ref$i32 = type { %struct.Rt*, i32, i32, i32 }
 %struct.GfxInput = type { %struct.StepInput*, %struct.nish_array*, %struct.nish_array*, double, double, double, double, %struct.GfxOrientation*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i1, i1, i1 }
-%struct.Ui = type { %struct.Rt*, %struct.Dirty*, %struct.Layout*, %struct.Store$$Binding$i32*, %struct.Store$$Binding$f64*, %struct.Store$$Binding$bool*, %struct.Store$$Binding$$TextBuf*, %struct.nish_array*, %struct.Ui* }
-%struct.Dirty = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.Layout*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i1, i1 }
+%struct.Ui = type { %struct.Rt*, %struct.Dirty*, %struct.Layout*, %struct.Store$$Binding$i32*, %struct.Store$$Binding$f64*, %struct.Store$$Binding$bool*, %struct.Store$$Binding$$TextBuf*, %struct.nish_array*, i32, i32, double, %struct.nish_array*, %struct.Ui* }
+%struct.Dirty = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.Layout*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, double, i32, i1, i1 }
 %struct.Layout = type { i32, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.Measured*, double, double, double, double, double, double, double, double, %struct.nish_array*, i32, i32, i32, i1, i1 }
 %struct.Store$$Binding$i32 = type { %struct.Rt*, i32, %struct.Cells$$Binding$i32$i32*, %struct.Cells$$Binding$i32$f64*, %struct.Cells$$Binding$i32$bool*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, %struct.nish_array*, %struct.nish_array* }
 %struct.Store$$Binding$f64 = type { %struct.Rt*, i32, %struct.Cells$$Binding$f64$i32*, %struct.Cells$$Binding$f64$f64*, %struct.Cells$$Binding$f64$bool*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, %struct.nish_array*, %struct.nish_array* }
@@ -39,7 +39,7 @@
 %struct.GfxLook = type { double, double }
 %struct.FrameScheduler = type { %struct.FrameClock*, i32, i1, i1 }
 %struct.GfxTouch = type { i32, i1, i32, i32 }
-%struct.GfxPad = type { i1, i32, { %struct.nish_array, [6 x double] } }
+%struct.GfxPad = type { i1, i32, %struct.nish_array* }
 %struct.FrameClock = type { double, double, double, double, double, i32, i1 }
 %struct.Cells$$Binding$f64$i32 = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array* }
 %struct.Cells$$Binding$f64$f64 = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array* }
@@ -51,10 +51,18 @@
 %struct.Binding$i32 = type { %struct.UiNode*, i32, %struct.Ref$i32*, i1 }
 %struct.Frame = type { %struct.UiNode*, double, double, double, double, double, double, double, double, i32, i32, i32, i32, i1 }
 %struct.Measured = type { double, double, double }
+%struct.Paint = type { %struct.Ui*, %struct.DisplayList*, i32, i32, i32, i32, %struct.DisplayList*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.Shape*, double, double, double, double, double, double, i32, i32, i32, i32 }
+%struct.CpuPainter = type { %struct.Framebuffer*, i32, i32, %struct.nish_array*, i32, i32, i32, i32, %struct.nish_array*, %struct.nish_array*, i32, i32, %struct.nish_array*, i32, double, i32, i32, i32, i32, double, double, double, double, %struct.Round*, %struct.Round* }
+%struct.Framebuffer = type { i32, i32, %struct.nish_array*, i32 }
+%struct.Round = type { double, double, double, double, double, double, double, double, i32, i32 }
+%struct.DisplayList = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32 }
+%struct.Picture = type { %struct.nish_array*, i32, i32 }
+%struct.Shape = type { double, double, double, double, double, double, double, double }
 %struct.nish_result.i32.en$Stale = type { i1, i32, i32 }
 %struct.nish_result.f64.en$Stale = type { i1, double, i32 }
 %struct.nish_result.bool.en$Stale = type { i1, i1, i32 }
 %struct.nish_result.$TextBuf.en$Stale = type { i1, %struct.TextBuf*, i32 }
+%struct.nish_result.void.str = type { i1, i8* }
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
@@ -167,9 +175,10 @@ declare noundef zeroext i1 @nish.Suite.contains(%struct.Suite* noundef nonnull a
 declare noundef zeroext i1 @nish.Suite.containsAll(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8 nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #1
 declare noundef zeroext i1 @nish.Suite.eqLines(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #1
 declare noundef i32 @nish.Suite.done(%struct.Suite* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #1
-declare void @nish.UiApp.constructor(%struct.UiApp* noundef nonnull noalias align 8 dereferenceable(32) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(72)) #0
-declare noundef zeroext i1 @nish.UiApp.draw(%struct.UiApp* noundef nonnull align 8 dereferenceable(32) nocapture) #1
-declare noundef nonnull align 8 dereferenceable(72) %struct.Ui* @nish.makeUi(%struct.Rt* noundef nonnull align 8 dereferenceable(288)) #1
+declare void @nish.UiApp.constructor(%struct.UiApp* noundef nonnull noalias align 8 dereferenceable(48) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(96)) #1
+declare noundef zeroext i1 @nish.UiApp.draw(%struct.UiApp* noundef nonnull align 8 dereferenceable(48) nocapture) #1
+declare void @nish.UiApp.present(%struct.UiApp* noundef nonnull readonly align 8 dereferenceable(48) nocapture) #1
+declare noundef nonnull align 8 dereferenceable(96) %struct.Ui* @nish.makeUi(%struct.Rt* noundef nonnull align 8 dereferenceable(288)) #1
 declare noundef nonnull align 8 dereferenceable(8) %struct.Signal$i32* @nish.signal$i32(%struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef) #0
 declare void @nish.Signal$i32.constructor(%struct.Signal$i32* noundef nonnull noalias align 8 dereferenceable(8) nocapture, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
 declare noundef i32 @nish.Signal$i32.get(%struct.Signal$i32* noundef nonnull readonly align 8 dereferenceable(8) nocapture) #1
@@ -189,21 +198,21 @@ declare noundef zeroext i1 @nish.GfxInput.wasKeyPressed(%struct.GfxInput* nounde
 declare noundef align 8 %struct.GfxPad* @nish.GfxInput.pad(%struct.GfxInput* noundef nonnull readonly align 8 dereferenceable(104) nocapture, i32 noundef) #2
 declare noundef align 8 %struct.GfxTouch* @nish.GfxInput.touch(%struct.GfxInput* noundef nonnull readonly align 8 dereferenceable(104) nocapture, i32 noundef) #2
 declare noundef i32 @nish.GfxInput.touchCount(%struct.GfxInput* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #3
-declare void @nish.Ui.constructor(%struct.Ui* noundef nonnull noalias align 8 dereferenceable(72) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), %struct.Ui* noundef align 8) #1
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.row(%struct.Ui* noundef nonnull align 8 dereferenceable(72)) #1
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.column(%struct.Ui* noundef nonnull align 8 dereferenceable(72)) #1
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.text(%struct.Ui* noundef nonnull align 8 dereferenceable(72), i8* noundef nonnull noalias readonly align 8) #1
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.image(%struct.Ui* noundef nonnull align 8 dereferenceable(72), i32 noundef, i32 noundef) #1
-declare void @nish.Ui.viewport(%struct.Ui* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef, i32 noundef, double noundef) #1
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.make(%struct.Ui* noundef nonnull align 8 dereferenceable(72), i1 noundef zeroext) #1
-declare void @nish.Dirty.constructor(%struct.Dirty* noundef nonnull noalias align 8 dereferenceable(72) nocapture, %struct.Layout* noundef nonnull align 8 dereferenceable(160)) #0
-declare noundef zeroext i1 @nish.Dirty.content(%struct.Dirty* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #1
-declare noundef zeroext i1 @nish.Dirty.size(%struct.Dirty* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #1
-declare noundef zeroext i1 @nish.Dirty.paint(%struct.Dirty* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare void @nish.Dirty.ask(%struct.Dirty* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare void @nish.Dirty.frame(%struct.Dirty* noundef nonnull align 8 dereferenceable(72) nocapture) #1
-declare void @nish.Dirty.layout(%struct.Dirty* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #1
-declare void @nish.Dirty.repaint(%struct.Dirty* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #1
+declare void @nish.Ui.constructor(%struct.Ui* noundef nonnull noalias align 8 dereferenceable(96) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), %struct.Ui* noundef align 8) #1
+declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.row(%struct.Ui* noundef nonnull align 8 dereferenceable(96)) #1
+declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.column(%struct.Ui* noundef nonnull align 8 dereferenceable(96)) #1
+declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.text(%struct.Ui* noundef nonnull align 8 dereferenceable(96), i8* noundef nonnull noalias readonly align 8) #1
+declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.image(%struct.Ui* noundef nonnull align 8 dereferenceable(96), i32 noundef, i32 noundef) #1
+declare void @nish.Ui.viewport(%struct.Ui* noundef nonnull align 8 dereferenceable(96) nocapture, i32 noundef, i32 noundef, double noundef) #1
+declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.make(%struct.Ui* noundef nonnull align 8 dereferenceable(96), i1 noundef zeroext) #1
+declare void @nish.Dirty.constructor(%struct.Dirty* noundef nonnull noalias align 8 dereferenceable(80) nocapture, %struct.Layout* noundef nonnull align 8 dereferenceable(160)) #0
+declare noundef zeroext i1 @nish.Dirty.content(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #1
+declare noundef zeroext i1 @nish.Dirty.size(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #1
+declare noundef zeroext i1 @nish.Dirty.paint(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
+declare void @nish.Dirty.ask(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture) #0
+declare void @nish.Dirty.frame(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture) #1
+declare void @nish.Dirty.layout(%struct.Dirty* noundef nonnull readonly align 8 dereferenceable(80) nocapture) #1
+declare void @nish.Dirty.repaint(%struct.Dirty* noundef nonnull readonly align 8 dereferenceable(80) nocapture) #1
 declare void @nish.Layout.constructor(%struct.Layout* noundef nonnull noalias align 8 dereferenceable(160) nocapture) #0
 declare noundef i32 @nish.Layout.add(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, i32 noundef) #0
 declare noundef double @nish.Layout.length(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef) #2
@@ -359,7 +368,7 @@ declare noundef zeroext i1 @nish.Store$$Binding$$TextBuf.setCtxBool(%struct.Stor
 declare noundef zeroext i1 @nish.Store$$Binding$$TextBuf.setCtxStr(%struct.Store$$Binding$$TextBuf* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.Ref$$TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Binding$$TextBuf* noundef nonnull align 8 dereferenceable(32)) #1
 declare noundef zeroext i1 @nish.Store$$Binding$$TextBuf.updateText(%struct.Store$$Binding$$TextBuf* noundef nonnull align 8 dereferenceable(96) nocapture, i32 noundef) #1
 declare noundef zeroext i1 @nish.Store$$Binding$$TextBuf.update(%struct.Store$$Binding$$TextBuf* noundef nonnull align 8 dereferenceable(96) nocapture, i32 noundef) #1
-declare void @nish.UiNode.constructor(%struct.UiNode* noundef nonnull noalias align 8 dereferenceable(128) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(72), i1 noundef zeroext) #0
+declare void @nish.UiNode.constructor(%struct.UiNode* noundef nonnull noalias align 8 dereferenceable(128) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(96), i1 noundef zeroext) #0
 declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.flexRow(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #1
 declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.flexCol(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #1
 declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.flexRowReverse(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #1
@@ -531,6 +540,7 @@ declare noundef double @nish.UiNode.y(%struct.UiNode* noundef nonnull readonly a
 declare noundef double @nish.UiNode.w(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #2
 declare noundef double @nish.UiNode.h(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #2
 declare noundef i32 @nish.UiNode.glyphs(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #2
+declare noundef i8 @nish.UiNode.glyph(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture, i32 noundef) #2
 declare noundef nonnull align 8 i8* @nish.UiNode.shown(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #1
 declare void @nish.Handler.constructor(%struct.Handler* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef) #0
 declare noundef zeroext i1 @nish.Handler.fire(%struct.Handler* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #1
@@ -636,9 +646,9 @@ declare void @nish.FrameScheduler.request(%struct.FrameScheduler* noundef nonnul
 declare noundef zeroext i1 @nish.FrameScheduler.due(%struct.FrameScheduler* noundef nonnull align 8 dereferenceable(16) nocapture) #0
 declare noundef i32 @nish.FrameScheduler.begin(%struct.FrameScheduler* noundef nonnull align 8 dereferenceable(16) nocapture, double noundef) #1
 declare void @nish.GfxTouch.constructor(%struct.GfxTouch* noundef nonnull noalias align 8 dereferenceable(16) nocapture) #0
-declare void @nish.GfxPad.constructor(%struct.GfxPad* noundef nonnull noalias align 8 dereferenceable(80) nocapture) #0
-declare noundef zeroext i1 @nish.GfxPad.isDown(%struct.GfxPad* noundef nonnull readonly align 8 dereferenceable(80) nocapture, i32 noundef) #2
-declare noundef double @nish.GfxPad.axis(%struct.GfxPad* noundef nonnull readonly align 8 dereferenceable(80) nocapture, i32 noundef) #2
+declare void @nish.GfxPad.constructor(%struct.GfxPad* noundef nonnull noalias align 8 dereferenceable(16) nocapture) #0
+declare noundef zeroext i1 @nish.GfxPad.isDown(%struct.GfxPad* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef) #2
+declare noundef double @nish.GfxPad.axis(%struct.GfxPad* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i32 noundef) #2
 declare void @nish.FrameClock.constructor(%struct.FrameClock* noundef nonnull noalias align 8 dereferenceable(48) nocapture, double noundef, i32 noundef) #0
 declare noundef double @nish.FrameClock.interval(%struct.FrameClock* noundef nonnull readonly align 8 dereferenceable(48) nocapture) #2
 declare noundef i32 @nish.FrameClock.advance(%struct.FrameClock* noundef nonnull align 8 dereferenceable(48) nocapture, double noundef) #1
@@ -658,6 +668,119 @@ declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$bool* @nish.Cell
 declare noundef zeroext i1 @nish.Cells$$Binding$i32$bool.update(%struct.Cells$$Binding$i32$bool* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #1
 declare void @nish.Binding$i32.constructor(%struct.Binding$i32* noundef nonnull noalias align 8 dereferenceable(32) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
 declare void @nish.Frame.constructor(%struct.Frame* noundef nonnull noalias align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
+declare void @nish.Paint.constructor(%struct.Paint* noundef nonnull noalias align 8 dereferenceable(152) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(96)) #0
+declare void @nish.Paint.update(%struct.Paint* noundef nonnull align 8 dereferenceable(152) nocapture, i32 noundef, i32 noundef, double noundef) #1
+declare noundef i32 @nish.Paint.damageLeft(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(152) nocapture, i32 noundef) #2
+declare noundef i32 @nish.Paint.damageTop(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(152) nocapture, i32 noundef) #2
+declare noundef i32 @nish.Paint.damageRight(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(152) nocapture, i32 noundef) #2
+declare noundef i32 @nish.Paint.damageBottom(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(152) nocapture, i32 noundef) #2
+declare void @nish.Paint.walk(%struct.Paint* noundef nonnull align 8 dereferenceable(152) nocapture, i32 noundef) #1
+declare noundef i32 @nish.Paint.spanStart(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(152) nocapture, i32 noundef) #2
+declare noundef i32 @nish.Paint.spanLength(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(152) nocapture, i32 noundef) #2
+declare noundef i32 @nish.Paint.side(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(152) nocapture, i32 noundef, i32 noundef) #2
+declare noundef i32 @nish.Paint.word(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(152) nocapture, i32 noundef, i32 noundef) #2
+declare void @nish.Paint.setWord(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(152) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef align 8 %struct.UiNode* @nish.Paint.unstack(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(152) nocapture) #0
+declare void @nish.Paint.span(%struct.Paint* noundef nonnull align 8 dereferenceable(152) nocapture, i32 noundef, i32 noundef) #0
+declare void @nish.Paint.whole(%struct.Paint* noundef nonnull align 8 dereferenceable(152) nocapture) #1
+declare void @nish.Paint.hurt(%struct.Paint* noundef nonnull align 8 dereferenceable(152) nocapture, double noundef, double noundef, double noundef, double noundef) #1
+declare void @nish.Paint.hurtNode(%struct.Paint* noundef nonnull align 8 dereferenceable(152) nocapture, i32 noundef) #1
+declare void @nish.Paint.hurtTree(%struct.Paint* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #1
+declare void @nish.Paint.begin(%struct.Paint* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture) #0
+declare void @nish.Paint.restart(%struct.Paint* noundef nonnull align 8 dereferenceable(152) nocapture) #1
+declare void @nish.Paint.reserve(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(152) nocapture, i32 noundef) #1
+declare void @nish.Paint.keep(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(152) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture, i32 noundef, i32 noundef) #0
+declare void @nish.Paint.look(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(152) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #0
+declare void @nish.Paint.renew(%struct.Paint* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #1
+declare void @nish.Paint.pack(%struct.Paint* noundef nonnull align 8 dereferenceable(152) nocapture) #1
+declare void @nish.Paint.build(%struct.Paint* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #0
+declare void @nish.Paint.reach(%struct.Paint* noundef nonnull align 8 dereferenceable(152) nocapture, double noundef, double noundef, double noundef, double noundef) #0
+declare void @nish.CpuPainter.constructor(%struct.CpuPainter* noundef nonnull noalias align 8 dereferenceable(152) nocapture) #1
+declare noundef zeroext i1 @nish.CpuPainter.resize(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, i32 noundef, i32 noundef) #1
+declare noundef i32 @nish.CpuPainter.pixel(%struct.CpuPainter* noundef nonnull readonly align 8 dereferenceable(152) nocapture, i32 noundef, i32 noundef) #2
+declare void @nish.CpuPainter.limit(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
+declare void @nish.CpuPainter.clear(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, i32 noundef) #1
+declare void @nish.CpuPainter.draw(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture) #1
+declare void @nish.CpuPainter.repaint(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.Paint* noundef nonnull align 8 dereferenceable(152) nocapture) #1
+declare void @nish.CpuPainter.unwind(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture) #0
+declare void @nish.CpuPainter.run(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef, i32 noundef) #1
+declare void @nish.CpuPainter.op(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #1
+declare void @nish.CpuPainter.pushClip(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #0
+declare void @nish.CpuPainter.popClip(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture) #0
+declare void @nish.CpuPainter.pushOpacity(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, double noundef) #0
+declare void @nish.CpuPainter.popOpacity(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture) #0
+declare void @nish.CpuPainter.dye(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, i32 noundef) #0
+declare void @nish.CpuPainter.bounds(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, double noundef, double noundef, double noundef, double noundef) #0
+declare void @nish.CpuPainter.box(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.Round* noundef nonnull readonly align 8 dereferenceable(72) nocapture, double noundef) #0
+declare noundef double @nish.CpuPainter.through(%struct.CpuPainter* noundef nonnull readonly align 8 dereferenceable(152) nocapture, double noundef, double noundef) #3
+declare void @nish.CpuPainter.blend(%struct.CpuPainter* noundef nonnull readonly align 8 dereferenceable(152) nocapture, i32 noundef, i32 noundef, double noundef) #0
+declare noundef i32 @nish.CpuPainter.place(%struct.CpuPainter* noundef nonnull readonly align 8 dereferenceable(152) nocapture, i32 noundef, i32 noundef) #2
+declare void @nish.CpuPainter.solid(%struct.CpuPainter* noundef nonnull readonly align 8 dereferenceable(152) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
+declare void @nish.CpuPainter.drawFill(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #1
+declare void @nish.CpuPainter.fillOuter(%struct.CpuPainter* noundef nonnull readonly align 8 dereferenceable(152) nocapture) #1
+declare void @nish.CpuPainter.edge(%struct.CpuPainter* noundef nonnull readonly align 8 dereferenceable(152) nocapture, i32 noundef, i32 noundef, i32 noundef) #1
+declare void @nish.CpuPainter.drawBorder(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #1
+declare void @nish.CpuPainter.side(%struct.CpuPainter* noundef nonnull readonly align 8 dereferenceable(152) nocapture, i32 noundef, i32 noundef, i32 noundef) #1
+declare void @nish.CpuPainter.drawGradient(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #1
+declare void @nish.CpuPainter.between(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef, i32 noundef, double noundef) #1
+declare void @nish.CpuPainter.drawShadow(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #1
+declare void @nish.CpuPainter.drawArc(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #1
+declare void @nish.CpuPainter.drawGlyphs(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #1
+declare noundef double @nish.CpuPainter.inkIn(%struct.CpuPainter* noundef nonnull readonly align 8 dereferenceable(152) nocapture, i32 noundef, double noundef, double noundef, double noundef) #2
+declare void @nish.CpuPainter.drawImage(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #1
+declare void @nish.CpuPainter.sample(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, double noundef, double noundef) #0
+declare void @nish.CpuPainter.take(%struct.CpuPainter* noundef nonnull align 8 dereferenceable(152) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, double noundef, double noundef, double noundef) #0
+declare void @nish.Framebuffer.constructor(%struct.Framebuffer* noundef nonnull noalias align 8 dereferenceable(24) nocapture) #0
+declare noundef i32 @nish.Framebuffer.pixelWidth(%struct.Framebuffer* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #2
+declare noundef i32 @nish.Framebuffer.pixelHeight(%struct.Framebuffer* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #2
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.Framebuffer.pixelData(%struct.Framebuffer* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #2
+declare noundef nonnull align 8 dereferenceable(16) %struct.nish_result.void.str* @nish.Framebuffer.tryResize(%struct.Framebuffer* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef) #1
+declare void @nish.Framebuffer.hold(%struct.Framebuffer* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef) #1
+declare void @nish.Framebuffer.set(%struct.Framebuffer* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef i32 @nish.Framebuffer.get(%struct.Framebuffer* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef) #2
+declare void @nish.Framebuffer.fill(%struct.Framebuffer* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef) #0
+declare void @nish.Framebuffer.clear(%struct.Framebuffer* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
+declare void @nish.Round.load(%struct.Round* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #0
+declare void @nish.Round.inside(%struct.Round* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.Round* noundef nonnull readonly align 8 dereferenceable(72) nocapture, double noundef, double noundef, double noundef, double noundef) #0
+declare noundef zeroext i1 @nish.Round.isEmpty(%struct.Round* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #2
+declare noundef zeroext i1 @nish.Round.isSharp(%struct.Round* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #2
+declare noundef double @nish.Round.coverage(%struct.Round* noundef nonnull readonly align 8 dereferenceable(72) nocapture, double noundef, double noundef) #2
+declare void @nish.Round.span(%struct.Round* noundef nonnull align 8 dereferenceable(72) nocapture, double noundef, i32 noundef, i32 noundef) #0
+declare noundef double @nish.Round.leftAt(%struct.Round* noundef nonnull readonly align 8 dereferenceable(72) nocapture, double noundef) #2
+declare noundef double @nish.Round.rightAt(%struct.Round* noundef nonnull readonly align 8 dereferenceable(72) nocapture, double noundef) #2
+declare void @nish.DisplayList.clear(%struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture) #0
+declare noundef double @nish.DisplayList.num(%struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef, i32 noundef) #2
+declare noundef i32 @nish.DisplayList.colour(%struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef, i32 noundef) #2
+declare noundef i32 @nish.DisplayList.kind(%struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #2
+declare noundef align 8 %struct.Picture* @nish.DisplayList.picture(%struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #2
+declare noundef i8 @nish.DisplayList.byte(%struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #2
+declare void @nish.DisplayList.fill(%struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.Shape* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #0
+declare void @nish.DisplayList.border(%struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.Shape* noundef nonnull readonly align 8 dereferenceable(64) nocapture, double noundef, double noundef, double noundef, double noundef, i32 noundef) #0
+declare void @nish.DisplayList.gradient(%struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.Shape* noundef nonnull readonly align 8 dereferenceable(64) nocapture, double noundef) #0
+declare noundef zeroext i1 @nish.DisplayList.stop(%struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, double noundef, i32 noundef) #0
+declare void @nish.DisplayList.shadow(%struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.Shape* noundef nonnull readonly align 8 dereferenceable(64) nocapture, double noundef, i32 noundef) #0
+declare void @nish.DisplayList.arc(%struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture, double noundef, double noundef, double noundef, double noundef, double noundef, double noundef, i32 noundef) #0
+declare void @nish.DisplayList.glyphs(%struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture, double noundef, double noundef, double noundef, i32 noundef, i8* noundef nonnull noalias readonly align 8 nocapture) #1
+declare void @nish.DisplayList.run(%struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture, double noundef, double noundef, double noundef, i32 noundef) #0
+declare void @nish.DisplayList.glyph(%struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture, i8 noundef) #0
+declare void @nish.DisplayList.image(%struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.Shape* noundef nonnull readonly align 8 dereferenceable(64) nocapture, %struct.Picture* noundef nonnull align 8 dereferenceable(16)) #0
+declare void @nish.DisplayList.pushClip(%struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.Shape* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #0
+declare void @nish.DisplayList.popClip(%struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture) #0
+declare void @nish.DisplayList.pushOpacity(%struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture, double noundef) #0
+declare void @nish.DisplayList.popOpacity(%struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture) #0
+declare void @nish.DisplayList.move(%struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, %struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
+declare void @nish.DisplayList.append(%struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
+declare noundef zeroext i1 @nish.DisplayList.same(%struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef, i32 noundef, i32 noundef) #3
+declare void @nish.DisplayList.cut(%struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture, i32 noundef, i32 noundef) #0
+declare void @nish.DisplayList.retype(%struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef, i32 noundef) #0
+declare void @nish.DisplayList.put(%struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef, i32 noundef, double noundef) #0
+declare void @nish.DisplayList.dye(%struct.DisplayList* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef i32 @nish.DisplayList.add(%struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture, i32 noundef) #0
+declare noundef i32 @nish.DisplayList.shape(%struct.DisplayList* noundef nonnull align 8 dereferenceable(48) nocapture, i32 noundef, %struct.Shape* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #0
+declare void @nish.Picture.constructor(%struct.Picture* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(64) %struct.Shape* @nish.Shape.place(%struct.Shape* noundef nonnull align 8 dereferenceable(64), double noundef, double noundef, double noundef, double noundef) #0
+declare noundef nonnull align 8 dereferenceable(64) %struct.Shape* @nish.Shape.round(%struct.Shape* noundef nonnull align 8 dereferenceable(64), double noundef) #0
+declare noundef nonnull align 8 dereferenceable(64) %struct.Shape* @nish.Shape.corners(%struct.Shape* noundef nonnull align 8 dereferenceable(64), double noundef, double noundef, double noundef, double noundef) #0
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #5
 declare void @nish_free_arena() #0
 declare noundef i64 @nish_arena_mark() #0
@@ -794,12 +917,12 @@ cond.true.1:
 
 cond.false.1:
   %27 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
-  %28 = getelementptr inbounds %struct.UiApp, %struct.UiApp* %27, i32 0, i32 3
+  %28 = getelementptr inbounds %struct.UiApp, %struct.UiApp* %27, i32 0, i32 5
   %29 = load i32, i32* %28, align 4, !tbaa !25
   %30 = call i8* @nish_str_from_i32(i32 %29)
   %31 = call i8* @nish_str_concat(i8* %30, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
   %32 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
-  %33 = getelementptr inbounds %struct.UiApp, %struct.UiApp* %32, i32 0, i32 4
+  %33 = getelementptr inbounds %struct.UiApp, %struct.UiApp* %32, i32 0, i32 6
   %34 = load i32, i32* %33, align 4, !tbaa !26
   %35 = call i8* @nish_str_from_i32(i32 %34)
   %36 = call i8* @nish_str_concat(i8* %31, i8* %35)
@@ -1000,7 +1123,7 @@ while.end:
   ret void
 }
 
-define internal void @drawOften(%struct.UiApp* noundef nonnull align 8 dereferenceable(32) nocapture %app) #1 {
+define internal void @drawOften(%struct.UiApp* noundef nonnull align 8 dereferenceable(48) nocapture %app) #1 {
 entry:
   %i.addr = alloca i32, align 4
   store i32 0, i32* %i.addr, align 4
@@ -1057,7 +1180,7 @@ entry:
   %2 = load %struct.Rt*, %struct.Rt** %rt.addr, align 8
   %3 = call %struct.Ui* @nish.makeUi(%struct.Rt* %2)
   store %struct.Ui* %3, %struct.Ui** %ui.addr, align 8
-  %4 = call i8* @nish_alloc_struct(i64 32)
+  %4 = call i8* @nish_alloc_struct(i64 48)
   %5 = bitcast i8* %4 to %struct.UiApp*
   %6 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   call void @nish.UiApp.constructor(%struct.UiApp* %5, %struct.Ui* %6)
@@ -1120,7 +1243,7 @@ entry:
   %52 = trunc i64 %51 to i32
   %53 = call i1 @nish.Suite.eqI32(%struct.Suite* %44, i8* bitcast ({ i64, [52 x i8] }* @.str.13 to i8*), i32 %52, i32 1)
   %54 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
-  %55 = getelementptr inbounds %struct.UiApp, %struct.UiApp* %54, i32 0, i32 2
+  %55 = getelementptr inbounds %struct.UiApp, %struct.UiApp* %54, i32 0, i32 4
   store i32 1, i32* %55, align 4, !tbaa !38
   %56 = call i1 @nish.gfxPushInput(i32 1, i32 7, i32 0, i32 0, i32 1, i32 0, i32 0)
   %57 = call i1 @nish.gfxPushInput(i32 2, i32 1, i32 0, i32 0, i32 1, i32 30, i32 4)
@@ -1255,7 +1378,7 @@ land.rhs.1:
   %137 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   %138 = getelementptr inbounds %struct.Ui, %struct.Ui* %137, i32 0, i32 1
   %139 = load %struct.Dirty*, %struct.Dirty** %138, align 8, !tbaa !42
-  %140 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %139, i32 0, i32 9
+  %140 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %139, i32 0, i32 10
   %141 = load i1, i1* %140, align 1, !tbaa !45
   %142 = xor i1 %141, true
   br label %land.end.1
@@ -1275,14 +1398,14 @@ land.end.1:
   %154 = call i1 @nish.Suite.eqI32(%struct.Suite* %147, i8* bitcast ({ i64, [24 x i8] }* @.str.19 to i8*), i32 %153, i32 4)
   %155 = load %struct.Suite*, %struct.Suite** %t.addr, align 8
   %156 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
-  %157 = getelementptr inbounds %struct.UiApp, %struct.UiApp* %156, i32 0, i32 3
+  %157 = getelementptr inbounds %struct.UiApp, %struct.UiApp* %156, i32 0, i32 5
   %158 = load i32, i32* %157, align 4, !tbaa !25
   %159 = icmp eq i32 %158, 640
   br i1 %159, label %land.rhs.2, label %land.end.2
 
 land.rhs.2:
   %160 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
-  %161 = getelementptr inbounds %struct.UiApp, %struct.UiApp* %160, i32 0, i32 4
+  %161 = getelementptr inbounds %struct.UiApp, %struct.UiApp* %160, i32 0, i32 6
   %162 = load i32, i32* %161, align 4, !tbaa !26
   %163 = icmp eq i32 %162, 480
   br label %land.end.2
@@ -1534,7 +1657,7 @@ join.end.2:
   %314 = xor i1 %313, true
   %315 = call i1 @nish.Suite.ok(%struct.Suite* %312, i8* bitcast ({ i64, [22 x i8] }* @.str.28 to i8*), i1 %314)
   %316 = load %struct.UiApp*, %struct.UiApp** %app.addr, align 8
-  %317 = getelementptr inbounds %struct.UiApp, %struct.UiApp* %316, i32 0, i32 2
+  %317 = getelementptr inbounds %struct.UiApp, %struct.UiApp* %316, i32 0, i32 4
   store i32 2, i32* %317, align 4, !tbaa !38
   %318 = load %struct.Log*, %struct.Log** %log.addr, align 8
   %319 = call i8* @nish_alloc_struct(i64 24)
@@ -1688,9 +1811,9 @@ attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !21 = !{!20, !18, i64 0}
 !22 = !{!20, !18, i64 4}
 !23 = !{!20, !18, i64 16}
-!24 = !{!"UiApp", !13, i64 0, !18, i64 8, !18, i64 12, !18, i64 16, !18, i64 20, !19, i64 24}
-!25 = !{!24, !18, i64 16}
-!26 = !{!24, !18, i64 20}
+!24 = !{!"UiApp", !13, i64 0, !18, i64 8, !13, i64 16, !13, i64 24, !18, i64 32, !18, i64 36, !18, i64 40, !19, i64 44}
+!25 = !{!24, !18, i64 36}
+!26 = !{!24, !18, i64 40}
 !27 = !{!20, !18, i64 24}
 !28 = !{!20, !18, i64 28}
 !29 = !{!"element i32", !6, i64 0}
@@ -1702,14 +1825,14 @@ attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !35 = !{!34, !13, i64 0}
 !36 = !{!"StepInput", !13, i64 0, !13, i64 8}
 !37 = !{!36, !13, i64 0}
-!38 = !{!24, !18, i64 12}
+!38 = !{!24, !18, i64 32}
 !39 = !{!"UiNode", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !33, i64 64, !18, i64 72, !18, i64 76, !18, i64 80, !18, i64 84, !18, i64 88, !18, i64 92, !18, i64 96, !18, i64 100, !18, i64 104, !18, i64 108, !18, i64 112, !18, i64 116, !19, i64 120, !19, i64 121, !19, i64 122, !19, i64 123}
 !40 = !{!39, !18, i64 80}
-!41 = !{!"Ui", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !13, i64 64}
+!41 = !{!"Ui", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !18, i64 64, !18, i64 68, !33, i64 72, !13, i64 80, !13, i64 88}
 !42 = !{!41, !13, i64 8}
-!43 = !{!"Dirty", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !18, i64 64, !19, i64 68, !19, i64 69}
+!43 = !{!"Dirty", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !33, i64 64, !18, i64 72, !19, i64 76, !19, i64 77}
 !44 = !{!43, !13, i64 16}
-!45 = !{!43, !19, i64 68}
+!45 = !{!43, !19, i64 76}
 !46 = !{i32 8, !"cf-protection-branch", i32 1}
 !47 = !{i32 8, !"cf-protection-return", i32 1}
 !48 = !{i32 8, !"branch-target-enforcement", i32 1}

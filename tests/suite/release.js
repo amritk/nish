@@ -51,6 +51,7 @@ import {
   stdModuleFiles,
   stripHeader,
   unroutedCompiles,
+  picks,
 } from "./harness.js"
 
 export const releaseChecksSections = async () => {
@@ -8307,6 +8308,9 @@ export const licencesSections = () => {
 }
 
 export const sandboxSections = () => {
+  if (!picks("sandbox")) {
+    return
+  }
   // WP37 stage 1: `--sandbox` confines a native program to main's capability set
   // (docs/security/sandbox.md). The fixtures in tests/link/sandbox_fixtures are
   // Nish programs whose main reaches a chosen set of capabilities and hands its
@@ -9722,6 +9726,9 @@ export const sandboxSections = () => {
 }
 
 export const hardeningSections = () => {
+  if (!picks("hardening")) {
+    return
+  }
   // ---- Binary hardening -----------------------------------------------------------------
   // scripts/build.sh links every native program with full RELRO, a non-executable
   // stack and control-flow protection, and compiles the runtime with the stack
@@ -9805,6 +9812,9 @@ export const hardeningSections = () => {
 }
 
 export const capabilitiesSections = () => {
+  if (!picks("capabilities")) {
+    return
+  }
   // ---- #432: the `unsafe` capability, reported ----------------------------------------
   // A call to a `nish:unsafe` export carries `unsafe` (`builtinCapability`), and
   // the bit travels through callers, modules and packages like every other: here

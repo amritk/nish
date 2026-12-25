@@ -38,6 +38,7 @@ import {
   skip,
   snakeKeys,
   spawnNish,
+  picks,
 } from "./harness.js"
 
 export const memAwfySections = async () => {
@@ -2099,7 +2100,7 @@ export const benchSections = async () => {
     // WebTransport or fetch drives and one that only answers unsupported; the
     // .windows.ts twins, built only for the Windows triple no counted run
     // targets) raises it with its line.
-    const EXEMPT_LINES = 44
+    const EXEMPT_LINES = 42
     /**
      * The std/ files the compiler loads for `entry` built with `args` (the flags
      * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -2695,6 +2696,9 @@ export const pgoSections = () => {
 }
 
 export const netTlsResumeBenchSections = () => {
+  if (!picks("netTlsResumeBench")) {
+    return
+  }
   // What TLS 1.3 resumption saves the server (docs/security/tls.md,
   // "Resumption"). `net_tls_resume_bench` runs 41 interleaved rounds of a full
   // handshake, the same full handshake again and a resumed one, each on a
@@ -2727,6 +2731,9 @@ export const netTlsResumeBenchSections = () => {
 }
 
 export const speedFlagsSections = () => {
+  if (!picks("speedFlags")) {
+    return
+  }
   // Fastest S3 (#3442): what `--profile speed` hands clang. The profile is -O3,
   // LTO, -DNDEBUG and section GC, never a -march, -mcpu, -mtune or fast-math
   // flag, and it adds no tune-cpu, target-cpu or target-features to the .ll, so
@@ -2898,6 +2905,9 @@ export const speedFlagsSections = () => {
 }
 
 export const tfbLockStressSections = () => {
+  if (!picks("tfbLockStress")) {
+    return
+  }
   // --- bench/techempower/lock-stress.sh: what fails it ---
   // The script proves an absence, so every way it can pass without having looked
   // is a check here. Stand-ins for Postgres, wrk, psql, the compiler and the
@@ -3053,6 +3063,9 @@ while :; do sleep 0.05; done`,
 }
 
 export const wp68BeLoadSections = () => {
+  if (!picks("wp68BeLoad")) {
+    return
+  }
   // ---- wp68_be_load: getU32BE under Node ---------------------------------------
   //
   // `getU32BE` shifts its top byte in, which `<<` gives a sign under Node; its
@@ -3074,6 +3087,9 @@ export const wp68BeLoadSections = () => {
 }
 
 export const realtimeBenchSections = async () => {
+  if (!picks("realtimeBench")) {
+    return
+  }
   // ---- realtime-bench: the harness behind WP111's budgets ----------------------
   //
   // bench/realtime/run.mjs is read by a person, so what is checked here is that it

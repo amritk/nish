@@ -2519,6 +2519,21 @@
                               ]
                             }
                           },
+                          "/display-list": {
+                            "type": "page",
+                            "title": "display-list",
+                            "filepath": "docs/reference/ui/display-list.md",
+                            "head": {
+                              "title": "display-list · Nish",
+                              "meta": [{ "property": "og:title", "content": "display-list" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/display-list"
+                                }
+                              ]
+                            }
+                          },
                           "/layout": {
                             "type": "page",
                             "title": "layout",
@@ -2545,6 +2560,36 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/ui/node"
+                                }
+                              ]
+                            }
+                          },
+                          "/paint": {
+                            "type": "page",
+                            "title": "paint",
+                            "filepath": "docs/reference/ui/paint.md",
+                            "head": {
+                              "title": "paint · Nish",
+                              "meta": [{ "property": "og:title", "content": "paint" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/paint"
+                                }
+                              ]
+                            }
+                          },
+                          "/paint-cpu": {
+                            "type": "page",
+                            "title": "paint-cpu",
+                            "filepath": "docs/reference/ui/paint-cpu.md",
+                            "head": {
+                              "title": "paint-cpu · Nish",
+                              "meta": [{ "property": "og:title", "content": "paint-cpu" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/paint-cpu"
                                 }
                               ]
                             }

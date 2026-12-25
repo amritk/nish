@@ -1,10 +1,10 @@
 %struct.Rt = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1 }
 %struct.Suite = type { i8*, i32, i32, i32, %struct.nish_array* }
-%struct.Dirty = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.Layout*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i1, i1 }
+%struct.Dirty = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.Layout*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, double, i32, i1, i1 }
 %struct.Measured = type { double, double, double }
 %struct.UiNode = type { %struct.Ui*, %struct.UiNode*, %struct.nish_array*, %struct.Handler*, i8*, %struct.TextBuf*, %struct.TextBuf*, %struct.nish_array*, double, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1, i1 }
 %struct.Named = type { %struct.Ui*, %struct.nish_array* }
-%struct.Ui = type { %struct.Rt*, %struct.Dirty*, %struct.Layout*, %struct.Store$$Binding$i32*, %struct.Store$$Binding$f64*, %struct.Store$$Binding$bool*, %struct.Store$$Binding$$TextBuf*, %struct.nish_array*, %struct.Ui* }
+%struct.Ui = type { %struct.Rt*, %struct.Dirty*, %struct.Layout*, %struct.Store$$Binding$i32*, %struct.Store$$Binding$f64*, %struct.Store$$Binding$bool*, %struct.Store$$Binding$$TextBuf*, %struct.nish_array*, i32, i32, double, %struct.nish_array*, %struct.Ui* }
 %struct.Name = type { i8*, %struct.UiNode* }
 %struct.Handler = type { %struct.Rt*, i32, i32 }
 %struct.TextBuf = type { %struct.nish_array*, i32, i1 }
@@ -336,16 +336,16 @@ declare noundef zeroext i1 @nish.Suite.contains(%struct.Suite* noundef nonnull a
 declare noundef zeroext i1 @nish.Suite.containsAll(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8 nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #0
 declare noundef zeroext i1 @nish.Suite.eqLines(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #0
 declare noundef i32 @nish.Suite.done(%struct.Suite* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
-declare void @nish.Dirty.constructor(%struct.Dirty* noundef nonnull noalias align 8 dereferenceable(72) nocapture, %struct.Layout* noundef nonnull align 8 dereferenceable(160)) #1
-declare noundef zeroext i1 @nish.Dirty.content(%struct.Dirty* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef zeroext i1 @nish.Dirty.size(%struct.Dirty* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef zeroext i1 @nish.Dirty.paint(%struct.Dirty* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #1
-declare void @nish.Dirty.ask(%struct.Dirty* noundef nonnull align 8 dereferenceable(72) nocapture) #1
-declare void @nish.Dirty.frame(%struct.Dirty* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare void @nish.Dirty.layout(%struct.Dirty* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
-declare void @nish.Dirty.repaint(%struct.Dirty* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
-declare noundef nonnull align 8 dereferenceable(72) %struct.Ui* @nish.makeUi(%struct.Rt* noundef nonnull align 8 dereferenceable(288)) #0
-declare void @nish.UiNode.constructor(%struct.UiNode* noundef nonnull noalias align 8 dereferenceable(128) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(72), i1 noundef zeroext) #1
+declare void @nish.Dirty.constructor(%struct.Dirty* noundef nonnull noalias align 8 dereferenceable(80) nocapture, %struct.Layout* noundef nonnull align 8 dereferenceable(160)) #1
+declare noundef zeroext i1 @nish.Dirty.content(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
+declare noundef zeroext i1 @nish.Dirty.size(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
+declare noundef zeroext i1 @nish.Dirty.paint(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #1
+declare void @nish.Dirty.ask(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture) #1
+declare void @nish.Dirty.frame(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture) #0
+declare void @nish.Dirty.layout(%struct.Dirty* noundef nonnull readonly align 8 dereferenceable(80) nocapture) #0
+declare void @nish.Dirty.repaint(%struct.Dirty* noundef nonnull readonly align 8 dereferenceable(80) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(96) %struct.Ui* @nish.makeUi(%struct.Rt* noundef nonnull align 8 dereferenceable(288)) #0
+declare void @nish.UiNode.constructor(%struct.UiNode* noundef nonnull noalias align 8 dereferenceable(128) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(96), i1 noundef zeroext) #1
 declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.flexRow(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
 declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.flexCol(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
 declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.flexRowReverse(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
@@ -517,19 +517,20 @@ declare noundef double @nish.UiNode.y(%struct.UiNode* noundef nonnull readonly a
 declare noundef double @nish.UiNode.w(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #2
 declare noundef double @nish.UiNode.h(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #2
 declare noundef i32 @nish.UiNode.glyphs(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #2
+declare noundef i8 @nish.UiNode.glyph(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture, i32 noundef) #2
 declare noundef nonnull align 8 i8* @nish.UiNode.shown(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #0
-declare void @Named.constructor(%struct.Named* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(72)) #1
+declare void @Named.constructor(%struct.Named* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(96)) #1
 declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @Named.as(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #1
 declare noundef nonnull align 8 i8* @Named.marked(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef nonnull align 8 i8* @Named.frame(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef nonnull align 8 i8* @Named.list(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #0
-declare void @nish.Ui.constructor(%struct.Ui* noundef nonnull noalias align 8 dereferenceable(72) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), %struct.Ui* noundef align 8) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.row(%struct.Ui* noundef nonnull align 8 dereferenceable(72)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.column(%struct.Ui* noundef nonnull align 8 dereferenceable(72)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.text(%struct.Ui* noundef nonnull align 8 dereferenceable(72), i8* noundef nonnull noalias readonly align 8) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.image(%struct.Ui* noundef nonnull align 8 dereferenceable(72), i32 noundef, i32 noundef) #0
-declare void @nish.Ui.viewport(%struct.Ui* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef, i32 noundef, double noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.make(%struct.Ui* noundef nonnull align 8 dereferenceable(72), i1 noundef zeroext) #0
+declare void @nish.Ui.constructor(%struct.Ui* noundef nonnull noalias align 8 dereferenceable(96) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), %struct.Ui* noundef align 8) #0
+declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.row(%struct.Ui* noundef nonnull align 8 dereferenceable(96)) #0
+declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.column(%struct.Ui* noundef nonnull align 8 dereferenceable(96)) #0
+declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.text(%struct.Ui* noundef nonnull align 8 dereferenceable(96), i8* noundef nonnull noalias readonly align 8) #0
+declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.image(%struct.Ui* noundef nonnull align 8 dereferenceable(96), i32 noundef, i32 noundef) #0
+declare void @nish.Ui.viewport(%struct.Ui* noundef nonnull align 8 dereferenceable(96) nocapture, i32 noundef, i32 noundef, double noundef) #0
+declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.make(%struct.Ui* noundef nonnull align 8 dereferenceable(96), i1 noundef zeroext) #0
 declare void @Name.constructor(%struct.Name* noundef nonnull noalias align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #1
 declare void @nish.Handler.constructor(%struct.Handler* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef) #1
 declare noundef zeroext i1 @nish.Handler.fire(%struct.Handler* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
@@ -1531,7 +1532,7 @@ push.store.1:
   %126 = trunc i64 %125 to i32
   %127 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   %128 = getelementptr inbounds %struct.Ui, %struct.Ui* %127, i32 0, i32 1
-  %129 = load %struct.Dirty*, %struct.Dirty** %128, align 8, !tbaa !17
+  %129 = load %struct.Dirty*, %struct.Dirty** %128, align 8, !tbaa !19
   call void @nish.Dirty.frame(%struct.Dirty* %129)
   br label %forof.inc.1
 
@@ -2235,17 +2236,17 @@ min.same:
 min.end:
   %7 = phi double [ 0x7FF8000000000000, %entry ], [ %2, %min.num ], [ %6, %min.same ]
   %8 = getelementptr inbounds %struct.Measured, %struct.Measured* %out, i32 0, i32 0
-  store double %7, double* %8, align 8, !tbaa !20
+  store double %7, double* %8, align 8, !tbaa !21
   %9 = fmul double 0x403E000000000000, 0x403E000000000000
   %10 = getelementptr inbounds %struct.Measured, %struct.Measured* %out, i32 0, i32 0
-  %11 = load double, double* %10, align 8, !tbaa !20
+  %11 = load double, double* %10, align 8, !tbaa !21
   %12 = fdiv double %9, %11
   %13 = getelementptr inbounds %struct.Measured, %struct.Measured* %out, i32 0, i32 1
-  store double %12, double* %13, align 8, !tbaa !21
+  store double %12, double* %13, align 8, !tbaa !22
   %14 = getelementptr inbounds %struct.Measured, %struct.Measured* %out, i32 0, i32 1
-  %15 = load double, double* %14, align 8, !tbaa !21
+  %15 = load double, double* %14, align 8, !tbaa !22
   %16 = getelementptr inbounds %struct.Measured, %struct.Measured* %out, i32 0, i32 2
-  store double %15, double* %16, align 8, !tbaa !22
+  store double %15, double* %16, align 8, !tbaa !23
   %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* @nish_storage_0_TREE, i64 0, i32 2
   %18 = load i8*, i8** %17, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %19 = bitcast i8* %18 to %struct.Named**
@@ -2285,15 +2286,15 @@ if.then:
   %36 = call %struct.UiNode* @nish.UiNode.background(%struct.UiNode* %35, i32 4)
   %37 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %38 = getelementptr inbounds %struct.Named, %struct.Named* %37, i32 0, i32 0
-  %39 = load %struct.Ui*, %struct.Ui** %38, align 8, !tbaa !24
+  %39 = load %struct.Ui*, %struct.Ui** %38, align 8, !tbaa !25
   %40 = getelementptr inbounds %struct.Ui, %struct.Ui* %39, i32 0, i32 1
-  %41 = load %struct.Dirty*, %struct.Dirty** %40, align 8, !tbaa !17
+  %41 = load %struct.Dirty*, %struct.Dirty** %40, align 8, !tbaa !19
   call void @nish.Dirty.frame(%struct.Dirty* %41)
   %42 = load %struct.Named*, %struct.Named** %tree.addr, align 8
   %43 = getelementptr inbounds %struct.Named, %struct.Named* %42, i32 0, i32 0
-  %44 = load %struct.Ui*, %struct.Ui** %43, align 8, !tbaa !24
+  %44 = load %struct.Ui*, %struct.Ui** %43, align 8, !tbaa !25
   %45 = getelementptr inbounds %struct.Ui, %struct.Ui* %44, i32 0, i32 1
-  %46 = load %struct.Dirty*, %struct.Dirty** %45, align 8, !tbaa !17
+  %46 = load %struct.Dirty*, %struct.Dirty** %45, align 8, !tbaa !19
   %47 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %46, i32 0, i32 0
   %48 = load %struct.nish_array*, %struct.nish_array** %47, align 8, !tbaa !28
   store i64 0, i64* %forof.idx, align 8
@@ -2331,7 +2332,7 @@ if.end:
   ret void
 }
 
-define hidden void @count(%struct.Dirty* noundef nonnull readonly align 8 dereferenceable(72) nocapture %d) #1 {
+define hidden void @count(%struct.Dirty* noundef nonnull readonly align 8 dereferenceable(80) nocapture %d) #1 {
 entry:
   %n.addr = alloca i32, align 4
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* @nish_storage_0_ASKED, i64 0, i32 2
@@ -2340,7 +2341,7 @@ entry:
   %3 = getelementptr inbounds i32, i32* %2, i64 0
   %4 = load i32, i32* %3, align 4, !alias.scope !4, !noalias !3, !tbaa !30
   store i32 %4, i32* %n.addr, align 4
-  %5 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %d, i32 0, i32 9
+  %5 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %d, i32 0, i32 10
   %6 = load i1, i1* %5, align 1, !tbaa !31
   br i1 %6, label %land.rhs.1, label %land.end.1
 
@@ -2433,12 +2434,12 @@ entry:
   store %struct.UiNode* %34, %struct.UiNode** %38, align 8, !alias.scope !4, !noalias !3, !tbaa !12
   %39 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   %40 = getelementptr inbounds %struct.Ui, %struct.Ui* %39, i32 0, i32 1
-  %41 = load %struct.Dirty*, %struct.Dirty** %40, align 8, !tbaa !17
-  %42 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %41, i32 0, i32 8
+  %41 = load %struct.Dirty*, %struct.Dirty** %40, align 8, !tbaa !19
+  %42 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %41, i32 0, i32 9
   store i32 1, i32* %42, align 4, !tbaa !35
   %43 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   %44 = getelementptr inbounds %struct.Ui, %struct.Ui* %43, i32 0, i32 1
-  %45 = load %struct.Dirty*, %struct.Dirty** %44, align 8, !tbaa !17
+  %45 = load %struct.Dirty*, %struct.Dirty** %44, align 8, !tbaa !19
   %46 = load %struct.UiNode*, %struct.UiNode** %own.addr, align 8
   %47 = call i1 @nish.Dirty.content(%struct.Dirty* %45, %struct.UiNode* %46)
   %48 = getelementptr inbounds %struct.nish_array, %struct.nish_array* @nish_storage_0_ASKED, i64 0, i32 2
@@ -2461,8 +2462,8 @@ entry:
   call void @same(i8* bitcast ({ i64, [40 x i8] }* @.str.183 to i8*), i8* %61, i8* bitcast ({ i64, [24 x i8] }* @.str.184 to i8*))
   %62 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   %63 = getelementptr inbounds %struct.Ui, %struct.Ui* %62, i32 0, i32 1
-  %64 = load %struct.Dirty*, %struct.Dirty** %63, align 8, !tbaa !17
-  %65 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %64, i32 0, i32 9
+  %64 = load %struct.Dirty*, %struct.Dirty** %63, align 8, !tbaa !19
+  %65 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %64, i32 0, i32 10
   %66 = load i1, i1* %65, align 1, !tbaa !31
   br i1 %66, label %land.rhs, label %land.end
 
@@ -2499,8 +2500,8 @@ land.end.1:
   call void @same(i8* bitcast ({ i64, [23 x i8] }* @.str.187 to i8*), i8* %84, i8* bitcast ({ i64, [25 x i8] }* @.str.188 to i8*))
   %85 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   %86 = getelementptr inbounds %struct.Ui, %struct.Ui* %85, i32 0, i32 1
-  %87 = load %struct.Dirty*, %struct.Dirty** %86, align 8, !tbaa !17
-  %88 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %87, i32 0, i32 9
+  %87 = load %struct.Dirty*, %struct.Dirty** %86, align 8, !tbaa !19
+  %88 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %87, i32 0, i32 10
   %89 = load i1, i1* %88, align 1, !tbaa !31
   %90 = xor i1 %89, true
   br i1 %90, label %land.rhs.2, label %land.end.2
@@ -2537,8 +2538,8 @@ land.end.2:
 land.rhs.3:
   %112 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   %113 = getelementptr inbounds %struct.Ui, %struct.Ui* %112, i32 0, i32 1
-  %114 = load %struct.Dirty*, %struct.Dirty** %113, align 8, !tbaa !17
-  %115 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %114, i32 0, i32 9
+  %114 = load %struct.Dirty*, %struct.Dirty** %113, align 8, !tbaa !19
+  %115 = getelementptr inbounds %struct.Dirty, %struct.Dirty* %114, i32 0, i32 10
   %116 = load i1, i1* %115, align 1, !tbaa !31
   br label %land.end.3
 
@@ -2556,21 +2557,21 @@ entry:
   %3 = getelementptr inbounds double, double* %2, i64 0
   %4 = load double, double* %3, align 8, !alias.scope !4, !noalias !3, !tbaa !41
   %5 = getelementptr inbounds %struct.Measured, %struct.Measured* %out, i32 0, i32 0
-  store double %4, double* %5, align 8, !tbaa !20
+  store double %4, double* %5, align 8, !tbaa !21
   %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* @nish_storage_0_ANSWER, i64 0, i32 2
   %7 = load i8*, i8** %6, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %8 = bitcast i8* %7 to double*
   %9 = getelementptr inbounds double, double* %8, i64 0
   %10 = load double, double* %9, align 8, !alias.scope !4, !noalias !3, !tbaa !41
   %11 = getelementptr inbounds %struct.Measured, %struct.Measured* %out, i32 0, i32 1
-  store double %10, double* %11, align 8, !tbaa !21
+  store double %10, double* %11, align 8, !tbaa !22
   %12 = getelementptr inbounds %struct.nish_array, %struct.nish_array* @nish_storage_0_ANSWER, i64 0, i32 2
   %13 = load i8*, i8** %12, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %14 = bitcast i8* %13 to double*
   %15 = getelementptr inbounds double, double* %14, i64 0
   %16 = load double, double* %15, align 8, !alias.scope !4, !noalias !3, !tbaa !41
   %17 = getelementptr inbounds %struct.Measured, %struct.Measured* %out, i32 0, i32 2
-  store double %16, double* %17, align 8, !tbaa !22
+  store double %16, double* %17, align 8, !tbaa !23
   ret void
 }
 
@@ -2758,7 +2759,7 @@ for.inc:
 for.end:
   %74 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   %75 = getelementptr inbounds %struct.Ui, %struct.Ui* %74, i32 0, i32 1
-  %76 = load %struct.Dirty*, %struct.Dirty** %75, align 8, !tbaa !17
+  %76 = load %struct.Dirty*, %struct.Dirty** %75, align 8, !tbaa !19
   call void @nish.Dirty.frame(%struct.Dirty* %76)
   %77 = load %struct.nish_array*, %struct.nish_array** %all.addr, align 8
   store i64 0, i64* %forof.idx, align 8
@@ -2817,11 +2818,11 @@ cond.false:
 cond.end:
   %2 = phi double [ 0x00000000000007E8, %cond.true ], [ 0x4024000000000000, %cond.false ]
   %3 = getelementptr inbounds %struct.Measured, %struct.Measured* %out, i32 0, i32 0
-  store double %2, double* %3, align 8, !tbaa !20
+  store double %2, double* %3, align 8, !tbaa !21
   %4 = getelementptr inbounds %struct.Measured, %struct.Measured* %out, i32 0, i32 1
-  store double 0x4059000000000000, double* %4, align 8, !tbaa !21
+  store double 0x4059000000000000, double* %4, align 8, !tbaa !22
   %5 = getelementptr inbounds %struct.Measured, %struct.Measured* %out, i32 0, i32 2
-  store double 0x401C000000000000, double* %5, align 8, !tbaa !22
+  store double 0x401C000000000000, double* %5, align 8, !tbaa !23
   ret void
 }
 
@@ -2858,7 +2859,7 @@ entry:
   store %struct.UiNode* %20, %struct.UiNode** %top.addr, align 8
   %21 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   %22 = getelementptr inbounds %struct.Ui, %struct.Ui* %21, i32 0, i32 1
-  %23 = load %struct.Dirty*, %struct.Dirty** %22, align 8, !tbaa !17
+  %23 = load %struct.Dirty*, %struct.Dirty** %22, align 8, !tbaa !19
   call void @nish.Dirty.frame(%struct.Dirty* %23)
   %24 = load %struct.UiNode*, %struct.UiNode** %a.addr, align 8
   %25 = call i1 @finite(%struct.UiNode* %24)
@@ -2964,7 +2965,7 @@ entry:
   store %struct.UiNode* %38, %struct.UiNode** %page.addr, align 8
   %39 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
   %40 = getelementptr inbounds %struct.Ui, %struct.Ui* %39, i32 0, i32 1
-  %41 = load %struct.Dirty*, %struct.Dirty** %40, align 8, !tbaa !17
+  %41 = load %struct.Dirty*, %struct.Dirty** %40, align 8, !tbaa !19
   call void @nish.Dirty.frame(%struct.Dirty* %41)
   %42 = load %struct.UiNode*, %struct.UiNode** %thin.addr, align 8
   %43 = call double @nish.UiNode.h(%struct.UiNode* %42)
@@ -3015,7 +3016,7 @@ land.end:
   %74 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %72, %struct.UiNode* %73)
   %75 = load %struct.Ui*, %struct.Ui** %other.addr, align 8
   %76 = getelementptr inbounds %struct.Ui, %struct.Ui* %75, i32 0, i32 1
-  %77 = load %struct.Dirty*, %struct.Dirty** %76, align 8, !tbaa !17
+  %77 = load %struct.Dirty*, %struct.Dirty** %76, align 8, !tbaa !19
   call void @nish.Dirty.frame(%struct.Dirty* %77)
   %78 = load %struct.UiNode*, %struct.UiNode** %high.addr, align 8
   %79 = call i1 @finite(%struct.UiNode* %78)
@@ -3131,30 +3132,30 @@ attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !13 = !{!9, !7, i64 0}
 !14 = !{!9, !7, i64 8}
 !15 = !{!"ptr", !6, i64 0}
-!16 = !{!"Ui", !15, i64 0, !15, i64 8, !15, i64 16, !15, i64 24, !15, i64 32, !15, i64 40, !15, i64 48, !15, i64 56, !15, i64 64}
-!17 = !{!16, !15, i64 8}
-!18 = !{!"double", !6, i64 0}
-!19 = !{!"Measured", !18, i64 0, !18, i64 8, !18, i64 16}
-!20 = !{!19, !18, i64 0}
-!21 = !{!19, !18, i64 8}
-!22 = !{!19, !18, i64 16}
-!23 = !{!"Named", !15, i64 0, !15, i64 8}
-!24 = !{!23, !15, i64 0}
-!25 = !{!"i32", !6, i64 0}
+!16 = !{!"i32", !6, i64 0}
+!17 = !{!"double", !6, i64 0}
+!18 = !{!"Ui", !15, i64 0, !15, i64 8, !15, i64 16, !15, i64 24, !15, i64 32, !15, i64 40, !15, i64 48, !15, i64 56, !16, i64 64, !16, i64 68, !17, i64 72, !15, i64 80, !15, i64 88}
+!19 = !{!18, !15, i64 8}
+!20 = !{!"Measured", !17, i64 0, !17, i64 8, !17, i64 16}
+!21 = !{!20, !17, i64 0}
+!22 = !{!20, !17, i64 8}
+!23 = !{!20, !17, i64 16}
+!24 = !{!"Named", !15, i64 0, !15, i64 8}
+!25 = !{!24, !15, i64 0}
 !26 = !{!"i1", !6, i64 0}
-!27 = !{!"Dirty", !15, i64 0, !15, i64 8, !15, i64 16, !15, i64 24, !15, i64 32, !15, i64 40, !15, i64 48, !15, i64 56, !25, i64 64, !26, i64 68, !26, i64 69}
+!27 = !{!"Dirty", !15, i64 0, !15, i64 8, !15, i64 16, !15, i64 24, !15, i64 32, !15, i64 40, !15, i64 48, !15, i64 56, !17, i64 64, !16, i64 72, !26, i64 76, !26, i64 77}
 !28 = !{!27, !15, i64 0}
 !29 = !{!"element i32", !6, i64 0}
 !30 = !{!29, !29, i64 0}
-!31 = !{!27, !26, i64 68}
-!32 = !{!16, !15, i64 16}
-!33 = !{!"Layout", !25, i64 0, !15, i64 8, !15, i64 16, !15, i64 24, !15, i64 32, !15, i64 40, !15, i64 48, !15, i64 56, !15, i64 64, !18, i64 72, !18, i64 80, !18, i64 88, !18, i64 96, !18, i64 104, !18, i64 112, !18, i64 120, !18, i64 128, !15, i64 136, !25, i64 144, !25, i64 148, !25, i64 152, !26, i64 156, !26, i64 157}
-!34 = !{!33, !25, i64 0}
-!35 = !{!27, !25, i64 64}
-!36 = !{!"UiNode", !15, i64 0, !15, i64 8, !15, i64 16, !15, i64 24, !15, i64 32, !15, i64 40, !15, i64 48, !15, i64 56, !18, i64 64, !25, i64 72, !25, i64 76, !25, i64 80, !25, i64 84, !25, i64 88, !25, i64 92, !25, i64 96, !25, i64 100, !25, i64 104, !25, i64 108, !25, i64 112, !25, i64 116, !26, i64 120, !26, i64 121, !26, i64 122, !26, i64 123}
-!37 = !{!36, !25, i64 80}
-!38 = !{!36, !25, i64 104}
-!39 = !{!36, !25, i64 72}
+!31 = !{!27, !26, i64 76}
+!32 = !{!18, !15, i64 16}
+!33 = !{!"Layout", !16, i64 0, !15, i64 8, !15, i64 16, !15, i64 24, !15, i64 32, !15, i64 40, !15, i64 48, !15, i64 56, !15, i64 64, !17, i64 72, !17, i64 80, !17, i64 88, !17, i64 96, !17, i64 104, !17, i64 112, !17, i64 120, !17, i64 128, !15, i64 136, !16, i64 144, !16, i64 148, !16, i64 152, !26, i64 156, !26, i64 157}
+!34 = !{!33, !16, i64 0}
+!35 = !{!27, !16, i64 72}
+!36 = !{!"UiNode", !15, i64 0, !15, i64 8, !15, i64 16, !15, i64 24, !15, i64 32, !15, i64 40, !15, i64 48, !15, i64 56, !17, i64 64, !16, i64 72, !16, i64 76, !16, i64 80, !16, i64 84, !16, i64 88, !16, i64 92, !16, i64 96, !16, i64 100, !16, i64 104, !16, i64 108, !16, i64 112, !16, i64 116, !26, i64 120, !26, i64 121, !26, i64 122, !26, i64 123}
+!37 = !{!36, !16, i64 80}
+!38 = !{!36, !16, i64 104}
+!39 = !{!36, !16, i64 72}
 !40 = !{!"element double", !6, i64 0}
 !41 = !{!40, !40, i64 0}
 !42 = !{!36, !26, i64 121}

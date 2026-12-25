@@ -1,0 +1,45 @@
+PASS  NaN is 0, and an infinity a finite number
+PASS  so is an infinite width, and a negative height is 0
+PASS  a colour is opaque
+PASS  a box with square corners is a rect
+PASS  and one with a round corner is not
+PASS  an opacity is from 0 to 1
+PASS  an op that is not there has no numbers
+PASS  nor a picture, nor a byte
+PASS  after clear, an op has no number, colour or kind
+PASS  after clear, it has no picture and its text no bytes
+PASS  after a clear of text, an op has no number, colour or kind
+PASS  after a clear of text, it has no picture and its text no bytes
+PASS  after cut, an op has no number, colour or kind
+PASS  after cut, it has no picture and its text no bytes
+PASS  an op made where another was has none of its numbers
+PASS  a stop needs an op
+PASS  which is a gradient
+PASS  a gradient with no stop draws nothing
+PASS  it has room for four
+PASS  and one before the last is moved to it
+PASS  one after the end is at the end
+PASS  a fifth is refused
+PASS  one stop is a colour
+PASS  a clip and an opacity that end too early are ignored
+PASS  nothing shows at no opacity
+PASS  and what a list leaves open ends with it
+PASS  for a clear as well
+PASS  nothing shows in a clip with no area
+PASS  a hundred clips and opacities are kept apart
+PASS  an image with fewer pixels than its size draws nothing
+PASS  one at its own size is copied
+PASS  and nothing next to it
+PASS  two images of one picture are the same
+PASS  and of two pictures are not
+PASS  runs of the same text are the same, wherever their bytes are
+PASS  and a second run of other text is not
+PASS  a painter with no size has no pixels
+PASS  a negative size is refused
+PASS  one with no area has no pixels
+PASS  it can be made larger later
+PASS  the same size keeps the pixels
+PASS  and so does a refused one
+PASS  a limit is cut to the picture
+PASS  and holds what is drawn
+ui_paint_list: 44 passed, 0 failed, 0 skipped
