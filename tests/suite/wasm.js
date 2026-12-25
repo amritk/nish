@@ -78,7 +78,7 @@ export const nishRunnerSections = () => {
       )
       // A wasm32 case compiles with `--memories 1` unless its `.args` name a count
       // (`caseCompileArgs`). The runner restates that rule, and CI walks the whole
-      // corpus through it only on the Release PR, so a drift shows here first.
+      // corpus through it only on the Release PR, so a drift in this rule shows here first.
       const wasm = spawnSync(
         runnerExe,
         ["host_import", "--compiler", path.relative(root, NISH), "--jobs", "1"],
