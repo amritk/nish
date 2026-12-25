@@ -2580,11 +2580,13 @@ export const ciScopeSections = async () => {
     const nameless = sites.filter((s) => unnamed(s).length > 0).map((s) => s.says)
     // Without clang the suite stops at its first line, before a receipt can be earned.
     const clangless = ["`every check: ${seed.error}`", "`${name}: clang not found`"]
+    // A link case skips by host only off x86-64 Linux, where `machineLacks` stops ci:local first.
+    const receiptless = [...clangless, "step.offHost"]
     check(
       `ci-receipt: each of the ${sites.length} places the suite skips names its section`,
-      same(nameless.toSorted(), clangless.toSorted()),
+      same(nameless.toSorted(), receiptless.toSorted()),
       sites
-        .filter((s) => !clangless.includes(s.says))
+        .filter((s) => !receiptless.includes(s.says))
         .flatMap((s) => unnamed(s).map((at) => `${s.says}: ${at}`))
         .join("\n")
     )
@@ -2600,6 +2602,7 @@ export const ciScopeSections = async () => {
       "h2load",
       "valgrind",
       "pgrep",
+      "shasum",
       "size",
       "taskset",
       "unshare",
@@ -5084,6 +5087,9 @@ export const workflowPermissionsSections = async () => {
           "runtime/runtime.c",
           "runtime/sqlite/nish-sqlite.c",
           "runtime/sqlite/sqlite3.c",
+          // The release guide's commands, run on its example.
+          "docs/guide/using-nish/releasing-binaries.md",
+          "examples/release-binaries/main.ts",
         ],
       },
     })

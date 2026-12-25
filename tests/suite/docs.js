@@ -99,6 +99,32 @@ export const guideJsonLinesSections = () => {
       )
     }
   }
+
+  // --- WP61 S3: the guide's error-code table is std/json-typed.ts's exports ---
+  // docs/guide/using-nish/typed-json.md has one numbered table of every
+  // JSON_DECODE_* code. A code added, removed or renumbered in the module
+  // without its row, or a row for a code the module does not export, fails.
+  // The `$ref` section's own table gives no numbers, so it has no row here.
+  if (!only || "guide_typed_json".includes(only) || "guide-typed-json".includes(only)) {
+    const page = path.join(root, "docs", "guide", "using-nish", "typed-json.md")
+    // The declaration is matched whatever its type and value are, so one that is
+    // not a plain number is reported rather than passed over.
+    const exported = [
+      ...fs
+        .readFileSync(path.join(root, "std", "json-typed.ts"), "utf8")
+        .matchAll(/^export const (JSON_DECODE_\w+)[^=\n]*=\s*([^\n]*?);?[ \t]*(?:\/\/.*)?$/gm),
+    ].map((m) => `${m[1]} ${m[2]}`)
+    const rows = [...fs.readFileSync(page, "utf8").matchAll(/^\| `(JSON_DECODE_\w+)` \| (-?\d+) \|/gm)].map(
+      (m) => `${m[1]} ${m[2]}`
+    )
+    const missing = exported.filter((code) => !rows.includes(code))
+    const extra = rows.filter((code, i) => !exported.includes(code) || rows.indexOf(code) !== i)
+    check(
+      "guide_typed_json: typed-json.md's table has each JSON_DECODE_* code nish/json-typed exports once, with its number",
+      exported.length > 0 && missing.length === 0 && extra.length === 0,
+      `no row: ${missing.join(", ") || "none"}; not an export, or twice: ${extra.join(", ") || "none"}`
+    )
+  }
 }
 
 export const playgroundLlvmSections = () => {

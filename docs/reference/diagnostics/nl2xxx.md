@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 910 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 921 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -5666,13 +5666,13 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-…`: a `Map` or `Set` in this version has no `entries`, because a `[key, value]` pair is a two-type tuple; `forEach((value, key) => ...)` visits each key with its value
+…`: a `Map` or `Set` has no `entries`; …
 ```
 
 [`nl2356_map_entries.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2356_map_entries.ts):
 
 ```ts
-// NL2356: `entries` on the global `Map`; a `[key, value]` pair is a two-type tuple.
+// NL2356: `entries` on the global `Map`, which `forEach` stands in for.
 export const main = (): i32 => {
   const m = new Map<string, i32>();
   m.entries();
@@ -5681,7 +5681,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`entries` is not available on `Map<string, i32>`: a `Map` or `Set` in this version has no `entries`, because a `[key, value]` pair is a two-type tuple; `forEach((value, key) => ...)` visits each key with its value
+`entries` is not available on `Map<string, i32>`: a `Map` or `Set` has no `entries`; `forEach((value, key) => ...)` visits each key with its value
 ```
 
 ## NL2357
@@ -6093,13 +6093,13 @@ export const main = (): i32 => keysOf(new Set<i32>()).length;
 The message of an error contains:
 
 ```log
-…`, whose `[key, value]` pairs are two-type tuples, which this version does not have: walk `keys()` or `values()` instead, as in `for (const k of …
+….keys())`, or call `forEach((value, key) => ...)`, which visits each key with its value
 ```
 
 [`nl2375_map_iter_entries.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2375_map_iter_entries.ts):
 
 ```ts
-// NL2375: `for...of` over the global `Map` itself, which would need `entries()`.
+// NL2375: `for...of` over the global `Map` itself.
 export const main = (): i32 => {
   const m = new Map<string, i32>();
   for (const e of m) {
@@ -6109,7 +6109,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`for...of` over `Map<string, i32>` needs `entries()`, whose `[key, value]` pairs are two-type tuples, which this version does not have: walk `keys()` or `values()` instead, as in `for (const k of m.keys())`
+`for...of` over `Map<string, i32>` is refused: walk `keys()` or `values()`, as in `for (const k of m.keys())`, or call `forEach((value, key) => ...)`, which visits each key with its value
 ```
 
 ## NL2376
@@ -17056,4 +17056,104 @@ export const main = (): i32 => {
 
 ```log
 `jsonEncode` cannot handle a `Builder`, whose fields are the address and size of its bytes: read or write the `string` its `toString()` answers
+```
+
+## NL2920
+
+The message of an error contains:
+
+```log
+…` declares a C variable, and a wasm32 module links no C variable: a host module or a page gives values through functions, so declare one that returns it
+```
+
+[`nl2920_c_global_emit_dts.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2920_c_global_emit_dts.ts) (compiled with `--emit-dts build/test/wordings/nl2920_c_global_emit_dts.d.ts`):
+
+```ts
+declare const limit: i32;
+
+export const read = (): i32 => limit;
+```
+
+```log
+`declare const limit` declares a C variable, and a wasm32 module links no C variable: a host module or a page gives values through functions, so declare one that returns it
+```
+
+## NL2921
+
+The message of an error contains:
+
+```log
+` is a macro over a thread-local, not a variable to link against, so read it with `cErrno()` from `nish:unsafe`
+```
+
+## NL2922
+
+The message of an error contains:
+
+```log
+` needs a type annotation: nothing here says what C declared it as
+```
+
+## NL2923
+
+The message of an error contains:
+
+```log
+` has an initialiser, and C defines the variable and its first value
+```
+
+## NL2924
+
+The message of an error contains:
+
+```log
+` itself, which is never null and is not written whole: declare it `declare const …
+```
+
+## NL2925
+
+The message of an error contains:
+
+```log
+…, and a `char *` variable is a `CPtr`: C may move or free the text between two reads
+```
+
+## NL2926
+
+The message of an error contains:
+
+```log
+` is a C variable imported from `
+```
+
+## NL2927
+
+The message of an error contains:
+
+```log
+…, and a C variable is a scalar, a `CPtr` or a `declare class`
+```
+
+## NL2928
+
+The message of an error contains:
+
+```log
+` because it is a `declare const`: a C variable this program writes is declared with `declare let`
+```
+
+## NL2929
+
+The message of an error contains:
+
+```log
+`: only the module that declares a C variable writes it, so export a function there that does
+```
+
+## NL2930
+
+The message of an error contains:
+
+```log
+` itself, whose layout is read only in the module that declares it, so export a function that copies it out with `readStruct(…
 ```
