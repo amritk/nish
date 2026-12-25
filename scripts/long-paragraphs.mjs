@@ -24,7 +24,10 @@ const RULE = /^ {0,3}([-*_])(?: *\1){2,} *$/
 const HEADING = /^ {0,3}#{1,6}(?: |$)/
 const COMMENT = /^ {0,3}<!--/
 const HTML = /^ {0,3}<\/?(?:details|div|dl|figure|p|picture|section|summary|table|ul|ol)(?=[\s/>])/i
-const TAGS = /^\s*(?:<\/?[A-Za-z][^<>]*>\s*)+$/
+// A line of nothing but anchors, which this repository puts above the text they
+// name, or tags of the docs site's own blocks (`<scalar-callout>`). Any other tag
+// or an autolink on a line of its own is part of its paragraph.
+const MARKUP = /^\s*(?:<\/?(?:a|scalar-[a-z-]+)(?=[\s/>])[^<>]*>\s*)+$/i
 const DEFINITION = /^ {0,3}\[(?!\^)[^\]]+\]: *\S+(?: +["'(].*)?$/
 const TABLE_DELIMITER = /^(?=.*\|)(?=.*-)[ |:-]+$/
 
@@ -42,7 +45,7 @@ const inside = (at, rest) => {
 }
 
 /** What ends a paragraph with no blank line between, a list and a quote aside. */
-const ENDS = [FENCE, RULE, HEADING, COMMENT, HTML, TAGS]
+const ENDS = [FENCE, RULE, HEADING, COMMENT, HTML, MARKUP]
 
 /** Whether `rest` is a block of its own that ends the paragraph above it, a list and a quote aside. */
 const endsParagraph = (rest) => rest.trim() === "" || ENDS.some((block) => block.test(rest))
@@ -151,16 +154,21 @@ const readList = (root, list) => {
   const allowed = new Map()
   const comments = []
   const problems = []
-  const lines = fs.readFileSync(path.join(root, list), "utf8").split("\n")
+  const file = path.join(root, list)
+  if (!fs.existsSync(file)) {
+    // Reported and not thrown, so that the caller's own problems still print.
+    return { allowed, comments, problems: [`${list}: no such file`] }
+  }
+  const lines = fs.readFileSync(file, "utf8").split(/\r?\n/)
   for (const [i, line] of lines.entries()) {
-    const [, file, count] = /^(\S+) ([1-9]\d*)$/.exec(line) ?? []
+    const [, name, count] = /^(\S+) ([1-9]\d*)$/.exec(line) ?? []
     if (line.startsWith("#")) {
       comments.push(line)
-    } else if (file !== undefined && !allowed.has(file)) {
-      allowed.set(file, Number(count))
+    } else if (name !== undefined && !allowed.has(name)) {
+      allowed.set(name, Number(count))
     } else if (line !== "") {
       problems.push(
-        `${list}:${i + 1}: ${file === undefined ? "not `<file> <count>`" : "a second line for a file"}: ${line}`
+        `${list}:${i + 1}: ${name === undefined ? "not `<file> <count>`" : "a second line for a file"}: ${line}`
       )
     }
   }

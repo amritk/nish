@@ -39,7 +39,8 @@ const LIST = "scripts/long-paragraphs.txt"
 
 /**
  * Runs the check with `args` over {@link TREE} and `files` (content by path),
- * and gives what it did and what it left as the list of long paragraphs.
+ * and gives what it did and what it left as the list of long paragraphs. A
+ * file whose content is null is not there.
  */
 const run = (files, args = []) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "check-links-"))
@@ -47,7 +48,9 @@ const run = (files, args = []) => {
     for (const [name, content] of Object.entries({ ...TREE, [LIST]: "", ...files })) {
       const file = path.join(dir, name)
       fs.mkdirSync(path.dirname(file), { recursive: true })
-      fs.writeFileSync(file, content)
+      if (content !== null) {
+        fs.writeFileSync(file, content)
+      }
     }
     // The check takes its own parent directory as the repository, so it runs
     // from a copy, with scripts/ where a relative import would look for it. The
@@ -59,7 +62,8 @@ const run = (files, args = []) => {
       }
     }
     const r = spawnSync(process.execPath, [path.join(dir, CHECK), ...args], { cwd: dir, encoding: "utf8" })
-    return { ...r, list: fs.readFileSync(path.join(dir, LIST), "utf8") }
+    const list = path.join(dir, LIST)
+    return { ...r, list: fs.existsSync(list) ? fs.readFileSync(list, "utf8") : "" }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
@@ -309,6 +313,11 @@ const lengthCases = [
   ["a paragraph after a quote", { [PAGE]: `> word\n\n${words(121)}` }, [long(121, { line: 3 })]],
   ["an item whose first line is empty", { [PAGE]: `-\n  ${words(121, "  ")}` }, [item(121)]],
   ["a paragraph with CRLF line ends", { [PAGE]: words(121).replaceAll("\n", "\r\n") }, [long(121)]],
+  ...["<https://example.com/a>", "<name>"].map((line) => [
+    `a paragraph with a line that is only ${line}`,
+    { [PAGE]: `${words(61)}\n${line}\n${words(61)}` },
+    [long(123)],
+  ]),
   ...[
     ["a fence", `\`\`\`\n${words(121)}\n\`\`\``],
     ["a fence in an item", `- word\n\n  \`\`\`\n  ${words(121, "  ")}\n\n  - x\n  \`\`\``],
@@ -317,7 +326,9 @@ const lengthCases = [
     ["a comment", `<!--\n${words(61)}\n\n${words(121)}\n-->`],
     ["a block of HTML", `<div>\n${words(121)}\n</div>`],
     ["two paragraphs around a heading", `${words(100)}\n## Head\n${words(100)}`],
-    ["two paragraphs around a rule", `${words(100)}\n\n* * *\n${words(100)}`],
+    ["two paragraphs around a rule", `${words(100)}\n* * *\n${words(100)}`],
+    ["two paragraphs around a rule with CRLF line ends", `${words(100)}\n***\n${words(100)}`.replaceAll("\n", "\r\n")],
+    ["a paragraph in a block of the docs site", `<scalar-callout type="info">\n${words(120)}\n</scalar-callout>`],
     ["two paragraphs around an anchor", `${words(100)}\n<a id="here"></a>\n${words(100)}`],
   ].map(([label, text]) => [label, { [PAGE]: text }, []]),
   ...[
@@ -387,7 +398,33 @@ const lengthCases = [
     twoOverOne,
     { args: ["--update"] },
   ],
-  ["--update with a file to add", { [PAGE]: words(121) }, [long(121)], { args: ["--update"] }],
+  // In these two another count comes down, so that the list is rewritten.
+  [
+    "--update with a count to raise and one to drop",
+    { [PAGE]: two, [LIST]: `${PAGE} 1\ndocs/guide/gone.md 3\n` },
+    twoOverOne,
+    {
+      args: ["--update"],
+      notices: [down("docs/guide/gone.md", 3, 0, "lowered")],
+      list: `${PAGE} 1\n`,
+    },
+  ],
+  [
+    "--update with a file to add and a count to drop",
+    { [PAGE]: words(121), [LIST]: "# why\ndocs/guide/gone.md 3\n" },
+    [long(121)],
+    {
+      args: ["--update"],
+      notices: [down("docs/guide/gone.md", 3, 0, "lowered")],
+      list: "# why\n",
+    },
+  ],
+  ["a list with CRLF line ends", { [PAGE]: two, [LIST]: `# why\r\n${PAGE} 2\r\n` }, []],
+  [
+    "no list, with a broken link to report as well",
+    { [LIST]: null, "docs/note.md": `${BLOB}/docs/gone.md` },
+    [gone(`${BLOB}/docs/gone.md`), `${LIST}: no such file`],
+  ],
   [
     "--update of a list with a line it cannot read",
     { [LIST]: `${PAGE} 3\nnonsense\n` },

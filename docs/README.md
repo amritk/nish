@@ -167,9 +167,8 @@ who write programs in Nish. A page there follows these rules:
   paragraphs, each opening with a bold lead, and steps that need numbers carry
   them in their headings (`### 1. Link it`). `node tests/run.js guide` fails a
   longer item.
-- **A paragraph holds 120 words at most.** The limit binds every page written
-  for readers, not only the guide: see
-  [Paragraph length](#paragraph-length).
+- **A paragraph holds 120 words at most.** The limit binds more than the guide:
+  see [Paragraph length](#paragraph-length) for the pages.
 - **A shown error or log is fenced `log`.** What the compiler, a program or
   a tool prints as a diagnostic, a panic, a refusal, a status line or a log
   line goes in a ` ```log ` block, which the site highlights as a log. A
@@ -560,8 +559,8 @@ from. A guide page's list items keep the lower limit of 100 words above.
 
 **What it counts:** words are what stands between spaces. A list item is its
 bullet line and all its own text under it, later paragraphs included; an item
-nested in it is counted apart. Headings, tables, code blocks and HTML comments
-are not counted.
+nested in it is counted apart. Headings, tables and code blocks are not counted,
+nor is an HTML comment that starts a line. One in the middle of a line is.
 
 **The list of old breaches:** `scripts/long-paragraphs.txt` has a line for each
 file that broke the rule when it came in, with how many long paragraphs and
