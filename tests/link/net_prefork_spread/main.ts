@@ -1,6 +1,7 @@
 // The HttpArena entry (bench/httparena/server.ts) under `nish/net/prefork`:
-// its workers are pinned and not steered, so every worker gets a share of the
-// connections, even when all of them come from one CPU. With no arguments this
+// its workers are neither pinned nor steered, so the scheduler places them and
+// every worker gets a share of the connections, even when all of them come from
+// one CPU. With no arguments this
 // program is the driver; it runs itself again as `serve <udp>` followed by
 // `arenaMain`'s arguments, once for each of the image's two processes, and
 // prefork runs that once more per worker. `client <port> <h2>` is the load, a
@@ -8,7 +9,7 @@
 // needs every CPU. For each process the driver checks:
 //
 //   1. every worker reports ready, once, on one port;
-//   2. worker k's `Cpus_allowed_list` is exactly `k`: the workers are pinned;
+//   2. each worker's `Cpus_allowed_list` is the driver's: no worker is pinned;
 //   3. a client pinned to CPU 0 has `CONNECTIONS` connections, one after the
 //      other, each answered. Steered by CPU they would all be worker 0's,
 //      since a loopback SYN is handled on the CPU that sent it
@@ -21,8 +22,8 @@
 //
 // The first process serves HTTP/1.1 (and h2c by preface) on its main port, the
 // second h2c alone. The kernel's hash misses one of 4 workers in 128 tries
-// about once in 10^15 runs. Off Linux nothing is pinned or spread, and on one
-// CPU there is one worker, so there the driver answers `true` for each check.
+// about once in 10^15 runs. Off Linux nothing is spread, and on one CPU a
+// pinned worker looks like any other, so there the driver answers `true` for each check.
 import {
   connectResult,
   netAddress,
@@ -47,7 +48,7 @@ const WOULD_BLOCK: i32 = -11;
 const CONNECTIONS: i32 = 128;
 const DATASET: string = "tests/link/httparena_entry/dataset.json";
 
-/** At most four workers, never more than the CPUs `pin` allows. */
+/** At most four workers, one a CPU. */
 const workers = (): i32 => (availableParallelism() > 4 ? 4 : availableParallelism());
 
 /** `text`'s bytes. */
@@ -67,9 +68,12 @@ const pause = (ms: i32): void => {
   netClose(loop);
 };
 
-/** True when this process's `Cpus_allowed_list` is exactly `cpu`, as a child it starts reads it. */
-const allowedOn = (cpu: i32): boolean =>
-  spawnSync(["sh", "-c", `test "$(awk '/^Cpus_allowed_list:/ {print $2}' /proc/self/status)" = ${cpu}`]) === 0;
+/** Shell that prints the CPUs its process may run on, a mask it inherits from the process that started it. */
+const ALLOWED: string = "awk '/^Cpus_allowed_list:/ {print $2}' /proc/self/status";
+
+/** True when this process may run on exactly the CPUs the driver may, which `WATCHED` left in `DRIVER_CPUS`. */
+const keepsDriverCpus = (): boolean =>
+  spawnSync(["sh", "-c", `test -n "$DRIVER_CPUS" && test "$(${ALLOWED})" = "$DRIVER_CPUS"`]) === 0;
 
 /** Send `text` to the driver's UDP `port`. */
 const tell = (port: i32, text: string): void => {
@@ -81,14 +85,14 @@ const tell = (port: i32, text: string): void => {
   netClose(fd);
 };
 
-/** The entry, telling the driver `ready <worker> <port> <pinned>`, then `done <worker> <answered>` once stopped. */
+/** The entry, telling the driver `ready <worker> <port> <unpinned>`, then `done <worker> <answered>` once stopped. */
 const serve = (args: string[]): i32 => {
   const driver: i32 = parseInt(preforkArgs(args)[2]);
   return arenaMain(
     args,
     3,
     (worker: i32, port: i32, h2cPort: i32, tlsPort: i32, securePort: i32): void => {
-      tell(driver, `ready ${worker} ${port >= 0 ? port : h2cPort} ${allowedOn(worker) ? 1 : 0}`);
+      tell(driver, `ready ${worker} ${port >= 0 ? port : h2cPort} ${keepsDriverCpus() ? 1 : 0}`);
     },
     (worker: i32, server: ArenaServer): void => {
       tell(driver, `done ${worker} ${server.answered} 0`);
@@ -230,8 +234,9 @@ const unheard = (count: i32): boolean[] => {
   return seen;
 };
 
-/** Run "$@" with stdout on stderr; once it or its parent is gone, SIGTERM what is left of its process group. */
+/** Run "$@" with stdout on stderr and this shell's CPUs, the driver's, in `DRIVER_CPUS`; once it or its parent is gone, SIGTERM what is left of its process group. */
 const WATCHED: string =
+  "DRIVER_CPUS=$(awk '/^Cpus_allowed_list:/ {print $2}' /proc/self/status); export DRIVER_CPUS; " +
   '(while kill -0 $PPID && kill -0 $$; do sleep 1; done; kill 0) >/dev/null 2>&1 & exec "$@" >&2';
 
 /** The four checks against one of the image's processes, `h2` the one that serves h2c alone. */
@@ -246,18 +251,18 @@ const spread = (self: string, count: i32, h2: boolean): void => {
   ]);
   let port: i32 = 0;
   let up = sup > 0;
-  let pinned = true;
+  let unpinned = true;
   const started = unheard(count);
   for (let k: i32 = 0; k < count && up; k++) {
     const got = report(udp, loop, "ready", count);
     up = got.length === 3 && firstFrom(started, got[0]) && got[1] > 0 && (port === 0 || got[1] === port);
     if (up) {
       port = got[1];
-      pinned = pinned && got[2] === 1;
+      unpinned = unpinned && got[2] === 1;
     }
   }
   console.log(up);
-  console.log(up && pinned);
+  console.log(up && unpinned);
 
   console.log(up && exitCode(spawn([self, "client", `${port}`, h2 ? "1" : "0"])) === 0);
 

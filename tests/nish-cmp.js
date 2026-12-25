@@ -34570,7 +34570,7 @@ const DECLARED = [
   ].map((program) => ({
     program,
     file: "json-typed.ll",
-    changelog: "decode a JsonNumber field without --allow-panics",
+    changelog: "WP62 S5 — the schema corpus and the guide page",
     why: "std/json-typed.ts's JsonNumber.text() answers the empty string for a `count` outside its bytes instead of slicing there, so its slice check and the module's `nish_panic_slice` declaration go, and the lines and values after them renumber",
   })),
   // WP62 S5: schema_presence is new in this change and compiles nish/testing, which #3951 moved.
@@ -35439,6 +35439,75 @@ const DECLARED = [
     }
   ),
   ...[
+    "caps_same_name_nested",
+    "caps_same_name_relative",
+    "caps_same_name_unresolved",
+    "link_same_name_nested",
+    // Compared only under --no-sidecars.
+    "link_same_name_relative",
+    "link_same_name_unresolved",
+  ].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the case has a second package of a granted name, which the seed gives the grant of the first",
+  })),
+  {
+    program: "tests/link/caps_same_name_lock/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the case has a second package of a name, which the seed holds to the lockfile row of the first",
+  },
+  {
+    program: "tests/link/caps_same_name_sibling/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the case has a workspace package reached by a relative path, whose modules the seed takes for the root package's",
+  },
+  ...[
+    "caps_same_name_narrow_lock",
+    "caps_same_name_path_key",
+    "caps_same_name_sandbox",
+    "link_same_name_path_key",
+    // Compared only under --no-sidecars.
+    "link_same_name_alias",
+  ].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the root grants the package by a name its manifest does not give, and the seed looks for the manifest's",
+  })),
+  ...["caps_same_name_shared_narrow", "caps_same_name_shared_value"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "a package uses a module that is in no package, which the seed takes for the root package's",
+  })),
+  ...["caps_same_name_inside_other", "caps_same_name_link_into"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "one package loads another's file by a relative path or a link, and the seed takes the file for the root package's",
+  })),
+  {
+    program: "tests/link/caps_same_name_linked_path/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "a linked package has its own copy of a granted name, which the seed gives the grant of the root's",
+  },
+  {
+    program: "tests/link/caps_same_name_alias/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the root grants the package by the name it is installed under, and the seed looks for the name in its manifest",
+  },
+  {
+    program: "tests/link/caps_same_name_lock_row/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the lockfile has a row for each of two packages of one name, and the seed reads one row per name",
+  },
+  ...[
     ["src/compile.ts", "constraints.ll"],
     ["src/compile.ts", "json-number.ll"],
     ["src/compile.ts", "json-pointer.ll"],
@@ -35840,6 +35909,39 @@ const DECLARED = [
     changelog: "a cheaper wasm32 lowering for mulHigh",
     why: "wasm32's `mulHigh` adds one cross product into the middle column whole, where the reference masks both, so the function loses an `and`, a `lshr` and an `add` and renumbers",
   })),
+  // WP109 S11 (#3764): the two programs that count what an idle server and its request pool hold.
+  ...["tests/link/net_http_server_lazy_slots/main.ts", "tests/link/net_http_server_lazy_pool/main.ts"].flatMap(
+    (program) =>
+      byFinding("an HTTP server makes slots and requests when first used")(
+        "a case new in this change: it links the whole of nish/net/http-server, whose modules have moved since the reference's release",
+        {
+          [program]: [
+            "client.ll",
+            "ct.ll",
+            "gzip.ll",
+            "handler.ll",
+            "hkdf.ll",
+            "hmac.ll",
+            "http-compress.ll",
+            "http2-tls.ll",
+            "main.ll",
+            "mlkem.ll",
+            "net_tls_record_common_bytes.ll",
+            "p384.ll",
+            "peer.ll",
+            "peers.ll",
+            "quic-conn-cid.ll",
+            "record.ll",
+            "rig.ll",
+            "rsa-sign.ll",
+            "std_bytes.ll",
+            "taken.ll",
+            "tls.ll",
+            "zlib.ll",
+          ],
+        }
+      )
+  ),
   // WP109 S7 (#3764): std/json.ts's word paths, seen from the programs that call them.
   ...Object.entries({
     class_private_json: ["json-typed.ll"],

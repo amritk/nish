@@ -1,0 +1,13 @@
+{
+  "name": "caps-same-name-handed",
+  "private": true,
+  "nish": {
+    "capabilities": {
+      "dependencies": {
+        "pkg_http": [
+          "fs.read=data"
+        ]
+      }
+    }
+  }
+}
