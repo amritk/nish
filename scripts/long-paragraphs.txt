@@ -53,10 +53,11 @@ docs/guide/using-nish/postgres.md 4
 docs/guide/using-nish/sandbox.md 5
 docs/guide/using-nish/signals.md 1
 docs/guide/using-nish/sqlite.md 3
-docs/guide/using-nish/standard-library.md 23
+docs/guide/using-nish/standard-library.md 17
 docs/guide/using-nish/static-files.md 1
 docs/guide/using-nish/threads.md 3
 docs/guide/using-nish/tls-certificates.md 3
+docs/guide/using-nish/typed-json.md 7
 docs/guide/using-nish/websocket.md 1
 docs/reference/array.md 1
 docs/reference/builtins.md 11
