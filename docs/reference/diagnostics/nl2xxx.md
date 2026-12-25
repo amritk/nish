@@ -1634,6 +1634,8 @@ The message of an error contains:
 `): the type name is part of the ABI
 ```
 
+**Retired**: `Classes cannot be renamed on import ... the type name is part of the ABI`, the refusal WP57 S3e lifted; a class or interface renamed on import keeps its declared symbol (tests/link/class_import_rename, tests/link/iface_import_rename)
+
 ## NL2121
 
 The message of an error contains:

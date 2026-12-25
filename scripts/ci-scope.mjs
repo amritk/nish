@@ -96,6 +96,8 @@ const CORPUS = [
   "tests/self/**",
   "tests/allow-panics.js",
   "tests/nish-cmp.js",
+  "tests/nish-cmp-declared.js",
+  "tests/nish-cmp/**",
   "tests/pool.js",
   "tests/driver.c",
   "CHANGELOG.md",

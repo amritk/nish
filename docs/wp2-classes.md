@@ -61,9 +61,10 @@ too. The ten original structs (`b` boolean, `s` string, `A*` pointer to A):
   allocates, and stores every field in source order; each field is set
   exactly once, with no extras.
 - `export class`/`export interface` work across modules. The type name is
-  part of the ABI (`%struct.Point`, `@Point.constructor`), so a class cannot
-  be renamed on import. A struct a module only points at is emitted as
-  `type opaque`.
+  part of the ABI (`%struct.Point`, `@Point.constructor`), and
+  a class renamed on import keeps it: the local name is only a binding
+  ([WP57](wp57-module-scoped-names.md) S3e). A struct a module only points at
+  is emitted as `type opaque`.
 
 ## Rules, and why
 
