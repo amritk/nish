@@ -2759,6 +2759,7 @@ const JSON_VALUE_FIRST_SLOTS: i32 = 4
 const JSON_VALUE_I32_MAX: i32 = 2147483647
 const JSON_VALUE_RESERVE_LIMIT: i32 = 1073741824
 const JSON_VALUE_DIGIT_0: i32 = 48
+const JSON_VALUE_DIGIT_9: i32 = 57
 const JSON_VALUE_NO_WORD: i32 = 0
 const JSON_VALUE_TRUE_WORD: i32 = 1
 const JSON_VALUE_MINUS: i32 = 45
@@ -2852,7 +2853,10 @@ struct JsonDocument (class) size=248 align=8 exported
   method u64 -> @nish.JsonDocument.u64
   method unsigned -> @nish.JsonDocument.unsigned
   method isIntegral -> @nish.JsonDocument.isIntegral
+  method isFinite -> @nish.JsonDocument.isFinite
   method f64 -> @nish.JsonDocument.f64
+  method nonFiniteAt -> @nish.JsonDocument.nonFiniteAt
+  method nonFiniteF64 -> @nish.JsonDocument.nonFiniteF64
   method readNumber -> @nish.JsonDocument.readNumber
   method textOf -> @nish.JsonDocument.textOf
   method bytesEqual -> @nish.JsonDocument.bytesEqual
@@ -3586,16 +3590,50 @@ function JsonDocument.isIntegral(this: JsonDocument, v: i32): boolean -> @nish.J
   callee +0:12 JsonDocument.readNumber -> @nish.JsonDocument.readNumber
   callee +0:28 JsonDocument.index -> @nish.JsonDocument.index
   callee +0:46 JsonTokenizer.isIntegral -> @nish.JsonTokenizer.isIntegral
+function JsonDocument.isFinite(this: JsonDocument, v: i32): boolean -> @nish.JsonDocument.isFinite [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: v
+  calls: nish.JsonDocument.index nish.JsonDocument.kindAt nish.JsonDocument.nonFiniteAt
+  pointer this: size=248 writesThrough=false captured=false passedTo=nish.JsonDocument.index#0 nish.JsonDocument.kindAt#0 nish.JsonDocument.nonFiniteAt#0
+  stackSites=0 stackLocals=0
+  local +0:11 x: i32 (const)
+  callee +0:20 JsonDocument.index -> @nish.JsonDocument.index
+  callee +1:12 JsonDocument.kindAt -> @nish.JsonDocument.kindAt
+  callee +1:53 JsonDocument.nonFiniteAt -> @nish.JsonDocument.nonFiniteAt
 function JsonDocument.f64(this: JsonDocument, v: i32): f64 -> @nish.JsonDocument.f64 [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.readNumber
   escaping: v
-  calls: nish.JsonDocument.index nish.JsonDocument.readNumber nish.JsonTokenizer.numberF64
-  pointer this: size=248 writesThrough=false captured=false passedTo=nish.JsonDocument.readNumber#0 nish.JsonDocument.index#0
+  calls: nish.JsonDocument.index nish.JsonDocument.kindAt nish.JsonDocument.nonFiniteF64 nish.JsonDocument.readNumber nish.JsonTokenizer.numberF64
+  pointer this: size=248 writesThrough=false captured=false passedTo=nish.JsonDocument.index#0 nish.JsonDocument.readNumber#0 nish.JsonDocument.kindAt#0 nish.JsonDocument.nonFiniteF64#0
   stackSites=0 stackLocals=0
-  callee +0:10 JsonDocument.readNumber -> @nish.JsonDocument.readNumber
-  callee +0:26 JsonDocument.index -> @nish.JsonDocument.index
-  callee +3:12 JsonTokenizer.numberF64 -> @nish.JsonTokenizer.numberF64
+  local +0:11 x: i32 (const)
+  callee +0:20 JsonDocument.index -> @nish.JsonDocument.index
+  callee +1:10 JsonDocument.readNumber -> @nish.JsonDocument.readNumber
+  callee +2:14 JsonDocument.kindAt -> @nish.JsonDocument.kindAt
+  callee +2:53 JsonDocument.nonFiniteF64 -> @nish.JsonDocument.nonFiniteF64
+  callee +4:12 JsonTokenizer.numberF64 -> @nish.JsonTokenizer.numberF64
+function JsonDocument.nonFiniteAt(this: JsonDocument, x: i32): boolean -> @nish.JsonDocument.nonFiniteAt [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: x
+  calls: nish.jsonValueEnd nish.jsonValueGet
+  pointer this: size=248 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 bytes: u8[] (const)
+  local +1:11 end: i32 (const)
+  callee +1:22 jsonValueEnd -> @nish.jsonValueEnd
+  callee +1:35 jsonValueGet -> @nish.jsonValueGet
+  callee +1:64 jsonValueGet -> @nish.jsonValueGet
+function JsonDocument.nonFiniteF64(this: JsonDocument, x: i32): f64 -> @nish.JsonDocument.nonFiniteF64 [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  escaping: x
+  calls: nish.JsonDocument.textOf nish.jsonValueGet nish_arena_mark nish_arena_release nish_parse_number nish_str_eq
+  pointer this: size=248 writesThrough=false captured=false passedTo=nish.JsonDocument.textOf#0
+  stackSites=0 stackLocals=0
+  local +0:11 text: string (const)
+  callee +0:26 JsonDocument.textOf -> @nish.JsonDocument.textOf
+  callee +0:38 jsonValueGet -> @nish.jsonValueGet
+  callee +0:67 jsonValueGet -> @nish.jsonValueGet
 function JsonDocument.readNumber(this: JsonDocument, x: i32): boolean -> @nish.JsonDocument.readNumber [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonTokenizer.reset
@@ -4061,7 +4099,7 @@ function JsonDocument.storeText(this: JsonDocument, s: string): i32 -> @nish.Jso
   local +1:9 k: i32 (let)
   local +2:14 i: i32 (let)
 function JsonDocument.write(this: JsonDocument, v: i32, w: JsonWriter): void -> @nish.JsonDocument.write [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.writeAt
   escaping: v
   calls: nish.JsonDocument.index nish.JsonDocument.writeAt
@@ -4071,40 +4109,43 @@ function JsonDocument.write(this: JsonDocument, v: i32, w: JsonWriter): void -> 
   callee +0:5 JsonDocument.writeAt -> @nish.JsonDocument.writeAt
   callee +0:18 JsonDocument.index -> @nish.JsonDocument.index
 function JsonDocument.writeAt(this: JsonDocument, x: i32, w: JsonWriter): void -> @nish.JsonDocument.writeAt [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonWriter.nullValue
   escaping: x
-  calls: nish.JsonDocument.kindAt nish.JsonDocument.writeAt nish.JsonWriter.beginArray nish.JsonWriter.beginObject nish.JsonWriter.boolean nish.JsonWriter.endArray nish.JsonWriter.endObject nish.JsonWriter.keyBytes nish.JsonWriter.nullValue nish.JsonWriter.raw nish.JsonWriter.stringBytes nish.jsonValueEnd nish.jsonValueGet
-  pointer this: size=248 writesThrough=false captured=false passedTo=nish.JsonDocument.kindAt#0 nish.JsonDocument.writeAt#0
-  pointer w: size=48 writesThrough=true captured=false passedTo=nish.JsonWriter.nullValue#0 nish.JsonWriter.boolean#0 nish.JsonWriter.raw#0 nish.JsonWriter.stringBytes#0 nish.JsonWriter.beginObject#0 nish.JsonWriter.beginArray#0 nish.JsonWriter.keyBytes#0 nish.JsonDocument.writeAt#2 nish.JsonWriter.endObject#0 nish.JsonWriter.endArray#0
+  calls: nish.JsonDocument.kindAt nish.JsonDocument.nonFiniteAt nish.JsonDocument.nonFiniteF64 nish.JsonDocument.writeAt nish.JsonWriter.beginArray nish.JsonWriter.beginObject nish.JsonWriter.boolean nish.JsonWriter.endArray nish.JsonWriter.endObject nish.JsonWriter.f64 nish.JsonWriter.keyBytes nish.JsonWriter.nullValue nish.JsonWriter.raw nish.JsonWriter.stringBytes nish.jsonValueEnd nish.jsonValueGet
+  pointer this: size=248 writesThrough=false captured=false passedTo=nish.JsonDocument.kindAt#0 nish.JsonDocument.nonFiniteAt#0 nish.JsonDocument.nonFiniteF64#0 nish.JsonDocument.writeAt#0
+  pointer w: size=48 writesThrough=true captured=false passedTo=nish.JsonWriter.nullValue#0 nish.JsonWriter.boolean#0 nish.JsonWriter.f64#0 nish.JsonWriter.raw#0 nish.JsonWriter.stringBytes#0 nish.JsonWriter.beginObject#0 nish.JsonWriter.beginArray#0 nish.JsonWriter.keyBytes#0 nish.JsonDocument.writeAt#2 nish.JsonWriter.endObject#0 nish.JsonWriter.endArray#0
   stackSites=0 stackLocals=0
   local +0:11 k: i32 (const)
   callee +0:20 JsonDocument.kindAt -> @nish.JsonDocument.kindAt
   callee +5:7 JsonWriter.nullValue -> @nish.JsonWriter.nullValue
   callee +7:7 JsonWriter.boolean -> @nish.JsonWriter.boolean
   callee +7:17 jsonValueGet -> @nish.jsonValueGet
-  callee +9:7 JsonWriter.raw -> @nish.JsonWriter.raw
-  callee +9:25 jsonValueGet -> @nish.jsonValueGet
-  callee +9:54 jsonValueGet -> @nish.jsonValueGet
-  callee +11:7 JsonWriter.stringBytes -> @nish.JsonWriter.stringBytes
-  callee +11:33 jsonValueGet -> @nish.jsonValueGet
-  callee +11:62 jsonValueGet -> @nish.jsonValueGet
-  local +14:13 object: boolean (const)
-  local +15:13 start: i32 (const)
-  callee +15:26 jsonValueGet -> @nish.jsonValueGet
-  local +17:13 end: i32 (const)
-  callee +17:24 jsonValueEnd -> @nish.jsonValueEnd
-  callee +17:44 jsonValueGet -> @nish.jsonValueGet
-  callee +19:9 JsonWriter.beginObject -> @nish.JsonWriter.beginObject
-  callee +21:9 JsonWriter.beginArray -> @nish.JsonWriter.beginArray
-  local +23:16 s: i32 (let)
-  callee +25:11 JsonWriter.keyBytes -> @nish.JsonWriter.keyBytes
-  callee +25:34 jsonValueGet -> @nish.jsonValueGet
-  callee +25:67 jsonValueGet -> @nish.jsonValueGet
-  callee +27:9 JsonDocument.writeAt -> @nish.JsonDocument.writeAt
-  callee +27:22 jsonValueGet -> @nish.jsonValueGet
-  callee +30:9 JsonWriter.endObject -> @nish.JsonWriter.endObject
-  callee +32:9 JsonWriter.endArray -> @nish.JsonWriter.endArray
+  callee +9:11 JsonDocument.nonFiniteAt -> @nish.JsonDocument.nonFiniteAt
+  callee +10:9 JsonWriter.f64 -> @nish.JsonWriter.f64
+  callee +10:15 JsonDocument.nonFiniteF64 -> @nish.JsonDocument.nonFiniteF64
+  callee +12:9 JsonWriter.raw -> @nish.JsonWriter.raw
+  callee +12:27 jsonValueGet -> @nish.jsonValueGet
+  callee +12:56 jsonValueGet -> @nish.jsonValueGet
+  callee +15:7 JsonWriter.stringBytes -> @nish.JsonWriter.stringBytes
+  callee +15:33 jsonValueGet -> @nish.jsonValueGet
+  callee +15:62 jsonValueGet -> @nish.jsonValueGet
+  local +18:13 object: boolean (const)
+  local +19:13 start: i32 (const)
+  callee +19:26 jsonValueGet -> @nish.jsonValueGet
+  local +21:13 end: i32 (const)
+  callee +21:24 jsonValueEnd -> @nish.jsonValueEnd
+  callee +21:44 jsonValueGet -> @nish.jsonValueGet
+  callee +23:9 JsonWriter.beginObject -> @nish.JsonWriter.beginObject
+  callee +25:9 JsonWriter.beginArray -> @nish.JsonWriter.beginArray
+  local +27:16 s: i32 (let)
+  callee +29:11 JsonWriter.keyBytes -> @nish.JsonWriter.keyBytes
+  callee +29:34 jsonValueGet -> @nish.jsonValueGet
+  callee +29:67 jsonValueGet -> @nish.jsonValueGet
+  callee +31:9 JsonDocument.writeAt -> @nish.JsonDocument.writeAt
+  callee +31:22 jsonValueGet -> @nish.jsonValueGet
+  callee +34:9 JsonWriter.endObject -> @nish.JsonWriter.endObject
+  callee +36:9 JsonWriter.endArray -> @nish.JsonWriter.endArray
 function JsonDocument.stringify(this: JsonDocument, v: i32): string -> @nish.JsonDocument.stringify [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.write
@@ -4187,6 +4228,7 @@ import putDecimalI32 from "nish/bytes" -> function @nish.putDecimalI32
 import putDecimalI64 from "nish/bytes" -> function @nish.putDecimalI64
 import skipJsonPlain from "nish/bytes" -> function @nish.skipJsonPlain
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
+import trySetU32LE from "nish/bytes" -> function @nish.trySetU32LE
 const JSON_BACKSPACE: i32 = 8
 const JSON_TAB: i32 = 9
 const JSON_NEWLINE: i32 = 10
@@ -4235,6 +4277,7 @@ const JSON_WRITER_SEP_COMMA: i32 = 1
 const JSON_WRITER_SEP_INDENTED: i32 = 2
 const JSON_WRITER_SEP_COMMA_BREAK: i32 = 3
 const JSON_PLAIN_RUN_MIN: i32 = 16
+const JSON_SMALL_LIMIT: i32 = 1000
 struct JsonMember (class) size=20 align=4
   field keyAt: i32 index=0 offset=0 initialized
   field keyEnd: i32 index=1 offset=4 initialized
@@ -4531,14 +4574,14 @@ function JsonWriter.text(this: JsonWriter): string -> @nish.JsonWriter.text [exp
   local +1:11 parts: string[] (const)
   local +2:14 k: i32 (let)
 function JsonWriter.beginObject(this: JsonWriter): void -> @nish.JsonWriter.beginObject [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterOpen
   calls: nish.jsonWriterOpen
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterOpen#0
   stackSites=0 stackLocals=0
   callee +0:5 jsonWriterOpen -> @nish.jsonWriterOpen
 function JsonWriter.endObject(this: JsonWriter): void -> @nish.JsonWriter.endObject [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterCloseIndented
   calls: nish.jsonWriterClose nish.jsonWriterCloseIndented
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterCloseIndented#0 nish.jsonWriterClose#0
@@ -4546,14 +4589,14 @@ function JsonWriter.endObject(this: JsonWriter): void -> @nish.JsonWriter.endObj
   callee +0:7 jsonWriterCloseIndented -> @nish.jsonWriterCloseIndented
   callee +2:7 jsonWriterClose -> @nish.jsonWriterClose
 function JsonWriter.beginArray(this: JsonWriter): void -> @nish.JsonWriter.beginArray [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterOpen
   calls: nish.jsonWriterOpen
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterOpen#0
   stackSites=0 stackLocals=0
   callee +0:5 jsonWriterOpen -> @nish.jsonWriterOpen
 function JsonWriter.endArray(this: JsonWriter): void -> @nish.JsonWriter.endArray [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterCloseIndented
   calls: nish.jsonWriterClose nish.jsonWriterCloseIndented
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterCloseIndented#0 nish.jsonWriterClose#0
@@ -4561,23 +4604,24 @@ function JsonWriter.endArray(this: JsonWriter): void -> @nish.JsonWriter.endArra
   callee +0:7 jsonWriterCloseIndented -> @nish.jsonWriterCloseIndented
   callee +2:7 jsonWriterClose -> @nish.jsonWriterClose
 function JsonWriter.key(this: JsonWriter, name: string): void -> @nish.JsonWriter.key [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: name
-  calls: nish.jsonWriterInObject nish.jsonWriterIndented nish.jsonWriterPutByte nish.jsonWriterPutString
-  pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterInObject#0 nish.jsonWriterIndented#0 nish.jsonWriterPutByte#0 nish.jsonWriterPutString#0 nish.jsonWriterPutByte#0
+  calls: nish.jsonWriterInObject nish.jsonWriterIndented nish.jsonWriterPutByte nish.putEscaped nish.putPlain
+  pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterInObject#0 nish.jsonWriterIndented#0 nish.putPlain#0 nish.jsonWriterPutByte#0 nish.putEscaped#0 nish.jsonWriterPutByte#0
   stackSites=0 stackLocals=0
   callee +3:10 jsonWriterInObject -> @nish.jsonWriterInObject
   local +7:11 sep: i32 (const)
-  callee +10:9 jsonWriterIndented -> @nish.jsonWriterIndented
-  callee +13:12 jsonWriterPutByte -> @nish.jsonWriterPutByte
-  callee +17:9 jsonWriterPutString -> @nish.jsonWriterPutString
-  callee +17:44 jsonWriterPutByte -> @nish.jsonWriterPutByte
+  callee +9:7 jsonWriterIndented -> @nish.jsonWriterIndented
+  callee +12:9 putPlain -> @nish.putPlain
+  callee +16:43 jsonWriterPutByte -> @nish.jsonWriterPutByte
+  callee +19:9 putEscaped -> @nish.putEscaped
+  callee +19:35 jsonWriterPutByte -> @nish.jsonWriterPutByte
 function JsonWriter.keyQuoted(this: JsonWriter, name: string, quoted: string): void -> @nish.JsonWriter.keyQuoted [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  escaping: name
-  calls: nish.JsonWriter.key nish.jsonWriterInObject
+  escaping: name quoted
+  calls: nish.JsonWriter.key nish.copyText nish.jsonWriterInObject
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterInObject#0 nish.JsonWriter.key#0
   stackSites=0 stackLocals=0
   local -22:11 buf: u8[] (const)
@@ -4588,9 +4632,9 @@ function JsonWriter.keyQuoted(this: JsonWriter, name: string, quoted: string): v
   callee -12:8 jsonWriterInObject -> @nish.jsonWriterInObject
   callee -6:7 JsonWriter.key -> @nish.JsonWriter.key
   local -2:9 j: i32 (let)
-  local +3:9 k: i32 (let)
+  callee +3:16 copyText -> @nish.copyText
 function JsonWriter.string(this: JsonWriter, s: string): void -> @nish.JsonWriter.string [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterValueDue
   escaping: s
   calls: nish.jsonWriterPutString nish.jsonWriterValueDone nish.jsonWriterValueDue
@@ -4632,37 +4676,40 @@ function JsonWriter.i32(this: JsonWriter, v: i32): void -> @nish.JsonWriter.i32 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterValueDue
   escaping: v
-  calls: nish.jsonWriterDigitsEnd nish.jsonWriterValueDone nish.jsonWriterValueDue nish.putDecimalI32
+  calls: nish.jsonWriterDigitsEnd nish.jsonWriterValueDone nish.jsonWriterValueDue nish.putI32
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterValueDue#0 nish.jsonWriterDigitsEnd#0 nish.jsonWriterValueDone#0
   stackSites=0 stackLocals=0
   callee +0:9 jsonWriterValueDue -> @nish.jsonWriterValueDue
   callee +0:37 jsonWriterDigitsEnd -> @nish.jsonWriterDigitsEnd
-  callee +0:63 putDecimalI32 -> @nish.putDecimalI32
+  callee +0:63 putI32 -> @nish.putI32
   callee +1:7 jsonWriterValueDone -> @nish.jsonWriterValueDone
 function JsonWriter.u32(this: JsonWriter, v: u32): void -> @nish.JsonWriter.u32 [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterValueDue
-  calls: nish.jsonWriterDigitsEnd nish.jsonWriterValueDone nish.jsonWriterValueDue nish.putDecimalI32 nish.putDecimalI64
+  calls: nish.jsonWriterDigitsEnd nish.jsonWriterValueDone nish.jsonWriterValueDue nish.putDecimalI64 nish.putI32
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterValueDue#0 nish.jsonWriterDigitsEnd#0 nish.jsonWriterValueDone#0
   stackSites=0 stackLocals=0
   callee +0:10 jsonWriterValueDue -> @nish.jsonWriterValueDue
   local +5:11 i32Max: u32 (const)
   local +6:11 end: i32 (const)
-  callee +7:21 putDecimalI32 -> @nish.putDecimalI32
-  callee +7:67 putDecimalI64 -> @nish.putDecimalI64
+  callee +7:21 putI32 -> @nish.putI32
+  callee +7:60 putDecimalI64 -> @nish.putDecimalI64
   callee +8:9 jsonWriterDigitsEnd -> @nish.jsonWriterDigitsEnd
   callee +9:7 jsonWriterValueDone -> @nish.jsonWriterValueDone
 function JsonWriter.i64(this: JsonWriter, v: i64): void -> @nish.JsonWriter.i64 [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterValueDue
   escaping: v
-  calls: nish.jsonWriterDigitsEnd nish.jsonWriterValueDone nish.jsonWriterValueDue nish.putDecimalI64
+  calls: nish.jsonWriterDigitsEnd nish.jsonWriterValueDone nish.jsonWriterValueDue nish.putDecimalI64 nish.putI32
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterValueDue#0 nish.jsonWriterDigitsEnd#0 nish.jsonWriterValueDone#0
   stackSites=0 stackLocals=0
-  callee +0:9 jsonWriterValueDue -> @nish.jsonWriterValueDue
-  callee +0:37 jsonWriterDigitsEnd -> @nish.jsonWriterDigitsEnd
-  callee +0:63 putDecimalI64 -> @nish.putDecimalI64
-  callee +1:7 jsonWriterValueDone -> @nish.jsonWriterValueDone
+  callee +0:10 jsonWriterValueDue -> @nish.jsonWriterValueDue
+  local +3:11 small: boolean (const)
+  local +4:11 end: i32 (const)
+  callee +4:30 putI32 -> @nish.putI32
+  callee +4:69 putDecimalI64 -> @nish.putDecimalI64
+  callee +5:9 jsonWriterDigitsEnd -> @nish.jsonWriterDigitsEnd
+  callee +6:7 jsonWriterValueDone -> @nish.jsonWriterValueDone
 function JsonWriter.f64(this: JsonWriter, v: f64): void -> @nish.JsonWriter.f64 [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -4713,7 +4760,7 @@ function jsonWriterInObject(w: JsonWriter): boolean -> @nish.jsonWriterInObject
   pointer w: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function jsonWriterValueDue(w: JsonWriter): boolean -> @nish.jsonWriterValueDue
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.jsonWriterInObject nish.jsonWriterIndented nish.jsonWriterPutByte
   pointer w: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterInObject#0 nish.jsonWriterPutByte#0 nish.jsonWriterIndented#0
@@ -4735,7 +4782,7 @@ function jsonWriterValueDone(w: JsonWriter): void -> @nish.jsonWriterValueDone
   pointer w: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function jsonWriterOpen(w: JsonWriter, object: boolean, opener: i32): void -> @nish.jsonWriterOpen
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: opener
   calls: nish.jsonWriterPutByte nish.jsonWriterValueDue
@@ -4758,7 +4805,7 @@ function jsonWriterClose(w: JsonWriter, object: boolean, closer: i32): void -> @
   local +9:11 high: i32 (const)
   callee +12:5 jsonWriterValueDone -> @nish.jsonWriterValueDone
 function jsonWriterCloseIndented(w: JsonWriter, object: boolean, closer: i32): void -> @nish.jsonWriterCloseIndented
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterIndented
   escaping: closer object
   calls: nish.jsonWriterClose nish.jsonWriterInObject nish.jsonWriterIndented
@@ -4776,7 +4823,7 @@ function jsonWriterPutByte(w: JsonWriter, code: i32): boolean -> @nish.jsonWrite
   local -3:9 buf: u8[] (const)
   local -2:9 at: i32 (const)
 function jsonWriterIndented(w: JsonWriter, level: i32, name: string): boolean -> @nish.jsonWriterIndented
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: name
   calls: nish.jsonWriterInObject nish.jsonWriterPutByte nish.jsonWriterPutString
@@ -4810,32 +4857,110 @@ function jsonWriterBreakBeforeKey(w: JsonWriter): boolean -> @nish.jsonWriterBre
   local -2:9 end: u32 (const)
   local +3:9 stop: i32 (const)
 function jsonWriterPutText(w: JsonWriter, text: string): boolean -> @nish.jsonWriterPutText
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
+  escaping: text
+  calls: nish.copyText
   pointer w: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -4:9 buf: u8[] (const)
   local -3:9 n: i32 (const)
   local -2:9 at: i32 (const)
-  local +4:7 j: i32 (let)
-  local +5:12 k: i32 (let)
-function jsonWriterPutString(w: JsonWriter, s: string): boolean -> @nish.jsonWriterPutString
-  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  callee +3:11 copyText -> @nish.copyText
+function copyText(buf: u8[], at: i32, text: string): i32 -> @nish.copyText
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.jsonHexByte nish.jsonIsPlainByte nish.jsonShortEscape
+  escaping: at text
+  calls: nish.trySetU32LE nish.wordAt
+  pointer buf: size=0 writesThrough=true captured=false passedTo=nish.trySetU32LE#0
+  stackSites=0 stackLocals=0
+  local -9:9 n: i32 (const)
+  local -8:9 cap: i32 (const)
+  local -7:7 j: i32 (let)
+  local -6:7 k: i32 (let)
+  callee -5:38 trySetU32LE -> @nish.trySetU32LE
+  callee -5:58 wordAt -> @nish.wordAt
+function wordAt(s: string, k: i32): u32 -> @nish.wordAt
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 b0: u32 (const)
+  local +1:9 b1: u32 (const)
+  local +2:9 b2: u32 (const)
+  local +3:9 b3: u32 (const)
+function byteAt(s: string, k: i32): u32 -> @nish.byteAt
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function wordEscapes(x: u32): u32 -> @nish.wordEscapes
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 quote: u32 (const)
+  local +1:9 backslash: u32 (const)
+function putPlain(w: JsonWriter, s: string, lead: i32, tail: i32): boolean -> @nish.putPlain
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: s
+  calls: nish.byteAt nish.trySetU32LE nish.wordAt nish.wordEscapes
+  pointer w: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -22:9 buf: u8[] (const)
+  local -21:9 cap: i32 (const)
+  local -20:9 n: i32 (const)
+  local -19:7 at: i32 (let)
+  local -13:9 room: i32 (const)
+  local -8:9 rest: i32 (const)
+  local -2:9 stop: i32 (const)
+  local +11:11 first: u32 (const)
+  callee +11:24 wordAt -> @nish.wordAt
+  local +12:11 last: u32 (const)
+  callee +12:23 wordAt -> @nish.wordAt
+  callee +13:10 wordEscapes -> @nish.wordEscapes
+  callee +13:31 wordEscapes -> @nish.wordEscapes
+  callee +13:60 trySetU32LE -> @nish.trySetU32LE
+  local +16:14 k: i32 (let)
+  local +18:13 x: u32 (const)
+  callee +18:22 wordAt -> @nish.wordAt
+  callee +19:11 wordEscapes -> @nish.wordEscapes
+  callee +19:36 trySetU32LE -> @nish.trySetU32LE
+  callee +23:22 trySetU32LE -> @nish.trySetU32LE
+  local +29:11 half: i32 (const)
+  local +30:11 x: u32 (const)
+  callee +30:20 byteAt -> @nish.byteAt
+  callee +30:36 byteAt -> @nish.byteAt
+  callee +30:61 byteAt -> @nish.byteAt
+  callee +31:9 wordEscapes -> @nish.wordEscapes
+  local +34:11 mask: u32 (const)
+function jsonWriterPutString(w: JsonWriter, s: string): boolean -> @nish.jsonWriterPutString
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.putPlain
+  escaping: s
+  calls: nish.putEscaped nish.putPlain
+  pointer w: size=48 writesThrough=true captured=false passedTo=nish.putPlain#0 nish.putEscaped#0
+  stackSites=0 stackLocals=0
+  callee +0:68 putPlain -> @nish.putPlain
+  callee +0:92 putEscaped -> @nish.putEscaped
+function putEscaped(w: JsonWriter, s: string): boolean -> @nish.putEscaped
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: s
+  calls: nish.jsonHexByte nish.jsonIsPlainByte nish.jsonShortEscape nish.trySetU32LE nish.wordAt nish.wordEscapes
   pointer w: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:9 buf: u8[] (const)
   local -4:9 cap: i32 (const)
   local -3:9 n: i32 (const)
   local -2:7 at: i32 (let)
-  local +5:12 i: i32 (let)
-  local +6:11 code: i32 (const)
-  callee +10:9 jsonIsPlainByte -> @nish.jsonIsPlainByte
-  local +19:11 letter: i32 (const)
-  callee +19:25 jsonShortEscape -> @nish.jsonShortEscape
-  callee +38:24 jsonHexByte -> @nish.jsonHexByte
-  callee +39:24 jsonHexByte -> @nish.jsonHexByte
+  local +5:7 i: i32 (let)
+  local +6:7 next: i32 (let)
+  local +13:13 x: u32 (const)
+  callee +13:22 wordAt -> @nish.wordAt
+  callee +14:11 wordEscapes -> @nish.wordEscapes
+  callee +14:35 trySetU32LE -> @nish.trySetU32LE
+  local +21:11 code: i32 (const)
+  callee +26:9 jsonIsPlainByte -> @nish.jsonIsPlainByte
+  local +35:11 letter: i32 (const)
+  callee +35:25 jsonShortEscape -> @nish.jsonShortEscape
+  callee +54:24 jsonHexByte -> @nish.jsonHexByte
+  callee +55:24 jsonHexByte -> @nish.jsonHexByte
 function jsonWriterPutBytes(w: JsonWriter, bytes: u8[], off: i32, len: i32): boolean -> @nish.jsonWriterPutBytes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4882,6 +5007,19 @@ function jsonWriterPutRuns(w: JsonWriter, bytes: u8[], off: i32, len: i32): bool
   callee +32:25 jsonShortEscape -> @nish.jsonShortEscape
   callee +51:24 jsonHexByte -> @nish.jsonHexByte
   callee +52:24 jsonHexByte -> @nish.jsonHexByte
+function putI32(buf: u8[], at: i32, v: i32): i32 -> @nish.putI32
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: at v
+  calls: nish.putDecimalI32
+  pointer buf: size=0 writesThrough=true captured=false passedTo=nish.putDecimalI32#0
+  stackSites=0 stackLocals=0
+  callee -8:12 putDecimalI32 -> @nish.putDecimalI32
+  local -5:9 m: u32 (const)
+  local -4:9 ten: u32 (const)
+  local -3:9 hundred: u32 (const)
+  local -2:9 zero: u32 (const)
+  local +3:9 tens: u32 (const)
 function jsonWriterDigitsEnd(w: JsonWriter, end: i32): boolean -> @nish.jsonWriterDigitsEnd
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -8706,11 +8844,11 @@ function replaceAll(text: string, needle: string, replacement: string): string -
   calls: nish.textSpanEnd nish_alloc_struct nish_array_grow nish_str_index_of nish_str_index_of_from nish_str_new
   stackSites=1 stackLocals=1
   local +0:9 needleLength: i32 (const)
-  local +4:9 parts: string[] (const)
-  local +5:7 rest: string (let)
-  local +7:11 at: i32 (const)
-  local +18:11 after: i32 (const)
-  callee +18:24 textSpanEnd -> @nish.textSpanEnd
+  local +4:9 length: i32 (const)
+  local +5:9 parts: string[] (const)
+  local +6:7 start: i32 (let)
+  local +10:11 at: i32 (const)
+  callee +25:13 textSpanEnd -> @nish.textSpanEnd
 function firstDifference(left: string[], right: string[]): i32 -> @nish.firstDifference [exported]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
@@ -8903,6 +9041,34 @@ struct Set<string> (class) size=48 align=8 exported
   method dropOne -> @nish.Set$str.dropOne
   method rebuild -> @nish.Set$str.rebuild
   method walkKeys -> @nish.Set$str.walkKeys
+struct Map<i32, string> (class) size=56 align=8 exported
+  field size: i32 index=0 offset=0 initialized
+  field slots: u32[] index=1 offset=8
+  field mask: i32 index=2 offset=16 initialized
+  field live: i32 index=3 offset=20 initialized
+  field entryKeys: i32[] index=4 offset=24
+  field entryValues: string[] index=5 offset=32
+  field entryHashes: u32[] index=6 offset=40
+  field walks: u32 index=7 offset=48 initialized
+  constructor -> @nish.Map$i32$str.constructor
+  method probe -> @nish.Map$i32$str.probe
+  method has -> @nish.Map$i32$str.has
+  method set -> @nish.Map$i32$str.set
+  method delete -> @nish.Map$i32$str.delete
+  method clear -> @nish.Map$i32$str.clear
+  method walkOpen -> @nish.Map$i32$str.walkOpen
+  method walkNext -> @nish.Map$i32$str.walkNext
+  method walkClose -> @nish.Map$i32$str.walkClose
+  method keyAt -> @nish.Map$i32$str.keyAt
+  method valueAt -> @nish.Map$i32$str.valueAt
+  method setValueAt -> @nish.Map$i32$str.setValueAt
+  method insertAt -> @nish.Map$i32$str.insertAt
+  method addOne -> @nish.Map$i32$str.addOne
+  method dropOne -> @nish.Map$i32$str.dropOne
+  method rebuild -> @nish.Map$i32$str.rebuild
+  method reserveSlots -> @nish.Map$i32$str.reserveSlots
+  method walkKeys -> @nish.Map$i32$str.walkKeys
+  method walkValues -> @nish.Map$i32$str.walkValues
 function homeBucket(h: u32, mask: i32): i32 -> @nish.homeBucket
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -9415,6 +9581,154 @@ function Set<string>.walkKeys(this: Set<string>): string[] -> @nish.Set$str.walk
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function Map<i32, string>.constructor(this: Map<i32, string>): void -> @nish.Map$i32$str.constructor [exported constructor instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Map<i32, string>.probe(this: Map<i32, string>, key: i32): i64 -> @nish.Map$i32$str.probe [exported method instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key
+  calls: nish.probeTable$i32
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 probeTable<i32> -> @nish.probeTable$i32
+function Map<i32, string>.has(this: Map<i32, string>, key: i32): boolean -> @nish.Map$i32$str.has [exported method instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key
+  calls: nish.Map$i32$str.probe
+  pointer this: size=56 writesThrough=false captured=false passedTo=nish.Map$i32$str.probe#0
+  stackSites=0 stackLocals=0
+  callee +0:12 Map<i32, string>.probe -> @nish.Map$i32$str.probe
+function Map<i32, string>.set(this: Map<i32, string>, key: i32, value: string): Map<i32, string> -> @nish.Map$i32$str.set [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=56
+  sharedWrite: via nish.Map$i32$str.setValueAt
+  escaping: key this value
+  calls: nish.Map$i32$str.insertAt nish.Map$i32$str.probe nish.Map$i32$str.setValueAt
+  pointer this: size=56 writesThrough=true captured=true passedTo=nish.Map$i32$str.probe#0 nish.Map$i32$str.setValueAt#0 nish.Map$i32$str.insertAt#0
+  stackSites=0 stackLocals=0
+  local +0:11 found: i64 (const)
+  callee +0:19 Map<i32, string>.probe -> @nish.Map$i32$str.probe
+  callee +2:7 Map<i32, string>.setValueAt -> @nish.Map$i32$str.setValueAt
+  callee +4:7 Map<i32, string>.insertAt -> @nish.Map$i32$str.insertAt
+function Map<i32, string>.delete(this: Map<i32, string>, key: i32): boolean -> @nish.Map$i32$str.delete [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.killEntry
+  escaping: key
+  calls: nish.Map$i32$str.dropOne nish.Map$i32$str.probe nish.killEntry
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.Map$i32$str.probe#0 nish.Map$i32$str.dropOne#0
+  stackSites=0 stackLocals=0
+  local +0:11 found: i64 (const)
+  callee +0:19 Map<i32, string>.probe -> @nish.Map$i32$str.probe
+  callee +4:5 killEntry -> @nish.killEntry
+  callee +5:5 Map<i32, string>.dropOne -> @nish.Map$i32$str.dropOne
+function Map<i32, string>.clear(this: Map<i32, string>): void -> @nish.Map$i32$str.clear [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.clearSlots nish.truncate$i32 nish.truncate$str nish.truncate$u32
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee -8:5 clearSlots -> @nish.clearSlots
+  callee -6:7 clearSlots -> @nish.clearSlots
+  callee -4:7 truncate<i32> -> @nish.truncate$i32
+  callee -3:7 truncate<string> -> @nish.truncate$str
+  callee -2:7 truncate<u32> -> @nish.truncate$u32
+function Map<i32, string>.walkOpen(this: Map<i32, string>): void -> @nish.Map$i32$str.walkOpen [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Map<i32, string>.walkNext(this: Map<i32, string>, from: i32): i32 -> @nish.Map$i32$str.walkNext [exported method instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  calls: nish.nextLive
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 nextLive -> @nish.nextLive
+function Map<i32, string>.walkClose(this: Map<i32, string>): void -> @nish.Map$i32$str.walkClose [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Map<i32, string>.keyAt(this: Map<i32, string>, index: i32, none: i32): i32 -> @nish.Map$i32$str.keyAt [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: index none
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Map<i32, string>.valueAt(this: Map<i32, string>, index: i32, none: string): string -> @nish.Map$i32$str.valueAt [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: index none
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Map<i32, string>.setValueAt(this: Map<i32, string>, index: i32, value: string): void -> @nish.Map$i32$str.setValueAt [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: index value
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Map<i32, string>.insertAt(this: Map<i32, string>, absent: i64, key: i32, value: string): void -> @nish.Map$i32$str.insertAt [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: key value
+  calls: nish.Map$i32$str.addOne nish.Map$i32$str.rebuild nish.fileAppended nish.storedKey$i32 nish_array_grow
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.Map$i32$str.addOne#0 nish.Map$i32$str.rebuild#0
+  stackSites=0 stackLocals=0
+  local -1:11 packed: i64 (const)
+  callee +0:25 storedKey<i32> -> @nish.storedKey$i32
+  callee +3:5 Map<i32, string>.addOne -> @nish.Map$i32$str.addOne
+  callee +6:10 fileAppended -> @nish.fileAppended
+  callee +7:7 Map<i32, string>.rebuild -> @nish.Map$i32$str.rebuild
+function Map<i32, string>.addOne(this: Map<i32, string>): void -> @nish.Map$i32$str.addOne [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 live: i32 (const)
+  local +2:11 size: i32 (const)
+function Map<i32, string>.dropOne(this: Map<i32, string>): void -> @nish.Map$i32$str.dropOne [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 live: i32 (const)
+  local +2:11 size: i32 (const)
+function Map<i32, string>.rebuild(this: Map<i32, string>): void -> @nish.Map$i32$str.rebuild [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.compactEntries$i32 nish.compactEntries$str nish.compactHashes nish.rebuiltSlots nish.refile
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -8:11 used: i32 (const)
+  local -7:11 walking: boolean (const)
+  local -6:11 slots: u32[] (const)
+  callee -6:19 rebuiltSlots -> @nish.rebuiltSlots
+  callee -4:7 compactEntries<i32> -> @nish.compactEntries$i32
+  callee -3:7 compactEntries<string> -> @nish.compactEntries$str
+  callee -2:7 compactHashes -> @nish.compactHashes
+  callee +2:5 refile -> @nish.refile
+function Map<i32, string>.reserveSlots(this: Map<i32, string>, n: i32): void -> @nish.Map$i32$str.reserveSlots [exported method instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  calls: llvm.fptosi.sat.i32.f64 nish.clearSlots nish.refile nish.widenSlots
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -14:11 want: f64 (const)
+  local -9:11 have: f64 (const)
+  local -8:9 size: f64 (let)
+  local -3:13 wanted: i32 (const)
+  local -1:15 slots: u32[] (const)
+  callee +2:9 refile -> @nish.refile
+  local +5:13 slots: u32[] (const)
+  callee +6:7 widenSlots -> @nish.widenSlots
+  callee +7:7 clearSlots -> @nish.clearSlots
+  callee +9:7 refile -> @nish.refile
+function Map<i32, string>.walkKeys(this: Map<i32, string>): i32[] -> @nish.Map$i32$str.walkKeys [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Map<i32, string>.walkValues(this: Map<i32, string>): string[] -> @nish.Map$i32$str.walkValues [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function probeTable<string>(slots: u32[], mask: i32, hashes: u32[], keys: string[], key: string): i64 -> @nish.probeTable$str [instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: key mask
@@ -9473,12 +9787,43 @@ function compactEntries<i32>(items: i32[], hashes: u32[]): void -> @nish.compact
   local -4:9 used: i32 (const)
   local -3:7 to: i32 (let)
   local -2:12 from: i32 (let)
+function probeTable<i32>(slots: u32[], mask: i32, hashes: u32[], keys: i32[], key: i32): i64 -> @nish.probeTable$i32 [instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key mask
+  calls: nish.absentAt nish.foundAt nish.hashKey$i32 nish.homeBucket nish.sameKey$i32
+  pointer slots: size=0 writesThrough=false captured=false
+  pointer hashes: size=0 writesThrough=false captured=false
+  pointer keys: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 h: u32 (const)
+  callee +0:13 hashKey<i32> -> @nish.hashKey$i32
+  local +1:9 low: u32 (const)
+  local +2:9 fingerprint: u32 (const)
+  local +3:7 bucket: u32 (let)
+  callee +3:22 homeBucket -> @nish.homeBucket
+  local +10:7 b: i32 (let)
+  local +12:11 word: u32 (const)
+  callee +14:14 absentAt -> @nish.absentAt
+  local +17:13 at: i32 (const)
+  callee +23:9 sameKey<i32> -> @nish.sameKey$i32
+  callee +25:16 foundAt -> @nish.foundAt
+  callee +31:10 absentAt -> @nish.absentAt
+function storedKey<i32>(key: i32): i32 -> @nish.storedKey$i32 [instance]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key
+  stackSites=0 stackLocals=0
 function hashKey<string>(_key: string): u32 -> @nish.hashKey$str [instance]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [instance]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
+  stackSites=0 stackLocals=0
+function hashKey<i32>(_key: i32): u32 -> @nish.hashKey$i32 [instance]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function sameKey<i32>(a: i32, b: i32): boolean -> @nish.sameKey$i32 [instance]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 module std/yaml-json.ts [package nish]
 import JSON_WRITER_MAX_DEPTH from "nish/json" -> const JSON_WRITER_MAX_DEPTH
@@ -9516,6 +9861,8 @@ const YAML_JSON_ERR_NUMBER: i32 = -45 [exported]
 const YAML_JSON_ERR_MERGE: i32 = -46 [exported]
 const YAML_JSON_MAX_RADIX_DIGITS: i32 = 256 [exported]
 const YAML_JSON_SCAN_KEYS: i32 = 16 [exported]
+const YAML_JSON_LONG_KEY: i32 = 32
+const YAML_JSON_BAD_NUMBER: string = "#"
 const YAML_JSON_MERGE_HOPS: i32 = 100
 const YAML_JSON_MERGE_PAIR: i32 = 1
 const YAML_JSON_WHOLE: i32 = 0
@@ -9530,7 +9877,7 @@ const YAML_JSON_UPPER_N: i32 = 78
 const YAML_JSON_SQUOTE: i32 = 39
 const YAML_JSON_BACKSLASH: i32 = 92
 const YAML_JSON_NO_WORD: i32 = 0
-struct YamlJsonLoader (class) size=152 align=8 exported
+struct YamlJsonLoader (class) size=160 align=8 exported
   field maxDepth: i32 index=0 offset=0 initialized
   field failed: i32 index=1 offset=4 initialized
   field errorStart: i32 index=2 offset=8 initialized
@@ -9553,10 +9900,13 @@ struct YamlJsonLoader (class) size=152 align=8 exported
   field entryPairs: i32[] index=19 offset=104
   field entryValues: i32[] index=20 offset=112
   field seen: Map<string, i32> index=21 offset=120
-  field mergeMarks: i32[] index=22 offset=128
-  field mergeStamp: i32 index=23 offset=136 initialized
-  field mergeNodes: i32 index=24 offset=140 initialized
-  field mergeRoom: i32 index=25 offset=144 initialized
+  field spelled: Map<i32, string> index=22 offset=128
+  field mergeMarks: i32[] index=23 offset=136
+  field mergeStamp: i32 index=24 offset=144 initialized
+  field mergeNodes: i32 index=25 offset=148 initialized
+  field mergeRoom: i32 index=26 offset=152 initialized
+  field nonFinite: boolean index=27 offset=156 initialized
+  field resolvedKeys: boolean index=28 offset=157 initialized
   constructor -> @nish.YamlJsonLoader.constructor
   method load -> @nish.YamlJsonLoader.load
   method fail -> @nish.YamlJsonLoader.fail
@@ -9577,6 +9927,9 @@ struct YamlJsonLoader (class) size=152 align=8 exported
   method storeScalar -> @nish.YamlJsonLoader.storeScalar
   method storeJsonNumber -> @nish.YamlJsonLoader.storeJsonNumber
   method storeKey -> @nish.YamlJsonLoader.storeKey
+  method isResolvedKey -> @nish.YamlJsonLoader.isResolvedKey
+  method resolvedKey -> @nish.YamlJsonLoader.resolvedKey
+  method resolvedText -> @nish.YamlJsonLoader.resolvedText
   method buildSeq -> @nish.YamlJsonLoader.buildSeq
   method buildMap -> @nish.YamlJsonLoader.buildMap
   method buildOwnMap -> @nish.YamlJsonLoader.buildOwnMap
@@ -9599,59 +9952,61 @@ function yamlJsonErrorName(code: i32): string -> @nish.yamlJsonErrorName [export
 function YamlJsonLoader.constructor(this: YamlJsonLoader): void -> @nish.YamlJsonLoader.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.parseYaml
-  calls: nish.JsonDocument.constructor nish.JsonLimits.constructor nish.Map$str$i32.constructor nish.parseYaml nish_alloc_struct
-  pointer this: size=152 writesThrough=true captured=false
+  calls: nish.JsonDocument.constructor nish.JsonLimits.constructor nish.Map$i32$str.constructor nish.Map$str$i32.constructor nish.parseYaml nish_alloc_struct
+  pointer this: size=160 writesThrough=true captured=false
   stackSites=1 stackLocals=0
   callee +0:19 parseYaml -> @nish.parseYaml
   callee +1:16 new JsonDocument -> @nish.JsonDocument.constructor
   callee +1:33 new JsonLimits -> @nish.JsonLimits.constructor
   callee +9:17 new Map<string, i32> -> @nish.Map$str$i32.constructor
+  callee +11:20 new Map<i32, string> -> @nish.Map$i32$str.constructor
 function YamlJsonLoader.load(this: YamlJsonLoader, stream: YamlStream, d: i32, doc: JsonDocument): i32 -> @nish.YamlJsonLoader.load [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: d doc stream
-  calls: nish.JsonDocument.clear nish.YamlJsonLoader.build nish.YamlJsonLoader.count nish.YamlJsonLoader.fail nish.YamlJsonLoader.firstNode nish.YamlJsonLoader.nullAt nish.YamlJsonLoader.quickCount nish.YamlStream.diagnosticCount nish.YamlStream.diagnosticDocument nish.YamlStream.diagnosticEnd nish.YamlStream.diagnosticIsWarning nish.YamlStream.diagnosticStart nish.YamlStream.documentCount nish.YamlStream.documentRoot nish.YamlStream.documentStart nish.YamlStream.end nish.YamlStream.start
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.nullAt#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.quickCount#0 nish.YamlJsonLoader.firstNode#0 nish.YamlJsonLoader.count#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.build#0
+  calls: nish.JsonDocument.clear nish.Map$i32$str.clear nish.YamlJsonLoader.build nish.YamlJsonLoader.count nish.YamlJsonLoader.fail nish.YamlJsonLoader.firstNode nish.YamlJsonLoader.nullAt nish.YamlJsonLoader.quickCount nish.YamlStream.diagnosticCount nish.YamlStream.diagnosticDocument nish.YamlStream.diagnosticEnd nish.YamlStream.diagnosticIsWarning nish.YamlStream.diagnosticStart nish.YamlStream.documentCount nish.YamlStream.documentRoot nish.YamlStream.documentStart nish.YamlStream.end nish.YamlStream.start
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.nullAt#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.quickCount#0 nish.YamlJsonLoader.firstNode#0 nish.YamlJsonLoader.count#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.build#0
   pointer stream: size=272 writesThrough=true captured=true passedTo=nish.YamlStream.documentCount#0 nish.YamlStream.diagnosticCount#0 nish.YamlStream.diagnosticDocument#0 nish.YamlStream.diagnosticIsWarning#0 nish.YamlStream.diagnosticStart#0 nish.YamlStream.diagnosticEnd#0 nish.YamlStream.documentRoot#0 nish.YamlStream.documentStart#0 nish.YamlStream.documentStart#0 nish.YamlStream.start#0 nish.YamlStream.end#0 nish.YamlStream.start#0 nish.YamlStream.end#0 nish.YamlStream.start#0 nish.YamlStream.end#0
   pointer doc: size=248 writesThrough=true captured=true passedTo=nish.JsonDocument.clear#0
   stackSites=0 stackLocals=0
-  callee +8:5 JsonDocument.clear -> @nish.JsonDocument.clear
-  local +9:11 origin: i32 (const)
-  callee +10:23 YamlStream.documentCount -> @nish.YamlStream.documentCount
-  callee +11:14 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
-  local +13:14 i: i32 (let)
-  callee +13:30 YamlStream.diagnosticCount -> @nish.YamlStream.diagnosticCount
-  callee +14:11 YamlStream.diagnosticDocument -> @nish.YamlStream.diagnosticDocument
-  callee +14:50 YamlStream.diagnosticIsWarning -> @nish.YamlStream.diagnosticIsWarning
-  callee +15:16 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
-  callee +15:46 YamlStream.diagnosticStart -> @nish.YamlStream.diagnosticStart
-  callee +15:73 YamlStream.diagnosticEnd -> @nish.YamlStream.diagnosticEnd
-  local +18:11 root: i32 (const)
-  callee +18:23 YamlStream.documentRoot -> @nish.YamlStream.documentRoot
-  local +20:13 at: i32 (const)
-  callee +20:23 YamlStream.documentStart -> @nish.YamlStream.documentStart
-  callee +20:57 YamlStream.documentStart -> @nish.YamlStream.documentStart
-  callee +21:14 YamlJsonLoader.nullAt -> @nish.YamlJsonLoader.nullAt
-  local +23:11 room: i32 (const)
-  callee +28:14 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
-  callee +28:47 YamlStream.start -> @nish.YamlStream.start
-  callee +28:67 YamlStream.end -> @nish.YamlStream.end
-  callee +32:9 YamlJsonLoader.quickCount -> @nish.YamlJsonLoader.quickCount
-  callee +32:25 YamlJsonLoader.firstNode -> @nish.YamlJsonLoader.firstNode
-  callee +32:60 YamlJsonLoader.count -> @nish.YamlJsonLoader.count
-  callee +34:16 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
-  callee +34:51 YamlStream.start -> @nish.YamlStream.start
-  callee +34:80 YamlStream.end -> @nish.YamlStream.end
-  callee +36:14 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
-  callee +36:47 YamlStream.start -> @nish.YamlStream.start
-  callee +36:67 YamlStream.end -> @nish.YamlStream.end
-  callee +40:12 YamlJsonLoader.build -> @nish.YamlJsonLoader.build
+  callee +9:7 Map<i32, string>.clear -> @nish.Map$i32$str.clear
+  callee +11:5 JsonDocument.clear -> @nish.JsonDocument.clear
+  local +12:11 origin: i32 (const)
+  callee +13:23 YamlStream.documentCount -> @nish.YamlStream.documentCount
+  callee +14:14 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
+  local +16:14 i: i32 (let)
+  callee +16:30 YamlStream.diagnosticCount -> @nish.YamlStream.diagnosticCount
+  callee +17:11 YamlStream.diagnosticDocument -> @nish.YamlStream.diagnosticDocument
+  callee +17:50 YamlStream.diagnosticIsWarning -> @nish.YamlStream.diagnosticIsWarning
+  callee +18:16 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
+  callee +18:46 YamlStream.diagnosticStart -> @nish.YamlStream.diagnosticStart
+  callee +18:73 YamlStream.diagnosticEnd -> @nish.YamlStream.diagnosticEnd
+  local +21:11 root: i32 (const)
+  callee +21:23 YamlStream.documentRoot -> @nish.YamlStream.documentRoot
+  local +23:13 at: i32 (const)
+  callee +23:23 YamlStream.documentStart -> @nish.YamlStream.documentStart
+  callee +23:57 YamlStream.documentStart -> @nish.YamlStream.documentStart
+  callee +24:14 YamlJsonLoader.nullAt -> @nish.YamlJsonLoader.nullAt
+  local +26:11 room: i32 (const)
+  callee +31:14 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
+  callee +31:47 YamlStream.start -> @nish.YamlStream.start
+  callee +31:67 YamlStream.end -> @nish.YamlStream.end
+  callee +35:9 YamlJsonLoader.quickCount -> @nish.YamlJsonLoader.quickCount
+  callee +35:25 YamlJsonLoader.firstNode -> @nish.YamlJsonLoader.firstNode
+  callee +35:60 YamlJsonLoader.count -> @nish.YamlJsonLoader.count
+  callee +37:16 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
+  callee +37:51 YamlStream.start -> @nish.YamlStream.start
+  callee +37:80 YamlStream.end -> @nish.YamlStream.end
+  callee +39:14 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
+  callee +39:47 YamlStream.start -> @nish.YamlStream.start
+  callee +39:67 YamlStream.end -> @nish.YamlStream.end
+  callee +43:12 YamlJsonLoader.build -> @nish.YamlJsonLoader.build
 function YamlJsonLoader.fail(this: YamlJsonLoader, code: i32, start: i32, end: i32): i32 -> @nish.YamlJsonLoader.fail [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: code end start
   calls: nish.JsonDocument.clear
-  pointer this: size=152 writesThrough=true captured=false
+  pointer this: size=160 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +4:5 JsonDocument.clear -> @nish.JsonDocument.clear
 function YamlJsonLoader.ranged(this: YamlJsonLoader, v: i32, start: i32, end: i32): i32 -> @nish.YamlJsonLoader.ranged [exported method]
@@ -9659,7 +10014,7 @@ function YamlJsonLoader.ranged(this: YamlJsonLoader, v: i32, start: i32, end: i3
   sharedWrite: via nish.YamlJsonLoader.fail
   escaping: end start v
   calls: nish.JsonDocument.index nish.JsonDocument.rangeAt nish.YamlJsonLoader.fail
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.fail#0
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.fail#0
   stackSites=0 stackLocals=0
   callee +0:14 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
   callee +3:14 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
@@ -9670,7 +10025,7 @@ function YamlJsonLoader.nullAt(this: YamlJsonLoader, at: i32): i32 -> @nish.Yaml
   sharedWrite: via nish.YamlJsonLoader.ranged
   escaping: at
   calls: nish.JsonDocument.newNull nish.YamlJsonLoader.ranged
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.ranged#0
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.ranged#0
   stackSites=0 stackLocals=0
   callee +0:12 YamlJsonLoader.ranged -> @nish.YamlJsonLoader.ranged
   callee +0:24 JsonDocument.newNull -> @nish.JsonDocument.newNull
@@ -9679,7 +10034,7 @@ function YamlJsonLoader.count(this: YamlJsonLoader, root: i32): i32 -> @nish.Yam
   sharedWrite: +0:7
   escaping: root
   calls: nish.YamlJsonLoader.pushNode nish.YamlJsonLoader.pushParts nish.YamlJsonLoader.sizeOf nish_array_grow
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.pushNode#0 nish.YamlJsonLoader.pushParts#0 nish.YamlJsonLoader.sizeOf#0
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.pushNode#0 nish.YamlJsonLoader.pushParts#0 nish.YamlJsonLoader.sizeOf#0
   stackSites=0 stackLocals=0
   local -4:11 stream: YamlStream (const)
   local -3:11 nodes: i32 (const)
@@ -9699,7 +10054,7 @@ function YamlJsonLoader.firstNode(this: YamlJsonLoader, d: i32): i32 -> @nish.Ya
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: d
   calls: nish.YamlStream.documentRoot
-  pointer this: size=152 writesThrough=false captured=false
+  pointer this: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 e: i32 (let)
   local +1:13 root: i32 (const)
@@ -9709,7 +10064,7 @@ function YamlJsonLoader.quickCount(this: YamlJsonLoader, lo: i32, root: i32): i3
   sharedWrite: +0:7
   escaping: lo root
   calls: nish.YamlJsonLoader.mergeShaped nish.YamlJsonLoader.plus nish.YamlJsonLoader.quickPart nish.YamlStream.count nish.YamlStream.kind nish.YamlStream.resolved nish.yamlJsonAt nish.yamlJsonAtPlus nish_array_grow
-  pointer this: size=152 writesThrough=false captured=false passedTo=nish.YamlJsonLoader.quickPart#0 nish.YamlJsonLoader.plus#0 nish.YamlJsonLoader.quickPart#0 nish.YamlJsonLoader.mergeShaped#0 nish.YamlJsonLoader.quickPart#0 nish.YamlJsonLoader.plus#0
+  pointer this: size=160 writesThrough=false captured=false passedTo=nish.YamlJsonLoader.quickPart#0 nish.YamlJsonLoader.plus#0 nish.YamlJsonLoader.quickPart#0 nish.YamlJsonLoader.mergeShaped#0 nish.YamlJsonLoader.quickPart#0 nish.YamlJsonLoader.plus#0
   stackSites=0 stackLocals=0
   local -9:11 stream: YamlStream (const)
   local -8:11 kinds: u8[] (const)
@@ -9754,14 +10109,14 @@ function YamlJsonLoader.quickCount(this: YamlJsonLoader, lo: i32, root: i32): i3
 function YamlJsonLoader.quickPart(this: YamlJsonLoader, p: i32, lo: i32, n: i32): i32 -> @nish.YamlJsonLoader.quickPart [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: p
-  pointer this: size=152 writesThrough=false captured=false
+  pointer this: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function YamlJsonLoader.pushNode(this: YamlJsonLoader, top: i32, n: i32): i32 -> @nish.YamlJsonLoader.pushNode [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: n top
   calls: nish_array_grow
-  pointer this: size=152 writesThrough=false captured=false
+  pointer this: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -7:11 sizes: i32[] (const)
   local -2:11 pending: i32[] (const)
@@ -9770,7 +10125,7 @@ function YamlJsonLoader.pushParts(this: YamlJsonLoader, top: i32, n: i32): i32 -
   sharedWrite: via nish.YamlJsonLoader.pushNode
   escaping: n top
   calls: nish.YamlJsonLoader.pushNode nish.YamlStream.child nish.YamlStream.count nish.YamlStream.kind nish.YamlStream.resolved nish.YamlStream.value
-  pointer this: size=152 writesThrough=false captured=false passedTo=nish.YamlJsonLoader.pushNode#0 nish.YamlJsonLoader.pushNode#0 nish.YamlJsonLoader.pushNode#0
+  pointer this: size=160 writesThrough=false captured=false passedTo=nish.YamlJsonLoader.pushNode#0 nish.YamlJsonLoader.pushNode#0 nish.YamlJsonLoader.pushNode#0
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
   local +1:11 kind: i32 (const)
@@ -9792,7 +10147,7 @@ function YamlJsonLoader.sizeOf(this: YamlJsonLoader, n: i32): i32 -> @nish.YamlJ
   sharedWrite: +0:9
   escaping: n
   calls: nish.YamlJsonLoader.isMergeKey nish.YamlJsonLoader.partSize nish.YamlJsonLoader.plus nish.YamlStream.child nish.YamlStream.count nish.YamlStream.key nish.YamlStream.kind nish.YamlStream.resolved nish.YamlStream.value
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.partSize#0 nish.YamlJsonLoader.plus#0 nish.YamlJsonLoader.partSize#0 nish.YamlJsonLoader.isMergeKey#0 nish.YamlJsonLoader.partSize#0 nish.YamlJsonLoader.plus#0
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.partSize#0 nish.YamlJsonLoader.plus#0 nish.YamlJsonLoader.partSize#0 nish.YamlJsonLoader.isMergeKey#0 nish.YamlJsonLoader.partSize#0 nish.YamlJsonLoader.plus#0
   stackSites=0 stackLocals=0
   local -5:11 stream: YamlStream (const)
   local -4:11 kind: i32 (const)
@@ -9828,13 +10183,13 @@ function YamlJsonLoader.sizeOf(this: YamlJsonLoader, n: i32): i32 -> @nish.YamlJ
 function YamlJsonLoader.partSize(this: YamlJsonLoader, n: i32): i32 -> @nish.YamlJsonLoader.partSize [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: n
-  pointer this: size=152 writesThrough=false captured=false
+  pointer this: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 sizes: i32[] (const)
   local +1:11 size: i32 (const)
 function YamlJsonLoader.plus(this: YamlJsonLoader, a: i32, b: i32, less: i32, maps: i32): i32 -> @nish.YamlJsonLoader.plus [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=152 writesThrough=false captured=false
+  pointer this: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 sum: i64 (const)
 function YamlJsonLoader.build(this: YamlJsonLoader, n: i32, depth: i32): i32 -> @nish.YamlJsonLoader.build [exported method]
@@ -9842,7 +10197,7 @@ function YamlJsonLoader.build(this: YamlJsonLoader, n: i32, depth: i32): i32 -> 
   sharedWrite: +0:7
   escaping: n
   calls: nish.YamlJsonLoader.buildMap nish.YamlJsonLoader.buildScalar nish.YamlJsonLoader.buildSeq nish.YamlJsonLoader.fail nish.YamlJsonLoader.ranged nish.YamlJsonLoader.tooMuchText nish.YamlStream.end nish.YamlStream.kind nish.YamlStream.start nish.yamlJsonAt
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.buildMap#0 nish.YamlJsonLoader.buildSeq#0 nish.YamlJsonLoader.buildScalar#0 nish.YamlJsonLoader.tooMuchText#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.ranged#0
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.buildMap#0 nish.YamlJsonLoader.buildSeq#0 nish.YamlJsonLoader.buildScalar#0 nish.YamlJsonLoader.tooMuchText#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.ranged#0
   stackSites=0 stackLocals=0
   local -9:11 stream: YamlStream (const)
   local -7:11 kinds: u8[] (const)
@@ -9871,7 +10226,7 @@ function YamlJsonLoader.tooMuchText(this: YamlJsonLoader, n: i32): i32 -> @nish.
   sharedWrite: via nish.YamlJsonLoader.fail
   escaping: n
   calls: nish.YamlJsonLoader.fail nish.YamlStream.end nish.YamlStream.start
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.fail#0
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.fail#0
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
   local +1:11 a: i32 (const)
@@ -9885,8 +10240,8 @@ function YamlJsonLoader.buildScalar(this: YamlJsonLoader, at: i32): i32 -> @nish
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.newStoredString
   escaping: at
-  calls: nish.JsonDocument.newBoolean nish.JsonDocument.newNull nish.JsonDocument.newNumber nish.JsonDocument.newStoredNumber nish.JsonDocument.newStoredString nish.YamlJsonLoader.fail nish.YamlJsonLoader.storeJsonNumber nish.YamlJsonLoader.storeScalar nish.YamlStream.boolValue nish.YamlStream.end nish.YamlStream.start nish.YamlStream.style nish.YamlStream.text nish.YamlStream.type nish.yamlJsonAt nish.yamlJsonNumber nish_str_eq
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.storeScalar#0 nish.YamlJsonLoader.storeJsonNumber#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.storeScalar#0
+  calls: nish.JsonDocument.newBoolean nish.JsonDocument.newNull nish.JsonDocument.newNumber nish.JsonDocument.newStoredNumber nish.JsonDocument.newStoredString nish.JsonDocument.storeText nish.YamlJsonLoader.fail nish.YamlJsonLoader.storeJsonNumber nish.YamlJsonLoader.storeScalar nish.YamlStream.boolValue nish.YamlStream.end nish.YamlStream.floatValue nish.YamlStream.start nish.YamlStream.style nish.YamlStream.text nish.YamlStream.type nish.yamlJsonAt nish.yamlJsonNumber nish_str_eq
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.storeScalar#0 nish.YamlJsonLoader.storeJsonNumber#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.storeScalar#0
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
   local +1:11 doc: JsonDocument (const)
@@ -9908,22 +10263,27 @@ function YamlJsonLoader.buildScalar(this: YamlJsonLoader, at: i32): i32 -> @nish
   local +22:13 text: string (const)
   callee +22:28 yamlJsonNumber -> @nish.yamlJsonNumber
   callee +22:43 YamlStream.text -> @nish.YamlStream.text
-  callee +24:16 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
-  callee +24:52 YamlStream.start -> @nish.YamlStream.start
-  callee +24:70 YamlStream.end -> @nish.YamlStream.end
-  callee +27:16 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
-  callee +27:48 YamlStream.start -> @nish.YamlStream.start
-  callee +27:66 YamlStream.end -> @nish.YamlStream.end
-  callee +29:14 JsonDocument.newNumber -> @nish.JsonDocument.newNumber
-  local +31:11 textAt: i32 (const)
-  callee +32:12 JsonDocument.newStoredString -> @nish.JsonDocument.newStoredString
-  callee +32:40 YamlJsonLoader.storeScalar -> @nish.YamlJsonLoader.storeScalar
+  local +25:17 x: f64 (const)
+  callee +25:26 YamlStream.floatValue -> @nish.YamlStream.floatValue
+  local +26:17 notAbove: string (const)
+  callee +27:18 JsonDocument.newStoredNumber -> @nish.JsonDocument.newStoredNumber
+  callee +27:48 JsonDocument.storeText -> @nish.JsonDocument.storeText
+  callee +29:16 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
+  callee +29:52 YamlStream.start -> @nish.YamlStream.start
+  callee +29:70 YamlStream.end -> @nish.YamlStream.end
+  callee +32:16 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
+  callee +32:48 YamlStream.start -> @nish.YamlStream.start
+  callee +32:66 YamlStream.end -> @nish.YamlStream.end
+  callee +34:14 JsonDocument.newNumber -> @nish.JsonDocument.newNumber
+  local +36:11 textAt: i32 (const)
+  callee +37:12 JsonDocument.newStoredString -> @nish.JsonDocument.newStoredString
+  callee +37:40 YamlJsonLoader.storeScalar -> @nish.YamlJsonLoader.storeScalar
 function YamlJsonLoader.storeScalar(this: YamlJsonLoader, at: i32, style: i32): i32 -> @nish.YamlJsonLoader.storeScalar [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.copySpan
   escaping: at
   calls: nish.JsonDocument.copySpan nish.JsonDocument.storeSpan nish.JsonDocument.storeText nish.YamlStream.text nish.yamlJsonAt
-  pointer this: size=152 writesThrough=false captured=false
+  pointer this: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
   local +2:13 firsts: i32[] (const)
@@ -9940,7 +10300,7 @@ function YamlJsonLoader.storeJsonNumber(this: YamlJsonLoader, at: i32): i32 -> @
   sharedWrite: via nish.JsonDocument.copySpan
   escaping: at
   calls: nish.JsonDocument.copySpan nish.YamlStream.style nish.yamlJsonAt nish.yamlJsonByte nish.yamlJsonDigits nish.yamlJsonIsDigit
-  pointer this: size=152 writesThrough=false captured=false
+  pointer this: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
   callee +1:9 YamlStream.style -> @nish.YamlStream.style
@@ -9969,7 +10329,7 @@ function YamlJsonLoader.storeKey(this: YamlJsonLoader, key: i32): i32 -> @nish.Y
   sharedWrite: via nish.YamlJsonLoader.storeScalar
   escaping: key
   calls: nish.JsonDocument.storeText nish.YamlJsonLoader.storeScalar nish.YamlStream.end nish.YamlStream.kind nish.YamlStream.start nish.YamlStream.style nish.YamlStream.type nish.keyText nish.yamlJsonAt nish.yamlJsonByte
-  pointer this: size=152 writesThrough=false captured=false passedTo=nish.YamlJsonLoader.storeScalar#0 nish.YamlJsonLoader.storeScalar#0
+  pointer this: size=160 writesThrough=false captured=false passedTo=nish.YamlJsonLoader.storeScalar#0 nish.YamlJsonLoader.storeScalar#0
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
   callee +1:9 YamlStream.kind -> @nish.YamlStream.kind
@@ -9986,12 +10346,54 @@ function YamlJsonLoader.storeKey(this: YamlJsonLoader, key: i32): i32 -> @nish.Y
   callee +17:51 YamlJsonLoader.storeScalar -> @nish.YamlJsonLoader.storeScalar
   callee +19:12 JsonDocument.storeText -> @nish.JsonDocument.storeText
   callee +19:31 keyText -> @nish.keyText
+function YamlJsonLoader.isResolvedKey(this: YamlJsonLoader, key: i32): boolean -> @nish.YamlJsonLoader.isResolvedKey [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.YamlStream.type
+  escaping: key
+  calls: nish.YamlStream.type
+  pointer this: size=160 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 type: i32 (const)
+  callee +0:23 YamlStream.type -> @nish.YamlStream.type
+function YamlJsonLoader.resolvedKey(this: YamlJsonLoader, key: i32): string -> @nish.YamlJsonLoader.resolvedKey [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.YamlJsonLoader.resolvedText
+  escaping: key
+  calls: nish.Map$i32$str.probe nish.Map$i32$str.set nish.Map$i32$str.valueAt nish.YamlJsonLoader.resolvedText nish.YamlStream.resolved nish.yamlJsonAt
+  pointer this: size=160 writesThrough=false captured=false passedTo=nish.YamlJsonLoader.resolvedText#0 nish.YamlJsonLoader.resolvedText#0
+  stackSites=0 stackLocals=0
+  local +0:11 at: i32 (const)
+  callee +0:21 YamlStream.resolved -> @nish.YamlStream.resolved
+  local +1:11 body: i64 (const)
+  callee +1:29 yamlJsonAt -> @nish.yamlJsonAt
+  callee +1:73 yamlJsonAt -> @nish.yamlJsonAt
+  callee +3:14 YamlJsonLoader.resolvedText -> @nish.YamlJsonLoader.resolvedText
+  local +5:11 known: string | undefined (const)
+  callee +5:39 Map<i32, string>.probe -> @nish.Map$i32$str.probe
+  local +9:11 text: string (const)
+  callee +9:26 YamlJsonLoader.resolvedText -> @nish.YamlJsonLoader.resolvedText
+  callee +10:5 Map<i32, string>.set -> @nish.Map$i32$str.set
+function YamlJsonLoader.resolvedText(this: YamlJsonLoader, key: i32): string -> @nish.YamlJsonLoader.resolvedText [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.YamlStream.type
+  escaping: key
+  calls: nish.YamlStream.boolValue nish.YamlStream.floatValue nish.YamlStream.text nish.YamlStream.type nish.yamlJsonNumber nish_parse_number nish_str_eq nish_str_from_f64
+  pointer this: size=160 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 stream: YamlStream (const)
+  local +1:11 type: i32 (const)
+  callee +1:23 YamlStream.type -> @nish.YamlStream.type
+  callee +6:14 YamlStream.boolValue -> @nish.YamlStream.boolValue
+  local +8:11 number: string (const)
+  callee +8:28 yamlJsonNumber -> @nish.yamlJsonNumber
+  callee +8:43 YamlStream.text -> @nish.YamlStream.text
+  callee +10:17 YamlStream.floatValue -> @nish.YamlStream.floatValue
 function YamlJsonLoader.buildSeq(this: YamlJsonLoader, at: i32, depth: i32): i32 -> @nish.YamlJsonLoader.buildSeq [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.newArray
   escaping: at depth
   calls: nish.JsonDocument.append nish.JsonDocument.index nish.JsonDocument.newArray nish.JsonDocument.reserve nish.YamlJsonLoader.build nish.YamlJsonLoader.fail nish.YamlJsonLoader.nullAt nish.YamlStream.count nish.YamlStream.end nish.YamlStream.start nish.yamlJsonAt nish.yamlJsonAtPlus
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.nullAt#0 nish.YamlJsonLoader.build#0 nish.YamlJsonLoader.fail#0
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.nullAt#0 nish.YamlJsonLoader.build#0 nish.YamlJsonLoader.fail#0
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
   local +1:11 doc: JsonDocument (const)
@@ -10025,23 +10427,24 @@ function YamlJsonLoader.buildMap(this: YamlJsonLoader, at: i32, depth: i32): i32
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at depth
-  calls: nish.JsonDocument.append nish.JsonDocument.index nish.JsonDocument.newObject nish.JsonDocument.reserve nish.JsonDocument.storeText nish.Map$str$i32.clear nish.YamlJsonLoader.addEntry nish.YamlJsonLoader.build nish.YamlJsonLoader.buildOwnMap nish.YamlJsonLoader.fail nish.YamlJsonLoader.isMergeKey nish.YamlJsonLoader.keyRange nish.YamlJsonLoader.markMerged nish.YamlJsonLoader.mergeInto nish.YamlJsonLoader.mergeShaped nish.YamlJsonLoader.newMergeStamp nish.YamlJsonLoader.nullAt nish.YamlJsonLoader.storeKey nish.YamlJsonLoader.tooMuchText nish.YamlStream.child nish.YamlStream.count nish.YamlStream.end nish.YamlStream.key nish.YamlStream.start nish.yamlJsonAt nish.yamlJsonAtPlus
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.mergeShaped#0 nish.YamlJsonLoader.buildOwnMap#0 nish.YamlJsonLoader.isMergeKey#0 nish.YamlJsonLoader.addEntry#0 nish.YamlJsonLoader.newMergeStamp#0 nish.YamlJsonLoader.markMerged#0 nish.YamlJsonLoader.mergeInto#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.nullAt#0 nish.YamlJsonLoader.build#0 nish.YamlJsonLoader.storeKey#0 nish.YamlJsonLoader.tooMuchText#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.keyRange#0
+  calls: nish.JsonDocument.append nish.JsonDocument.index nish.JsonDocument.newObject nish.JsonDocument.reserve nish.JsonDocument.storeText nish.Map$str$i32.clear nish.YamlJsonLoader.addEntry nish.YamlJsonLoader.build nish.YamlJsonLoader.buildOwnMap nish.YamlJsonLoader.fail nish.YamlJsonLoader.isMergeKey nish.YamlJsonLoader.isResolvedKey nish.YamlJsonLoader.keyRange nish.YamlJsonLoader.markMerged nish.YamlJsonLoader.mergeInto nish.YamlJsonLoader.mergeShaped nish.YamlJsonLoader.newMergeStamp nish.YamlJsonLoader.nullAt nish.YamlJsonLoader.storeKey nish.YamlJsonLoader.tooMuchText nish.YamlStream.child nish.YamlStream.count nish.YamlStream.end nish.YamlStream.key nish.YamlStream.start nish.yamlJsonAt nish.yamlJsonAtPlus
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.mergeShaped#0 nish.YamlJsonLoader.isResolvedKey#0 nish.YamlJsonLoader.buildOwnMap#0 nish.YamlJsonLoader.isMergeKey#0 nish.YamlJsonLoader.addEntry#0 nish.YamlJsonLoader.newMergeStamp#0 nish.YamlJsonLoader.markMerged#0 nish.YamlJsonLoader.mergeInto#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.nullAt#0 nish.YamlJsonLoader.build#0 nish.YamlJsonLoader.storeKey#0 nish.YamlJsonLoader.tooMuchText#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.keyRange#0
   stackSites=0 stackLocals=0
-  local -81:11 stream: YamlStream (const)
-  local -80:11 doc: JsonDocument (const)
-  local -79:11 pairs: i32 (const)
-  callee -79:24 YamlStream.count -> @nish.YamlStream.count
-  local -78:9 own: boolean (let)
-  local -77:9 merges: boolean (let)
-  local -76:11 kids: i32[] (const)
-  local -75:11 first: i32 (const)
-  callee -75:24 yamlJsonAt -> @nish.yamlJsonAt
-  local -74:14 i: i32 (let)
-  local -73:13 key: i32 (const)
-  callee -73:24 YamlStream.key -> @nish.YamlStream.key
-  callee -73:35 yamlJsonAtPlus -> @nish.yamlJsonAtPlus
-  callee -70:18 YamlJsonLoader.mergeShaped -> @nish.YamlJsonLoader.mergeShaped
+  local -84:11 stream: YamlStream (const)
+  local -83:11 doc: JsonDocument (const)
+  local -82:11 pairs: i32 (const)
+  callee -82:24 YamlStream.count -> @nish.YamlStream.count
+  local -81:9 own: boolean (let)
+  local -80:9 merges: boolean (let)
+  local -79:11 kids: i32[] (const)
+  local -78:11 first: i32 (const)
+  callee -78:24 yamlJsonAt -> @nish.yamlJsonAt
+  local -77:14 i: i32 (let)
+  local -76:13 key: i32 (const)
+  callee -76:24 YamlStream.key -> @nish.YamlStream.key
+  callee -76:35 yamlJsonAtPlus -> @nish.yamlJsonAtPlus
+  callee -73:18 YamlJsonLoader.mergeShaped -> @nish.YamlJsonLoader.mergeShaped
+  callee -70:39 YamlJsonLoader.isResolvedKey -> @nish.YamlJsonLoader.isResolvedKey
   callee -64:14 YamlJsonLoader.buildOwnMap -> @nish.YamlJsonLoader.buildOwnMap
   local -62:11 base: i32 (const)
   callee -59:7 Map<string, i32>.clear -> @nish.Map$str$i32.clear
@@ -10080,8 +10483,8 @@ function YamlJsonLoader.buildMap(this: YamlJsonLoader, at: i32, depth: i32): i32
   local -16:13 keyNode: i32 (const)
   callee -16:28 YamlStream.key -> @nish.YamlStream.key
   local -14:13 keyLength: i32 (const)
-  callee -14:44 JsonDocument.storeText -> @nish.JsonDocument.storeText
-  callee -14:65 YamlJsonLoader.storeKey -> @nish.YamlJsonLoader.storeKey
+  callee -14:65 JsonDocument.storeText -> @nish.JsonDocument.storeText
+  callee -14:86 YamlJsonLoader.storeKey -> @nish.YamlJsonLoader.storeKey
   local -13:13 slot: i32 (const)
   callee -13:25 JsonDocument.append -> @nish.JsonDocument.append
   callee -13:40 JsonDocument.index -> @nish.JsonDocument.index
@@ -10100,7 +10503,7 @@ function YamlJsonLoader.buildOwnMap(this: YamlJsonLoader, at: i32, pairs: i32, d
   sharedWrite: via nish.JsonDocument.newObject
   escaping: at depth pairs
   calls: nish.JsonDocument.append nish.JsonDocument.index nish.JsonDocument.newObject nish.JsonDocument.reserve nish.YamlJsonLoader.build nish.YamlJsonLoader.fail nish.YamlJsonLoader.keyRange nish.YamlJsonLoader.nullAt nish.YamlJsonLoader.storeKey nish.YamlJsonLoader.tooMuchText nish.YamlStream.end nish.YamlStream.start nish.yamlJsonAt nish.yamlJsonAtPlus
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.nullAt#0 nish.YamlJsonLoader.build#0 nish.YamlJsonLoader.storeKey#0 nish.YamlJsonLoader.tooMuchText#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.keyRange#0
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.nullAt#0 nish.YamlJsonLoader.build#0 nish.YamlJsonLoader.storeKey#0 nish.YamlJsonLoader.tooMuchText#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.keyRange#0
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
   local +1:11 doc: JsonDocument (const)
@@ -10145,7 +10548,7 @@ function YamlJsonLoader.keyRange(this: YamlJsonLoader, slot: i32, start: i32, en
   sharedWrite: via nish.YamlJsonLoader.fail
   escaping: end slot start
   calls: nish.JsonDocument.keyRangeAt nish.YamlJsonLoader.fail
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.fail#0
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.fail#0
   stackSites=0 stackLocals=0
   callee +0:14 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
   callee +2:5 JsonDocument.keyRangeAt -> @nish.JsonDocument.keyRangeAt
@@ -10154,7 +10557,7 @@ function YamlJsonLoader.mergeInto(this: YamlJsonLoader, base: i32, at: i32, hops
   sharedWrite: via nish.YamlJsonLoader.fail
   escaping: at base
   calls: nish.YamlJsonLoader.fail nish.YamlJsonLoader.isMergeKey nish.YamlJsonLoader.mergeMap nish.YamlJsonLoader.spendMerges nish.YamlStream.child nish.YamlStream.count nish.YamlStream.end nish.YamlStream.key nish.YamlStream.kind nish.YamlStream.resolved nish.YamlStream.start nish.YamlStream.value
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.isMergeKey#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.mergeMap#0 nish.YamlJsonLoader.spendMerges#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.mergeMap#0 nish.YamlJsonLoader.fail#0
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.isMergeKey#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.mergeMap#0 nish.YamlJsonLoader.spendMerges#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.mergeMap#0 nish.YamlJsonLoader.fail#0
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
   local +1:14 i: i32 (let)
@@ -10199,7 +10602,7 @@ function YamlJsonLoader.mergeMap(this: YamlJsonLoader, base: i32, pair: i32, m: 
   sharedWrite: via nish.YamlJsonLoader.markMerged
   escaping: base hops m pair
   calls: nish.YamlJsonLoader.addEntry nish.YamlJsonLoader.fail nish.YamlJsonLoader.isMergeKey nish.YamlJsonLoader.markMerged nish.YamlJsonLoader.mergeInto nish.YamlJsonLoader.spendMerges nish.YamlStream.child nish.YamlStream.count nish.YamlStream.end nish.YamlStream.key nish.YamlStream.start
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.markMerged#0 nish.YamlJsonLoader.spendMerges#0 nish.YamlJsonLoader.spendMerges#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.isMergeKey#0 nish.YamlJsonLoader.addEntry#0 nish.YamlJsonLoader.mergeInto#0
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.markMerged#0 nish.YamlJsonLoader.spendMerges#0 nish.YamlJsonLoader.spendMerges#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.isMergeKey#0 nish.YamlJsonLoader.addEntry#0 nish.YamlJsonLoader.mergeInto#0
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
   callee +1:10 YamlJsonLoader.markMerged -> @nish.YamlJsonLoader.markMerged
@@ -10220,7 +10623,7 @@ function YamlJsonLoader.mergeMap(this: YamlJsonLoader, base: i32, pair: i32, m: 
 function YamlJsonLoader.spendMerges(this: YamlJsonLoader, n: i32): boolean -> @nish.YamlJsonLoader.spendMerges [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  pointer this: size=152 writesThrough=true captured=false
+  pointer this: size=160 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -6:11 nodes: i32 (const)
   local -5:11 room: i32 (const)
@@ -10229,7 +10632,7 @@ function YamlJsonLoader.newMergeStamp(this: YamlJsonLoader): void -> @nish.YamlJ
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish_array_grow
-  pointer this: size=152 writesThrough=true captured=false
+  pointer this: size=160 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -3:11 nodes: i32 (const)
   local -2:11 marks: i32[] (const)
@@ -10239,21 +10642,26 @@ function YamlJsonLoader.markMerged(this: YamlJsonLoader, n: i32): boolean -> @ni
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: n
-  pointer this: size=152 writesThrough=false captured=false
+  pointer this: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -4:11 marks: i32[] (const)
 function YamlJsonLoader.addEntry(this: YamlJsonLoader, base: i32, pair: i32, own: boolean): i32 -> @nish.YamlJsonLoader.addEntry [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: base pair
-  calls: nish.Map$str$i32.set nish.YamlJsonLoader.fail nish.YamlJsonLoader.findEntry nish.YamlStream.end nish.YamlStream.key nish.YamlStream.start nish.YamlStream.value nish.keyText nish_array_grow
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.findEntry#0 nish.YamlJsonLoader.fail#0
+  calls: nish.Map$str$i32.set nish.YamlJsonLoader.fail nish.YamlJsonLoader.findEntry nish.YamlJsonLoader.isResolvedKey nish.YamlJsonLoader.resolvedKey nish.YamlStream.end nish.YamlStream.key nish.YamlStream.start nish.YamlStream.value nish.keyText nish_array_grow nish_str_eq
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.isResolvedKey#0 nish.YamlJsonLoader.resolvedKey#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.findEntry#0 nish.YamlJsonLoader.fail#0
   stackSites=0 stackLocals=0
-  local -15:11 stream: YamlStream (const)
-  local -14:11 keyNode: i32 (const)
-  callee -14:26 YamlStream.key -> @nish.YamlStream.key
-  local -13:11 key: string (const)
-  callee -13:44 keyText -> @nish.keyText
+  local -23:11 stream: YamlStream (const)
+  local -22:11 keyNode: i32 (const)
+  callee -22:26 YamlStream.key -> @nish.YamlStream.key
+  local -21:9 key: string (let)
+  callee -20:30 YamlJsonLoader.isResolvedKey -> @nish.YamlJsonLoader.isResolvedKey
+  callee -19:13 YamlJsonLoader.resolvedKey -> @nish.YamlJsonLoader.resolvedKey
+  callee -17:16 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
+  callee -17:48 YamlStream.start -> @nish.YamlStream.start
+  callee -17:71 YamlStream.end -> @nish.YamlStream.end
+  callee -14:13 keyText -> @nish.keyText
   local -12:11 found: i32 (const)
   callee -12:24 YamlJsonLoader.findEntry -> @nish.YamlJsonLoader.findEntry
   local -6:15 start: i32 (const)
@@ -10274,7 +10682,7 @@ function YamlJsonLoader.findEntry(this: YamlJsonLoader, base: i32, key: string):
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: base key
   calls: nish.Map$str$i32.probe nish.Map$str$i32.valueAt nish_str_eq
-  pointer this: size=152 writesThrough=false captured=false
+  pointer this: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 top: i32 (const)
   local +2:11 held: i64 (const)
@@ -10287,14 +10695,14 @@ function YamlJsonLoader.isMergeKey(this: YamlJsonLoader, key: i32): boolean -> @
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: key
   calls: nish.YamlJsonLoader.mergeShaped
-  pointer this: size=152 writesThrough=false captured=false passedTo=nish.YamlJsonLoader.mergeShaped#0
+  pointer this: size=160 writesThrough=false captured=false passedTo=nish.YamlJsonLoader.mergeShaped#0
   stackSites=0 stackLocals=0
   callee +0:33 YamlJsonLoader.mergeShaped -> @nish.YamlJsonLoader.mergeShaped
 function YamlJsonLoader.mergeShaped(this: YamlJsonLoader, key: i32): boolean -> @nish.YamlJsonLoader.mergeShaped [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: key
   calls: nish.YamlStream.end nish.YamlStream.kind nish.YamlStream.start nish.YamlStream.style nish.YamlStream.tag nish_str_eq
-  pointer this: size=152 writesThrough=false captured=false
+  pointer this: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
   local +7:11 start: i32 (const)

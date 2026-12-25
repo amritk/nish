@@ -1290,6 +1290,11 @@ class ServeConns {
     const n: i32 = pollWait(this.loop, this.readyFds, 0)
     const now: i64 = monotonicNanos()
     this.turnAt = now
+    // One reading of each clock stamps the reads and sends below, where the
+    // carrier would take both for every connection. No handler runs before the
+    // tick is let go at the end of the turn, so a stamp is early by them alone.
+    this.server.tick(now)
+    this.pinDate()
     let woken: boolean = false
     const ready: i32[] = this.readyFds
     // 256 events at most bound `k`, so `k + k` cannot overflow.
@@ -1335,7 +1340,20 @@ class ServeConns {
         }
       }
     }
+    // The handlers run next, for as long as they take: what is sent after
+    // one of them is stamped from the clock, or from `flush`'s own reading.
+    this.server.tick(0)
     return woken
+  }
+
+  /**
+   * Reads the wall clock for the `Date` of every answer until the next call:
+   * once a turn, after a full batch, and after a send `driveOn` makes on its
+   * own, but not after a held write `next` sends. Answers between two readings
+   * share one `Date`, as old as the handlers that ran since it was read.
+   */
+  pinDate(): void {
+    this.server.date.pin(toI64(Date.now()))
   }
 
   /** Stops taking connections; a connection between exchanges closes, the others close after their exchange. */
@@ -1396,10 +1414,20 @@ class ServeConns {
     }
   }
 
-  /** Sends what each slot owes, once per turn. */
+  /**
+   * Sends what each slot owes: once per turn, and whenever a batch is full.
+   * No handler runs between two of its sends, so one reading of the clock
+   * stamps them all; it is taken here because the turn's is as old as the
+   * handlers that ran since, and a timeout counted from that one closes a
+   * connection that was just answered (SERVE-21).
+   */
   flush(): void {
     const n: i32 = this.owedCount
+    if (n <= 0) {
+      return
+    }
     this.owedCount = 0
+    this.server.tick(monotonicNanos())
     const owed: i32[] = this.owed
     for (let k: i32 = 0; k < n && k < toI32(owed.length); k++) {
       const slot: i32 = owed[k]
@@ -1415,6 +1443,7 @@ class ServeConns {
         }
       }
     }
+    this.server.tick(0)
   }
 
   /**
@@ -1424,6 +1453,7 @@ class ServeConns {
   flushFull(e: ServeExchange): void {
     if (e.state === SERVE_IDLE && this.owedCount >= SERVE_SEND_BATCH) {
       this.flush()
+      this.pinDate()
     }
   }
 
@@ -1505,7 +1535,12 @@ class ServeConns {
         return
       }
     }
+    // A send of its own, stamped from the clock, or in `turn` from its reading.
+    const sends: boolean = conn.wantsWrite()
     this.settle(s, conn)
+    if (sends) {
+      this.pinDate()
+    }
   }
 
   /** Sends slot `s`'s output and rearms it; a parked exchange is queued once there is room. */
@@ -2100,10 +2135,8 @@ export const serveOn = async (
     // Each pass answers what the tasks wrote and takes what the connections
     // queued: a pipelined request is queued once the one before it is
     // answered, so a burst on a connection is taken and answered in request
-    // order within this turn, and the answers are sent together. They carry
-    // one clock reading as their `Date`, as a carrier's serve call does,
-    // rather than one read per answer; it is let go once they are sent.
-    c.server.date.hold()
+    // order within this turn, and the answers are sent together. The answers
+    // between two clock readings share one `Date` (`ServeConns.pinDate`).
     let moved: boolean = true
     while (moved || st.fresh) {
       moved = false
@@ -2182,7 +2215,6 @@ export const serveOn = async (
     // The turn's answers go out together, before the arena is read, so a
     // close the send causes is counted in the turn that caused it.
     c.flush()
-    c.server.date.unhold()
     stats.sends = c.sent
     stats.slots = toI32(st.busy.length)
     if (stats.warmAfter > 0 && stats.usedWarm === 0 && stats.answered >= stats.warmAfter) {

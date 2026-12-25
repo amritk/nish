@@ -1,0 +1,1 @@
+{"file":"tests/link/iface_import_rename_implements/main.ts","line":5,"column":24,"endLine":5,"endColumn":25,"severity":"error","code":"NL2079","doc":"docs/reference/diagnostics/nl2xxx.md#nl2079","message":"`S` is not a declared interface"}

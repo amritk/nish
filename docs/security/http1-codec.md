@@ -942,7 +942,7 @@ so it reaches no `http1WriteChunk` panic. The connection's
 constructor still panics on a cap out of range (`http1-server.ts:516:5`): an
 `Http1Config` is a mutable object the constructor stores as given, so no
 caller makes the check, and every program that serves HTTP/1.1 reaches it.
-The [`fault`](../reference/language/semantics-decisions.md#panic-sites)
+The [`fault`](../reference/language/semantics-decisions/panic-sites.md)
 contract that proves `HttpHandler`'s limit check (`handler.md`) is not used
 here: the constructor's callers are the connection pool's `build` and
 `make`, which must answer an `Http1Connection` (the public `connection(slot)`

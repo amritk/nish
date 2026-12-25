@@ -246,7 +246,7 @@ const NATIVE_MUTANTS = [
 const meshWorld = (createMeshes, edit = () => undefined, failAt = -1) => {
   const at = { GFX_MESH_POOL: 64, GFX_MESH_INDICES: 128, GFX_MESH_FRAME: 256, GFX_MESH_INSTANCES: 2048 }
   const memory = { buffer: new ArrayBuffer(8192) }
-  const state = new Float64Array(26)
+  const state = new Float64Array(31)
   state.set([2, 14, 5, 64], 22)
   const table = new Int32Array(256 * 6)
   table.set([0, 8, 0, 6, 3, 0, 8, 6, 6, 3, 2, 0])
@@ -255,7 +255,7 @@ const meshWorld = (createMeshes, edit = () => undefined, failAt = -1) => {
   pairs.forEach((v, i) => {
     indices[i >> 1] |= v << ((i & 1) * 16)
   })
-  const shaders = new Int32Array(32 * 14)
+  const shaders = new Int32Array(32 * 19)
   shaders.set([1, 0, 0, 0, 0, 8, 16, 2], 6)
   const attributes = new Int32Array(32 * 16 * 4)
   attributes.set([0x1d, 0, 0, 0, 0x1f, 0, 1, 1])
@@ -610,7 +610,7 @@ const PAGE_MUTANTS = [
 // of a plain draw of a shader that takes meshes.
 const replayRun = (drawable, records, check) => {
   const half = (answers, takes = false) => ({ drawable: () => answers, strided: () => takes })
-  const record = (shader, instances) => [5, shader, 0, 0, -1, -1, -1, instances, -1, 0]
+  const record = (shader, instances) => [5, shader, 0, 0, -1, -1, -1, instances, -1, 0, -1]
   const answer = (command, meshes) => {
     const s = records.storageOf([records.pass(8), command], { draws: 1 })
     try {
@@ -648,7 +648,8 @@ const REPLAY_MUTANTS = [
   [" && !meshes?.strided(shader)", "", "a plain draw of a shader that takes meshes"],
 ]
 
-const answersOf = (body) => `const got = {}
+/** A script's text that prints, as JSON, what each `check` call of `body` answered. */
+export const answersOf = (body) => `const got = {}
 const check = (name, ok) => {
   got[name] = ok
 }
@@ -664,9 +665,9 @@ console.log(JSON.stringify(got))
  * `source` copied to `dir` once unedited, where `script` answers `count` checks
  * and all of them true, and once for each of `mutants`, `[was, to, fails]`,
  * where the check named `fails` answers false: a throw or a missing answer
- * is no kill.
+ * is no kill. `label` opens each check's name.
  */
-const pageMutants = ({ check }, dir, script, source, count, mutants) => {
+export const pageMutants = ({ check }, label, dir, script, source, count, mutants) => {
   const run = (name, edits) => {
     const page = writePage(dir, name, edits, source)
     return page.file === null
@@ -676,7 +677,7 @@ const pageMutants = ({ check }, dir, script, source, count, mutants) => {
   const base = run(`${source}-none`, [])
   const names = Object.keys(base.got ?? {})
   check(
-    `gfx meshes: the page run over an unedited copy of ${source}, in a process of its own, answers every check true`,
+    `${label}: the page run over an unedited copy of ${source}, in a process of its own, answers every check true`,
     names.length === count && names.every((n) => base.got[n] === true),
     base.got === null ? base.why : JSON.stringify(base.got)
   )
@@ -684,7 +685,7 @@ const pageMutants = ({ check }, dir, script, source, count, mutants) => {
     const { got, why } = run(`${source}-${i}`, [[was, to]])
     const named = names.find((n) => n.endsWith(fails))
     check(
-      `gfx meshes: a page mutant with no "${was}" fails "${fails}"`,
+      `${label}: a page mutant with no "${was}" fails "${fails}"`,
       got !== null && named !== undefined && got[named] === false,
       got === null ? why : JSON.stringify(got)
     )
@@ -706,7 +707,7 @@ const meshWorld = ${meshWorld.toString()}
 const pageRun = ${pageRun.toString()}
 ${answersOf("  pageRun(createGfxMeshes, check)")}`
   )
-  pageMutants(helpers, dir, script, "page-gfx-mesh.mjs", PAGE_CHECKS, PAGE_MUTANTS)
+  pageMutants(helpers, "gfx meshes", dir, script, "page-gfx-mesh.mjs", PAGE_CHECKS, PAGE_MUTANTS)
   const replay = path.join(dir, "replay-run.mjs")
   fs.writeFileSync(
     replay,
@@ -715,7 +716,7 @@ import * as records from ${JSON.stringify(new URL("./passes.js", import.meta.url
 const replayRun = ${replayRun.toString()}
 ${answersOf("  replayRun(passesDrawable, records, check)")}`
   )
-  pageMutants(helpers, dir, replay, "page-gfx.mjs", REPLAY_CHECKS, REPLAY_MUTANTS)
+  pageMutants(helpers, "gfx meshes", dir, replay, "page-gfx.mjs", REPLAY_CHECKS, REPLAY_MUTANTS)
 }
 
 /**
@@ -751,42 +752,47 @@ const nativeChecks = (helpers) => {
   )
 }
 
-/** tests/gfx/meshes-refuse.ts over the module and over its mutants, with no device. */
-const refusalChecks = (helpers) => {
+/**
+ * `program` over the modules and over their mutants, with no device. It prints
+ * a line for each of `refusals`, `[what, line]`, and `mutants` drop one refusal
+ * each. `label` opens each check's name, `file` is the checks file that asks,
+ * and `dir` is the folder under the build directory the mutants go in.
+ */
+export const refusalRun = (helpers, { label, file, program, dir, refusals, mutants: all }) => {
   const { has, check, skip, shown, root, buildDir } = helpers
   if (!has("clang")) {
-    skip("gfx meshes: clang is not on PATH, so tests/gfx/meshes-refuse.ts is not run")
+    skip(`${label}: clang is not on PATH, so ${program} is not run`)
     return
   }
-  const kit = demoKit(helpers, "meshes.js")
-  const { exe, result } = kit.link("tests/gfx/meshes-refuse.ts")
+  const kit = demoKit(helpers, file)
+  const { exe, result } = kit.link(program)
   const ran = exe === null ? result : kit.run(exe)
   const lines = ran.stdout.trimEnd().split("\n")
-  for (const [what, line] of REFUSALS) {
-    check(`gfx meshes: ${what}`, ran.status === 0 && lines.includes(line), shown(ran))
+  for (const [what, line] of refusals) {
+    check(`${label}: ${what}`, ran.status === 0 && lines.includes(line), shown(ran))
   }
   check(
-    "gfx meshes: tests/gfx/meshes-refuse.ts prints a line for each refusal and no other",
-    ran.status === 0 && lines.length === REFUSALS.length,
+    `${label}: ${program} prints a line for each refusal and no other`,
+    ran.status === 0 && lines.length === refusals.length,
     shown(ran)
   )
 
-  const from = path.join(buildDir, "gfx-mesh-mutants")
+  const from = path.join(buildDir, dir)
   fs.rmSync(from, { recursive: true, force: true })
   fs.mkdirSync(from, { recursive: true })
-  const local = (file, name) =>
+  const local = (source, name) =>
     fs.writeFileSync(
       path.join(from, name),
       fs
-        .readFileSync(path.join(root, file), "utf8")
+        .readFileSync(path.join(root, source), "utf8")
         .replaceAll('"nish/gfx/mesh"', '"./mesh"')
         .replaceAll('"nish/gfx/pass"', '"./pass"')
     )
-  local("tests/gfx/meshes-refuse.ts", "main.ts")
+  local(program, "main.ts")
   local("std/gfx/mesh.ts", "mesh.ts")
   local("std/gfx/pass.ts", "pass.ts")
   for (const target of ["mesh.ts", "pass.ts"]) {
-    const mutants = NATIVE_MUTANTS.filter((m) => m.file === target)
+    const mutants = all.filter((m) => m.file === target)
     const edits = mutants.map(({ guard, was, to }) => [
       was,
       to.replaceAll("PICKED", `((getenv("NISH_GFX_MUTANT") ?? "") === ${JSON.stringify(guard)})`),
@@ -802,7 +808,7 @@ const refusalChecks = (helpers) => {
           })
     const base = run("none")
     check(
-      `gfx meshes: with no mutant picked, the mutants' ${target} answers every line`,
+      `${label}: with no mutant picked, the mutants' ${target} answers every line`,
       base.status === 0 && base.stdout === ran.stdout,
       shown(base)
     )
@@ -811,7 +817,7 @@ const refusalChecks = (helpers) => {
       const printed = got.stdout.trimEnd().split("\n")
       // A kill is this line's answer changing in a run that reaches the end.
       check(
-        `gfx meshes: a mutant of ${target} that drops ${guard} changes the line "${line}"`,
+        `${label}: a mutant of ${target} that drops ${guard} changes the line "${line}"`,
         got.status === 0 && printed.length === lines.length && !printed.includes(line),
         shown(got)
       )
@@ -890,7 +896,14 @@ const browserChecks = (helpers) => {
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
   pageChecks(helpers)
-  refusalChecks(helpers)
+  refusalRun(helpers, {
+    label: "gfx meshes",
+    file: "meshes.js",
+    program: "tests/gfx/meshes-refuse.ts",
+    dir: "gfx-mesh-mutants",
+    refusals: REFUSALS,
+    mutants: NATIVE_MUTANTS,
+  })
   nativeChecks(helpers)
   browserChecks(helpers)
 }

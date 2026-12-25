@@ -12,10 +12,10 @@
 // that differ only by prefix, and the whole-program fact table in
 // `codegen/attributes.ts` is keyed by exactly that symbol.
 //
-// The three templates are instantiated at *different* type arguments on purpose
-// — `i32` here, `i64` in pkg_a, `f64` in pkg_b — because the struct *name* is
-// not package-scoped (docs/wp21-packages.md §9c) and three `%struct.Holder$i32`
-// would be the clash `package_generic_class_clash` pins instead.
+// Each `Holder<T>` is private and two other modules declare one, so each symbol
+// also carries its module: `@main$.Holder$i32`, `@pkg_a.index$.Holder$i64`. The
+// type arguments differ here; `package_generic_class_clash` is the same pair at
+// one argument.
 //
 // The arithmetic tells the three apart: this `get` answers the field, pkg_a's
 // doubles it and pkg_b's negates it, so 5 + 14 + (-3) is 16 and any pairing

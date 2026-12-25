@@ -54,8 +54,8 @@ for the next frame.
 
 </scalar-detail>
 
-Layout is a stub and there is no painter yet. A program sets `painter` to
-draw the nodes itself.
+`nish/ui/layout` gives each node its box. There is no painter yet, so a program
+sets `painter` to draw the nodes itself.
 
 ## Classes
 

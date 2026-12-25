@@ -7,7 +7,9 @@
 // in the tag, the ciphertext and the AAD, every wrong length, and a counter
 // that would wrap. Then every case of Wycheproof's chacha20_poly1305_test.json,
 // whose edge cases aim at Poly1305's limb arithmetic and final addition, and
-// at partial tag checks. Last, tests/cases/ct_asm_chacha20poly1305's copies of the
+// at partial tag checks, and the ChaCha20-IETF cases of its
+// chacha20_counter_test.json, which run the counter to its last value and past
+// it. Last, tests/cases/ct_asm_chacha20poly1305's copies of the
 // Poly1305 cores are held to the module: they must compute the same tags.
 //
 // The suite is a function rather than `main` so that `crypto_chacha20poly1305_f64` can run
@@ -57,6 +59,11 @@ import {
   WycheproofChaCha20Poly1305Case,
   wycheproofChaCha20Poly1305Cases,
 } from "../crypto_wycheproof_aead/chacha20_poly1305";
+import {
+  WYCHEPROOF_CHACHA20_COUNTER_TOTAL,
+  WycheproofChaCha20CounterCase,
+  wycheproofChaCha20CounterCases,
+} from "../crypto_wycheproof/chacha20_counter";
 
 const WORD_DIGITS: string = "0123456789abcdef";
 
@@ -187,6 +194,56 @@ const wycheproof = (t: Suite, cases: WycheproofChaCha20Poly1305Case[]): i32 => {
     }
   }
   return failed;
+};
+
+/** The block counter a case gives as little-endian hex. */
+const littleEndianCounter = (hex: string): u32 => {
+  let value: u32 = 0;
+  let shift: u32 = 0;
+  for (const b of fromHex(hex)) {
+    value = value | (toU32(b) << shift);
+    shift += 8;
+  }
+  return value;
+};
+
+/**
+ * What `chacha20` answers for a counter case, as hex or "null". A valid case
+ * wants its `ct`; an invalid one runs the 32-bit counter past its last value
+ * and wants "null".
+ */
+const counterAnswer = (c: WycheproofChaCha20CounterCase): string =>
+  toHex(chacha20(fromHex(c.key), littleEndianCounter(c.initialCounter), fromHex(c.iv), fromHex(c.msg)));
+
+/** Runs the ChaCha20-IETF cases of chacha20_counter_test.json into `t` and counts the XChaCha20 ones as skipped. */
+const wycheproofCounter = (t: Suite): void => {
+  let valid: i32 = 0;
+  let invalid: i32 = 0;
+  let skippedXChaCha20: i32 = 0;
+  let failed: i32 = 0;
+  for (const c of wycheproofChaCha20CounterCases()) {
+    // A 24-byte nonce and a 64-bit counter: a cipher std does not have.
+    if (c.algorithm === "XChaCha20") {
+      skippedXChaCha20++;
+      continue;
+    }
+    const isValid: boolean = c.result === "valid";
+    if (isValid) {
+      valid++;
+    } else {
+      invalid++;
+    }
+    const answer: string = counterAnswer(c);
+    if (answer !== (isValid ? c.ct : "null")) {
+      t.fail(`wycheproof chacha20_counter tcId ${c.tcId} (${c.result})`, `answered ${answer}`);
+      failed++;
+    }
+  }
+  const seen: i32 = valid + invalid + skippedXChaCha20;
+  t.ok(
+    `Wycheproof chacha20_counter_test.json: ${valid + invalid} of ${WYCHEPROOF_CHACHA20_COUNTER_TOTAL} cases ran (${valid} valid, ${invalid} invalid refused), ${failed} failed, ${skippedXChaCha20} skipped as XChaCha20, which std does not have`,
+    failed === 0 && valid === 11 && invalid === 3 && skippedXChaCha20 === 28 && seen === WYCHEPROOF_CHACHA20_COUNTER_TOTAL
+  );
 };
 
 export const runSuite = (): i32 => {
@@ -538,6 +595,8 @@ export const runSuite = (): i32 => {
     `Wycheproof chacha20_poly1305_test.json: ${ran} of ${WYCHEPROOF_CHACHA20_POLY1305_TOTAL} cases ran (${valid} valid, ${ran - valid} invalid), ${failed} failed`,
     failed === 0 && ran === WYCHEPROOF_CHACHA20_POLY1305_TOTAL
   );
+
+  wycheproofCounter(t);
 
   // --- The fixture's tag compare against the module's answer ------------------
   const expected: u8[] = fromHex("1ae10b594f09e26a7e902ecbd0600691");

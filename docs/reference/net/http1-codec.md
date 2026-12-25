@@ -202,25 +202,30 @@ cut — `tests/link/net_http1_split` feeds a corpus at every split point.
 
 **What it refuses, and with what** (RFC 9112 unless named):
 
-- 400: a malformed request line or field line; a bare LF or a stray CR
-  (§2.2); whitespace before the first field or an obs-fold (§2.2, §5.2);
-  whitespace between a field name and its colon (§5.1); a field value with a
-  control character; a 1.1 request without exactly one `Host`, or a 1.0
-  request with more than one (§3.2, RFC 9110 §7.2), or a `Host` that is not
-  `uri-host [":" port]` (§3.2, by `urlIsHostPort`); `Content-Length` that is
-  not one run of digits, or that appears twice (§6.3); `Transfer-Encoding`
-  together with `Content-Length`, in a 1.0 request, or whose last coding is
-  not `chunked` (§6.1, §6.3); a malformed chunk size, chunk extension or
-  chunk terminator (§7.1). These are the request-smuggling shapes, and each
-  one is refused rather than repaired, because two parsers that repair one
-  differently disagree on where the next request starts.
-- 413: a declared or a de-chunked body longer than `maxBody`.
-- 414: a request target longer than `maxTarget`.
-- 431: a header (or trailer) section longer than `maxHeaderBytes`, or with
-  more than `maxHeaders` fields.
-- 501: a transfer coding other than `chunked` (§6.1).
-- 505: an HTTP major version other than 1. A 1.x minor version above 1 is
-  read as 1.1, as RFC 9110 §6.2 asks.
+400: a malformed request line or field line; a bare LF or a stray CR
+(§2.2); whitespace before the first field or an obs-fold (§2.2, §5.2);
+whitespace between a field name and its colon (§5.1); a field value with a
+control character; a 1.1 request without exactly one `Host`, or a 1.0
+request with more than one (§3.2, RFC 9110 §7.2), or a `Host` that is not
+`uri-host [":" port]` (§3.2, by `urlIsHostPort`); `Content-Length` that is
+not one run of digits, or that appears twice (§6.3); `Transfer-Encoding`
+together with `Content-Length`, in a 1.0 request, or whose last coding is
+not `chunked` (§6.1, §6.3); a malformed chunk size, chunk extension or
+chunk terminator (§7.1). These are the request-smuggling shapes, and each
+one is refused rather than repaired, because two parsers that repair one
+differently disagree on where the next request starts.
+
+413: a declared or a de-chunked body longer than `maxBody`.
+
+414: a request target longer than `maxTarget`.
+
+431: a header (or trailer) section longer than `maxHeaderBytes`, or with
+more than `maxHeaders` fields.
+
+501: a transfer coding other than `chunked` (§6.1).
+
+505: an HTTP major version other than 1. A 1.x minor version above 1 is
+read as 1.1, as RFC 9110 §6.2 asks.
 
 </scalar-callout>
 

@@ -39,7 +39,7 @@ Contents: [Lexical rules](language/lexical-rules.md) · [Types](language/types.m
 [Builtins](language/builtins.md) · [`Map` and `Set`](language/builtins.md#map-and-set) ·
 [Capabilities](language/builtins.md#capabilities) ·
 [Semantics decisions](language/semantics-decisions.md) ·
-[Memory model](language/semantics-decisions.md#memory-model) ·
+[Memory model](language/memory-model.md) ·
 [Forbidden constructs](language/forbidden-constructs-phase-0-validator.md) ·
 [Rejected by the checker](language/rejected-by-the-checker.md) ·
 [Known inconsistencies](language/known-inconsistencies.md)
@@ -90,7 +90,13 @@ No `import` is needed; builtins are resolved by name.
 
 <scalar-card title="Semantics decisions" icon="phosphor/regular/book-open" href="language/semantics-decisions.md">
 
-Signed integer overflow is a checked panic; `wrappingAdd`, `wrappingSub` and `wrappingMul` from `nish:unsafe` wrap.
+Nish looks like TypeScript, and most code means what you expect.
+
+</scalar-card>
+
+<scalar-card title="Memory model" icon="phosphor/regular/book-open" href="language/memory-model.md">
+
+Nish has no garbage collector, and outside a region you do not free memory by hand.
 
 </scalar-card>
 

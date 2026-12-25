@@ -1,5 +1,4 @@
-// `import { Conn as Handle }`: an alias has no symbol, so unlike a class it may
-// be renamed, and `Handle` is `Socket | null` exactly as `Conn` is.
+// `import { Conn as Handle }`: an alias may be renamed, and `Handle` is `Socket | null` exactly as `Conn` is.
 import { Conn as Handle, dial } from "./conn";
 
 const fdOf = (h: Handle): i32 => (h === null ? -1 : h.fd);

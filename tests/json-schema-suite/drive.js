@@ -284,10 +284,7 @@ const main = (argv) => {
       }
     }
   }
-  const { error, results } = decodeDocuments(compiler, path.join(scratch, "program"), modules, documents, [
-    // #3610: a JsonNumber compared to a bound that is no f64 has a site the prover cannot discharge.
-    "--allow-panics",
-  ])
+  const { error, results } = decodeDocuments(compiler, path.join(scratch, "program"), modules, documents)
   if (error !== null) {
     problems.push(error)
   }

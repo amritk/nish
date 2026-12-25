@@ -150,6 +150,7 @@ import { rewrittenArrayMethod } from "./std-modules"
 import { Local, STORAGE_PARAM, Scope, TypeOrigin, unknownOrigin } from "./symbols"
 import {
   intBits,
+  isNumeric,
   K_ARRAY,
   K_NULLABLE,
   K_RESULT,
@@ -226,7 +227,7 @@ const isCollectionKey = (ctx: CheckContext, type: i32): boolean => {
   if (!table.isStruct(type)) {
     return false
   }
-  const info = ctx.program.struct(table.nameOf(type))
+  const info = ctx.program.structByType(type)
   return info !== null && info.kind === STRUCT_CLASS
 }
 
@@ -235,7 +236,7 @@ const isInterfaceType = (ctx: CheckContext, type: i32): boolean => {
   if (!ctx.table.isStruct(type)) {
     return false
   }
-  const info = ctx.program.struct(ctx.table.nameOf(type))
+  const info = ctx.program.structByType(type)
   return info !== null && info.kind !== STRUCT_CLASS
 }
 
@@ -434,12 +435,12 @@ export const templateSymbol = (peers: CheckContext[], template: TemplateInfo): s
   return `${prefix}${qualifier}$.${template.sourceName}`
 }
 
-/** `identity<i32>`: the source spelling, for diagnostics and the dump. */
+/** `identity<i32>`: the source spelling, for diagnostics and the dump. It is kept, so it names no module. */
 const instanceDisplayName = (table: TypeTable, base: string, args: i32[]): string => {
   let out = ""
   let i = 0
   while (i < args.length) {
-    out = i === 0 ? table.typeName(args[i]) : `${out}, ${table.typeName(args[i])}`
+    out = i === 0 ? table.plainTypeName(args[i]) : `${out}, ${table.plainTypeName(args[i])}`
     i = i + 1
   }
   return `${base}<${out}>`
@@ -447,13 +448,19 @@ const instanceDisplayName = (table: TypeTable, base: string, args: i32[]): strin
 
 /**
  * The struct id of one class instantiation, with its source spelling recorded
- * beside it (WP18 §6.7): `Box$i32` to LLVM, `Box<i32>` to `typeName`. Every
+ * beside it (WP18 §6.7): `Box$i32` to LLVM, `Box<i32>` to `typeName`. `symbol`
+ * is the template's symbol and `base` its source name (WP57 S3d). Every
  * place that mints an instantiated struct id goes through here, so the id never
  * exists without its display name.
  */
-const instanceStructType = (table: TypeTable, base: string, args: i32[]): i32 => {
-  const type = table.structOf(instanceSymbol(table, base, args))
+const instanceStructType = (table: TypeTable, symbol: string, base: string, args: i32[]): i32 => {
+  const type = table.structOf(instanceSymbol(table, symbol, args))
   table.setDisplayName(type, instanceDisplayName(table, base, args))
+  table.setStructArgs(type, args)
+  table.manglesSource = true
+  const source = instanceSymbol(table, base, args)
+  table.manglesSource = false
+  table.setSourceName(type, source)
   return type
 }
 
@@ -488,7 +495,7 @@ const containsType = (ctx: CheckContext, inner: i32, outer: i32): boolean => {
     // its own, so they are read back out of the instantiation its mangled name
     // belongs to. Without this, `grow<T>` asking for `grow<Box<T>>` would look
     // like a request for an unrelated named type and would not terminate.
-    const instance = ctx.program.structArguments(table.nameOf(outer))
+    const instance = ctx.program.structArguments(outer)
     if (instance !== null) {
       for (const arg of instance.typeArgs) {
         if (containsType(ctx, inner, arg)) {
@@ -777,8 +784,14 @@ const unifyAnnotation = (
   // class is an ordinary struct, so they are read back out of the instantiation
   // the mangled name belongs to.
   if (table.kindOf(arg) === K_STRUCT) {
-    const instance = ctx.program.structArguments(table.nameOf(arg))
-    if (instance !== null && instance.template.sourceName === name && instance.typeArgs.length === argc) {
+    const instance = ctx.program.structArguments(arg)
+    const template = home.program.structTemplate(name)
+    if (
+      instance !== null &&
+      template !== null &&
+      instance.template === template &&
+      instance.typeArgs.length === argc
+    ) {
       let i = 0
       while (i < argc) {
         unifyAnnotation(ctx, home, list.children[i], instance.typeArgs[i], names, bindings)
@@ -959,7 +972,7 @@ export const deferInstantiation = (ctx: CheckContext, imp: ImportBinding, writte
     }
   }
   ctx.program.deferredInstances.push(new DeferredInstance(imp, args, at))
-  const type = instanceStructType(ctx.table, imp.importedName, args)
+  const type = instanceStructType(ctx.table, imp.importedName, imp.importedName, args)
   // `nish:secret`: the id is a `Secret` from the moment it is written, so a
   // signature's `Secret<u8[]>[]` is refused before the request is answered.
   if (isNishSourceModule(imp.specifier) && imp.importedName === "Secret" && args.length === 1) {
@@ -1066,7 +1079,7 @@ const reachForeignLayout = (ctx: CheckContext, info: StructInfo, symbols: boolea
   }
   // Under its symbol: a layout another module declares is reached by its
   // identity, and a qualified symbol (WP57 S3d) never meets a source name.
-  ctx.program.addStruct(info.symbol, info)
+  ctx.program.addReachedStruct(info)
   return true
 }
 
@@ -1279,8 +1292,8 @@ const instantiateStructHere = (
       return null
     }
   }
-  const name = instanceSymbol(ctx.table, template.sourceName, args)
-  const existing = ctx.program.structInstance(name)
+  const symbol = instanceSymbol(ctx.table, template.symbol, args)
+  const existing = ctx.program.structInstance(symbol)
   if (existing !== null) {
     return existing.info
   }
@@ -1342,8 +1355,19 @@ const instantiateStructHere = (
     bindings.set(template.typeParams[i], args[i])
     i = i + 1
   }
-  const type = instanceStructType(ctx.table, template.sourceName, args)
-  const info = new StructInfo(name, template.kind, type, template.decl, template.origin)
+  const type = instanceStructType(ctx.table, template.symbol, template.sourceName, args)
+  if (template.clashes) {
+    ctx.table.setHome(type, template.origin.path)
+  }
+  const info = new StructInfo(
+    ctx.table.sourceNameOf(type),
+    template.kind,
+    type,
+    template.decl,
+    template.origin
+  )
+  info.symbol = symbol
+  info.qualified = template.qualified()
   info.exported = template.exported
   const instance = new StructInstantiation(template, args, info, bindings)
   instance.from = site.fromStruct
@@ -1355,8 +1379,8 @@ const instantiateStructHere = (
   // struct's own instantiation (`next: Node<i32> | null`) finds it rather than
   // asking for it a second time.
   info.instance = instance
-  ctx.program.addStruct(name, info)
-  ctx.program.addStructInstance(name, instance)
+  ctx.program.addStruct(symbol, info)
+  ctx.program.addStructInstance(symbol, instance)
   collectInstanceMembers(ctx, instance)
   return info
 }
@@ -1387,7 +1411,8 @@ const collectInstanceMembers = (ctx: CheckContext, instance: StructInstantiation
   // `instantiateStruct` forwards a foreign request to the module that does —
   // and reading it from the template is what keeps that true by construction
   // rather than by a refusal somewhere else.
-  const prefix = instance.template.home.program.symbolPrefix
+  // A qualified struct's symbol starts with it already (WP57 S3d).
+  const prefix = instance.info.qualified ? "" : instance.template.home.program.symbolPrefix
   let i = before
   while (i < ctx.program.functions.length) {
     const sig = ctx.program.functions[i]
@@ -1538,7 +1563,7 @@ const instantiateHere = (
   const base =
     owner === null
       ? templateSymbol(home.peers, template)
-      : `${home.program.symbolPrefix}${owner.name}.${template.decl.children[0].text}`
+      : `${owner.qualified ? "" : home.program.symbolPrefix}${owner.symbol}.${template.decl.children[0].text}`
   // WP29: a callee another module defines has to be callable from this one.
   for (const fn of functions) {
     if (fn.refSlotType < 0) {
@@ -2093,7 +2118,7 @@ const functionInstanceDisplayName = (
   }
   const parts: string[] = []
   for (const arg of args) {
-    parts.push(table.typeName(arg))
+    parts.push(table.plainTypeName(arg))
   }
   for (const fn of functions) {
     parts.push(fn.sourceName)
@@ -2421,7 +2446,7 @@ const resolveFunctionArgument = (
     if (outer !== null && !capturesNothing(ctx.arrowMode())) {
       refuseOnce(ctx, arg, notFunctionLocal(ctx, lead, name, ctx.arrowOuterScopes[0].typeOf(outer)))
     } else {
-      refuseOnce(ctx, arg, outerFunctionMessage(ctx, name))
+      refuseOnce(ctx, arg, outerFunctionMessage(ctx, name, false))
     }
     return null
   }
@@ -3028,8 +3053,57 @@ const regionCapturedMessage = (name: string): string =>
   "as what `enter` or `enterWith` answers, within the rules under Regions in docs/LANGUAGE.md"
 
 /** The refusal for an arrow of mode `mode`, which captures nothing, reading `name`. */
-export const noCaptureMessage = (mode: i32, name: string): string =>
+const noCaptureMessage = (mode: i32, name: string): string =>
   mode === CAPTURE_REGION ? regionCapturedMessage(name) : capturedMessage(name)
+
+/**
+ * What an arrow given to one of the six region calls is told about `name`, a
+ * function parameter of a function around it, before `rest` says what can be
+ * done. It is refused as a local is, but the local's remedy, handing it in as
+ * the argument, would not compile: a function parameter is not a value.
+ */
+const regionFunctionMessage = (name: string, rest: string): string =>
+  `The arrow uses \`${name}\`, a function parameter of the function it is written in: an arrow given to \`region\`, ` +
+  "`regionWith`, `enter`, `enterWith`, `child` or `childWith` reads only its own parameters and the module's " +
+  "top-level names, so nothing of the function around it is captured, and a function parameter is not a value " +
+  `\`regionWith\`, \`enterWith\` or \`childWith\` can take as its argument; ${rest}`
+
+/**
+ * What to do about `name`, bound to `fn`, instead of using it in a region
+ * arrow. Only a direct call has a fix, and only where its answer is copied
+ * into the region: region memory may not keep outer memory. A nested arrow is
+ * told of none, because the arrow around it cannot call `name` either. Nor is a
+ * generic function's: `fn` is this instantiation's, so an answer written `T`
+ * cannot be told from one written `i32`, and the diagnostic stands for every
+ * instantiation, where another `T` may not be copied.
+ */
+const regionFunctionRemedy = (ctx: CheckContext, name: string, fn: FunctionSig, called: boolean): string => {
+  const answer = ctx.table.baseOf(fn.returnType)
+  const copied = isNumeric(answer) || answer === T_BOOL || ctx.table.isEnum(answer)
+  return called && copied && ctx.arrowFns.length === 1 && ctx.typeBindings.size() === 0
+    ? `a call of \`${name}\` can be made outside the arrow instead, when its arguments exist there and it makes no ` +
+        "child region, and its answer handed in as `regionWith`'s or `enterWith`'s argument; " +
+        `any other use of \`${name}\` has to stay outside the arrow`
+    : `whatever uses \`${name}\` has to be done in the function it belongs to, outside the arrow`
+}
+
+/** What `name`, a function parameter of a function around the region arrow being checked, is bound to, or `null`. */
+export const regionOuterFunction = (ctx: CheckContext, name: string): FunctionSig | null =>
+  ctx.arrowMode() === CAPTURE_REGION ? ctx.outerFunction(name) : null
+
+/** The refusal for an arrow that captures nothing using `name` of a function around it, other than to assign it. */
+const uncapturedMessage = (ctx: CheckContext, name: string, called: boolean): string => {
+  const fn = regionOuterFunction(ctx, name)
+  return fn === null
+    ? noCaptureMessage(ctx.arrowMode(), name)
+    : regionFunctionMessage(name, regionFunctionRemedy(ctx, name, fn, called))
+}
+
+/** The refusal for an arrow that captures nothing assigning `name` of a function around it. */
+export const uncapturedWriteMessage = (ctx: CheckContext, name: string): string =>
+  regionOuterFunction(ctx, name) !== null
+    ? regionFunctionMessage(name, "a function parameter cannot be assigned, inside the arrow or outside it")
+    : noCaptureMessage(ctx.arrowMode(), name)
 
 /** The refusal for `this` in an arrow argument, by the arrow's `CAPTURE_*` mode. */
 export const thisCaptureMessageFor = (mode: i32): string => {
@@ -3048,12 +3122,11 @@ export const thisCaptureMessageFor = (mode: i32): string => {
 /**
  * The refusal for a function parameter of the function around an arrow that
  * the arrow names: `expose`'s arrow is told it captures nothing, any other the
- * reason a function parameter is out of its reach.
+ * reason a function parameter is out of its reach. `called` says the arrow
+ * calls it, rather than passing it on, which decides what a region arrow is told.
  */
-export const outerFunctionMessage = (ctx: CheckContext, name: string): string =>
-  capturesNothing(ctx.arrowMode())
-    ? noCaptureMessage(ctx.arrowMode(), name)
-    : functionParamCaptureMessage(name)
+export const outerFunctionMessage = (ctx: CheckContext, name: string, called: boolean): string =>
+  capturesNothing(ctx.arrowMode()) ? uncapturedMessage(ctx, name, called) : functionParamCaptureMessage(name)
 
 /**
  * WP29: `expr` names `name` in a function an arrow argument is written inside
@@ -3075,7 +3148,7 @@ export const captureOuter = (ctx: CheckContext, expr: Node, name: string): Local
     depth > ctx.arrowModes.length ||
     capturesNothing(mode)
   ) {
-    refuseOnce(ctx, expr, noCaptureMessage(mode, name))
+    refuseOnce(ctx, expr, uncapturedMessage(ctx, name, false))
     return null
   }
   if (depth > 1 || ctx.arrowOuterScopes.length !== 1) {
@@ -3534,19 +3607,17 @@ export const resolveStructTemplateConstraints = (template: StructTemplateInfo): 
  * `arg`'s own layout is read from `asker`, the module that asked for it, and
  * the constraint's from `home`, the template's module, which resolved it.
  *
- * Both are held to the *declaration*, not the name (#161). The `TypeTable`
- * interns a struct by name alone, so a module's own `interface Shape` and the
- * template's `Shape` are one type id, and an `implements Shape` written against
- * the first says nothing about the second. A `StructInfo` is one object per
- * declaration, shared by every module that imports or reaches it, so identity
- * is an object compare.
+ * Both are held to the *declaration*, not the name (#161): an `implements
+ * Shape` written against a module's own `interface Shape` says nothing about
+ * another module's. A `StructInfo` is one object per declaration, shared by
+ * every module that imports or reaches it, so identity is an object compare.
  */
 const satisfiesConstraint = (asker: CheckContext, home: CheckContext, arg: i32, constraint: i32): boolean => {
   if (!asker.table.isStruct(arg)) {
     return false
   }
-  const info = asker.program.struct(asker.table.nameOf(arg))
-  const want = home.program.struct(home.table.nameOf(constraint))
+  const info = asker.program.structByType(arg)
+  const want = home.program.structByType(constraint)
   if (info === null || want === null) {
     return false
   }
@@ -3557,33 +3628,12 @@ const satisfiesConstraint = (asker: CheckContext, home: CheckContext, arg: i32, 
  * Whether `cls`'s `implements` clause names the declaration `iface`: the one
  * test of "implements" in the checker, shared by a constraint here and by the
  * implicit class-to-interface conversion (`coercesTo` in `structs.ts`, #173).
- * `implementsNames` holds names, resolved in the module that collected `cls`'s
- * members: its `origin`, which is its template's for an instantiation. A plain
- * interface resolved there is one that module declares, because implementing an
- * imported interface is refused today (NL2079, a pass-1 ordering limit rather
- * than a rule; wp18 §15.6), so the names agreeing and `iface` being declared
- * there is identity. An instantiated interface's name is unique across the
- * program (`generic_class_clash`). The one imported interface a class may
- * implement, WP67's `Error`, is matched by its record in `implementsInfos`.
+ * A `StructInfo` is one object per declaration, and one per instantiation,
+ * across the program, so this is an object compare and an interface another
+ * module declares under the same name never answers.
  */
-export const implementsDeclaration = (cls: StructInfo, iface: StructInfo): boolean => {
-  if (iface.instance === null && iface.origin !== cls.origin) {
-    // WP67: `std/failure.ts`'s `Error`, the one imported interface a class
-    // may implement (`prebindFailureType`), matched by record.
-    for (const info of cls.implementsInfos) {
-      if (info === iface) {
-        return true
-      }
-    }
-    return false
-  }
-  for (const name of cls.implementsNames) {
-    if (name === iface.name) {
-      return true
-    }
-  }
-  return false
-}
+export const implementsDeclaration = (cls: StructInfo, iface: StructInfo): boolean =>
+  cls.implementsInfos.indexOf(iface) >= 0
 
 /**
  * Every type argument of one request against its parameter's constraint,
@@ -3606,7 +3656,7 @@ const checkConstraints = (
     const arg = args[i]
     if (want >= 0 && !satisfiesConstraint(asker, home, arg, want)) {
       const bound = home.table.typeName(want)
-      const info = home.program.struct(home.table.nameOf(want))
+      const info = home.program.structByType(want)
       // A class constraint is met by the class and nothing else, because a
       // class can only `implements` an interface; so the fix names the class
       // rather than sending the reader after a clause they cannot write.
@@ -3652,11 +3702,11 @@ const reportMethodBearingSelf = (
  * and a plain `Shape` names no class whose method that would be.
  */
 const isMethodBearingSelf = (asker: CheckContext, home: CheckContext, arg: i32, constraint: i32): boolean => {
-  const want = home.program.struct(home.table.nameOf(constraint))
+  const want = home.program.structByType(constraint)
   if (want === null || want.kind !== STRUCT_INTERFACE || want.signatures.length === 0) {
     return false
   }
-  const got = asker.program.struct(asker.table.nameOf(arg))
+  const got = asker.program.structByType(arg)
   return got !== null && got === want
 }
 
@@ -4339,7 +4389,7 @@ export const refuseParameterMember = (
     )
     return true
   }
-  const info = ctx.program.struct(ctx.table.nameOf(constraint))
+  const info = ctx.program.structByType(constraint)
   if (info === null) {
     return false
   }

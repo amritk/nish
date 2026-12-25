@@ -183,12 +183,11 @@ const structText = (table: TypeTable, info: StructInfo, out: string[]): void => 
   const kind = info.kind === STRUCT_CLASS ? "class" : "interface"
   const exported = info.exported ? " exported" : ""
   out.push(`struct ${table.typeName(info.type)} (${kind}) size=${info.size} align=${info.align}${exported}`)
-  if (info.implementsNames.length > 0) {
-    // `implementsNames` holds the mangled names the checker compares; the dump
-    // spells them the way a diagnostic does (`Container<i32>`, WP18 §6.7).
+  if (info.implementsInfos.length > 0) {
+    // Spelled the way a diagnostic does (`Container<i32>`, WP18 §6.7).
     const spelled: string[] = []
-    for (const name of info.implementsNames) {
-      spelled.push(table.typeName(table.structOf(name)))
+    for (const iface of info.implementsInfos) {
+      spelled.push(table.typeName(iface.type))
     }
     out.push(`  implements ${spelled.join(", ")}`)
   }

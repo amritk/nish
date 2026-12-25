@@ -526,7 +526,7 @@ WP93 shipped both forms, and a `Store` method typed `f: Derive<C, T>` accepts ei
   - Add `docs/guide/using-nish/signals.md` with its route in `scalar.config.json`, showing the Todo example in the form the S1 decision picks.
   - Add a public-declaration doc comment for each export, with `@param` and `@returns`.
   - Run `node scripts/gen-reference.mjs` and `node tests/self/goldens.js --update`.
-  - Add `DECLARED` entries in `tests/nish-cmp.js` if a corpus program's IR moves.
+  - Add `DECLARED` entries in a file of its own under `tests/nish-cmp/` if a corpus program's IR moves.
 
 ## WP92 S3 — headless UI bindings and dirty marking
 

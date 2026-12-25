@@ -89,6 +89,7 @@ bin/                the npm command: hands over to the prebuilt native compiler
 tests/              run.js + cases/ (goldens), link/, ir/, layout/,
                     differential/, self/ (goldens, bootstrap, the surviving
                     oracles), wordings/, nish-cmp.js (last release vs HEAD),
+                    nish-cmp/ (the differences each change declares),
                     nish/run.ts (the golden runner, in Nish: npm run test:nish),
                     nish/cli.ts (the CLI contract, in Nish: npm run test:cli)
 docs/               LANGUAGE, ARCHITECTURE, IR_COOKBOOK, MASTER_PLAN, wp*.md
@@ -167,7 +168,7 @@ runs, and CI's `test` shards as the full-suite gate — and the checklist is
 | I am quoting a measurement, moving an instruction baseline or writing a security record | [`evidence.md`](./evidence.md) |
 | How do I add a construct? | `docs/ARCHITECTURE.md` → "How to add a construct" |
 | What does the language allow? | `docs/LANGUAGE.md` |
-| I am writing a *program*, not the compiler | `docs/AI.md` — the same rules in one pass, examples compiled by `npm test` |
+| I am writing a *program*, not the compiler | `docs/AI.md` — a digest of the same rules, examples compiled by `npm test` |
 | How do I learn the language, or teach a change to it? | `docs/guide/index.md` — the user guide; its page rules are `docs/README.md` → "Writing a guide page" |
 | What IR does X compile to? | `docs/IR_COOKBOOK.md` |
 | How do I write the code? | [`typescript.md`](./typescript.md) |
