@@ -148,11 +148,10 @@ const blocksOf = (text) => {
 
 /** The list's lines: the count of each file, its comment lines, and a problem for each line that is neither. */
 const readList = (root, list) => {
-  const at = path.join(root, list)
   const allowed = new Map()
   const comments = []
   const problems = []
-  const lines = fs.existsSync(at) ? fs.readFileSync(at, "utf8").split("\n") : []
+  const lines = fs.readFileSync(path.join(root, list), "utf8").split("\n")
   for (const [i, line] of lines.entries()) {
     const [, file, count] = /^(\S+) ([1-9]\d*)$/.exec(line) ?? []
     if (line.startsWith("#")) {

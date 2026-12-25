@@ -306,6 +306,8 @@ const lengthCases = [
   ["a paragraph with a line that opens with a year", { [PAGE]: `${words(100)}\n2026. ${words(20)}` }, [long(121)]],
   ["a quoted paragraph", { [PAGE]: `> ${words(121, "> ")}` }, [long(121)]],
   ["a quoted list item", { [PAGE]: `> - ${words(121, ">   ")}` }, [item(121)]],
+  ["a paragraph after a quote", { [PAGE]: `> word\n\n${words(121)}` }, [long(121, { line: 3 })]],
+  ["an item whose first line is empty", { [PAGE]: `-\n  ${words(121, "  ")}` }, [item(121)]],
   ["a paragraph with CRLF line ends", { [PAGE]: words(121).replaceAll("\n", "\r\n") }, [long(121)]],
   ...[
     ["a fence", `\`\`\`\n${words(121)}\n\`\`\``],
