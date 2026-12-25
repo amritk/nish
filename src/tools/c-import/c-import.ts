@@ -4006,8 +4006,7 @@ class Importer {
         returned[index] = true
       }
     }
-    for (let i = 0; i < this.vars.length; i++) {
-      const v = this.vars[i]
+    for (const v of this.vars) {
       if (
         !this.selected(v.name, v.inHeader) ||
         isNameReserved(v.name) ||

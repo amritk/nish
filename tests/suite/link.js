@@ -8093,11 +8093,11 @@ int main(void) {
     await Promise.all(
       ["static", "shared"].map(async (kind) => {
         const { out, file, built } = await buildLibrary(`c-globals-${kind}`, kind, [], globalsLib)
-        const header = built.status === 0 ? fs.readFileSync(path.join(out, "lib.h"), "utf8") : ""
+        const written = built.status === 0 ? fs.readFileSync(path.join(out, "lib.h"), "utf8") : ""
         check(
           `interop-lib c-globals-${kind}: the header declares the function and none of the C variables it reads`,
-          /\blift\(/.test(header) && !/\b(limit|level|origin)\b/.test(header),
-          `${shown(built)}\n${header}`
+          /\blift\(/.test(written) && !/\b(limit|level|origin)\b/.test(written),
+          `${shown(built)}\n${written}`
         )
         const flags = IS_MACHO ? ["-gU"] : ["-g", "--defined-only", ...(kind === "shared" ? ["-D"] : [])]
         const nm = spawnSync(nmTool, [...flags, file], limit)

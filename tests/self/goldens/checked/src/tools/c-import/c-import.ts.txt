@@ -6352,32 +6352,31 @@ function Importer.decideOpaque(this: Importer): void -> @Importer.decideOpaque [
   callee +38:21 Importer.pointee -> @Importer.pointee
   callee +43:9 Importer.keepCPtr -> @Importer.keepCPtr
   callee +48:9 Importer.keepCPtr -> @Importer.keepCPtr
-  local +53:14 i: i32 (let)
-  local +54:13 v: CVar (const)
-  callee +56:10 Importer.selected -> @Importer.selected
-  callee +57:9 isNameReserved -> @isNameReserved
-  callee +58:9 isOutName -> @isOutName
-  callee +59:9 Importer.variableDecl -> @Importer.variableDecl
-  local +63:13 t: CType (const)
-  callee +63:17 Importer.resolve -> @Importer.resolve
-  local +64:13 index: i32 (const)
-  callee +64:21 Importer.pointee -> @Importer.pointee
-  callee +70:9 Importer.keepCPtr -> @Importer.keepCPtr
-  local +79:14 i: i32 (let)
-  local +80:13 r: CRecord (const)
-  callee +81:42 Importer.fits -> @Importer.fits
-  local +84:16 j: i32 (let)
-  local +85:15 index: i32 (const)
-  callee +85:23 Importer.pointee -> @Importer.pointee
-  callee +85:36 Importer.resolve -> @Importer.resolve
-  callee +89:9 Importer.keepCPtr -> @Importer.keepCPtr
-  local +95:14 i: i32 (let)
-  local +96:13 r: CRecord (const)
-  callee +115:19 isIdent -> @isIdent
-  callee +117:18 isClassReserved -> @isClassReserved
-  callee +119:18 StringSet.has -> @StringSet.has
-  callee +121:18 StringSet.has -> @StringSet.has
-  callee +124:9 StringSet.add -> @StringSet.add
+  local +53:16 v: CVar (const)
+  callee +55:10 Importer.selected -> @Importer.selected
+  callee +56:9 isNameReserved -> @isNameReserved
+  callee +57:9 isOutName -> @isOutName
+  callee +58:9 Importer.variableDecl -> @Importer.variableDecl
+  local +62:13 t: CType (const)
+  callee +62:17 Importer.resolve -> @Importer.resolve
+  local +63:13 index: i32 (const)
+  callee +63:21 Importer.pointee -> @Importer.pointee
+  callee +69:9 Importer.keepCPtr -> @Importer.keepCPtr
+  local +78:14 i: i32 (let)
+  local +79:13 r: CRecord (const)
+  callee +80:42 Importer.fits -> @Importer.fits
+  local +83:16 j: i32 (let)
+  local +84:15 index: i32 (const)
+  callee +84:23 Importer.pointee -> @Importer.pointee
+  callee +84:36 Importer.resolve -> @Importer.resolve
+  callee +88:9 Importer.keepCPtr -> @Importer.keepCPtr
+  local +94:14 i: i32 (let)
+  local +95:13 r: CRecord (const)
+  callee +114:19 isIdent -> @isIdent
+  callee +116:18 isClassReserved -> @isClassReserved
+  callee +118:18 StringSet.has -> @StringSet.has
+  callee +120:18 StringSet.has -> @StringSet.has
+  callee +123:9 StringSet.add -> @StringSet.add
 function Importer.emit(this: Importer, args: CImportArgs): string -> @Importer.emit [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
