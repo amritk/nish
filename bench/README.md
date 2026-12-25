@@ -3115,8 +3115,9 @@ The calls one query makes, on each side:
   needs `llvm-readelf` or `readelf` to read the twin, and stops without one.
 - **libpq** is the system's, 17 or later, found through `pg_config`. Here it
   is the PostgreSQL project's Ubuntu package (19.0-2.pgdg24.04+1, beside an
-  18.7 server), as its packagers built it: its code carries that build's flags, not the speed
-  profile's, and its own feature note names IBT and SHSTK too.
+  18.7 server), as its packagers built it: its code carries that build's
+  flags, not the speed profile's, and its own feature note names IBT and SHSTK
+  too.
 
 **The protocol.**
 
@@ -3292,8 +3293,8 @@ tried: the module reads results as text only, and a binary format would change
 its API.
 
 **Nagle.** With the `TCP_NODELAY` call taken out of `main.ts`, the
-earlier run's protocol put the module's `pk` CPU at 4.60 µs median (IQR 0.36) against the
-twin's 8.35 µs (−44.9 %). The difference is the kernel's: the module's system
+earlier run's protocol put the module's `pk` CPU at 4.60 µs median (IQR 0.36)
+against the twin's 8.35 µs (−44.9 %). The difference is the kernel's: the module's system
 time drops to 3.68 µs, from 6.30 with Nagle off, while its user time stays
 near 0.9 µs. Its qps is 3.2 % under the twin's. The benchmark keeps Nagle off
 on both sides, as libpq does.
