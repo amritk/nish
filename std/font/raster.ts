@@ -43,7 +43,7 @@
  * `COVERAGE_MAX_SIDE` pixels a side, and an outline that crosses more pixels than
  * `COVERAGE_MAX_STEPS` is refused. Nothing here can panic.
  */
-import { Outline } from "nish/font/ttf"
+import { FONT_MAX_POINTS, Outline } from "nish/font/ttf"
 
 /** The most pixels a bitmap may have on a side. */
 export const COVERAGE_MAX_SIDE: i32 = 2048
@@ -53,7 +53,6 @@ export const COVERAGE_MAX_STEPS: i32 = 1048576
 // The most lines one curve is cut into, and the most cells and points there are.
 const MAX_LINES: i32 = 128
 const MAX_CELLS: i32 = 4198400
-const MAX_POINTS: i32 = 65536
 // Four times the distance a line may be from its curve, in pixels.
 const BEND: f64 = 0.1
 
@@ -69,7 +68,8 @@ const larger = (a: f64, b: f64): f64 => (a > b ? a : b)
 const magnitude = (v: f64): f64 => (v < 0 ? -v : v)
 
 // `v` rounded down, and from `low` to `high`.
-const floored = (v: f64, low: i32, high: i32): i32 => {
+/** @internal */
+export const floored = (v: f64, low: i32, high: i32): i32 => {
   if (v > toF64(low)) {
     return v < toF64(high) ? toI32(Math.floor(v)) : high
   }
@@ -320,7 +320,7 @@ const drawContours = (outline: Outline, scale: f64, dx: f64, dy: f64, out: Cover
   let first: i32 = 0
   for (let c: i32 = 0; c < outline.contours; c++) {
     const end = outline.end(c)
-    if (first < 0 || first >= MAX_POINTS || end > MAX_POINTS || end < 1) {
+    if (first < 0 || first >= FONT_MAX_POINTS || end > FONT_MAX_POINTS || end < 1) {
       return false
     }
     const last = end - 1

@@ -178,6 +178,57 @@ const kept = (t: Suite, font: Font): void => {
   t.ok('and the next frame has room again', face.atlas(31, 4) !== null)
 }
 
+// Two painters, each with a count of its own, that draw in one font.
+const shared = (t: Suite, font: Font): void => {
+  const face = new Face(font)
+  const first = face.atlas(10, 1000)
+  for (let i: i32 = 1; i < 8; i++) {
+    face.atlas(toF64(10 + i), 1000)
+  }
+  t.ok('a painter that began later finds room too', isSame(face.atlas(30, 1), first))
+  const made = new Face(font)
+  const atlas = made.atlas(10, 5)
+  if (atlas !== null) {
+    t.eqI32('an atlas starts in its first frame', atlas.frame, 1)
+    made.atlas(10, 6)
+    t.eqI32('and is told of the next', atlas.frame, 2)
+    for (let i: i32 = 1; i < 8; i++) {
+      made.atlas(toF64(10 + i), 7)
+    }
+    made.atlas(30, 7)
+    t.eqI32('and of the one it is taken in', atlas.frame, 3)
+  }
+}
+
+// Texts of one node in turn, each of which could be mistaken for the one before it, and
+// the frames that the atlas is told of as they are painted.
+const texts = (t: Suite, font: Font): void => {
+  const face = new Face(font)
+  const ui = makeUi(new Rt())
+  const text = ui.text('iii').font(face).fontSize(16)
+  ui.column().width(WIDE).child(text.selfStart())
+  const paint = new Paint(ui)
+  const painter = new CpuPainter()
+  t.ok('there is a picture', painter.resize(WIDE, HIGH))
+  const atlas = face.atlas(16, 0)
+  if (atlas === null) {
+    return
+  }
+  frame(paint)
+  painter.repaint(paint)
+  const thin = text.w()
+  const first = atlas.frame
+  text.text('WWW')
+  frame(paint)
+  painter.repaint(paint)
+  const wide = text.w()
+  t.ok('as many other letters are as wide as they are', wide > 2 * thin)
+  t.eqI32('a frame that is painted is a frame of the atlas', atlas.frame, first + 1)
+  text.text('WW')
+  frame(paint)
+  t.ok('the start of a text is narrower than it', text.w() < wide)
+}
+
 export const main = (): i32 => {
   const t = new Suite('ui_text_tree')
   const font = fixture()
@@ -192,5 +243,7 @@ export const main = (): i32 => {
   damage(t, face)
   partly(t, face)
   kept(t, font)
+  shared(t, font)
+  texts(t, font)
   return t.done()
 }

@@ -144,24 +144,31 @@ const firstFrom = (b: u8[], at: i32, count: i32, size: i32, key: i64, isWide: bo
   return low
 }
 
+// Where the range with a glyph is in a coverage or class table of format 2, or -1. A
+// range is its first glyph, its last, which the search is by, and a number.
+const rangeOf = (b: u8[], at: i32, count: i32, glyph: i32): i32 => {
+  const records = firstPast(at, 4, 1)
+  const i = firstFrom(b, firstPast(records, 2, 1), count, 6, toI64(glyph), false)
+  const range = firstPast(records, i, 6)
+  return i < count && readU16(b, range) <= glyph ? range : -1
+}
+
 // Where a glyph is in a coverage table, or -1.
 const covered = (b: u8[], at: i32, glyph: i32): i32 => {
   const format = readU16(b, at)
   const count = readU16(b, firstPast(at, 2, 1))
-  const records = firstPast(at, 4, 1)
   if (format === 1) {
+    const records = firstPast(at, 4, 1)
     const i = firstFrom(b, records, count, 2, toI64(glyph), false)
     return i < count && readU16(b, firstPast(records, i, 2)) === glyph ? i : -1
   }
   if (format !== 2) {
     return -1
   }
-  // Start, end, and the index of the start: searched by the end.
-  const i = firstFrom(b, firstPast(records, 2, 1), count, 6, toI64(glyph), false)
-  const range = firstPast(records, i, 6)
+  const range = rangeOf(b, at, count, glyph)
   const start = readU16(b, range)
   const first = readU16(b, firstPast(range, 4, 1))
-  if (i >= count || start < 0 || start > glyph || glyph > 65535 || first < 0 || first > 65535) {
+  if (start < 0 || start > glyph || glyph > 65535 || first < 0 || first > 65535) {
     return -1
   }
   return first + (glyph - start)
@@ -169,6 +176,9 @@ const covered = (b: u8[], at: i32, glyph: i32): i32 => {
 
 // What the pair moves by with one more lookup: at most `PAIR_TABLES` numbers of 16 bits.
 const kerned = (sum: i32, by: i32): i32 => toI32(toI64(sum) + toI64(by))
+
+// A number of 2 bits before the point and 14 after it.
+const readScale = (b: u8[], at: i32): f64 => toF64(readS16(b, at)) / F2DOT14
 
 // The class of a glyph, which is 0 for one the table does not name.
 const classOf = (b: u8[], at: i32, glyph: i32): i32 => {
@@ -184,14 +194,8 @@ const classOf = (b: u8[], at: i32, glyph: i32): i32 => {
   if (format !== 2) {
     return 0
   }
-  const records = firstPast(at, 4, 1)
-  const i = firstFrom(b, firstPast(records, 2, 1), second, 6, toI64(glyph), false)
-  const range = firstPast(records, i, 6)
-  const start = readU16(b, range)
-  if (i >= second || start < 0 || start > glyph) {
-    return 0
-  }
-  return readU16(b, firstPast(range, 4, 1))
+  const range = rangeOf(b, at, second, glyph)
+  return range < 0 ? 0 : readU16(b, firstPast(range, 4, 1))
 }
 
 // The bytes of a point's distance from the one before, from its two flags.
@@ -651,6 +655,7 @@ export class Font {
       }
       out.components = used + 1
       const isWords = (flags & ARGS_ARE_WORDS) !== 0
+      const second = firstPast(args, isWords ? 2 : 1, 1)
       const form = firstPast(args, isWords ? 4 : 2, 1)
       let xx: f64 = WHOLE
       let xy: f64 = NONE
@@ -658,18 +663,18 @@ export class Font {
       let yy: f64 = WHOLE
       let size: i32 = 0
       if ((flags & HAS_SCALE) !== 0) {
-        xx = toF64(readS16(bytes, form)) / F2DOT14
+        xx = readScale(bytes, form)
         yy = xx
         size = 2
       } else if ((flags & HAS_X_AND_Y_SCALE) !== 0) {
-        xx = toF64(readS16(bytes, form)) / F2DOT14
-        yy = toF64(readS16(bytes, firstPast(form, 2, 1))) / F2DOT14
+        xx = readScale(bytes, form)
+        yy = readScale(bytes, firstPast(form, 2, 1))
         size = 4
       } else if ((flags & HAS_TWO_BY_TWO) !== 0) {
-        xx = toF64(readS16(bytes, form)) / F2DOT14
-        xy = toF64(readS16(bytes, firstPast(form, 2, 1))) / F2DOT14
-        yx = toF64(readS16(bytes, firstPast(form, 4, 1))) / F2DOT14
-        yy = toF64(readS16(bytes, firstPast(form, 6, 1))) / F2DOT14
+        xx = readScale(bytes, form)
+        xy = readScale(bytes, firstPast(form, 2, 1))
+        yx = readScale(bytes, firstPast(form, 4, 1))
+        yy = readScale(bytes, firstPast(form, 6, 1))
         size = 8
       }
       at = firstPast(form, size, 1)
@@ -690,9 +695,7 @@ export class Font {
       let dy: f64 = NONE
       if ((flags & ARGS_ARE_XY) !== 0) {
         dx = toF64(isWords ? readS16(bytes, args) : tagByte(readU8(bytes, args)))
-        dy = toF64(
-          isWords ? readS16(bytes, firstPast(args, 2, 1)) : tagByte(readU8(bytes, firstPast(args, 1, 1)))
-        )
+        dy = toF64(isWords ? readS16(bytes, second) : tagByte(readU8(bytes, second)))
         if ((flags & SCALED_OFFSET) !== 0) {
           dx *= Math.sqrt(xx * xx + xy * xy)
           dy *= Math.sqrt(yx * yx + yy * yy)
@@ -700,11 +703,7 @@ export class Font {
       } else {
         // A point of what was added before, and the point of this one to put on it.
         const one = firstPast(base, isWords ? readU16(bytes, args) : readU8(bytes, args), 1)
-        const other = firstPast(
-          from,
-          isWords ? readU16(bytes, firstPast(args, 2, 1)) : readU8(bytes, firstPast(args, 1, 1)),
-          1
-        )
+        const other = firstPast(from, isWords ? readU16(bytes, second) : readU8(bytes, second), 1)
         if (one >= from || other >= to) {
           return false
         }
@@ -776,20 +775,13 @@ export class Font {
   // A table that is inside the file and has `least` bytes.
   private table(tag: string, least: i32): Table | null {
     const { bytes } = this
-    const count = readU16(bytes, 4)
-    for (let i: i32 = 0; i < count; i++) {
-      const entry = firstPast(12, i, 16)
-      if (!isTagged(bytes, entry, tag)) {
-        continue
-      }
-      const at = readOffset(bytes, firstPast(entry, 8, 1))
-      const size = readOffset(bytes, firstPast(entry, 12, 1))
-      if (at < 0 || size < 0 || size < least || firstPast(at, size, 1) > toI32(bytes.length)) {
-        return null
-      }
-      return new Table(at, size)
+    const entry = this.entry(tag)
+    const at = readOffset(bytes, firstPast(entry, 8, 1))
+    const size = readOffset(bytes, firstPast(entry, 12, 1))
+    if (entry < 0 || at < 0 || size < 0 || size < least || firstPast(at, size, 1) > toI32(bytes.length)) {
+      return null
     }
-    return null
+    return new Table(at, size)
   }
 
   private openMap(): boolean {
@@ -833,7 +825,7 @@ export class Font {
 
   private openGpos(): boolean {
     const { bytes } = this
-    if (!this.has("GPOS")) {
+    if (this.entry("GPOS") < 0) {
       return true
     }
     const gpos = this.table("GPOS", 10)
@@ -939,7 +931,7 @@ export class Font {
 
   private openKern(): boolean {
     const { bytes, pairs } = this
-    if (!this.has("kern")) {
+    if (this.entry("kern") < 0) {
       return true
     }
     const kern = this.table("kern", 4)
@@ -973,15 +965,17 @@ export class Font {
     return true
   }
 
-  private has(tag: string): boolean {
+  // Where the entry of a table is in the list of them, or -1.
+  private entry(tag: string): i32 {
     const { bytes } = this
     const count = readU16(bytes, 4)
     for (let i: i32 = 0; i < count; i++) {
-      if (isTagged(bytes, firstPast(12, i, 16), tag)) {
-        return true
+      const at = firstPast(12, i, 16)
+      if (isTagged(bytes, at, tag)) {
+        return at
       }
     }
-    return false
+    return -1
   }
 }
 

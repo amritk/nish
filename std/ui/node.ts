@@ -2056,11 +2056,18 @@ export class UiNode {
     }
     const lines = this.ui.lines
     const count = this.glyphs()
-    lines.open(face)
-    for (let i: i32 = 0; i < count; i++) {
-      lines.byte(toI32(this.glyph(i)))
+    // Layout asks for one text at several widths, and the glyphs are the same at each.
+    let isHeld = lines.isFor(face, count)
+    for (let i: i32 = 0; isHeld && i < count; i++) {
+      isHeld = lines.held(i) === this.glyph(i)
     }
-    lines.close()
+    if (!isHeld) {
+      lines.open(face)
+      for (let i: i32 = 0; i < count; i++) {
+        lines.byte(toI32(this.glyph(i)))
+      }
+      lines.close()
+    }
     lines.fit(toF64(this.fontPx), room, this.lineLimit)
     return lines
   }

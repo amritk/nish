@@ -16,8 +16,8 @@
  *       }
  *       const font = parsed.value
  *       const atlas = new GlyphAtlas(font, 24)
- *       // The "A" of 24 pixels, in the first frame.
- *       const place = atlas.find(font.glyphOf(65), 0, 1)
+ *       // The "A" of 24 pixels.
+ *       const place = atlas.find(font.glyphOf(65), 0)
  *       if (place < 0) {
  *         return 1
  *       }
@@ -55,7 +55,6 @@ const GAP: i32 = 1
 const LONGEST: i32 = 1023
 const NIL: i32 = 0
 const NONE: i32 = -1
-const ALL_SHIFTS: f64 = 4
 // More glyphs and frames than there are.
 const MANY: i32 = 100000000
 
@@ -138,7 +137,7 @@ export const drawGlyph = (
     outline.clear()
   }
   const upem = font.unitsPerEm
-  return coverGlyph(outline, size / toF64(upem), toF64(quarter) / ALL_SHIFTS, out)
+  return coverGlyph(outline, size / toF64(upem), toF64(quarter) / toF64(ATLAS_SHIFTS), out)
 }
 
 /** The glyphs of a font at a size. */
@@ -162,6 +161,11 @@ export class GlyphAtlas {
   private free: i32 = -1
   // The first row under the shelves.
   private bottom: i32 = 0
+  /**
+   * The number of the frame that is painted, which only grows. Raise it before the
+   * first glyph of a frame. `Face.atlas` does.
+   */
+  frame: i32 = 0
   /** The first column that changed since `clean`. */
   dirtyLeft: i32 = 0
   /** The first row that changed since `clean`. */
@@ -204,14 +208,13 @@ export class GlyphAtlas {
    *
    * @param glyph - the number of the glyph.
    * @param quarter - how far right of a whole pixel its origin is, in quarters: 0 to 3.
-   * @param frame - the number of the frame that is painted, which only grows.
    * @returns its place, which is good until the next frame, or -1 when it has none: it
    *   is not in the font, it is larger than the atlas, or this frame uses all the
    *   room. `drawn` then has its bitmap, which is empty for a glyph the font lacks or
    *   that is larger than a `Coverage` can be. A glyph without ink has a place
    *   without a width.
    */
-  find(glyph: i32, quarter: i32, frame: i32): i32 {
+  find(glyph: i32, quarter: i32): i32 {
     const { slots, drawn, outline, places, font } = this
     const slot = quarter < ATLAS_SHIFTS ? cell(glyph, ATLAS_SHIFTS, quarter) : NONE
     if (slot < 0 || slot >= toI32(slots.length)) {
@@ -220,7 +223,11 @@ export class GlyphAtlas {
     }
     const known = slots[slot]
     if (known > 0) {
-      write(this.shelves, cell(read(places, cell(known - 1, PLACE, SHELF)), SHELF_SIZE, SHELF_FRAME), frame)
+      write(
+        this.shelves,
+        cell(read(places, cell(known - 1, PLACE, SHELF)), SHELF_SIZE, SHELF_FRAME),
+        this.frame
+      )
       return known - 1
     }
     if (!drawGlyph(font, glyph, this.pixels, quarter, outline, drawn)) {
@@ -231,7 +238,7 @@ export class GlyphAtlas {
       write(slots, slot, 1)
       return 0
     }
-    const shelf = this.room(width, height, frame)
+    const shelf = this.room(width, height)
     if (shelf < 0) {
       return -1
     }
@@ -239,7 +246,7 @@ export class GlyphAtlas {
     const top = read(this.shelves, cell(shelf, SHELF_SIZE, SHELF_TOP))
     this.copy(left, top)
     write(this.shelves, cell(shelf, SHELF_SIZE, SHELF_USED), sum(left, sum(width, GAP)))
-    write(this.shelves, cell(shelf, SHELF_SIZE, SHELF_FRAME), frame)
+    write(this.shelves, cell(shelf, SHELF_SIZE, SHELF_FRAME), this.frame)
     return this.put(slot, shelf, left, top)
   }
 
@@ -343,7 +350,8 @@ export class GlyphAtlas {
   }
 
   // A shelf with room for a glyph, which is emptied or made when there is none, or -1.
-  private room(width: i32, height: i32, frame: i32): i32 {
+  private room(width: i32, height: i32): i32 {
+    const { frame } = this
     if (width < 1 || height < 1 || width > LONGEST || height > LONGEST) {
       return -1
     }

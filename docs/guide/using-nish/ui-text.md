@@ -189,13 +189,14 @@ side and a byte for each. `find` answers the place of a glyph, drawing it first 
 is new, and `x`, `y`, `width` and `height` say where in the bitmap it is:
 
 ```ts
-const place = atlas.find(glyph, quarter, frame);
+const place = atlas.find(glyph, quarter);
 if (place >= 0) {
   copy(atlas.x(place), atlas.y(place), atlas.width(place), atlas.height(place));
 }
 ```
 
-`frame` is a number that you raise by one for each frame. A glyph that this frame has
+`frame` is a number for the frame you paint, such as a count: it has to differ from that
+of the frame before. A glyph that this frame has
 used stays where it is until the frame ends, and the others make room when the bitmap
 is full. `find` answers -1 when there is no room left: `drawn` then has the glyph.
 `face.atlas` answers `null` when this frame has used 8 other sizes.

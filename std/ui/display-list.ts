@@ -97,7 +97,6 @@ export const OPS: i32 = 100000000
 
 const NONE: f64 = 0
 const FULL: f64 = 1
-const HALF: f64 = 0.5
 const PARTS: f64 = 64
 const FAR: f64 = 1000000000
 const BLANK: u32 = 0
@@ -453,7 +452,7 @@ export class DisplayList {
     if (face === null || size <= 0) {
       return
     }
-    const past = size * HALF
+    const past = text.overhang() * scale
     for (let line: i32 = 0; line < text.count() && line < OPS; line++) {
       const top = y + toF64(line) * lineHeight * scale
       const op = this.length
@@ -464,8 +463,8 @@ export class DisplayList {
       }
       this.put(op, 5, nearer(x - past))
       this.put(op, 6, nearer(top - past))
-      this.put(op, 7, length(text.width * scale + size))
-      this.put(op, 8, length(lineHeight * scale + size))
+      this.put(op, 7, length(text.width * scale + past * 2))
+      this.put(op, 8, length(lineHeight * scale + past * 2))
       const end = text.start(line + 1)
       for (let i = text.start(line); i < end; i++) {
         const glyph = text.glyph(i)

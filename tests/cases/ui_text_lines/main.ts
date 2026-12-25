@@ -164,6 +164,50 @@ const lineOf = (ascent: i32, descent: i32): f64 => {
   return lines.lineHeight
 }
 
+// A glyph is 30 units further from the one before it in this font, but not at the start
+// of a line.
+const starts = (t: Suite, face: Face): void => {
+  const font = face.font
+  const b = font.glyphOf(66)
+  const a = font.glyphOf(65)
+  t.eqI32('the font has kerning for BA', font.kern(b, a), 30)
+  const lines = new TextLines()
+  const em = toF64(font.unitsPerEm)
+  lines.read(face, 'BA')
+  lines.fit(em, 1, 0)
+  t.eqI32('a line for each letter', lines.count(), 2)
+  t.eqF64('the second letter starts its line', lines.x(lines.start(1)), 0)
+  t.eqF64('neither line is wider than its letter', lines.width, toF64(font.advance(b)))
+  // Room for 'BAB', and for an 'A' and the three dots that end a cut line.
+  const room = font.advance(a) + 3 * font.advance(font.glyphOf(46))
+  lines.read(face, 'BABABAB')
+  lines.fit(em, toF64(room), 2)
+  t.eqI32('a cut line has its letter and three dots', lines.start(2) - lines.start(1), 4)
+  t.eqI32('and the letter is first', lines.glyph(lines.start(1)), a)
+}
+
+// The font has no space, so a pair of its glyph 0 and an A is one of a space and an A.
+const spaced = (t: Suite): void => {
+  const file = madeFont(true, true)
+  const pair = tableAt(file, 'kern') + 64
+  write16(file, pair, 0)
+  write16(file, pair + 2, 1)
+  write16(file, pair + 4, 40)
+  const made = parseFont(file)
+  if (made.isErr()) {
+    t.fail('the patched font is read', made.error)
+    return
+  }
+  const font = made.value
+  t.eqI32('the font has kerning for a space and an A', font.kern(font.glyphOf(32), font.glyphOf(65)), 40)
+  const lines = new TextLines()
+  lines.read(new Face(font), 'A B AA-')
+  lines.fit(toF64(font.unitsPerEm), 0, 0)
+  // 'AA-' is 1650 units wide and 'A B' is 1670, which fits when 'AA-' is measured from
+  // the space before it.
+  t.eqI32('the longest part is measured from its own start', lines.count(), 3)
+}
+
 const reaches = (t: Suite): void => {
   t.eqF64('a line is as high as its font reaches', lineOf(700, -300), 1000)
   t.eqF64('a font that ends over its baseline reaches nothing under it', lineOf(700, 300), 700)
@@ -180,6 +224,8 @@ export const main = (): i32 => {
   }
   const face = new Face(font)
   const other = new Face(made.value)
+  starts(t, other)
+  spaced(t)
   breaks(t, face)
   cuts(t, face)
   sizes(t, face)

@@ -54,6 +54,9 @@ const REPLACEMENT: i32 = 0xfffd
 // The glyph of a line feed, which has none.
 const NO_GLYPH: i32 = -1
 
+// More frames than there are.
+const FRAMES: i32 = 1000000000
+
 // Where a line stops growing, in units of the font: far wider than any screen.
 const WIDEST: i32 = 1000000000
 // More than a glyph can move the next one, either way.
@@ -93,6 +96,14 @@ const further = (x: i32, by: i32): i32 => {
   return x > WIDEST ? WIDEST : x + by
 }
 
+// The glyph that a text without room ends in, and how many of it.
+const mark = (font: Font): i32 => {
+  const one = font.glyphOf(ELLIPSIS)
+  return one > 0 ? one : font.glyphOf(DOT)
+}
+
+const marks = (font: Font): i32 => (font.glyphOf(ELLIPSIS) > 0 ? 1 : 3)
+
 /** A font, with the glyphs of it that were drawn. */
 export class Face {
   /** The font. */
@@ -100,6 +111,10 @@ export class Face {
   private readonly atlases: GlyphAtlas[] = []
   // The last frame that asked for each of `atlases`.
   private readonly used: i32[] = []
+  // The frame that asked last, and how many there were. Each painter counts frames of
+  // its own, so only a change of the number says that another one began.
+  private asked: i32 = -1
+  private clock: i32 = 0
 
   /**
    * Makes a face without a glyph drawn.
@@ -115,18 +130,25 @@ export class Face {
    * place of the one that was used the longest ago.
    *
    * @param size - the size, in pixels of the screen.
-   * @param frame - the number of the frame that is painted, which only grows.
+   * @param frame - a number for the frame that is painted, which only has to differ from
+   *   that of the frame before.
    * @returns the atlas, or `null` when this frame uses eight other sizes.
    */
   atlas(size: f64, frame: i32): GlyphAtlas | null {
-    const { atlases, used } = this
+    if (frame !== this.asked) {
+      const past = this.clock
+      this.asked = frame
+      this.clock = past < FRAMES ? past + 1 : past
+    }
+    const { atlases, used, clock } = this
     let old: i32 = -1
-    let oldFrame = frame
+    let oldFrame = clock
     for (let i: i32 = 0; i < toI32(atlases.length); i++) {
       if (atlases[i].size() === size) {
         if (i < toI32(used.length)) {
-          used[i] = frame
+          used[i] = clock
         }
+        atlases[i].frame = clock
         return atlases[i]
       }
       const last = read(used, i)
@@ -137,15 +159,17 @@ export class Face {
     }
     if (toI32(atlases.length) < SIZES) {
       const made = new GlyphAtlas(this.font, size)
+      made.frame = clock
       atlases.push(made)
-      used.push(frame)
+      used.push(clock)
       return made
     }
     if (old < 0 || old >= toI32(atlases.length) || old >= toI32(used.length)) {
       return null
     }
-    used[old] = frame
+    used[old] = clock
     const atlas = atlases[old]
+    atlas.frame = clock
     atlas.reset(size)
     return atlas
   }
@@ -170,6 +194,8 @@ export class TextLines {
   face: Face | null = null
   /** Whether the text did not fit in the lines there may be, and ends in an ellipsis. */
   isCut: boolean = false
+  // The text as it came, which tells a node that it is still the one it wants.
+  private readonly bytes: u8[] = []
   // The text: for each code point its number, its glyph, how wide that is and what the
   // kerning adds between it and the one before.
   private readonly codes: i32[] = []
@@ -213,6 +239,10 @@ export class TextLines {
   open(face: Face): void {
     this.face = face
     this.more = 0
+    const { bytes } = this
+    while (bytes.length > 0) {
+      bytes.pop()
+    }
     none(this.codes)
     none(this.glyphs)
     none(this.wides)
@@ -222,6 +252,7 @@ export class TextLines {
 
   /** @internal */
   byte(b: i32): void {
+    this.bytes.push(toU8(b & 255))
     if (this.more > 0) {
       if (b >= 0x80 && b < 0xc0) {
         this.code = ((this.code & 0x1ffff) << 6) | (b & 63)
@@ -248,6 +279,25 @@ export class TextLines {
     } else {
       this.add(REPLACEMENT)
     }
+  }
+
+  // Whether the text that is held has this font and this many bytes.
+  /** @internal */
+  isFor(face: Face, count: i32): boolean {
+    const held = this.face
+    return held !== null && held === face && toI32(this.bytes.length) === count
+  }
+
+  /** @internal */
+  held(i: i32): u8 {
+    const { bytes } = this
+    return i >= 0 && i < toI32(bytes.length) ? bytes[i] : 0
+  }
+
+  // How far a glyph can stick out of its line and still show: half the size.
+  /** @internal */
+  overhang(): f64 {
+    return this.size / 2
   }
 
   /** @internal */
@@ -387,9 +437,16 @@ export class TextLines {
     return before > SPACE && !isHyphen(before) && after > SPACE && !isHyphen(after)
   }
 
+  // Where the pen is after a code point, in units of the font. The first of a line has
+  // nothing before it to kern with.
+  private after(x: i32, i: i32, isFirst: boolean): i32 {
+    const { wides, gaps } = this
+    return further(further(x, isFirst ? 0 : read(gaps, i)), read(wides, i))
+  }
+
   // Finds the line that starts at a code point, and answers where the next one does.
   private line(from: i32, limit: f64): i32 {
-    const { codes, wides, gaps } = this
+    const { codes } = this
     const count = toI32(codes.length)
     let x: i32 = 0
     // The last place it can end.
@@ -403,7 +460,7 @@ export class TextLines {
       if (code === LINE_FEED) {
         return i + 1
       }
-      const to = further(further(x, i > from ? read(gaps, i) : 0), read(wides, i))
+      const to = this.after(x, i, i === from)
       if (isSpace(code)) {
         // Spaces at the end of a line stick out of it.
         x = to
@@ -434,7 +491,7 @@ export class TextLines {
 
   // How wide the longest part is that does not break, in units of the font.
   private narrowest(font: Font, most: i32): i32 {
-    const { codes, wides, gaps } = this
+    const { codes } = this
     let widest: i32 = 0
     let x: i32 = 0
     let isFirst = true
@@ -445,7 +502,7 @@ export class TextLines {
         isFirst = true
         continue
       }
-      x = further(further(x, isFirst ? 0 : read(gaps, i)), read(wides, i))
+      x = this.after(x, i, isFirst)
       widest = larger(widest, x)
       isFirst = this.breaks(i)
       if (isFirst) {
@@ -457,12 +514,12 @@ export class TextLines {
 
   // How wide the ellipsis is, in units of the font.
   private tail(font: Font): i32 {
-    const glyph = font.glyphOf(ELLIPSIS)
-    if (glyph > 0) {
-      return font.advance(glyph)
+    const wide = font.advance(mark(font))
+    let x: i32 = 0
+    for (let i: i32 = 0; i < marks(font); i++) {
+      x = further(x, wide)
     }
-    const dot = font.advance(font.glyphOf(DOT))
-    return further(further(dot, dot), dot)
+    return x
   }
 
   // Adds the line that `line` found.
@@ -484,14 +541,14 @@ export class TextLines {
   // Adds the last line there may be, with as much of the text as fits before the
   // ellipsis.
   private cut(font: Font, from: i32, limit: f64): void {
-    const { codes, wides, gaps, shown, rights } = this
+    const { codes, shown, rights } = this
     const tail = this.tail(font)
     let x: i32 = 0
     this.stop = from
     this.wide = 0
     for (let i = larger(from, 0); i < toI32(codes.length); i++) {
       const code = read(codes, i)
-      const to = further(further(x, i > from ? read(gaps, i) : 0), read(wides, i))
+      const to = this.after(x, i, i === from)
       if (code === LINE_FEED || toF64(further(to, tail)) > limit) {
         break
       }
@@ -502,11 +559,9 @@ export class TextLines {
       }
     }
     this.show(from)
-    const one = font.glyphOf(ELLIPSIS)
-    const glyph = one > 0 ? one : font.glyphOf(DOT)
-    const parts: i32 = one > 0 ? 1 : 3
+    const glyph = mark(font)
     let at = this.wide
-    for (let i: i32 = 0; i < parts; i++) {
+    for (let i: i32 = 0; i < marks(font); i++) {
       shown.push(glyph)
       rights.push(at)
       at = further(at, font.advance(glyph))

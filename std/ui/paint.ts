@@ -623,8 +623,8 @@ export class Paint {
       const lines = n.lines(layout.inside(id))
       if (lines !== null) {
         list.typeset(textX, textY, scale, opaque(n.ink), lines)
-        // A glyph may stick out of its line by half the size, and `typeset` lets no more show.
-        const past = lines.size * scale * 0.5
+        // `typeset` lets no more of a glyph show outside its line.
+        const past = lines.overhang() * scale
         const { width, height } = lines
         this.reach(textX - past, textY - past, width * scale + past * 2, height * scale + past * 2)
         return
