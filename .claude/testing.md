@@ -174,7 +174,8 @@ test is **data, not code**: a source file next to the output it must produce.
 - **A delegated-to job is a scoped lane, so its read set is part of the
   claim.** `bootstrap` and `fuzz-smoke` skip their steps on a pull request
   that changes nothing `scripts/ci-scope.mjs` says they read
-  ([docs/wp10-ci.md](../docs/wp10-ci.md#scoped-lanes)). A check that opens a
+  ([docs/wp10-ci.md](../docs/wp10-ci.md#scoped-lanes)), and a shard delegates
+  to a job only while that job runs. A check that opens a
   new file or tree, and is delegated, needs that path in its lane's `reads`;
   `node tests/run.js ci.yml` fails when the `bootstrap` or `fuzz` lane would
   skip a change to a file its check reads. A new top-level tree a lane reads
@@ -532,7 +533,8 @@ npm run test:cli                    # the CLI contract, through the Nish harness
 ```
 
 A filter is what a session runs before pushing: one for every section or
-program the change touches. The unfiltered suite is CI's `test` shards, read per
+program the change touches. CI's `test` shards run every check that reads a
+changed file, judged per
 [`CLAUDE.md`](../CLAUDE.md#definition-of-done); run it locally only for a change
 to the suite itself, a fork PR, or [a receipt](#a-receipt-from-cilocal).
 
@@ -547,7 +549,8 @@ own part of the selection. The one-word filter is the loose form, for a person
 at a prompt, and the two do not combine.
 
 **`tests/section-reads.json` says which files each section reads**, one row to
-a key. A new section, or one that starts to read something else, refreshes its
+a key, and [CI picks a pull request's sections by it](../docs/wp10-ci.md#the-related-checks):
+a file missing from a row is a check that does not run. A new section, or one that starts to read something else, refreshes its
 row, and the `section-reads` section fails on a missing row, a leftover row and
 a row that names a file that is gone:
 
@@ -570,7 +573,8 @@ A change to `examples/` or `docs/IR_COOKBOOK.md` runs the first two locally
 (`NISH=build/nish`); a changed example output is re-pinned with
 `SMOKE_UPDATE=1 scripts/smoke.sh` and the `tests/smoke/*.stdout` diff read. A
 step that reads the Test step's log stays in the `test` job, behind
-`if: matrix.shard == N`; one that only needs a compiler goes to `examples`, not
+a condition on the shard's `needs` (`NEEDS` in `scripts/ci-scope.mjs`), never on
+a shard number; one that only needs a compiler goes to `examples`, not
 onto a shard's critical path
 ([docs/wp10-ci.md](../docs/wp10-ci.md#shards-and-time-limits)).
 
@@ -669,11 +673,11 @@ rule). See what the change selects first:
 git diff --name-only origin/main...HEAD | node scripts/ci-scope.mjs --files /dev/stdin
 ```
 
-`shards=[]` is nothing to run, `shards=[1]` a few sections, and all nine the
-whole suite. The preview takes every file as modified, so it holds only when
-`git diff --name-status -M origin/main...HEAD` shows nothing but `M` lines. With
-any added, deleted, renamed or copied file, take the change as selecting the
-whole suite. Do not run `ci:local` when:
+`shards=[]` is nothing to run, and a `plan` whose `args` hold `--shard` is the
+whole suite; any other gives each shard's exact lists. The preview takes every
+file as modified, so it holds only when
+`git diff --name-status -M origin/main...HEAD` shows nothing but `M` lines. A
+deleted or renamed file selects the whole suite, and an added one can. Do not run `ci:local` when:
 
 - **The change selects the whole suite and this is a cloud session.** It can
   take about three hours there, past the 2-hour limit of one background command.
