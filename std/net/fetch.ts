@@ -914,6 +914,9 @@ export class FetchSyncClient {
     values: string[],
     body: u8[] | null
   ): HttpResponse | null {
+    this.gotByte = false
+    this.lost = false
+    this.unprocessed = false
     const fault: HttpClientFault = new HttpClientFault()
     const head: u8[] | null = httpClientRequestHead(
       url,
@@ -929,9 +932,6 @@ export class FetchSyncClient {
       this.fail(fault.code, fault.message)
       return null
     }
-    this.gotByte = false
-    this.lost = false
-    this.unprocessed = false
     const h2: HttpClientH2 | null = this.h2
     if (h2 !== null) {
       if (!this.sendH2(h2, url, method, names, values, body)) {
@@ -3300,6 +3300,8 @@ class HttpClientH2 {
   private outBody: u8[] | null = null
   /** Why the response failed. */
   errorText: string = ""
+  /** Whether the request is a HEAD. */
+  private isHead: boolean = false
   /** The most body bytes the response may carry, and how many more it still may. */
   private limit: i64 = 0
   private left: i64 = 0
@@ -3426,10 +3428,11 @@ class HttpClientH2 {
 
   /**
    * Starts a request with the header section `names` and `values` and the
-   * body `body`, whose response may carry at most `limit` body bytes. Answers
+   * body `body`, whose response may carry at most `limit` body bytes; `isHead`
+   * says its method is HEAD, whose response has a length but no body. Answers
    * what `Http2ClientConnection.request` does: a stream above 0, or why not.
    */
-  begin(names: u8[][], values: u8[][], body: u8[] | null, limit: i64): i32 {
+  begin(names: u8[][], values: u8[][], body: u8[] | null, isHead: boolean, limit: i64): i32 {
     const length: i32 = body !== null ? toI32(body.length) : HTTP_CLIENT_ZERO
     const id: i32 = this.conn.request(names, values, length === 0)
     if (id <= 0) {
@@ -3438,6 +3441,7 @@ class HttpClientH2 {
     this.stream = id
     this.outBody = length > 0 ? body : null
     this.outAt = 0
+    this.isHead = isHead
     this.limit = limit
     this.left = limit
     this.interims = 0
@@ -3492,12 +3496,14 @@ class HttpClientH2 {
     if (toI32(names.length) > HTTP_CLIENT_MAX_HEADERS) {
       return this.fail("too many header fields")
     }
-    this.status = conn.status
+    const status: i32 = conn.status
+    const bodyless: boolean = this.isHead || status === 204 || status === 304
+    this.status = status
     this.names = names
     this.values = values
     if (conn.endStream) {
       this.complete()
-    } else if (fields.contentLength > this.limit) {
+    } else if (!bodyless && fields.contentLength > this.limit) {
       return this.overLimit()
     }
     return HTTP1_HEAD
@@ -3711,7 +3717,7 @@ const httpClientH2Begin = (
     sendNames.push(httpFieldBytes("content-length"))
     sendValues.push(httpFieldBytes(`${body.length}`))
   }
-  return h2.begin(sendNames, sendValues, body, httpClientBodyCap(options))
+  return h2.begin(sendNames, sendValues, body, method === "HEAD", httpClientBodyCap(options))
 }
 
 /** The sentence for a failed wait: the total timeout and a broken poll loop have fixed ones, anything else `text`. */
@@ -4909,6 +4915,9 @@ const httpClientOpenAsync = async (
 
 /** Writes the request on `conn` and reads up to its final response's head; false with the fault set. */
 const httpClientSendAsync = async (conn: HttpClientConn, url: Url, hop: HttpClientHop): Promise<boolean> => {
+  conn.gotByte = false
+  conn.lost = false
+  conn.unprocessed = false
   const head: u8[] | null = httpClientRequestHead(
     url,
     hop.method,
@@ -4922,9 +4931,6 @@ const httpClientSendAsync = async (conn: HttpClientConn, url: Url, hop: HttpClie
   if (head === null) {
     return false
   }
-  conn.gotByte = false
-  conn.lost = false
-  conn.unprocessed = false
   const h2: HttpClientH2 | null = conn.h2
   const body: u8[] | null = hop.body
   if (h2 !== null) {

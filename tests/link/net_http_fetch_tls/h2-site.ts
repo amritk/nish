@@ -14,6 +14,8 @@
 // every request with REFUSED_STREAM and `/refuse-once` only the first since
 // a request that was answered; `/early` answers a request before its body;
 // `/silent` never answers and `/stall` stops in the middle of its body.
+// `/late-end`, for a HEAD, and `/unmodified`, a 304, have a length of 1234 and
+// end with an empty DATA frame instead of with their head.
 // `/interims-N` sends N 103s first, `/many-N` a head of N fields and `/wide` one
 // of `H2_WIDE` bytes.
 
@@ -229,7 +231,10 @@ export class H2Site {
       conn.writeData(s.stream, httpFieldBytes("half."), 0, 5, false);
       return true;
     }
-    if (s.method === "HEAD") {
+    if (path === "/late-end" || path === "/unmodified") {
+      this.head(conn, s, path === "/late-end" ? 200 : 304, "content-length", "1234", false);
+      conn.writeData(s.stream, httpFieldBytes(""), 0, 0, true);
+    } else if (s.method === "HEAD") {
       this.head(conn, s, 200, "content-length", "1234", true);
     } else if (path === "/empty") {
       this.head(conn, s, 204, "server", "h2", true);

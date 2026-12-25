@@ -109,6 +109,17 @@ const requests = (t: Tally, site: string, good: string, trusted: string): void =
   const over: u8[] | null = capped !== null ? capped.body.readAll(200000) : null;
   t.check(over === null && decoding.error === HTTP_E_BODY_TOO_LARGE, "h2: maxBodyBytes counts the decoded bytes");
   decoding.close();
+
+  const tiny: HttpOptions = trusting(trusted);
+  tiny.maxBodyBytes = toI64(100);
+  const bodyless: FetchSyncClient = new FetchSyncClient(tiny);
+  const late: HttpResponse | null = bodyless.fetch(new HttpRequest("HEAD", `${site}/late-end`));
+  t.check(late !== null && late.status === 200 && bodyOf(late) === "", "h2: a HEAD's length is not held to maxBodyBytes");
+  const same: HttpResponse | null = bodyless.fetch(get(`${site}/unmodified`));
+  t.check(same !== null && same.status === 304 && bodyOf(same) === "", "h2: nor is a 304's");
+  const long: HttpResponse | null = bodyless.fetch(get(`${site}/late-end`));
+  t.check(long === null && bodyless.error === HTTP_E_BODY_TOO_LARGE, "h2: the length of a body is");
+  bodyless.close();
 };
 
 const fields = (t: Tally, site: string, trusted: string): void => {
