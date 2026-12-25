@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 32 modules.
+Drawing into a frame of pixels and making short sounds: 35 modules.
 
 </scalar-card>
 
@@ -212,8 +212,11 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/synth`](synth.md) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decaying envelope, mixed into an array of `f64` samples. |
 | [`nish/ui/app`](ui/app.md) | Runs a `nish/ui/node` tree on `nish/gfx`'s frame loop. |
 | [`nish/ui/dirty`](ui/dirty.md) | What the next frame of a `nish/ui/node` tree has to redo. |
+| [`nish/ui/display-list`](ui/display-list.md) | What to draw, as a list of ops in flat arrays. |
 | [`nish/ui/layout`](ui/layout.md) | Where each `nish/ui/node` box goes. |
 | [`nish/ui/node`](ui/node.md) | The retained tree a native UI is made of. |
+| [`nish/ui/paint-cpu`](ui/paint-cpu.md) | Draws a `nish/ui/display-list` into a `nish/term-pixels` `Framebuffer`, with no GPU. |
+| [`nish/ui/paint`](ui/paint.md) | Turns a `nish/ui/node` tree into a `nish/ui/display-list`, and works out which parts of the window a frame changed. |
 
 ### Concurrency
 

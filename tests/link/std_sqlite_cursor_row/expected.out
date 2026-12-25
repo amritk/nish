@@ -54,7 +54,23 @@ PASS  close the index cursor
 PASS    and readRow on it is MISUSE
 PASS    and selectRow on it takes the list
 PASS    which readRow refuses with MISUSE
+PASS  integers: selectRow v
+PASS    first
+PASS    5000000007
+PASS    next
+PASS    -5000000007
+PASS    next
+PASS    the largest i64
+PASS    next
+PASS    the smallest i64
+PASS    next
+PASS    NULL's integer is 0
+PASS    and its span is NULL, 0, 0
+PASS  2148 MB of columns: selectRow
+PASS    readRow is TOOBIG
+PASS    and writes no ints or spans
+PASS  close u
 PASS  close
 PASS  endRead
 PASS  close the database
-std_sqlite_cursor_row: 59 passed, 0 failed, 0 skipped
+std_sqlite_cursor_row: 75 passed, 0 failed, 0 skipped

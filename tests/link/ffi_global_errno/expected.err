@@ -1,0 +1,1 @@
+`declare let errno` is refused: C's `errno` is a macro over a thread-local, not a variable to link against

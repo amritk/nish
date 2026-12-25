@@ -521,6 +521,8 @@ against a compiler that has no hook.
 ```bash
 node tests/run.js locals            # only cases whose name contains "locals"
 node tests/run.js --shard 2/9       # one of CI's nine shards (docs/wp10-ci.md)
+node tests/run.js --sections ciScope,buildId  # these sections and nothing else
+node tests/run.js --links caps_lock_bad_json --cases add_plain  # this link program, this golden
 npm run test:update                 # write missing .ll goldens and tests/self/goldens/
 npm run test:diff                   # the full differential set
 node tests/differential/fuzz.js --stage1 --count 200
@@ -533,6 +535,34 @@ A filter is what a session runs before pushing: one for every section or
 program the change touches. The unfiltered suite is CI's `test` shards, read per
 [`CLAUDE.md`](../CLAUDE.md#definition-of-done); run it locally only for a change
 to the suite itself, a fork PR, or [a receipt](#a-receipt-from-cilocal).
+
+**`--sections`, `--links` and `--cases` take exact names**, comma-separated: a
+key of `tests/suite/sections.js`, a program of `tests/link/`, a case of
+`tests/cases/`. Together they run the union, and nothing they do not name.
+`--cases` limits the plain golden run only; a section that reads the same case
+is asked for by its key. An unknown name or an empty selection is an error, so
+a typo never passes as a run of nothing. With `--shard I/N` each shard runs its
+own part of the selection. The one-word filter is the loose form, for a person
+at a prompt, and the two do not combine.
+
+**`tests/section-reads.json` says which files each section reads**, one row to
+a key. A new section, or one that starts to read something else, refreshes its
+row, and the `section-reads` section fails on a missing row, a leftover row and
+a row that names a file that is gone:
+
+```bash
+npm run section-reads -- ciScope    # this row; `startup` is what every run reads
+npm run section-reads               # every row: hours, and it resumes after a stop
+```
+
+It runs each section alone under `strace` (Linux, `apt-get install -y strace`),
+so use a machine with the suite's whole toolchain, `git add` new fixtures first
+(a row names tracked files alone), and read its `skipped here` lines: a check
+that did not run left no reads. A section whose answer changes
+under the trace, or that cannot run on the recording machine, gets a row by
+hand in `BY_HAND` in `scripts/section-reads.mjs`, with the reason, and is
+marked `"traced": false`. The script's header is the table's format.
+
 `scripts/smoke.sh`, `docs/cookbook/regen.sh --check` and the size report are
 not part of `npm test`: CI runs them in its `examples` job, beside the shards.
 A change to `examples/` or `docs/IR_COOKBOOK.md` runs the first two locally

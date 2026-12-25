@@ -197,7 +197,7 @@ is, which is the better trade.
 | `windows` | `windows-native` | the same as `sha256_macos`: the `test` shard that runs the `tests/run.js windows` section uploads the `.exe` files it links and a manifest of them, and this job runs each on `windows-latest` by its exit status, building nothing and checking nothing out there, since Git for Windows refuses the tree's reserved name `tests/link/ffi_nul_guarded/nul.ts`: the artifact carries `tests/cases` and the fixtures the programs read (`tests/windows/run-manifest.mjs`); its 4 runner-minutes is an estimate, not a measured run |
 | `macos_keychain` | `macos-keychain` | the same as `sha256_macos` (the `tests/run.js credential-keychain` section builds `tests/link/std_credential_keychain` and drives it against a keychain file it makes, through `/usr/bin/security`); its 3 runner-minutes is an estimate, not a measured run |
 | `ref32_macos` | `ref32-macos` | the same as `sha256_macos`, and `tools/lldb/`, `tools/gdb/` (the `tests/run.js compact debugger` section links `tests/cases/compact_list.ts` with `-g` for `aarch64-apple-darwin`, whose compact links are based, and walks them in Xcode's lldb with `tools/lldb/ref32.py`; a second run with `NISH_REF32_SHAPE=zero` must fail that walk); its 3 runner-minutes is an estimate, not a measured run |
-| `cross_macos` | `cross-macos` | the same as `sha256_macos` (its `tests/run.js cross_link` section links one SQLite program for each macOS architecture and asks `lipo -verify_arch` what the binary holds; a SKIP fails the job); its 4 runner-minutes is an estimate, not a measured run |
+| `cross_macos` | `cross-macos` | the same as `sha256_macos`, and `docs/guide/using-nish/releasing-binaries.md` (its `tests/run.js cross_link` section links one SQLite program for each macOS architecture and asks `lipo -verify_arch` what the binary holds, then runs that page's macOS `Build` and `Archive` steps, its checksum line and its `lipo -create` line on `examples/release-binaries`; a SKIP fails the job. The `linux` job's steps run in the `test` shard that takes the section); its 4 runner-minutes is an estimate, not a measured run |
 
 **Deferred lanes.** Ten of those lanes run code no other job runs:
 `simd` is the one run of the NEON, ARMv8 AES/PMULL, SHA-256 and CRC32 paths
@@ -227,9 +227,12 @@ failed alone on two of the recorded pull requests (#1658, #1714), each a
 difference that pull request had to declare.
 
 What a pull request defers runs on the Release PR's dispatched run and the
-release, which run every lane and every row; `ci:full`, NISH_CI_SCOPE=full, an
-edit to the lane's own job in `ci.yml`, and a file list the script cannot read
-run it on the pull request too. The cost is when a failure in deferred code
+release, which run every lane and every row. `ci:full` and NISH_CI_SCOPE=full
+run it on the pull request too, and so does each case the script fails closed
+on: an edit to the lane's own job in `ci.yml`, to an action that job uses or to
+a top-level key every job shares (`env`), a deleted file that is not one of
+CI's own, a rename across any lane's read set, and a file list that is empty,
+truncated or has a status the script does not know. The cost is when a failure in deferred code
 shows: at the Release PR, where it blocks the release
 ([wp12](wp12-release.md#release-procedure)).
 A change to the code a deferred lane exists for is what its
@@ -963,6 +966,7 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   them to 139 and 155 s in two runs of one pull request. Shard 1 of the second,
   51438772599, was cancelled at its 25 minutes with no check failed. They are a
   `tail` group now (`uiPrograms`), priced by hand at 150 s from those two logs.
+  The `ui_paint_*` programs came later and are in the group too, not priced yet.
   `shardOne` stays at 594 s until the next refit, though it still counts the
   `std/ui` programs its three runs had, so shard 1 is dealt less than its even
   share rather than more.

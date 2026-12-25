@@ -8160,10 +8160,12 @@ ffi.ok:
   `using` handle runs at scope exit is the compiler's call, not the program's,
   and is not captured.
 - **Not a global.** errno is a macro over a thread-local accessor in every
-  libc, so there is no `errno` symbol to declare, and `declare let errno: i32`
-  is the parser's
-  `` a module holds only `function`, `class`, `interface`, `const`, `type`, `enum` and `import`, found `IDENT` ``
-  (`reject_ffi_errno_global`).
+  libc, so there is no `errno` symbol to declare as
+  [a C variable](#a-c-variable-declare-const-and-declare-let), and
+  `declare let errno: i32` is refused:
+  `` `declare let errno` is refused: C's `errno` is a macro over a
+  thread-local, not a variable to link against, so read it with `cErrno()`
+  from `nish:unsafe` `` (NL2921, `reject_ffi_errno_let`).
 - **Refused:** an argument (`` `cErrno` expects exactly 0 arguments, got 1 ``,
   `reject_ffi_errno_arg`), a call without the import (NL2456,
   `reject_ffi_errno_import`), and a freestanding wasm32 build, which has no
@@ -8854,6 +8856,109 @@ ffi.null:
   `new Db()` is NL2806: a program that built one declares the C function that
   makes it instead, or gives the class the fields C lays out.
 
+#### A C variable: `declare const` and `declare let`
+
+**`declare const name: T` reads a variable C defines, and `declare let
+name: T` reads and writes one** (WP99 S8). The symbol is the name, as it is
+for a `declare function`, and the program links whatever defines it:
+
+```ts
+declare const limit: i32
+declare let level: i32
+declare function reload(): void
+
+export const main = (): i32 => {
+  level = limit
+  reload()
+  return level
+}
+```
+
+```llvm
+@limit = external global i32
+@level = external global i32
+  %0 = load i32, i32* @limit
+  store i32 %0, i32* @level
+  call void @reload()
+  %1 = load i32, i32* @level
+```
+
+**Every read is a load where the source makes it, and every write a store.**
+The value is C's to change between any two of them, so it is never folded,
+and a test of it narrows nothing: copy it to a local first
+(`const held = handle`, then `held !== null`). `=`, the compound assignments,
+`++` and `--` all write (`tests/cases/ffi_global`). The load is an ordinary
+one, not a `volatile` one, so LLVM may merge two reads with no call or store
+between them: read a variable a signal handler or a device changes through a
+C function.
+
+**The type is written, and is what C declared**: `i32`, `i64`, `u8`, `u16`,
+`u32`, `u64`, `f32`, `f64`, `boolean` (C's `_Bool`), `CPtr`, an opaque
+`declare class`, either pointer with `| null`, or a `declare class` with
+fields, joined with `& CPtr`. Nothing here checks it against C's own declaration; `nish c-import`
+writes it from the header.
+
+**A `Name` variable is not checked for `NULL`.** A `declare function` that
+returns `Name` is checked at the call, but a read of `declare let held: Cell`
+is the plain load above, and a `NULL` in it goes back to C as a `Cell`.
+Declare the variable `Cell | null` unless C sets it before any Nish code runs
+and never clears it. `nish c-import` writes `| null` for every pointer the
+header does not mark `_Nonnull`.
+
+**A `declare class` with fields declares the struct itself, not a pointer to
+one**, and is written with `& CPtr`: `declare const origin: Point & CPtr` is
+C's `extern struct point origin;`. `Point` is its layout, and the `CPtr` is what
+the name reads as, the struct's address, so
+[`readStruct`](#readstruct-a-struct-out-of-memory-c-owns) copies the fields
+out: `const now: Point = readStruct(origin)`. `readStruct` may panic
+(`ffi-null`), so a default build refuses the call: build with
+`--allow-panics`. This is the only place Nish takes an `&` between types, and
+the only pair: a plain `Point`, a `| null` or a third member is refused
+(`tests/link/ffi_global_struct_bare`). The struct is not written whole, so it
+is never `declare let`. Its layout stays in its module, so an `export` of the
+variable is refused: export a function that returns the field.
+
+Every other variable is exported and imported like a `declare function`, under
+its own name or with `as`, and an importing module reads the same symbol.
+**Only the module that declares a variable writes it**, as a TypeScript import
+is read-only: export a function there that does the write
+(`tests/link/ffi_global_modules`). Two modules may each declare one variable,
+with one type. A struct variable is declared in one module only, because each
+module's `Point` is a type of its own: export a function there that reads it.
+A local or a parameter of the same name hides it, as it hides any module name.
+
+A read or a write charges `ffi` to the function that makes it, so
+`--deny ffi` refuses the program with the chain from `main`
+(`tests/link/ffi_global_deny_ffi`).
+
+| Refused | Code | Case |
+| --- | --- | --- |
+| any C variable in a wasm32 or page module, which links none | NL2920 | `ffi_global_wasm32` |
+| `errno` | NL2921 | `ffi_global_errno`, `reject_ffi_errno_let` |
+| no type annotation | NL2922 | `ffi_global_untyped`, `ffi_global_joined_untyped` |
+| an initialiser: C defines the first value | NL2923 | `ffi_global_initialiser` |
+| a struct variable that is not `Point & CPtr`, is nullable, or is a `declare let` | NL2924 | `ffi_global_struct_bare`, `ffi_global_struct_joined_null`, `ffi_global_struct_joined_more`, `ffi_global_struct_null`, `ffi_global_struct_let` |
+| `string`: a `char *` variable is a `CPtr`, since C may move or free the text between two reads | NL2925 | `ffi_global_string` |
+| an imported C variable used as a type | NL2926 | `ffi_global_import_type` |
+| any other type: an array, a class, `void`, or `&` on a type that is not a struct, an opaque class included | NL2927 | `ffi_global_array`, `ffi_global_void`, `ffi_global_joined_scalar`, `ffi_global_joined_opaque` |
+| a write to a `declare const` | NL2928 | `ffi_global_const_write`, `ffi_global_const_bump` |
+| a write to an imported variable | NL2929 | `ffi_global_import_write`, `ffi_global_import_compound`, `ffi_global_import_bump` |
+| an `export` of a struct variable | NL2930 | `ffi_global_struct_export` |
+| a ranged integer, a promise C never made | NL2385 | `ffi_global_range` |
+| a name that starts `nish_` | NL2220 | `ffi_global_nish_prefix` |
+| a write in a program with threads | NL3069 | `ffi_global_threads`, `ffi_global_threads_flag` |
+| `main`, `_start`, or a C library function the compiler or its runtime calls: other C library names are not checked | NL3070 | `ffi_global_libc_function`, `ffi_global_main`, `ffi_global_start` |
+| two declarations of one variable whose types differ | NL3071 | `ffi_global_two_types`, `ffi_global_two_structs` |
+| a function with the variable's name, unless it is private to a module that names no such variable (`ffi_global_private_function`) in a build without `--no-strict-exports` | NL3072 | `ffi_global_function_clash`, `ffi_global_alias_clash`, `ffi_global_public_function` |
+
+**A program with threads reads a C variable and never writes one.** Nothing in
+the declaration says which thread owns it, so a write under `--threads`, or in
+any module of a program that imports `nish/threads`, is NL3069: set it through
+a C function that takes the library's own lock. A read is accepted, because a
+variable set once at start-up is the common case
+(`tests/link/ffi_global_threads_read`), but it is a plain load: a variable
+another thread may be writing is read through a C function too.
+
 #### A binding exported from one module
 
 **One module may hold a C library's binding and export it: an exported
@@ -9491,10 +9596,10 @@ for (const { x, y } of points) { ... }
 - **A `for...of` head** destructures each element of an array
   (`destructure_for_of`). Over a `Set` or an iterator it is NL2785
   (`reject_destructure_for_of_set`). Over a `Map` it is NL2375, the
-  refusal any `for...of` over a `Map` gets, before the pattern is read: a
-  `Map`'s entries are `[key, value]` pairs of two types, a tuple, which this
-  version does not have (`reject_destructure_for_of_map`,
-  `reject_map_iter_entries`).
+  refusal any `for...of` over a `Map` gets, before the pattern is read:
+  `m.forEach((value, key) => ...)` visits each key with its value, and a walk
+  of `m.keys()` with `m.get(k)` is the one that can stop early
+  (`reject_destructure_for_of_map`, `reject_map_iter_entries`).
 - A name is a fresh local: `let` names may be assigned, `const` names may
   not. A struct's fields are read through its pointer, so
   `const { x } = p` on a stack-allocated `p` costs one load
@@ -11324,7 +11429,7 @@ Reference: [`nish:unsafe`](reference/nish-unsafe.md).
 | `wrappingMul(a: T, b: T): T` | `mul`, never `nsw` and never checked | none | `unsafe_wrapping`; `reject_unsafe_type` |
 | `readCString(p: CPtr): string` | a NULL test that panics `ffi-null`, then a call to `@nish.ffi.str`, the scan-and-copy a `string` result of a `declare function` uses ([`readCString`](#readcstring-a-string-out-of-a-buffer-c-owns)) | read; allocates; may panic | `ffi_owned_string`, `panics_ffi_read_cstring_null`; `reject_unsafe_read_cstring`, `reject_ffi_owned_string_arena` |
 | `readStruct(p: CPtr): T` | a NULL test that panics `ffi-null`, then `nish_alloc_struct` of the layout's size and one `llvm.memcpy` into it, `T` the `declare class` the context names ([`readStruct`](#readstruct-a-struct-out-of-memory-c-owns)) | read; allocates; may panic | `ffi_struct_read`, `panics_ffi_read_struct_null`; `reject_unsafe_read_struct_context`, `_null`, `_type_args` |
-| `cErrno(): i32` | a `load i32` of `@nish_errno_slot`; naming it brackets every `declare function` call with a zero of errno and a save into the slot ([`cErrno`](#cerrno-the-errno-a-c-call-left)) | read | `ffi_errno`, `ffi_errno_threads`; `reject_ffi_errno_arg`, `reject_ffi_errno_import`, `reject_ffi_errno_wasm`, `reject_ffi_errno_global` |
+| `cErrno(): i32` | a `load i32` of `@nish_errno_slot`; naming it brackets every `declare function` call with a zero of errno and a save into the slot ([`cErrno`](#cerrno-the-errno-a-c-call-left)) | read | `ffi_errno`, `ffi_errno_threads`; `reject_ffi_errno_arg`, `reject_ffi_errno_import`, `reject_ffi_errno_wasm`, `reject_ffi_errno_let` |
 | `readCBytes(p: CPtr, n: i32): u8[]` | the check that `n` is not negative, unless it is proven, then a new `u8[]` of `n` bytes and one `llvm.memcpy` into it ([`readCBytes`](#readcbytes-and-writecbytes-bytes-copied-out-of-and-into-c-memory)) | read; allocates; may panic | `ffi_bytes`, `panics_ffi_read_c_bytes_count`; `reject_unsafe_c_bytes`, `reject_ffi_bytes_arena`, `reject_ffi_read_c_bytes_deny` |
 | `writeCBytes(p: CPtr, src: readonly u8[]): void` | one `llvm.memmove` of `src.length` bytes to `p`; a statement | write | `ffi_bytes`; `reject_unsafe_c_bytes`, `reject_ffi_write_c_bytes_deny` |
 
@@ -15494,13 +15599,17 @@ written in Nish in [`std/collections.ts`](../std/collections.ts), which a
 module loads by naming `Map` or `Set` in a type or after `new`, and the layout
 and every decision below are [wp32-map.md](wp32-map.md)'s.
 
-- **The members are JavaScript's, less what this version defers**
+- **The members are JavaScript's, less what Nish refuses**
   (`tests/cases/map_key_str`, `set_str`). `size` cannot be assigned:
   `` `size` of `Map<string, i32>` is read-only `` (`reject_map_size_assign`).
   What `get` answers, and the iterators `keys()` and `values()`, have rules of
-  their own, below. There is no `entries`, because a `[key, value]` pair is a
-  two-type tuple (`reject_map_entries`, `reject_map_iter_entries_call`):
-  `m.forEach((value, key) => ...)` visits each key with its value.
+  their own, below. A `Map` or `Set` has no `entries`
+  (`reject_map_entries`, `reject_map_iter_entries_call`):
+  `m.forEach((value, key) => ...)` visits each key with its value, and
+  `for...of` walks a `Set`'s elements. A walk that has to stop early, or to
+  assign a local of the function around it, walks `m.keys()` and calls
+  `m.get(k)`: a `forEach` callback cannot `break`, `return` from that function,
+  assign its locals or read its `let`s.
 - **`forEach` is the `for...of` walk with the callback inlined.**
   The checker rewrites the call to a template of `std/collections.ts`
   (`forEachEntry`, `forEachValue`, `forEachElement`), whose body is the
@@ -15829,10 +15938,12 @@ and every decision below are [wp32-map.md](wp32-map.md)'s.
     | a `return`, or a concise arrow body | ` cannot be returned` | `reject_map_iter_returned` (NL2374) |
     | anywhere else, a dropped result or an uncalled `m.keys` included | `` can only be the iterable of a `for...of` `` | `reject_map_iter_statement`, `reject_map_iter_uncalled`, `reject_map_values` (NL2358) |
 
-    `for (const e of m)` over a `Map` itself would walk `entries()`, whose
-    `[key, value]` pairs are two-type tuples:
-    `` `for...of` over `Map<string, i32>` needs `entries()` ``, with the
-    rewrite, `for (const k of m.keys())` (`reject_map_iter_entries`, NL2375).
+    `for...of` over a `Map` itself is refused:
+    `` `for...of` over `Map<string, i32>` is refused ``, with every rewrite,
+    `for (const k of m.keys())` (with `m.get(k)`, the walk of keys and values
+    that can stop early), a walk of `values()`, or
+    `forEach((value, key) => ...)`, which visits each key with its value
+    (`reject_map_iter_entries`, NL2375).
     It reports once: the variable is an error that its body reads without a
     second report (`reject_map_iter_recovery`). A spread is refused as it is
     in any array literal (`reject_map_iter_spread`, NL2237), `for...in` is Phase 0's NL1056 as it is over
