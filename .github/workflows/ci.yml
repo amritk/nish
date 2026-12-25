@@ -243,15 +243,12 @@ jobs:
     needs: scope
     if: needs.scope.outputs.shards != '[]'
     runs-on: ${{ matrix.os }}
-    # 25 minutes, up from 15: shard 1 took 14m49s on main at 6e11fa6b once
-    # #663 added about 3 s of clang -O2 to each program that imports p256, so
-    # a 15-minute limit cancelled it. With four shards, shard 1 alone ran the
-    # twelve minutes of sections after the tests/link programs and took 21
-    # minutes (run 41882940444). Those sections are now dealt too, nine ways,
-    # by the costs in tests/shard-costs.json (regenerated from that run), so
-    # each shard takes about nine; the limit stays as headroom while the
-    # table drifts.
-    timeout-minutes: 25
+    # 40 minutes, up from 25: shard 1 was cancelled at 25 on slow runners with
+    # no check failed (issue #4003), which fails ci-gate. The higher limit lets
+    # a slow run finish and makes nothing faster; the shards are dealt nine
+    # ways by the costs in tests/shard-costs.json (docs/wp10-ci.md, "Shards
+    # and time limits").
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:

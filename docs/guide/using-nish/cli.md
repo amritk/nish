@@ -255,6 +255,12 @@ likely to add to it:
   from the page. Repeat it for each one; a root `package.json`'s
   `"nish": { "host": [...] }` names them too. A native or WASI build that
   imports one is refused.
+- **`--memories 1` or `--memories 2`** — how many memories a
+  `--target wasm32` page module links with. `2`, the default (one under
+  `--threads`), keeps the arena in a memory the page cannot reach; `1` is
+  the module Safari runs, and the one the `wasm` profile links. Pass the
+  same count to `build.sh`:
+  [In a browser](interop.md#in-a-browser). Any other value exits 2.
 
 ### Optimizing a build with a profile
 

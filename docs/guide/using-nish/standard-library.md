@@ -3533,7 +3533,8 @@ the same calls give the same samples on every run.
 
 `nish/host/game` is the memory a game built with `--target wasm32` shares with
 the page that runs it. Each piece is module storage, which the page reads and
-writes in place through the loader's `views().storage`:
+writes through the loader's `views().storage` (in a two-memory module, a copy
+brought up to date at the edges of each call):
 
 | Storage | Written by | Holds |
 | --- | --- | --- |
@@ -3563,6 +3564,9 @@ To run on a page, compile with `--target wasm32` and link with
 which exports the storage for the loader. Pin the memory with `--memory <MiB>`
 so the page's views of it never go stale: the storage alone is about 2.5 MB
 (the frame is 2 MB), so give it at least 4 MiB plus what the game allocates.
+A two-memory module (the default) also exports the memory the page reads, which
+holds a copy of that storage and the exchange area (`--exchange`, 1 MiB unless
+you pass it), so the page's footprint is `--memory` plus about 3.5 MB.
 The `GAME_*` names are the keys the page reads, so keep them for this module.
 When two modules declare storage of one name, the later one's is keyed by its
 symbol instead, and a program's own `GAME_FRAME` could move this module's off

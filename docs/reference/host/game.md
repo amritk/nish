@@ -2,7 +2,7 @@
 
 # nish/host/game
 
-The memory a game built for `wasm32` shares with the page that runs it: the frame it draws, the input the page feeds it, the sounds it asks for and the samples the page plays them from. Every piece is module storage, so the page reaches it in place through the loader's `views().storage` (the keys below are the storage's names) and nothing is copied across the boundary in either direction.
+The memory a game built for `wasm32` shares with the page that runs it: the frame it draws, the input the page feeds it, the sounds it asks for and the samples the page plays them from. Every piece is module storage, so the page reaches it through the loader's `views().storage` (the keys below are the storage's names). In a one-memory module the page reads it in place; in a two-memory module (the default) it reads a copy the module brings up to date at the edges of each call.
 
 ```ts
 import {
@@ -172,10 +172,13 @@ synthesizes the sound (with `nish/synth`, say) and hands it to
 A page's game is compiled with `--target wasm32` and
 linked by `scripts/build.sh` with `--profile wasm-host`, which exports the
 storage above for the loader's `views()`, and `--memory <MiB>`, which pins
-the memory so those views never go stale. The
+the module's own memory so those views never go stale. The
 storage alone is about 2.5 MB (`GAME_FRAME` 2 MB, `GAME_SAMPLES` 384 KB,
 the rings 2 KB), so pin at least 4 MiB, more for what the game itself
-allocates. The `GAME_*` names are the page's keys and are reserved: when
+allocates. A two-memory module (the default) also exports a second memory
+the page reads: a copy of that storage plus the exchange area
+(`--exchange`, 1 MiB by default), about 3.5 MB more. The `GAME_*` names
+are the page's keys and are reserved: when
 two modules declare storage of one name, the later module's is keyed by its
 symbol instead, so a program's own `GAME_FRAME` could move this module's
 off the key the page reads.
