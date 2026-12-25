@@ -18,7 +18,13 @@ const PLAIN = {
     files: ["bench/fast.ts", "examples/show.ts", "tests/suite/unread.js"],
     lists: ["tests/link", "tests/data"],
   },
-  delta: { files: ["scripts/tool.mjs", "std/orphan.ts", "tests/nish-cmp.js"], lists: ["**"] },
+  delta: {
+    files: [
+      ...["scripts/tool.mjs", "std/orphan.ts", "std/shown.ts", "tests/nish-cmp.js"],
+      ...["docs/IR_COOKBOOK.md", "docs/cookbook/page.ts", "tests/smoke/run.js", "tests/allow-panics.js"],
+    ],
+    lists: ["**"],
+  },
   selfHosting: { everything: true },
 }
 
@@ -28,6 +34,7 @@ const small = {
     ...["docs/guide/a.md", "docs/guide/b.md", "bench/fast.ts", "examples/show.ts", "scripts/tool.mjs"],
     ...["std/leaf.ts", "std/middle.ts", "std/compiler.ts", "std/math.ts", "std/orphan.ts", "src/cli.ts"],
     ...["tests/cases/one.ts", "tests/cases/one.out", "tests/cases/two.ts", "tests/data/seed.txt"],
+    ...["tests/cases/one.v2.ts", "tests/cases/one.v2.out", "std/shown.ts", "docs/cookbook/page.ts"],
     ...["tests/link/pair/main.ts", "tests/link/pair/part.ts", "tests/link/solo/main.ts"],
     ...["tests/link/refused/main.ts", "tests/link/refused/expected.err"],
     ...["tests/suite/first.js", "tests/suite/second.js", "tests/suite/cases.js", "tests/suite/link.js"],
@@ -43,13 +50,14 @@ const small = {
     "tests/suite/link.js": ["gamma"],
     "tests/suite/unread.js": [],
   },
-  cases: new Set(["one", "two"]),
+  cases: new Set(["one", "one.v2", "two"]),
   links: new Set(["pair", "solo", "refused"]),
   refused: new Set(["refused"]),
   importers: new Map([
     ["std/leaf.ts", ["std/middle.ts", "tests/cases/two.ts"]],
     ["std/middle.ts", ["tests/link/pair/main.ts", "examples/show.ts"]],
     ["std/compiler.ts", ["src/cli.ts", "tests/link/solo/main.ts"]],
+    ["std/shown.ts", ["docs/cookbook/page.ts"]],
     ["tests/data/seed.txt", ["tests/link/solo/main.ts"]],
   ]),
   compiler: new Set(["src/cli.ts", "std/compiler.ts"]),
@@ -89,6 +97,8 @@ const TABLE = {
     ONLY({ sections: "beta selfHosting", cases: "one" }),
   ],
   "a golden case's expected output: the case": [["tests/cases/one.out"], ONLY({ cases: "one" })],
+  "a case's file with two suffixes: the case": [["tests/cases/one.wasm.out"], ONLY({ cases: "one" })],
+  "a case with a dot in its name: that case": [["tests/cases/one.v2.out"], ONLY({ cases: "one.v2" })],
   "one link program: no other": [["tests/link/pair/part.ts"], ONLY({ links: "pair" })],
   "a refused link program: the self-hosting section too": [
     ["tests/link/refused/expected.err"],
@@ -99,7 +109,10 @@ const TABLE = {
     ONLY({ sections: "beta", links: "solo" }),
   ],
   "one area of the suite: its sections": [["tests/suite/first.js"], ONLY({ sections: "alpha beta" })],
-  "the cases' area: every case": [["tests/suite/cases.js"], ONLY({ sections: "beta", cases: "one two" })],
+  "the cases' area: every case": [
+    ["tests/suite/cases.js"],
+    ONLY({ sections: "beta", cases: "one one.v2 two" }),
+  ],
   "the link programs' area: every one": [
     ["tests/suite/link.js"],
     ONLY({ sections: "gamma", links: "pair refused solo" }),
@@ -110,6 +123,30 @@ const TABLE = {
   "an example: its readers and the examples job": [
     ["examples/show.ts"],
     ONLY({ sections: "gamma selfHosting", extra: "examples" }),
+  ],
+  "the cookbook: the examples job, which checks it": [
+    ["docs/IR_COOKBOOK.md"],
+    ONLY({ sections: "delta", extra: "examples" }),
+  ],
+  "a cookbook program: the examples job": [
+    ["docs/cookbook/page.ts"],
+    ONLY({ sections: "delta selfHosting", extra: "examples" }),
+  ],
+  "a script: the examples job, which runs some": [
+    ["scripts/tool.mjs"],
+    ONLY({ sections: "delta selfHosting", extra: "examples" }),
+  ],
+  "a smoke test: the examples job, which runs them": [
+    ["tests/smoke/run.js"],
+    ONLY({ sections: "delta", extra: "examples" }),
+  ],
+  "the panics allowed: the examples job, which reads them": [
+    ["tests/allow-panics.js"],
+    ONLY({ sections: "delta selfHosting", extra: "examples" }),
+  ],
+  "a library module only the cookbook imports: the examples job": [
+    ["std/shown.ts"],
+    ONLY({ sections: "delta selfHosting", extra: "examples" }),
   ],
   "a benchmark: its readers": [["bench/fast.ts"], ONLY({ sections: "gamma selfHosting" })],
   "a library module: every importer, through others": [
@@ -280,8 +317,9 @@ export const checkoutFailures = (ciScope, root, tree = ciScope.readTree(root)) =
   }
   for (const link of tree.links) {
     const r = of(`tests/link/${link}/main.ts`)
-    if (r.suite.links.join() !== link && !r.suite.links.every((l) => reads(root, l, `tests/link/${link}`))) {
-      wrong.push(`tests/link/${link}: builds ${r.suite.links}`)
+    const { links } = r.suite
+    if (!links.includes(link) || !links.every((l) => l === link || reads(root, l, `tests/link/${link}`))) {
+      wrong.push(`tests/link/${link}: builds ${links.join() || "none"}`)
     }
     if (r.suite.everything !== null) {
       wrong.push(`tests/link/${link}: ${r.suite.everything}`)
@@ -305,13 +343,37 @@ export const checkoutFailures = (ciScope, root, tree = ciScope.readTree(root)) =
     }
     wrong.push(...dealtWrong(r.suite, r.lanes, tree, ciScope.planTests).map((w) => `${f}: ${w}`))
   }
-  // The other half of a module that has one per target.
-  for (const f of std) {
-    const base = f.replace(/\.(?:wasm32|windows)\.ts$/, ".ts")
-    const { suite } = of(f)
-    const missing = (direct.get(base) ?? []).filter(([list, name]) => !suite[list].includes(name))
-    if (base !== f && missing.length > 0) {
-      wrong.push(`${f}: leaves out ${missing.map(([, name]) => name).join(", ")}, which import ${base}`)
+  // A module's file for one target is read by whatever reads the module.
+  const targets = std.flatMap((f) => {
+    const [, base, target] = /^(.*)\.(wasm32|windows)\.ts$/.exec(f) ?? []
+    return tree.files.has(`${base}.ts`) ? [[f, `${base}.ts`, target]] : []
+  })
+  for (const [f, base] of targets) {
+    const [half, all] = [of(f).suite, of(base).suite]
+    const missing = ["links", "cases"].flatMap((list) => all[list].filter((n) => !half[list].includes(n)))
+    if (missing.length > 0 || (all.examples && !half.examples)) {
+      wrong.push(`${f}: leaves out ${missing.length} programs or the examples, which import ${base}`)
+    }
+  }
+  if (new Set(targets.map(([, , target]) => target)).size !== 2) {
+    wrong.push(`found only the target files ${targets.map(([f]) => f)}`)
+  }
+  // The programs the `windows-native` job runs come from this section.
+  const native = [...tree.files].filter((f) => /^tests\/(windows|link\/windows_\w+)\//.test(f))
+  for (const f of native) {
+    const { suite, lanes } = of(f)
+    if (!lanes.windows || (suite.everything === null && !suite.sections.includes("sqliteLink"))) {
+      wrong.push(`${f}: does not start windows-native with programs to run`)
+    }
+  }
+  if (native.length === 0) {
+    wrong.push("found no file of the windows-native job")
+  }
+  // This file's own checks have made-up sections in their strings.
+  for (const [f, keys] of Object.entries(tree.areas)) {
+    const unknown = [...new Set([...keys, ...of(f).suite.sections])].filter((k) => !tree.sections.includes(k))
+    if (unknown.length > 0) {
+      wrong.push(`${f}: names ${unknown}, which tests/run.js refuses`)
     }
   }
   // A case opens a file by its path from the repository, and by its directory.
@@ -377,11 +439,24 @@ const programs = (tree) =>
 /** TypeScript's own reading of a file's imports. */
 const tsImports = (text) => ts.preProcessFile(text, true, false).importedFiles.map((i) => i.fileName)
 
+/** The same from a whole parse: slower, and right where the quick reading loses its place in a file. */
+const parsedImports = (text) =>
+  ts
+    .createSourceFile("a.ts", text, ts.ScriptTarget.Latest)
+    .statements.map((s) => s.moduleSpecifier?.text)
+    .filter(Boolean)
+
+/** The compiler's sources that hold a Nish program as text, and what it imports: the script counts it as theirs. */
+const EMBEDDED = { "src/driver/upgrade.ts": "nish/release", "src/driver/watch.ts": "nish/text" }
+
 /** Whether an import names a file of this repository; a refused case may import one there is none of. */
 const names = (tree, file, spec) =>
   spec.startsWith("nish") || tree.files.has(`${path.posix.join(path.posix.dirname(file), spec)}.ts`)
 
-/** For each `std/` module, the cases and link programs that import it by its `nish/` name, as TypeScript reads them. */
+/** The two `nish:` modules written in Nish, spelled out so the script's own list is checked against them. */
+const IN_STD = { "nish:region": "std/region.ts", "nish:secret": "std/secret.ts" }
+
+/** For each `std/` module, the cases and link programs that import it by its `nish/` or `nish:` name, as TypeScript reads them. */
 const directImporters = (root, tree) => {
   const direct = new Map()
   for (const file of programs(tree).filter((f) => f.startsWith("tests/"))) {
@@ -392,8 +467,9 @@ const directImporters = (root, tree) => {
     if (!(kase || tree.links.has(link)) || fs.lstatSync(at).isSymbolicLink()) {
       continue
     }
-    for (const spec of tsImports(fs.readFileSync(at, "utf8")).filter((s) => s.startsWith("nish/"))) {
-      const module = `std/${spec.slice("nish/".length)}.ts`
+    for (const spec of tsImports(fs.readFileSync(at, "utf8"))) {
+      const module =
+        IN_STD[spec] ?? (spec.startsWith("nish/") ? `std/${spec.slice("nish/".length)}.ts` : null)
       direct.set(module, [...(direct.get(module) ?? []), user])
     }
   }
@@ -414,10 +490,16 @@ export const graphFailures = (ciScope, root, tree = ciScope.readTree(root)) => {
   for (const file of files) {
     const text = fs.readFileSync(path.join(root, file), "utf8")
     const got = ciScope.importsOf(text)
-    // One more than TypeScript finds costs a run and hides nothing.
-    const missed = tsImports(text).filter((s) => !got.includes(s) && names(tree, file, s))
+    const read = tsImports(text)
+    const missed = read.filter((s) => !got.includes(s) && names(tree, file, s))
     if (missed.length > 0) {
       wrong.push(`${file}: misses its import of ${missed}`)
+    }
+    const extra = got.filter((s) => !read.includes(s))
+    const real = extra.length === 0 ? [] : [...parsedImports(text), EMBEDDED[file]]
+    const invented = extra.filter((s) => !real.includes(s))
+    if (invented.length > 0) {
+      wrong.push(`${file}: has no import of ${invented}`)
     }
   }
   if (files.length < 1000) {
@@ -446,6 +528,16 @@ export const graphFailures = (ciScope, root, tree = ciScope.readTree(root)) => {
     wrong.push(`the checker loads ${implicit} without an import, the script lists ${listed}`)
   }
   return wrong
+}
+
+/** Whether `run` throws an error that says `text`. */
+const throws = (run, text) => {
+  try {
+    run()
+    return false
+  } catch (err) {
+    return err.message.includes(text)
+  }
 }
 
 /** The names a step of ci.yml goes by, `contains(<the shard's needs>, '<name>')`. */
@@ -518,6 +610,19 @@ export const planFailures = (ciScope, root, dealt, tree = ciScope.readTree(root)
     }
     if (!isDeepStrictEqual(ciScope.readTree(sparse), tree)) {
       wrong.push("the scope job's checkout reads as another repository")
+    }
+    // A table that lacks a section is refused, not read as one nothing selects.
+    const table = path.join(sparse, "tests/section-reads.json")
+    const sparseReads = JSON.parse(fs.readFileSync(table, "utf8"))
+    delete sparseReads.sections.bench
+    fs.rmSync(path.join(sparse, "tests"))
+    fs.mkdirSync(path.join(sparse, "tests"))
+    for (const name of fs.readdirSync(path.join(root, "tests")).filter((n) => n !== "section-reads.json")) {
+      fs.symlinkSync(path.join(root, "tests", name), path.join(sparse, "tests", name))
+    }
+    fs.writeFileSync(table, JSON.stringify(sparseReads))
+    if (!throws(() => ciScope.readTree(sparse), "no row for bench")) {
+      wrong.push("a table with no row for a section is read as if it had one")
     }
   } catch (err) {
     wrong.push(`the scope job's checkout cannot be read: ${err.message}`)

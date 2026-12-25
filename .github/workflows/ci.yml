@@ -228,6 +228,8 @@ jobs:
       # The --delegate-* flags for the checks another job of this run makes:
       # none for a job that is off.
       delegate: ${{ steps.scope.outputs.delegate }}
+      # `runtime-net`'s own flag, empty unless the shards run the whole suite.
+      delegate_ir: ${{ steps.scope.outputs.delegate_ir }}
       # The sections a receipt left to CI, a JSON list that is empty on every
       # run no receipt spoke for (docs/wp10-ci.md, "A receipt for checks
       # already run").
@@ -365,9 +367,9 @@ jobs:
         # change.
         os: [ubuntu-latest] # , macos-latest -- see the four checks above
         # `npm test` is split nine ways by `--shard` (tests/run.js, "Shards"):
-        # shard 1 runs the sections after the tests/link programs that are not
-        # dealt (`DEALT_SECTIONS`), shard 2 the `simd` group some steps below
-        # read, and the programs and the other sections are dealt by their
+        # in a run of everything, shard 1 runs the sections after the
+        # tests/link programs that are not dealt (`DEALT_SECTIONS`), shard 2
+        # the `simd` group some steps below read, and the programs and the other sections are dealt by their
         # cost in tests/shard-costs.json so that the nine finish together.
         # One unsharded run took 25 minutes. The `/9` in the Test step is
         # `SHARDS` in scripts/ci-scope.mjs, and a check in tests/run.js holds
@@ -929,7 +931,7 @@ jobs:
   # examples: the checks that drive a linked compiler over examples/ and
   # docs/IR_COOKBOOK.md rather than through `npm test`: the smoke test, the IR
   # cookbook staleness check and the binary size table. They ran after the
-  # suite on test shard 1, about 80 s on the critical path of every run; here
+  # suite on the first test shard, about 80 s on the critical path of every run; here
   # they run beside the shards on their own runner. The compiler comes from
   # the same cache key the shards link (tests/self/compiler-cache.js), so it is
   # the binary the suite tests. It runs when the whole suite does, and
@@ -1550,7 +1552,7 @@ jobs:
       # src/ linked by this row's seed into build/self/compile -- the same
       # `--link` the cache action makes, so it comes through the cache, keyed
       # on this row's seed. Where that seed is the one the `test` job fetches,
-      # the key is the `test` job's and the binary is the one its shard 1 saved.
+      # the key is the `test` job's and the binary is the one its first shard saved.
       - name: Build the candidate
         uses: ./.github/actions/compiler-cache
         with:
@@ -1656,7 +1658,7 @@ jobs:
 
       # The same seed, and the same compiler `npm test` builds in the `test`
       # job; see there. It comes through the same cache, so on a hit this job
-      # reuses the binary the `test` job's shard 1 saved.
+      # reuses the binary the `test` job's first shard saved.
       - name: Fetch the seed
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1929,6 +1931,7 @@ jobs:
     name: runtime-net (macos-latest, shard ${{ matrix.shard }}/3)
     # Disabled with macOS CI: it kept failing. Delete this line to bring it back.
     if: false
+    needs: scope
     runs-on: macos-latest
     timeout-minutes: 20
     strategy:
@@ -2009,16 +2012,19 @@ jobs:
       # `--delegate-ir-checks`: a mac links and runs each program, which is
       # what only a mac can answer, and leaves every check of the compile (the
       # goldens, llvm-as and opt, declares, --emit-panics, the programs that
-      # are a rejection alone) to the `test` job, which makes them for every
-      # program on Linux with the same compiler. tests/run.js counts them as
-      # delegated, and fails if the `test` job stops running every program.
+      # are a rejection alone) to the `test` job, which makes them on Linux
+      # with the same compiler. The flag comes from `scope`, which gives it
+      # only when the `test` job runs every program; otherwise this job makes
+      # them itself. tests/run.js counts them as delegated.
       - name: The net_ sections, natively on Darwin
         if: ${{ !cancelled() }}
         env:
           SHARD: ${{ matrix.shard }}
+          DELEGATE_IR: ${{ needs.scope.outputs.delegate_ir }}
         run: |
           set -o pipefail
-          node tests/run.js net_ --shard "$SHARD/3" --delegate-ir-checks | tee "$RUNNER_TEMP/net.log"
+          read -ra delegate <<< "$DELEGATE_IR" || true
+          node tests/run.js net_ --shard "$SHARD/3" "${delegate[@]}" | tee "$RUNNER_TEMP/net.log"
           grep -E '^[1-9][0-9]* passed, 0 failed(, [0-9]+ delegated)?\.$' "$RUNNER_TEMP/net.log"
           if grep -E '^SKIP  ' "$RUNNER_TEMP/net.log"; then exit 1; fi
 
@@ -2658,7 +2664,7 @@ jobs:
       # runtime_sanitize run below copies it from build/cache rather than
       # linking one of its own. stage2 is not needed: the
       # `bootstrap (x86_64-linux)` row asserts IR(stage1) == IR(stage2).
-      # The `test` job's shard 1 saves a miss; this job only reads.
+      # The `test` job's first shard saves a miss; this job only reads.
       - name: The compiler under test
         timeout-minutes: 10
         uses: ./.github/actions/compiler-cache

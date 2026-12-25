@@ -157,7 +157,7 @@ test is **data, not code**: a source file next to the output it must produce.
   records a check that another job of the same CI run proves with the same
   inputs on the same platform; the summary then ends `…, K delegated.` and
   names the job, and the run is only as green as that job is. CI's `test`
-  job passes two: `--delegate-fixed-point` leaves the bootstrap's fixed
+  job passes two, each only while the job it names runs: `--delegate-fixed-point` leaves the bootstrap's fixed
   point to the `bootstrap (x86_64-linux)` row, which asserts the same two
   equalities with the same seed, and `--delegate-sanitizers` leaves the
   `runtime_sanitize` rows and the fuzz replays to `fuzz-smoke`. A third,

@@ -1000,13 +1000,17 @@ const reached = (starts, edges) => {
 
 /**
  * The section keys a file of `tests/suite/` holds.
+ * A file that tests this reading has such calls in its strings, so a name that
+ * is no section is left out: `tests/run.js` would refuse the whole run for it.
  *
  * @param {string} text the file
+ * @param {string[]} sections every section's key
  * @returns {string[]} each key once
  */
-const areaKeys = (text) => [
-  ...new Set([...text.matchAll(/\b(?:picks|dealtHere)\(\s*"(\w+)"\s*\)/g)].map((m) => m[1])),
-]
+const areaKeys = (text, sections) => {
+  const named = [...text.matchAll(/\b(?:picks|dealtHere)\(\s*"(\w+)"\s*\)/g)].map((m) => m[1])
+  return [...new Set(named)].filter((key) => sections.includes(key))
+}
 
 /**
  * What the selection reads of a checkout. It throws on whatever it cannot
@@ -1030,17 +1034,18 @@ export const readTree = (dir = root) => {
       importers.set(to, [...(importers.get(to) ?? []), from])
     }
   }
+  const sections = sectionKeys(dir)
   const stems = (re) => new Set(files.flatMap((f) => re.exec(f)?.[1] ?? []))
   const tree = {
     files: new Set(files),
     startup: reads.startup,
     rows: reads.sections,
     costs,
-    sections: sectionKeys(dir),
+    sections,
     areas: Object.fromEntries(
       files
         .filter((f) => /^tests\/suite\/[^/]+\.js$/.test(f))
-        .map((f) => [f, areaKeys(fs.readFileSync(path.join(dir, f), "utf8"))])
+        .map((f) => [f, areaKeys(fs.readFileSync(path.join(dir, f), "utf8"), sections)])
     ),
     cases: stems(/^tests\/cases\/([^/]+)\.ts$/),
     links: stems(/^tests\/link\/([^/]+)\/main\.ts$/),
@@ -1121,12 +1126,18 @@ const EXAMPLES_READS = [
 /** The statuses under which a file is new, so the directory it is in lists differently. */
 const NEW = ["added", "copied"]
 
-/** The case or the link program a file belongs to, as a list and a name, or null. */
+/**
+ * The case or the link program a file belongs to, as a list and a name, or
+ * null. A case may have a dot in its name, so a file is the longest one's that
+ * its own name starts with.
+ */
 const programOf = (file, tree) => {
-  const [, kase] = /^tests\/cases\/([^/.]+)\.[^/]+$/.exec(file) ?? []
+  const [, name] = /^tests\/cases\/([^/]+)$/.exec(file) ?? []
   const [, link] = /^tests\/link\/([^/]+)\//.exec(file) ?? []
-  if (tree.cases.has(kase)) {
-    return ["cases", kase]
+  for (let at = name?.lastIndexOf(".") ?? -1; at > 0; at = name.lastIndexOf(".", at - 1)) {
+    if (tree.cases.has(name.slice(0, at))) {
+      return ["cases", name.slice(0, at)]
+    }
   }
   return tree.links.has(link) ? ["links", link] : null
 }
@@ -1400,6 +1411,19 @@ export const delegateFlags = (lanes) =>
     ...(lanes.fuzz ? ["--delegate-sanitizers"] : []),
     "--delegate-bench-timing",
   ].join(" ")
+
+/**
+ * `--delegate-ir-checks` for the `runtime-net` job, which leaves the checks of
+ * each program's compile to the `test` shards. A plan of lists may not run
+ * every program that job runs, so only a run of the whole suite takes them.
+ *
+ * @param {ReturnType<typeof planTests>} planned the plan
+ * @returns {string} the flag, or nothing
+ */
+export const delegateIr = ({ shards, plan }) =>
+  shards.length === SHARDS && shards.every((n) => plan[`s${n}`].args === `--shard ${n}/${SHARDS}`)
+    ? "--delegate-ir-checks"
+    : ""
 
 /**
  * Reads a pull request's changed files from the REST API, every page.
@@ -1782,7 +1806,7 @@ export const TRAILER = "Checked-Locally"
  * `voidedBy` refuses by a rule of its own. A change to one voids a
  * receipt: what ran on the author's machine and what CI would run differ by
  * the change itself. A split-out section file (`tests/suite/<area>.js`) is not
- * one, or no change to a test could carry a receipt.
+ * one, though the list of them (`sections.js`) is, or no change to a test could carry a receipt.
  */
 export const RECEIPT_VOIDS = [
   "scripts/ci-local.mjs",
@@ -1796,6 +1820,7 @@ export const RECEIPT_VOIDS = [
   "package.json",
   "package-lock.json",
   "tests/suite/harness.js",
+  "tests/suite/sections.js",
   "tests/pool.js",
   "tests/link-results.js",
   "tests/shard-costs.json",
@@ -2162,7 +2187,8 @@ const emit = ({ full, lanes, rows, deferred: deferredOff, suite }, receipt) => {
   // `windows-native` runs the programs a section of the suite builds.
   const built = suite.everything !== null || suite.sections.includes(WINDOWS_SECTION)
   const written = { ...lanes, windows: lanes.windows && built }
-  const { shards, plan } = planTests(suite, written, receipt.rest)
+  const planned = planTests(suite, written, receipt.rest)
+  const { shards, plan } = planned
   const { examples } = suite
   const off = Object.keys(lanes).filter((k) => !lanes[k] && !deferredOff.includes(k))
   const parts = []
@@ -2198,6 +2224,7 @@ const emit = ({ full, lanes, rows, deferred: deferredOff, suite }, receipt) => {
     `shards=${JSON.stringify(shards)}`,
     `plan=${JSON.stringify(plan)}`,
     `delegate=${delegateFlags(written)}`,
+    `delegate_ir=${delegateIr(planned)}`,
     `rest=${JSON.stringify(receipt.rest ?? [])}`,
     `examples=${examples}`,
     `why=${why.replace(/[\r\n]+/g, " ")}`,

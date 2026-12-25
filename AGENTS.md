@@ -260,7 +260,7 @@ A green pull request has also not run the deferred lanes (`simd-arm64`,
 `windows-native` and `postgres-live`, reporting green with their steps skipped) unless it changed
 one of their own paths, nor the aarch64 rows of `bootstrap` and
 `nish-cmp-elision`, nor any compiler job for a change outside `src/`,
-`runtime/` and the compiler's own `std/` modules; add `ci:full` before merging a change to NEON, Apple,
+`runtime/`, the compiler's own `std/` modules and that job's own harness; add `ci:full` before merging a change to NEON, Apple,
 Metal, DX12, ref32-layout or postgres code those paths do not name
 ([`docs/wp10-ci.md`](docs/wp10-ci.md#scoped-lanes), "Deferred lanes").
 Nothing runs on `main` after a merge: what a pull request left is met by the

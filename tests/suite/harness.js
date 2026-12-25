@@ -1169,9 +1169,9 @@ export const selects = (...words) => !only || words.some((word) => word.includes
  * gates, too many to union, so a `tail` group is always selected; a
  * filtered run sends every one of them to shard 1, as it sent the whole of
  * what came after the link programs, and the deal counts them only in a
- * whole run. `pinned` names the shard a group always runs in, whatever the
- * deal, because `.github/workflows/ci.yml` names that shard: the steps after
- * the suite that read the simd group's lines or binaries ("The AVX2 path
+ * whole run. `pinned` names the shard a group runs in in every `--shard`
+ * run, whatever the deal, because steps of `.github/workflows/ci.yml` need the
+ * group: the steps after the suite that read the simd group's lines or binaries ("The AVX2 path
  * ran" and the six after it), and the step that installs Wine for the
  * windows section, which is all `sqliteLink` holds. A `pinned` group holds
  * nothing its shard's steps do not need, since the deal cannot move it.

@@ -1560,7 +1560,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ifMisses.length === 0 &&
         skippedBy(outputSets["everything off"]) === [...scopedJobs].sort().join(" ") &&
         scopedJobs.every((j) => jobHead(j).needs.includes("scope")) &&
-        ["lint", "runner", "runtime-net"].every((j) => !ciJob(ciYmlText, j).includes("needs.scope")),
+        ["lint", "runner"].every((j) => !ciJob(ciYmlText, j).includes("needs.scope")),
       ifMisses
         .map(
           ([name, got, want]) => `${name}: ci.yml skips ${got || "none"}; unselected says ${want || "none"}`
@@ -1574,7 +1574,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         .split("\n")
         .filter((l) => !/^ {4}if: /.test(l) && !l.trimStart().startsWith("#"))
         .flatMap((l) => {
-          const planRead = job === "test" ? ["plan", "delegate", "rest", "shards"] : []
+          const planRead =
+            { test: ["plan", "delegate", "rest", "shards"], "runtime-net": ["delegate_ir"] }[job] ?? []
           const allowed = /^ {8}(shard|seed): \$\{\{ fromJSON\(/.test(l) ? ["rows", "shards"] : planRead
           return [...l.matchAll(/needs\.scope\.outputs\.([a-z0-9_]+)|steps\.suite\b/g)]
             .map((m) => m[1] ?? m[0])
@@ -1844,11 +1845,11 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     ].map((m) => m[1])
     const ungated = jobIds.filter((j) => !gateNeeds.includes(j))
     check(
-      "ci-scope: the scope job outputs every lane, rows, shards, plan, delegate, rest and examples, ci.yml reads no other, and ci-gate needs every job",
-      [...lanes, "rows", "shards", "plan", "delegate", "rest", "examples"].every((l) =>
+      "ci-scope: the scope job outputs every lane, rows, shards, plan, delegate, delegate_ir, rest and examples, ci.yml reads no other, and ci-gate needs every job",
+      [...lanes, "rows", "shards", "plan", "delegate", "delegate_ir", "rest", "examples"].every((l) =>
         outputs.includes(l)
       ) &&
-        outputs.length === lanes.length + 6 &&
+        outputs.length === lanes.length + 7 &&
         read.every((u) => outputs.includes(u)) &&
         jobIds.length > 0 &&
         ungated.length === 0 &&
@@ -1937,7 +1938,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const goodLabels = runScope(["docs/x.md"], { PR_LABELS: "[]" })
     const carriage = runScope([".github/a\rb.yml"], { PR_LABELS: "[]" })
     const laneLines = (lines) =>
-      lines.filter((l) => !/^(why|rows|shards|plan|delegate|rest|examples)=/.test(l))
+      lines.filter((l) => !/^(why|rows|shards|plan|delegate|delegate_ir|rest|examples)=/.test(l))
     const rowsOf = (run) => run.lines.find((l) => l.startsWith("rows="))
     check(
       "ci-scope: unparseable PR_LABELS runs every lane and row, and the why= output is one line even for a path with a carriage return",
@@ -1949,12 +1950,12 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         laneLines(goodLabels.lines).every((l) => l.endsWith("=false")) &&
         rowsOf(goodLabels) === "rows=native" &&
         carriage.ran.status === 0 &&
-        carriage.lines.length === lanes.length + 7 &&
+        carriage.lines.length === lanes.length + 8 &&
         carriage.lines.every((l) => !l.includes("\r")) &&
         carriage.lines.every(
           (l) =>
             l.startsWith("why=") ||
-            /^(rows=(all|native)|shards=\[[\d,]*\]|plan=\{.*\}|delegate=[a-z -]*|rest=\[\]|[a-z0-9_]+=(true|false))$/.test(
+            /^(rows=(all|native)|shards=\[[\d,]*\]|plan=\{.*\}|delegate=[a-z -]*|delegate_ir=(--delegate-ir-checks)?|rest=\[\]|[a-z0-9_]+=(true|false))$/.test(
               l
             )
         ),
@@ -2430,6 +2431,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "package.json",
       "package-lock.json",
       "tests/suite/harness.js",
+      "tests/suite/sections.js",
       "tests/pool.js",
       "tests/link-results.js",
       "tests/shard-costs.json",
@@ -2628,7 +2630,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
           .filter(Boolean)
           .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)])
       )
-      const { shards, plan, delegate, rest, ...others } = outputs
+      const { shards, plan, delegate, delegate_ir: delegateIr, rest, ...others } = outputs
       const note = /^Checks run locally: (.*)$/m.exec(fs.readFileSync(summary, "utf8"))?.[1]
       return { tests: [ran.status, shards, plan, rest, note].join(" | "), others, outputs }
     }
@@ -4799,6 +4801,76 @@ export const workflowPermissionsSections = async () => {
                 "fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].args != ''" &&
               honoured.includes('process.env.GITHUB_EVENT_NAME === "pull_request"'))),
         `Test step:\n${testStep || "(not found)"}`
+      )
+    }
+    // `--delegate-ir-checks` (DELEGATE_IR_CHECKS) hands a link program's compile
+    // checks to the `test` job, which is honest only while that job runs every
+    // program `runtime-net` does. So the flag comes from `scope`, which knows
+    // the plan, and the suite line adds no filter of its own to that plan.
+    {
+      const suiteLine = /npm test -- (.*?) \|/.exec(ciJob(ciYmlText, "test"))?.[1] ?? ""
+      const words = suiteLine.split(/\s+/).filter(Boolean)
+      const taken = ['"${delegate[@]}"', '"${args[@]}"']
+      const filters = words.filter(
+        (w, i) =>
+          !w.startsWith("--") && !taken.includes(w) && !["--seed", "--link-results"].includes(words[i - 1])
+      )
+      const uncommented = ciYmlText
+        .split("\n")
+        .filter((l) => !l.trimStart().startsWith("#"))
+        .join("\n")
+      const netJob = ciJob(ciYmlText, "runtime-net")
+      const wiring = {
+        "the suite line is not found": suiteLine === "",
+        "the suite line leaves out the plan": !taken.every((w) => words.includes(w)),
+        [`the suite line has the filters ${filters.join(", ")}`]: filters.length > 0,
+        "ci.yml names the flag itself": uncommented.includes("--delegate-ir-checks"),
+        "runtime-net does not run net_ with the flag scope gives":
+          !/^ {4}needs: scope$/m.test(netJob) ||
+          !netJob.includes("\n          DELEGATE_IR: ${{ needs.scope.outputs.delegate_ir }}\n") ||
+          !netJob.includes('read -ra delegate <<< "$DELEGATE_IR" || true\n') ||
+          !netJob.includes('node tests/run.js net_ --shard "$SHARD/3" "${delegate[@]}" |'),
+        "a job but runtime-net asks for the flag": uncommented.split("outputs.delegate_ir }}").length !== 3,
+      }
+      const net = [...tree.links].filter((name) => name.includes("net_"))
+      const everything = Object.fromEntries(ciScope.LANES.map((l) => [l.name, true]))
+      /** The link programs a plan's shards run, which all nine `--shard`s do between them. */
+      const linksRun = ({ shards, plan }) => {
+        const args = shards.map((n) => plan[`s${n}`].args)
+        return new Set(args).size === 9 && args.every((a) => /^--shard [1-9]\/9$/.test(a))
+          ? tree.links
+          : new Set(args.flatMap((a) => (/--links (\S+)/.exec(a)?.[1] ?? "").split(",")))
+      }
+      const planOf = (file, rest = null) => {
+        const files = [{ path: file, status: "modified" }]
+        const { suite, lanes } = ciScope.decide({ event: "pull_request", files, jobs: [], tree })
+        return ciScope.planTests(suite, lanes, rest, tree)
+      }
+      // The flag has to go with a run of everything, or runtime-net never saves the work.
+      const plans = {
+        "a change to the compiler": [planOf("src/cli.ts"), true],
+        "a page of the guide": [planOf("docs/guide/index.md"), false],
+        "one link program": [planOf(`tests/link/${net[0]}/main.ts`), false],
+        "a library module": [planOf("std/net/http.ts"), false],
+        "a receipt": [planOf("src/cli.ts", "ci-receipt"), false],
+      }
+      const wrongPlans = Object.entries(plans).flatMap(([name, [planned, want]]) => {
+        const flag = ciScope.delegateIr(planned)
+        const run = linksRun(planned)
+        const left = flag === "" ? [] : net.filter((link) => !run.has(link))
+        return [
+          ...(left.length > 0 ? [`${name}: no shard checks the compile of ${left.length} programs`] : []),
+          ...((flag === "--delegate-ir-checks") === want ? [] : [`${name}: the flag is "${flag}"`]),
+        ]
+      })
+      if (ciScope.delegateFlags(everything).includes("--delegate-ir-checks")) {
+        wrongPlans.push("the shards delegate the checks too")
+      }
+      const wrongWiring = Object.keys(wiring).filter((what) => wiring[what])
+      check(
+        "ci.yml: `runtime-net` takes --delegate-ir-checks from scope, which gives it only when the `test` job runs every program that job does",
+        net.length > 100 && wrongWiring.length === 0 && wrongPlans.length === 0,
+        [...wrongWiring, ...wrongPlans].join("\n") || `only ${net.length} programs named net_`
       )
     }
 

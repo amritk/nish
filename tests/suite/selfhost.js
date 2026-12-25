@@ -5181,30 +5181,6 @@ export const selfHostingSections = async () => {
       )
     }
 
-    // `--delegate-ir-checks` (DELEGATE_IR_CHECKS) hands a link program's compile
-    // checks to the `test` job, which is honest only while that job runs every
-    // program: its suite line names no filter, and no job but `runtime-net`
-    // asks for the delegation.
-    {
-      const suiteLine = /npm test -- (.*?) \|/.exec(ciJob(ciYmlText, "test"))?.[1] ?? ""
-      const words = suiteLine.split(/\s+/).filter(Boolean)
-      const filters = words.filter(
-        (w, i) => !w.startsWith("--") && !["--seed", "--shard", "--link-results"].includes(words[i - 1])
-      )
-      const uncommented = ciYmlText
-        .split("\n")
-        .filter((l) => !l.trimStart().startsWith("#"))
-        .join("\n")
-      const asks = (text) => text.split("--delegate-ir-checks").length - 1
-      check(
-        "ci.yml: --delegate-ir-checks is asked for by `runtime-net` alone, and the `test` job runs every tests/link program",
-        suiteLine !== "" &&
-          filters.length === 0 &&
-          asks(uncommented) === asks(ciJob(ciYmlText, "runtime-net")),
-        `test job's suite line: ${suiteLine || "(not found)"}; filters: ${filters.join(", ") || "none"}`
-      )
-    }
-
     // WP19 G3: which equalities `scripts/bootstrap.sh --verify` asserts, and
     // this check is what stops that from drifting.
     //
