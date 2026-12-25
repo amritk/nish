@@ -18493,6 +18493,7 @@ exec clang "$@"
   -print-prog-name=*) echo true; exit 0 ;;
 esac
 printf '%s\\n' "$@" > "$(mktemp "$SHIM_CALLS/call.XXXXXX")"
+case " $* " in *" -E "*) echo "void nish_init(void);" ;; esac
 while [ $# -gt 0 ]; do
   if [ "$1" = -o ]; then : > "$2"; fi
   shift
@@ -18556,6 +18557,15 @@ done
         )
       }
     }
+    // A library also preprocesses nish.h and joins its objects, each a call of its own.
+    const dylib = shimmed("dylib", ["--profile", "speed", "--target", intel, "--lib", "shared"])
+    check(
+      `cross_link: scripts/build.sh --target ${intel} --lib shared hands the preprocessor, the joins and the link the triple and xcrun's SDK`,
+      dylib.r.status === 0 &&
+        ["-E", "-r", "-dynamiclib"].every((flag) => dylib.argvs.some((a) => a.includes(flag))) &&
+        dylib.argvs.every((a) => a.includes(`--target=${intel}`) && a[a.indexOf("-isysroot") + 1] === sdk),
+      `${detail(dylib.r)}\n${dylib.argvs.map((a) => a.join(" ")).join("\n")}`
+    )
     const untargeted = shimmed("native", ["--profile", "speed"], { SHIM_SDK: "" })
     check(
       "cross_link: scripts/build.sh on macOS with no --target passes no triple and no SDK, and asks xcrun for none",

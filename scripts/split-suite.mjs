@@ -153,6 +153,7 @@ const AREAS = {
       "wasm-ld",
       "linkSpecimens.size > 0",
       "c-import",
+      "interop-lib",
       "proto",
       "schema",
       "byte-ring",

@@ -1382,16 +1382,13 @@ llvm_tool() {                          # <name>: LLVM's, beside $CC or on PATH, 
   command -v "$1" || { echo "error: --lib needs llvm-$1 or $1" >&2; return 1; }
 }
 build_library() {
-  local i n=0 darwin=0 objects=() joined=() flags=() linker=() defines=() name threaded nm ar objcopy
+  local i n=0 darwin=0 objects=() joined=() flags=(${cross_flags[@]+"${cross_flags[@]}"}) linker=() defines=() name threaded nm ar objcopy
   case "$(uname -s)" in Darwin) darwin=1 ;; esac
   nm=$(llvm_tool nm)
   if [ "$lib" = static ]; then ar=$(llvm_tool ar); fi
   if [ "$darwin" = 0 ]; then objcopy=$(llvm_tool objcopy); fi
   for i in "${common[@]}"; do
-    case "$i" in
-      --target=*|--sysroot=*) flags+=("$i") ;;
-      -fuse-ld=*) linker+=("$i") ;;
-    esac
+    case "$i" in -fuse-ld=*) linker+=("$i") ;; esac
   done
   # Joining objects does not compare a thread-local `nish_arena` with a plain
   # one, which the ordinary link refuses, so a half-threaded build stops here.
