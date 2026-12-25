@@ -4025,9 +4025,14 @@ const PAST_NONE: i32 = 0
 const PAST_BELOW: i32 = 1
 const PAST_ELSEWHERE: i32 = 2
 const INT32_MAX: f64 = 2147483647
-struct AnalysisUnit (class) size=16 align=8 exported
+struct ReachedTypes (class) size=16 align=8
+  field types: i32[] index=0 offset=0
+  field anything: boolean index=1 offset=8
+  constructor -> @ReachedTypes.constructor
+struct AnalysisUnit (class) size=24 align=8 exported
   field program: CheckedProgram index=0 offset=0
   field parents: ParentTable index=1 offset=8
+  field reached: ReachedTypes | null[] index=2 offset=16
   constructor -> @AnalysisUnit.constructor
 struct PointerParamFacts (class) size=104 align=8 exported
   field name: string index=0 offset=0
@@ -4350,6 +4355,7 @@ struct FactCollector (class) size=96 align=8
   method callKeeps -> @FactCollector.callKeeps
   method meetsArgument -> @FactCollector.meetsArgument
   method typesMeet -> @FactCollector.typesMeet
+  method reachedOf -> @FactCollector.reachedOf
   method reachedTypes -> @FactCollector.reachedTypes
   method pointerArgument -> @FactCollector.pointerArgument
   method visit -> @FactCollector.visit
@@ -4425,10 +4431,14 @@ struct OwnWalk (class) size=24 align=8
   field params: i32[] index=1 offset=8 initialized
   field steps: string[] index=2 offset=16 initialized
   method enter -> @OwnWalk.enter
-function AnalysisUnit.constructor(this: AnalysisUnit, program: CheckedProgram, parents: ParentTable): void -> @AnalysisUnit.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: parents program
+function ReachedTypes.constructor(this: ReachedTypes): void -> @ReachedTypes.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=16 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function AnalysisUnit.constructor(this: AnalysisUnit, program: CheckedProgram, parents: ParentTable): void -> @AnalysisUnit.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: parents program
+  pointer this: size=24 writesThrough=true captured=false
   pointer program: size=1048 writesThrough=true captured=true
   pointer parents: size=8 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -4710,7 +4720,7 @@ function indexInList(list: Node, node: Node): i32 -> @indexInList
 function keepsWrittenArgument(unit: AnalysisUnit, table: TypeTable, call: Node): boolean -> @keepsWrittenArgument
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf TypeTable.isResult nish_panic_index nish_str_eq
-  pointer unit: size=16 writesThrough=false captured=false
+  pointer unit: size=24 writesThrough=false captured=false
   pointer table: size=224 writesThrough=false captured=false passedTo=TypeTable.isResult#0
   pointer call: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1
   stackSites=0 stackLocals=0
@@ -4724,7 +4734,7 @@ function classifyUse(unit: AnalysisUnit, table: TypeTable, ref: Node): ParamUse 
   sharedWrite: via classifyElementHolder
   escaping: ref
   calls: ParentTable.parentOf StructInfo.method argumentUse bindsHiddenReceiver classifyArgumentUse classifyElementHolder classifyElementUse classifyMemberUse classifyPatternUse isAssignmentOperator isStringPassthrough nish_panic_index nish_str_eq src_analysis_attributes$.enclosingBlock storesInlineElements unwrapParens use yieldsInteriorPointer
-  pointer unit: size=16 writesThrough=false captured=false passedTo=yieldsInteriorPointer#0 classifyElementUse#0 classifyMemberUse#0 classifyArgumentUse#0 classifyElementHolder#0 classifyElementHolder#0 src_analysis_attributes$.enclosingBlock#0 classifyPatternUse#0
+  pointer unit: size=24 writesThrough=false captured=false passedTo=yieldsInteriorPointer#0 classifyElementUse#0 classifyMemberUse#0 classifyArgumentUse#0 classifyElementHolder#0 classifyElementHolder#0 src_analysis_attributes$.enclosingBlock#0 classifyPatternUse#0
   pointer table: size=224 writesThrough=false captured=false passedTo=yieldsInteriorPointer#1 classifyMemberUse#1 classifyArgumentUse#1 storesInlineElements#1 storesInlineElements#1 storesInlineElements#1 classifyElementHolder#1 classifyElementHolder#1 classifyPatternUse#1
   pointer ref: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -4785,7 +4795,7 @@ function widestAnswer(unit: AnalysisUnit, ref: Node): Node -> @widestAnswer
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   escaping: ref
   calls: ParentTable.parentOf handsOnValue
-  pointer unit: size=16 writesThrough=false captured=false
+  pointer unit: size=24 writesThrough=false captured=false
   pointer ref: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:7 node: Node (let)
@@ -4803,7 +4813,7 @@ function recordAnswer(pointer: PointerParamFacts, at: i32, array: boolean, kept:
 function callHolding(unit: AnalysisUnit, ref: Node, callee: FunctionSig): Node | null -> @callHolding [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.isAsync ParentTable.parentOf nish_panic_index widestAnswer
-  pointer unit: size=16 writesThrough=false captured=false passedTo=widestAnswer#0
+  pointer unit: size=24 writesThrough=false captured=false passedTo=widestAnswer#0
   pointer ref: size=40 writesThrough=true captured=true passedTo=widestAnswer#1 ParentTable.parentOf#1 ParentTable.parentOf#1
   pointer callee: size=336 writesThrough=false captured=false passedTo=FunctionSig.isAsync#0
   stackSites=0 stackLocals=0
@@ -4818,7 +4828,7 @@ function classifyPatternUse(unit: AnalysisUnit, table: TypeTable, decl: Node): P
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via classifyUse
   calls: ParentTable.parentOf classifyUse nish_panic_index patternNamesEnd patternNamesStart use
-  pointer unit: size=16 writesThrough=false captured=false passedTo=classifyUse#0
+  pointer unit: size=24 writesThrough=false captured=false passedTo=classifyUse#0
   pointer table: size=224 writesThrough=false captured=false passedTo=classifyUse#1
   pointer decl: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 patternNamesEnd#0 patternNamesStart#0
   stackSites=0 stackLocals=0
@@ -4838,7 +4848,7 @@ function classifyPatternUse(unit: AnalysisUnit, table: TypeTable, decl: Node): P
 function classifyMemberUse(unit: AnalysisUnit, table: TypeTable, access: Node): ParamUse -> @classifyMemberUse
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   calls: ParentTable.parentOf argumentUse arrayMethodName isArrayWriteMethod isAssignmentTarget isInlineField isStringMethodCall nish_panic_index nish_str_eq resultMethodName use
-  pointer unit: size=16 writesThrough=false captured=false
+  pointer unit: size=24 writesThrough=false captured=false
   pointer table: size=224 writesThrough=false captured=false passedTo=arrayMethodName#1 resultMethodName#1 isInlineField#1
   pointer access: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 arrayMethodName#2 resultMethodName#2 isStringMethodCall#1 ParentTable.parentOf#1 isAssignmentTarget#0 isAssignmentTarget#1 isAssignmentTarget#0 isInlineField#2 isAssignmentTarget#1
   stackSites=0 stackLocals=0
@@ -4901,7 +4911,7 @@ function isSpawnedTask(unit: AnalysisUnit, call: Node): boolean -> @isSpawnedTas
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: call
   calls: ParentTable.parentOf nish_panic_index nish_str_eq
-  pointer unit: size=16 writesThrough=false captured=false
+  pointer unit: size=24 writesThrough=false captured=false
   pointer call: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:7 node: Node (let)
@@ -4913,7 +4923,7 @@ function isSpawnedTask(unit: AnalysisUnit, call: Node): boolean -> @isSpawnedTas
 function classifyArgumentUse(unit: AnalysisUnit, table: TypeTable, list: Node, node: Node): ParamUse -> @classifyArgumentUse
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   calls: ParentTable.parentOf TypeTable.sharedWithTask argumentUse arrayMethodName builtinArgumentLetters builtinNameOf constructorOf indexInList intrinsicType isAppendOfText isPushCall isResultConstructorCall isSimdLoad isSpawnCall isSpawnedTask isWrittenArgument keepsWrittenArgument methodReceiver nish_panic_index nish_panic_overflow nish_str_eq resultMethodName storesInlineElements use
-  pointer unit: size=16 writesThrough=false captured=false passedTo=isSpawnedTask#0 keepsWrittenArgument#0
+  pointer unit: size=24 writesThrough=false captured=false passedTo=isSpawnedTask#0 keepsWrittenArgument#0
   pointer table: size=224 writesThrough=false captured=false passedTo=TypeTable.sharedWithTask#0 isPushCall#1 storesInlineElements#1 isResultConstructorCall#1 keepsWrittenArgument#1 arrayMethodName#1 resultMethodName#1 constructorOf#1
   pointer list: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 isSpawnedTask#1 isPushCall#2 methodReceiver#0 storesInlineElements#2 isResultConstructorCall#2 isSpawnCall#1 builtinArgumentLetters#1 keepsWrittenArgument#2 builtinNameOf#1 arrayMethodName#2 resultMethodName#2 intrinsicType#1 indexInList#0 indexInList#0
   pointer node: size=40 writesThrough=false captured=false passedTo=indexInList#1 indexInList#1
@@ -4967,7 +4977,7 @@ function yieldsInteriorPointer(unit: AnalysisUnit, table: TypeTable, access: Nod
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: access
   calls: ParentTable.parentOf isAssignmentTarget nish_panic_index storesInlineElements
-  pointer unit: size=16 writesThrough=false captured=false
+  pointer unit: size=24 writesThrough=false captured=false
   pointer table: size=224 writesThrough=false captured=false passedTo=storesInlineElements#1
   pointer access: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -4981,7 +4991,7 @@ function classifyElementHolder(unit: AnalysisUnit, table: TypeTable, holder: Loc
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via collectRefs
   calls: ParentTable.parentOf classifyMemberUse collectRefs use
-  pointer unit: size=16 writesThrough=false captured=false passedTo=classifyMemberUse#0
+  pointer unit: size=24 writesThrough=false captured=false passedTo=classifyMemberUse#0
   pointer table: size=224 writesThrough=false captured=false passedTo=classifyMemberUse#1
   pointer holder: size=64 writesThrough=false captured=false passedTo=collectRefs#2
   pointer within: size=40 writesThrough=true captured=true passedTo=collectRefs#1
@@ -5035,7 +5045,7 @@ function namedInArrow(program: CheckedProgram, node: Node, local: Local, inside:
 function pushedOnto(unit: AnalysisUnit, table: TypeTable, expr: Node): Local | null -> @pushedOnto [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf isPushCall nish_panic_index unwrapParens
-  pointer unit: size=16 writesThrough=false captured=false
+  pointer unit: size=24 writesThrough=false captured=false
   pointer table: size=224 writesThrough=false captured=false passedTo=isPushCall#1
   pointer expr: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1 ParentTable.parentOf#1 isPushCall#2
   stackSites=0 stackLocals=0
@@ -5062,7 +5072,7 @@ function isJoinedParts(unit: AnalysisUnit, table: TypeTable, parts: Local, decl:
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: decl
   calls: ParentTable.parentOf TypeTable.refOf isFreshArrayLocal isPartsUse namedInArrow
-  pointer unit: size=16 writesThrough=false captured=false passedTo=isPartsUse#0
+  pointer unit: size=24 writesThrough=false captured=false passedTo=isPartsUse#0
   pointer table: size=224 writesThrough=false captured=false passedTo=isFreshArrayLocal#0 TypeTable.refOf#0 isPartsUse#1
   pointer parts: size=64 writesThrough=false captured=false passedTo=isFreshArrayLocal#1 namedInArrow#2
   pointer decl: size=40 writesThrough=true captured=true passedTo=isFreshArrayLocal#2
@@ -5080,7 +5090,7 @@ function isJoinedParts(unit: AnalysisUnit, table: TypeTable, parts: Local, decl:
 function isPartsUse(unit: AnalysisUnit, table: TypeTable, ref: Node): boolean -> @isPartsUse
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf isJoinCall isPushCall nish_panic_index nish_str_eq
-  pointer unit: size=16 writesThrough=false captured=false
+  pointer unit: size=24 writesThrough=false captured=false
   pointer table: size=224 writesThrough=false captured=false passedTo=isPushCall#1 isJoinCall#1
   pointer ref: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1 isPushCall#2 isJoinCall#2
   stackSites=0 stackLocals=0
@@ -5137,7 +5147,7 @@ function returnsAndBindings(node: Node, returned: Node[], bound: string[]): void
 function enclosingBlock(unit: AnalysisUnit, decl: Node): Node | null -> @src_analysis_attributes$.enclosingBlock
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf
-  pointer unit: size=16 writesThrough=false captured=false
+  pointer unit: size=24 writesThrough=false captured=false
   pointer decl: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1
   stackSites=0 stackLocals=0
   local +0:7 node: Node | null (let)
@@ -5147,7 +5157,7 @@ function classifyElementUse(unit: AnalysisUnit, access: Node): ParamUse -> @clas
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   escaping: access
   calls: ParentTable.parentOf isAssignmentTarget nish_panic_index nish_str_eq use
-  pointer unit: size=16 writesThrough=false captured=false
+  pointer unit: size=24 writesThrough=false captured=false
   pointer access: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:9 program: CheckedProgram (const)
@@ -5258,7 +5268,7 @@ function FactCollector.constructor(this: FactCollector, unit: AnalysisUnit, tabl
   escaping: facts known opts sig table unit
   calls: StringMap.constructor nish_alloc_struct
   pointer this: size=96 writesThrough=true captured=false
-  pointer unit: size=16 writesThrough=true captured=true
+  pointer unit: size=24 writesThrough=true captured=true
   pointer table: size=224 writesThrough=true captured=true
   pointer opts: size=272 writesThrough=true captured=true
   pointer sig: size=336 writesThrough=true captured=true
@@ -6399,18 +6409,31 @@ function FactCollector.meetsArgument(this: FactCollector, other: Node, arg: Node
   callee +3:28 unwrapParens -> @unwrapParens
   callee +3:59 unwrapParens -> @unwrapParens
 function FactCollector.typesMeet(this: FactCollector, a: i32, b: i32): boolean -> @FactCollector.typesMeet [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via FactCollector.reachedOf
   escaping: a b
-  calls: FactCollector.isPlainValue FactCollector.reachedTypes TypeTable.stripNull
-  pointer this: size=96 writesThrough=false captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.reachedTypes#0 FactCollector.reachedTypes#0
-  stackSites=2 stackLocals=2
+  calls: FactCollector.isPlainValue FactCollector.reachedOf TypeTable.stripNull
+  pointer this: size=96 writesThrough=false captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.reachedOf#0 FactCollector.reachedOf#0
+  stackSites=0 stackLocals=0
   callee +0:15 FactCollector.isPlainValue -> @FactCollector.isPlainValue
   callee +0:33 TypeTable.stripNull -> @TypeTable.stripNull
-  local +2:11 left: i32[] (const)
-  local +3:11 right: i32[] (const)
-  callee +4:10 FactCollector.reachedTypes -> @FactCollector.reachedTypes
-  callee +4:41 FactCollector.reachedTypes -> @FactCollector.reachedTypes
-  local +7:16 t: i32 (const)
+  local +2:11 left: ReachedTypes (const)
+  callee +2:18 FactCollector.reachedOf -> @FactCollector.reachedOf
+  local +6:11 right: ReachedTypes (const)
+  callee +6:19 FactCollector.reachedOf -> @FactCollector.reachedOf
+  local +10:16 t: i32 (const)
+function FactCollector.reachedOf(this: FactCollector, type: i32): ReachedTypes -> @FactCollector.reachedOf [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: +0:9
+  escaping: type
+  calls: FactCollector.reachedTypes ReachedTypes.constructor nish_alloc_struct nish_array_grow
+  pointer this: size=96 writesThrough=false captured=false passedTo=FactCollector.reachedTypes#0
+  stackSites=0 stackLocals=0
+  local -9:11 seen: ReachedTypes | null[] (const)
+  local -8:11 known: ReachedTypes | null (const)
+  local -4:11 made: ReachedTypes (const)
+  callee -4:18 new ReachedTypes -> @ReachedTypes.constructor
+  callee -3:22 FactCollector.reachedTypes -> @FactCollector.reachedTypes
 function FactCollector.reachedTypes(this: FactCollector, from: i32, out: i32[]): boolean -> @FactCollector.reachedTypes [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -7047,7 +7070,7 @@ function collectFacts(unit: AnalysisUnit, table: TypeTable, opts: Options, sig: 
   sharedWrite: via collectStatedFacts
   escaping: nodeCount
   calls: assumeUnknownStance collectStatedFacts needsStance nish_str_eq
-  pointer unit: size=16 writesThrough=true captured=true passedTo=collectStatedFacts#0
+  pointer unit: size=24 writesThrough=true captured=true passedTo=collectStatedFacts#0
   pointer table: size=224 writesThrough=true captured=true passedTo=collectStatedFacts#1
   pointer opts: size=272 writesThrough=true captured=true passedTo=collectStatedFacts#2
   pointer sig: size=336 writesThrough=true captured=true passedTo=collectStatedFacts#3 needsStance#1
@@ -7064,7 +7087,7 @@ function collectStatedFacts(unit: AnalysisUnit, table: TypeTable, opts: Options,
   sharedWrite: +0:7
   escaping: nodeCount
   calls: FactCollector.addCallees FactCollector.addUserCallee FactCollector.constructor FactCollector.findPrivateArrays FactCollector.noteInitializers FactCollector.noteReturnsFresh FactCollector.noteSite FactCollector.settleAnswers FactCollector.visit FunctionFacts.constructor FunctionFacts.pointerParam FunctionSig.body FunctionSig.foreign FunctionSig.suspends Options.recordsPanics PanicSite.constructor PointerParamFacts.constructor StringSet.add StringSet.has StructInfo.allocatingInitializer TypeTable.isRanged TypeTable.stripNull applyStance builderRoleIn checksRangesInPrologue filledByC initialisesFields isArraySliceInstance isAtomicArrayMethod isAtomicMethod isBuilderIntrinsic isChannelSend isDitToggle isFaultGuard isLockMethod isMapRoute isPointerParam isRegionEntry isRegionIntrinsic isScalarArgument isShmSource isShmWindowIntrinsic isSpawnEntry isThreadsModule isWindowGuard jsonRouteOf markAtomic markBuilderIntrinsic markChannelSend markDit markJsonRoute markLock markMapRoute markParallelEntry markRegionIntrinsic markShmWindow markWipe maxEffect nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq panicTailCallees pointerAlign rootsHoldNoPointer routeCalleesOf secretRoleOf structSize
-  pointer unit: size=16 writesThrough=true captured=true passedTo=FactCollector.constructor#1
+  pointer unit: size=24 writesThrough=true captured=true passedTo=FactCollector.constructor#1
   pointer table: size=224 writesThrough=true captured=true passedTo=structSize#1 pointerAlign#1 rootsHoldNoPointer#1 isScalarArgument#0 isPointerParam#0 structSize#1 TypeTable.stripNull#0 pointerAlign#1 markJsonRoute#1 isPointerParam#0 filledByC#1 TypeTable.stripNull#0 FactCollector.constructor#2 checksRangesInPrologue#0 TypeTable.isRanged#0 markMapRoute#0 routeCalleesOf#0
   pointer opts: size=272 writesThrough=true captured=true passedTo=structSize#2 structSize#2 Options.recordsPanics#0 Options.recordsPanics#0 FactCollector.constructor#3 checksRangesInPrologue#1
   pointer sig: size=336 writesThrough=true captured=true passedTo=isChannelSend#0 jsonRouteOf#0 isArraySliceInstance#0 isAtomicArrayMethod#0 isWindowGuard#0 isFaultGuard#0 rootsHoldNoPointer#2 jsonRouteOf#0 markJsonRoute#2 isChannelSend#0 isAtomicMethod#0 isAtomicArrayMethod#0 isRegionIntrinsic#1 isBuilderIntrinsic#1 builderRoleIn#1 isShmWindowIntrinsic#1 FunctionSig.foreign#0 filledByC#2 FactCollector.constructor#4 FunctionSig.body#0 initialisesFields#0 checksRangesInPrologue#2 isRegionEntry#0 isSpawnEntry#0 isMapRoute#0 markMapRoute#1 routeCalleesOf#1 secretRoleOf#0 isLockMethod#0 isDitToggle#1 FunctionSig.suspends#0
@@ -7420,7 +7443,7 @@ function analyzeInstanceEscapes(unit: AnalysisUnit, table: TypeTable, sig: Funct
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=104
   sharedWrite: via CheckedProgram.enterInstance
   calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance analyzeEscapes
-  pointer unit: size=16 writesThrough=true captured=true passedTo=analyzeEscapes#0
+  pointer unit: size=24 writesThrough=true captured=true passedTo=analyzeEscapes#0
   pointer table: size=224 writesThrough=true captured=true passedTo=analyzeEscapes#1
   pointer sig: size=336 writesThrough=true captured=true passedTo=analyzeEscapes#2
   pointer known: size=24 writesThrough=true captured=true passedTo=analyzeEscapes#3
@@ -8586,7 +8609,7 @@ function nameWriteVia(graph: FactGraph, list: FunctionFacts[]): void -> @nameWri
 function isCountedLoop(unit: AnalysisUnit, table: TypeTable, loop: Node, known: FactsTable | null): boolean -> @isCountedLoop
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: absOf bodyDisturbs bodyMayExtend nish_array_grow nish_panic_index nish_str_eq numericLiteralValue src_analysis_attributes$.isName stepOf unwrapParens
-  pointer unit: size=16 writesThrough=false captured=false
+  pointer unit: size=24 writesThrough=false captured=false
   pointer table: size=224 writesThrough=false captured=false passedTo=bodyMayExtend#1
   pointer loop: size=40 writesThrough=false captured=false
   pointer known: size=24 writesThrough=false captured=false passedTo=bodyMayExtend#3
@@ -8832,5 +8855,5 @@ function (child) => ...(child: Node): boolean -> @hasArrow$arrow0
   callee +0:65 hasArrow -> @hasArrow
 function (unit) => ...(unit: AnalysisUnit): CheckedProgram -> @settleBuilderScopes$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=1048
-  pointer unit: size=16 writesThrough=false captured=false
+  pointer unit: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0

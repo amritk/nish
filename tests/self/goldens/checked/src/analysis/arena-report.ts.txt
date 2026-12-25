@@ -3946,7 +3946,7 @@ function ArenaWalk.constructor(this: ArenaWalk, unit: AnalysisUnit, facts: Facts
   escaping: drops f facts sig table unit
   calls: SiteTables.hold reclaimsReturnedString
   pointer this: size=96 writesThrough=true captured=false
-  pointer unit: size=16 writesThrough=true captured=true
+  pointer unit: size=24 writesThrough=true captured=true
   pointer facts: size=24 writesThrough=true captured=true passedTo=reclaimsReturnedString#1
   pointer sig: size=336 writesThrough=true captured=true passedTo=reclaimsReturnedString#0
   pointer f: size=520 writesThrough=true captured=true passedTo=SiteTables.hold#1
@@ -4081,7 +4081,7 @@ function growingAround(walk: ArenaWalk, node: Node, loop: LoopScope | null, arou
 function boundedPasses(unit: AnalysisUnit, facts: FactsTable, loop: Node): boolean -> @boundedPasses
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: bodyExtendsWalked comparesInChain nish_panic_index readsOnly
-  pointer unit: size=16 writesThrough=false captured=false passedTo=bodyExtendsWalked#0
+  pointer unit: size=24 writesThrough=false captured=false passedTo=bodyExtendsWalked#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=bodyExtendsWalked#1
   pointer loop: size=40 writesThrough=false captured=false passedTo=bodyExtendsWalked#2
   stackSites=0 stackLocals=0
@@ -4136,7 +4136,7 @@ function sameWalked(program: CheckedProgram, a: Node, b: Node): boolean -> @same
 function bodyExtendsWalked(unit: AnalysisUnit, facts: FactsTable, loop: Node): boolean -> @bodyExtendsWalked
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: extendsIn nish_panic_index unwrapParens
-  pointer unit: size=16 writesThrough=false captured=false passedTo=extendsIn#0
+  pointer unit: size=24 writesThrough=false captured=false passedTo=extendsIn#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=extendsIn#1
   pointer loop: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4145,7 +4145,7 @@ function bodyExtendsWalked(unit: AnalysisUnit, facts: FactsTable, loop: Node): b
 function extendsIn(unit: AnalysisUnit, facts: FactsTable, node: Node, walked: Node): boolean -> @extendsIn
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: extendingUse extendsIn sameWalked
-  pointer unit: size=16 writesThrough=false captured=false passedTo=extendingUse#0 extendsIn#0
+  pointer unit: size=24 writesThrough=false captured=false passedTo=extendingUse#0 extendsIn#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=extendingUse#1 extendsIn#1
   pointer node: size=40 writesThrough=true captured=true passedTo=sameWalked#1 extendingUse#2
   pointer walked: size=40 writesThrough=true captured=true passedTo=sameWalked#2 extendsIn#3
@@ -4158,7 +4158,7 @@ function extendingUse(unit: AnalysisUnit, facts: FactsTable, node: Node): boolea
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: node
   calls: ParentTable.parentOf assigned calleeMayResize extendsReceiver isAssignmentOperator nish_panic_index nish_str_eq
-  pointer unit: size=16 writesThrough=false captured=false passedTo=assigned#0
+  pointer unit: size=24 writesThrough=false captured=false passedTo=assigned#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=calleeMayResize#1
   pointer node: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -4190,7 +4190,7 @@ function calleeMayResize(program: CheckedProgram, facts: FactsTable, call: Node)
 function assigned(unit: AnalysisUnit, node: Node): boolean -> @assigned
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf isAssignmentOperator nish_panic_index nish_str_eq
-  pointer unit: size=16 writesThrough=false captured=false
+  pointer unit: size=24 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1
   stackSites=0 stackLocals=0
   local +0:9 parent: Node | null (const)
@@ -4282,7 +4282,7 @@ function DropOrigin.constructor(this: DropOrigin, node: Node, kind: string, call
   pointer this: size=48 writesThrough=true captured=false
   pointer node: size=40 writesThrough=true captured=true
   pointer holder: size=336 writesThrough=true captured=true
-  pointer unit: size=16 writesThrough=true captured=true
+  pointer unit: size=24 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function CalleeDrops.constructor(this: CalleeDrops, units: AnalysisUnit[], facts: FactsTable): void -> @CalleeDrops.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
@@ -4396,7 +4396,7 @@ function freeCalls(unit: AnalysisUnit, facts: FactsTable, f: FunctionFacts, body
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: freeCalls freeIn nish_array_grow onEveryCall userCallee
-  pointer unit: size=16 writesThrough=false captured=false passedTo=onEveryCall#0 freeIn#0 freeCalls#0
+  pointer unit: size=24 writesThrough=false captured=false passedTo=onEveryCall#0 freeIn#0 freeCalls#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=freeIn#1 freeCalls#1
   pointer f: size=520 writesThrough=false captured=false passedTo=freeIn#2 freeCalls#2
   pointer body: size=40 writesThrough=false captured=false passedTo=onEveryCall#1 freeIn#3 freeCalls#3
@@ -4413,7 +4413,7 @@ function onEveryCall(unit: AnalysisUnit, body: Node, node: Node): boolean -> @on
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: node
   calls: ParentTable.parentOf childIndex dispatches mayLeave nish_panic_index nish_str_eq paramListOf
-  pointer unit: size=16 writesThrough=false captured=false
+  pointer unit: size=24 writesThrough=false captured=false
   pointer body: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 paramListOf#0 dispatches#1
   pointer node: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -4500,7 +4500,7 @@ function freeIn(unit: AnalysisUnit, facts: FactsTable, f: FunctionFacts, body: N
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: node
   calls: ParentTable.parentOf boundedPasses childIndex endsAfter endsProgram isArenaUsing isLoopKind loopScopeOf
-  pointer unit: size=16 writesThrough=false captured=false passedTo=boundedPasses#0
+  pointer unit: size=24 writesThrough=false captured=false passedTo=boundedPasses#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=boundedPasses#1
   pointer f: size=520 writesThrough=false captured=false passedTo=loopScopeOf#0
   pointer body: size=40 writesThrough=false captured=false
@@ -4583,7 +4583,7 @@ function ListedFunction.constructor(this: ListedFunction, sig: FunctionSig, unit
   escaping: builders sig sites unit
   pointer this: size=32 writesThrough=true captured=false
   pointer sig: size=336 writesThrough=true captured=true
-  pointer unit: size=16 writesThrough=true captured=true
+  pointer unit: size=24 writesThrough=true captured=true
   pointer sites: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function UnboundedLoop.constructor(this: UnboundedLoop, first: ArenaSite): void -> @UnboundedLoop.constructor [constructor]
@@ -4596,7 +4596,7 @@ function unboundedPassFindings(unit: AnalysisUnit, table: TypeTable, facts: Fact
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckedProgram.enterInstance
   calls: ArenaWalk.constructor CheckedProgram.enterInstance CheckedProgram.leaveInstance FactsTable.get FunctionSig.body FunctionSig.definedIn FunctionSig.foreign loopId namedAlready nish_array_grow noteUnbounded outsideLoops pilesUp reportedElsewhere unboundedFinding walkNode
-  pointer unit: size=16 writesThrough=true captured=true passedTo=ArenaWalk.constructor#1 reportedElsewhere#0
+  pointer unit: size=24 writesThrough=true captured=true passedTo=ArenaWalk.constructor#1 reportedElsewhere#0
   pointer table: size=224 writesThrough=true captured=true passedTo=ArenaWalk.constructor#5
   pointer facts: size=24 writesThrough=true captured=true passedTo=FactsTable.get#0 ArenaWalk.constructor#2
   pointer named: size=0 writesThrough=false captured=false passedTo=reportedElsewhere#2
@@ -4645,7 +4645,7 @@ function pilesUp(walk: ArenaWalk, site: ArenaSite): boolean -> @pilesUp
 function leavesUnbounded(unit: AnalysisUnit, site: ArenaSite): boolean -> @leavesUnbounded
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: leavesLoop
-  pointer unit: size=16 writesThrough=false captured=false passedTo=leavesLoop#0
+  pointer unit: size=24 writesThrough=false captured=false passedTo=leavesLoop#0
   pointer site: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 loop: Node (const)
@@ -4654,7 +4654,7 @@ function leavesLoop(unit: AnalysisUnit, node: Node, loop: Node): boolean -> @lea
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: node
   calls: ParentTable.parentOf childIndex isLoopKind mayContinue mustLeave nish_panic_index nish_panic_overflow restLeaves
-  pointer unit: size=16 writesThrough=false captured=false passedTo=restLeaves#0 mustLeave#0
+  pointer unit: size=24 writesThrough=false captured=false passedTo=restLeaves#0 mustLeave#0
   pointer node: size=40 writesThrough=true captured=true
   pointer loop: size=40 writesThrough=false captured=false passedTo=restLeaves#3 mustLeave#2
   stackSites=0 stackLocals=0
@@ -4679,7 +4679,7 @@ function childIndex(parent: Node, child: Node): i32 -> @childIndex
 function restLeaves(unit: AnalysisUnit, list: Node[], from: i32, loop: Node): i32 -> @restLeaves
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: mayContinue mustLeave nish_panic_overflow
-  pointer unit: size=16 writesThrough=false captured=false passedTo=mustLeave#0
+  pointer unit: size=24 writesThrough=false captured=false passedTo=mustLeave#0
   pointer list: size=0 writesThrough=false captured=false
   pointer loop: size=40 writesThrough=false captured=false passedTo=mustLeave#2
   stackSites=0 stackLocals=0
@@ -4690,7 +4690,7 @@ function restLeaves(unit: AnalysisUnit, list: Node[], from: i32, loop: Node): i3
 function mustLeave(unit: AnalysisUnit, statement: Node, loop: Node): boolean -> @mustLeave
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: breaksOut labelsAround mayContinue mustLeave nish_panic_index nish_str_eq restLeaves
-  pointer unit: size=16 writesThrough=false captured=false passedTo=breaksOut#0 labelsAround#0 restLeaves#0 mustLeave#0 mustLeave#0
+  pointer unit: size=24 writesThrough=false captured=false passedTo=breaksOut#0 labelsAround#0 restLeaves#0 mustLeave#0 mustLeave#0
   pointer statement: size=40 writesThrough=false captured=false passedTo=breaksOut#1
   pointer loop: size=40 writesThrough=false captured=false passedTo=breaksOut#2 labelsAround#1 restLeaves#3 mustLeave#2 mustLeave#2
   stackSites=0 stackLocals=0
@@ -4704,7 +4704,7 @@ function mustLeave(unit: AnalysisUnit, statement: Node, loop: Node): boolean -> 
 function breaksOut(unit: AnalysisUnit, brk: Node, loop: Node): boolean -> @breaksOut
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf isLoopKind
-  pointer unit: size=16 writesThrough=false captured=false
+  pointer unit: size=24 writesThrough=false captured=false
   pointer brk: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 isLoopKind#0 ParentTable.parentOf#1
   pointer loop: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4715,7 +4715,7 @@ function breaksOut(unit: AnalysisUnit, brk: Node, loop: Node): boolean -> @break
 function labelsAround(unit: AnalysisUnit, loop: Node, label: string): boolean -> @labelsAround
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf nish_str_eq
-  pointer unit: size=16 writesThrough=false captured=false
+  pointer unit: size=24 writesThrough=false captured=false
   pointer loop: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1
   stackSites=0 stackLocals=0
   local +0:7 at: Node | null (let)
@@ -4750,7 +4750,7 @@ function reportedElsewhere(unit: AnalysisUnit, node: Node, named: i32[]): boolea
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: node
   calls: ParentTable.parentOf
-  pointer unit: size=16 writesThrough=false captured=false
+  pointer unit: size=24 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true
   pointer named: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0

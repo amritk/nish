@@ -239,14 +239,33 @@ import { ContractBreak, contractViolation } from "../contracts/violation"
 /** `sizeof(%struct.nish_array)`: `{ i64 len, i64 cap, i8* data }` (WP4 layout). */
 export const ARRAY_HEADER_BYTES: i32 = 24
 
+/** The pointer types a value of one type reaches (`FactCollector.reachedOf`). */
+class ReachedTypes {
+  /** The types met before the walk stopped: every one of them unless `anything`. */
+  types: i32[]
+  /** Whether the value may reach memory of any type. */
+  anything: boolean
+
+  constructor() {
+    this.types = []
+    this.anything = false
+  }
+}
+
 /** One module and the parent links its analyses walk. */
 export class AnalysisUnit {
   program: CheckedProgram
   parents: ParentTable
+  /**
+   * `FactCollector.reachedOf` by type id, `null` where it has not been asked.
+   * A checked module's structs keep their fields, so an answer stays right.
+   */
+  reached: (ReachedTypes | null)[]
 
   constructor(program: CheckedProgram, parents: ParentTable) {
     this.program = program
     this.parents = parents
+    this.reached = []
   }
 }
 
@@ -4404,17 +4423,44 @@ class FactCollector {
     if (a === b && a >= 0) {
       return !this.isPlainValue(this.table.stripNull(a))
     }
-    const left: i32[] = []
-    const right: i32[] = []
-    if (!this.reachedTypes(a, left) || !this.reachedTypes(b, right)) {
+    const left = this.reachedOf(a)
+    if (left.anything) {
       return true
     }
-    for (const t of left) {
-      if (right.indexOf(t) >= 0) {
+    const right = this.reachedOf(b)
+    if (right.anything) {
+      return true
+    }
+    for (const t of left.types) {
+      if (right.types.indexOf(t) >= 0) {
         return true
       }
     }
     return false
+  }
+
+  /**
+   * What a value of `type` reaches (`reachedTypes`), walked once per module:
+   * every pair of arguments of every call asks, and a syntax tree node reaches
+   * dozens of types.
+   */
+  reachedOf(type: i32): ReachedTypes {
+    const seen = this.unit.reached
+    const known: ReachedTypes | null = type >= 0 && type < seen.length ? seen[type] : null
+    if (known !== null) {
+      return known
+    }
+    const made = new ReachedTypes()
+    made.anything = !this.reachedTypes(type, made.types)
+    if (type >= 0) {
+      while (seen.length <= type) {
+        seen.push(null)
+      }
+      if (type < seen.length) {
+        seen[type] = made
+      }
+    }
+    return made
   }
 
   /** Adds to `out` the pointer types a value of `from` reaches (`typesMeet`); false when that may be any. */
