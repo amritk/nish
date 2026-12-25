@@ -59681,7 +59681,7 @@ if (selects("ci-receipt", "ci.yml")) {
   const clangless = ["`every check: ${seed.error}`", "`${name}: clang not found`"]
   check(
     `ci-receipt: each of the ${sites.length} places the suite skips names its section`,
-    nameless.join("\n") === clangless.join("\n"),
+    same(nameless.toSorted(), clangless.toSorted()),
     sites.filter((s) => !clangless.includes(s.says)).flatMap((s) => unnamed(s).map((at) => `${s.says}: ${at}`)).join("\n")
   )
 
@@ -59704,7 +59704,7 @@ if (selects("ci-receipt", "ci.yml")) {
   // skips through this file's own `skip`. What it was asked ends in "local"
   // only when a suite it started would inherit neither CI's variable nor the
   // report's path.
-  const here = suite.find((f) => /^const skip = /m.test(f.text)).text
+  const here = suite.find((f) => /^(?:export )?const skip = /m.test(f.text)).text
   const skipSource = here.slice(here.indexOf("const SKIP_REPORT = "), here.indexOf("\n}\n", here.indexOf("const skip = ")) + 3)
   const repo = path.join(scratch, "repo")
   const asked = path.join(scratch, "asked")
@@ -59723,9 +59723,8 @@ if (selects("ci-receipt", "ci.yml")) {
   })
   const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", env: gitEnv, stdio: ["ignore", "pipe", "pipe"] }).trim()
   // The `instructions` section itself, on a count that never fits its baseline.
-  const counting = suite.find((f) => f.text.includes('\nif (dealtHere("bench") && (!only || "instructions"')).text
-  const countsFrom = counting.indexOf('\nif (dealtHere("bench") && (!only || "instructions"')
-  const countsSection = counting.slice(countsFrom, counting.indexOf("\n}\n", countsFrom) + 3)
+  const countsBlock = /^( *)if \(dealtHere\("bench"\) && \(!only \|\| "instructions".*?\n\1\}\n/ms
+  const countsSection = suite.map((f) => countsBlock.exec(f.text)).find((m) => m !== null)[0]
   write("bench/instructions.json", JSON.stringify({ platform: "linux-x64", programs: { fib: 1 } }))
   write("bench/run.mjs", 'console.log("instructions: 1 of 1 above")\nprocess.exitCode = 1\n')
   const lots = Array.from({ length: ciScope.REST_LIMIT + 1 }, (_, i) => `if (selects("lot-${i}") && stub === "lots") skip("lot")`)
