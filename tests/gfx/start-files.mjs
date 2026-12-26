@@ -20,6 +20,7 @@ const SCENARIOS = {
   passes: { passes: true },
   mesh: { passes: true, mesh: true },
   image: { passes: true, image: true },
+  hookless: { image: true },
   broken: { passes: true, broken: true },
   refused: { gpu: false },
 }

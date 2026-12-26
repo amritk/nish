@@ -371,7 +371,13 @@ const replayRun = (drawable, records, check) => {
   // The last image's number takes the seventh bit of its slot.
   check(
     "gfx image: the page draws a draw that samples image 63, at every slot",
-    [0, 1, 2, 3].every((slot) => answer(64 * 2 ** (slot * 7), { made: (i) => i === 63 }) === true)
+    [0, 1, 2, 3].every((slot) => {
+      const packed = 64 * 2 ** (slot * 7)
+      return (
+        answer(packed, { made: (i) => i === 63 }) === true &&
+        answer(packed, { made: (i) => i !== 63 }) === false
+      )
+    })
   )
   const refused = (name, ...args) =>
     check(`gfx image: the page does not draw a frame that ${name}`, answer(...args) === false)
@@ -538,13 +544,13 @@ const SAMPLER_MUTANTS = [
     guard: "the images' repeat along u",
     was: 'addressModeU: "repeat",',
     to: "",
-    cells: [[0, 1]],
+    cells: [[1, 1]],
   },
   {
     guard: "the images' repeat along v",
     was: 'addressModeV: "repeat",',
     to: "",
-    cells: [[0, 4]],
+    cells: [[0, 5]],
   },
   {
     guard: "the images' linear magnification",

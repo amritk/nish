@@ -151,6 +151,11 @@ const CHECKS = [
     want: { imageMade: 1, imageHeld: true, imageDestroyed: true, errors: [] },
   },
   {
+    what: "a game with neither a scene nor a post hook is refused an image, and fetches no image file",
+    scenario: "hookless",
+    want: { atSetup: [], files: [], imageMade: 0, errors: [] },
+  },
+  {
     what: "an image file that did not load is named, and the device goes",
     scenario: "image",
     missing: true,

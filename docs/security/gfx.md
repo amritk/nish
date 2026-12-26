@@ -1498,9 +1498,11 @@ These have no mutant that fails a check:
   `tests/gfx/triangle.c` asks it for each, in "gfx checks" and in CI's `gfx` job.
 - The native replay's own second look at a frame's samples and window passes,
   which only a program that writes the tables itself would reach.
-- A real window's surface. The native checks draw into an offscreen in its
-  place, so no check covers `nishgfx_surface_srgb`, which configures the surface
-  again with its sRGB view.
+- `nishgfx_surface_srgb`, which configures a real window's surface again with its
+  sRGB view. The native checks of samples and window passes draw into an
+  offscreen in its place, and the one image check that opens a window ("gfx
+  image: in a window whose scene encodes, …") draws no window pass, so neither
+  asks for that view.
 
 A window frame that is not ready is drawn as a frame with no hooks is, by the
 scene path, and holds nothing of the window's.
