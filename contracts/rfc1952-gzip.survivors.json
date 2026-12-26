@@ -17,48 +17,43 @@
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 100,
+      "line": 103,
       "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 125,
+      "line": 128,
       "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 129,
+      "line": 132,
       "reason": "No caller reads index 0 or below, because a window starts at a nonzero index. The value outside the array is a sentinel: every read past the input's end is also caught by a test of the length left, so -1, 0 and -2 all end in a refusal, which reads as null."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 140,
+      "line": 143,
       "reason": "Range tests that let the prover drop the bounds check on the store. The /* out */ form starts at a nonzero index and always has room for these bytes, so every arm is false."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 153,
+      "line": 156,
       "reason": "The sentinel for a word that runs past the array. decompressRange tests the length left as well, so a trailer cut short is refused whatever this answers, and every refusal reads as null."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 154,
+      "line": 157,
       "reason": "The sentinel for a word that runs past the array. decompressRange tests the length left as well, so a trailer cut short is refused whatever this answers, and every refusal reads as null."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 176,
+      "line": 179,
       "reason": "Equivalent. An eleventh turn writes a zero at the first byte of the DEFLATE stream, which the compressor then overwrites, and the answer does not depend on k."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 178,
+      "line": 181,
       "reason": "Range tests that let the prover drop the bounds check on the store. The /* out */ form starts at a nonzero index and always has room for these bytes, so every arm is false."
-    },
-    {
-      "file": "std/compress/gzip.ts",
-      "line": 205,
-      "reason": "The initial value is never read: decompressRange calls reset before each header."
     },
     {
       "file": "std/compress/gzip.ts",
@@ -67,187 +62,192 @@
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 214,
+      "line": 215,
+      "reason": "The initial value is never read: decompressRange calls reset before each header."
+    },
+    {
+      "file": "std/compress/gzip.ts",
+      "line": 219,
       "reason": "reset's value matters only through field > scan.field, and 8 and 16 are above -1, 0 and 1 alike. The mutant that drops the store is killed by MEMBERS-NAMED."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 215,
+      "line": 220,
       "reason": "reset's value matters only through scan.at > 0, which -1 fails as 0 does. The mutant that drops the store is killed by MEMBERS-NAME-FIRST."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 233,
+      "line": 247,
       "reason": "These lines choose which refusal a member of under ten bytes gets, and both read as null. A header of exactly ten bytes with nothing after it is refused as truncated on either side of the test."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 234,
+      "line": 248,
       "reason": "These lines choose which refusal a member of under ten bytes gets, and both read as null. A header of exactly ten bytes with nothing after it is refused as truncated on either side of the test."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 240,
+      "line": 254,
       "reason": "Range tests that let the prover narrow the four bytes, which were all read inside src. A zero in ID1, ID2 or CM is refused by the next test as well, and every refusal reads as null."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 253,
+      "line": 267,
       "reason": "An extra field needs two bytes for XLEN and a DEFLATE stream after them. With fewer than two left the length test on line 257 refuses the member, and with exactly two there is no stream to read. Every refusal reads as null, and x0 and x1 are never negative inside src."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 257,
+      "line": 271,
       "reason": "An extra field that runs past the input puts the next position past the end, which the name, header CRC or DEFLATE reader refuses, and one that ends exactly at the end leaves no stream to read. Every refusal reads as null."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 262,
+      "line": 276,
       "reason": "Equivalent. scan.at is 0, or the length of a header read so far, which is at least ten."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 263,
-      "reason": "The resume state for a header whose input ended inside a name, read only when GzipReader calls again with more input. gzipDecompress reads each header once, after a reset. tests/link/std_gzip_split_header covers it."
-    },
-    {
-      "file": "std/compress/gzip.ts",
-      "line": 265,
-      "reason": "Equivalent. field takes the values 8, 16 and 24, and 16 and 17 part them alike."
-    },
-    {
-      "file": "std/compress/gzip.ts",
-      "line": 266,
-      "reason": "Within one read scan.field is 0 at FNAME and 0 or 8 at FCOMMENT, never equal to field. Only GzipReader's second read of a header can meet equality."
-    },
-    {
-      "file": "std/compress/gzip.ts",
-      "line": 269,
-      "reason": "A name with no zero before the end leaves q at or past the end, so the header is refused here or by the reader after it, and every refusal reads as null. c is negative only outside src."
-    },
-    {
-      "file": "std/compress/gzip.ts",
-      "line": 273,
-      "reason": "A name with no zero before the end leaves q at or past the end, so the header is refused here or by the reader after it, and every refusal reads as null. c is negative only outside src."
-    },
-    {
-      "file": "std/compress/gzip.ts",
-      "line": 274,
-      "reason": "The resume state for a header whose input ended inside a name, read only when GzipReader calls again with more input. gzipDecompress reads each header once, after a reset. tests/link/std_gzip_split_header covers it."
-    },
-    {
-      "file": "std/compress/gzip.ts",
-      "line": 278,
+      "line": 277,
       "reason": "The resume state for a header whose input ended inside a name, read only when GzipReader calls again with more input. gzipDecompress reads each header once, after a reset. tests/link/std_gzip_split_header covers it."
     },
     {
       "file": "std/compress/gzip.ts",
       "line": 279,
+      "reason": "Equivalent. field takes the values 8, 16 and 24, and 16 and 17 part them alike."
+    },
+    {
+      "file": "std/compress/gzip.ts",
+      "line": 280,
+      "reason": "Within one read scan.field is 0 at FNAME and 0 or 8 at FCOMMENT, never equal to field. Only GzipReader's second read of a header can meet equality."
+    },
+    {
+      "file": "std/compress/gzip.ts",
+      "line": 283,
+      "reason": "A name with no zero before the end leaves q at or past the end, so the header is refused here or by the reader after it, and every refusal reads as null. c is negative only outside src."
+    },
+    {
+      "file": "std/compress/gzip.ts",
+      "line": 287,
+      "reason": "A name with no zero before the end leaves q at or past the end, so the header is refused here or by the reader after it, and every refusal reads as null. c is negative only outside src."
+    },
+    {
+      "file": "std/compress/gzip.ts",
+      "line": 288,
       "reason": "The resume state for a header whose input ended inside a name, read only when GzipReader calls again with more input. gzipDecompress reads each header once, after a reset. tests/link/std_gzip_split_header covers it."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 285,
+      "line": 292,
+      "reason": "The resume state for a header whose input ended inside a name, read only when GzipReader calls again with more input. gzipDecompress reads each header once, after a reset. tests/link/std_gzip_split_header covers it."
+    },
+    {
+      "file": "std/compress/gzip.ts",
+      "line": 293,
+      "reason": "The resume state for a header whose input ended inside a name, read only when GzipReader calls again with more input. gzipDecompress reads each header once, after a reset. tests/link/std_gzip_split_header covers it."
+    },
+    {
+      "file": "std/compress/gzip.ts",
+      "line": 299,
       "reason": "A header CRC needs two bytes and a DEFLATE stream after them. With fewer than two left the next position is past the end, which the DEFLATE reader refuses, and with exactly two there is no stream to read. h0 and h1 are never negative inside src. The mutants that take a zero byte for an error are killed by FHCRC-ZERO-LOW and FHCRC-ZERO-HIGH."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 292,
+      "line": 306,
       "reason": "The mutant tests for a value below -1. ofRange answers -1 only for a range outside src, and the header has just been read inside it. The mutants that take a CRC of 0 for an error are killed by FHCRC-ZERO."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 352,
+      "line": 366,
       "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 355,
+      "line": 369,
       "reason": "Whether out has room for the header and trailer. The /* out */ form always has more, so the test is false for every input a row can name."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 359,
+      "line": 373,
       "reason": "The position tested is past a nonzero start, so it is well above 1, and it is a refusal only for a window without room, which the /* out */ form never gives."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 363,
+      "line": 377,
       "reason": "The position tested is past a nonzero start, so it is well above 1, and it is a refusal only for a window without room, which the /* out */ form never gives."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 389,
+      "line": 403,
       "reason": "In GzipCompressor.compressSmall, which gzipCompress and gzipDecompress never call; the contract leaves the class out of scope, and tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 392,
+      "line": 406,
       "reason": "In GzipCompressor.compressSmall, which gzipCompress and gzipDecompress never call; the contract leaves the class out of scope. DEFLATE needs at least one byte more than the header and the trailer, so a room of exactly 18 is refused on either side of the test."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 395,
+      "line": 409,
       "reason": "In GzipCompressor.compressSmall, which gzipCompress and gzipDecompress never call; the contract leaves the class out of scope. The third argument chooses only the XFL byte, a hint that no decoder acts on (RFC 1952 section 2.3.1). No test pins that byte for compressSmall."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 396,
+      "line": 410,
       "reason": "In GzipCompressor.compressSmall, which gzipCompress and gzipDecompress never call; the contract leaves the class out of scope. The header fits whenever the test above it passes, so body is ten or more and the test is false."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 405,
+      "line": 419,
       "reason": "In GzipCompressor.compressSmall, which gzipCompress and gzipDecompress never call; the contract leaves the class out of scope, and tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 407,
+      "line": 421,
       "reason": "In GzipCompressor.compressSmall, which gzipCompress and gzipDecompress never call; the contract leaves the class out of scope. The end of the DEFLATE stream is past the ten bytes of header, and a refusal is DEFLATE_NO_ROOM."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 409,
+      "line": 423,
       "reason": "In GzipCompressor.compressSmall, which gzipCompress and gzipDecompress never call; the contract leaves the class out of scope, and tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 675,
+      "line": 689,
       "reason": "A negative limit panics, which no row can expect, so the contract leaves it out of scope."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 678,
+      "line": 692,
       "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
-    },
-    {
-      "file": "std/compress/gzip.ts",
-      "line": 702,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
-    },
-    {
-      "file": "std/compress/gzip.ts",
-      "line": 706,
-      "reason": "Equivalent. Where limit is the room left, at + limit is outEnd already."
     },
     {
       "file": "std/compress/gzip.ts",
       "line": 716,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/gzip.ts",
+      "line": 720,
+      "reason": "Equivalent. Where limit is the room left, at + limit is outEnd already."
+    },
+    {
+      "file": "std/compress/gzip.ts",
+      "line": 730,
       "reason": "The header's end is at least ten past a nonzero start, or a code of -2 or below, so 0, 1 and -1 never come up."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 731,
+      "line": 745,
       "reason": "A trailer cut short is refused by this test or, past it, by the CRC32 or ISIZE test, and every refusal reads as null. The arms on wantCrc and wantSize are range tests for the prover."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 737,
+      "line": 751,
       "reason": "The mutant tests for a value below -1. ofRange answers -1 only for a range outside out, and inflateAll has just written that range."
     },
     {
       "file": "std/compress/gzip.ts",
-      "line": 785,
+      "line": 799,
       "reason": "A negative limit panics, which no row can expect, so the contract leaves it out of scope."
     }
   ]

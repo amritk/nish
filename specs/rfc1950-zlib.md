@@ -239,6 +239,8 @@ Out of scope: ZLIB\_ERR\_ADLER, a constant a vector or property cannot call; the
 
 Out of scope: ZLIB\_ERR\_DICTIONARY, a constant a vector or property cannot call; row FDICT names it
 
+Out of scope: zlibCheckHeader, the header test of zlibDecompress, which runs it
+
 Out of scope: ZlibCompressor, the reusable form of zlibCompress, which runs it
 
 Out of scope: ZlibDecompressor, the reusable form of zlibDecompress, which runs it

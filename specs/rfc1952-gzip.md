@@ -254,6 +254,10 @@ Out of scope: gzipFixedBound, the bound of GzipFixedCompressor and gzipInto, a s
 
 Out of scope: gzipInto, it answers how many bytes it wrote rather than where they end, which the `/* out */` form cannot say; tests/link/std\_gzip\_into holds it
 
+Out of scope: GzipHeaderScan, how far gzipReadHeader got in a header cut short
+
+Out of scope: gzipReadHeader, the header reader of gzipDecompress, which runs it
+
 Out of scope: GzipCompressor, the reusable form of gzipCompress, which runs it
 
 Out of scope: GzipFixedCompressor, a class with fixed codes only, tested by tests/link/std\_gzip\_small
