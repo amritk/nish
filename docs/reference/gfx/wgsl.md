@@ -87,10 +87,10 @@ one, and below 0.08 is read as 0.08, which keeps a highlight inside what a
 16-bit float target holds unless the surface is seen edge on. `metal` is 0
 for anything that is not a metal and 1 for one.
 
-A surface never gives back more than it receives, so a white one that faces a
-light of strength 1 is a bit under a third as bright: a light of strength
-3.5 makes it white. A surface that faces away from the light, or from the
-eye, answers 0.
+A surface never gives back more than it receives, and a rough one spreads it
+in every direction, so a rough white one that faces a light of strength 1 is
+about 0.3 bright: a light of strength 3.5 makes it white. A surface that
+faces away from the light, or from the eye, answers 0.
 
 The highlight is the GGX distribution (Walter and others, "Microfacet Models
 for Refraction through Rough Surfaces", 2007), with the height-correlated
@@ -141,7 +141,8 @@ A shadow with a soft edge, from a shadow map.
 It is percentage-closer filtering (Reeves and others, "Rendering Antialiased
 Shadows with Depth Maps", 1987): 25 comparisons over a square, averaged, so
 the edge is as soft everywhere and does not widen with the distance from
-what casts it. A radius up to 4 is a smooth edge; past that its steps show.
+what casts it. A radius up to 2 is a smooth ramp;
+past that the edge is five steps, which show more as it grows.
 
 A place off the map, or outside its depths, is lit.
 
