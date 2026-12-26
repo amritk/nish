@@ -104,7 +104,7 @@
     "std-term-rate": { "n": 400000, "instructions": 178958372, "commit": "f36f7c2d", "valgrind": "valgrind-3.22.0" },
     "std-term-probe": { "n": 25000, "instructions": 168601869, "commit": "f36f7c2d", "valgrind": "valgrind-3.22.0" },
     "std-gfx-scale": { "n": 2000000, "instructions": 152489603, "commit": "bd9c05181", "valgrind": "valgrind-3.22.0" },
-    "std-gfx-math": { "n": 4000, "instructions": 280948786, "commit": "459261358", "valgrind": "valgrind-3.22.0" },
+    "std-gfx-math": { "n": 4000, "instructions": 280964786, "commit": "41e66aaeb", "valgrind": "valgrind-3.22.0" },
     "std-signals": { "n": 2000, "instructions": 139622950, "commit": "38bd6eb5c", "valgrind": "valgrind-3.22.0" },
     "std-ui-node": { "n": 2000, "instructions": 142807737, "commit": "60f29e32d", "valgrind": "valgrind-3.22.0" },
     "std-ui-layout": { "n": 2000, "instructions": 96206699, "commit": "60f29e32d", "valgrind": "valgrind-3.22.0" },
