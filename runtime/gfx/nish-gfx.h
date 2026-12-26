@@ -171,7 +171,7 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 /* Filters nishgfx_sampler_create() takes. */
 /** The nearest texel. */
 #define NISHGFX_FILTER_NEAREST 0
-/** The four nearest texels, weighted. */
+/** The four nearest texels, weighted, of the two nearest levels where a texture has levels. */
 #define NISHGFX_FILTER_LINEAR 1
 /**
  * A comparison sampler: how much of the four nearest depths the reference is
@@ -959,8 +959,9 @@ void nishgfx_texture_release(NishGfxTexture *texture);
  *
  * @param device the device it lives on
  * @param filter NISHGFX_FILTER_NEAREST or NISHGFX_FILTER_LINEAR, for
- *   magnifying and minifying both, or NISHGFX_FILTER_COMPARE to compare a
- *   depth texture with a reference, linearly
+ *   magnifying, minifying and between the levels of a texture that has them,
+ *   or NISHGFX_FILTER_COMPARE to compare a depth texture with a reference,
+ *   linearly
  * @returns the sampler, or null for another filter or when the device answers
  *   none
  */

@@ -11,6 +11,7 @@ The same source runs in a window and in a browser page.
 | an image, or a stack of them | [`GfxImageDesc`, `gfxImage`](#make-an-image) |
 | pixels in it | [`gfxImageWrite`, `gfxImageWriteRect`](#write-its-pixels) |
 | a draw that samples it | [`gfxBindImage`](#sample-it-in-a-shader) |
+| it smooth far away, or less memory | [`mips`](#smooth-at-a-distance) |
 
 Sprites do not need this module: they have
 [textures of their own](gfx-games.md#textures). Every function is listed, with
@@ -144,7 +145,8 @@ depends on what your last shader draws into:
 - `layers` below 1 or over 256
 - a format that is not in the table
 - a 65th image
-- images that hold more than 512 MiB together
+- images that hold more than 512 MiB together, their [smaller copies](#smooth-at-a-distance)
+  counted
 - a program that found no GPU
 - a page whose game sets neither `App.scene` nor `App.post`
 
@@ -153,6 +155,65 @@ browser logs an error, and does not draw the frames that sample it.
 
 An image lives until `runApp` returns. `gfxImageWidth`, `gfxImageHeight` and
 `gfxImageFormat` answer what it was made with.
+
+## Smooth at a distance
+
+A picture drawn much smaller than it is would shimmer as the camera moves: each
+pixel on the screen would pick one of the many under it, and a different one
+every frame. So an image also keeps smaller copies of itself, called mips. Each
+is half as wide and half as high as the one before, down to a single pixel, and
+the samplers blend the two nearest in size to what is drawn.
+
+You do nothing for them. Before a frame is drawn, the GPU makes the copies of
+each layer written since the last one, so every draw sees them. However many
+writes a layer had, its copies are made once, and a frame with nothing newly
+written makes none. An sRGB image is averaged as light: black and white in equal
+parts give the stored value 188, the grey they look like from afar, and not 128.
+
+They cost memory. A square image takes a third more:
+
+| Image, 4 bytes a pixel | With mips | Without |
+| --- | --- | --- |
+| 1,024 by 1,024 | 5.3 MiB | 4 MiB |
+| 8,192 by 8,192 | 341.3 MiB | 256 MiB |
+
+A long thin image takes more than that, up to twice as much for one a single
+pixel high. All your images together may hold 512 MiB, so one image of 8,192 by
+8,192 fits with mips and two fit without.
+
+Set `mips` to `false` to keep only the picture you wrote:
+
+<!-- nish:ok -->
+```ts
+import { GfxImageDesc, gfxImage } from "nish/gfx/image"
+import { GFX_FORMAT_R8 } from "nish/gfx/pass"
+
+// A page of letters, side by side in one layer.
+export const letters = (): i32 => {
+  const page = new GfxImageDesc(1024, 1024)
+  page.format = GFX_FORMAT_R8
+  page.mips = false
+  return gfxImage(page)
+}
+```
+
+Turn them off for:
+
+- **An atlas**, one layer with many small pictures side by side. In the smaller
+  copies neighbours run into each other. Giving each picture a layer of its own
+  avoids that and keeps the mips.
+- **An image you write often.** Writing one pixel makes every smaller copy of
+  its layer again.
+- **An image you never draw smaller than it is.**
+
+Two things to know when you paint the pixels:
+
+- Sides that are powers of two, such as 256 or 1,024, give the best copies:
+  each pixel is the plain average of those it covers. With other sides some
+  pixels count more than others, and some do not count.
+- Red, green, blue and alpha are averaged each on its own. The colour you leave
+  in fully transparent pixels therefore shows at the edges of a shape drawn
+  small: give them the colour of the shape beside them.
 
 ## Write its pixels
 
@@ -179,12 +240,18 @@ slots at fixed bindings of group 0:
 | Binding | What it is |
 | --- | --- |
 | 10, 11, 12, 13 | slots 0 to 3, each a `texture_2d_array<f32>` |
-| 14 | a `sampler` that blends between pixels and repeats both ways |
+| 14 | a `sampler` that blends between pixels and between mips, and repeats both ways |
 
 A picture is 0 to 1 across and down, from its top left corner. Past 1 the
 sampler at binding 14 starts it again, which is how the program above tiles.
 The sampler at binding 0 stops at the edge instead: use it for a picture that
 must not wrap.
+
+Both blend between [mips](#smooth-at-a-distance). The one at binding 14 also
+reads up to 8 places along a slope, so a floor that runs away from the camera
+keeps its lines where the other sampler blurs them. `textureSample` picks the
+mip for you, in a fragment shader. `textureSampleLevel(tiles, repeating, uv,
+layer, 0.0)` reads the full-size picture, and works in a vertex shader too.
 
 A slot with no image reads one white pixel, so a shader that multiplies by its
 image also works without one. `gfxPass` empties all four slots, and
