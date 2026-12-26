@@ -30,11 +30,16 @@ Finished message (RFC 5246 Section 7.4.9).
 Neither RFC prints a test vector. PRF-SHA256 and PRF-SHA384 are the inputs
 and outputs published on the IETF TLS working group's mailing list for the
 two hashes, which other implementations also test against. Every expected
-value, theirs included, is what `rfc5246-tls12-prf.ref.py` prints: a second
-implementation, over Python's own HMAC, that shares no code with the module.
+value that is bytes, theirs included, is what `rfc5246-tls12-prf.ref.py`
+prints: a second implementation, over Python's own HMAC, that shares no code
+with the module. The rows that expect null come from {{refused-args}}, and the
+script has none of those limits.
 
-Nothing here depends on that script alone. Each property writes the RFC's
-formula out over HMAC, which `rfc4231-hmac-sha2` holds to RFC 4231's vectors.
+The PRF does not depend on that script alone: P-PRF-256 and P-PRF-384 write
+the RFC's formula out over HMAC, which `rfc4231-hmac-sha2` holds to RFC 4231's
+vectors. The properties of the master secret and of `verify_data` compare them
+with tls12Prf, so what holds those two apart from the module is the MASTER and
+FINISHED rows.
 
 # Interface
 
@@ -50,7 +55,7 @@ export const hmacSha384 = (key: u8[], data: u8[]): u8[]
 
 The hash is named by its length in bytes: 32 for SHA-256 and 48 for SHA-384.
 
-Out of scope: tls12KeysInto, which writes the keys and IVs into four caller arrays and answers only whether it did; no vector or property reads four arrays a call wrote, so tests/link/net\_tls12\_prf holds the bytes and the split, and the KEY-BLOCK rows here hold the block it cuts
+Out of scope: tls12KeysInto, which writes the keys and IVs into four caller arrays and answers only whether it did; no vector or property reads four arrays a call wrote, so tests/link/net\_tls12\_prf holds the label, the order of the randoms, the bytes and the split
 
 Out of scope: tls12SuiteHashLength, a table of the hash each cipher suite names, from RFC 5288, 5289 and 7905 and not from these two RFCs; tests/link/net\_tls12\_prf holds each entry
 
@@ -112,7 +117,7 @@ forall (k: u8[] /* 1..48 */, seed: u8[] /* 0..64 */, n: i32 /* 1..1024 */) =>
 > {{Section 6.3 of RFC5246}}
 {: #R-KEY-BLOCK gi="blockquote"}
 
-Note: The KEY-BLOCK rows give the PRF the server's random first. An AEAD suite has no MAC key, so its block is two write keys and then two write IVs: 40 bytes for AES-128-GCM, 72 for AES-256-GCM and 88 for ChaCha20-Poly1305.
+Note: The KEY-BLOCK rows hold tls12Prf to this formula, with the label and the server's random first written in the row. They do not call tls12KeysInto, which puts the two together itself: tests/link/net\_tls12\_prf holds that. An AEAD suite has no MAC key, so its block is two write keys and then two write IVs: 40 bytes for AES-128-GCM, 72 for AES-256-GCM and 88 for ChaCha20-Poly1305.
 
 # The Extended Master Secret
 
@@ -171,7 +176,7 @@ forall (m: u8[] /* 48..48 */, h: u8[] /* 48..48 */) =>
 tls12Prf MUST return null for a hash length other than 32 and 48, a length below 1 or above 1024, a label or a seed longer than 1024 bytes, or a label holding a character outside ASCII.
 {: #R-PRF-NULL}
 
-Note: RFC 5246 bounds none of these but the label's characters. 1024 is nish/net/tls/prf12's own limit, over ten times the longest output or seed TLS 1.2 asks for.
+Note: RFC 5246 bounds none of these but the label's characters. 1024 is nish/net/tls/prf12's own limit, over ten times the 88-byte key block and the 64-byte seed that are the longest its suites ask for.
 
 ~~~ ts-property
 // P-PRF-HASH covers R-PRF-NULL — a hash length other than 32 and 48 is refused, and those two are taken

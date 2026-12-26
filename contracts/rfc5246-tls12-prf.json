@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/net/tls/prf12 — the TLS 1.2 PRF, extended master secret and verify_data",
     "main": "rfc5246-tls12-prf",
-    "sha256": "9f18391b54f4a7eb876432910cdee6db12d99ea39689f1da15539de4b639db54"
+    "sha256": "3fb1a28c962462f42d0dfbc9e747586ff7e44d79b1509f930f1b735546a33d44"
   },
   "sources": [
     {
@@ -71,7 +71,7 @@
       "section": "6.3",
       "level": "DEFINITION",
       "quote": "key_block = PRF(SecurityParameters.master_secret, \"key expansion\", SecurityParameters.server_random + SecurityParameters.client_random);",
-      "note": "The KEY-BLOCK rows give the PRF the server's random first. An AEAD suite has no MAC key, so its block is two write keys and then two write IVs: 40 bytes for AES-128-GCM, 72 for AES-256-GCM and 88 for ChaCha20-Poly1305."
+      "note": "The KEY-BLOCK rows hold tls12Prf to this formula, with the label and the server's random first written in the row. They do not call tls12KeysInto, which puts the two together itself: tests/link/net_tls12_prf holds that. An AEAD suite has no MAC key, so its block is two write keys and then two write IVs: 40 bytes for AES-128-GCM, 72 for AES-256-GCM and 88 for ChaCha20-Poly1305."
     },
     {
       "id": "R-EMS",
@@ -113,7 +113,7 @@
       "section": "7",
       "level": "MUST",
       "quote": "tls12Prf MUST return null for a hash length other than 32 and 48, a length below 1 or above 1024, a label or a seed longer than 1024 bytes, or a label holding a character outside ASCII.",
-      "note": "RFC 5246 bounds none of these but the label's characters. 1024 is nish/net/tls/prf12's own limit, over ten times the longest output or seed TLS 1.2 asks for."
+      "note": "RFC 5246 bounds none of these but the label's characters. 1024 is nish/net/tls/prf12's own limit, over ten times the 88-byte key block and the 64-byte seed that are the longest its suites ask for."
     },
     {
       "id": "R-EMS-NULL",
@@ -2951,7 +2951,7 @@
   "outOfScope": [
     {
       "name": "tls12KeysInto",
-      "reason": "which writes the keys and IVs into four caller arrays and answers only whether it did; no vector or property reads four arrays a call wrote, so tests/link/net_tls12_prf holds the bytes and the split, and the KEY-BLOCK rows here hold the block it cuts"
+      "reason": "which writes the keys and IVs into four caller arrays and answers only whether it did; no vector or property reads four arrays a call wrote, so tests/link/net_tls12_prf holds the label, the order of the randoms, the bytes and the split"
     },
     {
       "name": "tls12SuiteHashLength",
