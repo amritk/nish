@@ -316,6 +316,18 @@ forall (r: u8[] /* 4096..4096 */, level: i32 /* 1..9 */) =>
 ~~~
 
 ~~~ ts-property
+// P-ROUND-TRIP-DISTANCE-257 covers R-DEFLATE, R-INFLATE — the same for text whose start comes back once, at a distance of 256, 257 or 258 bytes
+// samples: 128
+forall (s: string /* 258..258 "abcdefghijklmnop" */, n: i32 /* 256..258 */, level: i32 /* 1..9 */) =>
+  {
+    const r = utf8(s)
+    const x = r.slice(0, n).concat(r.slice(0, 20)).concat(zeros(300))
+    const e = deflateCompress(x, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), x.length)) === x
+  }
+~~~
+
+~~~ ts-property
 // P-ROUND-TRIP-WINDOW-EDGE covers R-DEFLATE, R-INFLATE — the same for a text that comes back exactly 32,768 bytes later, the longest distance, followed by other bytes
 // samples: 24
 forall (s: string /* 4..24 "abcdefgh" */, level: i32 /* 1..9 */) =>
