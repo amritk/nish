@@ -24,26 +24,35 @@
 @.str.13 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"no point on the curve\00" }, align 8
 @.str.14 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"two parts\00" }, align 8
 @.str.15 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"nothing\00" }, align 8
-@.str.16 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"no scale\00" }, align 8
-@.str.17 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"a scale below none\00" }, align 8
-@.str.18 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"a scale that is no number\00" }, align 8
-@.str.19 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"a shift that is no number\00" }, align 8
-@.str.20 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"the largest side\00" }, align 8
-@.str.21 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a side that is larger\00" }, align 8
-@.str.22 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"covered to each side\00" }, align 8
-@.str.23 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"outside: \00" }, align 8
-@.str.24 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
-@.str.25 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c" edges: \00" }, align 8
-@.str.26 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"true\00" }, align 8
-@.str.27 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"false\00" }, align 8
-@.str.28 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"two bars a pixel apart\00" }, align 8
-@.str.29 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"an arm on a stem\00" }, align 8
-@.str.30 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"tests/fonts/roboto-subset.ttf\00" }, align 8
-@.str.31 = private unnamed_addr constant { i64, [43 x i8] } { i64 42, [43 x i8] c"tests/fonts/roboto-subset.ttf is not there\00" }, align 8
-@.str.32 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"ag&@\00" }, align 8
-@.str.33 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c" at 14\00" }, align 8
-@.str.34 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"R at 12 and \00" }, align 8
-@.str.35 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c" quarters\00" }, align 8
+@.str.16 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"nothing at no scale\00" }, align 8
+@.str.17 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"nothing at a scale below none\00" }, align 8
+@.str.18 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"no scale\00" }, align 8
+@.str.19 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"a scale below none\00" }, align 8
+@.str.20 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"a scale that is no number\00" }, align 8
+@.str.21 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"a shift that is no number\00" }, align 8
+@.str.22 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"the largest side\00" }, align 8
+@.str.23 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"a side that is larger\00" }, align 8
+@.str.24 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"covered to each side\00" }, align 8
+@.str.25 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"outside: \00" }, align 8
+@.str.26 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
+@.str.27 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c" edges: \00" }, align 8
+@.str.28 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"true\00" }, align 8
+@.str.29 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"false\00" }, align 8
+@.str.30 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"the widest\00" }, align 8
+@.str.31 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"a pixel too wide\00" }, align 8
+@.str.32 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"the highest\00" }, align 8
+@.str.33 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"a pixel too high\00" }, align 8
+@.str.34 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"two bars a pixel apart\00" }, align 8
+@.str.35 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"an arm on a stem\00" }, align 8
+@.str.36 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"a start on the last point\00" }, align 8
+@.str.37 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"a start halfway to the last point\00" }, align 8
+@.str.38 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"far to the right: \00" }, align 8
+@.str.39 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"tests/fonts/roboto-subset.ttf\00" }, align 8
+@.str.40 = private unnamed_addr constant { i64, [43 x i8] } { i64 42, [43 x i8] c"tests/fonts/roboto-subset.ttf is not there\00" }, align 8
+@.str.41 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"ag&@\00" }, align 8
+@.str.42 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c" at 14\00" }, align 8
+@.str.43 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"R at 12 and \00" }, align 8
+@.str.44 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c" quarters\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
@@ -567,53 +576,58 @@ if.end:
   %79 = load { i32, [3 x i64] }, { i32, [3 x i64] }* %draw.addr, align 8
   call void @$ref.0.fr4.str.i32.f64.f64.void.0({ i32, [3 x i64] } %79, i8* bitcast ({ i64, [8 x i8] }* @.str.15 to i8*), i32 4, double 0x3F847AE147AE147B, double 0x0000000000000000)
   %80 = load { i32, [3 x i64] }, { i32, [3 x i64] }* %draw.addr, align 8
-  call void @$ref.0.fr4.str.i32.f64.f64.void.0({ i32, [3 x i64] } %80, i8* bitcast ({ i64, [9 x i8] }* @.str.16 to i8*), i32 1, double 0x0000000000000000, double 0x0000000000000000)
+  call void @$ref.0.fr4.str.i32.f64.f64.void.0({ i32, [3 x i64] } %80, i8* bitcast ({ i64, [20 x i8] }* @.str.16 to i8*), i32 4, double 0x0000000000000000, double 0x0000000000000000)
   %81 = load { i32, [3 x i64] }, { i32, [3 x i64] }* %draw.addr, align 8
   %82 = fneg double 0x3F847AE147AE147B
-  call void @$ref.0.fr4.str.i32.f64.f64.void.0({ i32, [3 x i64] } %81, i8* bitcast ({ i64, [19 x i8] }* @.str.17 to i8*), i32 1, double %82, double 0x0000000000000000)
+  call void @$ref.0.fr4.str.i32.f64.f64.void.0({ i32, [3 x i64] } %81, i8* bitcast ({ i64, [30 x i8] }* @.str.17 to i8*), i32 4, double %82, double 0x0000000000000000)
   %83 = load { i32, [3 x i64] }, { i32, [3 x i64] }* %draw.addr, align 8
-  %84 = load double, double* %none.addr, align 8
-  call void @$ref.0.fr4.str.i32.f64.f64.void.0({ i32, [3 x i64] } %83, i8* bitcast ({ i64, [26 x i8] }* @.str.18 to i8*), i32 1, double %84, double 0x0000000000000000)
-  %85 = load { i32, [3 x i64] }, { i32, [3 x i64] }* %draw.addr, align 8
-  %86 = load double, double* %none.addr, align 8
-  call void @$ref.0.fr4.str.i32.f64.f64.void.0({ i32, [3 x i64] } %85, i8* bitcast ({ i64, [26 x i8] }* @.str.19 to i8*), i32 1, double 0x3F847AE147AE147B, double %86)
-  %87 = load { i32, [3 x i64] }, { i32, [3 x i64] }* %draw.addr, align 8
-  %88 = sitofp i32 2048 to double
-  %89 = fdiv double %88, 0x4079000000000000
-  call void @$ref.0.fr4.str.i32.f64.f64.void.0({ i32, [3 x i64] } %87, i8* bitcast ({ i64, [17 x i8] }* @.str.20 to i8*), i32 1, double %89, double 0x0000000000000000)
+  call void @$ref.0.fr4.str.i32.f64.f64.void.0({ i32, [3 x i64] } %83, i8* bitcast ({ i64, [9 x i8] }* @.str.18 to i8*), i32 1, double 0x0000000000000000, double 0x0000000000000000)
+  %84 = load { i32, [3 x i64] }, { i32, [3 x i64] }* %draw.addr, align 8
+  %85 = fneg double 0x3F847AE147AE147B
+  call void @$ref.0.fr4.str.i32.f64.f64.void.0({ i32, [3 x i64] } %84, i8* bitcast ({ i64, [19 x i8] }* @.str.19 to i8*), i32 1, double %85, double 0x0000000000000000)
+  %86 = load { i32, [3 x i64] }, { i32, [3 x i64] }* %draw.addr, align 8
+  %87 = load double, double* %none.addr, align 8
+  call void @$ref.0.fr4.str.i32.f64.f64.void.0({ i32, [3 x i64] } %86, i8* bitcast ({ i64, [26 x i8] }* @.str.20 to i8*), i32 1, double %87, double 0x0000000000000000)
+  %88 = load { i32, [3 x i64] }, { i32, [3 x i64] }* %draw.addr, align 8
+  %89 = load double, double* %none.addr, align 8
+  call void @$ref.0.fr4.str.i32.f64.f64.void.0({ i32, [3 x i64] } %88, i8* bitcast ({ i64, [26 x i8] }* @.str.21 to i8*), i32 1, double 0x3F847AE147AE147B, double %89)
   %90 = load { i32, [3 x i64] }, { i32, [3 x i64] }* %draw.addr, align 8
-  %91 = add nsw i32 2048, 1
-  %92 = sitofp i32 %91 to double
-  %93 = fdiv double %92, 0x4079000000000000
-  call void @$ref.0.fr4.str.i32.f64.f64.void.0({ i32, [3 x i64] } %90, i8* bitcast ({ i64, [22 x i8] }* @.str.21 to i8*), i32 1, double %93, double 0x0000000000000000)
-  %94 = load { i32, [3 x i64] }, { i32, [3 x i64] }* %draw.addr, align 8
-  call void @$ref.0.fr4.str.i32.f64.f64.void.0({ i32, [3 x i64] } %94, i8* bitcast ({ i64, [21 x i8] }* @.str.22 to i8*), i32 1, double 0x3F847AE147AE147B, double 0x0000000000000000)
-  %95 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
-  %96 = call i32 @nish.Coverage.at(%struct.Coverage* %95, i32 -1, i32 1)
-  %97 = call i8* @nish_str_from_i32(i32 %96)
-  %98 = call i8* @nish_str_concat(i8* bitcast ({ i64, [10 x i8] }* @.str.23 to i8*), i8* %97)
-  %99 = call i8* @nish_str_concat(i8* %98, i8* bitcast ({ i64, [2 x i8] }* @.str.24 to i8*))
-  %100 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
-  %101 = call i32 @nish.Coverage.at(%struct.Coverage* %100, i32 1, i32 -1)
-  %102 = call i8* @nish_str_from_i32(i32 %101)
-  %103 = call i8* @nish_str_concat(i8* %99, i8* %102)
-  %104 = call i8* @nish_str_concat(i8* %103, i8* bitcast ({ i64, [2 x i8] }* @.str.24 to i8*))
-  %105 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
-  %106 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
-  %107 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %106, i32 0, i32 4
-  %108 = load i32, i32* %107, align 4, !tbaa !6
-  %109 = call i32 @nish.Coverage.at(%struct.Coverage* %105, i32 %108, i32 0)
-  %110 = call i8* @nish_str_from_i32(i32 %109)
-  %111 = call i8* @nish_str_concat(i8* %104, i8* %110)
-  %112 = call i8* @nish_str_concat(i8* %111, i8* bitcast ({ i64, [2 x i8] }* @.str.24 to i8*))
-  %113 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
-  %114 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
-  %115 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %114, i32 0, i32 5
-  %116 = load i32, i32* %115, align 4, !tbaa !7
-  %117 = call i32 @nish.Coverage.at(%struct.Coverage* %113, i32 1, i32 %116)
-  %118 = call i8* @nish_str_from_i32(i32 %117)
-  %119 = call i8* @nish_str_concat(i8* %112, i8* %118)
-  call void @nish_print(i8* %119)
+  %91 = sitofp i32 2048 to double
+  %92 = fdiv double %91, 0x4079000000000000
+  call void @$ref.0.fr4.str.i32.f64.f64.void.0({ i32, [3 x i64] } %90, i8* bitcast ({ i64, [17 x i8] }* @.str.22 to i8*), i32 1, double %92, double 0x0000000000000000)
+  %93 = load { i32, [3 x i64] }, { i32, [3 x i64] }* %draw.addr, align 8
+  %94 = add nsw i32 2048, 1
+  %95 = sitofp i32 %94 to double
+  %96 = fdiv double %95, 0x4079000000000000
+  call void @$ref.0.fr4.str.i32.f64.f64.void.0({ i32, [3 x i64] } %93, i8* bitcast ({ i64, [22 x i8] }* @.str.23 to i8*), i32 1, double %96, double 0x0000000000000000)
+  %97 = load { i32, [3 x i64] }, { i32, [3 x i64] }* %draw.addr, align 8
+  call void @$ref.0.fr4.str.i32.f64.f64.void.0({ i32, [3 x i64] } %97, i8* bitcast ({ i64, [21 x i8] }* @.str.24 to i8*), i32 1, double 0x3F847AE147AE147B, double 0x0000000000000000)
+  %98 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
+  %99 = call i32 @nish.Coverage.at(%struct.Coverage* %98, i32 -1, i32 1)
+  %100 = call i8* @nish_str_from_i32(i32 %99)
+  %101 = call i8* @nish_str_concat(i8* bitcast ({ i64, [10 x i8] }* @.str.25 to i8*), i8* %100)
+  %102 = call i8* @nish_str_concat(i8* %101, i8* bitcast ({ i64, [2 x i8] }* @.str.26 to i8*))
+  %103 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
+  %104 = call i32 @nish.Coverage.at(%struct.Coverage* %103, i32 1, i32 -1)
+  %105 = call i8* @nish_str_from_i32(i32 %104)
+  %106 = call i8* @nish_str_concat(i8* %102, i8* %105)
+  %107 = call i8* @nish_str_concat(i8* %106, i8* bitcast ({ i64, [2 x i8] }* @.str.26 to i8*))
+  %108 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
+  %109 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
+  %110 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %109, i32 0, i32 4
+  %111 = load i32, i32* %110, align 4, !tbaa !6
+  %112 = call i32 @nish.Coverage.at(%struct.Coverage* %108, i32 %111, i32 0)
+  %113 = call i8* @nish_str_from_i32(i32 %112)
+  %114 = call i8* @nish_str_concat(i8* %107, i8* %113)
+  %115 = call i8* @nish_str_concat(i8* %114, i8* bitcast ({ i64, [2 x i8] }* @.str.26 to i8*))
+  %116 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
+  %117 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
+  %118 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %117, i32 0, i32 5
+  %119 = load i32, i32* %118, align 4, !tbaa !7
+  %120 = call i32 @nish.Coverage.at(%struct.Coverage* %116, i32 1, i32 %119)
+  %121 = call i8* @nish_str_from_i32(i32 %120)
+  %122 = call i8* @nish_str_concat(i8* %115, i8* %121)
+  call void @nish_print(i8* %122)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
@@ -773,11 +787,11 @@ for.end.1:
   store i1 %71, i1* %isDrawn.addr, align 1
   %72 = load i32, i32* %edges.addr, align 4
   %73 = call i8* @nish_str_from_i32(i32 %72)
-  %74 = call i8* @nish_str_concat(i8* %73, i8* bitcast ({ i64, [9 x i8] }* @.str.25 to i8*))
+  %74 = call i8* @nish_str_concat(i8* %73, i8* bitcast ({ i64, [9 x i8] }* @.str.27 to i8*))
   %75 = load i1, i1* %isDrawn.addr, align 1
-  %76 = select i1 %75, i8* bitcast ({ i64, [5 x i8] }* @.str.26 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.27 to i8*)
+  %76 = select i1 %75, i8* bitcast ({ i64, [5 x i8] }* @.str.28 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.29 to i8*)
   %77 = call i8* @nish_str_concat(i8* %74, i8* %76)
-  %78 = call i8* @nish_str_concat(i8* %77, i8* bitcast ({ i64, [2 x i8] }* @.str.24 to i8*))
+  %78 = call i8* @nish_str_concat(i8* %77, i8* bitcast ({ i64, [2 x i8] }* @.str.26 to i8*))
   %79 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
   %80 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %79, i32 0, i32 4
   %81 = load i32, i32* %80, align 4, !tbaa !6
@@ -868,6 +882,122 @@ ovf.ok.3:
 ovf.fail:
   call void @nish_panic_overflow(i32 0)
   unreachable
+}
+
+define internal void @sides() #0 {
+entry:
+  %out.addr = alloca %struct.Outline*, align 8
+  %c.addr = alloca %struct.Coverage*, align 8
+  %over.addr = alloca double, align 8
+  %draw.addr = alloca { i32, [2 x i64] }, align 8
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = call i8* @nish_alloc_struct(i64 48)
+  %1 = bitcast i8* %0 to %struct.Outline*
+  %2 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 0
+  store i32 0, i32* %2, align 4, !tbaa !24
+  %3 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 1
+  store i32 0, i32* %3, align 4, !tbaa !25
+  %4 = call i8* @nish_alloc_struct(i64 24)
+  %5 = bitcast i8* %4 to %struct.nish_array*
+  %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 0
+  store i64 0, i64* %6, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %7 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 1
+  store i64 0, i64* %7, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 2
+  store i8* null, i8** %8, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %9 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 2
+  store %struct.nish_array* %5, %struct.nish_array** %9, align 8, !tbaa !26
+  %10 = call i8* @nish_alloc_struct(i64 24)
+  %11 = bitcast i8* %10 to %struct.nish_array*
+  %12 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 0
+  store i64 0, i64* %12, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 1
+  store i64 0, i64* %13, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %14 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 2
+  store i8* null, i8** %14, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %15 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 3
+  store %struct.nish_array* %11, %struct.nish_array** %15, align 8, !tbaa !27
+  %16 = call i8* @nish_alloc_struct(i64 24)
+  %17 = bitcast i8* %16 to %struct.nish_array*
+  %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %17, i64 0, i32 0
+  store i64 0, i64* %18, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %19 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %17, i64 0, i32 1
+  store i64 0, i64* %19, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %17, i64 0, i32 2
+  store i8* null, i8** %20, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %21 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 4
+  store %struct.nish_array* %17, %struct.nish_array** %21, align 8, !tbaa !28
+  %22 = call i8* @nish_alloc_struct(i64 24)
+  %23 = bitcast i8* %22 to %struct.nish_array*
+  %24 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 0
+  store i64 0, i64* %24, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %25 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 1
+  store i64 0, i64* %25, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %26 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 2
+  store i8* null, i8** %26, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %27 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 5
+  store %struct.nish_array* %23, %struct.nish_array** %27, align 8, !tbaa !29
+  %28 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 6
+  store i32 0, i32* %28, align 4, !tbaa !30
+  store %struct.Outline* %1, %struct.Outline** %out.addr, align 8
+  %29 = call i8* @nish_alloc_struct(i64 40)
+  %30 = bitcast i8* %29 to %struct.Coverage*
+  %31 = call i8* @nish_alloc_struct(i64 24)
+  %32 = bitcast i8* %31 to %struct.nish_array*
+  %33 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %32, i64 0, i32 0
+  store i64 0, i64* %33, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %34 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %32, i64 0, i32 1
+  store i64 0, i64* %34, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %35 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %32, i64 0, i32 2
+  store i8* null, i8** %35, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %36 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 0
+  store %struct.nish_array* %32, %struct.nish_array** %36, align 8, !tbaa !31
+  %37 = call i8* @nish_alloc_struct(i64 24)
+  %38 = bitcast i8* %37 to %struct.nish_array*
+  %39 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %38, i64 0, i32 0
+  store i64 0, i64* %39, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %40 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %38, i64 0, i32 1
+  store i64 0, i64* %40, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %41 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %38, i64 0, i32 2
+  store i8* null, i8** %41, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %42 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 1
+  store %struct.nish_array* %38, %struct.nish_array** %42, align 8, !tbaa !32
+  %43 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 2
+  store i32 0, i32* %43, align 4, !tbaa !8
+  %44 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 3
+  store i32 0, i32* %44, align 4, !tbaa !9
+  %45 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 4
+  store i32 0, i32* %45, align 4, !tbaa !6
+  %46 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 5
+  store i32 0, i32* %46, align 4, !tbaa !7
+  %47 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 6
+  store double 0x0000000000000000, double* %47, align 8, !tbaa !33
+  store %struct.Coverage* %30, %struct.Coverage** %c.addr, align 8
+  %48 = sitofp i32 2048 to double
+  %49 = fadd double %48, 0x3FF0000000000000
+  store double %49, double* %over.addr, align 8
+  %50 = insertvalue { i32, [2 x i64] } zeroinitializer, i32 1, 0
+  %51 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  %52 = ptrtoint %struct.Outline* %51 to i64
+  %53 = insertvalue { i32, [2 x i64] } %50, i64 %52, 1, 0
+  %54 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
+  %55 = ptrtoint %struct.Coverage* %54 to i64
+  %56 = insertvalue { i32, [2 x i64] } %53, i64 %55, 1, 1
+  store { i32, [2 x i64] } %56, { i32, [2 x i64] }* %draw.addr, align 8
+  %57 = load { i32, [2 x i64] }, { i32, [2 x i64] }* %draw.addr, align 8
+  %58 = sitofp i32 2048 to double
+  call void @$ref.0.fr3.str.f64.f64.void.1({ i32, [2 x i64] } %57, i8* bitcast ({ i64, [11 x i8] }* @.str.30 to i8*), double %58, double 0x4024000000000000)
+  %59 = load { i32, [2 x i64] }, { i32, [2 x i64] }* %draw.addr, align 8
+  %60 = load double, double* %over.addr, align 8
+  call void @$ref.0.fr3.str.f64.f64.void.1({ i32, [2 x i64] } %59, i8* bitcast ({ i64, [17 x i8] }* @.str.31 to i8*), double %60, double 0x4024000000000000)
+  %61 = load { i32, [2 x i64] }, { i32, [2 x i64] }* %draw.addr, align 8
+  %62 = sitofp i32 2048 to double
+  call void @$ref.0.fr3.str.f64.f64.void.1({ i32, [2 x i64] } %61, i8* bitcast ({ i64, [12 x i8] }* @.str.32 to i8*), double 0x4024000000000000, double %62)
+  %63 = load { i32, [2 x i64] }, { i32, [2 x i64] }* %draw.addr, align 8
+  %64 = load double, double* %over.addr, align 8
+  call void @$ref.0.fr3.str.f64.f64.void.1({ i32, [2 x i64] } %63, i8* bitcast ({ i64, [17 x i8] }* @.str.33 to i8*), double 0x4024000000000000, double %64)
+  call void @nish_arena_release(i64 %arena.mark)
+  ret void
 }
 
 define internal void @columns() #0 {
@@ -965,7 +1095,7 @@ entry:
   %51 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
   %52 = call i1 @nish.coverGlyph(%struct.Outline* %50, double 0x3FF0000000000000, double 0x0000000000000000, %struct.Coverage* %51)
   %53 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
-  call void @show(i8* bitcast ({ i64, [23 x i8] }* @.str.28 to i8*), %struct.Coverage* %53)
+  call void @show(i8* bitcast ({ i64, [23 x i8] }* @.str.34 to i8*), %struct.Coverage* %53)
   %54 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
   call void @nish.Outline.clear(%struct.Outline* %54)
   %55 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
@@ -976,7 +1106,281 @@ entry:
   %58 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
   %59 = call i1 @nish.coverGlyph(%struct.Outline* %57, double 0x3FF0000000000000, double 0x0000000000000000, %struct.Coverage* %58)
   %60 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
-  call void @show(i8* bitcast ({ i64, [17 x i8] }* @.str.29 to i8*), %struct.Coverage* %60)
+  call void @show(i8* bitcast ({ i64, [17 x i8] }* @.str.35 to i8*), %struct.Coverage* %60)
+  call void @nish_arena_release(i64 %arena.mark)
+  ret void
+}
+
+define internal void @starts() #0 {
+entry:
+  %out.addr = alloca %struct.Outline*, align 8
+  %c.addr = alloca %struct.Coverage*, align 8
+  %last.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = call i8* @nish_alloc_struct(i64 48)
+  %1 = bitcast i8* %0 to %struct.Outline*
+  %2 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 0
+  store i32 0, i32* %2, align 4, !tbaa !24
+  %3 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 1
+  store i32 0, i32* %3, align 4, !tbaa !25
+  %4 = call i8* @nish_alloc_struct(i64 24)
+  %5 = bitcast i8* %4 to %struct.nish_array*
+  %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 0
+  store i64 0, i64* %6, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %7 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 1
+  store i64 0, i64* %7, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 2
+  store i8* null, i8** %8, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %9 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 2
+  store %struct.nish_array* %5, %struct.nish_array** %9, align 8, !tbaa !26
+  %10 = call i8* @nish_alloc_struct(i64 24)
+  %11 = bitcast i8* %10 to %struct.nish_array*
+  %12 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 0
+  store i64 0, i64* %12, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 1
+  store i64 0, i64* %13, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %14 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 2
+  store i8* null, i8** %14, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %15 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 3
+  store %struct.nish_array* %11, %struct.nish_array** %15, align 8, !tbaa !27
+  %16 = call i8* @nish_alloc_struct(i64 24)
+  %17 = bitcast i8* %16 to %struct.nish_array*
+  %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %17, i64 0, i32 0
+  store i64 0, i64* %18, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %19 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %17, i64 0, i32 1
+  store i64 0, i64* %19, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %17, i64 0, i32 2
+  store i8* null, i8** %20, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %21 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 4
+  store %struct.nish_array* %17, %struct.nish_array** %21, align 8, !tbaa !28
+  %22 = call i8* @nish_alloc_struct(i64 24)
+  %23 = bitcast i8* %22 to %struct.nish_array*
+  %24 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 0
+  store i64 0, i64* %24, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %25 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 1
+  store i64 0, i64* %25, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %26 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 2
+  store i8* null, i8** %26, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %27 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 5
+  store %struct.nish_array* %23, %struct.nish_array** %27, align 8, !tbaa !29
+  %28 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 6
+  store i32 0, i32* %28, align 4, !tbaa !30
+  store %struct.Outline* %1, %struct.Outline** %out.addr, align 8
+  %29 = call i8* @nish_alloc_struct(i64 40)
+  %30 = bitcast i8* %29 to %struct.Coverage*
+  %31 = call i8* @nish_alloc_struct(i64 24)
+  %32 = bitcast i8* %31 to %struct.nish_array*
+  %33 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %32, i64 0, i32 0
+  store i64 0, i64* %33, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %34 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %32, i64 0, i32 1
+  store i64 0, i64* %34, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %35 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %32, i64 0, i32 2
+  store i8* null, i8** %35, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %36 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 0
+  store %struct.nish_array* %32, %struct.nish_array** %36, align 8, !tbaa !31
+  %37 = call i8* @nish_alloc_struct(i64 24)
+  %38 = bitcast i8* %37 to %struct.nish_array*
+  %39 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %38, i64 0, i32 0
+  store i64 0, i64* %39, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %40 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %38, i64 0, i32 1
+  store i64 0, i64* %40, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %41 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %38, i64 0, i32 2
+  store i8* null, i8** %41, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %42 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 1
+  store %struct.nish_array* %38, %struct.nish_array** %42, align 8, !tbaa !32
+  %43 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 2
+  store i32 0, i32* %43, align 4, !tbaa !8
+  %44 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 3
+  store i32 0, i32* %44, align 4, !tbaa !9
+  %45 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 4
+  store i32 0, i32* %45, align 4, !tbaa !6
+  %46 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 5
+  store i32 0, i32* %46, align 4, !tbaa !7
+  %47 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 6
+  store double 0x0000000000000000, double* %47, align 8, !tbaa !33
+  store %struct.Coverage* %30, %struct.Coverage** %c.addr, align 8
+  store i32 1, i32* %last.addr, align 4
+  br label %for.cond
+
+for.cond:
+  %48 = load i32, i32* %last.addr, align 4
+  %49 = icmp sge i32 %48, 0
+  br i1 %49, label %for.body, label %for.end
+
+for.body:
+  %50 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  call void @nish.Outline.clear(%struct.Outline* %50)
+  %51 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  call void @nish.Outline.point(%struct.Outline* %51, i32 0)
+  %52 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  call void @nish.Outline.point(%struct.Outline* %52, i32 1)
+  %53 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  %54 = load i32, i32* %last.addr, align 4
+  call void @nish.Outline.point(%struct.Outline* %53, i32 %54)
+  %55 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  call void @nish.Outline.place(%struct.Outline* %55, i32 0, double 0x0000000000000000, double 0x4024000000000000)
+  %56 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  call void @nish.Outline.place(%struct.Outline* %56, i32 1, double 0x4024000000000000, double 0x4024000000000000)
+  %57 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  call void @nish.Outline.place(%struct.Outline* %57, i32 2, double 0x4024000000000000, double 0x0000000000000000)
+  %58 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  call void @nish.Outline.close(%struct.Outline* %58, i32 3)
+  %59 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  %60 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
+  %61 = call i1 @nish.coverGlyph(%struct.Outline* %59, double 0x3FF0000000000000, double 0x0000000000000000, %struct.Coverage* %60)
+  %62 = load i32, i32* %last.addr, align 4
+  %63 = icmp eq i32 %62, 1
+  br i1 %63, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %64 = phi i8* [ bitcast ({ i64, [26 x i8] }* @.str.36 to i8*), %cond.true ], [ bitcast ({ i64, [34 x i8] }* @.str.37 to i8*), %cond.false ]
+  %65 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
+  call void @show(i8* %64, %struct.Coverage* %65)
+  br label %for.inc
+
+for.inc:
+  %66 = load i32, i32* %last.addr, align 4
+  %67 = sub nsw i32 %66, 1
+  store i32 %67, i32* %last.addr, align 4
+  br label %for.cond
+
+for.end:
+  call void @nish_arena_release(i64 %arena.mark)
+  ret void
+}
+
+define internal void @far() #0 {
+entry:
+  %out.addr = alloca %struct.Outline*, align 8
+  %c.addr = alloca %struct.Coverage*, align 8
+  %isDrawn.addr = alloca i1, align 1
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = call i8* @nish_alloc_struct(i64 48)
+  %1 = bitcast i8* %0 to %struct.Outline*
+  %2 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 0
+  store i32 0, i32* %2, align 4, !tbaa !24
+  %3 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 1
+  store i32 0, i32* %3, align 4, !tbaa !25
+  %4 = call i8* @nish_alloc_struct(i64 24)
+  %5 = bitcast i8* %4 to %struct.nish_array*
+  %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 0
+  store i64 0, i64* %6, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %7 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 1
+  store i64 0, i64* %7, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 2
+  store i8* null, i8** %8, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %9 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 2
+  store %struct.nish_array* %5, %struct.nish_array** %9, align 8, !tbaa !26
+  %10 = call i8* @nish_alloc_struct(i64 24)
+  %11 = bitcast i8* %10 to %struct.nish_array*
+  %12 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 0
+  store i64 0, i64* %12, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 1
+  store i64 0, i64* %13, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %14 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 2
+  store i8* null, i8** %14, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %15 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 3
+  store %struct.nish_array* %11, %struct.nish_array** %15, align 8, !tbaa !27
+  %16 = call i8* @nish_alloc_struct(i64 24)
+  %17 = bitcast i8* %16 to %struct.nish_array*
+  %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %17, i64 0, i32 0
+  store i64 0, i64* %18, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %19 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %17, i64 0, i32 1
+  store i64 0, i64* %19, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %17, i64 0, i32 2
+  store i8* null, i8** %20, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %21 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 4
+  store %struct.nish_array* %17, %struct.nish_array** %21, align 8, !tbaa !28
+  %22 = call i8* @nish_alloc_struct(i64 24)
+  %23 = bitcast i8* %22 to %struct.nish_array*
+  %24 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 0
+  store i64 0, i64* %24, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %25 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 1
+  store i64 0, i64* %25, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %26 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 2
+  store i8* null, i8** %26, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %27 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 5
+  store %struct.nish_array* %23, %struct.nish_array** %27, align 8, !tbaa !29
+  %28 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 6
+  store i32 0, i32* %28, align 4, !tbaa !30
+  store %struct.Outline* %1, %struct.Outline** %out.addr, align 8
+  %29 = call i8* @nish_alloc_struct(i64 40)
+  %30 = bitcast i8* %29 to %struct.Coverage*
+  %31 = call i8* @nish_alloc_struct(i64 24)
+  %32 = bitcast i8* %31 to %struct.nish_array*
+  %33 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %32, i64 0, i32 0
+  store i64 0, i64* %33, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %34 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %32, i64 0, i32 1
+  store i64 0, i64* %34, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %35 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %32, i64 0, i32 2
+  store i8* null, i8** %35, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %36 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 0
+  store %struct.nish_array* %32, %struct.nish_array** %36, align 8, !tbaa !31
+  %37 = call i8* @nish_alloc_struct(i64 24)
+  %38 = bitcast i8* %37 to %struct.nish_array*
+  %39 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %38, i64 0, i32 0
+  store i64 0, i64* %39, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %40 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %38, i64 0, i32 1
+  store i64 0, i64* %40, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %41 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %38, i64 0, i32 2
+  store i8* null, i8** %41, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %42 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 1
+  store %struct.nish_array* %38, %struct.nish_array** %42, align 8, !tbaa !32
+  %43 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 2
+  store i32 0, i32* %43, align 4, !tbaa !8
+  %44 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 3
+  store i32 0, i32* %44, align 4, !tbaa !9
+  %45 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 4
+  store i32 0, i32* %45, align 4, !tbaa !6
+  %46 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 5
+  store i32 0, i32* %46, align 4, !tbaa !7
+  %47 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 6
+  store double 0x0000000000000000, double* %47, align 8, !tbaa !33
+  store %struct.Coverage* %30, %struct.Coverage** %c.addr, align 8
+  %48 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  call void @nish.Outline.point(%struct.Outline* %48, i32 1)
+  %49 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  call void @nish.Outline.place(%struct.Outline* %49, i32 0, double 0x40DFFFC000000000, double 0x0000000000000000)
+  %50 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  call void @nish.Outline.close(%struct.Outline* %50, i32 1)
+  %51 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  %52 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
+  %53 = call i1 @nish.coverGlyph(%struct.Outline* %51, double 0x408F400000000000, double 0x0000000000000000, %struct.Coverage* %52)
+  store i1 %53, i1* %isDrawn.addr, align 1
+  %54 = load i1, i1* %isDrawn.addr, align 1
+  %55 = select i1 %54, i8* bitcast ({ i64, [5 x i8] }* @.str.28 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.29 to i8*)
+  %56 = call i8* @nish_str_concat(i8* bitcast ({ i64, [19 x i8] }* @.str.38 to i8*), i8* %55)
+  %57 = call i8* @nish_str_concat(i8* %56, i8* bitcast ({ i64, [2 x i8] }* @.str.26 to i8*))
+  %58 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
+  %59 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %58, i32 0, i32 4
+  %60 = load i32, i32* %59, align 4, !tbaa !6
+  %61 = call i8* @nish_str_from_i32(i32 %60)
+  %62 = call i8* @nish_str_concat(i8* %57, i8* %61)
+  %63 = call i8* @nish_str_concat(i8* %62, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
+  %64 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
+  %65 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %64, i32 0, i32 5
+  %66 = load i32, i32* %65, align 4, !tbaa !7
+  %67 = call i8* @nish_str_from_i32(i32 %66)
+  %68 = call i8* @nish_str_concat(i8* %63, i8* %67)
+  %69 = call i8* @nish_str_concat(i8* %68, i8* bitcast ({ i64, [5 x i8] }* @.str.4 to i8*))
+  %70 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
+  %71 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %70, i32 0, i32 2
+  %72 = load i32, i32* %71, align 4, !tbaa !8
+  %73 = call i8* @nish_str_from_i32(i32 %72)
+  %74 = call i8* @nish_str_concat(i8* %69, i8* %73)
+  %75 = call i8* @nish_str_concat(i8* %74, i8* bitcast ({ i64, [2 x i8] }* @.str.5 to i8*))
+  %76 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
+  %77 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %76, i32 0, i32 3
+  %78 = load i32, i32* %77, align 4, !tbaa !9
+  %79 = call i8* @nish_str_from_i32(i32 %78)
+  %80 = call i8* @nish_str_concat(i8* %75, i8* %79)
+  call void @nish_print(i8* %80)
   call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
@@ -993,7 +1397,7 @@ entry:
   %i.addr = alloca i32, align 4
   %quarter.addr = alloca i32, align 4
   %arena.mark = call i64 @nish_arena_mark()
-  %0 = call i32 @nish_read_bytes(i8* bitcast ({ i64, [30 x i8] }* @.str.30 to i8*), %struct.nish_array** %read.out)
+  %0 = call i32 @nish_read_bytes(i8* bitcast ({ i64, [30 x i8] }* @.str.39 to i8*), %struct.nish_array** %read.out)
   %1 = load %struct.nish_array*, %struct.nish_array** %read.out, align 8
   %2 = call i8* @nish_alloc_struct(i64 24)
   %3 = bitcast i8* %2 to %struct.nish_result.arr.u8.i32*
@@ -1013,7 +1417,7 @@ entry:
   br i1 %12, label %if.then, label %if.end
 
 if.then:
-  call void @nish_print(i8* bitcast ({ i64, [43 x i8] }* @.str.31 to i8*))
+  call void @nish_print(i8* bitcast ({ i64, [43 x i8] }* @.str.40 to i8*))
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 1
 
@@ -1121,7 +1525,7 @@ if.end.1:
   %72 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %55, i32 0, i32 6
   store double 0x0000000000000000, double* %72, align 8, !tbaa !33
   store %struct.Coverage* %55, %struct.Coverage** %c.addr, align 8
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.32 to i8*), i8** %text.addr, align 8
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.41 to i8*), i8** %text.addr, align 8
   store i32 0, i32* %i.addr, align 4
   br label %for.cond
 
@@ -1178,7 +1582,7 @@ if.end.2:
   %112 = getelementptr inbounds i8, i8* %103, i64 8
   %113 = getelementptr inbounds i8, i8* %112, i64 %107
   %114 = call i8* @nish_str_new(i8* %113, i64 %111)
-  %115 = call i8* @nish_str_concat(i8* %114, i8* bitcast ({ i64, [7 x i8] }* @.str.33 to i8*))
+  %115 = call i8* @nish_str_concat(i8* %114, i8* bitcast ({ i64, [7 x i8] }* @.str.42 to i8*))
   %116 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
   call void @show(i8* %115, %struct.Coverage* %116)
   br label %for.inc
@@ -1228,8 +1632,8 @@ for.body.1:
   %140 = call i1 @nish.coverGlyph(%struct.Outline* %130, double %135, double %138, %struct.Coverage* %139)
   %141 = load i32, i32* %quarter.addr, align 4
   %142 = call i8* @nish_str_from_i32(i32 %141)
-  %143 = call i8* @nish_str_concat(i8* bitcast ({ i64, [13 x i8] }* @.str.34 to i8*), i8* %142)
-  %144 = call i8* @nish_str_concat(i8* %143, i8* bitcast ({ i64, [10 x i8] }* @.str.35 to i8*))
+  %143 = call i8* @nish_str_concat(i8* bitcast ({ i64, [13 x i8] }* @.str.43 to i8*), i8* %142)
+  %144 = call i8* @nish_str_concat(i8* %143, i8* bitcast ({ i64, [10 x i8] }* @.str.44 to i8*))
   %145 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
   call void @show(i8* %144, %struct.Coverage* %145)
   br label %for.inc.1
@@ -1248,7 +1652,10 @@ for.end.1:
 define noundef i32 @nish_main() #0 {
 entry:
   call void @steps()
+  call void @sides()
   call void @columns()
+  call void @starts()
+  call void @far()
   %0 = call i32 @made()
   %1 = call i32 @roboto()
   %2 = add nsw i32 %0, %1
@@ -1274,13 +1681,13 @@ entry:
 if.then:
   %8 = call i8* @nish_str_concat(i8* %title, i8* bitcast ({ i64, [3 x i8] }* @.str.2 to i8*))
   %9 = load i1, i1* %isRead.addr, align 1
-  %10 = select i1 %9, i8* bitcast ({ i64, [5 x i8] }* @.str.26 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.27 to i8*)
+  %10 = select i1 %9, i8* bitcast ({ i64, [5 x i8] }* @.str.28 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.29 to i8*)
   %11 = call i8* @nish_str_concat(i8* %8, i8* %10)
-  %12 = call i8* @nish_str_concat(i8* %11, i8* bitcast ({ i64, [2 x i8] }* @.str.24 to i8*))
+  %12 = call i8* @nish_str_concat(i8* %11, i8* bitcast ({ i64, [2 x i8] }* @.str.26 to i8*))
   %13 = load i1, i1* %isDrawn.addr, align 1
-  %14 = select i1 %13, i8* bitcast ({ i64, [5 x i8] }* @.str.26 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.27 to i8*)
+  %14 = select i1 %13, i8* bitcast ({ i64, [5 x i8] }* @.str.28 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.29 to i8*)
   %15 = call i8* @nish_str_concat(i8* %12, i8* %14)
-  %16 = call i8* @nish_str_concat(i8* %15, i8* bitcast ({ i64, [2 x i8] }* @.str.24 to i8*))
+  %16 = call i8* @nish_str_concat(i8* %15, i8* bitcast ({ i64, [2 x i8] }* @.str.26 to i8*))
   %17 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %c, i32 0, i32 4
   %18 = load i32, i32* %17, align 4, !tbaa !6
   %19 = call i8* @nish_str_from_i32(i32 %18)
@@ -1296,16 +1703,41 @@ if.then:
 if.else:
   %26 = call i8* @nish_str_concat(i8* %title, i8* bitcast ({ i64, [3 x i8] }* @.str.2 to i8*))
   %27 = load i1, i1* %isRead.addr, align 1
-  %28 = select i1 %27, i8* bitcast ({ i64, [5 x i8] }* @.str.26 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.27 to i8*)
+  %28 = select i1 %27, i8* bitcast ({ i64, [5 x i8] }* @.str.28 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.29 to i8*)
   %29 = call i8* @nish_str_concat(i8* %26, i8* %28)
-  %30 = call i8* @nish_str_concat(i8* %29, i8* bitcast ({ i64, [2 x i8] }* @.str.24 to i8*))
+  %30 = call i8* @nish_str_concat(i8* %29, i8* bitcast ({ i64, [2 x i8] }* @.str.26 to i8*))
   %31 = load i1, i1* %isDrawn.addr, align 1
-  %32 = select i1 %31, i8* bitcast ({ i64, [5 x i8] }* @.str.26 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.27 to i8*)
+  %32 = select i1 %31, i8* bitcast ({ i64, [5 x i8] }* @.str.28 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.29 to i8*)
   %33 = call i8* @nish_str_concat(i8* %30, i8* %32)
   call void @show(i8* %33, %struct.Coverage* %c)
   br label %if.end
 
 if.end:
+  ret void
+}
+
+define internal void @sides$arrow0(i8* noundef nonnull noalias readonly align 8 nocapture %title, double noundef %right, double noundef %top, %struct.Outline* noundef nonnull align 8 dereferenceable(48) nocapture %out, %struct.Coverage* noundef nonnull align 8 dereferenceable(40) %c) #0 {
+entry:
+  %isDrawn.addr = alloca i1, align 1
+  call void @nish.Outline.clear(%struct.Outline* %out)
+  call void @box(%struct.Outline* %out, double 0x0000000000000000, double 0x0000000000000000, double %right, double %top)
+  %0 = call i1 @nish.coverGlyph(%struct.Outline* %out, double 0x3FF0000000000000, double 0x0000000000000000, %struct.Coverage* %c)
+  store i1 %0, i1* %isDrawn.addr, align 1
+  %1 = call i8* @nish_str_concat(i8* %title, i8* bitcast ({ i64, [3 x i8] }* @.str.2 to i8*))
+  %2 = load i1, i1* %isDrawn.addr, align 1
+  %3 = select i1 %2, i8* bitcast ({ i64, [5 x i8] }* @.str.28 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.29 to i8*)
+  %4 = call i8* @nish_str_concat(i8* %1, i8* %3)
+  %5 = call i8* @nish_str_concat(i8* %4, i8* bitcast ({ i64, [2 x i8] }* @.str.26 to i8*))
+  %6 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %c, i32 0, i32 4
+  %7 = load i32, i32* %6, align 4, !tbaa !6
+  %8 = call i8* @nish_str_from_i32(i32 %7)
+  %9 = call i8* @nish_str_concat(i8* %5, i8* %8)
+  %10 = call i8* @nish_str_concat(i8* %9, i8* bitcast ({ i64, [2 x i8] }* @.str.3 to i8*))
+  %11 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %c, i32 0, i32 5
+  %12 = load i32, i32* %11, align 4, !tbaa !7
+  %13 = call i8* @nish_str_from_i32(i32 %12)
+  %14 = call i8* @nish_str_concat(i8* %10, i8* %13)
+  call void @nish_print(i8* %14)
   ret void
 }
 
@@ -1319,6 +1751,17 @@ entry:
   %4 = extractvalue { i32, [3 x i64] } %$env, 1, 2
   %5 = inttoptr i64 %4 to %struct.Coverage*
   call void @made$arrow0(i8* %$a0, i32 %$a1, double %$a2, double %$a3, %struct.Font* %1, %struct.Outline* %3, %struct.Coverage* %5)
+  ret void
+}
+
+define internal void @$ref.0.fr3.str.f64.f64.void.1({ i32, [2 x i64] } %$env, i8* noundef nonnull noalias readonly align 8 %$a0, double noundef %$a1, double noundef %$a2) #0 {
+entry:
+  %$t = extractvalue { i32, [2 x i64] } %$env, 0
+  %0 = extractvalue { i32, [2 x i64] } %$env, 1, 0
+  %1 = inttoptr i64 %0 to %struct.Outline*
+  %2 = extractvalue { i32, [2 x i64] } %$env, 1, 1
+  %3 = inttoptr i64 %2 to %struct.Coverage*
+  call void @sides$arrow0(i8* %$a0, double %$a1, double %$a2, %struct.Outline* %1, %struct.Coverage* %3)
   ret void
 }
 

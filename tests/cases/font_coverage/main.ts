@@ -55,6 +55,8 @@ const made = (): i32 => {
   draw("no point on the curve", GLYPH_ROUND, 0.012, 0)
   draw("two parts", GLYPH_PAIR, 0.01, 0)
   draw("nothing", GLYPH_EMPTY, 0.01, 0)
+  draw("nothing at no scale", GLYPH_EMPTY, 0, 0)
+  draw("nothing at a scale below none", GLYPH_EMPTY, -0.01, 0)
   draw("no scale", GLYPH_SQUARE, 0, 0)
   draw("a scale below none", GLYPH_SQUARE, -0.01, 0)
   draw("a scale that is no number", GLYPH_SQUARE, none, 0)
@@ -99,6 +101,23 @@ const box = (out: Outline, left: f64, bottom: f64, right: f64, top: f64): void =
   out.close(at + 4)
 }
 
+// Each side has the cap for itself: these are over it one way, and small the other way.
+const sides = (): void => {
+  const out = new Outline()
+  const c = new Coverage()
+  const over = toF64(LARGEST) + 1
+  const draw = (title: string, right: f64, top: f64): void => {
+    out.clear()
+    box(out, 0, 0, right, top)
+    const isDrawn = coverGlyph(out, 1, 0, c)
+    console.log(`${title}: ${isDrawn} ${c.width}x${c.height}`)
+  }
+  draw("the widest", toF64(LARGEST), 10)
+  draw("a pixel too wide", over, 10)
+  draw("the highest", 10, toF64(LARGEST))
+  draw("a pixel too high", 10, over)
+}
+
 // Edges that stand on the line between two pixels, in the middle of the bitmap.
 const columns = (): void => {
   const out = new Outline()
@@ -113,6 +132,36 @@ const columns = (): void => {
   box(out, 2, 1, 5, 1.5)
   coverGlyph(out, 1, 0, c)
   show("an arm on a stem", c)
+}
+
+// A contour whose first point is off the curve starts at its last one, or halfway to
+// it when that is off the curve too.
+const starts = (): void => {
+  const out = new Outline()
+  const c = new Coverage()
+  for (let last: i32 = 1; last >= 0; last--) {
+    out.clear()
+    out.point(0)
+    out.point(1)
+    out.point(last)
+    out.place(0, 0, 10)
+    out.place(1, 10, 10)
+    out.place(2, 10, 0)
+    out.close(3)
+    coverGlyph(out, 1, 0, c)
+    show(last === 1 ? "a start on the last point" : "a start halfway to the last point", c)
+  }
+}
+
+// A glyph far from its origin is placed as far as a bitmap can be.
+const far = (): void => {
+  const out = new Outline()
+  const c = new Coverage()
+  out.point(1)
+  out.place(0, 32767, 0)
+  out.close(1)
+  const isDrawn = coverGlyph(out, 1000, 0, c)
+  console.log(`far to the right: ${isDrawn} ${c.width}x${c.height} at ${c.left},${c.top}`)
 }
 
 const roboto = (): i32 => {
@@ -148,6 +197,9 @@ const roboto = (): i32 => {
 
 export const main = (): i32 => {
   steps()
+  sides()
   columns()
+  starts()
+  far()
   return made() + roboto()
 }

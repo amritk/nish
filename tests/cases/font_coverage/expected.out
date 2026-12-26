@@ -1,11 +1,38 @@
 254 edges: true 2048x2048
 256 edges: false 0x0
+the widest: true 2048x10
+a pixel too wide: false 0x0
+the highest: true 10x2048
+a pixel too high: false 0x0
 two bars a pixel apart: 3x1 at 0,-1
 ff00ff
 an arm on a stem: 5x3 at 0,-3
 ffff000000
 ffff808080
 ffff000000
+a start on the last point: 10x10 at 0,-10
+00000000000876c4ebfa
+0000000000b0ffffffff
+0000000000f7ffffffff
+0000000000ceffffffff
+000000000065ffffffff
+000000000004cdffffff
+00000000000029f3ffff
+0000000000000051fdff
+00000000000000006eff
+0000000000000000007b
+a start halfway to the last point: 10x10 at 0,-10
+000000003993c6e4f5fa
+00000063fffffffffff5
+0000009affffffffffe4
+00000037fcffffffffc6
+0000000074ffffffff93
+000000000074fcffff39
+000000000000379a6300
+00000000000000000000
+00000000000000000000
+00000000000000000000
+far to the right: true 0x0 at 4198400,0
 4 pixels: true true: 4x4 at 2,-4
 ffffffff
 ffffffff
@@ -52,6 +79,8 @@ ffffffff0066cc66
 ffffffff0080ff80
 00000000001a331a
 nothing: true true: 0x0 at 0,0
+nothing at no scale: true true: 0x0 at 0,0
+nothing at a scale below none: true true: 0x0 at 0,0
 no scale: true false: 0x0 at 0,0
 a scale below none: true false: 0x0 at 0,0
 a scale that is no number: true false: 0x0 at 0,0

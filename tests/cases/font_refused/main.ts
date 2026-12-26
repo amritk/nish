@@ -255,11 +255,51 @@ const gposOf = (subtables: i32, names: i32): u8[] => {
   return madeTables(false, false).add("GPOS", b).file()
 }
 
+// The font with this for one of its tables, at the end of the file.
+const madeWith = (tag: string, bytes: Bytes): u8[] => {
+  const font = madeTables(false, false).add(tag, bytes).file()
+  const old = entryOf(font, "kern")
+  if (tag === "kern") {
+    font[old] = toU8(33)
+  }
+  return font
+}
+
 const lookupLimits = (): void => {
   line("256 subtables of pairs", gposOf(256, 1))
   line("257 subtables of pairs", gposOf(257, 1))
   line("65536 names of lookups", gposOf(0, 32768))
   line("65538 names of lookups", gposOf(0, 32769))
+}
+
+// Fonts whose bytes end in the middle of a number that is read.
+const cuts = (): void => {
+  // The subtable says it has 8 bytes, and the file ends after 4 of them.
+  line("kern cut before its coverage", madeWith("kern", new Bytes().u16s([0, 1, 0, 8])))
+  // The lookup is of pairs, and the file ends before the number of its subtables.
+  const lookup = new Bytes()
+    .u16s([1, 0, 10, 30, 44])
+    .u16(1)
+    .tag("latn")
+    .u16s([8, 4, 0, 0, 65535, 1, 0])
+    .u16(1)
+    .tag("kern")
+    .u16s([8, 0, 1, 0])
+    .u16s([1, 4])
+    .u16s([2, 0])
+  line("GPOS cut before its subtables", madeWith("GPOS", lookup))
+  // A directory of 4096 tables, the last of them `glyf`. The file ends after the first
+  // half of its size, 1, which with nothing after it must not be read as 65535.
+  const long = madeFont(false, false)
+  long[entryOf(long, "glyf")] = toU8(33)
+  write16(long, 4, 4096)
+  while (toI32(long.length) < 12 + 4095 * 16) {
+    long.push(toU8(0))
+  }
+  for (const b of new Bytes().tag("glyf").u32(0).u32(0).u16(1).out) {
+    long.push(b)
+  }
+  line("a table size cut in half", long)
 }
 
 const glyphs = (): void => {
@@ -311,6 +351,7 @@ export const main = (): i32 => {
   kerns()
   lookups()
   lookupLimits()
+  cuts()
   glyphs()
   glyphLimits()
   return 0

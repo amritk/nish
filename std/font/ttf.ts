@@ -461,8 +461,8 @@ export class Font {
 
   /**
    * How a pair is kerned: what to add to the advance of its first glyph. It is the sum
-   * of what each lookup or `kern` subtable says, of which 256 are read, so it can be
-   * outside the 16 bits each of them has.
+   * of what each `GPOS` lookup or `kern` subtable says, so it can be outside the 16 bits
+   * each of them has.
    *
    * @param left - the first glyph.
    * @param right - the glyph after it.

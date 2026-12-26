@@ -6,6 +6,7 @@ import { Bytes, compositeGlyph, madeGlyphs, madeHead, madeHhea, Tables } from ".
 
 const COUNT: i32 = 20
 const CODES: readonly i32[] = [1, 2, 4, 9]
+const FAR_GLYPH: i32 = 60000
 const PAIRED: readonly i32[] = [3, 4, 5, 6, 7, 9]
 
 const words = (vs: i32[]): Bytes => new Bytes().u16s(vs)
@@ -22,6 +23,9 @@ const listed = (): Bytes => words([4, 30, 0, 2, 0, 0, 0, 4, 0, 2, 1, 2, 5, 0, 6]
 /** One group, 2 to 4, with a second that its count leaves out. */
 const group = (glyph: i32): Bytes =>
   words([12, 0]).u32(28).u32(0).u32(1).u32(2).u32(4).u32(glyph).u32(0).u32(99).u32(1)
+
+/** One group, of a character after the last there is. */
+const beyond = (): Bytes => words([12, 0]).u32(28).u32(0).u32(1).u32(0x110000).u32(0x110000).u32(5)
 
 /** A `cmap` with each of the maps as one for Windows. */
 const mapped = (maps: Bytes[]): Bytes => {
@@ -176,6 +180,9 @@ const maps = (): void => {
   shown("a listed glyph that is missing", plain(mapped([listed()])).file(), showThree)
   // 2 is the last glyph of the font, and the others are after it.
   shown("glyphs the font has not got", plain(mapped([segment(COUNT - 3)])).file(), showThree)
+  shown("a character after the last there is", plain(mapped([beyond()])).file(), (font: Font): string =>
+    `${font.glyphOf(0x110000)}`
+  )
   shown("glyphs of a wide map it has not got", plain(mapped([group(COUNT - 1)])).file(), showThree)
 }
 
@@ -184,6 +191,14 @@ const pairs = (): void => {
   kerned("coverage of format 3", one(classes(words([3, 1, 4, 6, 1]), none(), none())))
   kerned("a glyph that is not covered", one(classes(covers(5), none(), none())))
   kerned("classes by glyph", one(classes(allCovered(), words([1, 5, 2, 1, 1, 1]), words([1, 5, 2, 1, 1, 1]))))
+  // Taken for a glyph, each of these would be of class 0, which moves by 11.
+  shown(
+    "numbers that no glyph has",
+    plain(mapped([segment(1)]))
+      .add("GPOS", one(classes(allCovered(), none(), none())))
+      .file(),
+    (font: Font): string => `${font.kern(1, 1)} ${font.kern(1, -1)} ${font.kern(1, 65536)}`
+  )
   kerned("classes by range", one(classes(allCovered(), ranged(1), ranged(1))))
   kerned("classes of format 3", one(classes(allCovered(), words([3, 1, 4, 6, 1]), words([3, 1, 4, 6, 1]))))
   kerned("a class there is no row or column for", one(classes(allCovered(), ranged(2), ranged(2))))
@@ -223,6 +238,14 @@ const pairs = (): void => {
     )
   )
   kerned("the first subtable that has the pair", gpos(["latn"], [[pair(1, 4, 40), pair(1, 4, 400), pair(1, 5, 50)]]))
+  // The class of glyph 60000 is outside the file, so the first subtable has no answer.
+  const far = (): Bytes => words([1, 1, 65535, 0])
+  const wide = (): Bytes => words([2, 1, 1, 65535, 0])
+  const cutLeft = gpos(["latn"], [[classes(wide(), far(), none()), pair(FAR_GLYPH, 1, 40)]])
+  const cutRight = gpos(["latn"], [[classes(wide(), none(), far()), pair(1, FAR_GLYPH, 50)]])
+  const showFar = (font: Font): string => `${font.kern(FAR_GLYPH, 1)}/${font.kern(1, FAR_GLYPH)}`
+  shown("a class of the left that is cut", plain(mapped([segment(1)])).add("GPOS", cutLeft).file(), showFar)
+  shown("a class of the right that is cut", plain(mapped([segment(1)])).add("GPOS", cutRight).file(), showFar)
   kerned("a script that is not read", gpos(["cyrl"], [[pair(1, 4, 40)]]))
   kerned("the script for the others", gpos(["DFLT"], [[pair(1, 4, 40)]]))
   kerned("Latin before the others", gpos(["latn", "DFLT"], [[pair(1, 4, 40)], [pair(1, 4, 400)]]))
@@ -230,6 +253,9 @@ const pairs = (): void => {
   // One pair in a subtable that says it is a byte shorter than its header.
   const short = (): Bytes => words([0, 1, 0, 5, 1, 1, 0, 0, 0, 1, 4, 40])
   shown("a kern table that is too short", plain(mapped([segment(1)])).add("kern", short()).file(), showPairs)
+  // One pair, and after it another that the count leaves out.
+  const spare = words([0, 1]).add(kernTable(1, 4, 40).out).u16s([1, 5, 50])
+  shown("past the last pair of a kern table", plain(mapped([segment(1)])).add("kern", spare).file(), showPairs)
   // Subtables add up, and the sum is not held to the 16 bits of each.
   const twice = words([0, 2]).add(kernTable(1, 4, 29768).out).add(kernTable(1, 4, 29768).out)
   shown("two kern tables", plain(mapped([segment(1)])).add("kern", twice).file(), showPairs)
@@ -281,6 +307,22 @@ const outlines = (): void => {
   shown("a point of a composite in a composite", inside.file(), (font: Font): string =>
     `${read(font, 3)}: ${out.x(8)},${out.y(8)}`
   )
+  // The outline keeps its room, so what the glyph before had is still behind these.
+  const place = (i: i32): string => `${out.x(i)},${out.y(i)} ${out.isOn(i)}`
+  shown("past the points of a glyph after a larger one", inside.file(), (font: Font): string =>
+    `${read(font, 1)}: ${place(8)}, ${place(-1)}, ends ${out.end(0)} ${out.end(1)} ${out.end(-1)}`
+  )
+  // 4 points and one flag, on the curve and 0 from the one before, said to be 11 of them.
+  const again = words([1, 0, 0, 0, 0, 3, 0]).u8(0x39).u8(10)
+  const repeated = new Tables()
+    .add("head", madeHead(true))
+    .add("hhea", madeHhea(1))
+    .add("maxp", new Bytes().u32(65536).u16(1))
+    .add("cmap", mapped([segment(1)]))
+    .add("loca", new Bytes().u32(0).u32(again.size()))
+    .add("glyf", again)
+    .add("hmtx", words([500, 0]))
+  shown("a flag for more points than there are", repeated.file(), (font: Font): string => read(font, 0))
 }
 
 export const main = (): i32 => {

@@ -81,6 +81,9 @@ more pairs than bytes GPOS+76=60000: read, kern 0
 257 subtables of pairs: font: malformed GPOS table
 65536 names of lookups: read, kern -77
 65538 names of lookups: font: malformed GPOS table
+kern cut before its coverage: font: malformed kern table
+GPOS cut before its subtables: font: malformed GPOS table
+a table size cut in half: font: no usable loca or glyf table
 the square: 4 points, 1 contours
 contours: font: malformed glyph
 instructions past the end: font: malformed glyph
