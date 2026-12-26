@@ -292,6 +292,9 @@ string.
 | R-PATH-BRACKET | `isUriReference("a]")` | `false` | R-PCHAR | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '"a]"'` | a bracket in a relative path |
 | U-QUERY-EMPTY | `isUri("s:?")` | `true` | R-QUERY | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s:?"'` | an empty query |
 | U-QUERY-TWICE | `isUri("s:?a?b")` | `true` | R-QUERY | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s:?a?b"'` | a question mark in the query |
+| U-QUERY-QUOTE | `isUri("s:?\"")` | `false` | R-QUERY | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s:?\""'` | a quotation mark in the query |
+| U-LITERAL-CARET | `isUri("s://[::1^")` | `false` | R-IP-LITERAL, R-AUTHORITY | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[::1^"'` | a circumflex where the closing bracket belongs |
+| U-LITERAL-BACKSLASH | `isUri("s://[::1\\")` | `false` | R-IP-LITERAL, R-AUTHORITY | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[::1\\"'` | a backslash where the closing bracket belongs |
 | U-QUERY-BRACKET | `isUri("s:?a[0]=1")` | `false` | R-QUERY | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s:?a[0]=1"'` | brackets in the query |
 | U-QUERY-DOLLAR | `isUri("s:?$[")` | `false` | R-QUERY | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s:?$["'` | a bracket after a dollar sign in the query |
 | U-QUERY-FRAGMENT-BRACKET | `isUri("s:?a#[")` | `false` | R-QUERY, R-FRAGMENT | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s:?a#["'` | a bracket in the fragment after a query |
@@ -435,6 +438,7 @@ string.
 | U-V6-OCTET-COLON | `isUri("s://[::1.2.3.4:]")` | `false` | R-LS32 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[::1.2.3.4:]"'` | a colon after the IPv4 address |
 | U-V6-OCTET-LONG | `isUri("s://[::1.2.3.4294967297]")` | `false` | R-LS32 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[::1.2.3.4294967297]"'` | an octet of 2^32 + 1 |
 | U-V6-OCTET-HEX-FIRST | `isUri("s://[::a.2.3.4]")` | `false` | R-LS32 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[::a.2.3.4]"'` | a hexadecimal first octet |
+| U-V6-OCTET-COLON-LAST | `isUri("s://[::1.2.3:4]")` | `false` | R-LS32 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[::1.2.3:4]"'` | a colon where the last full stop belongs |
 | U-V6-OCTET-DOTS | `isUri("s://[::1..3.4]")` | `false` | R-LS32 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[::1..3.4]"'` | an empty octet |
 | U-LITERAL-OPEN | `isUri("s://[::1")` | `false` | R-IP-LITERAL | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[::1"'` | no closing bracket |
 | U-LITERAL-CLOSE | `isUri("s://::1]")` | `false` | R-IP-LITERAL | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://::1]"'` | no opening bracket |
@@ -476,6 +480,8 @@ The strings the table writes with an escape, each as it is on a line of its own:
 `:x
 s:\a
 \\WINDOWS\fileshare
+s:?"
+s://[::1\
 #a\b
 s:%`0
 s:a'

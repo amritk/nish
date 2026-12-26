@@ -4,7 +4,7 @@
   "source": {
     "title": "RFC 3986 URIs and URI References for nish/json-format",
     "main": "rfc3986-json-format-uri",
-    "sha256": "5a25a30827e1f5d8ebe8b688332ce0f00aaea17c2ec3ec805b9004d80bef2dee"
+    "sha256": "62f36504a818013723130b02013d8d5f5b2d07b31a40b64a12365866f990a2cc"
   },
   "sources": [
     {
@@ -2028,6 +2028,63 @@
       ],
       "expect": {
         "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-QUERY-QUOTE",
+      "title": "a quotation mark in the query",
+      "covers": ["R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:?\\\"\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:?\""
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-LITERAL-CARET",
+      "title": "a circumflex where the closing bracket belongs",
+      "covers": ["R-IP-LITERAL", "R-AUTHORITY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1^\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1^"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-LITERAL-BACKSLASH",
+      "title": "a backslash where the closing bracket belongs",
+      "covers": ["R-IP-LITERAL", "R-AUTHORITY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1\\\\\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1\\"
+        }
+      ],
+      "expect": {
+        "bool": false
       }
     },
     {
@@ -4741,6 +4798,25 @@
       "args": [
         {
           "str": "s://[::a.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-COLON-LAST",
+      "title": "a colon where the last full stop belongs",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1.2.3:4]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1.2.3:4]"
         }
       ],
       "expect": {

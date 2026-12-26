@@ -4,7 +4,7 @@
   "source": {
     "title": "RFC 3987 IRIs and IRI References for nish/json-format",
     "main": "rfc3987-json-format-iri",
-    "sha256": "a6a1985580f0a844aaa3f8d9ffe187ce649ec173b043345de0cd6ff1c1e15755"
+    "sha256": "c675b3349634066a2e8572b82207455193e301248db74a52f35cc5e76a74628e"
   },
   "sources": [
     {
@@ -6322,6 +6322,63 @@
     },
     {
       "kind": "vector",
+      "id": "I-SAME-QUERY-QUOTE",
+      "title": "a quotation mark in the query",
+      "covers": ["R-ASCII-SAME", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?\\\"\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?\""
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-SAME-LITERAL-CARET",
+      "title": "a circumflex where the closing bracket belongs",
+      "covers": ["R-ASCII-SAME", "R-SAME", "R-AUTHORITY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://[::1^\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://[::1^"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-SAME-LITERAL-BACKSLASH",
+      "title": "a backslash where the closing bracket belongs",
+      "covers": ["R-ASCII-SAME", "R-SAME", "R-AUTHORITY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://[::1\\\\\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://[::1\\"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
       "id": "I-SAME-QUERY-BRACKET",
       "title": "brackets in the query",
       "covers": ["R-ASCII-SAME", "R-QUERY"],
@@ -9031,6 +9088,25 @@
       "args": [
         {
           "str": "s://[::a.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-SAME-V6-OCTET-COLON-LAST",
+      "title": "a colon where the last full stop belongs",
+      "covers": ["R-ASCII-SAME", "R-SAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://[::1.2.3:4]\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://[::1.2.3:4]"
         }
       ],
       "expect": {

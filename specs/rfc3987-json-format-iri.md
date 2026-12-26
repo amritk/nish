@@ -474,6 +474,9 @@ checks that RFC 3986's grammar accepts it.
 | R-SAME-PATH-BRACKET | `isIriReference("a]")` | `false` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a]"'` | a bracket in a relative path |
 | I-SAME-QUERY-EMPTY | `isIri("s:?")` | `true` | R-ASCII-SAME, R-QUERY | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?"'` | an empty query |
 | I-SAME-QUERY-TWICE | `isIri("s:?a?b")` | `true` | R-ASCII-SAME, R-QUERY | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?a?b"'` | a question mark in the query |
+| I-SAME-QUERY-QUOTE | `isIri("s:?\"")` | `false` | R-ASCII-SAME, R-QUERY | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?\""'` | a quotation mark in the query |
+| I-SAME-LITERAL-CARET | `isIri("s://[::1^")` | `false` | R-ASCII-SAME, R-SAME, R-AUTHORITY | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1^"'` | a circumflex where the closing bracket belongs |
+| I-SAME-LITERAL-BACKSLASH | `isIri("s://[::1\\")` | `false` | R-ASCII-SAME, R-SAME, R-AUTHORITY | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1\\"'` | a backslash where the closing bracket belongs |
 | I-SAME-QUERY-BRACKET | `isIri("s:?a[0]=1")` | `false` | R-ASCII-SAME, R-QUERY | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?a[0]=1"'` | brackets in the query |
 | I-SAME-QUERY-DOLLAR | `isIri("s:?$[")` | `false` | R-ASCII-SAME, R-QUERY | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?$["'` | a bracket after a dollar sign in the query |
 | I-SAME-QUERY-FRAGMENT-BRACKET | `isIri("s:?a#[")` | `false` | R-ASCII-SAME, R-QUERY, R-FRAGMENT | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?a#["'` | a bracket in the fragment after a query |
@@ -617,6 +620,7 @@ checks that RFC 3986's grammar accepts it.
 | I-SAME-V6-OCTET-COLON | `isIri("s://[::1.2.3.4:]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.4:]"'` | a colon after the IPv4 address |
 | I-SAME-V6-OCTET-LONG | `isIri("s://[::1.2.3.4294967297]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.4294967297]"'` | an octet of 2^32 + 1 |
 | I-SAME-V6-OCTET-HEX-FIRST | `isIri("s://[::a.2.3.4]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::a.2.3.4]"'` | a hexadecimal first octet |
+| I-SAME-V6-OCTET-COLON-LAST | `isIri("s://[::1.2.3:4]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3:4]"'` | a colon where the last full stop belongs |
 | I-SAME-V6-OCTET-DOTS | `isIri("s://[::1..3.4]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1..3.4]"'` | an empty octet |
 | I-SAME-LITERAL-OPEN | `isIri("s://[::1")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1"'` | no closing bracket |
 | I-SAME-LITERAL-CLOSE | `isIri("s://::1]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://::1]"'` | no opening bracket |
@@ -673,6 +677,8 @@ ab
 `:x
 s:\a
 \\WINDOWS\fileshare
+s:?"
+s://[::1\
 #a\b
 s:%`0
 s:a'

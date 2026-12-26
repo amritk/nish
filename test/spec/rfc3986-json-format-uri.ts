@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: f2ce4d0343551489df910da7ccc54e06b0872373acb5c8d8914c40a181a70a93
+// vector-contract-sha256: 100ba7a977adca9ccf7d9063107df000da2f401a484663e87324f20e014ccded
 
 import { Suite } from "nish/testing";
 import { isUri, isUriReference } from "nish/json-format";
@@ -1010,6 +1010,36 @@ const clause_U_QUERY_EMPTY = (t: Suite): boolean => t.eqBool("[U-QUERY-EMPTY] an
  *   query = *( pchar / "/" / "?" )
  */
 const clause_U_QUERY_TWICE = (t: Suite): boolean => t.eqBool("[U-QUERY-TWICE] a question mark in the query (R-QUERY)", isUri("s:?a?b"), true);
+
+/**
+ * a quotation mark in the query
+ *
+ * R-QUERY — RFC 3986 §3.4, DEFINITION:
+ *   query = *( pchar / "/" / "?" )
+ */
+const clause_U_QUERY_QUOTE = (t: Suite): boolean => t.eqBool("[U-QUERY-QUOTE] a quotation mark in the query (R-QUERY)", isUri("s:?\""), false);
+
+/**
+ * a circumflex where the closing bracket belongs
+ *
+ * R-IP-LITERAL — RFC 3986 §3.2.2, DEFINITION:
+ *   IP-literal = "[" ( IPv6address / IPvFuture ) "]"
+ *
+ * R-AUTHORITY — RFC 3986 §3.2, DEFINITION:
+ *   authority = [ userinfo "@" ] host [ ":" port ]
+ */
+const clause_U_LITERAL_CARET = (t: Suite): boolean => t.eqBool("[U-LITERAL-CARET] a circumflex where the closing bracket belongs (R-IP-LITERAL, R-AUTHORITY)", isUri("s://[::1^"), false);
+
+/**
+ * a backslash where the closing bracket belongs
+ *
+ * R-IP-LITERAL — RFC 3986 §3.2.2, DEFINITION:
+ *   IP-literal = "[" ( IPv6address / IPvFuture ) "]"
+ *
+ * R-AUTHORITY — RFC 3986 §3.2, DEFINITION:
+ *   authority = [ userinfo "@" ] host [ ":" port ]
+ */
+const clause_U_LITERAL_BACKSLASH = (t: Suite): boolean => t.eqBool("[U-LITERAL-BACKSLASH] a backslash where the closing bracket belongs (R-IP-LITERAL, R-AUTHORITY)", isUri("s://[::1\\"), false);
 
 /**
  * brackets in the query
@@ -2320,6 +2350,14 @@ const clause_U_V6_OCTET_LONG = (t: Suite): boolean => t.eqBool("[U-V6-OCTET-LONG
 const clause_U_V6_OCTET_HEX_FIRST = (t: Suite): boolean => t.eqBool("[U-V6-OCTET-HEX-FIRST] a hexadecimal first octet (R-LS32)", isUri("s://[::a.2.3.4]"), false);
 
 /**
+ * a colon where the last full stop belongs
+ *
+ * R-LS32 — RFC 3986 §3.2.2, DEFINITION:
+ *   ls32 = ( h16 ":" h16 ) / IPv4address
+ */
+const clause_U_V6_OCTET_COLON_LAST = (t: Suite): boolean => t.eqBool("[U-V6-OCTET-COLON-LAST] a colon where the last full stop belongs (R-LS32)", isUri("s://[::1.2.3:4]"), false);
+
+/**
  * an empty octet
  *
  * R-LS32 — RFC 3986 §3.2.2, DEFINITION:
@@ -3373,6 +3411,9 @@ export const main = (): i32 => {
   ran = `${ran}${clause_R_PATH_BRACKET(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_QUERY_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_QUERY_TWICE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_U_QUERY_QUOTE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_U_LITERAL_CARET(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_U_LITERAL_BACKSLASH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_QUERY_BRACKET(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_QUERY_DOLLAR(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_QUERY_FRAGMENT_BRACKET(t) ? "1" : "0"}`;
@@ -3516,6 +3557,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_U_V6_OCTET_COLON(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_V6_OCTET_LONG(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_V6_OCTET_HEX_FIRST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_U_V6_OCTET_COLON_LAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_V6_OCTET_DOTS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_LITERAL_OPEN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_LITERAL_CLOSE(t) ? "1" : "0"}`;
