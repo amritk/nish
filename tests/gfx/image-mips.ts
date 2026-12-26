@@ -20,7 +20,8 @@
 //          picks the level; then row 1's image halfway between levels through
 //          the sampler at binding 0
 //   row 8  stripes a cell wide that run away from the viewer: 1 / 8 of an
-//          image pixel to a pixel across them, and 4 along them
+//          image pixel to a pixel across them, and 5 along them, which 8
+//          samples keep sharp and 4 do not
 //
 // `counts` answers what the loop left behind and `report` adds the grid. A
 // page runs this through nish/page/gfx; tests/gfx/image-mips-native.ts prints
@@ -119,7 +120,7 @@ const PLAIN_WGSL: string = STORED_WGSL + `
 @fragment fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
   let column = floor(at.x / 8.0);
   let whole = textureSample(checks, tiled, at.xy + vec2<f32>(0.0625 + 0.125 * column, 0.0625), 0);
-  let slant = textureSample(stripes, tiled, vec2<f32>((at.x - 0.5) / 64.0, at.y / 2.0), 0);
+  let slant = textureSample(stripes, tiled, vec2<f32>((at.x - 0.5) / 64.0, at.y * 0.625), 0);
   let place = vec2<f32>(0.25 + 0.5 * (column % 2.0), 0.25);
   let blend = textureSampleLevel(colours, edged, place, 0, 1.5);
   var c = stored(slant);

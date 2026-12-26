@@ -2691,7 +2691,7 @@ export const createGfxRenderer = ({
           replayWrites(s, st[PASS_COMMANDS]);
         }
         // A layer written this frame has its smaller levels before a pass samples it.
-        passes.images?.levels(encoder);
+        passes.images?.levels();
         replayDispatches(encoder, s, st[PASS_COMMANDS]);
         if (direct) {
           const shown = context.getCurrentTexture();

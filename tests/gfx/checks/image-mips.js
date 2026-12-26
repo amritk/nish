@@ -17,15 +17,42 @@ import { answersOf, pageMutants } from "./meshes.js"
 import { browserGrid, drawnMutants, nativeRun, pageBuild, TOLERANCE } from "./passes.js"
 import { matchGrid } from "../grid.js"
 
-// The images of a page over a device that logs what it makes and an encoder
-// that logs each level pass as "format: level read > level drawn". A view is
-// its texture, level and layer. Memory is 4 KiB, all of it one image's source.
+// The images of a page over a device that logs what it makes and each level
+// pass it is submitted, as "format: level read > level drawn". A view is its
+// texture, level and layer. As in a browser, an encoder with a pass on a
+// texture in `lost` has none of its passes run. Memory is 4 KiB, all of it one
+// image's source.
 const levelsWorld = (createImages) => {
   const memory = { buffer: new ArrayBuffer(4096) }
   const textures = []
   const pipelines = []
   const samplers = []
   const passes = []
+  const lost = new Set()
+  const createCommandEncoder = () => {
+    const recorded = []
+    let valid = true
+    return {
+      beginRenderPass: ({ colorAttachments }) => {
+        const drawn = { format: "", above: "", count: 0 }
+        const { view } = colorAttachments[0]
+        valid &&= !lost.has(Number(view.split(".")[0]))
+        return {
+          setPipeline: ({ format }) => {
+            drawn.format = format
+          },
+          setBindGroup: (_, above) => {
+            drawn.above = above
+          },
+          draw: (count) => {
+            drawn.count += count
+          },
+          end: () => recorded.push(`${drawn.format}: ${drawn.above} > ${view}`),
+        }
+      },
+      finish: () => (valid ? recorded.splice(0) : []),
+    }
+  }
   const device = {
     createTexture: ({ size, mipLevelCount, usage }) => {
       const id = textures.push(`${size.join("x")} levels ${mipLevelCount} usage ${usage}`) - 1
@@ -49,23 +76,10 @@ const levelsWorld = (createImages) => {
       return { format, getBindGroupLayout: () => "layout" }
     },
     createBindGroup: ({ entries }) => entries[0].resource,
-    queue: { writeTexture: () => undefined },
-  }
-  const encoder = {
-    beginRenderPass: ({ colorAttachments }) => {
-      const drawn = { format: "", above: "", count: 0 }
-      return {
-        setPipeline: ({ format }) => {
-          drawn.format = format
-        },
-        setBindGroup: (_, above) => {
-          drawn.above = above
-        },
-        draw: (count) => {
-          drawn.count += count
-        },
-        end: () => passes.push(`${drawn.format}: ${drawn.above} > ${colorAttachments[0].view}`),
-      }
+    createCommandEncoder,
+    queue: {
+      writeTexture: () => undefined,
+      submit: (buffers) => passes.push(...buffers.flat()),
     },
   }
   const images = createImages({ device, memory })
@@ -74,13 +88,13 @@ const levelsWorld = (createImages) => {
   const frame = () => {
     passes.length = 0
     try {
-      images.levels(encoder)
+      images.levels()
     } catch (error) {
       return `threw ${error}`
     }
     return passes.join(", ")
   }
-  return { images, textures, pipelines, samplers, frame }
+  return { images, textures, pipelines, samplers, lost, frame }
 }
 
 // What page-gfx-image.mjs does about levels, each check told to `check` by name.
@@ -131,6 +145,14 @@ const pageRun = (createImages, check) => {
     w.frame() ===
       "rgba8unorm-srgb: 1.0.0 > 1.0.1, rgba8unorm-srgb: 1.0.1 > 1.0.2, rgba8unorm-srgb: 4.0.0 > 4.0.1, rgba8unorm-srgb: 4.0.1 > 4.0.2"
   )
+  w.lost.add(1)
+  write(1, 0, 0, 0, 5, 3, 60)
+  write(4, 0, 0, 0, 4, 4, 64)
+  check(
+    "gfx image-mips: an image the browser had no memory for costs no other image its levels",
+    w.frame() === "rgba8unorm-srgb: 4.0.0 > 4.0.1, rgba8unorm-srgb: 4.0.1 > 4.0.2"
+  )
+  w.lost.clear()
   const refused = write(1, 0, 1, 0, 5, 3, 60)
   check("gfx image-mips: a write the page refuses draws no level", refused === 0 && w.frame() === "")
   const plain = write(0, 1, 0, 0, 5, 3, 60)
@@ -166,7 +188,7 @@ const pageRun = (createImages, check) => {
 }
 
 // How many checks pageRun makes.
-const PAGE_CHECKS = 13
+const PAGE_CHECKS = 14
 
 // One rule of page-gfx-image.mjs gone, and the check that fails.
 const PAGE_MUTANTS = [
@@ -188,6 +210,12 @@ const PAGE_MUTANTS = [
     "each from the one above it",
   ],
   ["above = below;", "", "each from the one above it"],
+  // One encoder for every layer.
+  [
+    "const encoder = device.createCommandEncoder();",
+    "const encoder = (stale.encoder ??= device.createCommandEncoder());",
+    "costs no other image its levels",
+  ],
   ["if (made.levels > 1) {", "if (made.levels > 1 && width === made.width) {", "draw its levels once"],
   [
     "const stale = new Set();",
@@ -272,7 +300,7 @@ const AVERAGED = `let p = vec2u(at.xy) * 2u;
 const DRAWN = [
   {
     guard: "the levels of a frame's writes",
-    was: "passes.images?.levels(encoder);",
+    was: "passes.images?.levels();",
     to: "",
     cells: [[2, 0]],
   },
@@ -303,6 +331,12 @@ const DRAWN = [
   { guard: "the blend between two levels at binding 14", was: BLEND, to: "", cells: [[5, 1]] },
   { guard: "the blend between two levels at binding 0", was: EDGED, to: "    });", cells: [[8, 7]] },
   { guard: "the images' anisotropy", was: ANISOTROPY, to: "", cells: [[0, 8]] },
+  {
+    guard: "8 samples along a slope, not 4,",
+    was: ANISOTROPY,
+    to: "maxAnisotropy: 4,",
+    cells: [[1, 8]],
+  },
 ]
 
 const browserChecks = (helpers) => {

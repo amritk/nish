@@ -146,11 +146,13 @@ export const createGfxImages = ({ device, memory }) => {
       return 1;
     },
     /**
-     * Makes the smaller levels of every layer written since the last call, in
-     * `encoder`: once a frame, before its first pass, so any number of writes
-     * to a layer makes its levels once.
+     * Makes the smaller levels of every layer written since the last call:
+     * once a frame, before the frame is submitted, so any number of writes to
+     * a layer makes its levels once. A browser drops every pass of an encoder
+     * that uses a texture it had no memory for, so each layer has an encoder
+     * of its own and only that image goes without.
      */
-    levels(encoder) {
+    levels() {
       if (stale.size === 0) {
         return;
       }
@@ -159,6 +161,7 @@ export const createGfxImages = ({ device, memory }) => {
         const level = (baseMipLevel) =>
           texture.createView({ dimension: "2d", baseMipLevel, mipLevelCount: 1, baseArrayLayer: key % MAX_LAYERS, arrayLayerCount: 1 });
         const layout = shrink.getBindGroupLayout(0);
+        const encoder = device.createCommandEncoder();
         let above = level(0);
         for (let k = 1; k < levels; k++) {
           const below = level(k);
@@ -180,6 +183,7 @@ export const createGfxImages = ({ device, memory }) => {
           pass.end();
           above = below;
         }
+        device.queue.submit([encoder.finish()]);
       }
       stale.clear();
     },

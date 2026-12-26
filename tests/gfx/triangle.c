@@ -167,6 +167,12 @@ static const char *images_refuse(NishGfxInstance *inst, NishGfxDevice *dev, Nish
   lend = nishgfx_images_bind(dev);
   if (lend == NULL || nishPageGfxImageNew(0, 4, 4, 1, 0x16, 0) != 1) return "a second lend kept the first one's images";
   nishgfx_images_unbind(lend);
+  /* 536,870,910 bytes with every level: 2 under the 512 MiB cap. */
+  lend = nishgfx_images_bind(dev);
+  if (lend == NULL || nishPageGfxImageNew(0, 8192, 8192, 6, 0x01, 1) != 1)
+    return "an image whose levels fit was refused";
+  if (nishPageGfxImageNew(1, 1, 1, 3, 0x01, 1) != 0) return "3 bytes past an image 2 short of the limit were not refused";
+  nishgfx_images_unbind(lend);
   nishgfx_bind_group_release(g);
   return NULL;
 }

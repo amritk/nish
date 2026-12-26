@@ -53,11 +53,9 @@ export interface GfxImages {
   ): number;
   /**
    * Makes the smaller levels of every layer written since the last call, and
-   * does nothing when none was.
-   *
-   * @param encoder - the frame's `GPUCommandEncoder`, before its first pass
+   * does nothing when none was. A frame calls it before it is submitted.
    */
-  levels(encoder: unknown): void;
+  levels(): void;
   /**
    * Whether an image was made.
    *
