@@ -7238,8 +7238,9 @@ export const main = (): i32 => {
   // default panic rule, the link test's checked-in classes are current, and the
   // command line is held to its exit statuses: 0 written or current, 1 refused
   // or stale, 2 usage. `tests/schema-corpus` decodes instances of each
-  // validation keyword, and `tests/json-schema-suite/drive.js` the upstream
-  // suite's. These spawn `NISH` itself, not `spawnNish`: `schema` is
+  // validation keyword and compares each module with the one its own schema
+  // (`--emit-schema`) generates, and `tests/json-schema-suite/drive.js` the
+  // upstream suite's. These spawn `NISH` itself, not `spawnNish`: `schema` is
   // no compile, and `-o out.ts` would otherwise get `--allow-panics`. The
   // classes' decode is `tests/link/schema_decode`.
   if (!only || "schema".includes(only)) {
@@ -7247,7 +7248,9 @@ export const main = (): i32 => {
     fs.rmSync(schemaDir, { recursive: true, force: true })
     fs.mkdirSync(schemaDir, { recursive: true })
     const fixtures = path.join(root, "tests", "schema")
-    const usageLine = "usage: nish schema <schema.json> -o <out.ts> [--check] [flags]\n"
+    const usageLine =
+      "usage: nish schema <schema.json> -o <out.ts> [--check] [flags]\n" +
+      "       nish schema --emit-schema <module.ts> -o <schema.json> [--check]\n"
     const schema = (args, cwd) =>
       // strict: `nish schema` is no compile, and `--allow-panics` would be read as its argument
       spawnSync(NISH, ["schema", ...args], { cwd: cwd ?? schemaDir, encoding: "utf8", timeout: 60_000 })
@@ -7256,7 +7259,7 @@ export const main = (): i32 => {
       timeout: 300_000,
     })
     check(
-      "schema: every tests/schema file writes its golden module, and every refused one its pointer",
+      "schema: every tests/schema file writes its golden module and comes back from the schema of it, and every refused one its pointer",
       goldens.status === 0,
       shown(goldens)
     )
@@ -7264,7 +7267,7 @@ export const main = (): i32 => {
     // The generated checks against documents: one compiled program per harness.
     for (const [label, script] of [
       [
-        "schema: each tests/schema-corpus family and document decodes its valid instances and refuses the others at their pinned offsets",
+        "schema: each tests/schema-corpus family and document decodes its valid instances and refuses the others at their pinned offsets, and so do the classes of its reverse schema",
         path.join(root, "tests", "schema-corpus", "corpus.js"),
       ],
       [
@@ -7672,6 +7675,117 @@ export const main = (): i32 => {
       shown(plainRefusal)
     )
 
+    // `--emit-schema`: the module is the input, the schema the output, and the
+    // exit statuses are the forward direction's.
+    fs.writeFileSync(input, text)
+    const forward = schema(["in.json", "-o", "source.ts"])
+    const reverse = schema(["--emit-schema", "source.ts", "-o", "back.json"])
+    const back = path.join(schemaDir, "back.json")
+    const backText = fs.existsSync(back) ? fs.readFileSync(back, "utf8") : ""
+    check(
+      "schema: --emit-schema writes the 2020-12 schema of a module, exit 0 and nothing on stderr",
+      forward.status === 0 &&
+        reverse.status === 0 &&
+        reverse.stderr === "" &&
+        backText.startsWith('{\n  "$schema": "https://json-schema.org/draft/2020-12/schema",\n') &&
+        backText.endsWith("}\n"),
+      shown(reverse)
+    )
+    const reverseCurrent = schema(["--emit-schema", "source.ts", "-o", "back.json", "--check"])
+    check(
+      "schema: --emit-schema --check on the schema it would write exits 0",
+      reverseCurrent.status === 0,
+      shown(reverseCurrent)
+    )
+    fs.writeFileSync(back, "{}\n")
+    const reverseStale = schema(["--emit-schema", "source.ts", "-o", "back.json", "--check"])
+    check(
+      "schema: --emit-schema --check on another schema exits 1, says so and leaves it alone",
+      reverseStale.status === 1 &&
+        reverseStale.stderr === "schema: back.json is stale; regenerate it\n" &&
+        fs.readFileSync(back, "utf8") === "{}\n",
+      shown(reverseStale)
+    )
+    const reverseMissing = schema(["--emit-schema", "source.ts", "-o", "missing.json", "--check"])
+    check(
+      "schema: --emit-schema --check on a schema that is not there exits 1 and writes nothing",
+      reverseMissing.status === 1 && !fs.existsSync(path.join(schemaDir, "missing.json")),
+      shown(reverseMissing)
+    )
+    fs.writeFileSync(path.join(schemaDir, `hand${raw}.ts`), "export class Hand {}\n")
+    const reverseRefused = schema(["--emit-schema", `hand${raw}.ts`, "-o", "back.json"])
+    check(
+      "schema: --emit-schema refuses a module nish schema did not write, its name escaped, and leaves the schema on disk as it was",
+      reverseRefused.status === 1 &&
+        reverseRefused.stderr.startsWith(`schema: hand${escaped}.ts: line 1: `) &&
+        reverseRefused.stderr.trimEnd().split("\n").length === 1 &&
+        fs.readFileSync(back, "utf8") === "{}\n",
+      shown(reverseRefused)
+    )
+
+    // Every value is written once: a copy of the text so far for each one takes
+    // gigabytes here. `ulimit -v` is a no-op where the system has none.
+    const largeFields = Array.from({ length: 2000 }, (_, i) => [
+      `f${i}`,
+      { type: "string", default: "x", examples: ["a b"], "x-a": [i] },
+    ])
+    fs.writeFileSync(
+      path.join(schemaDir, "large.json"),
+      JSON.stringify({ title: "Large", type: "object", properties: Object.fromEntries(largeFields) })
+    )
+    const bounded = (args) =>
+      spawnSync("sh", ["-c", 'ulimit -v 524288 2>/dev/null; exec "$0" "$@"', NISH, "schema", ...args], {
+        cwd: schemaDir,
+        encoding: "utf8",
+        timeout: 60_000,
+      })
+    const largeForward = bounded(["large.json", "-o", "large.ts"])
+    const largeReverse = bounded(["--emit-schema", "large.ts", "-o", "large-back.json"])
+    check(
+      "schema: a class of 2,000 fields goes to its module and back in 512 MB",
+      largeForward.status === 0 && largeReverse.status === 0,
+      `${shown(largeForward)}\n${shown(largeReverse)}`
+    )
+    const reverseNone = schema(["--emit-schema", "none.ts", "-o", "new.json"])
+    check(
+      "schema: --emit-schema of a module that is not there exits 1 and writes nothing",
+      reverseNone.status === 1 &&
+        reverseNone.stderr === "schema: cannot read none.ts\n" &&
+        !fs.existsSync(path.join(schemaDir, "new.json")),
+      shown(reverseNone)
+    )
+
+    // Every message that names a path or an argument: one per call site, for a
+    // site that skipped the escaping would print the character.
+    const oddName = `n${raw}\n.json`
+    const shownOdd = `n${escaped}\\u000a.json`
+    const put = (content) => fs.writeFileSync(path.join(schemaDir, oddName), content)
+    const escapedMessages = [
+      [[`gone${oddName}`, "-o", "new.ts"], `cannot read gone${shownOdd}`],
+      [["in.json", "-o", "new.ts", `--x${raw}`], `--x${escaped}`],
+      [[oddName, "-o", "new.ts"], `${shownOdd}: not JSON (at byte `, "{"],
+      [[oddName, "-o", "new.ts"], `${shownOdd}: #: the root is not an object schema`, "{}"],
+      [[oddName, "-o", `gone${raw}/out.ts`], `cannot write gone${escaped}/out.ts`, text],
+      [[oddName, "-o", `gone${raw}.ts`, "--check"], `gone${escaped}.ts is stale; regenerate it`, text],
+    ]
+    const leaked = []
+    for (const [args, message, content] of escapedMessages) {
+      if (content !== undefined) {
+        put(content)
+      }
+      const ran = schema(args)
+      const lines = ran.stderr.replace(usageLine, "").split("\n")
+      const kept = lines.length === 2 && lines[0].startsWith("schema: ") && lines[0].includes(message)
+      if (ran.status === 0 || !kept) {
+        leaked.push(shown(ran))
+      }
+    }
+    check(
+      "schema: a control character in a path or an argument is printed as its escape",
+      leaked.length === 0,
+      leaked.join("\n")
+    )
+
     const help = schema(["--help"])
     check(
       "schema: --help prints the usage on stdout and exits 0",
@@ -7714,6 +7828,32 @@ export const main = (): i32 => {
       [
         ["in.json", "-o", "new.ts", "--omit", "#/properties/a", "--omit", "#/properties/a"],
         "--omit #/properties/a: the pointer is named twice",
+      ],
+      [["--emit-schema", "-o", "new.ts"], "no module given"],
+      [["--emit-schema", "in.json"], "no output file given (-o)"],
+      [
+        ["--emit-schema", "in.json", "-o", "in.json"],
+        "-o in.json is the module itself, which the schema would overwrite",
+      ],
+      ...[
+        ["--root", "A"],
+        ["--name", "#/properties/a=A"],
+        ["--allow-unknown", "k"],
+        ["--omit", "#/properties/a"],
+        ["--drop-vendor"],
+        ["--exact-numbers"],
+        ["--formats-as-tags"],
+        ["--camel"],
+        ["--coerce"],
+        ["--presence"],
+        ["--defs-only"],
+      ].map((flag) => [
+        ["--emit-schema", "in.json", "-o", "new.ts", ...flag],
+        `${flag[0]} shapes a module, and --emit-schema writes a schema`,
+      ]),
+      [
+        ["--camel", "in.json", "-o", "new.ts", "--emit-schema"],
+        "--camel shapes a module, and --emit-schema writes a schema",
       ],
     ]
     for (const [args, message] of usage) {

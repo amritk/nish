@@ -501,6 +501,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-math" }]
                 }
               },
+              "/gfx-shaders": {
+                "type": "page",
+                "title": "Shader functions for gfx",
+                "filepath": "docs/guide/using-nish/gfx-shaders.md",
+                "head": {
+                  "title": "Shader functions for gfx · Nish",
+                  "meta": [{ "property": "og:title", "content": "Shader functions for gfx" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-shaders" }]
+                }
+              },
               "/game-sound": {
                 "type": "page",
                 "title": "Making sounds for a game",
@@ -2294,6 +2304,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gfx/touch"
+                                }
+                              ]
+                            }
+                          },
+                          "/wgsl": {
+                            "type": "page",
+                            "title": "wgsl",
+                            "filepath": "docs/reference/gfx/wgsl.md",
+                            "head": {
+                              "title": "wgsl · Nish",
+                              "meta": [{ "property": "og:title", "content": "wgsl" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/wgsl"
                                 }
                               ]
                             }
