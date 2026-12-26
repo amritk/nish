@@ -3,7 +3,8 @@
 // lanes"). A lane is a side job, or a pair of them, that reads a known set of
 // paths; the `scope` job runs this script and writes one `<lane>=true|false`
 // line per lane to $GITHUB_OUTPUT, with the `test` shards to run (`shards`, a
-// JSON list), what each of them runs (`plan`) and whether `examples` runs.
+// JSON list), what each of them runs (`plan`), whether `examples` runs, and
+// whether the `runner` job does, which only a run of everything selects.
 // Each job's own `if:` reads them, so a job that is not needed never starts a
 // machine. The `ci-gate` job then
 // fails unless every selected job succeeded and every other one was skipped.
@@ -1637,17 +1638,18 @@ const related = (lists) =>
  * @param {boolean} [change.truncated] the file list hit the API's cap
  * @param {string[] | null} [change.jobs] the ci.yml jobs it edits (`changedJobs`), or null when unknown
  * @param {ReturnType<typeof readTree>} [change.tree] the checkout to select from, this one when absent
- * @returns {{full: string | null, lanes: Record<string, boolean>, rows: "all" | "native", deferred: string[], suite: Selection}}
+ * @returns {{full: string | null, lanes: Record<string, boolean>, rows: "all" | "native", deferred: string[], suite: Selection, runner: boolean}}
  *   `full` is why every lane its read set selects runs, or null; `rows` is whether the matrix jobs
  *   take every seed's row or only x86_64-linux's; `deferred` names the lanes its read set ran
- *   and the deferral turned off; `suite` is what the `test` shards run and whether `examples` does
+ *   and the deferral turned off; `suite` is what the `test` shards run and whether `examples` does;
+ *   `runner` is whether the `runner` job does, which only a run of everything selects
  */
 export const decide = (change) => {
   const { full, lanes, everything } = byReadSet(change)
   // A file list it cannot read defers nothing: whether a pull request
   // changes a deferred lane's own paths is a fact about that list.
   if (everything || full !== null) {
-    return { full, lanes, rows: "all", deferred: [], suite: wholeSuite(full, true) }
+    return { full, lanes, rows: "all", deferred: [], suite: wholeSuite(full, true), runner: everything }
   }
   const paths = change.files.flatMap((f) => [f.path, f.previous].filter(Boolean))
   const suite = select(change)
@@ -1659,6 +1661,7 @@ export const decide = (change) => {
       rows: "all",
       deferred: [],
       suite: { ...suite, examples: true },
+      runner: false,
     }
   }
   suite.examples ||= jobs.includes("examples")
@@ -1686,7 +1689,7 @@ export const decide = (change) => {
   // An edit to the seeds, or to a job with a row per seed, may break any row.
   const everyRow =
     paths.some((p) => matches(p, SEED_FILES)) || [...NATIVE_ROW_JOBS, "seeds"].some((j) => jobs.includes(j))
-  return { full, lanes, rows: everyRow ? "all" : "native", deferred, suite }
+  return { full, lanes, rows: everyRow ? "all" : "native", deferred, suite, runner: false }
 }
 
 /** The programs and the prose a compiler reads or never sees: none is part of one, but for the `std/` modules `relatedChecks` names. */
@@ -1866,6 +1869,7 @@ export const unselected = (outputs) => {
     ...(SEED_LANES.every(off) ? ["seeds"] : []),
     ...(outputs?.shards === "[]" ? ["test"] : []),
     ...(off("examples") ? ["examples"] : []),
+    ...(off("runner") ? ["runner"] : []),
   ]
 }
 
@@ -2496,7 +2500,7 @@ export const fetchCommit = async (repo, sha, token, get = fetch) => {
  * @param {ReturnType<typeof judgeReceipt>} receipt what `judgeReceipt` made of the head commit's receipt
  * @returns {void}
  */
-const emit = ({ full, lanes, rows, deferred: deferredOff, suite }, receipt) => {
+const emit = ({ full, lanes, rows, deferred: deferredOff, suite, runner }, receipt) => {
   // `windows-native` runs the programs a section of the suite builds.
   const built = suite.everything !== null || suite.sections.includes(WINDOWS_SECTION)
   const written = { ...lanes, windows: lanes.windows && built }
@@ -2540,13 +2544,14 @@ const emit = ({ full, lanes, rows, deferred: deferredOff, suite }, receipt) => {
     `delegate_ir=${delegateIr(planned)}`,
     `rest=${JSON.stringify(receipt.rest ?? [])}`,
     `examples=${examples}`,
+    `runner=${runner}`,
     `why=${why.replace(/[\r\n]+/g, " ")}`,
   ]
   if (process.env.GITHUB_OUTPUT) {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join("\n")}\n`)
   }
   if (process.env.GITHUB_STEP_SUMMARY) {
-    const table = Object.entries({ ...written, examples }).map(
+    const table = Object.entries({ ...written, examples, runner }).map(
       ([k, v]) => `| ${k} | ${v ? "runs" : "skipped"} |`
     )
     const chosen = suite.why.slice(0, WHY_LINES).map((line) => `- ${line}`)
