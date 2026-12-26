@@ -33272,19 +33272,20 @@ function tlsClientCertificateFromPem(chainPem: string, keyPem: string): TlsClien
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.x509ParseChain
   escaping: chainPem keyPem
-  calls: nish.TlsClientCertificate.constructor nish.TlsClientCertificate.sendable nish.TlsClientCertificate.wipe nish.keyIsFor nish.map$$X509Certificate$arr.u8$fn.39.nish.tlsClientCertificateFromPem$arrow0 nish.wipe$$Secret$arr.u8 nish.x509ParseChain nish.x509ParseP256PrivateKey nish_alloc_struct nish_panic_index
+  calls: nish.TlsClientCertificate.constructor nish.TlsClientCertificate.sendable nish.TlsClientCertificate.wipe nish.keyIsFor nish.map$$X509Certificate$arr.u8$fn.39.nish.tlsClientCertificateFromPem$arrow0 nish.wipe$$Secret$arr.u8 nish.x509ParseChain nish.x509ParseP256PrivateKey nish_alloc_struct
   stackSites=1 stackLocals=0
   local +0:9 parsed: X509Certificate[] (const)
   callee +0:37 x509ParseChain -> @nish.x509ParseChain
-  local +4:9 key: Secret<u8[]> | null (const)
-  callee +4:36 x509ParseP256PrivateKey -> @nish.x509ParseP256PrivateKey
-  local +8:9 own: TlsClientCertificate | null (const)
-  callee +8:44 keyIsFor -> @nish.keyIsFor
-  callee +9:7 new TlsClientCertificate -> @nish.TlsClientCertificate.constructor
-  callee +10:9 map<X509Certificate, u8[], (certificate) => ...> -> @nish.map$$X509Certificate$arr.u8$fn.39.nish.tlsClientCertificateFromPem$arrow0
-  callee +14:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +15:24 TlsClientCertificate.sendable -> @nish.TlsClientCertificate.sendable
-  callee +16:5 TlsClientCertificate.wipe -> @nish.TlsClientCertificate.wipe
+  local +4:9 first: X509Certificate (const)
+  local +8:9 key: Secret<u8[]> | null (const)
+  callee +8:36 x509ParseP256PrivateKey -> @nish.x509ParseP256PrivateKey
+  local +12:9 own: TlsClientCertificate | null (const)
+  callee +12:44 keyIsFor -> @nish.keyIsFor
+  callee +13:7 new TlsClientCertificate -> @nish.TlsClientCertificate.constructor
+  callee +14:9 map<X509Certificate, u8[], (certificate) => ...> -> @nish.map$$X509Certificate$arr.u8$fn.39.nish.tlsClientCertificateFromPem$arrow0
+  callee +18:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +19:24 TlsClientCertificate.sendable -> @nish.TlsClientCertificate.sendable
+  callee +20:5 TlsClientCertificate.wipe -> @nish.TlsClientCertificate.wipe
 function (certificate) => ...(certificate: X509Certificate): u8[] -> @nish.tlsClientCertificateFromPem$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer certificate: size=184 writesThrough=false captured=false
