@@ -28,6 +28,8 @@ const small = new Float32Array(256)
 
 // biome-ignore lint/style/useNamingConvention: the C symbol's own name
 declare function nishgfx_audio_peak(): f64
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_stream_open(gain: f64): i32
 
 const clock = (): f64 => toF64(monotonicNanos()) / 1000000.0
 
@@ -49,8 +51,24 @@ const loudest = (): f64 => {
 
 export const main = (): i32 => {
   const mode = getenv("NISH_STREAM_MODE") ?? ""
-  if (mode === "muted") {
+  if (mode === "counted") {
+    // A machine that stalls plays some of the block first, so any of 20 will do.
+    let counted = false
+    for (let i: i32 = 0; i < 20 && !counted; i++) {
+      gfxStreamClose()
+      const pushed = gfxStreamPush(new Float32Array(2048), 1024)
+      const needs = gfxStreamNeeds()
+      counted = pushed === 1024 && needs < gfxStreamLead() && toF64(needs) + 1024.0 >= toF64(gfxStreamLead())
+    }
+    console.log(\`counted \${counted}\`)
+    return 0
+  }
+  if (mode === "muted" || mode === "unmuted") {
     gfxMute(true)
+  }
+  if (mode === "unmuted") {
+    console.log(\`muted \${loudest() === 0.0}\`)
+    gfxMute(false)
   }
   if (mode === "half") {
     gfxMasterVolume(0.5)
@@ -58,6 +76,7 @@ export const main = (): i32 => {
   if (mode !== "") {
     const peak = loudest()
     console.log(\`silent \${peak === 0.0} half \${peak > 0.24 && peak < 0.26} full \${peak > 0.49 && peak < 0.51}\`)
+    console.log(\`device \${nishgfx_stream_open(1.0)}\`)
     return 0
   }
   console.log(\`new needs \${gfxStreamNeeds()} lead \${gfxStreamLead()} dry \${gfxStreamUnderruns()}\`)
@@ -71,7 +90,6 @@ export const main = (): i32 => {
   gfxStreamClose()
   wait(30.0)
   console.log(\`closed needs \${gfxStreamNeeds()} dry \${gfxStreamUnderruns()}\`)
-  console.log(\`pushed \${gfxStreamPush(wide, 1024)} needs less \${gfxStreamNeeds() >= 512 && gfxStreamNeeds() < 1536}\`)
   for (let i: i32 = 1; i <= 8; i++) {
     gfxStreamPush(small, 128)
     // Two seconds is a hang; a block is gone in under 100 ms.
@@ -98,7 +116,6 @@ const LINES = [
   ["a push that fills the queue is taken and asks for no more", "full 8192 needs 0"],
   ["a push past the queue's room is refused whole", "over 0 refused 5"],
   ["a close drops the queue and counts no underrun", "closed needs 1536 dry 0"],
-  ["what is pushed is counted until it plays", "pushed 1024 needs less true"],
   ...LEADS.map((lead, i) => [
     `silence ${i + 1} is one underrun and a lead of ${lead} frames`,
     `silence ${i + 1} dry ${i + 1} lead ${lead} needs ${lead}`,
@@ -110,7 +127,7 @@ const LINES = [
 const NATIVE_MUTANTS = [
   {
     guard: "the count of a silence",
-    line: LINES[9][1],
+    line: LINES[8][1],
     edits: [["    GFX_STREAM[4] += 1.0", "    if (!PICKED) {\n      GFX_STREAM[4] += 1.0\n    }"]],
   },
   {
@@ -120,7 +137,7 @@ const NATIVE_MUTANTS = [
   },
   {
     guard: "the longest lead",
-    line: LINES[15][1],
+    line: LINES[14][1],
     edits: [
       [
         "GFX_STREAM_LEAD_STEP, GFX_STREAM_LEAD_MAX)",
@@ -209,13 +226,27 @@ const nativeChecks = (helpers, prefix) => {
     `status ${none?.status}, missing: ${lost(none).join(" | ")}`
   )
   for (const [mode, rule, line] of [
-    ["full", "a stream with no volume set is heard at its own level", "silent false half false full true"],
+    ["counted", "what is pushed is counted until it plays", "counted true"],
+    [
+      "full",
+      "a stream with no volume set is heard at its own level",
+      "silent false half false full true\ndevice 1",
+    ],
     [
       "half",
       "a master volume of 0.5 halves the stream, set before its first push",
-      "silent false half true full false",
+      "silent false half true full false\ndevice 1",
     ],
-    ["muted", "a mute silences the stream, set before its first push", "silent true half false full false"],
+    [
+      "muted",
+      "a mute silences the stream, set before its first push",
+      "silent true half false full false\ndevice 1",
+    ],
+    [
+      "unmuted",
+      "a mute lifted while the stream plays is heard in the next block",
+      "muted true\nsilent false half false full true\ndevice 1",
+    ],
   ]) {
     const ran = exe === null ? null : play(exe, "dummy", { NISH_STREAM_MODE: mode })
     check(`gfx stream: ${rule}`, ran?.stdout === `${line}\n`, `got: ${ran?.stdout}`)
@@ -267,7 +298,11 @@ const CAPTURE_RULES = [
   ["refused", "no frames", "a push of no frames is refused"],
   ["refused", "past the samples", "a push past its samples is refused"],
   ["refused", "nothing queued", "a refusal queues nothing"],
+  ["resampled", "held back", "a device at 44,100 Hz leaves frames in SDL's queue"],
+  ["resampled", "dry at 44100", "a queue such a device has read to its end is empty"],
 ]
+
+const CAPTURE_MODES = ["ramp", "refused", "resampled"]
 
 const HOLD = "v != v ? 0.0f : v > -AUDIO_SUM ? (v < AUDIO_SUM ? v : AUDIO_SUM) : -AUDIO_SUM"
 
@@ -288,6 +323,12 @@ const CAPTURE_MUTANTS = [
     "refused",
     "past the samples",
     ["frames < 1 || (uint64_t)frames > n / 2u", "frames < 1"],
+  ],
+  [
+    "the look for a stream with nothing to give",
+    "resampled",
+    "dry at 44100",
+    ["SDL_GetAudioStreamAvailable(stream_out) <= 0", "false"],
   ],
 ]
 
@@ -333,7 +374,7 @@ const captureChecks = ({ check, root, buildDir }, prefix) => {
           env: { ...process.env, SDL_AUDIO_DRIVER: "dummy", ...env },
         })
   const shimmed = buildShim("shim", source)
-  const said = Object.fromEntries(["ramp", "refused"].map((mode) => [mode, run(shimmed.exe, [mode])]))
+  const said = Object.fromEntries(CAPTURE_MODES.map((mode) => [mode, run(shimmed.exe, [mode])]))
   for (const [mode, line, rule] of CAPTURE_RULES) {
     const ran = said[mode]
     check(
@@ -348,12 +389,13 @@ const captureChecks = ({ check, root, buildDir }, prefix) => {
     ["0", 0, 0],
     ["nan", 0, 0],
   ]) {
-    const out = run(shimmed.exe, ["level", gain])?.stdout ?? ""
+    const ran = run(shimmed.exe, ["level", gain])
+    const out = ran?.stdout ?? ""
     const peak = Number(/^peak (.+)$/m.exec(out)?.[1] ?? "NaN")
     check(
       `gfx stream: opened at a gain of ${gain}, a tone at 0.5 peaks at ${low} to ${high}`,
-      peak >= low && peak <= high,
-      shimmed.why || out
+      ran?.status === 0 && peak >= low && peak <= high,
+      shimmed.why || `status ${ran?.status}: ${out}`
     )
   }
   const missing = []
@@ -370,7 +412,7 @@ ${source}`
   )
   const mutant = missing.length === 0 ? buildShim("mutants", edited) : { exe: null, why: missing.join("; ") }
   const pick = (mode, which) => run(mutant.exe, [mode], { NISH_GFX_MUTANT: which })
-  const baseline = ["ramp", "refused"].map((mode) => pick(mode, "none"))
+  const baseline = CAPTURE_MODES.map((mode) => pick(mode, "none"))
   check(
     "gfx stream: the edited shim with no edit picked keeps every rule",
     baseline.every((ran) => ran?.status === 0),
@@ -407,6 +449,9 @@ const PAGE_MUTANTS = [
   ["the stop of what a close cut", "closed", ["      halt();\n", ""]],
   ["the new start after a close", "closed", ["      halt();\n      next = 0;", "      halt();"]],
   ["the new end after a close", "reopened", ["    given = 0;\n  };", "  };"]],
+  ["the note of a close acted on", "kept", ["      closes = stream[STREAM_CLOSES];\n", ""]],
+  ["the let go of a cut block's source", "closed", ["      block.source = null;\n", ""]],
+  ["the return of a cut block's buffer", "reused", ["      block.end = 0;\n", ""]],
   ["the switch between the two clocks", "joined", ["      heard = hears;\n", ""]],
   [
     "what a paused context still holds",
@@ -433,7 +478,10 @@ const OUTPUT_MUTANTS = [
   [
     "the browser's own rate",
     "fallsBack",
-    ["// Its own rate plays the same sound, resampled.", "throw new Error();"],
+    [
+      "// At its own rate each block of a stream is resampled alone and may click where it joins the next.",
+      "throw new Error();",
+    ],
   ],
   ["the limit", "limited", ["master.connect(limit);", "master.connect(made.destination);"]],
 ]
@@ -442,7 +490,7 @@ const pageChecks = ({ check, buildDir }) => {
   const dir = freshDir(buildDir, "gfx-stream-pages")
   const script = path.join(import.meta.dirname, "..", "stream-run.mjs")
   for (const [source, count, mutants] of [
-    ["page-gfx-stream.mjs", 16, PAGE_MUTANTS],
+    ["page-gfx-stream.mjs", 18, PAGE_MUTANTS],
     ["page-gfx-audio.mjs", 5, OUTPUT_MUTANTS],
   ]) {
     const pages = [

@@ -197,7 +197,30 @@ const CASES = {
     kit.stream[6]++
     kit.push(100)
     kit.audio.play()
-    return stopped && quiet && kit.sources.length === 4 && kit.sources[3].at === 90000 + MARGIN
+    // The first close let go of its sources, so the second stops none again.
+    const once = kit.sources.slice(0, 3).every((source) => source.stopped === 1)
+    return stopped && quiet && once && kit.sources.length === 4 && kit.sources[3].at === 90000 + MARGIN
+  },
+  // A close is acted on once: what is pushed after it plays on.
+  kept: (kit) => {
+    kit.push(100)
+    kit.audio.play()
+    kit.stream[6]++
+    kit.push(3000)
+    kit.audio.play()
+    kit.at(500)
+    kit.audio.play()
+    return kit.sources.length === 4 && kit.sources[0].stopped === 1 && kit.sources.slice(1).every((source) => source.stopped === 0)
+  },
+  // The buffers a close cut are free at once.
+  reused: (kit) => {
+    kit.push(3000)
+    kit.audio.play()
+    const before = kit.buffers
+    kit.stream[6]++
+    kit.push(3000)
+    kit.audio.play()
+    return before === 3 && kit.sources.length === 6 && kit.buffers === 3
   },
   // A close and a push in one frame: the new blocks do not wait for the old.
   reopened: (kit) => {

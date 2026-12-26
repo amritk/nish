@@ -87,8 +87,12 @@ export const main = (): i32 => {
 
   // A close drops the queue and counts no underrun.
   check("running", GFX_STREAM[3], 1.0)
+  GFX_STREAM[2] = 100.0
   gfxStreamClose()
   check("stopped", GFX_STREAM[3], 0.0)
+  check("closed once", GFX_STREAM[6], 1.0)
+  check("all taken", GFX_STREAM[1], 8193.0)
+  check("none held", GFX_STREAM[2], 0.0)
   count("needs the lead again", gfxStreamNeeds(), GFX_STREAM_LEAD_MIN)
   count("no underrun", gfxStreamUnderruns(), 0)
   return 0

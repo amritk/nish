@@ -48,7 +48,7 @@ const contextAt = (Made, rate) => {
   try {
     return new Made({ sampleRate: rate });
   } catch {
-    // Its own rate plays the same sound, resampled.
+    // At its own rate each block of a stream is resampled alone and may click where it joins the next.
     return new Made();
   }
 };

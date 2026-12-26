@@ -2708,15 +2708,16 @@ static SDL_AudioStream *stream_out = NULL;
 static Uint64 stream_due = 0;
 
 /* Opens the stream, and the device when no sound has, once until a close.
- * `gain` is the device's, as nishgfx_audio_gain takes it: the runner sets it
- * after a turn, and the first block plays before that. Answers 1 when blocks
- * will reach the device, else 0. */
+ * `gain` is the device's, as nishgfx_audio_gain takes it, and is set by every
+ * call: the runner sets it after a turn, and a block pushed in the turn that
+ * mutes may play before that. Answers 1 when blocks will reach the device,
+ * else 0. */
 int32_t nishgfx_stream_open(double gain) {
+  audio_open();
+  nishgfx_audio_gain(gain);
   if (stream_tried) return stream_out != NULL ? 1 : 0;
   stream_tried = true;
-  audio_open();
   if (audio_device == 0) return 0;
-  nishgfx_audio_gain(gain);
   const SDL_AudioSpec spec = {SDL_AUDIO_F32, 2, STREAM_RATE};
   SDL_AudioStream *made = SDL_CreateAudioStream(&spec, NULL);
   if (made == NULL) return 0;

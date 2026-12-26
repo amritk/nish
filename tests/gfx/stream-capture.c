@@ -4,6 +4,7 @@
  * process a mode, because the peak it reads is the most since the start:
  *   ramp         a ramp pushed in uneven blocks, then the bad samples
  *   refused      what a push refuses, with a device
+ *   resampled    a queue read to its end by a device at 44,100 Hz
  *   level G      the output's peak with a level of 0.5 at gain G
  * It prints one line a rule and ends at 1 when any does not hold. */
 #include "nish-gfx.c"
@@ -77,12 +78,24 @@ static void run_refused(void) {
   rule("nothing queued", nishgfx_stream_queued() == 0 && take(back, 1) == 0);
 }
 
+/* The resampler holds the last frames back, so SDL still counts them queued. */
+static void run_resampled(void) {
+  rule("opens", open_apart());
+  const SDL_AudioSpec spec = {SDL_AUDIO_F32, 2, 44100};
+  rule("at 44100", SDL_SetAudioStreamFormat(stream_out, NULL, &spec));
+  rule("pushed", nishgfx_stream_push(ramp, 2 * RAMP, RAMP) == RAMP);
+  while (take(back, RAMP) > 0) {}
+  rule("held back", SDL_GetAudioStreamQueued(stream_out) > 0);
+  rule("dry at 44100", nishgfx_stream_queued() == 0);
+}
+
 static void run_level(double gain) {
   for (int i = 0; i < 2 * RAMP; i++) ramp[i] = 0.5f;
   rule("opens", nishgfx_stream_open(gain) == 1);
   rule("pushed", nishgfx_stream_push(ramp, 2 * RAMP, RAMP) == RAMP);
   Uint64 end = SDL_GetTicks() + 5000;
   while (nishgfx_stream_queued() > 0 && SDL_GetTicks() < end) SDL_Delay(1);
+  rule("played", nishgfx_stream_queued() == 0);
   printf("peak %.3f\n", nishgfx_audio_peak());
 }
 
@@ -90,6 +103,7 @@ int main(int argc, char **argv) {
   const char *mode = argc > 1 ? argv[1] : "";
   if (strcmp(mode, "ramp") == 0) run_ramp();
   else if (strcmp(mode, "refused") == 0) run_refused();
+  else if (strcmp(mode, "resampled") == 0) run_resampled();
   else if (strcmp(mode, "level") == 0 && argc > 2) run_level(atof(argv[2]));
   else return 2;
   return failed;

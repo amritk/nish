@@ -2,7 +2,7 @@
 
 # nish/gfx/stream
 
-Live stereo sound a `nish/gfx` game computes while it runs. Each step the game asks `gfxStreamNeeds` how many frames to make, mixes that many and hands them over with `gfxStreamPush`; they play one after another with no gap, 32 to 99 ms after they are pushed.
+Live stereo sound a `nish/gfx` game computes while it runs. Each step the game asks `gfxStreamNeeds` how many frames to make, mixes that many and hands them over with `gfxStreamPush`; they play one after another with no gap. A game that pushes what it is asked for is about 32 ms ahead, and never more than about 100.
 
 ```ts
 import {

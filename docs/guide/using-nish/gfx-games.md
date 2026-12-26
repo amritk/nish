@@ -2021,7 +2021,7 @@ after each window turn. A machine with no audio device runs the same game in
 silence, every play counted silent; `SDL_AUDIO_DRIVER=dummy` does the same on
 purpose. On a page a browser lets audio start only after the player touches
 it, so `startGfx` starts WebAudio on the first key, pointer or touch on the
-canvas, and every play before that is silent. `startGfx(canvas, url, {
+canvas, or the first pad press, and every play before that is silent. `startGfx(canvas, url, {
 AudioContext })` takes another context class, for a test or a page that
 routes sound its own way.
 
@@ -2075,7 +2075,11 @@ sums reach it too.
 To stop, fade to 0 and call `gfxStreamClose`, which drops what is queued. A
 game that only stops pushing counts an underrun.
 
-With no audio device, and on a page before the first key, pointer or touch,
-the blocks are dropped in the time they would have played for, so the game
-makes the same ones. A browser stops the frames of a hidden tab, so the sound
-stops with the game, and one underrun is counted when the player comes back.
+With no audio device, and on a page before the first key, pointer, touch or
+pad press, the blocks are dropped in the time they would have played for, so
+the game makes the same ones. A browser stops the frames of a hidden tab, so
+the sound stops with the game. Coming back counts as an underrun like any
+other, so the lead grows.
+
+The page asks the browser for sound at 48000 Hz. In a browser that refuses, the
+stream still plays but may click where two blocks join.

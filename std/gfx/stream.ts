@@ -2,7 +2,8 @@
  * `nish/gfx/stream` — live stereo sound a `nish/gfx` game computes while it
  * runs. Each step the game asks `gfxStreamNeeds` how many frames to make,
  * mixes that many and hands them over with `gfxStreamPush`; they play one
- * after another with no gap, 32 to 99 ms after they are pushed.
+ * after another with no gap. A game that pushes what it is asked for is about
+ * 32 ms ahead, and never more than about 100.
  *
  * A frame is a left and a right sample, and a second is `GFX_STREAM_RATE`
  * frames. The stream shares `nish/gfx/audio`'s output: `gfxMute`,
@@ -42,7 +43,7 @@ export const GFX_STREAM = new Float64Array(7)
 /** The frames a page has yet to take, left then right; native code leaves it empty. */
 export const GFX_STREAM_RING = new Float32Array(16384) // 2 * GFX_STREAM_QUEUE_MAX
 
-/** nish-gfx.c's: opens the stream once, with the device at `gain`; 1 when it reaches a device. */
+/** nish-gfx.c's: opens the stream once and sets the device to `gain`; 1 when it reaches a device. */
 // biome-ignore lint/style/useNamingConvention: the C symbol's own name
 declare function nishgfx_stream_open(gain: f64): i32
 /** nish-gfx.c's: queues `frames` frames of `samples`; answers `frames`, or 0. */
@@ -67,7 +68,7 @@ const queuedFrames = (): i32 => {
 
 /** Hands `frames` frames to the device; whether it took them. */
 const queueFrames = (samples: Float32Array, frames: i32): boolean => {
-  // The first push may come before the runner has set the device's volume.
+  // The runner sets the device's volume after the turn, which this block may not wait for.
   nishgfx_stream_open(GFX_AUDIO[2] !== 0.0 ? 0.0 : 1.0 - GFX_AUDIO[8])
   return nishgfx_stream_push(samples, toU64(samples.length), frames) === frames
 }
