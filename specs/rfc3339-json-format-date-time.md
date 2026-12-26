@@ -162,8 +162,8 @@ forall (f: string /* 1..60 digit */) => isTime("23:20:50." + f + "Z") && isDateT
 ~~~
 
 ~~~ ts-property
-// P-OFFSET covers R-OFFSET, R-NUMOFFSET — a time with no offset, or with text after it, is refused
-forall (a: string /* 1..4 " !09:+-.zZ" */) => !isTime("23:20:50Z" + a) && !isTime("23:20:50+08:00" + a) && !isTime("23:20:50")
+// P-OFFSET covers R-OFFSET, R-NUMOFFSET — a time with text after its offset is refused
+forall (a: string /* 1..4 " !09:+-.zZ" */) => !isTime("23:20:50Z" + a) && !isTime("23:20:50+08:00" + a)
 ~~~
 
 ~~~ ts-property

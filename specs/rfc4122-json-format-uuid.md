@@ -95,9 +95,21 @@ forall (a: string /* 8..8 "0123456789abcdefABCDEF" */, b: string /* 4..4 "012345
 ~~~
 
 ~~~ ts-property
-// P-ONE-WRONG covers R-DIGIT, R-ANSWER — a character that is no hexadecimal digit, in any place of the first group or the third, is refused
+// P-WRONG-LOW covers R-DIGIT, R-ANSWER — a character that is no hexadecimal digit, in any place of the first group, is refused
 // samples: 200
-forall (a: string /* 0..7 "0123456789abcdefABCDEF" */, b: string /* 0..7 "0123456789abcdefABCDEF" */, c: string /* 1..1 " !/:;@G`gz{~_." */) => !isUuid(a + c + b + "-7dec-11d0-a765-00a0c91e6bf6") && !isUuid("f81d4fae-7dec-" + a + c + b + "-a765-00a0c91e6bf6") where a.length + b.length == 7 || a.length + b.length == 3
+forall (a: string /* 0..7 "0123456789abcdefABCDEF" */, b: string /* 0..7 "0123456789abcdefABCDEF" */, c: string /* 1..1 " !/:;@G`gz{~_." */) => !isUuid(a + c + b + "-7dec-11d0-a765-00a0c91e6bf6") where a.length + b.length == 7
+~~~
+
+~~~ ts-property
+// P-WRONG-MID covers R-DIGIT, R-ANSWER — a character that is no hexadecimal digit, in any place of the three groups of four, is refused
+// samples: 200
+forall (a: string /* 0..3 "0123456789abcdefABCDEF" */, b: string /* 0..3 "0123456789abcdefABCDEF" */, c: string /* 1..1 " !/:;@G`gz{~_." */) => !isUuid("f81d4fae-" + a + c + b + "-11d0-a765-00a0c91e6bf6") && !isUuid("f81d4fae-7dec-" + a + c + b + "-a765-00a0c91e6bf6") && !isUuid("f81d4fae-7dec-11d0-" + a + c + b + "-00a0c91e6bf6") where a.length + b.length == 3
+~~~
+
+~~~ ts-property
+// P-WRONG-NODE covers R-DIGIT, R-ANSWER — a character that is no hexadecimal digit, in any place of the last group, is refused
+// samples: 200
+forall (a: string /* 0..11 "0123456789abcdefABCDEF" */, b: string /* 0..11 "0123456789abcdefABCDEF" */, c: string /* 1..1 " !/:;@G`gz{~_." */) => !isUuid("f81d4fae-7dec-11d0-a765-" + a + c + b) where a.length + b.length == 11
 ~~~
 
 ~~~ ts-property

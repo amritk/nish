@@ -179,8 +179,7 @@ forall (a: string /* 0..3 alpha */, c: string /* 1..1 " \"<>\\^`{|}\t\n\r" */) =
 
 ~~~ ts-property
 // P-PCT covers R-PCT — a percent sign needs two hexadecimal digits after it
-// samples: 200
-forall (a: string /* 2..2 "09afAFgG/:@`%" */) => isUri("s:%" + a) == (isUri("s://[::" + a + "]") && isUri("s:/%" + a))
+forall (a: string /* 2..2 "0123456789abcdefABCDEF" */, c: string /* 1..1 "/:@GZ`gz%" */) => isUri("s:%" + a) && isUriReference("%" + a) && !isUri("s:%" + a.charAt(0) + c) && !isUri("s:%" + c + a.charAt(0)) && !isUriReference("%" + a.charAt(0) + c) && !isUriReference("%" + c + a.charAt(0))
 ~~~
 
 ~~~ ts-property

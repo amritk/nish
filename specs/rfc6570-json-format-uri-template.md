@@ -121,7 +121,7 @@ forall (a: string /* 0..40 "!#$&()*+,-./0189:;=?@AZ[]_az~" */) => isUriTemplate(
 
 ~~~ ts-property
 // P-EXCLUDED covers R-LITERALS, R-ANSWER — a character of no rule, between literals and in an expression
-forall (a: string /* 0..3 alpha */, c: string /* 1..1 " \"'<>\\^`|}\t\n\r" */) => !isUriTemplate(a + c + a) && !isUriTemplate("{x}" + c) && !isUriTemplate("{a" + c + "a}{b")
+forall (a: string /* 0..3 alpha */, c: string /* 1..1 " \"'<>\\^`|}\t\n\r" */) => !isUriTemplate(a + c + a) && !isUriTemplate("{x}" + c) && !isUriTemplate("{a" + c + "a}")
 ~~~
 
 ~~~ ts-property

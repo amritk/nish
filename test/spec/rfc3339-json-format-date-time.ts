@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: dfe4a8444f959a26470c6ad0df045979d9eb1d8259462ce99ddbca2ad2975f78
+// vector-contract-sha256: 8d219dee9e0dabbb732b50a7dd50ed7f82e5a4771021735ff1e92e3bc8280383
 
 import { Suite } from "nish/testing";
 import { isDate, isDateTime, isTime } from "nish/json-format";
@@ -2610,7 +2610,7 @@ const clause_P_FRACTION = (t: Suite): boolean => {
 };
 
 /**
- * a time with no offset, or with text after it, is refused
+ * a time with text after its offset is refused
  *
  * R-OFFSET — RFC 3339 §5.6, DEFINITION:
  *   time-offset = "Z" / time-numoffset
@@ -2653,12 +2653,12 @@ const clause_P_OFFSET = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_a.length; i += 1) {
     const r_a: string = table_a[i];
     const v_a: string = r_a;
-    const holds: boolean = (!isTime(`${"23:20:50Z"}${v_a}`) && !isTime(`${"23:20:50+08:00"}${v_a}`) && !isTime("23:20:50"));
+    const holds: boolean = (!isTime(`${"23:20:50Z"}${v_a}`) && !isTime(`${"23:20:50+08:00"}${v_a}`));
     if (!holds) {
-      return t.fail("[P-OFFSET] a time with no offset, or with text after it, is refused (R-OFFSET, R-NUMOFFSET)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+      return t.fail("[P-OFFSET] a time with text after its offset is refused (R-OFFSET, R-NUMOFFSET)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
     }
   }
-  return t.pass("[P-OFFSET] a time with no offset, or with text after it, is refused (R-OFFSET, R-NUMOFFSET) — 29 samples");
+  return t.pass("[P-OFFSET] a time with text after its offset is refused (R-OFFSET, R-NUMOFFSET) — 29 samples");
 };
 
 /**

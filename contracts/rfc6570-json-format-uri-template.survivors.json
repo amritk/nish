@@ -63,67 +63,67 @@
     {
       "file": "std/json-format.ts",
       "line": 712,
-      "reason": "Equivalent: with the `|` every two-octet character still lands among those `ucschar` holds, and only U+0080 to U+009F should not. Those are control characters, which a string of a contract cannot hold."
+      "reason": "Not reached: with the `|` every two-octet character still lands among those `ucschar` holds, and only U+0080 to U+009F should not. No row asks those: they are control characters, which a string of a contract cannot hold."
     },
     {
       "file": "std/json-format.ts",
       "line": 716,
-      "reason": "Equivalent: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold."
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
     },
     {
       "file": "std/json-format.ts",
       "line": 717,
-      "reason": "Equivalent: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold."
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
     },
     {
       "file": "std/json-format.ts",
       "line": 718,
-      "reason": "Equivalent: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold."
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
     },
     {
       "file": "std/json-format.ts",
       "line": 721,
-      "reason": "Equivalent: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold."
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
     },
     {
       "file": "std/json-format.ts",
       "line": 722,
-      "reason": "Equivalent: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold."
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
     },
     {
       "file": "std/json-format.ts",
       "line": 724,
-      "reason": "Equivalent: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold."
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
     },
     {
       "file": "std/json-format.ts",
       "line": 726,
-      "reason": "Equivalent: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold."
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
     },
     {
       "file": "std/json-format.ts",
       "line": 727,
-      "reason": "Equivalent: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold."
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
     },
     {
       "file": "std/json-format.ts",
       "line": 732,
-      "reason": "Equivalent: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold."
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
     },
     {
       "file": "std/json-format.ts",
       "line": 733,
-      "reason": "Equivalent: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold."
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
     },
     {
       "file": "std/json-format.ts",
       "line": 737,
-      "reason": "Equivalent: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold."
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
     },
     {
       "file": "std/json-format.ts",
       "line": 738,
-      "reason": "Equivalent: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold."
+      "reason": "Not reached: these bounds and answers differ only for malformed UTF-8, which a string of a contract cannot hold, so no row asks how it is answered."
     },
     {
       "file": "std/json-format.ts",

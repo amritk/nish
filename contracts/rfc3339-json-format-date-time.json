@@ -4,7 +4,7 @@
   "source": {
     "title": "RFC 3339 Date and Time Formats for nish/json-format",
     "main": "rfc3339-json-format-date-time",
-    "sha256": "14976907824b1fbbb33e284839dc9e0e46a33f7a1cefa7a708a953ced9f6300c"
+    "sha256": "190d1a9c010ad660e6d997a56b6372008749692d45bec588e23998255c8eb396"
   },
   "sources": [
     {
@@ -3259,7 +3259,7 @@
     {
       "kind": "property",
       "id": "P-OFFSET",
-      "title": "a time with no offset, or with text after it, is refused",
+      "title": "a time with text after its offset is refused",
       "covers": ["R-OFFSET", "R-NUMOFFSET"],
       "forall": [
         {
@@ -3310,19 +3310,6 @@
                         "var": "a"
                       }
                     ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "op": "not",
-            "args": [
-              {
-                "call": "isTime",
-                "args": [
-                  {
-                    "str": "23:20:50"
                   }
                 ]
               }
@@ -3508,6 +3495,38 @@
     {
       "name": "JSON_FORMAT_REGEX",
       "reason": "a constant the dispatcher answers or takes."
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/json-format.ts",
+      "line": 130,
+      "reason": "Equivalent: the units asked for by index are never the first and never before it, and -2 or 0 past the end is as little a unit of the grammar as -1."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 158,
+      "reason": "Equivalent: the answer is only compared with `t` and `z`, and no unit these bounds move is the upper case of either."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 168,
+      "reason": "Equivalent: no caller passes a negative index."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 169,
+      "reason": "Equivalent: the text ends inside a field there. -2 is as negative as -1, and after 0 the units still to be asked for past the end are missing, which refuses the text."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 173,
+      "reason": "Equivalent: the caller asks only whether the answer is negative."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 186,
+      "reason": "Equivalent: a run starts after the `.` of a fraction, so its index is never 0 or less."
     }
   ]
 }

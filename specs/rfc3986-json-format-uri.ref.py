@@ -62,8 +62,8 @@ RELATIVE_PART = f"(?://{AUTHORITY}{PATH_ABEMPTY}|{PATH_ABSOLUTE}|{PATH_NOSCHEME}
 URI = f"{SCHEME}:{HIER_PART}{TAIL}"
 RELATIVE_REF = f"{RELATIVE_PART}{TAIL}"
 RULES = {
-    "uri": re.compile(URI),
-    "uri-reference": re.compile(f"(?:{URI}|{RELATIVE_REF})"),
+    "uri": URI,
+    "uri-reference": f"(?:{URI}|{RELATIVE_REF})",
 }
 # The regular expression of Appendix B, which splits any reference.
 SPLIT = re.compile(r"(([^:/?#]+):)?(//([^/?#]*))?([^?#]*)(\?([^#]*))?(#(.*))?", re.DOTALL)
@@ -94,11 +94,12 @@ def main():
     kind, text = sys.argv[1], json.loads(sys.argv[2])
     if kind not in RULES:
         sys.exit(f"unknown kind {kind}")
-    accepted = bool(RULES[kind].fullmatch(text))
+    accepted = bool(re.fullmatch(RULES[kind], text))
     check_ipv6(text)
     if accepted:
         check_split(text)
     print("true" if accepted else "false")
 
 
-main()
+if __name__ == "__main__":
+    main()

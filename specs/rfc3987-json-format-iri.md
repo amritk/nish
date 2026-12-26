@@ -147,7 +147,8 @@ the characters next to them, but for U+007F to U+009F: a contract cannot write a
 control character. The rows named `SAME` are the ASCII rows of
 rfc3986-json-format-uri.md, asked of these two functions. Every row's source is a reference written from
 Section 2.2, which also maps each accepted string to a URI as Section 3.1 does and
-checks that RFC 3986's grammar accepts it.
+checks that RFC 3986's grammar accepts it, and checks the range of each character
+against Unicode's own data.
 
 | Id | Call | Expected | Covers | Source | Title |
 |----|------|----------|--------|--------|-------|

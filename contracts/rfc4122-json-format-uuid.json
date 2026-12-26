@@ -4,7 +4,7 @@
   "source": {
     "title": "UUID Strings for nish/json-format",
     "main": "rfc4122-json-format-uuid",
-    "sha256": "f2cd928aa44a5aba6acc80cd5342cfa80ac18af66b33fba43e3722657d20a498"
+    "sha256": "4108d5f8acb03edbd47b265186a978def69a134fddfdea2abe0fe53ba3e02b7f"
   },
   "sources": [
     {
@@ -818,8 +818,8 @@
     },
     {
       "kind": "property",
-      "id": "P-ONE-WRONG",
-      "title": "a character that is no hexadecimal digit, in any place of the first group or the third, is refused",
+      "id": "P-WRONG-LOW",
+      "title": "a character that is no hexadecimal digit, in any place of the first group, is refused",
       "covers": ["R-DIGIT", "R-ANSWER"],
       "forall": [
         {
@@ -906,65 +906,188 @@
         }
       ],
       "where": {
-        "op": "or",
+        "op": "==",
         "args": [
           {
-            "op": "==",
+            "op": "+",
             "args": [
               {
-                "op": "+",
+                "op": "strLen",
                 "args": [
                   {
-                    "op": "strLen",
-                    "args": [
-                      {
-                        "var": "a"
-                      }
-                    ]
-                  },
-                  {
-                    "op": "strLen",
-                    "args": [
-                      {
-                        "var": "b"
-                      }
-                    ]
+                    "var": "a"
                   }
                 ]
               },
               {
-                "int": 7
+                "op": "strLen",
+                "args": [
+                  {
+                    "var": "b"
+                  }
+                ]
               }
             ]
           },
           {
-            "op": "==",
+            "int": 7
+          }
+        ]
+      },
+      "assert": {
+        "op": "not",
+        "args": [
+          {
+            "call": "isUuid",
             "args": [
               {
-                "op": "+",
+                "op": "strConcat",
                 "args": [
                   {
-                    "op": "strLen",
+                    "op": "strConcat",
                     "args": [
                       {
-                        "var": "a"
-                      }
-                    ]
-                  },
-                  {
-                    "op": "strLen",
-                    "args": [
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "var": "c"
+                          }
+                        ]
+                      },
                       {
                         "var": "b"
                       }
                     ]
+                  },
+                  {
+                    "str": "-7dec-11d0-a765-00a0c91e6bf6"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-WRONG-MID",
+      "title": "a character that is no hexadecimal digit, in any place of the three groups of four, is refused",
+      "covers": ["R-DIGIT", "R-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 3,
+          "alphabet": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+          ]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 3,
+          "alphabet": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+          ]
+        },
+        {
+          "name": "c",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [
+            " ",
+            "!",
+            "/",
+            ":",
+            ";",
+            "@",
+            "G",
+            "`",
+            "g",
+            "z",
+            "{",
+            "~",
+            "_",
+            "."
+          ]
+        }
+      ],
+      "where": {
+        "op": "==",
+        "args": [
+          {
+            "op": "+",
+            "args": [
+              {
+                "op": "strLen",
+                "args": [
+                  {
+                    "var": "a"
                   }
                 ]
               },
               {
-                "int": 3
+                "op": "strLen",
+                "args": [
+                  {
+                    "var": "b"
+                  }
+                ]
               }
             ]
+          },
+          {
+            "int": 3
           }
         ]
       },
@@ -987,7 +1110,15 @@
                             "op": "strConcat",
                             "args": [
                               {
-                                "var": "a"
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "str": "f81d4fae-"
+                                  },
+                                  {
+                                    "var": "a"
+                                  }
+                                ]
                               },
                               {
                                 "var": "c"
@@ -1000,7 +1131,7 @@
                         ]
                       },
                       {
-                        "str": "-7dec-11d0-a765-00a0c91e6bf6"
+                        "str": "-11d0-a765-00a0c91e6bf6"
                       }
                     ]
                   }
@@ -1048,6 +1179,208 @@
                         "str": "-a765-00a0c91e6bf6"
                       }
                     ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUuid",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "str": "f81d4fae-7dec-11d0-"
+                                  },
+                                  {
+                                    "var": "a"
+                                  }
+                                ]
+                              },
+                              {
+                                "var": "c"
+                              }
+                            ]
+                          },
+                          {
+                            "var": "b"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "-00a0c91e6bf6"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-WRONG-NODE",
+      "title": "a character that is no hexadecimal digit, in any place of the last group, is refused",
+      "covers": ["R-DIGIT", "R-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 11,
+          "alphabet": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+          ]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 11,
+          "alphabet": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+          ]
+        },
+        {
+          "name": "c",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [
+            " ",
+            "!",
+            "/",
+            ":",
+            ";",
+            "@",
+            "G",
+            "`",
+            "g",
+            "z",
+            "{",
+            "~",
+            "_",
+            "."
+          ]
+        }
+      ],
+      "where": {
+        "op": "==",
+        "args": [
+          {
+            "op": "+",
+            "args": [
+              {
+                "op": "strLen",
+                "args": [
+                  {
+                    "var": "a"
+                  }
+                ]
+              },
+              {
+                "op": "strLen",
+                "args": [
+                  {
+                    "var": "b"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "int": 11
+          }
+        ]
+      },
+      "assert": {
+        "op": "not",
+        "args": [
+          {
+            "call": "isUuid",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "f81d4fae-7dec-11d0-a765-"
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "c"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "b"
                   }
                 ]
               }
@@ -1337,6 +1670,13 @@
     {
       "name": "JSON_FORMAT_REGEX",
       "reason": "a constant the dispatcher answers or takes."
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/json-format.ts",
+      "line": 130,
+      "reason": "Equivalent: every index asked for is inside `s`, whose length has been checked, so neither the lower bound nor the answer outside `s` is used."
     }
   ]
 }

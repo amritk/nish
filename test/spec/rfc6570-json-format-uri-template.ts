@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: c8cb2b70ce00f111accb4de89a3c832cac7e728a1c7cb2e4bf0095c234db8455
+// vector-contract-sha256: c882ae84e62744927462aaf5edde9f6fc8258985e468def3bbfa65f1b8177134
 
 import { Suite } from "nish/testing";
 import { isUriTemplate } from "nish/json-format";
@@ -3442,7 +3442,7 @@ const clause_P_EXCLUDED = (t: Suite): boolean => {
     const r_c: string = table_c[i];
     const v_a: string = r_a;
     const v_c: string = r_c;
-    const holds: boolean = (!isUriTemplate(`${`${v_a}${v_c}`}${v_a}`) && !isUriTemplate(`${"{x}"}${v_c}`) && !isUriTemplate(`${`${"{a"}${v_c}`}${"a}{b"}`));
+    const holds: boolean = (!isUriTemplate(`${`${v_a}${v_c}`}${v_a}`) && !isUriTemplate(`${"{x}"}${v_c}`) && !isUriTemplate(`${`${"{a"}${v_c}`}${"a}"}`));
     if (!holds) {
       return t.fail("[P-EXCLUDED] a character of no rule, between literals and in an expression (R-LITERALS, R-ANSWER)", `sample ${i + 1} of 30 (len(a) = ${toI32(v_a.length)}, len(c) = ${toI32(v_c.length)}): the assertion is false`);
     }
