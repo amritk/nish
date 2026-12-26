@@ -152,6 +152,21 @@ const wholeSpectrum = (xs: readonly f32[]): f64[] => {
   return spectrum(placed, 0)
 }
 
+/** The samples of `xs` from `from` up to `to`. */
+const cut = (xs: readonly f32[], from: i32, to: i32): f32[] => {
+  const part: f32[] = []
+  for (let i = from; i < to; i++) {
+    part.push(toF32(sampleAt(xs, i)))
+  }
+  return part
+}
+
+/** How far the band from `a` to `b` Hz is above the one from `c` to `d`, in dB. */
+const between = (xs: readonly f32[], rate: i32, a: f64, b: f64, c: f64, d: f64): f64 => {
+  const power = wholeSpectrum(xs)
+  return bandDb(power, rate, a, b) - bandDb(power, rate, c, d)
+}
+
 /** The level of `xs` in each of the six bands, in dB below all six together. */
 const bandsOf = (xs: readonly f32[]): f64[] => {
   const power = wholeSpectrum(xs)
@@ -573,6 +588,32 @@ const testGaitAndWeight = (t: Suite): void => {
       t.fail(name, `the thud is at ${ratio} of the pitch`)
     }
   }
+  // A step is brought to its level last, so four times the weight is 4 ^ 0.3 of the peak, whatever the step.
+  for (const gait of gaits()) {
+    const name = gaitName(gait)
+    let least: f64 = INFINITE
+    let most: f64 = 0.0
+    for (const surface of all) {
+      const louder = peakOf(footstep(RATE, surface, gait, 40.0, 1)) / peakOf(footstep(RATE, surface, gait, 10.0, 1))
+      least = Math.min(least, louder)
+      most = Math.max(most, louder)
+    }
+    t.nearF64(`${name}: the least that weight adds on any surface`, least, 1.516, 0.01)
+    t.nearF64(`${name}: the most that weight adds on any surface`, most, 1.516, 0.01)
+    let thud = THUDS[0]
+    if (gait === Gait.Jump) {
+      thud *= 1.1
+    } else if (gait === Gait.Land) {
+      thud *= 0.85
+    }
+    let ratio: f64 = 0.0
+    for (let seed: i32 = 0; seed < SEEDS; seed++) {
+      const light = pitchOf(wholeSpectrum(footstep(RATE, Surface.Concrete, gait, 40.0, seed)), RATE, 0.7 * thud, 1.7 * thud)
+      const heavy = pitchOf(wholeSpectrum(footstep(RATE, Surface.Concrete, gait, 160.0, seed)), RATE, 0.7 * thud, 1.7 * thud)
+      ratio += heavy / light / toF64(SEEDS)
+    }
+    t.nearF64(`${name}: four times the weight is a thud at 0.71 of the pitch`, ratio, 0.707, 0.06)
+  }
 }
 
 /** Every step, for every surface, gait and an odd weight, keeps the promises. */
@@ -802,6 +843,24 @@ const testSize = (t: Suite): void => {
     const big = pitchOf(wholeSpectrum(scrape(RATE, material, 0.8, 0.6, 1.0, 1)), RATE, 40.0, 3000.0)
     t.ok(`scrape, ${materialName(material)}: the thing rubbed rings at the pitch of its size`, big < 0.7 * small)
   }
+  let lower: f64 = 0.0
+  let longer: f64 = 0.0
+  let sharper: f64 = 0.0
+  for (let seed: i32 = 0; seed < SEEDS; seed++) {
+    const small = pitchOf(wholeSpectrum(impact(RATE, Material.Body, 0.3, 0.7, seed)), RATE, 25.0, 160.0)
+    const big = pitchOf(wholeSpectrum(impact(RATE, Material.Body, 3.0, 0.7, seed)), RATE, 25.0, 160.0)
+    lower += big / small / toF64(SEEDS)
+    // From 20 to 30 ms the crunch of a small block is over, and that of a big one is not.
+    const crunch = levels(impact(RATE, Material.Concrete, 10.0, 1.0, seed), 48)
+    const tick = levels(impact(RATE, Material.Concrete, 0.3, 1.0, seed), 48)
+    for (let ms: i32 = 20; ms < 30 && ms < toI32(crunch.length) && ms < toI32(tick.length); ms++) {
+      longer += (crunch[ms] - tick[ms]) / (10.0 * toF64(SEEDS))
+    }
+    sharper += between(impact(RATE, Material.Concrete, 0.01, 1.0, seed), RATE, 10000.0, 20000.0, 1500.0, 3000.0) / toF64(SEEDS)
+  }
+  t.nearF64("impact, body: ten times the size is a thud at half the pitch", lower, 0.5, 0.06)
+  t.ok("impact, concrete: a big blow crunches for longer", longer > 8.0)
+  t.ok("impact, concrete: below 0.3 metres the blow gets no sharper", sharper < 0.0)
 }
 
 /** Every surface, gait, material and deed is made of what it is written down to be made of. */
@@ -917,16 +976,61 @@ const testModes = (t: Suite): void => {
 /** The parts of a sound that are easy to lose without any other check seeing it. */
 const testParts = (t: Suite): void => {
   let late: f64 = 0.0
+  let splashed: f64 = 0.0
   for (let seed: i32 = 0; seed < SEEDS; seed++) {
     const splash = footstep(RATE, Surface.Water, Gait.Land, 80.0, seed)
-    late += loudnessDb(splash, 7200, 10560) - loudnessDb(splash, 0, 2400)
+    late += loudnessDb(splash, 7200, 10560) / toF64(SEEDS)
+    splashed += loudnessDb(splash, 0, 2400) / toF64(SEEDS)
   }
-  t.ok("water: bubbles go on after the splash", late > -15.0 * toF64(SEEDS))
+  // Two silences are as loud as each other, so the bubbles must be heard as well.
+  t.ok("water: bubbles go on after the splash", late > -25.0 && late > splashed - 15.0)
+  // No bubble starts above 1,500 Hz, so what is above that once the splash is over has climbed there.
+  let above: f64 = 0.0
+  let below: f64 = 0.0
+  for (let seed: i32 = 0; seed < 32; seed++) {
+    const power = wholeSpectrum(cut(footstep(RATE, Surface.Water, Gait.Walk, 80.0, seed), 8400, 12000))
+    above += Math.pow(10.0, bandDb(power, RATE, 1650.0, 3000.0) / 10.0)
+    below += Math.pow(10.0, bandDb(power, RATE, 400.0, 1500.0) / 10.0)
+  }
+  t.ok("water: a bubble climbs in pitch", 10.0 * Math.log(above / below) > -20.5 * Math.log(10.0))
   // At 1,000 samples a second every mode of this glass is too high to be heard, and must not fold down.
   const folded = impact(1000, Material.Glass, 0.3, 0.8, 1)
   t.ok("glass: a mode above the rate is left out", loudnessDb(folded, 150, 300) < loudnessDb(folded, 0, 50) - 60.0)
   // The thud of a body outlasts its modes, so it sets how long the sound is.
   t.ok("body: a big thud is not cut short", toI32(impact(RATE, Material.Body, 10.0, 0.8, 1).length) > 14400)
+}
+
+/** At half the rate a sound has the same balance, which it has not if a part of it keeps to 48,000. */
+const testRates = (t: Suite): void => {
+  const half: i32 = 24000
+  let sand: f64 = 0.0
+  let dragged: f64 = 0.0
+  let rung: f64 = 0.0
+  for (let seed: i32 = 0; seed < SEEDS; seed++) {
+    sand += between(footstep(half, Surface.Sand, Gait.Walk, 80.0, seed), half, 1000.0, 2500.0, 2500.0, 6000.0) / toF64(SEEDS)
+    sand -= between(footstep(RATE, Surface.Sand, Gait.Walk, 80.0, seed), RATE, 1000.0, 2500.0, 2500.0, 6000.0) / toF64(SEEDS)
+    const slow = scrape(half, Material.Plastic, 0.3, 0.7, 1.0, seed)
+    const fast = scrape(RATE, Material.Plastic, 0.3, 0.7, 1.0, seed)
+    dragged += between(slow, half, 2500.0, 6000.0, 400.0, 1000.0) / toF64(SEEDS)
+    dragged -= between(fast, RATE, 2500.0, 6000.0, 400.0, 1000.0) / toF64(SEEDS)
+    rung += between(slow, half, 150.0, 400.0, 400.0, 1000.0) / toF64(SEEDS)
+    rung -= between(fast, RATE, 150.0, 400.0, 400.0, 1000.0) / toF64(SEEDS)
+  }
+  t.nearF64("a step at half the rate: the noise has the same balance", sand, 0.0, 1.5)
+  t.nearF64("a scrape at half the rate: the rubbing is as sharp", dragged, 0.0, 1.5)
+  t.nearF64("a scrape at half the rate: the thing rubbed rings as low", rung, 0.0, 1.5)
+}
+
+/** The last millisecond of `xs` that is 3 dB above both of the two before it: when the last piece lands. */
+const lastLanding = (xs: readonly f32[]): f64 => {
+  const all = levels(xs, 48)
+  let last: f64 = 0.0
+  for (let i: i32 = 2; i < toI32(all.length); i++) {
+    if (all[i] - Math.max(all[i - 1], all[i - 2]) > 3.0) {
+      last = toF64(i)
+    }
+  }
+  return last
 }
 
 /** A break is a blow and then a shower of small ones, which a blow alone does not have. */
@@ -939,7 +1043,11 @@ const testShower = (t: Suite): void => {
     let blow: f64 = 0.0
     let few: f64 = 0.0
     let many: f64 = 0.0
+    let small: f64 = 0.0
+    let big: f64 = 0.0
     for (let seed: i32 = 0; seed < SEEDS; seed++) {
+      small += lastLanding(shatter(RATE, material, 0.1, 1.0, seed))
+      big += lastLanding(shatter(RATE, material, 3.0, 1.0, seed))
       blow += landings(impact(RATE, material, 0.3, 1.0, seed), 60, 550)
       few += landings(shatter(RATE, material, 0.3, 0.1, seed), 60, 550)
       many += landings(shatter(RATE, material, 0.3, 1.0, seed), 60, 550)
@@ -947,6 +1055,7 @@ const testShower = (t: Suite): void => {
     const name = materialName(material)
     t.ok(`${name}: a break is still falling after the blow`, few > 1.5 * blow)
     t.ok(`${name}: more force makes more pieces`, many > 1.5 * few)
+    t.ok(`${name}: a bigger one falls for longer`, big > 1.7 * small)
   }
 }
 
@@ -1052,6 +1161,7 @@ export const main = (): i32 => {
   testTraits(t)
   testModes(t)
   testParts(t)
+  testRates(t)
   testShower(t)
   testDeedsSound(t)
   testLimits(t)

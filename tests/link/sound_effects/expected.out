@@ -133,7 +133,7 @@ PASS  notes: the last stays
 PASS  shape: sine, triangle, square and saw are each brighter than the last
 PASS  hissLow: takes away what is below it
 PASS  hissHigh and hissTo: take away what is above them
-PASS  hissTo: it closes as it goes
+PASS  hissTo: it closes as it goes, and is still heard
 PASS  hiss: beside a tone
 PASS  struck: rings on under its own fall
 PASS  size: a smaller thing is another sound
@@ -149,7 +149,7 @@ PASS  rubbed: more is louder beside a tone
 PASS  rubbed: more is brighter
 PASS  rubbed: a bigger thing is duller
 PASS  rubbed: a body is duller than metal
-PASS  rubbed: to the end of a long sound
+PASS  rubbed: heard to the end of a long sound
 PASS  drive: every step up is denser for the same peak
 PASS  drive: denser for the same peak
 PASS  times and gap: how long it is
@@ -168,6 +168,21 @@ PASS  vary: moves the length of a note with the length
 PASS  vary: moves both ends of a slide, and its time with the length
 PASS  vary: moves the bottom of a hiss
 PASS  vary: the hold is full to its end
+PASS  half the rate: a sine is half way up its slide in the same time
+PASS  half the rate: a sine ends at the same pitch
+PASS  half the rate: a triangle is half way up its slide in the same time
+PASS  half the rate: a triangle ends at the same pitch
+PASS  half the rate: a square is half way up its slide in the same time
+PASS  half the rate: a square ends at the same pitch
+PASS  half the rate: a saw is half way up its slide in the same time
+PASS  half the rate: a saw ends at the same pitch
+PASS  half the rate: the second note comes at the same time
+PASS  half the rate: hissLow is the same pitch
+PASS  half the rate: hissHigh is the same pitch
+PASS  half the rate: struck is the same pitch
+PASS  half the rate: struck is as long
+PASS  half the rate: rubbed is the same pitch
+PASS  half the rate: rubbed is as long
 PASS  field 0: held to 0 from below
 PASS  field 0: 0 is in reach
 PASS  field 0: held to 0.95 from above
@@ -323,4 +338,4 @@ PASS  saw: no swell and no fall is still no click
 PASS  a rate out of range is 48,000
 PASS  the lowest rate is in range too
 PASS  nothing turned on is silence
-sound_effects: 325 passed, 0 failed, 0 skipped
+sound_effects: 340 passed, 0 failed, 0 skipped

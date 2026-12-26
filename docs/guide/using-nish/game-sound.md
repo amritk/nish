@@ -264,9 +264,9 @@ export const main = (): i32 => {
 
 `nish/gfx/audio` holds at most 64 sounds, with 1,048,576 samples between them,
 about 22 seconds at 48,000 a second, and a sound once added stays. Eight walking
-steps for each of the twelve grounds are 96 sounds, and fewer than half of them
-fit. Add only the grounds your game walks on, or make fewer steps of each. A
-sound that did not fit has the id `GFX_NO_SOUND`.
+steps for each of the twelve grounds are 96 sounds, and they do not all fit. Add
+only the grounds your game walks on, or make fewer steps of each. A sound that
+did not fit has the id `GFX_NO_SOUND`.
 
 `footstep` makes a single step, if you want to choose for yourself.
 

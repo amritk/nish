@@ -11,6 +11,7 @@ import { Suite } from "nish/testing"
 import { badSamples, bandDb, clickSize, loudnessDb, peakOf, pitchOf, sampleAt, spectrum } from "../sound_measure"
 
 const RATE: i32 = 48000
+const HALF: i32 = 24000
 const ZERO: f64 = 0.0
 const NAN: f64 = ZERO / ZERO
 const INFINITE: f64 = 1.0 / ZERO
@@ -115,11 +116,11 @@ const clean = (xs: readonly f32[]): boolean => {
 const safe = (xs: readonly f32[]): boolean =>
   xs.length > 0 && badSamples(xs) === 0 && peakOf(xs) <= 0.95 && sampleAt(xs, 0) === 0.0 && sampleAt(xs, toI32(xs.length) - 1) === 0.0
 
-/** The pitch of a tone from `from` to `to` seconds, in Hz, by counting where it climbs through 0. */
-const pitchIn = (xs: readonly f32[], from: f64, to: f64): f64 => {
+/** The pitch of a tone made at `rate` from `from` to `to` seconds, in Hz, by counting where it climbs through 0. */
+const pitchAt = (xs: readonly f32[], rate: i32, from: f64, to: f64): f64 => {
   let climbs: f64 = 0.0
-  const end = toI32(to * toF64(RATE))
-  for (let i: i32 = toI32(from * toF64(RATE)); i < end; i++) {
+  const end = toI32(to * toF64(rate))
+  for (let i: i32 = toI32(from * toF64(rate)); i < end; i++) {
     if (sampleAt(xs, i) <= 0.0 && sampleAt(xs, i + 1) > 0.0) {
       climbs += 1.0
     }
@@ -127,8 +128,14 @@ const pitchIn = (xs: readonly f32[], from: f64, to: f64): f64 => {
   return climbs / (to - from)
 }
 
+/** `pitchAt` for a tone made at `RATE`. */
+const pitchIn = (xs: readonly f32[], from: f64, to: f64): f64 => pitchAt(xs, RATE, from, to)
+
 /** The loudness from `from` to `to` seconds, in dB. */
 const loudIn = (xs: readonly f32[], from: f64, to: f64): f64 => loudnessDb(xs, toI32(from * toF64(RATE)), toI32(to * toF64(RATE)))
+
+/** How loud a sound has to be to be there at all, in dB. Silence is far below it. */
+const HEARD_DB: f64 = -40.0
 
 /** The loudest sample from `from` to `to` seconds. */
 const peakIn = (xs: readonly f32[], from: f64, to: f64): f64 => {
@@ -388,6 +395,16 @@ const plainHiss = (): Effect => {
   return effect
 }
 
+/** The name of a shape, for the report. */
+const shapeName = (shape: Shape): string =>
+  shape === Shape.Sine ? "sine" : shape === Shape.Triangle ? "triangle" : shape === Shape.Square ? "square" : "saw"
+
+/** How loud `effect` at `rate` is from `low` to `high` Hz beside from 1,000 to 3,000 Hz, in dB. */
+const between = (effect: Effect, rate: i32, low: f64, high: f64): f64 => {
+  const power = wholeSpectrum(effect.render(rate, 1))
+  return bandDb(power, rate, low, high) - bandDb(power, rate, 1000.0, 3000.0)
+}
+
 /** Drives from hardly any to a lot. */
 const DRIVES: readonly f64[] = [1.0, 2.0, 3.0, 5.0, 8.0]
 
@@ -617,7 +634,8 @@ const testFields = (t: Suite): void => {
   const closing = plainHiss()
   closing.hissTo = 200.0
   const closed = closing.render(RATE, 1)
-  t.ok("hissTo: it closes as it goes", loudIn(closed, 0.3, 0.4) < loudIn(closed, 0.0, 0.1) - 6.0)
+  const closedTo = loudIn(closed, 0.3, 0.4)
+  t.ok("hissTo: it closes as it goes, and is still heard", closedTo < loudIn(closed, 0.0, 0.1) - 6.0 && closedTo > HEARD_DB)
 
   const both = plain()
   both.hiss = 1.0
@@ -670,7 +688,13 @@ const testFields = (t: Suite): void => {
   long.rubbed = 1.0
   long.hold = 5.0
   long.attack = 4.9
-  t.ok("rubbed: to the end of a long sound", loudIn(long.render(RATE, 1), 9.7, 9.9) > loudIn(long.render(RATE, 1), 5.0, 9.0) - 6.0)
+  const rubs = long.render(RATE, 1)
+  let quietest: f64 = INFINITE
+  // Past the swell every part of it is as loud as the rest, so a rub that stops early leaves silence somewhere.
+  for (let from: f64 = 5.0; from < 9.88; from += 0.05) {
+    quietest = Math.min(quietest, loudIn(rubs, from, from + 0.05))
+  }
+  t.ok("rubbed: heard to the end of a long sound", quietest > HEARD_DB)
 
   const thick = plainHiss()
   let denser = true
@@ -830,6 +854,45 @@ const having = (which: i32, x: f64): f32[] => {
   return effect.render(RATE, 3)
 }
 
+/** The rate sets how many samples there are, and moves no pitch and no time. */
+const testRates = (t: Suite): void => {
+  for (const shape of [Shape.Sine, Shape.Triangle, Shape.Square, Shape.Saw]) {
+    const sliding = plain()
+    sliding.shape = shape
+    sliding.hzTo = 2000.0
+    sliding.slide = 0.2
+    const slid = sliding.render(HALF, 1)
+    const name = shapeName(shape)
+    t.nearF64(`half the rate: a ${name} is half way up its slide in the same time`, pitchAt(slid, HALF, 0.08, 0.12), 1000.0, 40.0)
+    t.nearF64(`half the rate: a ${name} ends at the same pitch`, pitchAt(slid, HALF, 0.21, 0.4), 2000.0, 15.0)
+  }
+  const tune = plain()
+  tune.notes = [1.0, 2.0, 3.0]
+  tune.noteSeconds = 0.1
+  t.nearF64("half the rate: the second note comes at the same time", pitchAt(tune.render(HALF, 1), HALF, 0.11, 0.19), 1000.0, 13.0)
+
+  const hiss = plainHiss()
+  hiss.hissLow = 2000.0
+  t.nearF64("half the rate: hissLow is the same pitch", between(hiss, HALF, 500.0, 1000.0), between(hiss, RATE, 500.0, 1000.0), 1.5)
+  hiss.hissLow = 100.0
+  hiss.hissHigh = 1000.0
+  hiss.hissTo = 1000.0
+  t.nearF64("half the rate: hissHigh is the same pitch", between(hiss, HALF, 3000.0, 5000.0), between(hiss, RATE, 3000.0, 5000.0), 1.5)
+
+  for (const rub of [false, true]) {
+    const touch = plain()
+    touch.tone = 0.0
+    touch.material = Material.Glass
+    touch.struck = rub ? 0.0 : 0.6
+    touch.rubbed = rub ? 0.6 : 0.0
+    const usual = touch.render(RATE, 1)
+    const half = touch.render(HALF, 1)
+    const name = rub ? "rubbed" : "struck"
+    t.nearF64(`half the rate: ${name} is the same pitch`, between(touch, HALF, 100.0, 1000.0), between(touch, RATE, 100.0, 1000.0), 2.0)
+    t.nearF64(`half the rate: ${name} is as long`, toF64(half.length) / toF64(HALF), seconds(usual), 0.001)
+  }
+}
+
 /** Every field is held to its own range, and the whole of that range is in use. */
 const testLimits = (t: Suite): void => {
   const ranges = limits()
@@ -913,8 +976,7 @@ const testOdd = (t: Suite): void => {
     sharp.attack = 0.0
     sharp.hold = 0.0
     sharp.fall = 0.0
-    const name = shape === Shape.Sine ? "sine" : shape === Shape.Triangle ? "triangle" : shape === Shape.Square ? "square" : "saw"
-    t.ok(`${name}: no swell and no fall is still no click`, clean(sharp.render(RATE, 1)))
+    t.ok(`${shapeName(shape)}: no swell and no fall is still no click`, clean(sharp.render(RATE, 1)))
   }
   t.ok("a rate out of range is 48,000", same(everything().render(0, 1), everything().render(RATE, 1)))
   t.ok("the lowest rate is in range too", safe(everything().render(1000, 1)))
@@ -930,6 +992,7 @@ export const main = (): i32 => {
   testDefaults(t)
   testFields(t)
   testSeeds(t)
+  testRates(t)
   testLimits(t)
   testOdd(t)
   return t.done()

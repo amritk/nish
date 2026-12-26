@@ -65,6 +65,21 @@ PASS  snow: more weight is lower
 PASS  water: more weight is lower
 PASS  carpet: more weight is lower
 PASS  glass: more weight is lower
+PASS  walk: the least that weight adds on any surface
+PASS  walk: the most that weight adds on any surface
+PASS  walk: four times the weight is a thud at 0.71 of the pitch
+PASS  run: the least that weight adds on any surface
+PASS  run: the most that weight adds on any surface
+PASS  run: four times the weight is a thud at 0.71 of the pitch
+PASS  crouch: the least that weight adds on any surface
+PASS  crouch: the most that weight adds on any surface
+PASS  crouch: four times the weight is a thud at 0.71 of the pitch
+PASS  jump: the least that weight adds on any surface
+PASS  jump: the most that weight adds on any surface
+PASS  jump: four times the weight is a thud at 0.71 of the pitch
+PASS  land: the least that weight adds on any surface
+PASS  land: the most that weight adds on any surface
+PASS  land: four times the weight is a thud at 0.71 of the pitch
 PASS  concrete: every step is in range, 0 at both ends and 0.28 to 0.8 seconds long
 PASS  concrete: the same call gives the same step
 PASS  concrete: no step starts or ends with a click
@@ -219,6 +234,9 @@ PASS  scrape, concrete: the thing rubbed rings at the pitch of its size
 PASS  scrape, plastic: the thing rubbed rings at the pitch of its size
 PASS  scrape, earth: the thing rubbed rings at the pitch of its size
 PASS  scrape, body: the thing rubbed rings at the pitch of its size
+PASS  impact, body: ten times the size is a thud at half the pitch
+PASS  impact, concrete: a big blow crunches for longer
+PASS  impact, concrete: below 0.3 metres the blow gets no sharper
 PASS  concrete: made of what it should be
 PASS  tile: made of what it should be
 PASS  wood: made of what it should be
@@ -263,20 +281,30 @@ PASS  metal grate: every mode stands out
 PASS  metal plate: every mode stands out
 PASS  glass: every mode stands out
 PASS  water: bubbles go on after the splash
+PASS  water: a bubble climbs in pitch
 PASS  glass: a mode above the rate is left out
 PASS  body: a big thud is not cut short
+PASS  a step at half the rate: the noise has the same balance
+PASS  a scrape at half the rate: the rubbing is as sharp
+PASS  a scrape at half the rate: the thing rubbed rings as low
 PASS  wood: a break is still falling after the blow
 PASS  wood: more force makes more pieces
+PASS  wood: a bigger one falls for longer
 PASS  glass: a break is still falling after the blow
 PASS  glass: more force makes more pieces
+PASS  glass: a bigger one falls for longer
 PASS  concrete: a break is still falling after the blow
 PASS  concrete: more force makes more pieces
+PASS  concrete: a bigger one falls for longer
 PASS  plastic: a break is still falling after the blow
 PASS  plastic: more force makes more pieces
+PASS  plastic: a bigger one falls for longer
 PASS  earth: a break is still falling after the blow
 PASS  earth: more force makes more pieces
+PASS  earth: a bigger one falls for longer
 PASS  body: a break is still falling after the blow
 PASS  body: more force makes more pieces
+PASS  body: a bigger one falls for longer
 PASS  impact, wood: in range, 0 at both ends and 3 seconds at most
 PASS  impact, wood: the same call gives the same sound
 PASS  impact, wood: no end clicks
@@ -500,4 +528,4 @@ PASS  carpet: every seed is a step of its own
 PASS  carpet: every seed is a Footsteps of its own
 PASS  glass: every seed is a step of its own
 PASS  glass: every seed is a Footsteps of its own
-sound_foley: 502 passed, 0 failed, 0 skipped
+sound_foley: 530 passed, 0 failed, 0 skipped
