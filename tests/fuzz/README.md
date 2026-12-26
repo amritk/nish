@@ -13,6 +13,7 @@ Nish code's own bounds and division checks cover that ground.
 | `targets/<name>.ts` | one target: a library module exporting `fuzzOne` |
 | `corpus/<name>/` | its seed inputs, replayed by `npm test` and fuzzed from |
 | `regressions/<name>/` | inputs that once crashed it, replayed by `npm test` |
+| `selftest/` | a target that crashes on purpose, with its own `targets/` and `corpus/`; no CI job fuzzes it |
 | `harness.c` | `LLVMFuzzerTestOneInput`, which calls `fuzzOne` |
 | `../../scripts/fuzz.sh` | the one recipe: build, run, replay, smoke |
 
@@ -117,7 +118,11 @@ artifact. Then work it the way the security records require
   target's job. The crash inputs and the grown corpus are uploaded as
   `fuzz-<name>`. Copy any inputs worth keeping into `corpus/` by hand.
 - **`npm test`** builds and replays every target in its `fuzz` section. It
-  does not fuzz.
+  does not fuzz. The section also builds `selftest/targets/panics.ts`
+  (`FUZZ_DIR=tests/fuzz/selftest`) and requires libFuzzer's crash status, 77,
+  for a panic, an `expect` of an `Err`, a failed bounds check and a division by
+  zero, so a harness that stopped seeing those as crashes fails here. CI's
+  `test` job runs that part itself.
 
 ## OSS-Fuzz
 

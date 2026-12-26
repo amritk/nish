@@ -33,6 +33,9 @@
 #                        the wall time.
 #   FUZZ_OUT             where binaries, scratch corpora and artifacts go
 #                        (default build/fuzz)
+#   FUZZ_DIR             the directory holding targets/, corpus/ and regressions/
+#                        (default tests/fuzz; tests/fuzz/selftest holds the
+#                        target that crashes on purpose)
 #
 # Every libFuzzer run is given `-timeout=1` (an input over a second is a crash,
 # as the target interface says) and `-rss_limit_mb=2048`, before the caller's
@@ -44,6 +47,7 @@ cd "$root"
 
 NISH="${NISH:-build/nish}"
 FUZZ_OUT="${FUZZ_OUT:-build/fuzz}"
+FUZZ_DIR="${FUZZ_DIR:-tests/fuzz}"
 FUZZ_SMOKE_SECONDS="${FUZZ_SMOKE_SECONDS:-20}"
 FUZZ_SEED="${FUZZ_SEED:-1}"
 FUZZ_JOBS="${FUZZ_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
@@ -89,14 +93,14 @@ usage() {
 
 targets() {
   local f
-  for f in tests/fuzz/targets/*.ts; do
+  for f in "$FUZZ_DIR"/targets/*.ts; do
     [ -e "$f" ] || continue
     basename "$f" .ts
   done
 }
 
 need_target() {
-  [ -f "tests/fuzz/targets/$1.ts" ] || die "no target tests/fuzz/targets/$1.ts"
+  [ -f "$FUZZ_DIR/targets/$1.ts" ] || die "no target $FUZZ_DIR/targets/$1.ts"
 }
 
 # The runtime objects, compiled once per invocation of this script: every
@@ -129,7 +133,7 @@ build() {
   local ir="$FUZZ_OUT/ir/$name"
   rm -rf "$ir"
   mkdir -p "$ir" "$FUZZ_OUT/bin"
-  if ! "$NISH" ${allow_panics[@]+"${allow_panics[@]}"} "tests/fuzz/targets/$name.ts" -o "$ir/" >"$ir.log" 2>&1; then
+  if ! "$NISH" ${allow_panics[@]+"${allow_panics[@]}"} "$FUZZ_DIR/targets/$name.ts" -o "$ir/" >"$ir.log" 2>&1; then
     cat "$ir.log" >&2
     die "$name: compile failed"
   fi
@@ -160,7 +164,7 @@ build() {
 # regressions, those that exist.
 input_dirs() {
   local d
-  for d in "tests/fuzz/corpus/$1" "tests/fuzz/regressions/$1"; do
+  for d in "$FUZZ_DIR/corpus/$1" "$FUZZ_DIR/regressions/$1"; do
     [ -d "$d" ] && echo "$d"
   done
   return 0
@@ -170,7 +174,7 @@ replay() {
   local name="$1" dirs
   mapfile -t dirs < <(input_dirs "$name")
   if [ ${#dirs[@]} -eq 0 ]; then
-    die "$name: no tests/fuzz/corpus/$name/ to replay"
+    die "$name: no $FUZZ_DIR/corpus/$name/ to replay"
   fi
   mkdir -p "$FUZZ_OUT/artifacts/$name"
   # -runs=0 runs each input once and fuzzes nothing; nothing is written to the
@@ -226,7 +230,7 @@ case "$mode" in
   --smoke)
     [ $# -eq 0 ] || usage
     mapfile -t names < <(targets)
-    [ ${#names[@]} -gt 0 ] || die "no targets in tests/fuzz/targets/"
+    [ ${#names[@]} -gt 0 ] || die "no targets in $FUZZ_DIR/targets/"
     [[ "$FUZZ_JOBS" =~ ^[1-9][0-9]*$ ]] || die "FUZZ_JOBS must be a positive integer, not '$FUZZ_JOBS'"
     # The lanes share the runtime objects, so they are built here, once,
     # before any lane starts: a lane that found them missing would build them

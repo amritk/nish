@@ -1128,6 +1128,7 @@ const STD_COUNTED = [
     name: "std-synth",
     what: "synthSilence and synthTone buffers through gameWriteSamples, the sound ring and host text",
   },
+  { name: "sound-parts", what: "every part of nish/sound/parts over blocks of 128 samples, settings moving" },
   {
     name: "std-temporal-arith",
     what: "PlainDate, PlainDateTime, Duration and Instant add, until and since over 256 values",

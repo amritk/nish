@@ -1473,7 +1473,7 @@ const AREAS = [
     key: "/graphics/..",
     icon: "paint-brush",
     // std/gfx.wasm32.ts is the only top-level wasm32 twin, so its top part is "gfx.wasm32".
-    names: ["raster", "font", "synth", "gpu", "gfx", "gfx.wasm32", "ui"],
+    names: ["raster", "font", "synth", "sound", "gpu", "gfx", "gfx.wasm32", "ui"],
   },
   {
     title: "Concurrency",
