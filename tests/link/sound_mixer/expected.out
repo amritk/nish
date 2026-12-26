@@ -1,0 +1,152 @@
+PASS  the near ear hears a sound at the side 0.6 to 0.75 ms sooner
+PASS  and at least 8 dB louder above 4 kHz
+PASS  left is right mirrored, sample for sample
+PASS  a click is heard at all
+PASS  a sound ahead is the same in both ears
+PASS  ahead and behind differ by 3 dB somewhere
+PASS  a sound behind is duller
+PASS  ahead and above do
+PASS  ahead and below do
+PASS  above and below do
+PASS  behind and above do
+PASS  behind and below do
+PASS  a turned listener's right is turned with them
+PASS  one who lies on their left side hears the sky on the right
+PASS  how long a listener's forward and up are does not matter
+PASS  a sound loses 6 dB for each doubling of its distance
+PASS  and its highs fade faster
+PASS  a sound 343 m away is heard a second later
+PASS  less the lead
+PASS  a lead never starts a sound early
+PASS  more wall is quieter at every step
+PASS  and duller at every step
+PASS  a tone that comes at 30 m/s is as much higher as Doppler says
+PASS  and one that goes is as much lower
+PASS  a leap across the map does not bend the pitch
+PASS  nor is anything heard of it
+PASS  a full turn in a second has no click over -60 dB on the left
+PASS  nor on the right
+PASS  a turn in twenty seconds has no click either
+PASS  and still turns
+PASS  the full turn is louder on the left at first, then on the right
+PASS  through speakers every direction has the same power
+PASS  and one click stays one sample, with no filter and no delay
+PASS  the right speaker has what is on the right
+PASS  the change to speakers does not click
+PASS  a note starts on its frame inside a block, and is the sound bit for bit
+PASS  and all of it is on the side it is panned to
+PASS  a loop joins with no gap and no repeat
+PASS  nor does a loop of three samples
+PASS  the size of a mix does not change it
+PASS  and the clock counts every frame
+PASS  a placed sound starts on its frame too
+PASS  a start that has passed is the next frame
+PASS  a rate of 1.5 is a fifth up
+PASS  with nothing beside it
+PASS  a layer fades under a note that sounds
+PASS  to nothing
+PASS  without a click
+PASS  and leaves the other layers alone
+PASS  a bus fades
+PASS  a bus goes down under another
+PASS  which is not turned down itself
+PASS  and comes back after
+PASS  none of it clicks
+PASS  a silent bus fades too
+PASS  256 voices play
+PASS  and the next is refused
+PASS  64 of them are heard
+PASS  as loud as 64 are
+PASS  a stopped voice is over at once
+PASS  and makes room
+PASS  a handle is not used again
+PASS  a louder voice takes the place of a quiet one
+PASS  and nothing clicks
+PASS  the quietest of 65 gives way
+PASS  unless its priority is higher
+PASS  a lower priority does not help
+PASS  a voice that stops dies away
+PASS  in 5 ms
+PASS  and not sooner
+PASS  and its place is free
+PASS  a voice too quiet to hear is not mixed
+PASS  but it has moved on in its sound
+PASS  and comes in without a click
+PASS  a sound that ends frees its voice
+PASS  a live voice takes what it is given
+PASS  and plays it as it is
+PASS  then silence
+PASS  it holds 4,096
+PASS  and has room for what was played
+PASS  16 play at once
+PASS  a stopped one makes room
+PASS  and leaves none of its sound behind
+PASS  only a live voice takes blocks
+PASS  a live voice that is given more in time loses only the block
+PASS  it runs out and comes back without a click
+PASS  and so does one that was too quiet
+PASS  a live voice has nothing waiting
+PASS  and dies away when it is stopped
+PASS  one that gives its slot up loses each block once
+PASS  silence that follows a gap is silence
+PASS  a mix up to 0.79 is not touched
+PASS  one of eighty times full scale stays within it
+PASS  so does one of a hundred million times
+PASS  a voice hears nothing of the one that had its slot
+PASS  a leap from one ear to the other is spread out
+PASS  and from one speaker to the other
+PASS  so is a wall that comes down at once
+PASS  a change to speakers or headphones dips first, however small the mix
+PASS  back on headphones a sound is where it has gone to
+PASS  a rate a thousandth up is a clean tone
+PASS  as loud as it was
+PASS  a voice that has been heard takes no slot by being a little louder
+PASS  it does by being half as loud again
+PASS  one that starts needs only be louder
+PASS  or of a higher priority
+PASS  a louder voice takes the slot of one with no priority
+PASS  and not of a quieter one that has it
+PASS  a voice that is put out dies away
+PASS  a voice that waits does not keep out one that starts
+PASS  of two that wait, priority goes before loudness
+PASS  a bad sample harms no other voice
+PASS  a live voice too quiet to hear still plays through its blocks
+PASS  a bank of less than nothing is one of a second
+PASS  a sound that does not fit is refused
+PASS  so is an empty one
+PASS  and a loop from past its end
+PASS  a bank has 1,024 sounds
+PASS  no bad number reaches the mix
+PASS  which stays within full scale
+PASS  a place that is not one is refused
+PASS  a sound that is not there is refused
+PASS  no handle is no voice
+PASS  and nothing played
+PASS  the head shades the far ear from 1 kHz up
+PASS  a filter that does not fit is not written
+PASS  of nine that start at once, the ninth is heard too
+PASS  and one that starts while eight take their slots
+PASS  and the last of thirty
+PASS  a short sound that has to wait keeps its attack
+PASS  the first of them do not wait
+PASS  and the rest are not 10 ms late
+PASS  one that is too quiet for a slot does not wait for one
+PASS  a sound that repeats keeps its time however late it is heard
+PASS  a voice on a bus that is down takes no slot
+PASS  a live voice is heard by two ears
+PASS  a live voice at 4 m is 12 dB quieter
+PASS  and duller
+PASS  a wall makes a live voice quieter, and duller
+PASS  so do they through speakers
+PASS  a live voice that misses a block is back in the next
+PASS  the effects bus fades
+PASS  and goes down under another
+PASS  the ambience bus fades
+PASS  and goes down under another
+PASS  a sound that is moved before it starts is as late as where it is
+PASS  a sound started before the first listen is as late as one after it
+PASS  the last of a sound is heard in both ears
+PASS  speakers chosen before the first mix need no dip
+PASS  through speakers a sound that is very near is near the middle
+PASS  the last layer is one
+nish/sound/mixer: 151 passed, 0 failed, 0 skipped

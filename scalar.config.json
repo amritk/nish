@@ -2673,6 +2673,36 @@
                         "type": "group",
                         "title": "sound",
                         "children": {
+                          "/ears": {
+                            "type": "page",
+                            "title": "ears",
+                            "filepath": "docs/reference/sound/ears.md",
+                            "head": {
+                              "title": "ears · Nish",
+                              "meta": [{ "property": "og:title", "content": "ears" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/sound/ears"
+                                }
+                              ]
+                            }
+                          },
+                          "/mixer": {
+                            "type": "page",
+                            "title": "mixer",
+                            "filepath": "docs/reference/sound/mixer.md",
+                            "head": {
+                              "title": "mixer · Nish",
+                              "meta": [{ "property": "og:title", "content": "mixer" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/sound/mixer"
+                                }
+                              ]
+                            }
+                          },
                           "/parts": {
                             "type": "page",
                             "title": "parts",

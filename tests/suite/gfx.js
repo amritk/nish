@@ -404,6 +404,66 @@ export const gfxMat4AllocSections = () => {
         : `${wanted.length} read; not defined in parts.ll: ${missing.join(", ") || "none"}; ${outside.join(", ") || "no call allocates"}`
     )
   }
+  // --- nish/sound/mixer: only set-up allocates ---
+  // The same reading of the mixer and its ears, whose bodies are taken together
+  // because one calls the other. `add` and `addLoop` are set-up and still only copy
+  // into the bank, so no method of `SoundWorld` or `Ear` may reach the allocator.
+  if (!only || "sound_mixer_alloc".includes(only)) {
+    const dir = path.join(buildDir, "sound_mixer_alloc") + path.sep
+    fs.rmSync(dir, { recursive: true, force: true })
+    const built = spawnNish(
+      [path.join(root, "tests", "link", "sound_mixer", "main.ts"), "--deny-panics", "-o", dir],
+      { cwd: root, encoding: "utf8" }
+    )
+    const units = ["mixer", "ears"].map((name) => path.join(dir, `${name}.ll`))
+    const ready = built.status === 0 && units.every((ll) => fs.existsSync(ll))
+    const bodies = new Map(
+      units.flatMap((ll) =>
+        [
+          ...(ready ? fs.readFileSync(ll, "utf8") : "").matchAll(
+            /^define [^@]*@"?([\w.$]+)"?\([\s\S]*?^\}/gm
+          ),
+        ].map((m) => [m[1], m[0]])
+      )
+    )
+    const quiet = ["nish_floor", "nish_round_init"]
+    // Walk from every exported method to all that it reaches.
+    const wanted = ["mixer", "ears"].flatMap((name) => {
+      let owner = ""
+      return fs
+        .readFileSync(path.join(root, "std", "sound", `${name}.ts`), "utf8")
+        .split("\n")
+        .flatMap((line) => {
+          owner = /^export class (\w+)/.exec(line)?.[1] ?? (line === "}" ? "" : owner)
+          const method = /^ {2}(\w+)\(/.exec(line)?.[1]
+          return owner === "" || method === undefined || method === "constructor"
+            ? []
+            : [`nish.${owner}.${method}`]
+        })
+    })
+    const reached = new Set(wanted)
+    const outside = []
+    for (const name of reached) {
+      for (const [, to] of (bodies.get(name) ?? "").matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)) {
+        if (to.startsWith("llvm.") || quiet.includes(to)) {
+          continue
+        }
+        if (to === "nish_alloc_struct" || !bodies.has(to)) {
+          outside.push(`${name} calls ${to}`)
+        } else {
+          reached.add(to)
+        }
+      }
+    }
+    const missing = wanted.filter((name) => !bodies.has(name))
+    check(
+      "nish/sound/mixer: only set-up allocates",
+      ready && wanted.length >= 29 && missing.length === 0 && outside.length === 0,
+      ready
+        ? `${wanted.length} read; not defined: ${missing.join(", ") || "none"}; ${outside.join(", ") || "no call allocates"}`
+        : shown(built)
+    )
+  }
 }
 
 export const gfxPageScopeSections = () => {

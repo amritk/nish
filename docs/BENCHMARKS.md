@@ -10095,3 +10095,118 @@ runtime/runtime-wasm.c --profile wasm-host`, without `wasm-opt`:
 These are file sizes, which are exact and have no band. The first row's three
 files are byte for byte what the compiler at `13b6352d5` builds, before the
 module existed.
+
+## WP112 S3: what the voices of `nish/sound/mixer` cost
+
+`bench/sound-wasm.mjs` builds `bench/sound-mixer.ts` natively, as WebAssembly
+and as WebAssembly with `--cpu simd128`, and prints what a frame of
+[`nish/sound/mixer`](guide/using-nish/game-sound.md) costs by the number of
+voices, over 3,000 blocks of 128 frames:
+
+```sh
+npm run build
+WASI_SYSROOT=/usr taskset -c 2 node bench/sound-wasm.mjs --runs 5
+```
+
+The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 threads, `taskset -c 2`, Node
+v22.24.0, 5 interleaved rounds after one that was thrown away. The native and
+the wasm side each have a byte-identical copy, so A-vs-A is the gap between two
+medians of the same code. The bench code is the squash commit on `main` that
+adds this section, on top of `main` at `583eae4f1`. Both
+modules are linked by `scripts/build.sh` with `--profile wasi --opt speed`.
+
+Nanoseconds a frame, the median and then the least and the most. A frame lasts
+20,833 ns, and "% of the core" is of one core of this machine:
+
+| voices | native | wasm | simd128 | native A-vs-A | wasm A-vs-A | % of the core: native | wasm | simd128 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| silence, 0 heard | 4.38 (4.37 to 4.60) | 38.90 (28.82 to 39.19) | 24.06 (13.61 to 28.35) | 0.6 % | 0.5 % | 0.02 | 0.19 | 0.12 |
+| 1 still, 1 heard | 11.70 (11.07 to 12.21) | 45.25 (35.63 to 46.92) | 30.53 (27.09 to 33.32) | 0.4 % | 1.3 % | 0.06 | 0.22 | 0.15 |
+| 1 moving, 1 heard | 13.80 (13.45 to 14.19) | 48.99 (44.09 to 50.29) | 20.32 (19.80 to 20.46) | 5.6 % | 2.2 % | 0.07 | 0.24 | 0.10 |
+| 16 still, 16 heard | 81.77 (78.50 to 84.96) | 325 (310 to 335) | 117 (115 to 119) | 5.3 % | 0.7 % | 0.39 | 1.56 | 0.56 |
+| 16 moving, 16 heard | 106 (102 to 130) | 496 (471 to 510) | 171 (167 to 173) | 0.9 % | 4.5 % | 0.51 | 2.38 | 0.82 |
+| 32 still, 32 heard | 154 (150 to 159) | 622 (618 to 661) | 228 (222 to 232) | 0.2 % | 3.0 % | 0.74 | 2.99 | 1.09 |
+| 32 moving, 32 heard | 200 (191 to 212) | 989 (950 to 1025) | 340 (323 to 342) | 4.0 % | 2.2 % | 0.96 | 4.75 | 1.63 |
+| 64 still, 64 heard | 293 (269 to 307) | 1214 (1177 to 1260) | 438 (423 to 446) | 1.4 % | 2.3 % | 1.41 | 5.83 | 2.10 |
+| 64 moving, 64 heard | 391 (389 to 414) | 1930 (1898 to 1995) | 654 (633 to 674) | 1.4 % | 1.6 % | 1.88 | 9.26 | 3.14 |
+| 256 still, 64 heard | 315 (311 to 335) | 1249 (1211 to 1290) | 469 (456 to 481) | 2.1 % | 4.2 % | 1.51 | 5.99 | 2.25 |
+| 256 moving, 64 heard | 438 (408 to 451) | 1987 (1905 to 2060) | 709 (691 to 714) | 2.0 % | 2.1 % | 2.10 | 9.54 | 3.40 |
+| 64 moving, speakers, 64 heard | 136 (126 to 142) | 464 (448 to 469) | 208 (199 to 214) | 3.0 % | 0.4 % | 0.65 | 2.23 | 1.00 |
+| 64 notes, 64 heard | 350 (330 to 360) | 782 (775 to 826) | 502 (495 to 527) | 0.3 % | 0.4 % | 1.68 | 3.75 | 2.41 |
+| 16 live, 16 heard | 131 (123 to 133) | 336 (317 to 344) | 159 (150 to 167) | 0.1 % | 2.1 % | 0.63 | 1.61 | 0.76 |
+
+The voices are placed and heard through the two ears, unless the row says
+otherwise. "Still" voices and the listener stay where they are; "moving" ones
+circle the listener. "Notes" have no place. "Live" voices are fed a block at a
+time by the program, and copying that block in is counted. Of 256 voices, 64 are
+heard and the rest only keep their place in their sound. The wasm rounds for
+silence run from 29 to 39 ns, so read nothing into the wasm rows below about
+50 ns.
+
+The budget of the plan is 2 % of one 3 GHz core for 64 voices heard natively,
+which is 1,250 cycles a frame. The clock of this machine is not fixed, and it ran
+near 2.9 GHz here, not at the 2.1 GHz of its name. So the rows below were timed
+again beside a loop of known length that measures the clock, in 5 more
+interleaved rounds:
+
+| voices | cycles a frame | % of a core at 3 GHz |
+| --- | ---: | ---: |
+| 64 moving, 64 heard | 1,150 to 1,210 | 1.84 to 1.94 |
+| 256 still, 64 heard | 939 to 986 | 1.50 to 1.58 |
+| 256 moving, 64 heard | 1,275 to 1,334 | 2.04 to 2.13 |
+
+**The budget is met for 64 placed voices, and missed for 256 moving ones of which
+64 are heard**, by 0.04 to 0.13 of a point. The difference is what it costs to
+place the other 192 voices and to choose which 64 are heard. The budget is not
+changed to fit.
+
+A page with SIMD is to stay under 5 % and takes 3.1 % of this core, or 3.4 % with
+256 placed. A page without SIMD has no budget and takes 9.3 %; about 32 moving
+voices fit in 5 %.
+
+The race that chose the filter of one ear, in nanoseconds a sample for one ear.
+All forms have 24 taps. "Lanes" is `f32x4` and "plain" is a loop over `f32`;
+"swept" adds eight taps to the whole block at a time, and "summed" adds every tap
+to one sample:
+
+| filter | native | wasm | simd128 | native A-vs-A | wasm A-vs-A |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| lanes, swept over the block | 1.43 (1.39 to 1.59) | 9.27 (8.71 to 9.54) | 3.69 (3.59 to 3.90) | 1.8 % | 0.1 % |
+| lanes, summed a sample at a time | 2.26 (2.14 to 2.33) | 15.87 (15.13 to 16.32) | 3.13 (2.96 to 3.24) | 1.2 % | 0.0 % |
+| plain, swept over the block | 1.64 (1.49 to 1.66) | 11.87 (11.74 to 12.65) | 3.78 (3.64 to 3.99) | 1.5 % | 1.9 % |
+| plain, summed a sample at a time | 7.28 (7.08 to 7.44) | 20.80 (19.97 to 21.24) | 20.87 (20.82 to 21.93) | 1.5 % | 0.1 % |
+| `Ear.add`, still | 1.56 (1.43 to 1.60) | 6.53 (6.21 to 6.69) | 2.22 (2.04 to 2.29) | 3.1 % | 1.4 % |
+| `Ear.add`, moving | 2.31 (2.14 to 2.41) | 12.10 (11.72 to 12.23) | 3.76 (3.60 to 4.02) | 4.2 % | 0.3 % |
+
+`Ear.add` is the shipped code, lanes swept over the block, with the delay and the
+ramp between directions around it. The four forms above it are copies in the
+bench file. On wasm the copies ran slower than the same loop does inside
+`std/sound/ears.ts`, and the cause was not found, so the two groups are not to be
+compared with each other. The copies also put "summed" ahead under `simd128`.
+Putting it in `ears.ts` settled that: `Ear.add`, still, then took 2.25, 8.16 and
+2.74 ns against 1.45, 6.58 and 2.19 ns for "swept" in the same session (native,
+wasm, simd128). So one form ships for all three.
+
+What the module adds to a linked program, built on the same machine. These
+programs are not in the repository. Each has one function that makes a block of
+128 frames and returns the sum of its samples, which `main` prints; the wasm
+build exports the function and has no `main`. The block comes from:
+
+- no sound: `out.fill(0.25)`.
+- one placed sound: `new SoundWorld()`, `add`, `playAt` and `mix`.
+- every method: each public method of `SoundWorld`, called once.
+
+The native files are `nish <program> --profile speed --allow-panics --link`, and
+the same with `size`. The wasm files are `nish <program> --target wasm32
+--profile size --allow-panics -o <dir>/`, then `scripts/build.sh <dir>/*.ll
+runtime/runtime-wasm.c --profile wasm-host`, without `wasm-opt`:
+
+| program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
+| --- | ---: | ---: | ---: |
+| no sound | 19,048 | 18,808 | 1,315 |
+| one placed sound | 51,048 | 45,752 | 27,411 |
+| every method | 56,336 | 50,208 | 31,732 |
+
+These are file sizes, which are exact and have no band. The first row's three
+files are byte for byte what the compiler at `da1c44416` builds, before the
+module existed.
