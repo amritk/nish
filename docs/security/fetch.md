@@ -736,11 +736,10 @@ in `tests/suite/net.js`.
   pair: FetchSyncClient`, `: fetch`).
 
 The key is held as a `Secret` and wiped with the client or the async fetch that
-read it. That `close()` wipes it is checked: a client used again with the same
-pair reads the files anew (`a closed one reads the files again`). The wipes at
-the end of an async fetch and inside the load are read from the code: no check
-here can see those keys. The PEM text a key was parsed from is a string, which
-nothing can wipe ([X509-7](crypto-x509.md)).
+read it. A check shows that `close()` lets go of the pair (`a closed one reads
+the files again`); that the key is wiped, there, at the end of an async fetch
+and inside the load, is read from the code: no check here can see it. The PEM
+text a key was parsed from is a string, which nothing can wipe ([X509-7](crypto-x509.md)).
 
 A server learns the certificate, and so who the
 client is, whenever it asks, once it has proved itself: the TLS client sends it
