@@ -1,0 +1,341 @@
+PASS  laser: in range, and no click at either end
+PASS  laser: as loud as its level
+PASS  laser: the same seed is the same sound
+PASS  laser: another seed is another sound
+PASS  laser: clean at 8,000 samples a second too
+PASS  laser: made of what it should be
+PASS  explosion: in range, and no click at either end
+PASS  explosion: as loud as its level
+PASS  explosion: the same seed is the same sound
+PASS  explosion: another seed is another sound
+PASS  explosion: clean at 8,000 samples a second too
+PASS  explosion: made of what it should be
+PASS  jump: in range, and no click at either end
+PASS  jump: as loud as its level
+PASS  jump: the same seed is the same sound
+PASS  jump: another seed is another sound
+PASS  jump: clean at 8,000 samples a second too
+PASS  jump: made of what it should be
+PASS  pickup: in range, and no click at either end
+PASS  pickup: as loud as its level
+PASS  pickup: the same seed is the same sound
+PASS  pickup: another seed is another sound
+PASS  pickup: clean at 8,000 samples a second too
+PASS  pickup: made of what it should be
+PASS  hit: in range, and no click at either end
+PASS  hit: as loud as its level
+PASS  hit: the same seed is the same sound
+PASS  hit: another seed is another sound
+PASS  hit: clean at 8,000 samples a second too
+PASS  hit: made of what it should be
+PASS  hit marker: in range, and no click at either end
+PASS  hit marker: as loud as its level
+PASS  hit marker: the same seed is the same sound
+PASS  hit marker: another seed is another sound
+PASS  hit marker: clean at 8,000 samples a second too
+PASS  hit marker: made of what it should be
+PASS  headshot: in range, and no click at either end
+PASS  headshot: as loud as its level
+PASS  headshot: the same seed is the same sound
+PASS  headshot: another seed is another sound
+PASS  headshot: clean at 8,000 samples a second too
+PASS  headshot: made of what it should be
+PASS  power-up: in range, and no click at either end
+PASS  power-up: as loud as its level
+PASS  power-up: the same seed is the same sound
+PASS  power-up: another seed is another sound
+PASS  power-up: clean at 8,000 samples a second too
+PASS  power-up: made of what it should be
+PASS  knife: in range, and no click at either end
+PASS  knife: as loud as its level
+PASS  knife: the same seed is the same sound
+PASS  knife: another seed is another sound
+PASS  knife: clean at 8,000 samples a second too
+PASS  knife: made of what it should be
+PASS  door: in range, and no click at either end
+PASS  door: as loud as its level
+PASS  door: the same seed is the same sound
+PASS  door: another seed is another sound
+PASS  door: clean at 8,000 samples a second too
+PASS  door: made of what it should be
+PASS  clothing: in range, and no click at either end
+PASS  clothing: as loud as its level
+PASS  clothing: the same seed is the same sound
+PASS  clothing: another seed is another sound
+PASS  clothing: clean at 8,000 samples a second too
+PASS  clothing: made of what it should be
+PASS  gear: in range, and no click at either end
+PASS  gear: as loud as its level
+PASS  gear: the same seed is the same sound
+PASS  gear: another seed is another sound
+PASS  gear: clean at 8,000 samples a second too
+PASS  gear: made of what it should be
+PASS  menu move: in range, and no click at either end
+PASS  menu move: as loud as its level
+PASS  menu move: the same seed is the same sound
+PASS  menu move: another seed is another sound
+PASS  menu move: clean at 8,000 samples a second too
+PASS  menu move: made of what it should be
+PASS  menu select: in range, and no click at either end
+PASS  menu select: as loud as its level
+PASS  menu select: the same seed is the same sound
+PASS  menu select: another seed is another sound
+PASS  menu select: clean at 8,000 samples a second too
+PASS  menu select: made of what it should be
+PASS  menu back: in range, and no click at either end
+PASS  menu back: as loud as its level
+PASS  menu back: the same seed is the same sound
+PASS  menu back: another seed is another sound
+PASS  menu back: clean at 8,000 samples a second too
+PASS  menu back: made of what it should be
+PASS  laser: falls
+PASS  jump: rises
+PASS  pickup: its second note is higher
+PASS  power-up: climbs two octaves
+PASS  menu select: rises
+PASS  menu move: the first note of menu select, and short
+PASS  menu back: falls
+PASS  explosion: long and low
+PASS  hit marker: short and high
+PASS  door: the latch follows the slam
+PASS  gear: a run of small sounds
+PASS  knife: bright, and swells
+PASS  clothing: quiet, and swells
+PASS  headshot: brighter than a hit
+PASS  left alone: the tone
+PASS  left alone: the waver
+PASS  left alone: the blow, the scrape and the drive
+PASS  left alone: the hiss
+PASS  left alone: the repeats
+PASS  left alone: the swell and the hold
+PASS  left alone: what a seed moves
+PASS  plain: its pitch
+PASS  plain: as long as its hold and fall
+PASS  plain: slopes to nothing over its last hundredth of a second
+PASS  vary: at 0 no seed moves a tone
+PASS  vary: 0.5 moves the pitch by up to half either way
+PASS  level: the loudest sample
+PASS  attack: half way up
+PASS  attack: then full
+PASS  hold: still full
+PASS  fall: 30 dB down half way
+PASS  hz: with no slide, the pitch all through
+PASS  hz: still there at the end
+PASS  hzTo: does nothing with no slide
+PASS  hz: where a slide starts
+PASS  slide: half way it is half the octaves up
+PASS  hzTo: where it ends
+PASS  waver: the top of the first swing
+PASS  waver: the bottom of it
+PASS  notes: the first
+PASS  notes: the second
+PASS  notes: the last stays
+PASS  shape: sine, triangle, square and saw are each brighter than the last
+PASS  hissLow: takes away what is below it
+PASS  hissHigh and hissTo: take away what is above them
+PASS  hissTo: it closes as it goes, and is still heard
+PASS  hiss: beside a tone
+PASS  struck: rings on under its own fall
+PASS  size: a smaller thing is another sound
+PASS  material: wood is another sound
+PASS  rubbed: beside a tone
+PASS  hiss: a tenth of it is 20 dB less
+PASS  tone: a tenth of it is 20 dB less
+PASS  struck: more is louder beside a tone
+PASS  struck: more is brighter
+PASS  struck: a bigger thing is duller
+PASS  struck: a body is duller than metal
+PASS  rubbed: more is louder beside a tone
+PASS  rubbed: more is brighter
+PASS  rubbed: a bigger thing is duller
+PASS  rubbed: a body is duller than metal
+PASS  rubbed: heard to the end of a long sound
+PASS  drive: every step up is denser for the same peak
+PASS  drive: denser for the same peak
+PASS  times and gap: how long it is
+PASS  again: the second time
+PASS  again: the third time
+PASS  gap: silence between them
+PASS  a seed: is a hiss of its own, whatever vary is
+PASS  a seed: is a blow of its own, whatever vary is
+PASS  a seed: is a scrape of its own, whatever vary is
+PASS  a seed: is a tone of its own, if vary is more than 0
+PASS  vary: moves the length
+PASS  vary: moves the pitch of a tone
+PASS  vary: moves the gap
+PASS  vary: moves the pitch of a hiss
+PASS  vary: moves the length of a note with the length
+PASS  vary: moves both ends of a slide, and its time with the length
+PASS  vary: moves the bottom of a hiss
+PASS  vary: the hold is full to its end
+PASS  half the rate: a sine is half way up its slide in the same time
+PASS  half the rate: a sine ends at the same pitch
+PASS  half the rate: a triangle is half way up its slide in the same time
+PASS  half the rate: a triangle ends at the same pitch
+PASS  half the rate: a square is half way up its slide in the same time
+PASS  half the rate: a square ends at the same pitch
+PASS  half the rate: a saw is half way up its slide in the same time
+PASS  half the rate: a saw ends at the same pitch
+PASS  half the rate: the second note comes at the same time
+PASS  half the rate: hissLow is the same pitch
+PASS  half the rate: hissHigh is the same pitch
+PASS  half the rate: struck is the same pitch
+PASS  half the rate: struck is as long
+PASS  half the rate: rubbed is the same pitch
+PASS  half the rate: rubbed is as long
+PASS  field 0: held to 0 from below
+PASS  field 0: 0 is in reach
+PASS  field 0: held to 0.95 from above
+PASS  field 0: 0.95 is in reach
+PASS  field 0: not a number is 0
+PASS  field 1: held to 0 from below
+PASS  field 1: 0 is in reach
+PASS  field 1: held to 5 from above
+PASS  field 1: 5 is in reach
+PASS  field 1: not a number is 0
+PASS  field 2: held to 0 from below
+PASS  field 2: 0 is in reach
+PASS  field 2: held to 5 from above
+PASS  field 2: 5 is in reach
+PASS  field 2: not a number is 0
+PASS  field 3: held to 0.01 from below
+PASS  field 3: 0.01 is in reach
+PASS  field 3: held to 10 from above
+PASS  field 3: 10 is in reach
+PASS  field 3: not a number is 0.01
+PASS  field 4: held to 0 from below
+PASS  field 4: 0 is in reach
+PASS  field 4: held to 1 from above
+PASS  field 4: 1 is in reach
+PASS  field 4: not a number is 0
+PASS  field 5: held to 1 from below
+PASS  field 5: 1 is in reach
+PASS  field 5: held to 20000 from above
+PASS  field 5: 20000 is in reach
+PASS  field 5: not a number is 1
+PASS  field 6: held to 1 from below
+PASS  field 6: 1 is in reach
+PASS  field 6: held to 20000 from above
+PASS  field 6: 20000 is in reach
+PASS  field 6: not a number is 1
+PASS  field 7: held to 0 from below
+PASS  field 7: 0 is in reach
+PASS  field 7: held to 10 from above
+PASS  field 7: 10 is in reach
+PASS  field 7: not a number is 0
+PASS  field 8: held to 0 from below
+PASS  field 8: 0 is in reach
+PASS  field 8: held to 0.5 from above
+PASS  field 8: 0.5 is in reach
+PASS  field 8: not a number is 0
+PASS  field 9: held to 0 from below
+PASS  field 9: 0 is in reach
+PASS  field 9: held to 100 from above
+PASS  field 9: 100 is in reach
+PASS  field 9: not a number is 0
+PASS  field 10: held to 0.005 from below
+PASS  field 10: 0.005 is in reach
+PASS  field 10: held to 5 from above
+PASS  field 10: 5 is in reach
+PASS  field 10: not a number is 0.005
+PASS  field 11: held to 0 from below
+PASS  field 11: 0 is in reach
+PASS  field 11: held to 1 from above
+PASS  field 11: 1 is in reach
+PASS  field 11: not a number is 0
+PASS  field 12: held to 10 from below
+PASS  field 12: 10 is in reach
+PASS  field 12: held to 20000 from above
+PASS  field 12: 20000 is in reach
+PASS  field 12: not a number is 10
+PASS  field 13: held to 10 from below
+PASS  field 13: 10 is in reach
+PASS  field 13: held to 20000 from above
+PASS  field 13: 20000 is in reach
+PASS  field 13: not a number is 10
+PASS  field 14: held to 10 from below
+PASS  field 14: 10 is in reach
+PASS  field 14: held to 20000 from above
+PASS  field 14: 20000 is in reach
+PASS  field 14: not a number is 10
+PASS  field 15: held to 0 from below
+PASS  field 15: 0 is in reach
+PASS  field 15: held to 1 from above
+PASS  field 15: 1 is in reach
+PASS  field 15: not a number is 0
+PASS  field 16: held to 0 from below
+PASS  field 16: 0 is in reach
+PASS  field 16: held to 1 from above
+PASS  field 16: 1 is in reach
+PASS  field 16: not a number is 0
+PASS  field 17: held to 0.01 from below
+PASS  field 17: 0.01 is in reach
+PASS  field 17: held to 10 from above
+PASS  field 17: 10 is in reach
+PASS  field 17: not a number is 0.3
+PASS  field 18: held to 0 from below
+PASS  field 18: 0 is in reach
+PASS  field 18: held to 2 from above
+PASS  field 18: 2 is in reach
+PASS  field 18: not a number is 0
+PASS  field 19: held to 0 from below
+PASS  field 19: 0 is in reach
+PASS  field 19: held to 1 from above
+PASS  field 19: 1 is in reach
+PASS  field 19: not a number is 0
+PASS  field 20: held to 0 from below
+PASS  field 20: 0 is in reach
+PASS  field 20: held to 100 from above
+PASS  field 20: 100 is in reach
+PASS  field 20: not a number is 0
+PASS  field 21: held to 0 from below
+PASS  field 21: 0 is in reach
+PASS  field 21: held to 0.5 from above
+PASS  field 21: 0.5 is in reach
+PASS  field 21: not a number is 0
+PASS  field 22: held to 0.01 from below
+PASS  field 22: 0.01 is in reach
+PASS  field 22: held to 100 from above
+PASS  field 22: 100 is in reach
+PASS  field 22: not a number is 1
+PASS  times: held to 1 from below
+PASS  times: held to 32 from above
+PASS  rate: 1,000 to 1,000,000 are as asked
+PASS  rate: any other is 48,000
+PASS  attack: a slope even at 1,000 samples a second
+PASS  field 0: any number at all is safe
+PASS  field 1: any number at all is safe
+PASS  field 2: any number at all is safe
+PASS  field 3: any number at all is safe
+PASS  field 4: any number at all is safe
+PASS  field 5: any number at all is safe
+PASS  field 6: any number at all is safe
+PASS  field 7: any number at all is safe
+PASS  field 8: any number at all is safe
+PASS  field 9: any number at all is safe
+PASS  field 10: any number at all is safe
+PASS  field 11: any number at all is safe
+PASS  field 12: any number at all is safe
+PASS  field 13: any number at all is safe
+PASS  field 14: any number at all is safe
+PASS  field 15: any number at all is safe
+PASS  field 16: any number at all is safe
+PASS  field 17: any number at all is safe
+PASS  field 18: any number at all is safe
+PASS  field 19: any number at all is safe
+PASS  field 20: any number at all is safe
+PASS  field 21: any number at all is safe
+PASS  field 22: any number at all is safe
+PASS  field 23: any number at all is safe
+PASS  hzTo: held to 20,000
+PASS  waver: held to a half
+PASS  notes: each held to 0.01 to 100
+PASS  noteSeconds: held to 0.005
+PASS  sine: no swell and no fall is still no click
+PASS  triangle: no swell and no fall is still no click
+PASS  square: no swell and no fall is still no click
+PASS  saw: no swell and no fall is still no click
+PASS  a rate out of range is 48,000
+PASS  the lowest rate is in range too
+PASS  nothing turned on is silence
+sound_effects: 340 passed, 0 failed, 0 skipped

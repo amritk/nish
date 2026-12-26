@@ -404,6 +404,49 @@ export const gfxMat4AllocSections = () => {
         : `${wanted.length} read; not defined in parts.ll: ${missing.join(", ") || "none"}; ${outside.join(", ") || "no call allocates"}`
     )
   }
+  // --- nish/sound/foley: a walker allocates nothing once it is made ---
+  // A game calls `moved` every frame and `next` at every step, so std/sound/foley.ts
+  // says neither allocates. This follows every call they make through the module's IR
+  // and `nish/random`'s, as tests/link/sound_foley compiles them, and fails on one
+  // that leaves both and is not an LLVM intrinsic, `nish_floor` or its start-up call.
+  if (!only || "sound_foley_alloc".includes(only)) {
+    const dir = path.join(buildDir, "sound_foley_alloc") + path.sep
+    fs.rmSync(dir, { recursive: true, force: true })
+    const built = spawnNish(
+      [path.join(root, "tests", "link", "sound_foley", "main.ts"), "--deny-panics", "-o", dir],
+      { cwd: root, encoding: "utf8" }
+    )
+    const units = ["foley.ll", "random.ll"].map((name) => path.join(dir, name))
+    const read = built.status === 0 && units.every((unit) => fs.existsSync(unit))
+    const ir = read ? units.map((unit) => fs.readFileSync(unit, "utf8")).join("\n") : ""
+    const bodies = new Map(
+      [...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\([\s\S]*?^\}/gm)].map((m) => [m[1], m[0]])
+    )
+    const starts = ["nish.Footsteps.moved", "nish.Footsteps.next"]
+    const reached = new Set(starts)
+    const outside = []
+    for (const name of reached) {
+      for (const [, to] of (bodies.get(name) ?? "").matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)) {
+        if (to.startsWith("llvm.") || ["nish_floor", "nish_round_init"].includes(to)) {
+          continue
+        }
+        // The inlined allocator is defined in the module, so it is named here.
+        if (bodies.has(to) && !/\.constructor$/.test(to) && !to.startsWith("nish_alloc")) {
+          reached.add(to)
+        } else {
+          outside.push(`${name} calls ${to}`)
+        }
+      }
+    }
+    const missing = starts.filter((name) => !bodies.has(name))
+    check(
+      "nish/sound/foley: Footsteps.moved and next allocate nothing",
+      read && missing.length === 0 && outside.length === 0,
+      read
+        ? `${reached.size} read; not defined in foley.ll: ${missing.join(", ") || "none"}; ${outside.join(", ") || "no call allocates"}`
+        : shown(built)
+    )
+  }
 }
 
 export const gfxPageScopeSections = () => {
