@@ -172,7 +172,7 @@ const fieldTakingName = (info: StructInfo, name: string): i32 => {
   return -1
 }
 
-const fieldNamed = (info: StructInfo, name: string): i32 => {
+const ownerFieldNamed = (info: StructInfo, name: string): i32 => {
   let at = 0
   for (const owned of info.owned) {
     if (owned.name === name) {
@@ -223,7 +223,9 @@ const lenderCloses = (walk: TieWalk, tie: Tie, root: Node): string => {
   const local = walk.localOf(root)
   const leaves = walk.bound < 0
   if (root.kind === NodeKind.This) {
-    return info === null || !leaves ? "" : fieldCloses(walk, info, fieldNamed(info, thisField(tie.lender)))
+    return info === null || !leaves
+      ? ""
+      : fieldCloses(walk, info, ownerFieldNamed(info, thisField(tie.lender)))
   }
   if (local !== null && local.storage === STORAGE_PARAM) {
     // A lent parameter outlives the call, and the caller ties what the call
@@ -324,7 +326,7 @@ const holdsPointers = (walk: TieWalk, type: i32): boolean =>
   !isNativePointer(walk.table, type) &&
   handleOf(walk.program, walk.table, type) === null
 
-const holderOf = (walk: TieWalk, local: Local | null): Holder | null => {
+const tieHolderOf = (walk: TieWalk, local: Local | null): Holder | null => {
   for (const holder of walk.holders) {
     if (local !== null && holder.local === local) {
       return holder
@@ -375,7 +377,7 @@ const reach = (walk: TieWalk, node: Node, into: Reach): void => {
     return
   }
   const info = walk.built
-  if (info !== null && fieldNamed(info, thisField(node)) >= 0) {
+  if (info !== null && ownerFieldNamed(info, thisField(node)) >= 0) {
     // An owned field of the object being built, which closes in its own turn.
     addTie(into, node, node.start)
     return
@@ -388,7 +390,7 @@ const reach = (walk: TieWalk, node: Node, into: Reach): void => {
     return
   }
   if (node.kind === NodeKind.Ident && type >= 0) {
-    const holder = holderOf(walk, walk.localOf(node))
+    const holder = tieHolderOf(walk, walk.localOf(node))
     reachGroup(walk, holder === null ? SHARED : holder.group, holdsPointers(walk, type), into)
   } else if (node.kind === NodeKind.This) {
     reachGroup(walk, SHARED, true, into)
@@ -451,7 +453,7 @@ const joinGroups = (walk: TieWalk, from: Reach): void => {
 const tieBinding = (walk: TieWalk, local: Local, value: Node): void => {
   const from = new Reach()
   reach(walk, value, from)
-  const holder = holderOf(walk, local)
+  const holder = tieHolderOf(walk, local)
   const group = holder === null ? SHARED : holder.group
   if (!holdsPointers(walk, local.type)) {
     tieGroup(walk, group, from)
@@ -524,7 +526,7 @@ const noteTies = (walk: TieWalk, node: Node, block: Node, first: boolean): void 
     const local: Local | null = target.kind === NodeKind.Ident ? walk.localOf(target) : null
     if (local !== null) {
       tieBinding(walk, local, node.children[1])
-    } else if (info === null || fieldNamed(info, thisField(target)) < 0) {
+    } else if (info === null || ownerFieldNamed(info, thisField(target)) < 0) {
       tieTogether(walk, node.children)
     }
   } else if (node.kind === NodeKind.New) {
@@ -634,7 +636,7 @@ const checkWrites = (walk: TieWalk, info: StructInfo): void => {
     if (assign.kind !== NodeKind.Binary || assign.text !== "=") {
       continue
     }
-    const at = fieldNamed(info, thisField(assign.children[0]))
+    const at = ownerFieldNamed(info, thisField(assign.children[0]))
     if (at < 0 || at >= info.owned.length) {
       continue
     }
