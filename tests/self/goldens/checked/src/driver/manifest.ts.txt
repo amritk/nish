@@ -507,10 +507,14 @@ function manifestLinkSuffix(kind: string): string -> @manifestLinkSuffix [export
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
+function manifestLinkPcFile(name: string): boolean -> @manifestLinkPcFile
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_at
+  stackSites=0 stackLocals=0
 function manifestLinkProblem(kind: string, entry: string): string -> @manifestLinkProblem
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: entry kind
-  calls: manifestLinkDefine manifestLinkDirProblem manifestLinkFileProblem manifestLinkLibrary manifestLinkRpath manifestLinkSuffix nish_str_at nish_str_concat nish_str_eq
+  calls: manifestLinkDefine manifestLinkDirProblem manifestLinkFileProblem manifestLinkLibrary manifestLinkPcFile manifestLinkRpath manifestLinkSuffix nish_str_concat nish_str_eq
   stackSites=0 stackLocals=0
   local +0:9 suffix: string (const)
   callee +0:18 manifestLinkSuffix -> @manifestLinkSuffix
@@ -518,8 +522,9 @@ function manifestLinkProblem(kind: string, entry: string): string -> @manifestLi
   callee +5:12 manifestLinkDirProblem -> @manifestLinkDirProblem
   callee +8:12 manifestLinkDefine -> @manifestLinkDefine
   callee +13:12 manifestLinkRpath -> @manifestLinkRpath
-  local +21:7 what: string (let)
-  callee +31:10 manifestLinkLibrary -> @manifestLinkLibrary
+  callee +17:31 manifestLinkPcFile -> @manifestLinkPcFile
+  local +20:7 what: string (let)
+  callee +30:10 manifestLinkLibrary -> @manifestLinkLibrary
 function manifestKeepLinkEntries(manifest: string, kind: string, read: ManifestList, at: i32, into: ManifestList, out: LinkManifest): void -> @manifestKeepLinkEntries
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

@@ -3921,7 +3921,7 @@ function LinkSet.constructor(this: LinkSet): void -> @LinkSet.constructor [expor
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=64 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function LinkSet.addSource(this: LinkSet, path: string, flags: string[]): void -> @LinkSet.addSource [exported method]
+function LinkSet.addSource(this: LinkSet, path: string, flags: string[]): boolean -> @LinkSet.addSource [exported method]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: path

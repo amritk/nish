@@ -14509,18 +14509,18 @@ function addLinkFile(site: LinkSite, kind: string, entry: string, flags: string[
   local +1:9 suffix: string (const)
   callee +1:18 manifestLinkSuffix -> @manifestLinkSuffix
   local +2:9 base: string | null (const)
-  callee +13:5 LinkSet.addSource -> @LinkSet.addSource
-  local +16:9 read: Result<string, i32> (const)
-  callee +20:38 isStaticLibrary -> @isStaticLibrary
-  callee +23:30 isObjectFile -> @isObjectFile
-  callee +26:3 addOnce -> @addOnce
+  callee +13:12 LinkSet.addSource -> @LinkSet.addSource
+  local +17:9 read: Result<string, i32> (const)
+  callee +21:38 isStaticLibrary -> @isStaticLibrary
+  callee +24:30 isObjectFile -> @isObjectFile
+  callee +27:3 addOnce -> @addOnce
 function addPkgConfig(place: LinkPlace, name: string, flags: string[], links: LinkSet): string -> @addPkgConfig
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via pkgConfigRoot
   escaping: name
-  calls: addOnce makeScratchFile nish_read_file nish_spawn nish_spawn_to nish_str_concat nish_str_from_i32 pkgConfigFlags pkgConfigRoot pushFlagValues
+  calls: addOnce makeScratchFile nish_is_dir nish_read_file nish_spawn nish_spawn_to nish_str_concat nish_str_from_i32 pkgConfigFlags pkgConfigRoot pushFlagValue pushFlagValues
   pointer place: size=16 writesThrough=true captured=false passedTo=pkgConfigRoot#0
-  pointer flags: size=0 writesThrough=true captured=false passedTo=pushFlagValues#0 pushFlagValues#0
+  pointer flags: size=0 writesThrough=true captured=false passedTo=pushFlagValue#0 pushFlagValues#0
   pointer links: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 root: string (const)
@@ -14533,12 +14533,13 @@ function addPkgConfig(place: LinkPlace, name: string, flags: string[], links: Li
   local +8:9 forget: string[] (const)
   local +16:9 answer: PkgConfigFlags (const)
   callee +16:18 pkgConfigFlags -> @pkgConfigFlags
-  callee +20:3 pushFlagValues -> @pushFlagValues
-  callee +21:3 pushFlagValues -> @pushFlagValues
-  local +22:14 dir: string (const)
-  callee +23:5 addOnce -> @addOnce
-  local +25:14 library: string (const)
-  callee +26:5 addOnce -> @addOnce
+  local +20:14 dir: string (const)
+  callee +22:7 pushFlagValue -> @pushFlagValue
+  callee +25:3 pushFlagValues -> @pushFlagValues
+  local +26:14 dir: string (const)
+  callee +28:7 addOnce -> @addOnce
+  local +31:14 library: string (const)
+  callee +32:5 addOnce -> @addOnce
 function pkgConfigRoot(place: LinkPlace): string -> @pkgConfigRoot
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
