@@ -10,8 +10,7 @@ import {
   JSON_SCHEMA_MAX_DEPTH,
   JSON_SCHEMA_MAX_DISTINCT_PATTERNS,
   JSON_SCHEMA_MAX_NODES,
-  JSON_SCHEMA_MAX_PATTERNS,
-  JSON_SCHEMA_MAX_PATTERN_SLOTS,
+  JSON_SCHEMA_MAX_PATTERN_BYTES,
   JSON_SCHEMA_MAX_RESOURCES,
   JSON_SCHEMA_MAX_ROUNDS,
   JSON_SCHEMA_MAX_WORK,
@@ -120,9 +119,9 @@ A `$ref` cycle that never reaches a smaller value is refused by `compile`.
 the work `setMaxWork` allows is spent: a step is one keyword, member or
 item, and text, numbers, patterns and comparisons are charged by their
 size. `compile` refuses a schema past `JSON_SCHEMA_MAX_NODES`,
-`JSON_SCHEMA_MAX_RESOURCES`, `JSON_SCHEMA_MAX_PATTERNS`,
-`JSON_SCHEMA_MAX_PATTERN_SLOTS`, `JSON_SCHEMA_MAX_DISTINCT_PATTERNS`,
-`JSON_SCHEMA_MAX_ROUNDS` or `JSON_SCHEMA_COMPILE_WORK`. Nothing recurses.
+`JSON_SCHEMA_MAX_RESOURCES`, `JSON_SCHEMA_MAX_PATTERN_BYTES`,
+`JSON_SCHEMA_MAX_DISTINCT_PATTERNS`, `JSON_SCHEMA_MAX_ROUNDS` or
+`JSON_SCHEMA_COMPILE_WORK`. Nothing recurses.
 
 </scalar-callout>
 
@@ -210,10 +209,7 @@ The most subschemas `validate` holds open at once.
 
 `JSON_SCHEMA_MAX_DISTINCT_PATTERNS: i32`
 
-The most distinct patterns one schema may hold. `nish/regex` keeps for each
-the table its searches build, which is not one of the tables above and was
-measured at up to 3 MB. A schema written to fill every limit on patterns took
-a process to about 480 MB.
+The most distinct patterns one schema may hold.
 
 </scalar-card>
 
@@ -225,21 +221,15 @@ The most subschemas one schema may hold.
 
 </scalar-card>
 
-<scalar-card title="1,000,000" icon="phosphor/regular/hash">
+<scalar-card title="475,000,000" icon="phosphor/regular/hash">
 
-`JSON_SCHEMA_MAX_PATTERNS: i32`
+`JSON_SCHEMA_MAX_PATTERN_BYTES: i32`
 
-The most instructions, by an estimate made from their text, of a schema's distinct patterns together.
-
-</scalar-card>
-
-<scalar-card title="8,388,608" icon="phosphor/regular/hash">
-
-`JSON_SCHEMA_MAX_PATTERN_SLOTS: i32`
-
-The most capture slots all patterns of a schema have together, each pattern
-having two for every group at every instruction. `nish/regex` keeps a table of
-eight bytes for each, so those tables take about 64 MB at most.
+The most memory in bytes, by an estimate made from their text, that the
+distinct patterns of one schema may take together: what each compiles to, and
+the table its searches build as they meet new text. It is an estimate, and it
+covers the patterns only, so a process that compiles schemas from strangers
+should have a memory limit of its own.
 
 </scalar-card>
 
