@@ -17,8 +17,9 @@
  *
  * The outer content type is the real one, there is no padding, and an AES-GCM
  * record carries the 8 bytes of its nonce that the key block does not give.
- * `seal` writes the sequence number there, so a nonce cannot repeat under one
- * key; `open` uses the 8 bytes the peer sent, and still authenticates its own
+ * `seal` writes the sequence number there, so no two records it seals after one
+ * `install` share a nonce, unless the caller writes `sequence` itself or installs
+ * a key a second time; `open` uses the 8 bytes the peer sent, and still authenticates its own
  * count of records, so a record replayed, dropped or moved does not open.
  *
  * **There is no cleartext mode.** A direction refuses to seal or open until
@@ -121,7 +122,11 @@ const additionalData = (sequence: i64, type: i32, length: i32): u8[] => {
  * nothing that outlives the call, and neither do `seal` and `open`.
  */
 export class Tls12RecordProtection {
-  /** The next record's sequence number (RFC 5246 §6.1): 0 at `install`. */
+  /**
+   * The next record's sequence number (RFC 5246 §6.1): 0 at `install`.
+   * Writable, so that a test can start from any record. Moving it back on a
+   * direction that seals repeats a nonce, which breaks the key.
+   */
   sequence: i64 = 0
   /**
    * How many records `seal` protects before it refuses. TLS 1.2 has no

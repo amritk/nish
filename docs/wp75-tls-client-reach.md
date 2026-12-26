@@ -17,8 +17,9 @@ S5 build one profile and a reviewer has a list to check them against.
 exception to TLS-7 of [the TLS record](security/tls.md), which refuses
 the older protocol on purpose, and it narrows that finding without closing it:
 
-- `HttpOptions.minTlsVersion` defaults to TLS 1.3. A program that does not set
-  it sends the ClientHello it sends today and refuses every older version.
+- S5 adds the option, `HttpOptions.minTlsVersion`, and it defaults to TLS 1.3.
+  A program that does not set it sends the ClientHello it sends today and
+  refuses every older version.
 - A program that sets it to TLS 1.2 gets the profile in §2, and no other part
   of TLS 1.2. There is no option that widens it.
 - The server stays TLS 1.3 only. TLS 1.1 and older stay refused everywhere.
@@ -33,9 +34,15 @@ the older protocol on purpose, and it narrows that finding without closing it:
 | Master secret | the extended master secret only (RFC 7627) | the RFC 5246 §8.1 master secret |
 | Extensions the server must send | `extended_master_secret`; `renegotiation_info` with an empty `renegotiated_connection` (RFC 5746 §3.4) | a ServerHello without either; an extension the client did not offer |
 | Renegotiation | none | a HelloRequest is ignored, and any other handshake message after Finished is a fatal alert |
-| Resumption | none: the client offers an empty session id and no `session_ticket` | a session id is never offered again |
+| Resumption | none: the client keeps no session and sends no `session_ticket`. Its session id is the made-up one of RFC 8446 §D.4, which TLS 1.3 needs | a TLS 1.2 ServerHello that echoes the session id, which would be a resumption (RFC 5246 §7.4.1.3): `illegal_parameter` |
 | Compression | the null method only | any other method |
 | Record protection | AEAD, §4 | MAC-then-encrypt and encrypt-then-MAC |
+
+The client offers x25519 and secp256r1, and a server's own certificate must
+respect that list (RFC 8422 §5.3). So P-384 is there for the signatures of the
+authorities above it. A server whose own key is on P-384 may not choose an
+`ECDHE_ECDSA` suite, and reaching one would need secp384r1 in the offer, which
+is outside this profile.
 
 PKCS#1 v1.5 is in the list because it is what most RSA servers sign a TLS 1.2
 ServerKeyExchange with. TLS 1.3 forbids it there, and a TLS 1.3 handshake of
@@ -100,8 +107,8 @@ The record of what was reviewed is [`security/tls12.md`](security/tls12.md).
   `client finished` or `server finished` (§7.4.9).
 - **Nonce.** AES-GCM: the 4-byte fixed IV, then 8 bytes sent at the front of
   the record (RFC 5288 §3). The sender writes its record sequence number
-  there, so a nonce cannot repeat under one key. ChaCha20-Poly1305: the
-  12-byte IV with the sequence number XOR-ed into its last 8 bytes, and
+  there, so a nonce does not repeat while each key is installed once.
+  ChaCha20-Poly1305: the 12-byte IV with the sequence number XOR-ed into its last 8 bytes, and
   nothing sent (RFC 7905 §2).
 - **Additional data.** 13 bytes: sequence number, content type, version 0x0303
   and the length of the *plaintext* (RFC 5246 §6.2.3.3).

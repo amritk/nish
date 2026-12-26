@@ -50,9 +50,11 @@ key.
 
 Each row is pinned by a check that fails if the property stops holding. The
 two link programs also run as `link/net_tls12_prf_f64` and
-`link/net_tls12_record_f64`, under `--number-mode f64`. A check of
-`net_tls12_record` that names no suite here runs once for each of
-AES-128-GCM, AES-256-GCM and ChaCha20-Poly1305.
+`link/net_tls12_record_f64`, under `--number-mode f64`. The checks of
+`net_tls12_record` run once for each of AES-128-GCM, AES-256-GCM and
+ChaCha20-Poly1305, except those of `install`, `clear` and a direction without
+keys, and "an explicit nonce that is not the sequence number", which only
+AES-GCM has.
 
 | Property | How | Test |
 | --- | --- | --- |
@@ -60,11 +62,11 @@ AES-128-GCM, AES-256-GCM and ChaCha20-Poly1305.
 | The master secret is bound to the handshake (RFC 7627), and nothing here derives the older one | `tls12ExtendedMasterSecret` takes a session hash of exactly the suite's length; the module exports no function for RFC 5246 §8.1 | `link/net_tls12_prf: exits with 0 and stdout matches expected.out` ("the extended master secret, SHA-256", "the extended master secret, SHA-384", "a session hash one byte short", "a session hash of the other hash", "an empty pre-master secret") |
 | Each direction gets its own key and IV, in the order OpenSSL derives them | `tls12KeysInto` | `link/net_tls12_prf: exits with 0 and stdout matches expected.out` ("the AES-128-GCM key block", "the AES-256-GCM key block, under SHA-384", "the ChaCha20-Poly1305 key block") |
 | A suite outside the profile, or a master secret of another length, gives no keys | the test at the top of `tls12KeysInto` | `link/net_tls12_prf: exits with 0 and stdout matches expected.out` ("keys for a suite outside the profile", "keys from a master secret of 47 bytes") |
-| Two labels never derive one key through a cut character | `labelAscii` | `link/net_tls12_prf: exits with 0 and stdout matches expected.out` ("a label that is not ASCII") |
+| A label that is not ASCII, which no peer uses, derives nothing | `labelAscii` | `link/net_tls12_prf: exits with 0 and stdout matches expected.out` ("a label that is not ASCII") |
 | Nothing is sealed or opened without keys: there is no cleartext mode to fall back to | the `suite` test in `seal` and `open`; `install` clears before it checks, so a refused one leaves no earlier keys | `link/net_tls12_record: exits with 0 and stdout matches expected.out` ("and seals nothing", "and opens nothing", "leaves no earlier keys either", "a cleared direction has no keys") |
 | Records interoperate with OpenSSL's AEADs under the nonce and additional data of the RFCs | `nonce`, `additionalData` | `link/net_tls12_record: exits with 0 and stdout matches expected.out` ("sealed handshake", "sealed data", "sealed empty data", "sealed alert, past 32 bits") |
-| A nonce does not repeat under one key | `seal` takes it from the sequence number, which only moves on, and stops at `recordLimit` (2^24) and at the last sequence number | `link/net_tls12_record: exits with 0 and stdout matches expected.out` ("nothing is sealed at the limit", "a direction seals 2^24 records", "and there is no next", "the last sequence number") |
-| A record altered in any bit, repeated, or given another content type does not open | the AEAD, with the direction's own count, the type and the length as additional data; the count is used even where the peer's explicit nonce differs from it | `link/net_tls12_record: exits with 0 and stdout matches expected.out` ("records opened with one bit flipped", "a replayed record", "a handshake record relabelled as data", "an explicit nonce that is not the sequence number") |
+| A nonce does not repeat after one `install`, while the caller leaves `sequence` alone | `seal` takes it from the sequence number, which only moves on, and stops at `recordLimit` (2^24) and at the last sequence number | `link/net_tls12_record: exits with 0 and stdout matches expected.out` ("nothing is sealed at the limit", "a direction seals 2^24 records", "and there is no next", "the last sequence number") |
+| A record altered in any bit, repeated, or given another content type does not open | the AEAD, with the direction's own count, the type and the length as additional data; the count is used even where the peer's explicit nonce differs from it | `link/net_tls12_record: exits with 0 and stdout matches expected.out` ("records opened with one bit flipped", "and none wrote a byte", "a replayed record", "a handshake record relabelled as data", "an explicit nonce that is not the sequence number") |
 | A forged record does not move the count, so the peer's next record still opens | `open` stores the next number only after authentication | `link/net_tls12_record: exits with 0 and stdout matches expected.out` ("refused records that spent a number") |
 | A record's length cannot make `open` read or write outside its windows | the length tests before the first index, and the window test on the opened content | `link/net_tls12_record: exits with 0 and stdout matches expected.out` ("a record too short for its tag", "a record of 2^14 + 1 bytes", "content that does not fit its array", "no refusal wrote a byte") |
 | ChangeCipherSpec under keys and an empty handshake record are refused | `typeAllowed`; the empty-content test in `open` | `link/net_tls12_record: exits with 0 and stdout matches expected.out` ("a ChangeCipherSpec", "an empty handshake record") |
@@ -75,6 +77,10 @@ AES-128-GCM, AES-256-GCM and ChaCha20-Poly1305.
 - **Failed records.** `open` answers `bad_record_mac` as often as it is asked.
   The caller must end the connection on the first, as RFC 5246 §7.2.2 has it;
   one that goes on gives an attacker unlimited guesses at a tag.
+- **A caller that rewinds.** `sequence` and `recordLimit` are public fields, so
+  that a test can reach the last records, and `install` takes a key it was given
+  before. A caller that moves `sequence` back, or installs one key twice, seals
+  two records under one nonce.
 - **The peer's explicit nonce.** `open` accepts any 8 bytes. A peer that
   repeats one under its own key breaks its own confidentiality, and this side
   does not detect it.

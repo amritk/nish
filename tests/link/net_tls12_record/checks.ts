@@ -113,6 +113,9 @@ const directionFor = (suite: i32): Tls12RecordProtection => {
   return p;
 };
 
+/** The bytes of a record of `suite` that holds `n` bytes of content. */
+const sealedSize = (suite: i32, n: i32): i32 => TLS12_RECORD_OVERHEAD - (tls12SuiteIvLength(suite) === 4 ? 0 : 8) + n;
+
 /** The record `p` seals, as hex, or the refusal's number. */
 const sealHex = (p: Tls12RecordProtection, type: i32, data: u8[]): string => {
   const out: u8[] = new Array<u8>(TLS_MAX_RECORD);
@@ -176,18 +179,22 @@ const vectorChecks = (t: Suite, v: Vectors): void => {
   const record: u8[] = fromHex(v.data);
   let opened: i32 = 0;
   let moved: i32 = 0;
+  const target: u8[] = new Array<u8>(TAG);
+  const p: Tls12RecordProtection = directionFor(v.suite);
   for (let at: i32 = 0; at < toI32(record.length); at++) {
-    const p: Tls12RecordProtection = directionFor(v.suite);
-    p.sequence = toI64(1);
-    if (!openHex(p, flipped(record, at, toI32(1))).startsWith("-")) {
-      opened++;
-    }
-    if (p.sequence !== toI64(1)) {
-      moved++;
+    for (let bit: i32 = 0; bit < 8; bit++) {
+      p.sequence = toI64(1);
+      if (p.open(flipped(record, at, toI32(1) << bit), ZERO, toI32(record.length), target, ZERO) >= 0) {
+        opened++;
+      }
+      if (p.sequence !== toI64(1)) {
+        moved++;
+      }
     }
   }
   t.eqI32(`${v.name}: records opened with one bit flipped`, opened, toI32(0));
   t.eqI32(`${v.name}: refused records that spent a number`, moved, toI32(0));
+  t.ok(`${v.name}: and none wrote a byte`, allZero(target));
 
   const typed: Tls12RecordProtection = directionFor(v.suite);
   t.eqStr(
@@ -272,106 +279,105 @@ const keyChecks = (t: Suite): void => {
   t.eqI64("nor a sequence number", p.sequence, toI64(0));
   t.eqI32("nor a content type", p.contentType, toI32(0));
   t.eqStr("and seals nothing", sealHex(p, TLS_CONTENT_APPLICATION_DATA, []), `${INTERNAL}`);
-};
-
-/** What `seal` refuses, with nothing written and no number spent. */
-const sealRefusals = (t: Suite): void => {
-  const p: Tls12RecordProtection = directionFor(TLS12_ECDHE_RSA_AES_128_GCM_SHA256);
-  const data: u8[] = counting(toI32(1), toI32(20));
-  const out: u8[] = new Array<u8>(49);
-  const app: i32 = TLS_CONTENT_APPLICATION_DATA;
-  const n: i32 = 20;
-  const one: i32 = 1;
-  const minus: i32 = -1;
-  t.eqI32("a ChangeCipherSpec", p.seal(TLS_CONTENT_CHANGE_CIPHER_SPEC, data, ZERO, one, out, ZERO), INTERNAL);
-  t.eqI32("a type past application data", p.seal(app + 1, data, ZERO, one, out, ZERO), INTERNAL);
-  t.eqI32("an empty handshake", p.seal(TLS_CONTENT_HANDSHAKE, data, ZERO, ZERO, out, ZERO), INTERNAL);
-  t.eqI32("an empty alert", p.seal(TLS_CONTENT_ALERT, data, ZERO, ZERO, out, ZERO), INTERNAL);
-  t.eqI32("a window past the data", p.seal(app, data, one, n, out, ZERO), INTERNAL);
-  t.eqI32("a negative offset", p.seal(app, data, minus, one, out, ZERO), INTERNAL);
-  t.eqI32("a negative length", p.seal(app, data, ZERO, minus, out, ZERO), INTERNAL);
-  t.eqI32("a negative place", p.seal(app, data, ZERO, one, out, minus), INTERNAL);
-  t.eqI32("a record one byte too long for its array", p.seal(app, data, ZERO, n, out, one), INTERNAL);
-  const big: u8[] = new Array<u8>(TLS_MAX_RECORD);
-  t.eqI32(
-    "2^14 + 1 bytes",
-    p.seal(app, filled(TLS_MAX_PLAINTEXT + 1, ZERO), ZERO, TLS_MAX_PLAINTEXT + 1, big, ZERO),
-    INTERNAL
-  );
-  p.sequence = toI64(-1);
-  t.eqI32("a negative sequence number", p.seal(app, data, ZERO, n, out, ZERO), INTERNAL);
-  p.sequence = TLS_LAST_SEQUENCE;
-  p.recordLimit = TLS_LAST_SEQUENCE + toI64(1);
-  t.eqI32("the last sequence number", p.seal(app, data, ZERO, n, out, ZERO), INTERNAL);
-  t.eqI64("which is kept", p.sequence, TLS_LAST_SEQUENCE);
-  t.ok("no refusal wrote a byte", allZero(out) && allZero(big));
-
-  const fresh: Tls12RecordProtection = directionFor(TLS12_ECDHE_RSA_AES_128_GCM_SHA256);
-  t.eqI64("a direction seals 2^24 records", fresh.recordLimit, toI64(16777216));
-  fresh.sequence = toI64(16777215);
-  t.eqI32("the last of them fills its array", fresh.seal(app, data, ZERO, n, out, ZERO), n + TLS12_RECORD_OVERHEAD);
-  t.eqI32("and there is no next", fresh.seal(app, data, ZERO, n, out, ZERO), INTERNAL);
-};
-
-/** What `open` refuses before it looks for a key, and the windows it takes. */
-const openRefusals = (t: Suite): void => {
-  const suite: i32 = TLS12_ECDHE_RSA_AES_128_GCM_SHA256;
-  const p: Tls12RecordProtection = directionFor(suite);
-  const record: u8[] = fromHex(allVectors()[0].handshake);
-  const n: i32 = toI32(record.length);
-  const out: u8[] = new Array<u8>(16);
-  const one: i32 = 1;
-  const minus: i32 = -1;
-  t.eqI32("a window past the record", p.open(record, one, n, out, ZERO), INTERNAL);
-  t.eqI32("a negative offset", p.open(record, minus, n, out, ZERO), INTERNAL);
-  t.eqI32("a negative place", p.open(record, ZERO, n, out, minus), INTERNAL);
-  t.eqI32("less than a header", p.open(record, ZERO, toI32(4), out, ZERO), INTERNAL);
-  t.eqI32("less than the header says", p.open(record, ZERO, n - 1, out, ZERO), INTERNAL);
-  t.eqStr("a ChangeCipherSpec", openHex(p, fromHex("140303000101")), `${UNEXPECTED}`);
-  t.eqStr("a type no record has", openHex(p, fromHex("180303000101")), `${UNEXPECTED}`);
-  t.eqStr(
-    "a header that says TLS 1.1",
-    openHex(p, flipped(record, toI32(2), toI32(1))),
-    `${-TLS_ALERT_PROTOCOL_VERSION}`
-  );
-  t.eqStr(
-    "a length no record has",
-    openHex(p, fromHex("1703034101")),
-    `${-TLS_ALERT_RECORD_OVERFLOW}`
-  );
-  p.sequence = toI64(-1);
-  t.eqI32("a negative sequence number", p.open(record, ZERO, n, out, ZERO), INTERNAL);
-  p.sequence = TLS_LAST_SEQUENCE;
-  t.eqI32("the last sequence number", p.open(record, ZERO, n, out, ZERO), INTERNAL);
-  p.sequence = toI64(0);
-  t.ok("no refusal wrote a byte", allZero(out));
-  t.eqI32("a record that is good after all", p.open(record, ZERO, n, out, ZERO), TAG);
-
-  const cramped: Tls12RecordProtection = directionFor(suite);
-  t.eqI32("content that does not fit its array", cramped.open(record, ZERO, n, out, one), INTERNAL);
-  t.eqI64("spends its number", cramped.sequence, toI64(1));
 
   // A peer may choose its explicit nonce freely (RFC 5288 §3): this one is 0xd0 to 0xd7 on record 0.
   t.eqStr(
     "an explicit nonce that is not the sequence number",
-    openHex(directionFor(suite), fromHex("1703030026d0d1d2d3d4d5d6d72b91cb2c325a743d2173e1fe1e52a8d3d361112302cc81133f29013d2b11")),
+    openHex(directionFor(aes), fromHex("1703030026d0d1d2d3d4d5d6d72b91cb2c325a743d2173e1fe1e52a8d3d361112302cc81133f29013d2b11")),
     "23:68656c6c6f2c20746c7320312e32"
   );
 };
 
+/** What `seal` refuses, with nothing written and no number spent. */
+const sealRefusals = (t: Suite, v: Vectors): void => {
+  const p: Tls12RecordProtection = directionFor(v.suite);
+  const data: u8[] = counting(toI32(1), toI32(20));
+  const app: i32 = TLS_CONTENT_APPLICATION_DATA;
+  const n: i32 = 20;
+  const sealed: i32 = sealedSize(v.suite, n);
+  const out: u8[] = new Array<u8>(sealed);
+  const one: i32 = 1;
+  const minus: i32 = -1;
+  t.eqI32(`${v.name}: a ChangeCipherSpec`, p.seal(TLS_CONTENT_CHANGE_CIPHER_SPEC, data, ZERO, one, out, ZERO), INTERNAL);
+  t.eqI32(`${v.name}: a type past application data`, p.seal(app + 1, data, ZERO, one, out, ZERO), INTERNAL);
+  t.eqI32(`${v.name}: an empty handshake`, p.seal(TLS_CONTENT_HANDSHAKE, data, ZERO, ZERO, out, ZERO), INTERNAL);
+  t.eqI32(`${v.name}: an empty alert`, p.seal(TLS_CONTENT_ALERT, data, ZERO, ZERO, out, ZERO), INTERNAL);
+  t.eqI32(`${v.name}: a window past the data`, p.seal(app, data, one, n, out, ZERO), INTERNAL);
+  t.eqI32(`${v.name}: a negative offset`, p.seal(app, data, minus, one, out, ZERO), INTERNAL);
+  t.eqI32(`${v.name}: a negative length`, p.seal(app, data, ZERO, minus, out, ZERO), INTERNAL);
+  t.eqI32(`${v.name}: a negative place`, p.seal(app, data, ZERO, one, out, minus), INTERNAL);
+  t.eqI32(`${v.name}: a record one byte too long for its array`, p.seal(app, data, ZERO, n, out, one), INTERNAL);
+  const big: u8[] = new Array<u8>(TLS_MAX_RECORD);
+  t.eqI32(
+    `${v.name}: 2^14 + 1 bytes`,
+    p.seal(app, filled(TLS_MAX_PLAINTEXT + 1, ZERO), ZERO, TLS_MAX_PLAINTEXT + 1, big, ZERO),
+    INTERNAL
+  );
+  p.sequence = toI64(-1);
+  t.eqI32(`${v.name}: a negative sequence number`, p.seal(app, data, ZERO, n, out, ZERO), INTERNAL);
+  p.sequence = TLS_LAST_SEQUENCE;
+  p.recordLimit = TLS_LAST_SEQUENCE + toI64(1);
+  t.eqI32(`${v.name}: the last sequence number`, p.seal(app, data, ZERO, n, out, ZERO), INTERNAL);
+  t.eqI64(`${v.name}: which is kept`, p.sequence, TLS_LAST_SEQUENCE);
+  t.ok(`${v.name}: no refusal wrote a byte`, allZero(out) && allZero(big));
+
+  const fresh: Tls12RecordProtection = directionFor(v.suite);
+  t.eqI64(`${v.name}: a direction seals 2^24 records`, fresh.recordLimit, toI64(16777216));
+  fresh.sequence = toI64(16777215);
+  t.eqI32(`${v.name}: the last of them fills its array`, fresh.seal(app, data, ZERO, n, out, ZERO), sealed);
+  t.eqI32(`${v.name}: and there is no next`, fresh.seal(app, data, ZERO, n, out, ZERO), INTERNAL);
+};
+
+/** What `open` refuses before it looks for a key, and the windows it takes. */
+const openRefusals = (t: Suite, v: Vectors): void => {
+  const p: Tls12RecordProtection = directionFor(v.suite);
+  const record: u8[] = fromHex(v.handshake);
+  const n: i32 = toI32(record.length);
+  const out: u8[] = new Array<u8>(16);
+  const one: i32 = 1;
+  const minus: i32 = -1;
+  t.eqI32(`${v.name}: a window past the record`, p.open(record, one, n, out, ZERO), INTERNAL);
+  t.eqI32(`${v.name}: a negative offset`, p.open(record, minus, n, out, ZERO), INTERNAL);
+  t.eqI32(`${v.name}: a negative place`, p.open(record, ZERO, n, out, minus), INTERNAL);
+  t.eqI32(`${v.name}: less than a header`, p.open(record, ZERO, toI32(4), out, ZERO), INTERNAL);
+  t.eqI32(`${v.name}: less than the header says`, p.open(record, ZERO, n - 1, out, ZERO), INTERNAL);
+  t.eqStr(`${v.name}: a ChangeCipherSpec`, openHex(p, fromHex("140303000101")), `${UNEXPECTED}`);
+  t.eqStr(`${v.name}: a type no record has`, openHex(p, fromHex("180303000101")), `${UNEXPECTED}`);
+  t.eqStr(
+    `${v.name}: a header that says TLS 1.1`,
+    openHex(p, flipped(record, toI32(2), toI32(1))),
+    `${-TLS_ALERT_PROTOCOL_VERSION}`
+  );
+  t.eqStr(
+    `${v.name}: a length no record has`,
+    openHex(p, fromHex("1703034101")),
+    `${-TLS_ALERT_RECORD_OVERFLOW}`
+  );
+  p.sequence = toI64(-1);
+  t.eqI32(`${v.name}: a negative sequence number`, p.open(record, ZERO, n, out, ZERO), INTERNAL);
+  p.sequence = TLS_LAST_SEQUENCE;
+  t.eqI32(`${v.name}: the last sequence number`, p.open(record, ZERO, n, out, ZERO), INTERNAL);
+  p.sequence = toI64(0);
+  t.ok(`${v.name}: no refusal wrote a byte`, allZero(out));
+  t.eqI32(`${v.name}: a record that is good after all`, p.open(record, ZERO, n, out, ZERO), TAG);
+
+  const cramped: Tls12RecordProtection = directionFor(v.suite);
+  t.eqI32(`${v.name}: content that does not fit its array`, cramped.open(record, ZERO, n, out, one), INTERNAL);
+  t.eqI64(`${v.name}: spends its number`, cramped.sequence, toI64(1));
+};
+
 /** A record sealed from and opened into the middle of larger arrays. */
-const windowChecks = (t: Suite): void => {
-  const suite: i32 = TLS12_ECDHE_RSA_AES_128_GCM_SHA256;
+const windowChecks = (t: Suite, v: Vectors): void => {
   const padded: u8[] = counting(toI32(0x10), toI32(24));
   const wire: u8[] = new Array<u8>(60);
   const at: i32 = 7;
   const from: i32 = 4;
-  const n: i32 = directionFor(suite).seal(TLS_CONTENT_HANDSHAKE, padded, from, TAG, wire, at);
-  t.eqStr("a record sealed inside an array", toHex(range(wire, at, at + n)), allVectors()[0].handshake);
-  t.ok("with nothing around it", allZero(range(wire, ZERO, at)) && allZero(range(wire, at + n, toI32(60))));
+  const n: i32 = directionFor(v.suite).seal(TLS_CONTENT_HANDSHAKE, padded, from, TAG, wire, at);
+  t.eqStr(`${v.name}: a record sealed inside an array`, toHex(range(wire, at, at + n)), v.handshake);
+  t.ok(`${v.name}: with nothing around it`, allZero(range(wire, ZERO, at)) && allZero(range(wire, at + n, toI32(60))));
   const out: u8[] = new Array<u8>(24);
-  t.eqI32("and opened inside another", directionFor(suite).open(wire, at, n, out, from), TAG);
-  t.eqStr("to its content alone", toHex(out), `00000000${toHex(counting(toI32(0x14), TAG))}00000000`);
+  t.eqI32(`${v.name}: and opened inside another`, directionFor(v.suite).open(wire, at, n, out, from), TAG);
+  t.eqStr(`${v.name}: to its content alone`, toHex(out), `00000000${toHex(counting(toI32(0x14), TAG))}00000000`);
 };
 
 /** Every check of `nish/net/tls/record12`; the exit code is how many failed. */
@@ -379,10 +385,10 @@ export const recordSuite = (): i32 => {
   const t = new Suite("net/tls/record12");
   for (const v of allVectors()) {
     vectorChecks(t, v);
+    sealRefusals(t, v);
+    openRefusals(t, v);
+    windowChecks(t, v);
   }
   keyChecks(t);
-  sealRefusals(t);
-  openRefusals(t);
-  windowChecks(t);
   return t.done();
 };

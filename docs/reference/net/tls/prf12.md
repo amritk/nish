@@ -268,7 +268,7 @@ The PRF's secret. It stays the caller's: this function does not wipe it.
 
 <scalar-field name="label" type="string" required>
 
-The ASCII label, such as `"key expansion"`, at most `TLS12_PRF_MAX_SEED` characters.
+The ASCII label, such as `"key expansion"`, at most `TLS12_PRF_MAX_SEED` bytes.
 
 </scalar-field>
 

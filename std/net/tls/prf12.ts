@@ -145,7 +145,7 @@ export const tls12SuiteIvLength = (suite: i32): i32 => {
 /** The length of the bytes a `Secret` holds, which is public, for `expose` to read. */
 const heldLength = (bytes: u8[]): i32 => toI32(bytes.length)
 
-/** Whether every code unit of `label` is ASCII: a wider one would be cut to its low byte, and two labels would derive one key. */
+/** Whether `label` is ASCII, as RFC 5246 §5 has every label: any other is a mistake of the caller's, and no peer derives its key. */
 const labelAscii = (label: string): boolean => {
   for (let k: i32 = 0; k < toI32(label.length); k += 1) {
     if (toI32(label.charCodeAt(k)) > 0x7f) {
@@ -237,7 +237,7 @@ const prfPlain = (
  *
  * @param hashLength The hash to run, by its length: 32 for SHA-256, 48 for SHA-384.
  * @param key The PRF's secret. It stays the caller's: this function does not wipe it.
- * @param label The ASCII label, such as `"key expansion"`, at most `TLS12_PRF_MAX_SEED` characters.
+ * @param label The ASCII label, such as `"key expansion"`, at most `TLS12_PRF_MAX_SEED` bytes.
  * @param seed The seed that follows the label, at most `TLS12_PRF_MAX_SEED` bytes.
  * @param length How many bytes to derive, from 1 to `TLS12_PRF_MAX_OUTPUT`.
  * @returns A fresh `Secret` of `length` bytes, which the caller owns and

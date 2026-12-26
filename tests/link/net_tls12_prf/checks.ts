@@ -203,10 +203,12 @@ const prfChecks = (t: Suite): void => {
     prfHex(SHA256, fromHex("9bbe436ba940f017b17652849a71db35"), "test label", seed256, one),
     "e3"
   );
-  t.eqI32(
-    "the longest output is derived whole",
-    toI32(prfHex(SHA256, counting(one, SHA256), "x", [], TLS12_PRF_MAX_OUTPUT).length),
-    TLS12_PRF_MAX_OUTPUT * 2
+  const longest: string = prfHex(SHA256, counting(one, SHA256), "x", [], TLS12_PRF_MAX_OUTPUT);
+  t.eqI32("the longest output is derived whole", toI32(longest.length), TLS12_PRF_MAX_OUTPUT * 2);
+  t.eqStr(
+    "to its last block",
+    longest.slice(toI32(TLS12_PRF_MAX_OUTPUT * 2 - 64)),
+    "31a2629cb817d760b402df5c54db1715803fb787418fe38cd383cc169e0a8028"
   );
   t.eqStr("no bytes asked for", prfHex(SHA256, counting(one, SHA256), "x", [], toI32(0)), "null");
   t.eqStr("a negative length", prfHex(SHA256, counting(one, SHA256), "x", [], toI32(-1)), "null");
@@ -216,13 +218,13 @@ const prfChecks = (t: Suite): void => {
     "null"
   );
   t.eqStr("SHA-1's hash length", prfHex(toI32(20), counting(one, SHA256), "x", [], one), "null");
-  const longest: string = repeated("x", TLS12_PRF_MAX_SEED);
+  const widest: string = repeated("x", TLS12_PRF_MAX_SEED);
   t.eqI32(
     "a label and a seed at their limits",
-    toI32(prfHex(SHA384, counting(one, SHA384), longest, counting(one, TLS12_PRF_MAX_SEED), one).length),
+    toI32(prfHex(SHA384, counting(one, SHA384), widest, counting(one, TLS12_PRF_MAX_SEED), one).length),
     toI32(2)
   );
-  t.eqStr("a label past the limit", prfHex(SHA256, counting(one, SHA256), `${longest}x`, [], one), "null");
+  t.eqStr("a label past the limit", prfHex(SHA256, counting(one, SHA256), `${widest}x`, [], one), "null");
   t.eqStr(
     "a seed past the limit",
     prfHex(SHA256, counting(one, SHA256), "x", counting(one, TLS12_PRF_MAX_SEED + 1), one),

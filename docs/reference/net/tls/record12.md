@@ -38,8 +38,9 @@ TLS 1.2: header | [8 nonce bytes] | AEAD(content)  seq, header and content lengt
 
 The outer content type is the real one, there is no padding, and an AES-GCM
 record carries the 8 bytes of its nonce that the key block does not give.
-`seal` writes the sequence number there, so a nonce cannot repeat under one
-key; `open` uses the 8 bytes the peer sent, and still authenticates its own
+`seal` writes the sequence number there, so no two records it seals after one
+`install` share a nonce, unless the caller writes `sequence` itself or installs
+a key a second time; `open` uses the 8 bytes the peer sent, and still authenticates its own
 count of records, so a record replayed, dropped or moved does not open.
 
 <scalar-detail title="There is no cleartext mode">
@@ -90,7 +91,7 @@ class Tls12RecordProtection
 | `new Tls12RecordProtection()` | Makes a direction with no keys. The record limit starts at `TLS_KEY_UPDATE_RECORDS`, 2^24. |
 | `contentType: i32` | The content type of the last record `open` answered. |
 | `recordLimit: i64` | How many records `seal` protects before it refuses. TLS 1.2 has no KeyUpdate, so a connection that reaches it has to end. Writable, so that a test can bring the end forward; `open` does not read it. |
-| `sequence: i64` | The next record's sequence number (RFC 5246 §6.1): 0 at `install`. |
+| `sequence: i64` | The next record's sequence number (RFC 5246 §6.1): 0 at `install`. Writable, so that a test can start from any record. Moving it back on a direction that seals repeats a nonce, which breaks the key. |
 | `clear(): void` | Wipes the IV, the ChaCha20 key and both AES schedules, and refuses every record until the next `install`. |
 | `install(suite: i32, key: u8[], iv: u8[]): boolean` | Protects this direction from the next record on, with the sequence number at 0 and any earlier keys wiped. |
 | `isProtected(): boolean` | Whether this direction has keys. |
