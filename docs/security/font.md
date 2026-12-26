@@ -55,7 +55,7 @@ not load it.
 | `FONT_MAX_DEPTH` | 8 | composites inside composites, and so one that holds itself | `font_refused`, "one deeper" |
 | `PAIR_TABLES` | 256 | the subtables searched for one pair | `font_refused`, "257 subtables of pairs" and "300 subtables" |
 | `PAIR_STEPS` | 65,536 | the lookups a `GPOS` table may name | `font_refused`, "65538 names of lookups" |
-| `COVERAGE_MAX_SIDE` | 2,048 pixels | each side of a bitmap | `font_coverage`, "a side that is larger" |
+| `COVERAGE_MAX_SIDE` | 2,048 pixels | each side of a bitmap | `font_coverage`, "a side that is larger", "a pixel too wide", "a pixel too high" |
 | `COVERAGE_MAX_STEPS` | 1,048,576 | the cells and rows the edges of one glyph cross | `font_coverage`, "256 edges" |
 
 Work that has no limit of its own is bounded by the file: `glyphOf` halves the
@@ -84,24 +84,13 @@ first ones: the result can be wrong, and is never a read outside the array.
 
 ## Untested
 
-Each guard of both files was dropped, a clause at a time, and the `font_` cases run
-again. These could be dropped without a test that fails. For each, the bullet says why
-no font gets anything by it. A clause that was dropped is all this tried: a wrong
-number or a wrong table in a line that has no guard is not covered by it.
-
-- The clauses that say an index or a count is not negative, or is at most 65,535,
-  after `readU16` or `readOffset` has read it. They hold by what those functions
-  return, and are there so that the compiler can prove the read after them.
-- In `Font.record`, the order of the two offsets and that both are after the start
-  of `glyf`: `Font.part` refuses the same glyph because its data would pass its end.
-- `FONT_MAX_POINTS` in `Font.simple`, and the same cap in `Outline.point`: either
-  one holds alone, and the test fails when both are gone.
-- The end of a glyph in the loop over its flags. The check after the loop refuses
-  the same glyph, so this one saves time only.
-- In `raster.ts`, the ways out of a contour once the step budget is spent, which
-  save time only; the second guard of `Coverage.at`; and in `Coverage.span` the guards
-  on `row`, `column` and `width`, which its caller and the bounds of its loop hold
-  already, and are there for the compiler like those of the first bullet.
+Every clause of every `&&` and `||` in both files was dropped, one at a time, and every
+other condition of an `if` or a `?:` was made always true and then always false. The
+`font_` programs ran again after each change, in the i32 number mode. A guard whose
+change altered nothing those programs print is untested: no test here shows what it is
+for, or that it is needed. A change that does not compile, such as a dropped null check,
+was not run. The changes were to conditions only, so a wrong number or a wrong table in
+a line that has no guard is not covered.
 
 ## Tests
 
