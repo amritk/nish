@@ -3261,6 +3261,7 @@ const EQLINES_TESTING = [
   "tests/link/crypto_pki_public_suffix/main.ts",
   "tests/link/crypto_sha3/main.ts",
   "tests/link/crypto_sha3_f64/main.ts",
+  "tests/link/crypto_x25519_ten_limbs/main.ts",
   "tests/link/json_coerce/main.ts",
   "tests/link/json_coerce_differential/main.ts",
   "tests/link/json_coerce_stops/main.ts",
@@ -22574,6 +22575,14 @@ const DECLARED = [
     changelog: "the X25519 ladder",
     why: "std/crypto/x25519.ts's decode, encode, ladder and multiply are split into helpers the disassembly check reads, so the module every importer of nish/crypto/x25519 writes, and ed25519.ll, which compiles that field arithmetic, gain functions and renumber; no importer's own module moves",
   })),
+  // WP41 S2: std/crypto/x25519.ts wipes a `u64[]` for its five-limb field, so a
+  // program that reaches it before nish/crypto/sha3 makes that copy of `wipe` first.
+  ...["tests/link/net_tls_rfc8448/main.ts", "tests/link/net_tls_rfc8448_f64/main.ts"].map((program) => ({
+    program,
+    file: "sha3.ll",
+    changelog: "on five 51-bit limbs where the wide multiply is native",
+    why: "std/crypto/x25519.ts now wipes u64[] storage, so this program makes nish:secret's u64[] copy of wipe before its u8[] one, and sha3.ll defines the same two functions in the other order; neither body changes",
+  })),
   // std/text.ts gains split, asciiUpper, asciiLower, padStart and padEnd.
   {
     file: "text.ll",
@@ -36380,6 +36389,8 @@ const DECLARED = [
     json_coerce: ["json-pointer.ll", "json-typed.ll", "json-value.ll"],
     json_coerce_differential: ["json-typed.ll", "main.ll"],
     json_coerce_stops: ["json-typed.ll"],
+    net_static_slow_reader: ["handler.ll"],
+    schema_coerce: ["main.ll"],
     schema_presence: ["main.ll"],
     std_json_writer_arena: ["main.ll"],
     std_json_writer_plain: ["main.ll"],

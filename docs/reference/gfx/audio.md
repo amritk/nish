@@ -2,7 +2,7 @@
 
 # nish/gfx/audio
 
-The sounds a `nish/gfx` game plays: made once with `nish/synth` (or any samples from -1 to 1), added with `gfxAddSound`, and played by id with `gfxPlaySound` on one of `GFX_VOICES` voices, each with its own volume and pan. `gfxPlaySoundWith` also sets how fast the sound runs and a low-pass filter, for a pitch or a sound behind a wall. The voices' sum is held within -1 to 1 by a soft limit that leaves one up to 0.8 as it is, and `gfxMasterVolume` scales it before that limit.
+The sounds a `nish/gfx` game plays: made once with `nish/synth` (or any samples from -1 to 1), added with `gfxAddSound` or `gfxAddSound32`, and played by id with `gfxPlaySound` on one of `GFX_VOICES` voices, each with its own volume and pan. `gfxPlaySoundWith` also sets how fast the sound runs and a low-pass filter, for a pitch or a sound behind a wall. The voices' sum is held within -1 to 1 by a soft limit that leaves one up to 0.8 as it is, and `gfxMasterVolume` scales it before that limit.
 
 ```ts
 import {
@@ -21,6 +21,7 @@ import {
   GFX_VOICE_TABLE,
   GFX_VOICE_WORDS,
   gfxAddSound,
+  gfxAddSound32,
   gfxMasterVolume,
   gfxMute,
   gfxMuted,
@@ -38,6 +39,12 @@ import {
 <scalar-card title="gfx​Add​Sound" icon="phosphor/regular/function" href="#gfxaddsound">
 
 Adds a sound for `gfxPlaySound`: its samples are copied, held to -1 to 1 (NaN as 0), and kept for the rest of the run.
+
+</scalar-card>
+
+<scalar-card title="gfx​Add​Sound32" icon="phosphor/regular/function" href="#gfxaddsound32">
+
+`gfxAddSound` for samples held as `f32[]`: the same sound stores the same samples and is refused for the same reasons.
 
 </scalar-card>
 
@@ -133,6 +140,37 @@ const gfxAddSound: (
 <scalar-field name="samples" type="readonly f64[]" required>
 
 the sound, one channel, as `synthTone` makes it
+
+</scalar-field>
+
+<scalar-field name="rate" type="i32" required>
+
+its sample rate in Hz, `GFX_SOUND_RATE_MIN` to `GFX_SOUND_RATE_MAX`
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the sound's id from 0, or `GFX_NO_SOUND` for no samples, a rate out
+  of range, a `GFX_SOUND_MAX + 1`th sound or one past `GFX_SOUND_SAMPLES_MAX`
+
+</scalar-field>
+
+### gfxAddSound32
+
+`gfxAddSound` for samples held as `f32[]`: the same sound stores the same
+samples and is refused for the same reasons.
+
+```ts
+const gfxAddSound32: (
+  samples: readonly f32[],
+  rate: i32,
+) => i32
+```
+
+<scalar-field name="samples" type="readonly f32[]" required>
+
+the sound, one channel
 
 </scalar-field>
 

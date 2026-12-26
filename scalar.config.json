@@ -2238,6 +2238,36 @@
                               ]
                             }
                           },
+                          "/stream": {
+                            "type": "page",
+                            "title": "stream",
+                            "filepath": "docs/reference/gfx/stream.md",
+                            "head": {
+                              "title": "stream · Nish",
+                              "meta": [{ "property": "og:title", "content": "stream" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/stream"
+                                }
+                              ]
+                            }
+                          },
+                          "/stream.wasm32": {
+                            "type": "page",
+                            "title": "stream.wasm32",
+                            "filepath": "docs/reference/gfx/stream.wasm32.md",
+                            "head": {
+                              "title": "stream.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "stream.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/stream.wasm32"
+                                }
+                              ]
+                            }
+                          },
                           "/texture": {
                             "type": "page",
                             "title": "texture",

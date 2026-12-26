@@ -9313,6 +9313,82 @@ bench's did. It copies one byte past the caller's window before writing the
 content type over it. The `withCapacity` side would leave plaintext, not
 zeroes, in the output if the cipher ever returned without writing.
 
+<!-- mul-high-curve:begin -->
+
+## X25519 on five 51-bit limbs (WP41 S2)
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged.
+
+`std/crypto/x25519.ts` runs its ladder on five 51-bit limbs where the wide
+multiply is one instruction (x86-64 and AArch64), and on the ten 26- and 25-bit
+limbs it had before everywhere else. [The design note](https://github.com/amritk/nish/blob/main/docs/wp41-mul-high.md#s2-x25519-on-five-51-bit-limbs)
+says how. The base is `e669202c`, S2 is that commit with this change, and the
+copy is a byte-identical copy of the base's binary.
+
+Microseconds per operation, median (min–max), over 12 interleaved rounds in
+rotated order, on an Intel(R) Xeon(R) Processor @ 2.30GHz with 4 CPUs, clang
+18.1.3, `--profile speed`, one pinned CPU, 4,000 operations a run. The two runs
+are separate. Every side printed the same checksum. A ratio above 1 is faster
+than the base:
+
+| Run | Workload | Base | Copy | S2 | Copy, ratio | S2, ratio | S2, ratio of minimums |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | x25519 | 83.32 µs (79.77 µs–89.62 µs) | 81.35 µs (79.78 µs–102.11 µs) | 34.38 µs (33.83 µs–36.36 µs) | 1.024x | 2.424x | 2.358x |
+| 1 | x25519-base | 80.78 µs (80.12 µs–92.06 µs) | 80.98 µs (79.73 µs–156.70 µs) | 34.37 µs (33.99 µs–69.83 µs) | 0.998x | 2.350x | 2.357x |
+| 2 | x25519 | 81.27 µs (80.26 µs–140.37 µs) | 82.08 µs (80.13 µs–130.03 µs) | 34.27 µs (33.95 µs–38.82 µs) | 0.990x | 2.371x | 2.364x |
+| 2 | x25519-base | 81.32 µs (79.71 µs–82.40 µs) | 80.69 µs (79.60 µs–97.13 µs) | 34.47 µs (33.89 µs–37.78 µs) | 1.008x | 2.359x | 2.352x |
+
+At the median that is 12,002 to 29,090 op/s for `x25519` in the first run and
+12,305 to 29,178 in the second.
+
+On wasm32 (`--profile wasi`, Node 22.24.0's WASI, 1,000 operations a run, 12
+rounds) nothing changed. The bench's module is the same 176,734 bytes on both
+sides, so the differences below are the machine's noise:
+
+| Workload, wasm32 | Base | Copy | S2 | Copy, ratio | S2, ratio | S2, ratio of minimums |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| x25519 | 333.94 µs (328.91 µs–600.09 µs) | 336.51 µs (328.71 µs–610.46 µs) | 358.10 µs (328.50 µs–630.82 µs) | 0.992x | 0.933x | 1.001x |
+| x25519-base | 406.94 µs (333.30 µs–627.52 µs) | 364.17 µs (331.48 µs–631.15 µs) | 366.18 µs (339.63 µs–641.76 µs) | 1.117x | 1.111x | 0.981x |
+
+Code size, of a program that makes one `x25519` call:
+
+| An x25519 caller | Base | S2 |
+| --- | ---: | ---: |
+| native `.text`, `--profile speed` | 20,850 B | 13,186 B |
+| native `.text`, `--profile size` | 10,261 B | 9,594 B |
+| wasm32 module, `--profile wasi` | 20,027 B | 20,027 B, the same bytes |
+
+Each side builds the bench from its own tree with its own `build/nish`:
+
+```
+export WASI_SYSROOT=/usr
+build/nish bench/crypto/curves/main.ts -o curves/ --link curves.app --profile speed --allow-panics
+build/nish bench/crypto/curves/main.ts -o curvesw/ --link curves.wasm --profile wasi --allow-panics
+taskset -c 2 ./curves.app x25519 32 4000                      # then x25519-base
+node examples/wasi-host.mjs curves.wasm x25519 32 1000        # then x25519-base
+```
+
+Against the other languages, `node bench/crypto/run.mjs --only
+x25519,x25519-base` at `fb17381ce` on the same CPU model (11 rounds, OpenSSL 3.0.13, Go 1.27.5,
+rustc 1.97.0) reads, in op/s at the median:
+
+| Workload | Nish | Nish portable | OpenSSL | OpenSSL portable | Go | Go purego | Rust | Node | Band |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| x25519 | 23,703 | 21,971 | 27,854 | 22,811 | 24,473 | 21,061 | 18,816 | 23,511 | ±10.1% |
+| x25519-base | 28,504 | 24,074 | 28,679 | — | 24,327 | 15,759 | 53,023 | 13,069 | ±13.4% |
+
+For `x25519`, Nish portable is within the band of OpenSSL's portable build, the
+fastest portable twin (1.038x). For `x25519-base` it takes 0.655x the time of Go
+purego's. OpenSSL has no portable `x25519-base`: it runs the same C whatever the
+mask. Rust's `x25519-base` reads a precomputed table, which Nish does not have,
+and is 1.860x ahead here. An earlier run of the same command, whose commit was
+not recorded, read 3.547x with a band of ±21.2%, so the lead is real and its size
+is not settled. The table in
+[Crypto against other languages](#crypto-against-other-languages) is from before
+this change and is left as it was recorded.
+
+<!-- mul-high-curve:end -->
+
 ## WP92 S6: flexbox layout of 10,000 nodes
 
 `bench/ui-layout` lays out one page of exactly 10,000 nodes with

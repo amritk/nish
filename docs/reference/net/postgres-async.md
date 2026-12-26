@@ -84,7 +84,7 @@ Claims a free connection for the calling task, the whole of it: one with no pipe
 
 <scalar-card title="pg​Async​Connect" icon="phosphor/regular/function" href="#pgasyncconnect">
 
-Connects every slot of `pool` that is not connected, one after another, and authenticates each on a `PgConnection` (startup, then SCRAM-SHA-256 or `trust`), which wipes its copy of the password once the proof is made and is then dropped.
+Connects every slot of `pool` that is not connected, one after another, and authenticates each (startup, then SCRAM-SHA-256 or `trust`).
 
 </scalar-card>
 
@@ -166,14 +166,14 @@ refused when a task calls it ("hands `pool` to ..., which may grow it").
 <scalar-detail title="The flow">
 
 `pgAsyncConnect`, in `main` or any function that is not a
-spawned task, connects each slot and runs its startup and SCRAM exchange
-on a `PgConnection`, which then wipes the password and is dropped: the
-pool keeps only the authenticated socket, so it holds no `Secret` and a
-task may be handed it. `pgAsyncClaim` gives a task a ticket for one free
-connection; `pgAsyncQuery` writes Parse, Bind, Execute and Sync in one go
-(the parameters in text, never spliced into the SQL), waits on `writable`
-and `readable` for the socket while the executor runs the others, and reads
-to the ReadyForQuery; `pgAsyncRelease` gives the connection back, or closes
+spawned task, connects each slot and runs its startup and SCRAM exchange,
+reading the caller's password in place: the pool keeps only the
+authenticated socket, so it holds no `Secret` and a task may be handed it.
+`pgAsyncClaim` gives a task a ticket for one free connection;
+`pgAsyncQuery` writes Parse, Bind, Execute and Sync in one go (the
+parameters in text, never spliced into the SQL), waits on `writable` and
+`readable` for the socket while the executor runs the others, and reads to
+the ReadyForQuery; `pgAsyncRelease` gives the connection back, or closes
 it when the query left it unfit to reuse.
 
 </scalar-detail>
@@ -292,7 +292,9 @@ is freed when the task ends, so `Arena.used()` stays where it was across
 thousands of queries. A query awaited outside a task, through a function
 that is handed the pool, keeps what it built until an enclosing scope
 ends (about 9 KB a query, measured while writing
-`tests/link/std_postgres_async_flat`).
+`tests/link/std_postgres_async_flat`). A handshake keeps nothing:
+`pgAsyncConnect` gives back what each one allocated, connected or not, so
+a loop in `main` may reconnect for as long as the program runs.
 
 </scalar-detail>
 
@@ -397,12 +399,12 @@ A ticket (0 or more) for `pgAsyncQuery` and then exactly one
 ### pgAsyncConnect
 
 Connects every slot of `pool` that is not connected, one after another,
-and authenticates each on a `PgConnection` (startup, then SCRAM-SHA-256 or
-`trust`), which wipes its copy of the password once the proof is made and
-is then dropped. Call it from `main` or another function that is not a
-spawned task: it holds the password. A slot that fails stays unconnected;
-call it again to retry. A slot whose SCRAM nonce the operating system
-gives no randomness for fails before it dials: no socket is made.
+and authenticates each (startup, then SCRAM-SHA-256 or `trust`). Call it
+from `main` or another function that is not a spawned task: it holds the
+password. A slot that fails stays unconnected; call it again to retry. A
+slot whose SCRAM nonce the operating system gives no randomness for fails
+before it dials: no socket is made. A handshake's memory is given back
+when the slot is done, connected or not.
 
 ```ts
 const pgAsyncConnect: (
@@ -427,8 +429,8 @@ The startup parameters and caps for the handshake.
 
 <scalar-field name="password" type="Secret&lt;u8[]&gt;" required>
 
-The role's password as UTF-8 bytes; copied for each
-  connection, so the caller wipes its own afterwards.
+The role's password as UTF-8 bytes; read during the call
+  and not kept, so the caller wipes it afterwards.
 
 </scalar-field>
 
