@@ -1798,6 +1798,32 @@ passing it to a Nish function, storing it in a field of another object or
 handing it to the parent's close function is refused, so the child never
 keeps its parent's pointer past the call that opened it.
 
+A `VertexBuffer` also has to close before the `Gpu` it was opened from, and the
+compiler holds you to it. In one block, open the parent first: `using` closes
+in reverse. A function that opens its own `Gpu` cannot return a buffer opened
+from it:
+
+```ts
+const leak = (): VertexBuffer => {
+  using g = new Gpu();
+  return new VertexBuffer(g, 64); // refused: `g` closes as this returns
+};
+```
+
+Take the `Gpu` as a parameter instead, and the caller, who owns it, gets the
+same check. A handle class can own both, with the parent's field declared
+first, since fields close in reverse order too. The compiler does not see a C
+function that stores one open handle inside another, a pointer that C hands back
+as an integer, nor what a function you call left behind in a C struct you passed
+it, so for calls like those the order is yours to keep.
+
+It also refuses some programs that are safe. A parent that keeps a C struct or
+another object in a field may hold on to a child you pass it, so after
+`gpu.submit(frame)` a second buffer opened from that `gpu` once `frame`'s block
+has ended is refused. A function's parameters count as one object in the same
+way: fill one in from a handle, and a handle opened from another after that
+block is refused. Open both handles in one block instead.
+
 A `return` or an
 `orReturn()` first waits for every `scope()`'s tasks, then computes its value,
 then closes the handles and gives back the locks, innermost first, and only
