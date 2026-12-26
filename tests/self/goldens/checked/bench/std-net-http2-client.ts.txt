@@ -1832,13 +1832,15 @@ function Http2ClientConnection.wantsWrite(this: Http2ClientConnection): boolean 
   pointer this: size=280 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Http2ClientConnection.openable(this: Http2ClientConnection): i32 -> @nish.Http2ClientConnection.openable [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: llvm.smax.i64 llvm.smin.i64 nish.Http2ClientConnection.leaving nish_panic_overflow
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.smin.i64 nish.Http2ClientConnection.leaving
   pointer this: size=280 writesThrough=false captured=false passedTo=nish.Http2ClientConnection.leaving#0
   stackSites=0 stackLocals=0
   callee +0:50 Http2ClientConnection.leaving -> @nish.Http2ClientConnection.leaving
-  local +3:11 slots: i64 (const)
-  local +4:11 cap: i64 (const)
+  local +3:11 slots: i32 (const)
+  local +4:11 peer: i32 (const)
+  local +5:11 cap: i32 (const)
+  local +6:11 active: i32 (const)
 function Http2ClientConnection.isDone(this: Http2ClientConnection): boolean -> @nish.Http2ClientConnection.isDone [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Http2ClientConnection.leaving nish.Http2ClientConnection.wantsWrite

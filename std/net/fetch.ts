@@ -2016,7 +2016,9 @@ const httpClientOptionsCopy = (options: HttpOptions): HttpOptions => {
   const distrusted: u8[][] | null = options.distrustSpkiSha256
   copy.maxBodyBytes = options.maxBodyBytes
   copy.rootsPemPath = options.rootsPemPath
-  copy.distrustSpkiSha256 = distrusted === null ? null : distrusted.map((hash) => hash.slice())
+  if (distrusted !== null) {
+    copy.distrustSpkiSha256 = distrusted.map((hash) => hash.slice())
+  }
   copy.outbound = options.outbound
   copy.dns = options.dns
   copy.connectTimeoutMs = options.connectTimeoutMs

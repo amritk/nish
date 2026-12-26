@@ -209,7 +209,9 @@ wait on the peer, and `totalTimeoutMs`, when set, for the whole fetch,
 redirects and body included. Only the last of them ends a fetch whose
 server drips one byte a second, or answers with HTTP/2 PING frames alone:
 each byte starts `readTimeoutMs` again. On a connection that several async
-fetches share, only a fetch's own frames do.
+fetches share, only a fetch's own frames do; one still waiting for a stream
+of it starts again with every byte that comes while another's request is on
+it, and when that request ends.
 
 <scalar-detail title="HTTP/2">
 
@@ -563,9 +565,10 @@ An https connection on which the server chose HTTP/2 is shared: fetches to
 one origin run on it at the same time, as many as the server allows and no
 more than 100. A fetch past that waits until another ends, and so does one
 that finds the connection still being opened; `maxParked` bounds how many
-wait. When a fetch on it times out and the server has been silent for that
-fetch's `readTimeoutMs` with a request to answer, the connection takes no
-more fetches.
+wait. When a fetch on it times out or is cancelled, and the server has left
+a request unanswered without a word for that fetch's `readTimeoutMs`, the
+connection takes no more fetches. With `readTimeoutMs` 0 that is half its
+`totalTimeoutMs`, or 30 seconds when that is 0 too.
 
 Fetches share a connection only when their origin, proxy, trust roots,
 distrusted keys, outbound policy and response header limit are all the same.
@@ -584,8 +587,8 @@ class FetchPool
 | --- | --- |
 | `new FetchPool(maxIdlePerOrigin: i32 = 4)` | An empty pool. |
 | `maxIdlePerOrigin: i32` | The most idle connections kept for one route (origin, or proxy). |
-| `maxParked: i32` | The most fetches that wait for one shared HTTP/2 connection, 1024 unless set; the next is answered `HTTP_E_POOL_FULL`. Each that waits uses a file descriptor, so a process allowed fewer runs out of those first, and the fetch is answered `HTTP_E_IO`. |
-| `close(): void` | Closes every idle connection; the pool can still keep new ones. A shared connection in use takes no further fetch, and closes when its last ends. |
+| `maxParked: i32` | The most fetches that wait for one shared HTTP/2 connection, 1024 unless set; the next is answered `HTTP_E_POOL_FULL`. A request the server sent back unprocessed is not refused: it waits even when that makes more. The first fetches to an https origin wait for its connection as well, before anyone knows whether the server speaks HTTP/2.<br><br>Each that waits uses a file descriptor, and each shared connection five, so a process allowed fewer runs out of those first, and the fetch is answered `HTTP_E_IO`. |
+| `close(): void` | Closes every idle connection; the pool can still keep new ones. A shared connection in use, or still being opened, takes no further fetch, and closes when its last ends. |
 | `idle(): i32` | How many idle connections the pool holds, shared ones without a fetch included. |
 
 ### FetchResponse

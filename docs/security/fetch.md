@@ -331,15 +331,21 @@ server's SETTINGS arrive (`the server never saw more than its 4 streams`). At mo
 `maxParked` fetches (1024) wait for a stream or for the connection to open; the
 next is answered `HTTP_E_POOL_FULL` before anything is sent (`with 4 streams
 open and 2 fetches waiting, 3 more are answered HTTP_E_POOL_FULL at once`, `the
-3 refused were never sent`). The line forms before the server's choice of
+3 refused were never sent`).
+
+The line forms before the server's choice of
 protocol is known, so it bounds the first fetches to a server that then picks
 HTTP/1.1 too. A request the server left unprocessed waits again without being
 counted, so those waiting can pass `maxParked` by as many as were running
 (`with the line full, a GOAWAY that processed nothing has all 8 answered, none
-HTTP_E_POOL_FULL`). A fetch in line is held to its own deadlines (`with no
+HTTP_E_POOL_FULL`).
+
+A fetch in line is held to its own deadlines (`with no
 stream allowed, readTimeoutMs ends the wait of a fetch in line though PINGs
 arrive`), and one whose turn comes too late is not sent (`a request whose turn
-comes after its totalTimeoutMs is not sent`). A pool has places for 64 shared
+comes after its totalTimeoutMs is not sent`; the wait's own timer nearly always
+ends it first, so no check fails without the last look at the clock before it is
+sent). A pool has places for 64 shared
 connections; with all in use, another key's fetch gets a connection of its own,
 which no check reaches.
 
@@ -370,10 +376,12 @@ on the same connection`).
 it out of the pool when the server has been silent for that fetch's
 `readTimeoutMs` with a request to answer (`a connection that went silent takes no
 further fetch`, `short deadlines give up a connection silent for readTimeoutMs`).
+
 With `readTimeoutMs` at 0 it is half of `totalTimeoutMs`, or 30 seconds with
 neither (`with only totalTimeoutMs, a connection that went silent takes no
 further fetch`), and a cancelled fetch asks the same (`nor when the fetch it left
 unanswered was cancelled`).
+
 The silence counts from the first request sent after the server's last bytes.
 A `totalTimeoutMs` that ends sooner does not (`a fetch whose own deadline is short
 leaves the connection to the others`), and neither does a fetch that times out
