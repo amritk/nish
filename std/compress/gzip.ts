@@ -84,8 +84,9 @@ export const GZIP_ERR_SIZE: i32 = -11
  * nothing more until `start` begins another. Answered after `finish` has
  * returned the trailer, and from a call whose compression overran the room
  * `bound` promised, which leaves the body cut short: its output so far is
- * not a gzip member. Codes from -16 to -19 are left to
- * `nish/compress/deflate`.
+ * not a gzip member. `nish/compress/inflate-reader`'s `InflateReader` answers
+ * it from `feed` and `read` before a body is begun, and from `feed` after
+ * `endInput`. Codes from -16 to -19 are left to `nish/compress/deflate`.
  */
 export const GZIP_ERR_FINISHED: i32 = -20
 
@@ -94,15 +95,17 @@ export const GZIP_ERR_FINISHED: i32 = -20
  * `GzipCompressor.compress` and `compressSmall`,
  * `GzipFixedCompressor.compress`, `gzipInto`,
  * `GzipDecompressor.decompress`, `GzipWriter.write`, `flush` and `finish`,
- * and `GzipReader.feed` and `read`. It changes no state: the call may be
- * made again with a window that fits.
+ * and the `feed` and `read` of `GzipReader` and of
+ * `nish/compress/inflate-reader`'s `InflateReader`, whose `read` answers it
+ * for a `max` below 1 too. It changes no state: the call may be made again
+ * with a window that fits.
  */
 export const GZIP_ERR_WINDOW: i32 = -21
 
-/** `GzipReader`: no more output yet; give it input. */
+/** `GzipReader` and `InflateReader`: no more output yet; give it input. */
 export const GZIP_NEED_INPUT: i32 = 0
 
-/** `GzipReader`: the stream has ended and every byte of it was read. */
+/** `GzipReader` and `InflateReader`: the stream has ended and every byte of it was read. */
 export const GZIP_END: i32 = -100
 
 /** The gzip header's and trailer's bytes. */
@@ -198,9 +201,11 @@ const gzipWriteHeader = (out: u8[], at: i32, level: i32): i32 => {
 /**
  * How far `gzipReadHeader` got through the name and comment of a header whose
  * input ended inside them, so that reading it again with more input goes on
- * from there and looks at each of their bytes once.
+ * from there and looks at each of their bytes once. It serves std's own
+ * readers; a program reads gzip with `GzipReader` or
+ * `nish/compress/inflate-reader`'s `InflateReader`.
  */
-class GzipHeaderScan {
+export class GzipHeaderScan {
   /** The flag of the last of the two fields to have ended: 0, 8 (FNAME) or 16 (FCOMMENT). */
   field: i32 = 0
   /**
@@ -221,9 +226,18 @@ class GzipHeaderScan {
  * stream after it, `DEFLATE_ERR_TRUNCATED` when the input ends inside it,
  * or `GZIP_ERR_HEADER`. After `DEFLATE_ERR_TRUNCATED` the same header may be
  * read again with more input and the same `scan`; `scan` is `reset` before
- * each member.
+ * each member. It serves std's own readers; a program reads gzip with
+ * `GzipReader` or `nish/compress/inflate-reader`'s `InflateReader`.
+ *
+ * @param crc Computes the header's own checksum, when it has one.
+ * @param src The array that holds the header.
+ * @param p Where in `src` the header starts.
+ * @param end One past the last byte of input in `src`.
+ * @param scan How far an earlier call for this header got.
+ * @returns The index in `src` of the byte after the header, or a negative
+ *   code: `DEFLATE_ERR_TRUNCATED` or `GZIP_ERR_HEADER`.
  */
-const gzipReadHeader = (crc: Crc32, src: u8[], p: i32, end: i32, scan: GzipHeaderScan): i32 => {
+export const gzipReadHeader = (crc: Crc32, src: u8[], p: i32, end: i32, scan: GzipHeaderScan): i32 => {
   // Positions are added in i64 and every byte is read through `gzipByte`:
   // the callers' windows lie inside `src`, but the prover does not carry
   // that into this function. Each step is checked against `end` before it

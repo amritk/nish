@@ -1,0 +1,86 @@
+PASS  gzip -n: sizes of piece that go wrong
+PASS  gzip -N, a name and a date: sizes of piece that go wrong
+PASS  gzip -1: sizes of piece that go wrong
+PASS  gzip -9: sizes of piece that go wrong
+PASS  gzip, two members: sizes of piece that go wrong
+PASS  gzip, an empty file: sizes of piece that go wrong
+PASS  gzip, empty members around one: sizes of piece that go wrong
+PASS  gzip, more than the window: sizes of piece that go wrong
+PASS  gzip, a member after more than the window: sizes of piece that go wrong
+PASS  zlib: sizes of piece that go wrong
+PASS  bare DEFLATE: sizes of piece that go wrong
+PASS  gzip: sets of optional header fields that go wrong
+PASS  gzip, a header as long as the buffer: sizes of piece that go wrong
+PASS  gzip: cuts not told as truncated
+PASS  gzip with every field: cuts not told as truncated
+PASS  zlib: cuts not told as truncated
+PASS  bare DEFLATE: cuts not told as truncated
+PASS  two members cut between them are one
+PASS  two members cut in the second
+PASS  gzip: damaged trailer bytes let through
+PASS  zlib: damaged trailer bytes let through
+PASS  the second member's damage is found
+PASS  gzip: a damaged first byte
+PASS  gzip: a method that is not DEFLATE
+PASS  gzip: a reserved flag
+PASS  gzip: a wrong header checksum
+PASS  gzip: a header a byte longer than the buffer
+PASS  gzip: a zlib body is not one
+PASS  gzip: bytes after the last member
+PASS  zlib: a byte after the trailer
+PASS  bare DEFLATE: a byte after the stream
+PASS  zlib: a preset dictionary
+PASS  a match into the member before
+PASS  a match into a member still in the window
+PASS  a reserved block type
+PASS  a stored length that does not match
+PASS  code lengths that are no code
+PASS  a length code that is not used
+PASS  a match before the first byte
+PASS  a gzip body as long as the limit
+PASS  a zlib body as long as the limit
+PASS  a bare body as long as the limit
+PASS  a gzip body one byte past the limit
+PASS  a zlib body one byte past the limit
+PASS  a bare body one byte past the limit
+PASS  two members as long as the limit
+PASS  two members one byte past the limit
+PASS  200,000 zeros as long as the limit
+PASS  200,000 zeros one byte past the limit
+PASS  no more than the limit was handed out
+PASS  a negative limit allows an empty body
+PASS  a negative limit allows nothing more
+PASS  before a body: bad windows let through
+PASS  before a body: read
+PASS  before a body: feed
+PASS  before a body: room
+PASS  before a body: read after endInput
+PASS  before input: bad windows let through
+PASS  before input: read
+PASS  before input: room
+PASS  feed of no bytes
+PASS  feed of half the body
+PASS  room after half the body
+PASS  a read of three bytes
+PASS  which land where they were asked for
+PASS  mid-body: bad windows let through
+PASS  feed of the rest
+PASS  after endInput: feed
+PASS  after endInput: room
+PASS  the body ends
+PASS  with nothing lost to the misuse
+PASS  after the end: read
+PASS  after the end: bad windows let through
+PASS  feed takes what fits
+PASS  a full buffer takes nothing
+PASS  a full buffer has no room
+PASS  zeros are not gzip
+PASS  after a failure: read
+PASS  after a failure: feed
+PASS  after a failure: room
+PASS  after a failure: bad windows let through
+PASS  after a failure: feed after endInput
+PASS  a new body after a failure
+PASS  a new body over one half read
+PASS  a one-byte body is not read past its end
+inflate reader: 85 passed, 0 failed, 0 skipped
