@@ -532,6 +532,7 @@ export class ScaleController {
  * own: `render(storage, part)` draws a frame, and `poll()` runs at the top of
  * every frame callback, before the frame is due or not; `after()` runs once a
  * frame is presented, when the module has said all it will before the next.
+ * `sound()` runs just before it, for the sound the frame pushed.
  * Under `GFX_RUN_CONTINUOUS` a frame runs every callback; under
  * `GFX_RUN_WAIT_EVENTS` no callback is scheduled until `request()` (an event,
  * a resize) or a `requestRedraw()` the module made asks, any number of asks
@@ -574,6 +575,7 @@ export const createGfxLoop = ({
   render = () => {},
   ready = () => null,
   poll = () => {},
+  sound = () => {},
   after = () => {},
   keepPolling = () => false,
   requestFrame = (f) => globalThis.requestAnimationFrame(f),
@@ -662,6 +664,7 @@ export const createGfxLoop = ({
     } else if (observes && !(fixed > 0)) {
       controller.observe(now() - startMs);
     }
+    sound();
     after();
     if (takeRedraw()) {
       sched.request();
@@ -3433,7 +3436,6 @@ const audioFor = async (game, Context) => {
       voices.play();
       stream?.play();
     },
-    // What the frame pushed is scheduled now, not a frame later.
     after: () => stream?.play(),
     close: () => {
       stream?.close();
@@ -3745,10 +3747,9 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
       }
       audio.play();
     },
-    after: () => {
-      audio.after();
-      look.after();
-    },
+    // What the frame pushed is scheduled now, not a frame later.
+    sound: audio.after,
+    after: look.after,
     keepPolling: input.anyPad,
     onError: fail,
     // A frame's time runs to the GPU finishing its work, the cost the

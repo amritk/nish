@@ -5,11 +5,12 @@
 // The browser's half runs in Node against a fake clock (tests/gfx/
 // stream-run.mjs), and in Chromium against an OfflineAudioContext
 // (tests/gfx/stream-page.mjs), whose samples are the ones a speaker would get.
+// tests/gfx/stream-wiring.mjs asks when startGfx calls that half.
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { demoKit } from "../demo-kit.js"
-import { runScript, writePage } from "./audio.js"
+import { runScript, writePage, writePages } from "./audio.js"
 import { gfxPrefix } from "./game.js"
 
 const GFX_SKIP =
@@ -472,6 +473,45 @@ const pageChecks = ({ check, buildDir }) => {
   }
 }
 
+// Each edits page-gfx.mjs, and names the case of stream-wiring.mjs it fails.
+const WIRING_MUTANTS = [
+  [
+    "the play after a frame",
+    "a frame's sound is scheduled when the frame ends",
+    ["    sound: audio.after,\n", ""],
+  ],
+  ["the call at a frame's end", "a frame's sound is scheduled when the frame ends", ["    sound();\n", ""]],
+  ["the play before a frame", "a step finds the lead of the clock as it is", ["      stream?.play();\n", ""]],
+  ["the stop of the stream", "a stopped game's stream stops", ["      stream?.close();\n", ""]],
+]
+
+const wiringChecks = ({ check, buildDir }) => {
+  const dir = freshDir(buildDir, "gfx-stream-wiring")
+  const script = path.join(import.meta.dirname, "..", "stream-wiring.mjs")
+  const run = (name, edits) => {
+    const { file, why } = writePages(dir, name, edits)
+    return file === null ? { got: null, why } : runScript(script, [file])
+  }
+  const page = run("page", [])
+  const { errors, ...cases } = page.got ?? {}
+  check(
+    "gfx stream: startGfx answers 3 cases of a game that streams",
+    Object.keys(cases).length === 3 && errors.length === 0,
+    page.why || JSON.stringify(page.got)
+  )
+  for (const [name, answer] of Object.entries(cases)) {
+    check(`gfx stream: page-gfx.mjs: ${name}`, answer === true, String(answer))
+  }
+  WIRING_MUTANTS.forEach(([guard, name, edit], i) => {
+    const { got, why } = run(`mutant-${i}`, [edit])
+    check(
+      `gfx stream: a page-gfx.mjs that drops ${guard} fails "${name}"`,
+      got?.[name] === false && got.errors.length === 0,
+      why || JSON.stringify(got)
+    )
+  })
+}
+
 // Every frame of a browser's render follows the last, on both sides.
 const seamless = (heard) =>
   heard?.from === 256 && heard.joined === heard.frames && heard.heard === heard.frames && heard.dry === 0
@@ -514,6 +554,7 @@ const renderChecks = ({ check, skip, buildDir }) => {
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
   pageChecks(helpers)
+  wiringChecks(helpers)
   renderChecks(helpers)
   const prefix = gfxPrefix(helpers.root)
   if (!helpers.has("clang") || prefix === null) {
