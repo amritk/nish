@@ -26,6 +26,13 @@
  * header: a key whose `alg` disagrees with its type refuses the whole set, and
  * the verifier refuses a token whose header names any other algorithm.
  *
+ * **A weak RSA key is taken with a warning.** An RSA key whose modulus has the
+ * ROCA fingerprint (CVE-2017-15361, `rsaIsRoca` in `nish/crypto/rsa`) can be
+ * factored far faster than its size suggests, and whoever factors it signs any
+ * token. Only the issuer can replace it, and refusing it would refuse every
+ * token it signs, so it still verifies: `OidcKeySet.weakKids` names it, and
+ * `OidcKeys` writes one line to standard error when a refresh first takes it.
+ *
  * **Fetches are synchronous and happen only where the caller asks.**
  * `oidcDiscover` and `OidcKeys.refresh` each make one blocking GET, bounded by
  * `OidcOptions.timeoutMs`; `OidcKeys.key` and `oidcVerify` never fetch. A
@@ -60,6 +67,7 @@ import {
   jwtRsaKeyParts,
 } from "nish/crypto/jwt"
 import { base64urlDecode } from "nish/crypto/base64url"
+import { RsaPublicKey, rsaIsRoca } from "nish/crypto/rsa"
 import {
   FetchSyncClient,
   HTTP_E_BODY_TOO_LARGE,
@@ -219,11 +227,18 @@ export class OidcKeySet {
   keys: JwtKey[]
   /** Each key's `kid`; `""` for a key with none. */
   kids: string[]
+  /**
+   * The `kid` of each key taken whose RSA modulus has the ROCA fingerprint
+   * (CVE-2017-15361), in the set's order; `""` for a key with none. The key
+   * is in `keys` and verifies like any other.
+   */
+  weakKids: string[]
 
   /** An empty set, `OIDC_OK`; `oidcParseJwks` is the way to fill one. */
   constructor() {
     this.keys = []
     this.kids = []
+    this.weakKids = []
   }
 
   /**
@@ -740,6 +755,8 @@ const oidcEntry = (json: JsonDocument, o: JsonValue): OidcEntry => {
  * - Two keys taken with the same `kid`, or two without one, refuse the set
  *   (`OIDC_ERR_DUPLICATE_KID`), and a set where none is taken is
  *   `OIDC_ERR_NO_KEYS`.
+ * - An RSA key with the ROCA fingerprint (CVE-2017-15361) is taken, and its
+ *   `kid` is listed in the set's `weakKids`. Nothing is printed here.
  *
  * @param doc The JWK Set's bytes.
  * @returns The set; its `error` is `OIDC_OK` or the reason it was refused.
@@ -777,6 +794,10 @@ export const oidcParseJwks = (doc: u8[]): OidcKeySet => {
       }
       set.keys.push(key)
       set.kids.push(entry.kid)
+      const rsa: RsaPublicKey | null = key.rsa
+      if (rsa !== null && rsaIsRoca(rsa)) {
+        set.weakKids.push(entry.kid)
+      }
     }
   }
   if (set.count() === 0) {
@@ -955,7 +976,8 @@ export class OidcKeys {
   /**
    * Take `doc` as the key set when a refresh is due, without fetching: for a
    * caller that fetches the set its own way, and for tests. Counts as a
-   * fetch for the rate limit.
+   * fetch for the rate limit. Writes a line to standard error for each key
+   * with the ROCA weakness that the last set did not hold, as `refresh` does.
    *
    * @param doc The JWK Set's bytes, or null when the fetch failed.
    * @param cacheControl The response's `Cache-Control`, or null.
@@ -986,6 +1008,10 @@ export class OidcKeys {
    * `OIDC_MAX_JWKS_BYTES`, and under `options.jwksOutbound` when the
    * `jwks_uri` is on another origin than the issuer. Call it once at
    * start-up and then from the server's own loop or timer.
+   *
+   * A key with the ROCA weakness (`OidcKeySet.weakKids`) is taken, and one
+   * line on standard error names it unless the last set listed its `kid` as
+   * weak already.
    *
    * @param now The current time, in seconds since 1970.
    * @returns `OIDC_SKIPPED` when no refresh is due, `OIDC_OK` when a set was
@@ -1114,6 +1140,24 @@ export class OidcKeys {
     this.wanted = false
   }
 
+  /**
+   * Write one line to standard error for each weak key of `next` whose `kid`
+   * was not a weak key's in the set it replaces, so the refreshes that follow
+   * do not repeat it. A `kid` is printable ASCII and the issuer is the
+   * program's own setting, so neither can forge a line.
+   */
+  private warnWeak(next: OidcKeySet): void {
+    const last: OidcKeySet | null = this.set
+    for (const kid of next.weakKids) {
+      if (last === null || last.weakKids.indexOf(kid) < 0) {
+        const which: string = kid === "" ? "the RSA key without a kid" : `the RSA key "${kid}"`
+        console.error(
+          `nish/net/oidc: ${this.meta.issuer}: ${which} has the ROCA weakness (CVE-2017-15361) and can be factored far faster than its size suggests; it is still accepted, so ask the issuer to replace it`
+        )
+      }
+    }
+  }
+
   /** Take `doc` as the set when it parses; otherwise keep the last one. */
   private take(doc: u8[], cacheControl: string | null, now: i64): i32 {
     const next: OidcKeySet = oidcParseJwks(doc)
@@ -1121,6 +1165,7 @@ export class OidcKeys {
     if (next.error !== OIDC_OK) {
       return next.error
     }
+    this.warnWeak(next)
     this.set = next
     this.freshUntil = now + oidcLifetime(cacheControl)
     this.hardUntil = this.freshUntil + OIDC_STALE_GRACE
