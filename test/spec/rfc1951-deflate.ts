@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 083c26074a56ee99c52e5656d594145e71c70e3e4e4a968f2ba990df234077fd
+// vector-contract-sha256: 9d7e27f55b4d3040dd95016ce60fdfa7cacd96d3a01752ae1e2e9c9e3aff52d8
 
 import { Suite } from "nish/testing";
 import { deflateCompress, deflateDecompress } from "nish/compress/deflate";
@@ -1673,6 +1673,72 @@ const clause_NO_DISTANCE = (t: Suite): boolean => {
 };
 
 /**
+ * the same with no byte after it: DEFLATE_ERR_SYMBOL
+ *
+ * R-ONE-DISTANCE — RFC 1951 §3, DEFINITION:
+ *   If only one distance code is used, it is encoded using one bit, not zero
+ *   bits; in this case there is a single code length of one, with one unused
+ *   code.
+ */
+const clause_UNUSED_DISTANCE_LAST = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f517a"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[UNUSED-DISTANCE-LAST] the same with no byte after it: DEFLATE_ERR_SYMBOL (R-ONE-DISTANCE)", `${of.why}`);
+  }
+  return t.eqStr("[UNUSED-DISTANCE-LAST] the same with no byte after it: DEFLATE_ERR_SYMBOL (R-ONE-DISTANCE)", hexOrNull(o_r), "null");
+};
+
+/**
+ * the same with 64 bytes after it: DEFLATE_ERR_SYMBOL
+ *
+ * R-ONE-DISTANCE — RFC 1951 §3, DEFINITION:
+ *   If only one distance code is used, it is encoded using one bit, not zero
+ *   bits; in this case there is a single code length of one, with one unused
+ *   code.
+ */
+const clause_UNUSED_DISTANCE_EARLY = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f517a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[UNUSED-DISTANCE-EARLY] the same with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-ONE-DISTANCE)", `${of.why}`);
+  }
+  return t.eqStr("[UNUSED-DISTANCE-EARLY] the same with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-ONE-DISTANCE)", hexOrNull(o_r), "null");
+};
+
+/**
+ * a match in a block with no distance codes, with no byte after it: DEFLATE_ERR_SYMBOL
+ *
+ * R-NO-DISTANCE — RFC 1951 §3, DEFINITION:
+ *   One distance code of zero bits means that there are no distance codes
+ *   used at all (the data is all literals).
+ */
+const clause_NO_DISTANCE_LAST = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f5158"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[NO-DISTANCE-LAST] a match in a block with no distance codes, with no byte after it: DEFLATE_ERR_SYMBOL (R-NO-DISTANCE)", `${of.why}`);
+  }
+  return t.eqStr("[NO-DISTANCE-LAST] a match in a block with no distance codes, with no byte after it: DEFLATE_ERR_SYMBOL (R-NO-DISTANCE)", hexOrNull(o_r), "null");
+};
+
+/**
+ * the same with 64 bytes after it: DEFLATE_ERR_SYMBOL
+ *
+ * R-NO-DISTANCE — RFC 1951 §3, DEFINITION:
+ *   One distance code of zero bits means that there are no distance codes
+ *   used at all (the data is all literals).
+ */
+const clause_NO_DISTANCE_EARLY = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f515800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[NO-DISTANCE-EARLY] the same with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-NO-DISTANCE)", `${of.why}`);
+  }
+  return t.eqStr("[NO-DISTANCE-EARLY] the same with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-NO-DISTANCE)", hexOrNull(o_r), "null");
+};
+
+/**
  * a match before any output: DEFLATE_ERR_DISTANCE
  *
  * R-DISTANCE — RFC 1951 §3, DEFINITION:
@@ -1768,6 +1834,74 @@ const clause_DISTANCE_UNDER = (t: Suite): boolean => {
     return t.fail("[DISTANCE-UNDER] incomplete distance codes: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
   }
   return t.eqStr("[DISTANCE-UNDER] incomplete distance codes: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", hexOrNull(o_r), "null");
+};
+
+/**
+ * literal/length codes over-subscribed by one code of 15 bits: DEFLATE_ERR_HUFFMAN
+ *
+ * R-CODE-SET — rfc1951-deflate §6, MUST:
+ *   deflateDecompress MUST return null for a dynamic block whose code
+ *   lengths are over-subscribed, whose code lengths are incomplete (one
+ *   distance code of one bit aside), or whose end of block has no code.
+ */
+const clause_LITERAL_OVER_15 = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("0def019224499224cb9e958845cd23ab67dfff973fc0272416358fac9e7dff030000000000000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[LITERAL-OVER-15] literal/length codes over-subscribed by one code of 15 bits: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
+  }
+  return t.eqStr("[LITERAL-OVER-15] literal/length codes over-subscribed by one code of 15 bits: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", hexOrNull(o_r), "null");
+};
+
+/**
+ * literal/length codes one code of 15 bits short of complete: DEFLATE_ERR_HUFFMAN
+ *
+ * R-CODE-SET — rfc1951-deflate §6, MUST:
+ *   deflateDecompress MUST return null for a dynamic block whose code
+ *   lengths are over-subscribed, whose code lengths are incomplete (one
+ *   distance code of one bit aside), or whose end of block has no code.
+ */
+const clause_LITERAL_UNDER_15 = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("0def019224499224cb9e958845cd23ab67dfed0ff0098945cd23ab67dfff0000000000000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[LITERAL-UNDER-15] literal/length codes one code of 15 bits short of complete: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
+  }
+  return t.eqStr("[LITERAL-UNDER-15] literal/length codes one code of 15 bits short of complete: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", hexOrNull(o_r), "null");
+};
+
+/**
+ * distance codes over-subscribed by one code of 15 bits: DEFLATE_ERR_HUFFMAN
+ *
+ * R-CODE-SET — rfc1951-deflate §6, MUST:
+ *   deflateDecompress MUST return null for a dynamic block whose code
+ *   lengths are over-subscribed, whose code lengths are incomplete (one
+ *   distance code of one bit aside), or whose end of block has no code.
+ */
+const clause_DISTANCE_OVER_15 = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("0df0019224499224cb9e958845cd23ab67df3ffd013e21b1a87964f5ecfbff030000000000000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[DISTANCE-OVER-15] distance codes over-subscribed by one code of 15 bits: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
+  }
+  return t.eqStr("[DISTANCE-OVER-15] distance codes over-subscribed by one code of 15 bits: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", hexOrNull(o_r), "null");
+};
+
+/**
+ * distance codes one code of 15 bits short of complete: DEFLATE_ERR_HUFFMAN
+ *
+ * R-CODE-SET — rfc1951-deflate §6, MUST:
+ *   deflateDecompress MUST return null for a dynamic block whose code
+ *   lengths are over-subscribed, whose code lengths are incomplete (one
+ *   distance code of one bit aside), or whose end of block has no code.
+ */
+const clause_DISTANCE_UNDER_15 = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("0dee019224499224cb9e958845cd23ab67df3ffd013e21b1a87964f5ecfb0000000000000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[DISTANCE-UNDER-15] distance codes one code of 15 bits short of complete: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
+  }
+  return t.eqStr("[DISTANCE-UNDER-15] distance codes one code of 15 bits short of complete: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", hexOrNull(o_r), "null");
 };
 
 /**
@@ -1878,7 +2012,7 @@ const clause_REPEAT_ZERO_PAST = (t: Suite): boolean => {
  */
 const clause_HLIT_287 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("f500000000000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("f5c0010900000080a0adfe3fe11304"), 70000);
   if (of.why.length > 0) {
     return t.fail("[HLIT-287] 287 literal/length codes: DEFLATE_ERR_HUFFMAN (R-CODE-COUNT)", `${of.why}`);
   }
@@ -1894,7 +2028,7 @@ const clause_HLIT_287 = (t: Suite): boolean => {
  */
 const clause_HLIT_288 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("fd00000000000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("fdc0010900000080a0adfe3fe11404"), 70000);
   if (of.why.length > 0) {
     return t.fail("[HLIT-288] 288 literal/length codes: DEFLATE_ERR_HUFFMAN (R-CODE-COUNT)", `${of.why}`);
   }
@@ -1910,7 +2044,7 @@ const clause_HLIT_288 = (t: Suite): boolean => {
  */
 const clause_HDIST_31 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("051e000000000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05de010900000080a0adfe3f210000000000000020"), 70000);
   if (of.why.length > 0) {
     return t.fail("[HDIST-31] 31 distance codes: DEFLATE_ERR_HUFFMAN (R-CODE-COUNT)", `${of.why}`);
   }
@@ -1926,7 +2060,7 @@ const clause_HDIST_31 = (t: Suite): boolean => {
  */
 const clause_HDIST_32 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("051f000000000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05df010900000080a0adfe3f210000000000000080"), 70000);
   if (of.why.length > 0) {
     return t.fail("[HDIST-32] 32 distance codes: DEFLATE_ERR_HUFFMAN (R-CODE-COUNT)", `${of.why}`);
   }
@@ -2928,6 +3062,502 @@ const clause_P_ROUND_TRIP_RUNS = (t: Suite): boolean => {
 };
 
 /**
+ * the same for a text, then the text again with a byte put in and its halves swapped
+ *
+ * R-DEFLATE — rfc1951-deflate §3, MUST:
+ *   deflateCompress MUST write a raw DEFLATE stream that holds the window's
+ *   bytes, at every level from 0 to 9.
+ *
+ * R-INFLATE — rfc1951-deflate §5, MUST:
+ *   deflateDecompress MUST write the bytes a raw DEFLATE stream holds and
+ *   return the index one past the last of them.
+ */
+const clause_P_ROUND_TRIP_EDIT = (t: Suite): boolean => {
+  const table_s: string[] = [
+    "gebcafehfdbdggc",
+    "hceaddbeffef",
+    "abbcfabfacfha",
+    "fagdhbfbfcgacachagheghdhbdahdhdbcddcadeaccgfgheghgfehhcadbf",
+    "dbhefhgbbedfgcfdacbcafhchdaahagaabdbbfcfgaaghebfhgdhhacghgga",
+    "dcfhdddghfdhaad",
+    "agchdfgfbbggfghfecbadcfbbcghcfdggafe",
+    "aggagghbbhgfdgbghfbfhgdgaaedeaegcf",
+    "gafdhgeaffdfggfghehfhdcga",
+    "agbccefaccadbdhcffdhhfdfacfaheabgdbecfccbbfbbfahhhgcffcfea",
+    "cadffdcfaagfdgbghgfbh",
+    "cgcbedddfehch",
+    "ccgcchbgadbfbaafgebhcbabbafggacfdaffb",
+    "fhbgecfcheahbgbga",
+    "dddbhahgeddadacbf",
+    "adhfbchaahffcddafaedahhehcefcaeegagghdhebchf",
+    "dcbhgagefcged",
+    "gddegcgcghhcgcedheaagfadhhcdfefgbhaagecheggbfeddhacfb",
+    "cffegahgehcfdhecbedfgadachfhhdh",
+    "ddhecehbccgcehhfhffefhggbdddbecfcbdcbafdbgbgfafchefffghc",
+    "bcagfdhhdgdefbffhbabgdcbdfffggdhhefgbfbf",
+    "afghbfgbcbagahgcdcchageahgadhccdfedbeeceagbcfagfecfbcffbe",
+    "edfhfebfcgagfgcedfdf",
+    "ddgbfgbaffdcbcbcgfgecfgebdhhaeefdgfcdgacaebedfgc",
+    "efcaachdfbchbghafchhabffbcdhcdfaccdghahhbhbhfebdadedbfabd",
+    "hbgeeagdeehdeefccafabbdcffedefccafccfeggcfcabdhbeafgafag",
+    "afefdccccccgcaacbhbebdcggehggggagb",
+    "ahhdbfgaggdhgcgbgfheadbeeegabbahhhfccadddhfgheedbcebhhg",
+    "ddgcaahbcefeahhdaahafddaecgb",
+    "aghbaehdfcfggcabbhcecce",
+    "heegabcafbfegfbhchfbfhfgfdccaahghgh",
+    "feacgfdafeagcebcbegac",
+    "hhbeddahdgffhgecahgcgceebdhbbdcehchbaggcgcddehaeehcccdcggeed",
+    "fgaagcdcafdcegchdffheaafghaehagddcfegcbhdc",
+    "cbecabdadggeacaafaacedadgfgbbdfeeachfedagcgggggde",
+    "cehaedcfdcgbfhecegheeeegdcaebbbbfdfccecefchdedg",
+    "dheafcdhehfbgceddbhbegeh",
+    "fbgddbggfhfcfg",
+    "dbfdeggedhgadcgchegfahddgd",
+    "gedcgfghgfdeafhecfbhcehcghheffefheaehdfhfgehec",
+    "cdcadcbcfcefbaahcgefddhdebb",
+    "fcdfdbcgabggcddafhghcchgbfebgggcedbadccdeaffdagbbd",
+    "cfafgedffgdadbdgbcfgggdgabddeahbdcachddgbghdbgfgec",
+    "hccbgbfdbddgfcbgedeeffdchdbabeheccghhcfhdecaeabdeabcehfaade",
+    "bfgcdcbedheedccgafbgdeaacgbafaacgbcbhbhadccedgbhahcadfc",
+    "dbgaedgdbgfcdgachgacefbfffhgebgegfafffeacbdfccccbefc",
+    "abcfheccbgdbhbbe",
+    "bebgfedbcbafbfbbacageeddbbgcahaadfagbhbfdaddaeagcecabcff",
+    "dbhbgafedccgcf",
+    "chccaheefcaggeaabbbbhheaeegedchachaaffbgegeechf",
+    "aghheadahgeeeaebahfegcgbdbbehbccgabegdddgbgg",
+    "dbehdghgehgfbhdhgbfhhbaehhfhddh",
+    "dbgccbefefebehffcgchfccbecfafbfebhehccah",
+    "eagffbeehgfbcgdhhgfdbcfadagbaggecdafghfdbhbegegfbg",
+    "gbcffhgghdbedegcdgeaaecggdaadhgagffcgaebfccebhheghege",
+    "gcbbacafcccefeadccfgfbhfehghfdegbdcdb",
+    "eefgcddgfdhcggecdabbbahggfcfbbfdehbdecffbbac",
+    "aheghdaehbccedcdeefaccceedhcbhgcfc",
+    "hdggbgbgacbbeecacaachddfeacebeaaceaahbecfddfh",
+    "gacfhfebdacegghhfcaahbfecheaacghdgdgdcfabgae",
+    "cghdhfcdebhgfa",
+    "fggbfedchfahbabbhebchcbechadbebdedhcbfcdbbbedfhhfcgfhbadceb",
+    "fdffefaddghageddbhcegfdagfcbfbgdgbgfgddddgff",
+    "fgechcgdhbehgahdedgbbhahhhdgadchhfddgdeeg",
+    "adeeeehgdeab",
+    "eaccfabaagbefed",
+    "gcebdcgfcbcaacefecb",
+    "fffaddbdegdfhabhebgagcbgfdddbbeafbhhagebfaebahfdcafgbhggeg",
+    "fhaehccgccfahhdgffedbhdhhfe",
+    "ggcagcafgdeebg",
+    "badaedhbhffafe",
+    "cgeefccfhacaagg",
+    "cfbceeeddhbabbhfbcbfahagdadfddche",
+    "gehceebecfgcghhgagecbg",
+    "eehdbfcdbebc",
+    "gddcghhgdceacbdbdedghcdbadbbdhbbgbafcbfhgbhhhg",
+    "gccfhbbchfhahfbaefegd",
+    "cfbdaadgbfggaahgbea",
+    "bbfgeccfgfhdeddchdagagaadehceabdachheb",
+    "hdfgegeedehbdahchdh",
+    "bdhhhcgcdaedcdhdfhffgceagdgfacfdahhabaghdchchcagaaghgaea",
+    "acacacghdbababbheegfaaggeaeghchaggcgdgcdaeeaggebebeghefh",
+    "bgdeghfchhdgabaaaahbdgchdegacehdaeaggdbcecahhaeffeffeffc",
+    "aebacchggdcahdhdgachdfbegc",
+    "afhaahefddcccdhfafdhaehedecgahddge",
+    "gacghdfaefgeafdeb",
+    "cfdbaeghdgdfahebcffbfchfbfacb",
+    "eggceecehdfbcggda",
+    "ddfhfgghcgaah",
+    "cgahhcgghghggbaeahhgcbdbdbbfdfcghbddffdbfbfdchcffagfeah",
+    "becgbbagbhag",
+    "dfehdacgggdaabbdaedehfcdggahceebgeebac",
+    "gbbdcgggacbacceghffaeafaceggdhffecbcbgahcgdhcdggfgcdbhegaa",
+    "bgbcebchhhdafgadacefeahddfbbdcccdfbgbgecadggcfhaefaahaddcfg",
+    "gfdhbfghfdbaehcgbbbdfeegcgachebcdhchaebcebccbedaafahge",
+    "bbfdbbhbhdbagcfcdhdbbccaba",
+    "hcdbdhcdafcfbfhhe",
+    "dbgdggaafdbdbcgccaaddfbghc",
+    "habcdafgdbbhbhcecbgbdebahhcaadbbhhfecfbfffhcbedbcaedfhca",
+    "fcbabbbfcccdbdbdfcfbhbaeffhfb",
+    "gdfaafbeebagchadhfbhgffdbffahhhfgccgbcgeeeebfbbbe",
+    "aecahcacacddehcebcbbhfcbcdhhgbebddffafcggbbbhebghcadhgdgeb",
+    "ebfbaefacbgf",
+    "bcaehegfabbcfbagdddbdccecafafafgbfggacfbhahcaeea",
+    "gfdbebgabfdehchbfbeegddgfeagaechhee",
+    "ddbfbgdfdhfcf",
+    "feggbbdffgbgcbegaebffegabbbc",
+    "ffeehebcbgffbbgbhhgcdhafecgebbhddeacegdcgbgfaagef",
+    "hagbbbgffbaagfbaebhgfdgafhcecebfgcfbggfhcgacgecaeaaeghf",
+    "cfegbeaeadaefeabaadfcehde",
+    "fddfaaeaaeaeafcefgeebcdaaachhhaecdagchcbfegacgffhdafedeeba",
+    "agbhgacfdaeggcdeegbegbeehefhddefccacfgfedhcahcafchh",
+    "cgfbghcbbddddhbfggdbcabgacdhbehdadfaegcdbbedhcdcbeahaabebhgb",
+    "cbcbacagdaceecfgeggaghbbgfcaecdhacgeddchbefbcbegadhg",
+    "agdhcgfffbccgd",
+    "bhgdegdgbebegbghghaeeadgedfafeedahhfchcbaaddhbgde",
+    "bgcegchggbabhhhaf",
+    "ggefaghgccbhacdg",
+    "ahdadebbbhdbhecdbafhddbfeccdeedgahcgfhdcbbbgbhfbcgagdeeh",
+    "dgdfcafbadfffbghegahfhcgcaagaecafbbdaabhcfbh",
+    "ebgbcdacffabhhaaeehdchabaefebhaggaccbbaegfgbccecbae",
+    "cehafaehcegbdcfabbheeaeddg",
+    "dbehcbahfdcabfcfdcdhcbdbaahbbgbfadcbecdedfbgccgdegga",
+    "ehfdhcbagggcgfcdgfdagccdeg",
+    "cdhfdahefhbhhhhcbabefd",
+    "dhagfdahfcbgcchbhedabg",
+    "cfdafagdfbggfggbagfhb",
+    "gdfcbgfgddbcffaecfhf",
+    "abafggbffcdgffhcbhghgbfdfgehhahchcccaefgfbaefgb",
+    "ebbbehaefgeegceffaegebgd",
+    "fgababfdhbgdca",
+    "aefhfaheddbffgaffggdbgcecfcaabffeaheacddbaabhheeebegb",
+    "hhbedegghhehaagdgeceaebcaafdbceffacdgghbahegffdbhbfcddgb",
+    "fbaecbabbagehhb",
+    "bfeggcbgbhdehbbbgecdhgfbaadacaafagfcadgcafhgbeehghffbaafadga",
+    "dfbhgecedfgadfabacadfahhfhhehfcaebdgbbgeaagbehdhebcedfcgf",
+    "caababhbbgfghdf",
+    "ghfdeafabcebceddcffbgd",
+    "gdghdafccacghdgeahhghfhgehbbbefcfhbedbgageddahbbda",
+    "dhaeghdfacdgdcehecabfacgagedacacdggegddadccfechfefdgddfeadd",
+    "gggcfhhbddafedbcggdbcgehgahebcgegaabfececdaggg",
+    "hbcghgdbhhchdhafachcef",
+    "hfdebchccafhfh",
+    "bbfafggfagggfbccagdcdfddaddecfheaaccgebaghebbagfadhecffd",
+    "hhdeafbhfaefcbbbafebeebgecfbbedegbbdfbdah",
+    "aeagbecfccfdgdacfhcbgdahbggdchfdebdbfeafabagf",
+    "fbaegebdegfhafebhhbebbfcfcfggeegagdegebcbhdgaeh",
+    "ghffcacddhbbegchbegbabg",
+    "hffgecechfbhededhbcdbcaea",
+    "aghchggfbhbfcgacafbafd",
+    "gcfbdafbecgbahfghgh",
+    "hdfchehhgfhfegffhcfdagegfefgdgeffdhffcbdccchefhh",
+    "eacecbaccceaeahga",
+    "bhbgccfhgghd",
+    "dfhfbfdehheghghadcbbecbdhfgeafdgeebdeffaggcahbhecgabddeahd",
+    "cadddfeadedcfhhgedcdddggbeeaadhhgbfdcbbcfecfeeadhe",
+    "gfeeceehbbfebhaghhhgdefeafbehafdcdagcabafhaacfgabadcga",
+    "hffccahfeafbcafbfaafebffbfeedefdhbebghhagebeha",
+    "cbhebfefbedbecfdgaaahcfbbccfbdagbffdbbcccfgce",
+    "cbabadchahedbhhcdgeedbfgfebehaehcacaaffhahfcaegffa",
+    "hgbbgfagggeeedhcgcgdfefdbdbffacadfahcf",
+    "dghefedadeagacbbbeacaecfaf",
+    "dfdgchhdfhbdhcffcedefahbdaagffaehagfdhecchadaa",
+    "acafccfaeffggadahhagbgahf",
+    "cdaccebadghc",
+    "cgdfhcbefbefbhgfceheggchbcebdedacfaaefaecfbeecafecfggahdaaf",
+    "fhehchaeehgbgchchdcfefcgcheccegdhbhca",
+    "gdefdhcfhbecbdhbbbaefhhedhhdhgaafhdfbdgddhhafcb",
+    "hechdacbhgbghahffefbccchfaheaadfeaeecfaafaeedhhhahcghfdbcg",
+    "ehdggdaffchhfccd",
+    "eagafbcegefcgdgefghha",
+    "efggfdgcaabebccbeccdgfbfbdaabhfffgcgdgbhghech",
+    "gafccebdgfggbbcedd",
+    "eadebcdbfdggggfgd",
+    "hahcbhbdaaggdabehagdhffebacahbefedhgadehabeeffgdec",
+    "ehdfgcdaaeahghgafcdegdbcdgbhbbdb",
+    "cgeegdbbhcabbef",
+    "hbbbhachdfdehcheegahbbeebafhhcfefbdbbahehccgddeccbbcdd",
+    "fffcdhhgaegddcffbfcfecegeccbedebhafgffaagheggcaacggcbcfae",
+    "caeadeacbhfefbcdgegaccdhfgebchfdhffcbbababafeeabh",
+    "ddcgabceaceeefhfhggccceaeag",
+    "fbefbdedfedgfhadhhdedafgdgef",
+    "gdghhgcfahhabahd",
+    "acgaeehccghggbdcehgafbehfcccgafbfdhhfcabegdbhefebbddbbehdfe",
+    "fhechfhbddddcg",
+    "bbagcagccfdgdddhcahhacchdgahcccfgcgagahfgdc",
+    "feacgddagfhecfdcddhbhghhecbfgdcfbcgcgb",
+    "affhfdhfcbfegbhafbfhhbdhchhghcgddhdcbh",
+    "fgbghgcgafddhhhfcahhdecdbabhdabgbfcadce",
+    "eeeddcacgecggccgcebbabbbhfdebedeffeddcaeagdbhacgfdhhddbga",
+    "fedebhafhbhec",
+    "egebabccdgbfgabcfhgafeebeeefebeaaeeeadgddcggdghfdgbchbgbfbd",
+    "ehbcfgbgaccddachceageaeadgdhcgfhhgbgdedbcfheee",
+    "haaagbfcefcd",
+    "fcedbcdhbhhgbchhaabahdfgae",
+    "bdggffhbeagdbcffcceegfbghhdbfddfgdbebee",
+    "hddfgadbgchagheccgdcceabhfacbfcaca",
+    "ebbheddfhhebhfhfbbhgbccbaghehdbbcchdcgbgegafgchc",
+    "adffgfhahcfefbcehffdfbbafgfahhgcedhbegbae",
+    "dbbeabgbhafhh",
+  ];
+  const table_u: string[] = [
+    "hfheddcahaefbhfghgbfdhddbgcgfehbaafeffhebdch",
+    "dhcdabdeaeccebcbddhgcgfehbgdaebccecefdheebhffccccbheffead",
+    "eahbaf",
+    "fefcbchghde",
+    "ecbcggd",
+    "hbfd",
+    "aeaeg",
+    "hagdbfeffffggfdgeecabfedgheahdbdfggdfaghfgfdaafddhdbfgegafe",
+    "dddcbbccggecgbgggbagbdcdbgdfffcedaeeedcdehdfadahgebfghdaaffc",
+    "gedfbchdhgeaccbbbebaacdahfgffgggaegdb",
+    "aaghfeaccefdggbfebcgeeggahchgeehhbg",
+    "ccehhgfdedahegadfbhbbeadaachchdafeafdddahegfa",
+    "bahfcggdhhfgfhcehahcfhgbcddbhhfageehdgbcb",
+    "cgecebccadfdaedadgeefcaegcbgeegcafbbceedbhdabchca",
+    "dfhccbebdhdhbebbfbfefedcgfhcedafgcfchhhfbgdec",
+    "agcdadfgaabebeeabahfbgfdbgfbcfdgehcafbhegahdfgdegbbach",
+    "hfadegfefd",
+    "dbebgebbceggecafaaabgdfcehhgfdecagaecffehdabac",
+    "cggaafeehbedadacecchhccafcafbhgdfdbbafcchcggbafgcgf",
+    "ghcafehcbgfffadhhcbdcgchbcafg",
+    "bgegefeddfcghfhffhhf",
+    "bcbdcfdcfdfhhbdaggbbfgcdbebhgceahchbechbeb",
+    "agbbhgghfdgdffgefheeebchghabbbegbcffgefbdgebacfbfagcbeh",
+    "dbbgebhaahdg",
+    "fgabbefca",
+    "ebaaadgeegbbgcgfhadaccc",
+    "hehggbdcghdbeeaachgddceacahdbhchgdafdbfghdefb",
+    "gbcdcfddhbee",
+    "cdhegahbcbdeahacbcbfehhhfdfccegfaeaddcggaachegedabccacfacdf",
+    "aeeghacgffdbghbbbgfdcghadcf",
+    "hahfaceaafaefchbgehbdfcfchaba",
+    "dffebgfaeheacbggeadhhebdcdgagedd",
+    "hdeggbaeffcffgcbedhbhdbadgfhdacdeffccbcfahdeeegbgde",
+    "bacebchbfaabcebdh",
+    "fbcdgebhgdbae",
+    "bdac",
+    "dhbhcba",
+    "ecbdhahffedfhfccgbed",
+    "ggeafhgfbgb",
+    "bgfdggfchbchdedcaddafdheadagagcffgdca",
+    "abhecfbdefgcdegfabdaafdgedhbcbahbghfabfbeahgdedeaahgcd",
+    "dbehhaded",
+    "hbbgacgfbbfcgahgfgdcbdgccchhcahcafdhbcdebafh",
+    "dhfcahcahfabaefhgadfgageccfddcgeccafeabddhdhhehfghb",
+    "befaeghggdgeebcbegdfcfghbcefaffhda",
+    "dbehfahcfcbeagdaffd",
+    "gdghgadedg",
+    "aadfbgabbbhehcaagfcdgaadbfbcgdgfbbgegdhhfgaehcfhfcadgh",
+    "ggfhcffghbdbchbfcgbacafhachgfbhebhbgcfgb",
+    "afcc",
+    "fchacfgdabfaaahadcdehbdhccefagccbbdeehafgaeaedgdgabheg",
+    "fabfdhbhaebd",
+    "hfeaebaffgbecd",
+    "gbbfcgbbfcfadahacdefaacfdhffceacedcdfafaddehbccahbgbagd",
+    "adacafacdddcghghhdegdfefbhabcdadbcahhc",
+    "effbcfabebbgchceaaggcfdfecgecadadfegcceeaaghhbdhddabedgffdf",
+    "dbbhabfbhcdadfeebhceeecfcgcdbghefchfdbeeaeccdh",
+    "gdeadageagddaehffdaaaafbbcedefehcfbhhfbbcaddfeeecfcdda",
+    "gfdaeabagcbbhbdfgbeabcfeecchaadfd",
+    "dceccdecgafahbcaefddhgbafchdhgffbddc",
+    "fffhcfefcbbfb",
+    "feefbfcecgfgdbahdcbbefgaafabdgcegdahdefcbbheecbbacbceea",
+    "dghec",
+    "bgegahedbbdadcdbgbhefegdebffggcgebfgdgcbbggbgggcccaehfdch",
+    "aabgeccbdcdgaaagfcedgghhhdbddgahechdegfebacgfdaeca",
+    "gadghbdageh",
+    "ecgcgbb",
+    "efebedchbfaefaghgbbfehchebefagfghchcfgf",
+    "ebgbegeechdecddbeabaahffaggaedeeffhbhgbdfcdbeeaehedcghhbgd",
+    "dcgdgdcaahfgedbbgcfdefehbfdfeedhhhhgcgfehdbaggedeaehahf",
+    "ceagabcdahcgbdbcgeefbcffcefdabaeahbacbfaegcdfdhhaffddcdegbd",
+    "baabffgcffcggbbgd",
+    "edgdfachcchaghaedabegfagefbdgdfeeahdhefceddfgdagfb",
+    "aeadhheebbfbhfagbchhceccffgdbfdehagffbheegefggcebc",
+    "fdagcababcdhgbffbdffggdffffegdfdcdgbhefdadfgfbadehedbcgcech",
+    "cfbfh",
+    "efdbacgcffghhhddggdagfahegdfaddhehgcehbecgdcegecffbbef",
+    "aehcccbgceea",
+    "dedeccahfbdeggdfddefeegccbabcbfecgc",
+    "dhadcacffdcdhahd",
+    "cbgcgbgaffffcefefdbaefchggeehfhbdedddgfgbaaghfhgch",
+    "dbcdegccacgdafgcchfhbgdhcbdgeg",
+    "cbcgcbggcfcdccghadfafdbeh",
+    "cefeggadaegafahfdecfffchcgaehchd",
+    "bhfbecdghcdbbdfacaeef",
+    "aeafdbdceggbehcehaedebfcafdecfefgeabhaabhbdhgcageeeheeabbbhh",
+    "fcacghebhbhbf",
+    "hacghghacbagfafbaaaecdhcdhcbdbbacabfahhfecgeafc",
+    "checcceadcfebehdafadbcdgefeb",
+    "cdadhhadabccehdebdaeddhhgdbgggheahgfhedb",
+    "ebghhfgcadaabcahdagagcgghbgeeeggdcdeebaaaeea",
+    "hhaebcede",
+    "dddddeebbdaabgdgahfecfaghhcecfgghahbebhbfcfcfcchgdafcdhhhaf",
+    "afgefbdaf",
+    "gcdehdghddcg",
+    "fdfhe",
+    "bhdbcfcaecdgddcgfadbdgbefccbfageegchfggbggaebdbdd",
+    "gfcedbfecafgcbfehbbdeabebdhhccfcdbdgbdgbcdche",
+    "aaafheadbebfcfdbc",
+    "dahahaa",
+    "gehdgfbghgfcadafgacbgaehbdhgfcehacadaaeedgccg",
+    "cffdaedfeeaf",
+    "dggdccedcdggafegbfefgefhfdhbafhcfgdgdhcbeedgbecbhfca",
+    "aaaeabcddedhffccheafhcbadbhdeedbceegdefaghffbbdh",
+    "ghahhafegbhgbggafeadgaffagfeecbdcdfdgdghafbdhccadeacabegdaf",
+    "hgagdedgcgeaacbefbfdbfdefegbedh",
+    "facgdddacabgeehafaafhfeehhdgcdbeceebfccdeefcbaabchgfcdccddh",
+    "dgdahabaaghbd",
+    "cgdccbhaeahcbdcaagacefahehahbhgcgffgccddcefgeggceebg",
+    "dcaahceffhehdehaechfecbdbfabcfhaggcbbghhbdgdghegghbgg",
+    "geeaffchffhcafefcecacghbafbedaac",
+    "ggcebeeabebdef",
+    "begddga",
+    "gdafggbhcfaf",
+    "ggegeaggdfg",
+    "cghbdfaghb",
+    "acdfeghhdaefdehcbebaffdabbbddhbaagagadcdddfagfch",
+    "bbbbhhaacaeeccfgefad",
+    "cfefbfafgahdaadggdggdhdbbdbcfd",
+    "dabacbdgbghfbbce",
+    "dhfddeafhcaaecabfcgg",
+    "cbcaecbdgccfbadhhhaefcefdedceaafcaceeeeaefdehfhaddhehehdh",
+    "abhaegedfaacehddaefef",
+    "edhgachdadaegadacbfehhaaacdhfcfcbadgfgf",
+    "dfageacddfadfgdeh",
+    "gbbefcebbhaefccfbceaagdhebccgd",
+    "fagdebcfaehfgfchgdfdfcdceacccddbfddddfdchbgheafagaaabbgh",
+    "fddhgheaaacfadcaehedegehccdcbedehgceedhdcbhghdcdcefddbeefedf",
+    "dadghgfdaahcdg",
+    "efhbagbhhehhaaheaaffgfeacchdagdghhbgfgefbhbgccdgdegdb",
+    "ffcgcbhefebedcagbfefbdefgedfcbfebfbcfbfchhhhbhhcacfhghhg",
+    "hhbhggeaecffahfhebacegbecgacabddeaechdbcaedfagfcefgfgahfd",
+    "debfbggbbbdefgg",
+    "fdbdefaccbfcbchbafacehhhehechdedhdccdac",
+    "hcechghhfehccccfbcfghacfdbgdcfhdfdggbgbadgbaa",
+    "hggcfeehgabgcdfbhdadfffb",
+    "fcaccfb",
+    "adhebdbebeehbefghafafeahgfadffahhhcfdhefhbfd",
+    "bdhaca",
+    "edhhgbbeedacgehccheeaecaafaehhccghafffedhacbhdgbedabecdhcf",
+    "fahhfhgeecffeedbbcceagfccfdbhhbcafhdhhcgbbgbcdghbgdcaegegb",
+    "acccabdbbhgabheehahfe",
+    "hecghcahdfdgdfheehhbfafacgabchccfcgdgbghahbdbac",
+    "dfafhafeaghaaef",
+    "dgcachggfeeghhhgadgegfchgfdfhdcheefeahacfbdcabdggbgbeaddac",
+    "deffbcdghghbgdffgfeabeefgbcfcgaf",
+    "cfcaafdecdddc",
+    "eaghabagahcabfdfe",
+    "bgahhcdfbgffbhdhcaafdadhebaahghedagehdagaaahfehbf",
+    "hfghcdgbecaagbaefgceecbahfaegaadddbahbcd",
+    "baahceccbdhhdhbedcacefadgghhegbcccccffhdchdh",
+    "dehfbghfefagdbdba",
+    "gdggebhegfbdgfgcfaggacdgeecbafgfge",
+    "gcecddeaab",
+    "agfe",
+    "gehbhcegdacdegca",
+    "echagecagdceacecebcc",
+    "aaahd",
+    "gabafagbhedhfffdbedfhceggfehdafhdegddgceegbcgchbacbhafhhafb",
+    "cfabgggahaeeehbaefgefbgaabhaahfcbhhgfggb",
+    "cadbafheabbdhgceffcdchgbbcaefhfhadfebeac",
+    "hdeeabacggfbgefcbcecfaddhecbfffedbeffgchgbhhhbhecegdggb",
+    "fdabcg",
+    "facbgffeggebbecf",
+    "ahcghbcffhddcghaebgegfadbcehghbdbcdbhgfbehdabdecfcbg",
+    "hgbcfcdehdhhbhbdb",
+    "dfgadedfbd",
+    "hfdaaahgacd",
+    "hdbfgaagacffacabgceh",
+    "ebcgdecbbaaecbadhbedhabh",
+    "gebagdgffgfbdhdbfahaageffbdcaegfedfbchfhhbeecebfhfahgbcddfh",
+    "chehcchhgafffdacbfbbfdhhgbechachehhdfddcg",
+    "bfhdeeb",
+    "bagd",
+    "edgbgfgdbhfcgcffbafbhffcgcadehbchhafggcdbggabdgbchadehh",
+    "agedadbhdabdbdfc",
+    "gffbcafdghbbbebaadbccchahfeceebhffcdbcdgcdhachbbbecged",
+    "efbdhegabcaacfahcdgabfccfa",
+    "gbacbcgbcgedbecfeadahghgegagheddgabaffaghbgefbhachbfhhehfa",
+    "fccchegefeaaccheabfedffhcafdcbaggebfaadbgcbcfeggahebhccbgfee",
+    "aehbccfbfbaaeagecccfbcf",
+    "babefbcgaffebgda",
+    "caeafbcdhhdg",
+    "bcebchchffgdehaegh",
+    "agfcaefabfbhfdgdbhggchhehchfdeaeghahdefahaaefgf",
+    "dedceceeghfhgdfebebbfcabddgfbffdefbgagbbcececfhddbgbecc",
+    "cgagaafbafdghcgbadfdcadaebafddfeddbgfafbhghdhc",
+    "dgcdcdhfcdabbcegac",
+    "fhfdeeacefcccdgaffafgdhacbceheheaedhhfgehc",
+    "hcfach",
+    "aedhegfdehhecbcheeebdefcgcefcbdehaehfbdahchdegebgebfa",
+    "hbefhbegachabgbhbefddbfchadhfccfggbfheaghgda",
+    "hfcgcabgcafhdbdbccgfgfgeadefefeadece",
+    "eefhefahhhedgfedeafbfbheeehdggaccdhbchbcedegegccdcac",
+    "ffhhbghgbbeccddhb",
+    "bdbgchdccfafbgc",
+    "hgbgccaghcabfehfh",
+    "cfefdhfcdgfadhf",
+    "dhehfhgbhcgefdhcgd",
+    "aafffcfggdddfgbfb",
+  ];
+  const table_c: i32[] = [220, 250, 82, 38, 249, 152, 9, 145, 186, 0, 1, 254, 255, 118, 253, 13, 194, 102, 4, 5, 250, 61, 5, 4, 47, 153, 7, 250, 159, 127, 255, 252, 31, 12, 234, 13, 158, 8, 4, 248, 17, 37, 27, 25, 231, 6, 241, 240, 15, 240, 94, 247, 252, 192, 7, 163, 2, 202, 42, 110, 221, 189, 112, 240, 252, 142, 88, 14, 218, 177, 5, 243, 8, 251, 249, 36, 247, 19, 249, 202, 11, 182, 3, 2, 85, 101, 220, 245, 5, 4, 9, 207, 102, 11, 101, 139, 203, 254, 239, 130, 109, 250, 12, 255, 244, 41, 209, 7, 222, 242, 195, 220, 61, 125, 60, 16, 251, 68, 7, 15, 95, 127, 10, 239, 7, 156, 122, 214, 15, 244, 195, 13, 194, 240, 255, 96, 195, 15, 9, 178, 12, 184, 1, 150, 248, 1, 79, 253, 164, 156, 253, 57, 147, 242, 0, 252, 239, 229, 15, 28, 11, 2, 222, 155, 231, 5, 239, 28, 100, 242, 208, 117, 0, 5, 38, 11, 239, 116, 10, 222, 57, 14, 248, 16, 34, 167, 5, 209, 242, 15, 242, 250, 241, 253, 139, 216, 233, 134, 127, 247];
+  const table_level: i32[] = [2, 2, 9, 2, 7, 2, 3, 7, 7, 4, 9, 5, 6, 1, 2, 8, 9, 5, 2, 3, 4, 4, 5, 6, 8, 7, 6, 1, 4, 1, 9, 4, 7, 1, 3, 2, 5, 2, 9, 7, 5, 8, 2, 2, 9, 6, 1, 5, 7, 9, 9, 7, 7, 7, 6, 2, 4, 1, 8, 3, 9, 9, 2, 1, 6, 7, 9, 3, 3, 8, 6, 3, 5, 6, 5, 4, 5, 8, 6, 8, 5, 4, 9, 1, 2, 3, 3, 5, 4, 8, 1, 4, 3, 5, 1, 2, 8, 1, 5, 8, 4, 1, 6, 6, 3, 9, 4, 7, 2, 7, 4, 2, 4, 5, 1, 3, 2, 7, 6, 1, 2, 9, 2, 7, 5, 7, 7, 3, 2, 8, 4, 1, 3, 7, 8, 9, 7, 2, 6, 3, 4, 4, 2, 3, 9, 6, 7, 7, 1, 6, 5, 4, 3, 1, 4, 9, 1, 8, 1, 7, 2, 2, 6, 8, 2, 6, 9, 2, 8, 7, 1, 1, 9, 5, 5, 8, 9, 7, 9, 7, 3, 1, 6, 4, 4, 3, 4, 8, 4, 7, 8, 1, 7, 4, 9, 6, 3, 1, 6, 8];
+  for (let i: i32 = 0; i < 200 && i < table_s.length && i < table_u.length && i < table_c.length && i < table_level.length; i += 1) {
+    const r_s: string = table_s[i];
+    const r_u: string = table_u[i];
+    const r_c: i32 = table_c[i];
+    const r_level: i32 = table_level[i];
+    const v_s: string = r_s;
+    const v_u: string = r_u;
+    const v_c: i32 = r_c;
+    const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
+    const of: OutFault = new OutFault();
+    const v_x: u8[] = utf8Bytes(v_s);
+    const v_y: u8[] = utf8Bytes(v_u);
+    const v_z: u8[] = fillBytes(v_c, 1);
+    const v_d: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(v_x, v_y), v_x), v_z), v_y), v_x), v_z), v_x), v_y);
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
+    if (of.why.length > 0) {
+      return t.fail("[P-ROUND-TRIP-EDIT] the same for a text, then the text again with a byte put in and its halves swapped (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 200 (len(s) = ${toI32(v_s.length)}, len(u) = ${toI32(v_u.length)}, c = ${v_c}, level = ${v_level}): ${of.why}`);
+    }
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-ROUND-TRIP-EDIT] the same for a text, then the text again with a byte put in and its halves swapped (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 200 (len(s) = ${toI32(v_s.length)}, len(u) = ${toI32(v_u.length)}, c = ${v_c}, level = ${v_level}): ${why}`);
+    }
+  }
+  return t.pass("[P-ROUND-TRIP-EDIT] the same for a text, then the text again with a byte put in and its halves swapped (R-DEFLATE, R-INFLATE) — 200 samples");
+};
+
+/**
+ * the same for runs of zeros that end in different bytes
+ *
+ * R-DEFLATE — rfc1951-deflate §3, MUST:
+ *   deflateCompress MUST write a raw DEFLATE stream that holds the window's
+ *   bytes, at every level from 0 to 9.
+ *
+ * R-INFLATE — rfc1951-deflate §5, MUST:
+ *   deflateDecompress MUST write the bytes a raw DEFLATE stream holds and
+ *   return the index one past the last of them.
+ */
+const clause_P_ROUND_TRIP_ZEROS = (t: Suite): boolean => {
+  const table_a: i32[] = [251, 1, 2, 254, 255, 11, 157, 252, 28, 4, 66, 254, 3, 30, 2, 231, 220, 4, 62, 118, 141, 19, 231, 144, 239, 13, 30, 248, 183, 240, 119, 154, 239, 245, 242, 4, 242, 1, 121, 137, 11, 108, 239, 224, 16, 2, 252, 163, 182, 138, 99, 218, 248, 8, 255, 251, 158, 249, 24, 20, 72, 11, 3, 166, 192, 12, 2, 243, 11, 246, 12, 19, 78, 91, 16, 41, 242, 140, 168, 247, 155, 6, 252, 241, 250, 3, 241, 100, 206, 244, 17, 81, 29, 237, 250, 119, 253, 179, 15, 218, 5, 6, 252, 119, 2, 252, 163, 16, 17, 245, 250, 242, 248, 3, 244, 7, 18, 85, 239, 6, 14, 232, 7, 12, 21, 229, 10, 248, 39, 4, 248, 66, 242, 77, 3, 53, 3, 15, 15, 24, 163, 114, 239, 244, 231, 11, 15, 245, 251, 205, 13, 1, 9, 5, 22, 250, 9, 195, 16, 247, 77, 140, 98, 193, 79, 41, 47, 235, 184, 10, 114, 245, 247, 66, 1, 38, 116, 252, 5, 195, 218, 132, 9, 17, 251, 69, 234, 16, 96, 229, 254, 4, 133, 1, 246, 253, 212, 45, 252, 234];
+  const table_b: i32[] = [243, 117, 1, 230, 11, 1, 2, 254, 255, 10, 84, 251, 239, 238, 242, 248, 250, 99, 15, 10, 187, 99, 44, 254, 76, 48, 130, 247, 134, 15, 2, 252, 100, 199, 162, 12, 255, 154, 150, 11, 5, 252, 19, 239, 109, 199, 250, 244, 246, 241, 90, 241, 254, 199, 247, 170, 105, 244, 7, 191, 5, 4, 254, 251, 7, 125, 16, 61, 13, 13, 248, 13, 2, 67, 250, 162, 14, 239, 190, 1, 4, 208, 91, 255, 123, 8, 194, 164, 89, 179, 247, 119, 3, 246, 253, 254, 10, 206, 242, 247, 3, 71, 175, 247, 249, 148, 247, 62, 117, 240, 233, 241, 242, 62, 255, 134, 246, 6, 247, 10, 34, 216, 189, 249, 210, 110, 17, 252, 189, 240, 114, 213, 17, 250, 210, 4, 83, 190, 12, 3, 64, 14, 106, 13, 227, 16, 142, 11, 240, 246, 239, 251, 14, 161, 11, 1, 250, 190, 179, 144, 178, 157, 55, 240, 250, 6, 245, 195, 104, 62, 91, 176, 244, 247, 249, 14, 248, 16, 8, 219, 251, 16, 13, 249, 247, 240, 7, 161, 242, 252, 210, 253, 90, 69, 5, 57, 32, 239, 239, 67];
+  const table_n: i32[] = [23, 17, 20, 11, 10, 11, 13, 12, 9, 3, 4, 23, 24, 20, 22, 11, 5, 17, 20, 15, 13, 14, 9, 12, 5, 4, 18, 3, 14, 12, 14, 14, 20, 5, 15, 6, 20, 16, 17, 21, 7, 7, 19, 3, 4, 15, 12, 4, 12, 20, 8, 16, 20, 23, 21, 24, 12, 6, 18, 24, 24, 18, 8, 24, 13, 20, 17, 7, 15, 17, 5, 6, 10, 18, 21, 8, 20, 9, 24, 7, 5, 22, 23, 3, 17, 24, 23, 5, 11, 8, 19, 6, 5, 15, 16, 11, 16, 22, 21, 16, 3, 15, 6, 14, 12, 9, 23, 5, 16, 19, 20, 6, 4, 5, 24, 5, 18, 6, 14, 21, 13, 13, 7, 14, 11, 19, 24, 6, 22, 11, 22, 20, 15, 18, 4, 13, 8, 7, 3, 12, 10, 19, 20, 19, 9, 23, 10, 23, 7, 19, 10, 8, 15, 8, 19, 4, 10, 20, 6, 9, 21, 15, 14, 24, 7, 15, 5, 5, 9, 3, 12, 20, 17, 10, 18, 18, 11, 21, 6, 5, 15, 18, 14, 23, 4, 9, 13, 12, 21, 15, 17, 15, 3, 11, 24, 4, 7, 13, 15, 19];
+  const table_m: i32[] = [4, 19, 4, 8, 3, 21, 6, 3, 23, 6, 22, 19, 18, 3, 4, 23, 24, 7, 18, 18, 10, 10, 15, 20, 13, 3, 23, 6, 19, 4, 8, 18, 19, 23, 10, 19, 20, 16, 17, 22, 11, 22, 12, 4, 21, 17, 15, 22, 18, 14, 6, 19, 9, 14, 16, 17, 4, 23, 8, 13, 21, 4, 5, 19, 20, 10, 20, 10, 7, 10, 8, 22, 14, 11, 20, 5, 18, 13, 20, 12, 4, 24, 23, 7, 3, 20, 19, 18, 14, 9, 8, 18, 18, 7, 10, 15, 15, 12, 19, 20, 21, 10, 7, 12, 9, 17, 19, 10, 23, 15, 23, 20, 14, 19, 22, 24, 10, 14, 18, 20, 21, 11, 13, 7, 18, 14, 21, 15, 17, 21, 20, 24, 4, 4, 3, 15, 10, 4, 13, 6, 17, 3, 10, 7, 18, 11, 7, 22, 15, 14, 22, 15, 15, 3, 15, 16, 24, 18, 17, 13, 18, 24, 6, 24, 5, 15, 13, 8, 14, 18, 14, 18, 19, 12, 12, 13, 22, 20, 10, 18, 18, 6, 14, 6, 8, 23, 20, 19, 15, 7, 9, 10, 18, 11, 17, 24, 6, 17, 5, 10];
+  const table_level: i32[] = [6, 3, 3, 4, 1, 8, 5, 6, 6, 2, 2, 6, 6, 5, 4, 4, 2, 1, 2, 8, 9, 4, 5, 8, 9, 7, 2, 6, 8, 1, 5, 2, 3, 8, 4, 8, 4, 3, 4, 2, 9, 9, 2, 3, 8, 9, 2, 5, 4, 5, 6, 7, 2, 5, 8, 1, 4, 4, 6, 7, 3, 5, 8, 4, 7, 9, 4, 3, 6, 2, 1, 7, 7, 5, 7, 8, 4, 7, 9, 3, 5, 1, 9, 6, 2, 4, 8, 1, 2, 3, 9, 3, 1, 2, 6, 9, 1, 7, 3, 3, 7, 2, 9, 6, 2, 4, 9, 5, 6, 3, 4, 8, 1, 6, 7, 9, 6, 3, 8, 8, 2, 8, 2, 5, 4, 8, 3, 3, 2, 4, 7, 3, 6, 2, 7, 1, 5, 8, 5, 9, 5, 2, 5, 4, 6, 1, 6, 7, 1, 1, 9, 8, 4, 9, 1, 5, 3, 6, 4, 3, 7, 7, 2, 6, 9, 6, 3, 7, 2, 8, 2, 6, 1, 7, 5, 2, 2, 3, 2, 9, 5, 1, 8, 8, 5, 4, 3, 5, 1, 5, 5, 2, 4, 8, 5, 6, 5, 5, 4, 7];
+  for (let i: i32 = 0; i < 200 && i < table_a.length && i < table_b.length && i < table_n.length && i < table_m.length && i < table_level.length; i += 1) {
+    const r_a: i32 = table_a[i];
+    const r_b: i32 = table_b[i];
+    const r_n: i32 = table_n[i];
+    const r_m: i32 = table_m[i];
+    const r_level: i32 = table_level[i];
+    const v_a: i32 = r_a;
+    const v_b: i32 = r_b;
+    const v_n: i32 = r_n;
+    const v_m: i32 = r_m;
+    const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
+    const of: OutFault = new OutFault();
+    const v_d: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(fillBytes(0, v_n), fillBytes(v_a, 1)), fillBytes(0, v_m)), fillBytes(v_b, 1)), fillBytes(0, v_n)), fillBytes(v_a, 2)), fillBytes(0, v_m));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
+    if (of.why.length > 0) {
+      return t.fail("[P-ROUND-TRIP-ZEROS] the same for runs of zeros that end in different bytes (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 200 (a = ${v_a}, b = ${v_b}, n = ${v_n}, m = ${v_m}, level = ${v_level}): ${of.why}`);
+    }
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-ROUND-TRIP-ZEROS] the same for runs of zeros that end in different bytes (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 200 (a = ${v_a}, b = ${v_b}, n = ${v_n}, m = ${v_m}, level = ${v_level}): ${why}`);
+    }
+  }
+  return t.pass("[P-ROUND-TRIP-ZEROS] the same for runs of zeros that end in different bytes (R-DEFLATE, R-INFLATE) — 200 samples");
+};
+
+/**
  * the same for data whose last match would go on into the bytes after the window: the checks put "ZZZ" there
  *
  * R-DEFLATE — rfc1951-deflate §3, MUST:
@@ -3831,12 +4461,20 @@ export const main = (): i32 => {
   ran = `${ran}${clause_DISTANCE_31(t) ? "1" : "0"}`;
   ran = `${ran}${clause_UNUSED_DISTANCE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_NO_DISTANCE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_UNUSED_DISTANCE_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_UNUSED_DISTANCE_EARLY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_NO_DISTANCE_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_NO_DISTANCE_EARLY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DISTANCE_FAR_0(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DISTANCE_FAR(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LITERAL_OVER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LITERAL_UNDER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DISTANCE_OVER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DISTANCE_UNDER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LITERAL_OVER_15(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LITERAL_UNDER_15(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DISTANCE_OVER_15(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DISTANCE_UNDER_15(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LENGTHS_OVER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LENGTHS_UNDER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_NO_END(t) ? "1" : "0"}`;
@@ -3857,6 +4495,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_ROUND_TRIP_MATCHES(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROUND_TRIP_TEXT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROUND_TRIP_RUNS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_ROUND_TRIP_EDIT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_ROUND_TRIP_ZEROS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_WINDOW_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_CUT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_TRAILING(t) ? "1" : "0"}`;
