@@ -934,6 +934,48 @@ declare function mulHigh(a: u64, b: u64): u64;
  */
 declare function mulHighIsNative(): boolean;
 /**
+ * The 0-based index of `value` among its enum's distinct values, in declaration
+ * order. It turns an enum into a table index:
+ * `weights[enumOrdinal(level)]`. Members that share a value share an index, so
+ * the answers are always `0` to `enumCount(value) - 1`.
+ *
+ * The result is typed `integer<0, N-1>` for an enum of `N` distinct values, so
+ * it indexes an array known to hold `N` elements with no bounds check. An enum
+ * whose values are `0` to `N-1` in order holds its index already, as every
+ * string enum does, and the call costs nothing. Any other enum is a `switch`,
+ * and a member named in the call is a constant.
+ *
+ * `value` may be of any enum, numeric or string, or of a type parameter that
+ * each call of the generic binds to an enum. Any other type is refused as
+ * `` `enumOrdinal` takes a value of an enum, got i32 `` (NL2939). The call takes
+ * exactly one argument, and like every function it is not a value.
+ *
+ * `--emit-ts` writes the lookup out in place. Run under Node without it, the
+ * call throws: a JavaScript value does not say which enum it belongs to.
+ * Capability: none.
+ *
+ * @param value a value of an enum.
+ * @returns its index, `0` for the first member.
+ */
+declare function enumOrdinal<K>(value: K): i32;
+/**
+ * How many distinct values the enum of `value` has, as a constant: the length
+ * of a table indexed by `enumOrdinal`. Members that share a value count once.
+ *
+ * It takes a value because a call has no explicit type arguments, and only the
+ * type of `value` decides the answer: `enumCount(Level.Low)` and
+ * `enumCount(level)` are the same constant. The argument is still evaluated,
+ * so a call written there runs.
+ *
+ * It takes the same types as `enumOrdinal`, and refuses any other as
+ * `` `enumCount` takes a value of an enum, got i32 `` (NL2939). `--emit-ts` and
+ * Node are as for `enumOrdinal`. Capability: none.
+ *
+ * @param value any value of the enum.
+ * @returns the number of distinct values.
+ */
+declare function enumCount<K>(value: K): i32;
+/**
  * Every byte of `bytes` set to zero, in stores neither `-O2` nor `-flto` may
  * drop as dead (#385): how a key, a secret scalar or another secret is cleared
  * once it is used. A statement: used as a value it is `` `secureZero` returns

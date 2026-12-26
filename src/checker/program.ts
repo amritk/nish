@@ -1956,6 +1956,16 @@ export class EnumInfo {
     }
     return ""
   }
+
+  /**
+   * The values an enum value can hold, each once, in declaration order: a
+   * value's index here is its ordinal (`enumOrdinal`), and the length is
+   * `enumCount`. Never empty, because an enum with no members is refused.
+   */
+  distinctValues(): i32[] {
+    const seen = new StringSet()
+    return this.memberValues.filter((value) => seen.add(`${value}`))
+  }
 }
 
 /**
@@ -2567,7 +2577,12 @@ export class CheckedProgram {
    * into one `bitcast`.
    */
   nodeCoercions: i32[]
-  /** `NodeKind.Case` node id -> the folded label, which a `switch` needs as a constant. */
+  /**
+   * `NodeKind.Case` node id -> the folded label, which a `switch` needs as a
+   * constant; and an `enumOrdinal(k)` or `enumCount(k)` call's node id -> the
+   * enum's count. Both are kept per generic instance, where `k`'s enum, and so
+   * the count, may differ.
+   */
   nodeCaseValues: i64[]
   /**
    * `NodeKind.Member` node id -> the integer an enum member stands for (WP23). There

@@ -249,6 +249,8 @@ export const builtinCapability = (name: string): i32 => {
     name === "ctEq" ||
     name === "mulHigh" ||
     name === "mulHighIsNative" ||
+    name === "enumOrdinal" ||
+    name === "enumCount" ||
     name === "secureZero" ||
     name === "parseInt" ||
     name === "parseFloat" ||

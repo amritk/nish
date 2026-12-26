@@ -1161,8 +1161,7 @@ export function weight(level: Level): i32 {
   with `T` bound to its own type, so one body serves every enum
   (`enum_ordinal_generic`), and an instantiation whose `T` is not an enum is
   refused there (`reject_enum_ordinal_generic_not_enum`).
-- **Anything but an enum is refused**, `K | null` included until it is
-  narrowed:
+- **Anything but an enum is refused**:
   `` `enumOrdinal` takes a value of an enum, got i32 `` (NL2939,
   `reject_enum_ordinal_not_enum`, `reject_enum_count_not_enum`).
 - **A value that is no member.** The zero fill of `new Array<K>(n)` is the
