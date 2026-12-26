@@ -10095,3 +10095,66 @@ runtime/runtime-wasm.c --profile wasm-host`, without `wasm-opt`:
 These are file sizes, which are exact and have no band. The first row's three
 files are byte for byte what the compiler at `13b6352d5` builds, before the
 module existed.
+
+## WP112 S6: what a footstep, an impact and an effect cost
+
+`bench/sound-foley.ts` with any argument prints what each kind of sound in
+[`nish/sound/foley` and `nish/sound/effects`](guide/using-nish/game-sound.md#footsteps)
+costs in nanoseconds a sample. Each kind is made with 100 seeds of every
+surface, material or named effect it has, and the dearest of those is printed
+beside the whole:
+
+```sh
+nish bench/sound-foley.ts --profile speed --allow-panics --link /tmp/sound-foley
+cp /tmp/sound-foley /tmp/sound-foley-copy
+taskset -c 2 /tmp/sound-foley time        # one round of one side
+```
+
+The run: Intel(R) Xeon(R) Processor @ 2.80GHz, 4 CPUs, `taskset -c 2`, 7
+interleaved rounds after one that was thrown away. The second side is a
+byte-identical copy of the first, so A-vs-A is the gap between two medians of
+the same code. The bench code is the squash commit on `main` that adds this
+section, on top of `main` at `da1c44416`.
+
+| part | median, ns a sample | spread | copy, median | copy, spread | A-vs-A |
+| --- | ---: | --- | ---: | --- | ---: |
+| `footstep`, every surface | 12.13 | 12.09 to 12.22 | 12.09 | 12.07 to 12.19 | -0.4 % |
+| `footstep`, dearest: water | 30.99 | 30.87 to 31.81 | 30.92 | 30.89 to 31.38 | -0.2 % |
+| `impact`, every material | 8.02 | 7.99 to 8.07 | 8.00 | 7.97 to 8.10 | -0.2 % |
+| `impact`, dearest: wood | 8.66 | 8.63 to 8.86 | 8.78 | 8.58 to 8.94 | +1.4 % |
+| `scrape`, every material | 32.06 | 31.92 to 32.18 | 32.04 | 31.90 to 32.16 | -0.1 % |
+| `scrape`, dearest | 32.96 | 32.79 to 33.15 | 32.99 | 32.79 to 33.43 | +0.1 % |
+| `shatter`, every material | 14.03 | 13.98 to 14.05 | 14.04 | 13.99 to 14.17 | +0.0 % |
+| `shatter`, dearest: metal | 22.04 | 22.00 to 22.10 | 22.00 | 21.86 to 22.42 | -0.2 % |
+| `Effect.render`, every effect | 23.37 | 23.23 to 23.41 | 23.40 | 23.22 to 23.57 | +0.1 % |
+| `Effect.render`, dearest: the knife | 51.24 | 50.82 to 51.81 | 51.57 | 51.28 to 52.13 | +0.6 % |
+
+Which material makes the dearest scrape changed from round to round, so that row
+names none.
+
+The budget is 2 ms for one second of impact at 48,000 samples a second, which is
+41.7 ns a sample. An impact takes 0.38 ms a second of sound, and a footstep on
+the dearest ground 1.49 ms. The knife, at 2.46 ms a second of sound, is the one
+row above that figure. It lasts about a fifth of a second, so making one takes
+about half a millisecond. All of this happens as a game loads: nothing here is
+called while a sound plays.
+
+What the modules add to a linked program, built the way
+[WP112 S1](#wp112-s1-what-each-part-of-nishsoundparts-costs-a-sample) built
+its own. These programs are not in the repository. Each has one function that
+makes a sound and returns the sum of its samples, which `main` prints; the wasm
+build exports the function and has no `main`. The sound comes from:
+
+- no sound: `out.fill(0.25)` over a block of 128.
+- one footstep: `footstep(48000, Surface.Gravel, Gait.Walk, 80.0, 1)`.
+- one impact: `impact(48000, Material.Metal, 0.4, 0.8, 1)`.
+- one effect: `new Effect(Start.Laser).render(48000, 1)`.
+
+| program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
+| --- | ---: | ---: | ---: |
+| no sound | 19,048 | 18,808 | 1,313 |
+| one footstep | 26,224 | 24,832 | 19,075 |
+| one impact | 29,752 | 28,200 | 17,180 |
+| one effect | 56,136 | 53,288 | 32,436 |
+
+These are file sizes, which are exact and have no band.
