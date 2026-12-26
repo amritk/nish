@@ -52,6 +52,11 @@ const jsuKeywords = (t: Suite): void => {
   jsuFirst(t, '{"pattern":"^a"}', '"b"', 'pattern "" #/pattern {"pattern":"^a"}');
   jsuFirst(t, '{"$ref":"#/$defs/a","$defs":{"a":{"type":"null"}}}', "1", 'type "" #/$defs/a/type {"type":"null"}');
   jsuFirst(t, '{"$dynamicRef":"#a","$defs":{"a":{"$dynamicAnchor":"a","type":"null"}}}', "1", 'type "" #/$defs/a/type {"type":"null"}');
+  // Only a fragment can be dynamic: "x" is the resource itself, "#x" the outermost anchor.
+  const dynamic: (ref: string) => string = (ref: string): string =>
+    `{"$id":"http://a/r","$dynamicAnchor":"x","properties":{"k":{"$ref":"x"}},"not":{"type":"string"},"$defs":{"x":{"$id":"x","$dynamicAnchor":"x","type":["string","array"],"items":{"$dynamicRef":"${ref}"}}}}`;
+  jsuFirst(t, dynamic("x"), '{"k":["s"]}', "valid");
+  jsuFirst(t, dynamic("#x"), '{"k":["s"]}', 'not "/k/0" #/not {}');
   jsuFirst(t, '{"const":{"a":1}}', "1", 'const "" #/const {"allowedValue":{"a":1}}');
   jsuFirst(t, '{"enum":[1,"a"]}', "2", 'enum "" #/enum {"allowedValues":[1,"a"]}');
   jsuFirst(t, '{"not":{"type":"number"}}', "1", 'not "" #/not {}');

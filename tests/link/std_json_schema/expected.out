@@ -11,6 +11,8 @@ PASS  first: {"minLength":2} on "\ud83d\ude00"
 PASS  first: {"pattern":"^a"} on "b"
 PASS  first: {"$ref":"#/$defs/a","$defs":{"a":{"type":"null"}}} on 1
 PASS  first: {"$dynamicRef":"#a","$defs":{"a":{"$dynamicAnchor":"a","type":"null"}}} on 1
+PASS  first: {"$id":"http://a/r","$dynamicAnchor":"x","properties":{"k":{"$ref":"x"}},"not":{"type":"string"},"$defs":{"x":{"$id":"x","$dynamicAnchor":"x","type":["string","array"],"items":{"$dynamicRef":"x"}}}} on {"k":["s"]}
+PASS  first: {"$id":"http://a/r","$dynamicAnchor":"x","properties":{"k":{"$ref":"x"}},"not":{"type":"string"},"$defs":{"x":{"$id":"x","$dynamicAnchor":"x","type":["string","array"],"items":{"$dynamicRef":"#x"}}}} on {"k":["s"]}
 PASS  first: {"const":{"a":1}} on 1
 PASS  first: {"enum":[1,"a"]} on 2
 PASS  first: {"not":{"type":"number"}} on 1
@@ -263,4 +265,4 @@ PASS  suite: the tests that wait
 PASS  formats: every case agrees with upstream
 PASS  formats: the cases that ran
 PASS  formats: the cases of an unknown format, which pass
-std/json-schema: 265 passed, 0 failed, 0 skipped
+std/json-schema: 267 passed, 0 failed, 0 skipped

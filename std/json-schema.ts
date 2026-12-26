@@ -215,9 +215,11 @@ const popCell = (a: i32[]): i32 => {
 const isUnevaluated = (kind: i32): boolean =>
   kind === JSON_SCHEMA_UNEVALUATED_ITEMS || kind === JSON_SCHEMA_UNEVALUATED_PROPERTIES
 
-/** Whether `kind` applies subschemas to members or items, each of which has to pass. */
-const onChildren = (kind: i32): boolean =>
+/** Whether `kind` applies a run of subschemas, to the value or to its members or items, each of which has to pass. */
+const eachPasses = (kind: i32): boolean =>
   isUnevaluated(kind) ||
+  kind === JSON_SCHEMA_ALL_OF ||
+  kind === JSON_SCHEMA_DEPENDENT_SCHEMAS ||
   kind === JSON_SCHEMA_PREFIX_ITEMS ||
   kind === JSON_SCHEMA_ITEMS ||
   (kind >= JSON_SCHEMA_ADDITIONAL_PROPERTIES && kind <= JSON_SCHEMA_PATTERN_PROPERTIES)
@@ -1320,15 +1322,16 @@ class JsonSchemaBuilder {
     return node
   }
 
-  /** Point reference `i` at `node`; a `$dynamicRef` that found a `$dynamicAnchor` keeps its name for the run. */
+  /** Point reference `i` at `node`; a `$dynamicRef` whose fragment found a `$dynamicAnchor` keeps its name for the run. */
   point(i: i32, node: i32): void {
     const t: JsonSchemaTables = this.t
     const op: i32 = cell(this.refOp, i)
     putCell(t.opA, op, node)
-    if (cell(t.opKind, op) === JSON_SCHEMA_DYNAMIC_REF) {
-      const text: string = textAt(t.labels, cell(this.refText, i))
+    const text: string = textAt(t.labels, cell(this.refText, i))
+    const hash: i32 = toI32(text.indexOf("#"))
+    if (hash >= 0 && cell(t.opKind, op) === JSON_SCHEMA_DYNAMIC_REF) {
       const fragment: string | null = urlDecode(
-        sliceOf(text, addSizes(toI32(text.indexOf("#")), 1), toI32(text.length)),
+        sliceOf(text, addSizes(hash, 1), toI32(text.length)),
         URL_DECODE_ALLOW_NUL
       )
       const label: i32 = fragment === null ? -1 : (t.labelOf.get(fragment) ?? -1)
@@ -2015,12 +2018,6 @@ class JsonSchemaRun {
   /** `allOf`: every kid from `a` to `b` has to pass. */
   allOf(a: i32, b: i32): void {
     const i: i32 = addSizes(a, this.take())
-    if (this.ret === 0) {
-      this.childFailed()
-      if (this.op === this.end) {
-        return
-      }
-    }
     if (i < b) {
       this.enter(cell(this.t.kidNode, i), this.value, JSON_SCHEMA_IN_PLACE, 0)
     } else {
@@ -2173,13 +2170,6 @@ class JsonSchemaRun {
   /** `dependentSchemas`: a kid's node has to pass when the member its label names is there. */
   dependentSchemas(a: i32, b: i32): void {
     const i: i32 = addSizes(a, this.take())
-    if (this.ret === 0) {
-      this.childFailed()
-      if (this.op === this.end) {
-        return
-      }
-    }
-    this.ret = -1
     if (i >= b) {
       this.next()
     } else if (this.member(cell(this.t.kidLabel, i)) >= 0) {
@@ -2424,7 +2414,7 @@ class JsonSchemaRun {
     const c: i32 = cell(t.opC, op)
     const is: i32 = this.doc.kind(this.value)
     this.charge(1)
-    if (this.ret === 0 && onChildren(kind)) {
+    if (this.ret === 0 && eachPasses(kind)) {
       this.ret = -1
       this.childFailed()
       if (this.op === this.end) {
