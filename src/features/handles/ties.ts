@@ -11,12 +11,14 @@
  *
  * `handleFindings` has already confined every handle to three destinations and
  * every lender to a name, and this pass runs only once it is satisfied. That
- * settles most of the rule: a `using` initialiser names only handles that are
- * already in scope, so its lender closes later, and nothing else can store,
- * capture or rename one. Two destinations are left, and they are what is
- * walked here: a `return`, which outlives every `using` of its function, and
- * an owned field, which outlives every `using` of its constructor and every
- * field declared after it, since fields close in the reverse of their order.
+ * settles most of the rule: nothing else can store, capture or rename a handle,
+ * and a `using` initialiser names only handles in scope, which close later.
+ * What is left is walked here: a `return`, which outlives every `using` of its
+ * function; an owned field, which outlives every `using` of its constructor and
+ * every field declared after it, since fields close in the reverse of their
+ * order; and a pointer or an object that carries what it took from a lender out
+ * of the lender's block, or round a loop, to where a `using` opens from it.
+ * That last one is followed through one body, and not across a call.
  */
 
 import { isAssignmentOperator, unwrapParens } from "../../codegen/util"
@@ -27,6 +29,7 @@ import {
   OwnedField,
   ROLE_CONSTRUCTOR,
   ROLE_FUNCTION,
+  STRUCT_CLASS,
   StructInfo,
 } from "../../checker/program"
 import { Local, sourceLocal, STORAGE_PARAM } from "../../checker/symbols"
@@ -36,7 +39,65 @@ import { HandleFinding, handleOf, namesHandle, ownsArgument, signatureHandle, th
 const tieMessage = (child: string, lender: string, closes: string): string =>
   `A \`${child}\` opened from \`${lender}\` cannot outlive it, and here it would: ${closes}. Open both in one block, borrow the lender as a parameter, or move both into one handle class that declares the lender's field first`
 
-/** One factory's or one constructor's body, and what the walk has met in it. */
+/** A `using` binding, with the block that closes it and where it is declared. */
+class Opened {
+  local: Local
+  block: Node
+  start: i32
+
+  constructor(local: Local, block: Node, start: i32) {
+    this.local = local
+    this.block = block
+    this.start = start
+  }
+}
+
+/** A `const` or a `let` that may point into a handle, and where it is declared. */
+class Holder {
+  local: Local
+  /** The objects it may be: those that may be one another, or hold one another, share a group. */
+  group: i32
+  start: i32
+
+  constructor(local: Local, group: i32, start: i32) {
+    this.local = local
+    this.group = group
+    this.start = start
+  }
+}
+
+/** A handle the names of a group may point into, by an expression that names it. */
+class Tie {
+  lender: Node
+  group: i32
+  /** Where the first name the pointer went through is declared: it lasts from there on. */
+  since: i32
+
+  constructor(lender: Node, group: i32, since: i32) {
+    this.lender = lender
+    this.group = group
+    this.since = since
+  }
+}
+
+/** What an expression may point into, and the groups of the objects it names. */
+class Reach {
+  ties: Tie[]
+  groups: i32[]
+
+  constructor() {
+    this.ties = []
+    this.groups = []
+  }
+}
+
+/**
+ * The group of every object that is no `const` or `let` of the body: a
+ * parameter, a module constant, `this`. Any of them may be another.
+ */
+const SHARED: i32 = 0
+
+/** One body, and what the walk has met in it. */
 class TieWalk {
   program: CheckedProgram
   table: TypeTable
@@ -46,14 +107,17 @@ class TieWalk {
   built: StructInfo | null
   /** In a constructor, the index in `built.owned` of the field being written. */
   field: i32
-  /** Each `using` binding met so far, and the block that closes it. */
-  bindings: Local[]
-  blocks: Node[]
-  /** Each local that may point into a handle, paired with a name for that handle. */
-  pointers: Local[]
-  pointerLenders: Node[]
-  /** The handles any object of the body may hold a pointer into: objects alias, so they share one list. */
-  heldLenders: Node[]
+  /** Where the `using` being checked is declared, or -1 for a handle that leaves the body. */
+  bound: i32
+  opened: Opened[]
+  /** The declarators of `opened`. */
+  usings: Node[]
+  /** The loop bodies and the arrows, which may run again and find what the last run left. */
+  repeats: Node[]
+  holders: Holder[]
+  ties: Tie[]
+  /** Whether the pass under way learned anything. */
+  grew: boolean
 
   constructor(
     program: CheckedProgram,
@@ -68,11 +132,13 @@ class TieWalk {
     this.body = body
     this.built = built
     this.field = -1
-    this.bindings = []
-    this.blocks = []
-    this.pointers = []
-    this.pointerLenders = []
-    this.heldLenders = []
+    this.bound = -1
+    this.opened = []
+    this.usings = []
+    this.repeats = []
+    this.holders = []
+    this.ties = []
+    this.grew = false
   }
 
   localOf(node: Node): Local | null {
@@ -129,25 +195,51 @@ const fieldCloses = (walk: TieWalk, info: StructInfo, at: i32): string => {
   return `fields close in the reverse of their declaration order, so \`${name}\` on line ${line} closes first`
 }
 
-/** Why the lender named by `root` closes before the handle does, or `""` when it closes after. */
-const lenderCloses = (walk: TieWalk, lender: Node, root: Node): string => {
+/** Whether `region` spans the source position `at`. */
+const spans = (region: Node, at: i32): boolean => region.start <= at && at < region.end
+
+/**
+ * Whether the `using` being checked may open from `opened` once that has
+ * closed, through a pointer that lasts from `since` on. It may when the block
+ * of `opened` ends first, and when a loop runs both again while the pointer
+ * stays. An arrow runs when it is called, so what it finds from outside is any
+ * of what was ever put there.
+ */
+const closedByThen = (walk: TieWalk, opened: Opened, since: i32): boolean => {
+  if (opened.start < walk.bound && !spans(opened.block, walk.bound)) {
+    return true
+  }
+  return walk.repeats.some(
+    (repeat) =>
+      spans(repeat, walk.bound) &&
+      !spans(repeat, since) &&
+      (repeat.kind === NodeKind.Arrow || spans(repeat, opened.start))
+  )
+}
+
+/** Why the lender of `tie`, named by `root`, closes before the handle does, or `""` when it closes after. */
+const lenderCloses = (walk: TieWalk, tie: Tie, root: Node): string => {
   const info = walk.built
   const local = walk.localOf(root)
-  if (info !== null && root.kind === NodeKind.This) {
-    return fieldCloses(walk, info, fieldNamed(info, thisField(lender)))
+  const leaves = walk.bound < 0
+  if (root.kind === NodeKind.This) {
+    return info === null || !leaves ? "" : fieldCloses(walk, info, fieldNamed(info, thisField(tie.lender)))
   }
   if (local !== null && local.storage === STORAGE_PARAM) {
     // A lent parameter outlives the call, and the caller ties what the call
     // gives back to it. One a constructor takes is a field from then on.
     const at = info === null ? -1 : fieldTaking(info, root.text)
-    return info === null || at < 0 ? "" : fieldCloses(walk, info, at)
+    return info === null || at < 0 || !leaves ? "" : fieldCloses(walk, info, at)
   }
   // Every other name is a `using` binding of this body, and none outlives it.
   // One the walk did not meet is refused too, as closed where the body ends.
   let block = walk.body
-  for (let i = 0; i < walk.bindings.length && i < walk.blocks.length; i++) {
-    if (local !== null && walk.bindings[i] === local) {
-      block = walk.blocks[i]
+  for (const opened of walk.opened) {
+    if (local !== null && opened.local === local) {
+      if (!leaves && !closedByThen(walk, opened, tie.since)) {
+        return ""
+      }
+      block = opened.block
     }
   }
   return `\`${root.text}\` closes at the end of its block, on line ${walk.program.source.lineOf(block.end - 1)}`
@@ -162,9 +254,9 @@ const lenderName = (lender: Node): string => {
   return at.kind === NodeKind.This ? "this" : at.text
 }
 
-/** Checks the tie of a `child`, opened at `opened`, to the handle `lender` names. */
-const checkLender = (walk: TieWalk, lender: Node, opened: Node, child: string): void => {
-  const bare = unwrapParens(lender)
+/** Checks the tie of a `child`, opened at `opened`, to the handle `tie.lender` names. */
+const checkLender = (walk: TieWalk, tie: Tie, opened: Node, child: string): void => {
+  const bare = unwrapParens(tie.lender)
   // A `null` lent to a nullable parameter is no handle.
   if (bare.kind === NodeKind.Null) {
     return
@@ -173,7 +265,7 @@ const checkLender = (walk: TieWalk, lender: Node, opened: Node, child: string): 
   while (root.kind === NodeKind.Member) {
     root = unwrapParens(root.children[0])
   }
-  const closes = lenderCloses(walk, bare, root)
+  const closes = lenderCloses(walk, tie, root)
   if (closes === "") {
     return
   }
@@ -194,118 +286,223 @@ const isNativePointer = (table: TypeTable, type: i32): boolean => {
 }
 
 /**
- * Whether a value of `type` can hold no pointer: a number, a boolean, an enum
- * or a string, which is copied. A node that is no value has no type, -1, and
- * may still have one under it.
+ * Whether a value of `type` may be a handle, a pointer or an object with one
+ * inside. A number, a boolean, an enum or a string, which is copied, is none,
+ * and an array or a class is what it is made of. Everything else may be: an
+ * interface is whatever class implements it, and a function holds what it
+ * captured. `seen` is each class already asked about, which may name itself.
  */
-const holdsNoPointer = (table: TypeTable, type: i32): boolean =>
-  type >= 0 &&
-  (type === T_BOOL ||
-    type === T_VOID ||
-    table.stripNull(type) === T_STRING ||
-    isNumeric(type) ||
-    table.isRanged(type) ||
-    table.isEnum(type))
-
-/** Whether `node` is a value that may hold a pointer inside it: a C struct a program fills in, or any other object that is no handle. */
-const holdsPointers = (walk: TieWalk, node: Node): boolean => {
-  const type = walk.program.nodeTypes[node.id]
-  return (
-    type >= 0 &&
-    !holdsNoPointer(walk.table, type) &&
-    !isNativePointer(walk.table, type) &&
-    walk.handleAt(node) === null
-  )
+const mayPoint = (walk: TieWalk, type: i32, seen: i32[]): boolean => {
+  const table = walk.table
+  const bare = type < 0 ? type : table.stripNull(type)
+  if (
+    bare < 0 ||
+    bare === T_BOOL ||
+    bare === T_VOID ||
+    bare === T_STRING ||
+    isNumeric(bare) ||
+    table.isRanged(bare) ||
+    table.isEnum(bare) ||
+    seen.indexOf(bare) >= 0
+  ) {
+    return false
+  }
+  if (table.isArray(bare)) {
+    return mayPoint(walk, table.refOf(bare), seen)
+  }
+  const info = walk.program.structByType(bare)
+  if (
+    info === null ||
+    info.handle ||
+    info.kind !== STRUCT_CLASS ||
+    isNativePointer(table, bare) ||
+    handleOf(walk.program, table, bare) !== null
+  ) {
+    return true
+  }
+  seen.push(bare)
+  return info.fields.some((field) => mayPoint(walk, field.type, seen))
 }
 
-const addLender = (into: Node[], lender: Node): void => {
-  for (const known of into) {
-    if (known === lender) {
+/** Whether `type` is that of an object a pointer can be put in, and not of a pointer or a handle. */
+const holdsPointers = (walk: TieWalk, type: i32): boolean =>
+  mayPoint(walk, type, []) &&
+  !isNativePointer(walk.table, type) &&
+  handleOf(walk.program, walk.table, type) === null
+
+const holderOf = (walk: TieWalk, local: Local | null): Holder | null => {
+  for (const holder of walk.holders) {
+    if (local !== null && holder.local === local) {
+      return holder
+    }
+  }
+  return null
+}
+
+const addTie = (into: Reach, lender: Node, since: i32): void => {
+  for (const known of into.ties) {
+    if (known.lender === lender) {
+      known.since = Math.min(since, known.since)
       return
     }
   }
-  into.push(lender)
+  into.ties.push(new Tie(lender, SHARED, since))
 }
+
+/** Adds to `into` what the names of `group` may point into, and the group itself when `node` names an object. */
+const reachGroup = (walk: TieWalk, group: i32, object: boolean, into: Reach): void => {
+  if (object && into.groups.indexOf(group) < 0) {
+    into.groups.push(group)
+  }
+  let since = group === SHARED ? 0 : walk.body.end
+  for (const holder of walk.holders) {
+    since = holder.group === group && holder.start < since ? holder.start : since
+  }
+  for (const tie of walk.ties) {
+    if (tie.group === group) {
+      addTie(into, tie.lender, Math.min(tie.since, since))
+    }
+  }
+}
+
+/** Whether `call` names the function it calls, rather than a method of an object or a function's value. */
+const isNamedCall = (walk: TieWalk, call: Node): boolean =>
+  call.children[0].kind === NodeKind.Ident && walk.program.nodeCallees[call.id] !== null
 
 /**
  * Adds to `into` every handle the value of `node` may point into: each one it
  * names, and each one a pointer or an object it names was made from. A number
- * read from a handle is no pointer, so nothing under one is a lender.
+ * read from a handle is no pointer, so nothing under one is a lender. A node
+ * that is no value has no type, -1, and may still have one under it.
  */
-const collectLenders = (walk: TieWalk, node: Node, into: Node[]): void => {
-  if (holdsNoPointer(walk.table, walk.program.nodeTypes[node.id])) {
+const reach = (walk: TieWalk, node: Node, into: Reach): void => {
+  const type = walk.program.nodeTypes[node.id]
+  if (type >= 0 && !mayPoint(walk, type, [])) {
     return
   }
   const info = walk.built
   if (info !== null && fieldNamed(info, thisField(node)) >= 0) {
     // An owned field of the object being built, which closes in its own turn.
-    addLender(into, node)
+    addTie(into, node, node.start)
     return
   }
   if (walk.handleAt(node) !== null && node.kind !== NodeKind.New && node.kind !== NodeKind.Call) {
-    addLender(into, node)
+    addTie(into, node, node.start)
+    if (node.kind === NodeKind.This) {
+      reachGroup(walk, SHARED, true, into)
+    }
     return
   }
-  if (node.kind === NodeKind.Ident) {
-    const local = walk.localOf(node)
-    for (let i = 0; i < walk.pointers.length && i < walk.pointerLenders.length; i++) {
-      if (local !== null && walk.pointers[i] === local) {
-        addLender(into, walk.pointerLenders[i])
-      }
-    }
-    if (holdsPointers(walk, node)) {
-      for (const lender of walk.heldLenders) {
-        addLender(into, lender)
-      }
-    }
+  if (node.kind === NodeKind.Ident && type >= 0) {
+    const holder = holderOf(walk, walk.localOf(node))
+    reachGroup(walk, holder === null ? SHARED : holder.group, holdsPointers(walk, type), into)
+  } else if (node.kind === NodeKind.This || node.kind === NodeKind.Arrow) {
+    // What an arrow is given is whatever its caller has.
+    reachGroup(walk, SHARED, true, into)
   }
+  // The name a call or a `new` is of holds nothing, unless it is a function's value.
+  const named = node.kind === NodeKind.New || (node.kind === NodeKind.Call && isNamedCall(walk, node))
+  let first = named
   for (const child of node.children) {
-    collectLenders(walk, child, into)
+    if (!first) {
+      reach(walk, child, into)
+    }
+    first = false
   }
 }
 
-/** Records that the pointer `local` may point into every handle `value` does. */
-const tiePointer = (walk: TieWalk, local: Local, value: Node): void => {
-  const lenders: Node[] = []
-  collectLenders(walk, value, lenders)
-  for (const lender of lenders) {
+/** Records that the names of `group` may point into what `from` does. */
+const tieGroup = (walk: TieWalk, group: i32, from: Reach): void => {
+  for (const tie of from.ties) {
     let known = false
-    for (let i = 0; i < walk.pointers.length && i < walk.pointerLenders.length; i++) {
-      known = known || (walk.pointers[i] === local && walk.pointerLenders[i] === lender)
+    for (const old of walk.ties) {
+      if (old.group === group && old.lender === tie.lender) {
+        known = true
+        if (tie.since < old.since) {
+          old.since = tie.since
+          walk.grew = true
+        }
+      }
     }
     if (!known) {
-      walk.pointers.push(local)
-      walk.pointerLenders.push(lender)
+      walk.ties.push(new Tie(tie.lender, group, tie.since))
+      walk.grew = true
     }
   }
 }
 
-/** Ties what the assignment or the declarator of `local` binds, or an object when it is not a pointer's own name. */
-const tieBinding = (walk: TieWalk, local: Local | null, value: Node): void => {
-  if (local !== null && isNativePointer(walk.table, local.type)) {
-    tiePointer(walk, local, value)
-  } else if (local === null || !holdsNoPointer(walk.table, local.type)) {
-    collectLenders(walk, value, walk.heldLenders)
+/** Makes one group of the objects `from` names, `SHARED` when that is among them, tied to all it reaches. */
+const joinGroups = (walk: TieWalk, from: Reach): void => {
+  let into = -1
+  for (const group of from.groups) {
+    into = into < 0 || group < into ? group : into
   }
+  if (into < 0) {
+    return
+  }
+  for (const holder of walk.holders) {
+    if (holder.group !== into && from.groups.indexOf(holder.group) >= 0) {
+      holder.group = into
+      walk.grew = true
+    }
+  }
+  for (const tie of walk.ties) {
+    if (from.groups.indexOf(tie.group) >= 0) {
+      tie.group = into
+    }
+  }
+  tieGroup(walk, into, from)
+}
+
+/** Ties the pointer or the object `local` to what `value` may point into; an object is then one of those it names. */
+const tieBinding = (walk: TieWalk, local: Local, value: Node): void => {
+  const from = new Reach()
+  reach(walk, value, from)
+  const holder = holderOf(walk, local)
+  const group = holder === null ? SHARED : holder.group
+  if (!holdsPointers(walk, local.type)) {
+    tieGroup(walk, group, from)
+    return
+  }
+  if (from.groups.indexOf(group) < 0) {
+    from.groups.push(group)
+  }
+  joinGroups(walk, from)
 }
 
 /**
- * Ties the objects a call or a `new` is given to every handle it is given,
- * since it may store one's pointer in the other. `receiver` is what a method
- * is called on, which the method is given too.
+ * Ties the objects among `nodes` to every handle among them, and to one
+ * another: a call may store any of what it is given in any other, and an
+ * assignment stores its value in what its target names.
  */
-const tieArguments = (walk: TieWalk, receiver: Node | null, args: Node[]): void => {
-  if (
-    !(receiver !== null && holdsPointers(walk, receiver)) &&
-    !args.some((arg) => holdsPointers(walk, arg))
-  ) {
+const tieTogether = (walk: TieWalk, nodes: Node[]): void => {
+  const from = new Reach()
+  for (const node of nodes) {
+    reach(walk, node, from)
+  }
+  joinGroups(walk, from)
+}
+
+/** Ties what one declarator binds to `value`, which is its initialiser, or what a `for...of` runs over. */
+const noteDeclarator = (walk: TieWalk, decl: Node, value: Node, first: boolean): void => {
+  const local = walk.localOf(decl)
+  if (local === null || !mayPoint(walk, local.type, [])) {
     return
   }
-  if (receiver !== null) {
-    collectLenders(walk, receiver, walk.heldLenders)
+  if (first) {
+    walk.holders.push(new Holder(local, walk.holders.length + 1, decl.start))
   }
-  for (const arg of args) {
-    collectLenders(walk, arg, walk.heldLenders)
+  tieBinding(walk, local, value)
+}
+
+/** Notes `node` when what is under it may run more than once: an arrow, or a loop, whose head's names last through it. */
+const noteRepeat = (walk: TieWalk, node: Node): void => {
+  if (node.kind === NodeKind.For) {
+    walk.repeats.push(node.children[3])
+  } else if (node.kind === NodeKind.ForOf) {
+    walk.repeats.push(node.children[2])
+  } else if (node.kind === NodeKind.While || node.kind === NodeKind.Do || node.kind === NodeKind.Arrow) {
+    walk.repeats.push(node)
   }
 }
 
@@ -319,24 +516,32 @@ const noteTies = (walk: TieWalk, node: Node, block: Node, first: boolean): void 
     for (const decl of node.children[0].children) {
       const local = walk.localOf(decl)
       if ((node.flags & FLAG_USING) === 0) {
-        tieBinding(walk, local, decl.children[2])
+        noteDeclarator(walk, decl, decl.children[2], first)
       } else if (first && local !== null) {
-        walk.bindings.push(local)
-        walk.blocks.push(block)
+        walk.opened.push(new Opened(local, block, decl.start))
+        walk.usings.push(decl)
       }
+    }
+  } else if (node.kind === NodeKind.ForOf && node.children[0].kind === NodeKind.Var) {
+    for (const decl of node.children[0].children[0].children) {
+      noteDeclarator(walk, decl, node.children[1], first)
     }
   } else if (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) {
     const target = unwrapParens(node.children[0])
     const info = walk.built
-    if (info === null || fieldNamed(info, thisField(target)) < 0) {
-      tieBinding(walk, target.kind === NodeKind.Ident ? walk.localOf(target) : null, node.children[1])
+    const local: Local | null = target.kind === NodeKind.Ident ? walk.localOf(target) : null
+    if (local !== null) {
+      tieBinding(walk, local, node.children[1])
+    } else if (info === null || fieldNamed(info, thisField(target)) < 0) {
+      tieTogether(walk, node.children)
     }
   } else if (node.kind === NodeKind.New) {
-    tieArguments(walk, null, node.children[2].children)
+    tieTogether(walk, node.children[2].children)
   } else if (node.kind === NodeKind.Call) {
-    const callee = node.children[0]
-    const receiver: Node | null = callee.kind === NodeKind.Member ? callee.children[0] : null
-    tieArguments(walk, receiver, node.children[1].children)
+    tieTogether(walk, isNamedCall(walk, node) ? node.children[1].children : node.children)
+  }
+  if (first) {
+    noteRepeat(walk, node)
   }
   const inside = node.kind === NodeKind.Block ? node : block
   for (const child of node.children) {
@@ -352,19 +557,19 @@ const noteTies = (walk: TieWalk, node: Node, block: Node, first: boolean): void 
  */
 const settleTies = (walk: TieWalk): void => {
   noteTies(walk, walk.body, walk.body, true)
-  let known = -1
-  while (known !== walk.pointers.length + walk.heldLenders.length) {
-    known = walk.pointers.length + walk.heldLenders.length
+  walk.grew = true
+  while (walk.grew) {
+    walk.grew = false
     noteTies(walk, walk.body, walk.body, false)
   }
 }
 
 /** Checks the ties of a `cls`, opened at `opened`, to every handle the lent argument or native write `value` may point into. */
 const checkLenders = (walk: TieWalk, value: Node, opened: Node, cls: string): void => {
-  const lenders: Node[] = []
-  collectLenders(walk, value, lenders)
-  for (const lender of lenders) {
-    checkLender(walk, lender, opened, cls)
+  const from = new Reach()
+  reach(walk, value, from)
+  for (const tie of from.ties) {
+    checkLender(walk, tie, opened, cls)
   }
 }
 
@@ -453,6 +658,19 @@ const checkWrites = (walk: TieWalk, info: StructInfo): void => {
   }
 }
 
+/** Checks what each `using` of the body opens. */
+const checkUsings = (walk: TieWalk): void => {
+  for (const decl of walk.usings) {
+    walk.bound = decl.start
+    checkOpened(walk, decl.children[2])
+  }
+  walk.bound = -1
+}
+
+const hasUsing = (node: Node): boolean =>
+  (node.kind === NodeKind.Var && (node.flags & FLAG_USING) !== 0) ||
+  node.children.some((child) => hasUsing(child))
+
 /** Whether `sig` gives a handle that outlives its body: a function that returns one, or a handle class's constructor. */
 const buildsHandle = (program: CheckedProgram, table: TypeTable, sig: FunctionSig): boolean => {
   const owner = sig.owner
@@ -474,19 +692,21 @@ export const handleTies = (program: CheckedProgram, table: TypeTable): HandleFin
   }
   for (const sig of program.functions) {
     const body = sig.body()
-    if (body === null || sig.lifted || !sig.definedIn(program.source) || !buildsHandle(program, table, sig)) {
+    // A concise body opens no `using`, so its lenders are all parameters.
+    if (body === null || body.kind !== NodeKind.Block || sig.lifted || !sig.definedIn(program.source)) {
       continue
     }
-    if (body.kind !== NodeKind.Block) {
-      // A concise body opens no `using`, so its lenders are all parameters.
+    const builds = buildsHandle(program, table, sig)
+    if (!builds && !hasUsing(body)) {
       continue
     }
-    const built: StructInfo | null = sig.role === ROLE_CONSTRUCTOR ? sig.owner : null
+    const built: StructInfo | null = builds && sig.role === ROLE_CONSTRUCTOR ? sig.owner : null
     const walk = new TieWalk(program, table, out, body, built)
     settleTies(walk)
+    checkUsings(walk)
     if (built !== null) {
       checkWrites(walk, built)
-    } else {
+    } else if (builds) {
       checkReturns(walk, body)
     }
   }

@@ -4,6 +4,7 @@ import {
   Instance,
   Device,
   Buffer,
+  BufferDesc,
   instance_open,
   instance_close,
   device_open,
@@ -11,6 +12,8 @@ import {
   buffer_open,
   buffer_write,
   buffer_close,
+  desc_fill,
+  buffer_open_desc,
 } from "./sys"
 
 /** An instance and the device opened from it, which is declared after it and closes first. */
@@ -31,6 +34,24 @@ export class Gpu {
     if (i !== null) {
       instance_close(i)
     }
+  }
+  fill(desc: BufferDesc): void {
+    const d = this.device
+    if (d !== null) {
+      desc_fill(desc, d)
+    }
+  }
+  /** Adds up what it is given, and keeps none of it. */
+  sum(names: string[], sizes: i32[], options: Options): i32 {
+    return names.length + sizes.length + options.bytes
+  }
+}
+
+/** Holds a number and no pointer. */
+export class Options {
+  bytes: i32
+  constructor(bytes: i32) {
+    this.bytes = bytes
   }
 }
 
@@ -53,6 +74,20 @@ export class VertexBuffer {
   }
   size(): i32 {
     return this.bytes
+  }
+  [Symbol.dispose](): void {
+    const b = this.buffer
+    if (b !== null) {
+      buffer_close(b)
+    }
+  }
+}
+
+/** A buffer opened from a filled-in struct, which holds the pointer of a device. */
+export class DescBuffer {
+  readonly buffer: Buffer | null
+  constructor(desc: BufferDesc) {
+    this.buffer = buffer_open_desc(desc)
   }
   [Symbol.dispose](): void {
     const b = this.buffer
@@ -113,3 +148,13 @@ export const maybeBuffer = (gpu: Gpu | null): VertexBuffer | null =>
 export const noBuffer = (): VertexBuffer | null => {
   return maybeBuffer(null)
 }
+
+/** What `other` was lent beside holds no pointer of its, so what comes back is tied to `gpu` alone. */
+export const pickBuffer = (gpu: Gpu, names: string[], sizes: i32[], options: Options): VertexBuffer => {
+  using other = new Gpu(10)
+  options.bytes = other.sum(names, sizes, options)
+  return sizedBuffer(gpu, names, sizes, options)
+}
+
+const sizedBuffer = (gpu: Gpu, names: string[], sizes: i32[], options: Options): VertexBuffer =>
+  new VertexBuffer(gpu, options.bytes + names.length + sizes.length)

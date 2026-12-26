@@ -13,3 +13,10 @@ export declare function buffer_close(b: Buffer): void
 export declare function closed_count(): i32
 export declare function closed_at(i: i32): i32
 export declare function live_count(): i32
+/** A C struct a program fills in with a device's pointer. */
+export declare class BufferDesc {
+  device: Device | null
+  size: i32
+}
+export declare function desc_fill(desc: BufferDesc, d: Device): void
+export declare function buffer_open_desc(desc: BufferDesc): Buffer | null

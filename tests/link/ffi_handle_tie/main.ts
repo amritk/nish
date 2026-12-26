@@ -1,7 +1,7 @@
 // WP99 D10: every way a handle may be opened from another and stay legal, with
 // the order C saw the closes in: a child always before its lender.
-import { Gpu, VertexBuffer, Rig, Twin, tryBuffer, noBuffer } from "./gpu"
-import { closed_count, closed_at, live_count } from "./sys"
+import { Gpu, Options, VertexBuffer, DescBuffer, Rig, Twin, tryBuffer, noBuffer, pickBuffer } from "./gpu"
+import { BufferDesc, closed_count, closed_at, live_count } from "./sys"
 
 const lendOn = (buf: VertexBuffer, gpu: Gpu): i32 => buf.write(gpu, 1)
 
@@ -51,6 +51,37 @@ export const main = (): i32 => {
     console.log(none === null)
   }
   shown = closes("nothing lent", shown)
+  {
+    const desc = new BufferDesc()
+    using gpu = new Gpu(5)
+    gpu.fill(desc)
+    desc.size = 1
+    using one = new DescBuffer(desc)
+    desc.size = 2
+    using two = new DescBuffer(desc)
+  }
+  shown = closes("one struct, two buffers", shown)
+  for (let id = 6; id < 8; id++) {
+    const desc = new BufferDesc()
+    using gpu = new Gpu(id)
+    gpu.fill(desc)
+    desc.size = id
+    using buf = new DescBuffer(desc)
+  }
+  shown = closes("a struct for each pass", shown)
+  {
+    const names = ["a", "b"]
+    const sizes = [1, 2, 3]
+    const options = new Options(4)
+    {
+      using first = new Gpu(8)
+      console.log(first.sum(names, sizes, options))
+    }
+    using gpu = new Gpu(9)
+    using buf = new VertexBuffer(gpu, gpu.sum(names, sizes, options))
+    using other = pickBuffer(gpu, names, sizes, options)
+  }
+  shown = closes("what holds no pointer", shown)
   console.log(live_count())
   return 0
 }

@@ -382,12 +382,14 @@ what C does with them, so it ties a child to every handle the call was lent.
 
 | Property | Where | The check that fails without it |
 | --- | --- | --- |
-| A child handle is never closed after the handle it was opened from. | `handleTies` in `src/features/handles/ties.ts` | `tests/link/reject_handle_tie_return`, `reject_handle_tie_transitive`, `reject_handle_tie_field`, `reject_handle_tie_pointer`, `reject_handle_tie_struct` and `reject_handle_tie_routes` |
+| A child handle is never closed after the handle it was opened from. | `handleTies` in `src/features/handles/ties.ts` | `tests/link/reject_handle_tie_return`, `reject_handle_tie_transitive`, `reject_handle_tie_field`, `reject_handle_tie_pointer`, `reject_handle_tie_struct`, `reject_handle_tie_using` and `reject_handle_tie_routes` |
 | A child handle is not put in a collection, captured, or bound in a scope wider than its own `using`. | the handle rules in `src/features/handles/handles.ts` | `tests/link/reject_handle_tie_array`, `reject_handle_tie_capture` and `reject_handle_tie_wider` |
 
 Accepted limits: a parent's pointer that C returns as an integer is not
 followed, and a C function that stores one open handle inside another's native
-state is not seen.
+state is not seen. A parent's pointer in a C struct or a local is followed
+inside one function: a helper that returns or fills in a struct from a handle
+its own `using` closes hands its caller a dead pointer, and is not refused.
 
 ### An override the header does not support
 

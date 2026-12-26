@@ -927,6 +927,16 @@ The rule is `handleTies` in `src/features/handles/ties.ts`, a pass after
 - **An owner tied to the lender may take the child.** A class whose constructor
   is lent a parent and opens a child from it into its own field is itself tied
   to that parent at its `new`, so nothing escapes.
-- **Objects that carry a pointer share one list.** A body that puts a lender's
-  pointer in an object ties each handle opened with any object of that body,
-  since the pass follows no aliases.
+- **An object that may hold a pointer carries the tie.** Lending a handle beside
+  an object ties that object to the handle, and a handle opened from the object
+  inherits it. Objects a body names together (an alias, a field, an element)
+  are one group. What a type can hold is read from its declaration; an
+  interface, a union or a function counts as able to hold a pointer.
+- **A `using` is checked as well as a `return`.** One opened from an object a
+  closed handle filled in is refused: the lender's block has ended, or the
+  object was declared outside the loop that opens the lender. The loop case
+  also refuses a program that refills the object on every pass before it opens
+  from it; declaring the object inside the loop is the way out.
+- **The object route stops at the function.** A helper that returns a struct
+  filled in from its own `using` is not refused, since no callee's body is read
+  and a struct's type says nothing of whose pointer it holds.

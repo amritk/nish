@@ -63,6 +63,14 @@ Buffer *buffer_open(Device *d, int size) {
   return b;
 }
 
+typedef struct { Device *device; int size; } BufferDesc;
+
+void desc_fill(BufferDesc *desc, Device *d) { desc->device = d; }
+
+Buffer *buffer_open_desc(BufferDesc *desc) {
+  return buffer_open(desc->device, desc->size);
+}
+
 int buffer_write(Device *d, Buffer *b, int v) {
   if (b->device != d) {
     return -2;
