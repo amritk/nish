@@ -343,6 +343,20 @@ const patternOf = (file) => {
   return dir === "" || dot === -1 ? undefined : `${dir}/*${base.slice(dot)}`
 }
 
+/** Whether `name`, an entry of a row's `files`, stands for `file`. */
+const standsFor = (name, file) =>
+  name === file ||
+  (name.endsWith("/**")
+    ? file.startsWith(name.slice(0, -2))
+    : name.includes("/*.") && name === patternOf(file))
+
+/** Whether the section with this `row` reads `file`, as `rowOf` writes a row. */
+export const readsFile = (row, file) =>
+  row.everything === true || (row.files ?? []).some((name) => standsFor(name, file))
+
+/** Whether the section with this `row` lists the directory `dir`, so that a new name in it changes what it sees. */
+export const listsDirectory = (row, dir) => (row.lists ?? []).some((name) => name === "**" || name === dir)
+
 /** How many of `files` each `dir/*.ext` stands for. */
 const patternCounts = (files) => {
   const counts = new Map()

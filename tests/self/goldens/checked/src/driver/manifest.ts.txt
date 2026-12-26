@@ -89,17 +89,9 @@ struct HostManifest (class) size=16 align=8 exported
   field problems: ManifestProblem[] index=1 offset=8
   constructor -> @HostManifest.constructor
   method refuse -> @HostManifest.refuse
-struct LinkRequest (class) size=80 align=8 exported
-  field pkgConfig: ManifestList index=0 offset=0
-  field libraries: ManifestList index=1 offset=8
-  field libraryDirs: ManifestList index=2 offset=16
-  field frameworks: ManifestList index=3 offset=24
-  field rpath: ManifestList index=4 offset=32
-  field sources: ManifestList index=5 offset=40
-  field includeDirs: ManifestList index=6 offset=48
-  field defines: ManifestList index=7 offset=56
-  field staticLibraries: ManifestList index=8 offset=64
-  field objects: ManifestList index=9 offset=72
+struct LinkRequest (class) size=16 align=8 exported
+  field keys: string[] index=0 offset=0
+  field lists: ManifestList[] index=1 offset=8
   constructor -> @LinkRequest.constructor
   method list -> @LinkRequest.list
 struct LinkManifest (class) size=40 align=8 exported
@@ -394,26 +386,23 @@ function manifestHost(manifest: string, at: i32, end: i32): HostManifest -> @man
   callee +20:7 HostManifest.refuse -> @HostManifest.refuse
   callee +21:16 manifestLeavesRoot -> @manifestLeavesRoot
   callee +22:7 HostManifest.refuse -> @HostManifest.refuse
-function LinkRequest.constructor(this: LinkRequest): void -> @LinkRequest.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  calls: ManifestList.constructor nish_alloc_struct
-  pointer this: size=80 writesThrough=true captured=false
+function linkKeys(): string[] -> @linkKeys [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-  callee +0:22 new ManifestList -> @ManifestList.constructor
-  callee +1:22 new ManifestList -> @ManifestList.constructor
-  callee +2:24 new ManifestList -> @ManifestList.constructor
-  callee +3:23 new ManifestList -> @ManifestList.constructor
-  callee +4:18 new ManifestList -> @ManifestList.constructor
-  callee +5:20 new ManifestList -> @ManifestList.constructor
-  callee +6:24 new ManifestList -> @ManifestList.constructor
-  callee +7:20 new ManifestList -> @ManifestList.constructor
-  callee +8:28 new ManifestList -> @ManifestList.constructor
-  callee +9:20 new ManifestList -> @ManifestList.constructor
+function LinkRequest.constructor(this: LinkRequest): void -> @LinkRequest.constructor [exported constructor]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  calls: ManifestList.constructor linkKeys nish_alloc_struct nish_array_grow
+  pointer this: size=16 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:16 key: string (const)
+  callee +0:23 linkKeys -> @linkKeys
+  callee +2:23 new ManifestList -> @ManifestList.constructor
 function LinkRequest.list(this: LinkRequest, key: string): ManifestList | null -> @LinkRequest.list [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
-  pointer this: size=80 writesThrough=false captured=false
+  pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+  local +0:11 at: i32 (const)
 function grantPlace(names: string[], dirs: string[], name: string, dir: string): i32 -> @grantPlace [exported]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
@@ -423,7 +412,7 @@ function grantPlace(names: string[], dirs: string[], name: string, dir: string):
   local +0:7 found: i32 (let)
   local +1:7 g: i32 (let)
 function LinkManifest.constructor(this: LinkManifest): void -> @LinkManifest.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: LinkRequest.constructor nish_alloc_struct
   pointer this: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -438,7 +427,7 @@ function LinkManifest.refuse(this: LinkManifest, message: string, start: i32, en
   callee +0:24 new ManifestProblem -> @ManifestProblem.constructor
   callee +0:60 manifestSpanEnd -> @manifestSpanEnd
 function LinkManifest.grantFor(this: LinkManifest, name: string, dir: string): LinkRequest -> @LinkManifest.grantFor [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=80
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: dir name
   calls: LinkRequest.constructor grantPlace nish_alloc_struct
   pointer this: size=40 writesThrough=false captured=false
@@ -446,15 +435,20 @@ function LinkManifest.grantFor(this: LinkManifest, name: string, dir: string): L
   local +0:11 at: i32 (const)
   callee +0:16 grantPlace -> @grantPlace
   callee +1:67 new LinkRequest -> @LinkRequest.constructor
+function manifestWordByte(code: i32): boolean -> @manifestWordByte
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: code
+  calls: isDigit
+  stackSites=0 stackLocals=0
+  callee +0:3 isDigit -> @isDigit
 function manifestLinkLibrary(name: string): boolean -> @manifestLinkLibrary [exported]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: isDigit
+  calls: manifestWordByte
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
   local +2:11 code: i32 (const)
-  local +3:11 plain: boolean (const)
-  callee +4:7 isDigit -> @isDigit
-  local +5:11 inner: boolean (const)
+  local +3:11 inner: boolean (const)
+  callee +4:10 manifestWordByte -> @manifestWordByte
 function manifestPrintableAscii(text: string): boolean -> @manifestPrintableAscii [exported]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -492,15 +486,15 @@ function manifestLinkOutside(path: string): boolean -> @manifestLinkOutside [exp
 function manifestLinkDefine(text: string): boolean -> @manifestLinkDefine [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: text
-  calls: isDigit manifestPrintableAscii nish_arena_mark nish_arena_release nish_panic_slice nish_str_index_of nish_str_index_of_from nish_str_new
+  calls: isDigit manifestPrintableAscii manifestWordByte nish_arena_mark nish_arena_release nish_panic_slice nish_str_index_of nish_str_index_of_from nish_str_new
   stackSites=0 stackLocals=0
   local +0:9 equals: i32 (const)
   local +1:9 name: string (const)
   local +2:7 i: i32 (let)
   local +4:11 code: i32 (const)
-  local +5:11 letter: boolean (const)
-  callee +6:22 isDigit -> @isDigit
-  callee +11:29 manifestPrintableAscii -> @manifestPrintableAscii
+  callee +5:10 manifestWordByte -> @manifestWordByte
+  callee +5:48 isDigit -> @isDigit
+  callee +10:29 manifestPrintableAscii -> @manifestPrintableAscii
 function manifestLinkRpath(path: string): boolean -> @manifestLinkRpath
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: path
@@ -509,19 +503,23 @@ function manifestLinkRpath(path: string): boolean -> @manifestLinkRpath
   local +0:9 origin: boolean (const)
   local +1:9 rest: string (const)
   callee +4:5 manifestPrintableAscii -> @manifestPrintableAscii
+function manifestLinkSuffix(kind: string): string -> @manifestLinkSuffix [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0
 function manifestLinkProblem(kind: string, entry: string): string -> @manifestLinkProblem
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: entry
-  calls: manifestLinkDefine manifestLinkDirProblem manifestLinkFileProblem manifestLinkLibrary manifestLinkRpath nish_str_at nish_str_concat nish_str_eq
+  escaping: entry kind
+  calls: manifestLinkDefine manifestLinkDirProblem manifestLinkFileProblem manifestLinkLibrary manifestLinkRpath manifestLinkSuffix nish_str_at nish_str_concat nish_str_eq
   stackSites=0 stackLocals=0
-  callee +0:12 manifestLinkFileProblem -> @manifestLinkFileProblem
-  callee +3:12 manifestLinkFileProblem -> @manifestLinkFileProblem
-  callee +6:12 manifestLinkFileProblem -> @manifestLinkFileProblem
-  callee +9:12 manifestLinkDirProblem -> @manifestLinkDirProblem
-  callee +12:12 manifestLinkDefine -> @manifestLinkDefine
-  callee +17:12 manifestLinkRpath -> @manifestLinkRpath
-  callee +25:7 manifestLinkLibrary -> @manifestLinkLibrary
-  local +28:7 what: string (let)
+  local +0:9 suffix: string (const)
+  callee +0:18 manifestLinkSuffix -> @manifestLinkSuffix
+  callee +2:12 manifestLinkFileProblem -> @manifestLinkFileProblem
+  callee +5:12 manifestLinkDirProblem -> @manifestLinkDirProblem
+  callee +8:12 manifestLinkDefine -> @manifestLinkDefine
+  callee +13:12 manifestLinkRpath -> @manifestLinkRpath
+  local +21:7 what: string (let)
+  callee +31:10 manifestLinkLibrary -> @manifestLinkLibrary
 function manifestKeepLinkEntries(manifest: string, kind: string, read: ManifestList, at: i32, into: ManifestList, out: LinkManifest): void -> @manifestKeepLinkEntries
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -565,7 +563,7 @@ function manifestReadLinkObject(manifest: string, at: i32, end: i32, what: strin
   sharedWrite: via LinkManifest.refuse
   escaping: at end manifest
   calls: LinkManifest.refuse LinkRequest.list manifestMembers manifestReadLinkGrants manifestReadLinkList manifestRepeatedMember nish_panic_index nish_str_concat nish_str_eq
-  pointer into: size=80 writesThrough=false captured=false passedTo=LinkRequest.list#0
+  pointer into: size=16 writesThrough=false captured=false passedTo=LinkRequest.list#0
   pointer out: size=40 writesThrough=false captured=false passedTo=LinkManifest.refuse#0 LinkManifest.refuse#0 manifestReadLinkList#5 manifestReadLinkGrants#3 LinkManifest.refuse#0
   stackSites=0 stackLocals=0
   local +0:9 members: ManifestMembers (const)

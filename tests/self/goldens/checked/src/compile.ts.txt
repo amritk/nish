@@ -13478,6 +13478,7 @@ import compatFeatureNames from "./features/compat/compat" -> function @compatFea
 import compatHasFeature from "./features/compat/compat" -> function @compatHasFeature
 import compatKnownText from "./features/compat/compat" -> function @compatKnownText
 import addOnce from "./driver/compilation" -> function @addOnce
+import beneathAny from "./driver/compilation" -> function @beneathAny
 import Compilation from "./driver/compilation" -> struct Compilation
 import EmittedModule from "./driver/compilation" -> struct EmittedModule
 import NUMBER_MODE_F64 from "./checker/context" -> const NUMBER_MODE_F64
@@ -13501,8 +13502,10 @@ import LINK_SHAPE from "./driver/manifest" -> const LINK_SHAPE
 import LINK_UNGRANTED from "./driver/manifest" -> const LINK_UNGRANTED
 import LinkManifest from "./driver/manifest" -> struct LinkManifest
 import LinkRequest from "./driver/manifest" -> struct LinkRequest
+import linkKeys from "./driver/manifest" -> function @linkKeys
 import manifestLink from "./driver/manifest" -> function @manifestLink
 import manifestLinkOutside from "./driver/manifest" -> function @manifestLinkOutside
+import manifestLinkSuffix from "./driver/manifest" -> function @manifestLinkSuffix
 import manifestNish from "./driver/manifest" -> function @manifestNish
 import ALLOW_PANICS_FLAG from "./driver/options" -> const ALLOW_PANICS_FLAG
 import DENY_MISUSE_FLAG from "./driver/options" -> const DENY_MISUSE_FLAG
@@ -13597,11 +13600,12 @@ struct LinkPackage (class) size=16 align=8
   field name: string index=0 offset=0
   field dir: string index=1 offset=8
   constructor -> @LinkPackage.constructor
-struct LinkPlace (class) size=4 align=1
+struct LinkPlace (class) size=16 align=8
   field links: boolean index=0 offset=0
   field wasm: boolean index=1 offset=1
   field darwin: boolean index=2 offset=2
   field windows: boolean index=3 offset=3
+  field scratchRoot: string | null index=4 offset=8
   constructor -> @LinkPlace.constructor
 struct LinkSite (class) size=40 align=8
   field compilation: Compilation index=0 offset=0
@@ -14277,7 +14281,7 @@ function readLinkSet(compilation: Compilation, place: LinkPlace, links: LinkSet)
   sharedWrite: +0:7
   calls: Compilation.libraryRoot Compilation.rootManifest DiagnosticSink.hasErrors LinkManifest.constructor LinkSite.constructor addLinkRequest dirname linkPackages manifestLink manifestNish nish.map$str$str$fn.18.readLinkSet$arrow0 nish_alloc_struct nish_array_grow readDependencyLinks realPath reportLinkProblems
   pointer compilation: size=344 writesThrough=true captured=true passedTo=Compilation.rootManifest#0 Compilation.libraryRoot#0 readLinkSet$arrow0#1 reportLinkProblems#0 LinkSite.constructor#1 readDependencyLinks#0 linkPackages#0
-  pointer place: size=4 writesThrough=true captured=true passedTo=LinkSite.constructor#5 readDependencyLinks#1
+  pointer place: size=16 writesThrough=true captured=true passedTo=LinkSite.constructor#5 readDependencyLinks#1
   pointer links: size=64 writesThrough=false captured=false passedTo=addLinkRequest#3 readDependencyLinks#6
   stackSites=2 stackLocals=2
   local -18:9 root: SourceFile | null (const)
@@ -14308,9 +14312,9 @@ function readDependencyLinks(compilation: Compilation, place: LinkPlace, package
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at
-  calls: Compilation.dependencyLabel DiagnosticSink.report LinkManifest.grantFor LinkSite.constructor SourceFile.constructor addLinkRequest joinPath linkKinds manifestLink manifestNish nish_alloc_struct nish_array_grow nish_read_file nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from readDependencyLinks realPath refuseUngranted reportLinkProblems
+  calls: Compilation.dependencyLabel DiagnosticSink.report LinkManifest.grantFor LinkSite.constructor SourceFile.constructor addLinkRequest joinPath linkKeys manifestLink manifestNish nish_alloc_struct nish_array_grow nish_read_file nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from readDependencyLinks realPath refuseUngranted reportLinkProblems
   pointer compilation: size=344 writesThrough=true captured=true passedTo=reportLinkProblems#0 Compilation.dependencyLabel#0 refuseUngranted#0 LinkSite.constructor#1 readDependencyLinks#0
-  pointer place: size=4 writesThrough=true captured=true passedTo=LinkSite.constructor#5 readDependencyLinks#1
+  pointer place: size=16 writesThrough=true captured=true passedTo=LinkSite.constructor#5 readDependencyLinks#1
   pointer packages: size=0 writesThrough=false captured=false passedTo=readDependencyLinks#2
   pointer granted: size=40 writesThrough=false captured=false passedTo=LinkManifest.grantFor#0 readDependencyLinks#4
   pointer skip: size=0 writesThrough=true captured=false passedTo=readDependencyLinks#5
@@ -14336,7 +14340,7 @@ function readDependencyLinks(compilation: Compilation, place: LinkPlace, package
   local +12:13 label: string (const)
   callee +12:21 Compilation.dependencyLabel -> @Compilation.dependencyLabel
   local +13:18 kind: string (const)
-  callee +13:26 linkKinds -> @linkKinds
+  callee +13:26 linkKeys -> @linkKeys
   callee +14:9 refuseUngranted -> @refuseUngranted
   local +16:13 site: LinkSite (const)
   callee +16:20 new LinkSite -> @LinkSite.constructor
@@ -14392,9 +14396,6 @@ function reportLinkProblems(compilation: Compilation, source: SourceFile, link: 
   stackSites=0 stackLocals=0
   local +0:14 problem: ManifestProblem (const)
   callee +1:5 DiagnosticSink.report -> @DiagnosticSink.report
-function linkKinds(): string[] -> @linkKinds
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
 function linkVerb(kind: string): string -> @linkVerb
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
@@ -14406,8 +14407,8 @@ function refuseUngranted(compilation: Compilation, source: SourceFile, label: st
   calls: DiagnosticSink.report LinkRequest.list linkVerb nish_panic_index nish_str_concat nish_str_eq
   pointer compilation: size=344 writesThrough=false captured=false
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1
-  pointer asked: size=80 writesThrough=false captured=false passedTo=LinkRequest.list#0
-  pointer grant: size=80 writesThrough=false captured=false passedTo=LinkRequest.list#0
+  pointer asked: size=16 writesThrough=false captured=false passedTo=LinkRequest.list#0
+  pointer grant: size=16 writesThrough=false captured=false passedTo=LinkRequest.list#0
   stackSites=0 stackLocals=0
   local +0:9 list: ManifestList | null (const)
   callee +0:16 LinkRequest.list -> @LinkRequest.list
@@ -14421,10 +14422,10 @@ function LinkPlace.constructor(this: LinkPlace, links: boolean, wasm: boolean, t
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: links wasm
   calls: nish_str_eq nish_str_index_of nish_str_index_of_from
-  pointer this: size=4 writesThrough=true captured=false
+  pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function linkPlace(target: string, profile: string, links: boolean): LinkPlace -> @linkPlace
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=4
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: links target
   calls: LinkPlace.constructor nish_alloc_struct nish_str_at nish_str_eq resolveTarget
   stackSites=0 stackLocals=0
@@ -14438,20 +14439,20 @@ function LinkSite.constructor(this: LinkSite, compilation: Compilation, source: 
   pointer this: size=40 writesThrough=true captured=false
   pointer compilation: size=344 writesThrough=true captured=true
   pointer source: size=56 writesThrough=true captured=true
-  pointer place: size=4 writesThrough=true captured=true
+  pointer place: size=16 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function addLinkRequest(site: LinkSite, asked: LinkRequest, grant: LinkRequest, links: LinkSet): void -> @addLinkRequest
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via linkEntry
-  calls: DiagnosticSink.report LinkRequest.list linkEntry linkKinds nish_panic_index nish_str_concat nish_str_eq
+  calls: DiagnosticSink.report LinkRequest.list linkEntry linkKeys nish_panic_index nish_str_concat nish_str_eq
   pointer site: size=40 writesThrough=false captured=false passedTo=linkEntry#0
-  pointer asked: size=80 writesThrough=false captured=false passedTo=LinkRequest.list#0
-  pointer grant: size=80 writesThrough=false captured=false passedTo=LinkRequest.list#0
+  pointer asked: size=16 writesThrough=false captured=false passedTo=LinkRequest.list#0
+  pointer grant: size=16 writesThrough=false captured=false passedTo=LinkRequest.list#0
   pointer links: size=64 writesThrough=false captured=false passedTo=linkEntry#4
   stackSites=0 stackLocals=0
   local +0:9 flags: string[] (const)
   local +1:14 kind: string (const)
-  callee +1:22 linkKinds -> @linkKinds
+  callee +1:22 linkKeys -> @linkKeys
   local +2:11 list: ManifestList | null (const)
   callee +2:18 LinkRequest.list -> @LinkRequest.list
   local +3:11 granted: ManifestList | null (const)
@@ -14463,38 +14464,41 @@ function addLinkRequest(site: LinkSite, asked: LinkRequest, grant: LinkRequest, 
   callee +11:13 DiagnosticSink.report -> @DiagnosticSink.report
 function linkEntry(site: LinkSite, kind: string, entry: string, flags: string[], links: LinkSet): string -> @linkEntry
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  sharedWrite: via addOnce
   escaping: entry kind
-  calls: addLinkFile addOnce addPkgConfig linkDirectory nish_array_grow nish_str_concat nish_str_eq
+  calls: addLinkFile addOnce addPkgConfig linkDirectory nish_str_concat nish_str_eq pushFlagValue
   pointer site: size=40 writesThrough=false captured=false passedTo=linkDirectory#0 addLinkFile#0
-  pointer flags: size=0 writesThrough=true captured=true passedTo=addPkgConfig#1 addLinkFile#3
-  pointer links: size=64 writesThrough=false captured=false passedTo=addPkgConfig#2 addLinkFile#4
+  pointer flags: size=0 writesThrough=true captured=true passedTo=pushFlagValue#0 addPkgConfig#2 pushFlagValue#0 addLinkFile#3
+  pointer links: size=64 writesThrough=false captured=false passedTo=addPkgConfig#3 addLinkFile#4
   stackSites=0 stackLocals=0
-  callee -4:5 addOnce -> @addOnce
-  callee +5:31 addPkgConfig -> @addPkgConfig
-  callee +11:5 addOnce -> @addOnce
-  callee +18:5 addOnce -> @addOnce
-  local +22:11 real: string | null (const)
-  callee +22:18 linkDirectory -> @linkDirectory
-  callee +27:7 addOnce -> @addOnce
-  callee +34:10 addLinkFile -> @addLinkFile
+  callee +0:5 addOnce -> @addOnce
+  callee +4:5 pushFlagValue -> @pushFlagValue
+  callee +8:31 addPkgConfig -> @addPkgConfig
+  callee +14:5 addOnce -> @addOnce
+  callee +21:5 addOnce -> @addOnce
+  local +25:11 real: string | null (const)
+  callee +25:18 linkDirectory -> @linkDirectory
+  callee +30:7 addOnce -> @addOnce
+  callee +32:7 pushFlagValue -> @pushFlagValue
+  callee +36:10 addLinkFile -> @addLinkFile
 function linkDirectory(site: LinkSite, entry: string): string | null -> @linkDirectory
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via realPath
   escaping: entry
-  calls: joinPath manifestLinkOutside nish_is_dir nish_str_at nish_str_concat nish_str_eq realPath
+  calls: beneathAny joinPath manifestLinkOutside nish_is_dir nish_str_at realPath
   pointer site: size=40 writesThrough=false captured=false
-  stackSites=1 stackLocals=0
+  stackSites=2 stackLocals=0
   local +0:9 real: string | null (const)
   callee +0:16 realPath -> @realPath
   callee +0:57 joinPath -> @joinPath
   local +1:9 base: string | null (const)
   callee +5:10 manifestLinkOutside -> @manifestLinkOutside
+  callee +5:40 beneathAny -> @beneathAny
 function addLinkFile(site: LinkSite, kind: string, entry: string, flags: string[], links: LinkSet): string -> @addLinkFile
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via realPath
-  escaping: entry
-  calls: LinkSet.addSource addOnce isObjectFile isStaticLibrary joinPath nish_read_file nish_str_at nish_str_concat nish_str_eq realPath
+  escaping: entry kind
+  calls: LinkSet.addSource addOnce isObjectFile isStaticLibrary joinPath manifestLinkSuffix nish_read_file nish_str_at nish_str_concat nish_str_eq realPath
   pointer site: size=40 writesThrough=false captured=false
   pointer flags: size=0 writesThrough=true captured=true passedTo=LinkSet.addSource#2
   pointer links: size=64 writesThrough=false captured=false passedTo=LinkSet.addSource#0
@@ -14502,48 +14506,69 @@ function addLinkFile(site: LinkSite, kind: string, entry: string, flags: string[
   local +0:9 real: string | null (const)
   callee +0:16 realPath -> @realPath
   callee +0:25 joinPath -> @joinPath
-  local +1:7 suffix: string (let)
-  local +7:9 base: string | null (const)
-  callee +12:5 LinkSet.addSource -> @LinkSet.addSource
-  local +15:9 read: Result<string, i32> (const)
-  callee +19:38 isStaticLibrary -> @isStaticLibrary
-  callee +22:30 isObjectFile -> @isObjectFile
-  callee +25:3 addOnce -> @addOnce
-function addPkgConfig(name: string, flags: string[], links: LinkSet): string -> @addPkgConfig
+  local +1:9 suffix: string (const)
+  callee +1:18 manifestLinkSuffix -> @manifestLinkSuffix
+  local +2:9 base: string | null (const)
+  callee +13:5 LinkSet.addSource -> @LinkSet.addSource
+  local +16:9 read: Result<string, i32> (const)
+  callee +20:38 isStaticLibrary -> @isStaticLibrary
+  callee +23:30 isObjectFile -> @isObjectFile
+  callee +26:3 addOnce -> @addOnce
+function addPkgConfig(place: LinkPlace, name: string, flags: string[], links: LinkSet): string -> @addPkgConfig
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  sharedWrite: via pkgConfigRoot
   escaping: name
-  calls: addOnce nish_array_grow nish_read_file nish_spawn nish_spawn_to nish_str_concat nish_str_from_i32 pkgConfigFlags privateScratchFile
-  pointer flags: size=0 writesThrough=true captured=false
+  calls: addOnce makeScratchFile nish_read_file nish_spawn nish_spawn_to nish_str_concat nish_str_from_i32 pkgConfigFlags pkgConfigRoot pushFlagValues
+  pointer place: size=16 writesThrough=true captured=false passedTo=pkgConfigRoot#0
+  pointer flags: size=0 writesThrough=true captured=false passedTo=pushFlagValues#0 pushFlagValues#0
   pointer links: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -20:9 scratch: string (const)
-  callee -20:19 privateScratchFile -> @privateScratchFile
-  local -16:9 ask: string[] (const)
-  local -15:9 status: i32 (const)
-  local -14:9 read: Result<string, i32> (const)
-  local -13:9 forget: string[] (const)
-  local -5:9 answer: PkgConfigFlags (const)
-  callee -5:18 pkgConfigFlags -> @pkgConfigFlags
-  local -1:14 dir: string (const)
-  local +3:14 define: string (const)
-  local +7:14 dir: string (const)
-  callee +8:5 addOnce -> @addOnce
-  local +10:14 library: string (const)
-  callee +11:5 addOnce -> @addOnce
-function privateScratchFile(suffix: string): string -> @privateScratchFile
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via runCacheRoot
-  escaping: suffix
-  calls: distrustOf makeDirectory makeScratchFile nish_spawn_to runCacheRoot
-  stackSites=0 stackLocals=0
   local +0:9 root: string (const)
-  callee +0:16 runCacheRoot -> @runCacheRoot
-  callee +1:28 distrustOf -> @distrustOf
-  callee +1:73 makeDirectory -> @makeDirectory
-  local +4:9 chmod: string[] (const)
-  callee +5:61 distrustOf -> @distrustOf
-  callee +8:10 makeScratchFile -> @makeScratchFile
+  callee +0:16 pkgConfigRoot -> @pkgConfigRoot
+  local +1:9 scratch: string (const)
+  callee +1:44 makeScratchFile -> @makeScratchFile
+  local +5:9 ask: string[] (const)
+  local +6:9 status: i32 (const)
+  local +7:9 read: Result<string, i32> (const)
+  local +8:9 forget: string[] (const)
+  local +16:9 answer: PkgConfigFlags (const)
+  callee +16:18 pkgConfigFlags -> @pkgConfigFlags
+  callee +20:3 pushFlagValues -> @pushFlagValues
+  callee +21:3 pushFlagValues -> @pushFlagValues
+  local +22:14 dir: string (const)
+  callee +23:5 addOnce -> @addOnce
+  local +25:14 library: string (const)
+  callee +26:5 addOnce -> @addOnce
+function pkgConfigRoot(place: LinkPlace): string -> @pkgConfigRoot
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: distrustOf quietPrivateRoot runCacheRoot
+  pointer place: size=16 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -7:9 known: string | null (const)
+  local -3:9 root: string (const)
+  callee -3:16 runCacheRoot -> @runCacheRoot
+  local -2:9 usable: boolean (const)
+  callee -2:37 distrustOf -> @distrustOf
+  callee -2:83 quietPrivateRoot -> @quietPrivateRoot
+  local -1:9 made: string (const)
+function pushFlagValue(argv: string[], flag: string, value: string): void -> @pushFlagValue
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: flag value
+  calls: nish_array_grow
+  pointer argv: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function pushFlagValues(argv: string[], flag: string, values: string[]): void -> @pushFlagValues
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via pushFlagValue
+  escaping: flag
+  calls: pushFlagValue
+  pointer argv: size=0 writesThrough=true captured=false passedTo=pushFlagValue#0
+  pointer values: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:14 value: string (const)
+  callee +1:5 pushFlagValue -> @pushFlagValue
 function runProgram(emitted: EmittedModule[], pkg: PackageSearch, name: string, profile: string, cpu: string, debugInfo: boolean, threads: boolean, debugArena: boolean, arenaRange: boolean, links: LinkSet, json: boolean, argsFrom: i32): i32 -> @runProgram
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via cachedBinary
@@ -14708,6 +14733,15 @@ function makePrivateRoot(cacheRoot: string, json: boolean): boolean -> @makePriv
   local +4:9 privateRoot: string[] (const)
   callee +6:5 reportToolchainFailure -> @reportToolchainFailure
   callee +11:11 refuseCacheRoot -> @refuseCacheRoot
+function quietPrivateRoot(root: string): boolean -> @quietPrivateRoot
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via makeDirectory
+  escaping: root
+  calls: distrustOf makeDirectory nish_arena_mark nish_arena_release nish_spawn_to
+  stackSites=0 stackLocals=0
+  callee +0:8 makeDirectory -> @makeDirectory
+  local +3:9 chmod: string[] (const)
+  callee +4:64 distrustOf -> @distrustOf
 function buildIntoCache(emitted: EmittedModule[], pkg: PackageSearch, cacheRoot: string, cacheEntry: string, keyFile: string, name: string, profile: string, cpu: string, debugInfo: boolean, threads: boolean, debugArena: boolean, arenaRange: boolean, links: LinkSet, sqliteLines: string, json: boolean): i32 -> @buildIntoCache
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via missingToolchain
@@ -14740,7 +14774,7 @@ function linkProgram(outputs: string[], irs: string[], pkg: PackageSearch, link:
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via reportToolchainFailure
   escaping: arenaRange cpu debugArena debugInfo json lib libExports link profile sqliteLines threads
-  calls: CachedObjects.constructor PackageSearch.where cachedRuntime keepModules makeDirectoryFor nish_alloc_struct nish_array_grow nish_read_file nish_spawn nish_spawn_to nish_str_concat nish_str_eq nish_str_from_i32 nish_write pushAll pushRecipeFlags reportToolchainFailure stageModules
+  calls: CachedObjects.constructor PackageSearch.where cachedRuntime keepModules makeDirectoryFor nish_alloc_struct nish_array_grow nish_read_file nish_spawn nish_spawn_to nish_str_concat nish_str_eq nish_str_from_i32 nish_write pushAll pushFlagValue pushFlagValues pushRecipeFlags reportToolchainFailure stageModules
   pointer outputs: size=0 writesThrough=true captured=false passedTo=cachedRuntime#1 stageModules#0
   pointer irs: size=0 writesThrough=true captured=false passedTo=stageModules#1
   pointer pkg: size=32 writesThrough=false captured=false passedTo=PackageSearch.where#0
@@ -14761,22 +14795,23 @@ function linkProgram(outputs: string[], irs: string[], pkg: PackageSearch, link:
   local +51:14 file: string (const)
   local +62:7 staged: StagedModules | null (let)
   callee +64:14 stageModules -> @stageModules
-  local +77:14 name: string (const)
-  local +81:14 dir: string (const)
-  local +85:14 source: LinkSource (const)
-  callee +88:5 pushAll -> @pushAll
-  local +90:14 path: string (const)
-  local +94:14 name: string (const)
-  local +98:14 path: string (const)
-  callee +104:3 pushRecipeFlags -> @pushRecipeFlags
-  local +111:14 flag: string (const)
-  local +120:9 status: i32 (const)
-  callee +125:7 keepModules -> @keepModules
-  local +127:11 clean: string[] (const)
-  local +131:11 why: string (const)
-  local +135:11 hint: string (const)
-  callee +139:5 reportToolchainFailure -> @reportToolchainFailure
-  local +148:9 binary: Result<string, i32> (const)
+  callee +77:3 pushFlagValues -> @pushFlagValues
+  callee +78:3 pushFlagValues -> @pushFlagValues
+  local +79:14 source: LinkSource (const)
+  callee +80:5 pushFlagValue -> @pushFlagValue
+  callee +81:5 pushAll -> @pushAll
+  callee +83:3 pushFlagValues -> @pushFlagValues
+  callee +84:3 pushFlagValues -> @pushFlagValues
+  callee +85:3 pushFlagValues -> @pushFlagValues
+  callee +88:3 pushRecipeFlags -> @pushRecipeFlags
+  local +95:14 flag: string (const)
+  local +104:9 status: i32 (const)
+  callee +109:7 keepModules -> @keepModules
+  local +111:11 clean: string[] (const)
+  local +115:11 why: string (const)
+  local +119:11 hint: string (const)
+  callee +123:5 reportToolchainFailure -> @reportToolchainFailure
+  local +132:9 binary: Result<string, i32> (const)
 function hasCompactClass(compilation: Compilation): boolean -> @hasCompactClass
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer compilation: size=344 writesThrough=false captured=false
@@ -14839,7 +14874,7 @@ function cachedRuntime(root: string, outputs: string[], profile: string, cpu: st
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via runtimeCacheRoot
   escaping: arenaRange cpu debugArena debugInfo json profile root sqliteLines threads
-  calls: CachedObjects.constructor cCompiler cachedEntry distrustOf makeDirectory makeScratchFile nish_alloc_struct nish_read_file nish_spawn nish_spawn_to nish_str_concat nish_str_eq realPath runtimeCacheKey runtimeCacheRoot runtimeEntryUnits sqliteCacheKey sqliteCflags sqliteFingerprint sqliteUnits
+  calls: CachedObjects.constructor cCompiler cachedEntry makeScratchFile nish_alloc_struct nish_read_file nish_spawn nish_spawn_to nish_str_concat nish_str_eq quietPrivateRoot realPath runtimeCacheKey runtimeCacheRoot runtimeEntryUnits sqliteCacheKey sqliteCflags sqliteFingerprint sqliteUnits
   pointer outputs: size=0 writesThrough=false captured=false passedTo=cachedEntry#6 cachedEntry#6
   pointer cross: size=24 writesThrough=false captured=false passedTo=cachedEntry#13 cachedEntry#13
   stackSites=2 stackLocals=2
@@ -14847,39 +14882,37 @@ function cachedRuntime(root: string, outputs: string[], profile: string, cpu: st
   callee +0:16 new CachedObjects -> @CachedObjects.constructor
   local +1:9 cacheRoot: string (const)
   callee +1:21 runtimeCacheRoot -> @runtimeCacheRoot
-  callee +5:8 makeDirectory -> @makeDirectory
-  local +8:9 privateRoot: string[] (const)
-  callee +15:7 distrustOf -> @distrustOf
-  local +18:9 cc: string (const)
-  callee +18:14 cCompiler -> @cCompiler
-  local +19:9 probe: string (const)
-  callee +19:17 makeScratchFile -> @makeScratchFile
-  local +23:9 ask: string[] (const)
-  local +24:9 answered: i32 (const)
-  local +25:9 versionRead: Result<string, i32> (const)
-  local +26:9 forget: string[] (const)
-  local +28:9 runtimeDir: string | null (const)
-  callee +28:22 realPath -> @realPath
-  local +32:9 version: string (const)
-  local +33:9 key: string (const)
-  callee +33:15 runtimeCacheKey -> @runtimeCacheKey
-  local +47:9 recipe: string[] (const)
-  local +48:9 runtime: string | null (const)
-  callee +48:19 cachedEntry -> @cachedEntry
-  callee +53:5 runtimeEntryUnits -> @runtimeEntryUnits
-  callee +69:12 new CachedObjects -> @CachedObjects.constructor
-  local +71:9 sqliteDir: string | null (const)
-  callee +71:21 realPath -> @realPath
-  callee +73:12 new CachedObjects -> @CachedObjects.constructor
-  local +75:9 sqliteKey: string (const)
-  callee +75:21 sqliteCacheKey -> @sqliteCacheKey
-  callee +86:44 sqliteFingerprint -> @sqliteFingerprint
-  callee +86:68 sqliteCflags -> @sqliteCflags
-  local +88:9 sqliteRecipe: string[] (const)
-  local +89:9 objects: string | null (const)
-  callee +89:19 cachedEntry -> @cachedEntry
-  callee +94:5 sqliteUnits -> @sqliteUnits
-  callee +107:36 new CachedObjects -> @CachedObjects.constructor
+  callee +5:8 quietPrivateRoot -> @quietPrivateRoot
+  local +8:9 cc: string (const)
+  callee +8:14 cCompiler -> @cCompiler
+  local +9:9 probe: string (const)
+  callee +9:17 makeScratchFile -> @makeScratchFile
+  local +13:9 ask: string[] (const)
+  local +14:9 answered: i32 (const)
+  local +15:9 versionRead: Result<string, i32> (const)
+  local +16:9 forget: string[] (const)
+  local +18:9 runtimeDir: string | null (const)
+  callee +18:22 realPath -> @realPath
+  local +22:9 version: string (const)
+  local +23:9 key: string (const)
+  callee +23:15 runtimeCacheKey -> @runtimeCacheKey
+  local +37:9 recipe: string[] (const)
+  local +38:9 runtime: string | null (const)
+  callee +38:19 cachedEntry -> @cachedEntry
+  callee +43:5 runtimeEntryUnits -> @runtimeEntryUnits
+  callee +59:12 new CachedObjects -> @CachedObjects.constructor
+  local +61:9 sqliteDir: string | null (const)
+  callee +61:21 realPath -> @realPath
+  callee +63:12 new CachedObjects -> @CachedObjects.constructor
+  local +65:9 sqliteKey: string (const)
+  callee +65:21 sqliteCacheKey -> @sqliteCacheKey
+  callee +76:44 sqliteFingerprint -> @sqliteFingerprint
+  callee +76:68 sqliteCflags -> @sqliteCflags
+  local +78:9 sqliteRecipe: string[] (const)
+  local +79:9 objects: string | null (const)
+  callee +79:19 cachedEntry -> @cachedEntry
+  callee +84:5 sqliteUnits -> @sqliteUnits
+  callee +97:36 new CachedObjects -> @CachedObjects.constructor
 function StagedModules.constructor(this: StagedModules, dir: string): void -> @StagedModules.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: dir
@@ -14904,23 +14937,21 @@ function stageModules(outputs: string[], irs: string[], recipe: string): StagedM
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via moduleCacheRoot
   escaping: recipe
-  calls: StagedModules.constructor distrustOf makeDirectory makeScratchDirectory moduleCacheRoot nish_alloc_struct nish_spawn_to stageModule
+  calls: StagedModules.constructor makeScratchDirectory moduleCacheRoot nish_alloc_struct nish_spawn_to quietPrivateRoot stageModule
   pointer outputs: size=0 writesThrough=true captured=false
   pointer irs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 cacheRoot: string (const)
   callee +0:21 moduleCacheRoot -> @moduleCacheRoot
-  callee +1:57 makeDirectory -> @makeDirectory
-  local +4:9 privateRoot: string[] (const)
-  callee +8:7 distrustOf -> @distrustOf
-  local +11:9 dir: string (const)
-  callee +11:15 makeScratchDirectory -> @makeScratchDirectory
-  local +15:9 staged: StagedModules (const)
-  callee +15:18 new StagedModules -> @StagedModules.constructor
-  local +22:9 copy: string[] (const)
-  local +29:7 i: i32 (let)
-  callee +31:5 stageModule -> @stageModule
-  local +35:11 clean: string[] (const)
+  callee +1:57 quietPrivateRoot -> @quietPrivateRoot
+  local +4:9 dir: string (const)
+  callee +4:15 makeScratchDirectory -> @makeScratchDirectory
+  local +8:9 staged: StagedModules (const)
+  callee +8:18 new StagedModules -> @StagedModules.constructor
+  local +15:9 copy: string[] (const)
+  local +22:7 i: i32 (let)
+  callee +24:5 stageModule -> @stageModule
+  local +28:11 clean: string[] (const)
 function keepModules(staged: StagedModules): void -> @keepModules
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via makeDirectory

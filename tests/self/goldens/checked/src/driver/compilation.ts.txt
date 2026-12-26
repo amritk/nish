@@ -7146,7 +7146,7 @@ function addOnce(list: string[], value: string): void -> @addOnce [exported]
   calls: nish_array_grow nish_str_eq
   pointer list: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function beneathAny(path: string, dirs: string[]): boolean -> @beneathAny
+function beneathAny(path: string, dirs: string[]): boolean -> @beneathAny [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish_arena_mark nish_arena_release nish_str_at nish_str_concat nish_str_eq
   pointer dirs: size=0 writesThrough=false captured=false
