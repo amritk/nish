@@ -234,18 +234,18 @@ this does not happen silently.
 **`ci-gate`, green on the current head, is what a pull request is judged by**
 ([definition of done](./CLAUDE.md#definition-of-done)). It waits for the
 `test (…, shard N/9)` rows CI created: as many as the sections, cases and link
-programs that read a changed file need, so nine, fewer or none, and the step
+programs a changed file selects need, so nine, fewer or none, and the step
 summary of `scope` says why
 ([the related checks](docs/wp10-ci.md#the-related-checks)). A receipt from
 `npm run ci:local`
-([`.claude/testing.md`](./.claude/testing.md#a-receipt-from-cilocal)) leaves
-fewer still. Read each shard's summary as you
+([`.claude/testing.md`](./.claude/testing.md#a-receipt-from-cilocal)), which
+every pushed commit carries where it can, leaves none or few. Read each shard's summary as you
 would a local one — no `DEGRADED:` banner, no skip outside the environmental
 ones below — because green rows with skips in them have proved no more than one
 degraded local run. A shard's summary also
 ends `…, K delegated.`: the checks dealt to the other shards, and the
 bootstrap's fixed point, which the job hands to the `bootstrap (x86_64-linux)`
-row of the same run rather than proving it twice. A delegation is not a skip;
+row while the same run has one, rather than proving it twice. A delegation is not a skip;
 it is named with the job that proves it, and the shard is only as green as
 that job. A local `npm test` delegates nothing (`.claude/testing.md`).
 On a pull request a shard can also print `Replayed: N tests/link program(s)`
@@ -424,8 +424,8 @@ what is blocking and what you need — and keep watching.
   round trip and `tests/nish-cmp.js` — the last release against this tree —
   are what prove the lowering. **The rolling freeze** still holds: `src/` may
   not use the construct in its own source until the seed compiles it, which is
-  the next release, and CI's `bootstrap` job fails the pull request that
-  tries.
+  the next release, and CI's `test` job, which builds `src/` with the seed,
+  fails the pull request that tries.
 - **Never emit an LLVM attribute you cannot cite a checker proof for.** Write
   the reason in `src/analysis/attributes.ts` beside the code.
 - **A struct layout change touches `src/codegen/runtime.ts` and `runtime.c` in the same

@@ -442,7 +442,7 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the 105 programs, and one for the compiler
+`bench/instructions.json` holds one count for each of the 110 programs, and one for the compiler
 itself (`self-compile`, below): the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
 the seven AWFY ports, fourteen crypto kernels (the eleven of
@@ -460,7 +460,8 @@ for the PostgreSQL client, and `std-compress-deflate`, `std-compress-inflate`,
 `std-compress-checksum` and `std-compress-gzip` for `nish/compress`, which all
 read the same 64 KiB of generated text, and `std-term-frame`, `std-raster` and `std-synth` for
 the terminal's `Screen`, `nish/raster`, `nish/synth` and the `nish/host` modules
-a browser game draws and plays through, `std-temporal-arith`, `std-temporal-format` and
+a browser game draws and plays through, `sound-parts` for every part of `nish/sound/parts` over
+blocks of 128 samples, `std-temporal-arith`, `std-temporal-format` and
 `std-temporal-parse` for `nish/temporal`'s arithmetic, writers and readers, `std-base64-encode` for
 `nish/base64`, `std-math-kernel` for `nish/math`'s kernels and exact decimal readers, `std-yaml-parse` for
 `nish/yaml`'s parser, `std-yaml-json` for `nish/yaml-json`, `nish/yaml-write` and `nish/yaml-lines`, and
@@ -479,7 +480,10 @@ class record's array fields written as JSON through a byte buffer held in a fiel
 `dateUTC`, UTC field readers and `toISOString`, the WP95 coverage rows `std-cli-flags`, `std-json-pointer`, `std-release`, `std-net-protobuf`, `std-net-multipart`, `std-net-dns-config`, `std-crypto-bcrypt`, `std-net-qpack`, `std-term-rate`, `std-term-probe` and `std-gfx-scale` for the modules their names give (`docs/wp95-adoption.md` → "Coverage rows"; six build with `--allow-panics` through `run.mjs`'s `EXTRA_ARGS`), with `std-net-multipart-random` for a `MultipartWriter` on boundaries drawn at random, `std-signals` for `nish/signals` under a 64-row list, `std-ui-node` for `nish/ui/node` and `nish/ui/dirty` under a page of 64 bound rows,
 `std-ui-layout` for `nish/ui/layout` under a wrapping page of 24 cards,
 `std-ui-app` for `nish/ui/app` and `nish/gfx/input` under a column drawn with no window,
+`std-gfx-math` for `nish/gfx/mat4`, `nish/gfx/quat`, `nish/gfx/cull`, `nish/gfx/ray` and `nish/gfx/ease` in a frame of 64 things,
 `std-ui-paint` for `nish/ui/paint`, `nish/ui/display-list` and `nish/ui/paint-cpu` under a panel of 8 rows drawn with no window,
+`std-font` for `nish/font/ttf` and `nish/font/raster` over the font in `tests/fonts`,
+`std-ui-text` for `nish/ui/text` and `nish/ui/atlas` under a column of 8 texts in that font,
 `await-all-nowait` for an `awaitAll` whose members never wait, `std-credential` for `nish/credential`'s `accounts` and `get` over a store of four accounts, `std-json-recover` for `nish/json-recover`'s `read` of 4,000 members the strict parser refused, and `std-net-sse` for an `SseParser` over a stream of 32 events, fed 1400 bytes at a time; `--only std` names them, and the pool is pinned to one thread
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`
 fails when any of them runs more than 0.1% above its count.

@@ -12,6 +12,7 @@ import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "nish:fs"
 import { spawnSync } from "nish:process"
 import { expose, Secret, secret, wipe } from "nish:secret"
 import {
+  CRED_BACKEND_AUTO,
   CRED_BACKEND_FILE,
   CRED_BACKEND_KEYCHAIN,
   CRED_E_ACCOUNT,
@@ -259,6 +260,19 @@ const keychain = (path: string): i32 => {
   t.eqStr("delete", codeName(store.delete("a\\\"b")), "OK")
   t.eqStr("then get", take(store, "a\\\"b"), "NOT_FOUND")
   t.eqStr("the one beside it stays", takeText(store, "a\"b"), "secret of a\"b")
+
+  const auto = new CredentialStore("nish-auto", CRED_BACKEND_AUTO, path)
+  const autoDir: string = `${home}/Library/Application Support/nish-auto`
+  t.eqStr("auto asks the Keychain", through(auto, "alice", textBytes("short")), "same")
+  t.eqI32("which holds it", auto.backendOf("alice"), CRED_BACKEND_KEYCHAIN)
+  t.eqStr("auto keeps one too long for it in a file", through(auto, "alice", binary(3000)), "same")
+  t.eqI32("which holds it", auto.backendOf("alice"), CRED_BACKEND_FILE)
+  t.eqStr("the index names the file", textOf(`${autoDir}/credentials.index`), `nish-credential 1\nfile ${hex("alice")}\nend 1\n`)
+  t.eqStr("auto moves it back", through(auto, "alice", textBytes("again")), "same")
+  t.eqI32("to the Keychain", auto.backendOf("alice"), CRED_BACKEND_KEYCHAIN)
+  t.eqStr("and leaves no file", textOf(`${autoDir}/${hex("alice")}`), "errno 2")
+  t.eqStr("auto deletes it", codeName(auto.delete("alice")), "OK")
+  t.eqI32("and nothing holds it", auto.backendOf("alice"), CRED_E_NOT_FOUND)
 
   const missing = new CredentialStore("nish-missing", CRED_BACKEND_KEYCHAIN, `${path}.none`)
   t.eqStr("a keychain that is not there", putText(missing, "alice", "x"), "STORE")

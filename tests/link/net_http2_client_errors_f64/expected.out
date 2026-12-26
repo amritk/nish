@@ -126,13 +126,19 @@ PASS  a reset code past 2^31 is read whole
 PASS  a GOAWAY that raises the last stream
 PASS  a header block at its limit is still read
 PASS  a header block past maxHeaderBlock
+PASS  which the connection says
 PASS  sixty-four frames of a header block are read
 PASS  the sixty-fifth is not
+PASS  nor is it called too large
+PASS  a block of 2048 bytes is read in sixty-six frames
+PASS  and not in sixty-seven, whatever maxHeaderBlock is
 PASS  a header list past maxHeaderListSize
 PASS  a header list past maxHeaderListSize: the connection goes on
 PASS  and the next block may name a field that came after the limit
 PASS  which has its value
 PASS  a header block that copies its table over and over
+PASS  whose list would be too large
+PASS  the same block is read where maxHeaderListSize has room for its list
 PASS  a PING flood nobody reads the answers of stops being read
 PASS  and is no error
 PASS  and goes on once they are read
@@ -260,4 +266,4 @@ PASS  a GOAWAY that leaves two requests out
 PASS  and the program ending the connection before it hears of them
 PASS  has only the error to answer
 PASS  a CONTINUATION of no block, itself unfinished
-http2 client refusals: 262 passed, 0 failed, 0 skipped
+http2 client refusals: 268 passed, 0 failed, 0 skipped

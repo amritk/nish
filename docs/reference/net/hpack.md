@@ -35,6 +35,7 @@ import {
   hpackDecodeInteger,
   hpackDecodeString,
   hpackEncodeInteger,
+  hpackEncodeStaticField,
   hpackEncodeString,
   hpackHuffmanAppend,
   hpackHuffmanDecode,
@@ -80,6 +81,12 @@ Reads a §5.2 string literal at the cursor and appends its octets to `out`, answ
 <scalar-card title="hpack​Encode​Integer" icon="phosphor/regular/function" href="#hpackencodeinteger">
 
 Appends `value` as a §5.1 integer with a `prefixBits`-bit prefix, the first byte's high bits being `flags` (the representation's pattern).
+
+</scalar-card>
+
+<scalar-card title="hpack​Encode​Static​Field" icon="phosphor/regular/function" href="#hpackencodestaticfield">
+
+Appends one field to a header block by the static table alone: by its index when an entry holds it, else as a literal that enters no table.
 
 </scalar-card>
 
@@ -185,7 +192,8 @@ Each of those is HTTP/2's COMPRESSION_ERROR, which closes the connection, so
 the code is sticky: every later `decode` answers it again without reading
 anything. So is `HPACK_ERR_COPY_BUDGET`, a block that would make the table
 copy more than `HPACK_COPY_FACTOR` times the larger of its size and the
-block's length, which HTTP/2 answers with ENHANCE_YOUR_CALM.
+block's length, and more than the decoder's `copyFloor`, which HTTP/2
+answers with ENHANCE_YOUR_CALM.
 
 </scalar-callout>
 
@@ -355,6 +363,62 @@ How many low bits of the first byte the integer starts in, 1 to 8.
 <scalar-field name="value" type="i32" required>
 
 The integer, 0 to 2^31 - 1.
+
+</scalar-field>
+
+### hpackEncodeStaticField
+
+Appends one field to a header block by the static table alone: by its index
+when an entry holds it, else as a literal that enters no table. The bytes
+are the ones an `HpackEncoder` whose dynamic table is empty writes for
+`HPACK_INDEX_WITHOUT`, or for `HPACK_INDEX_NEVER` when `never` is true; with
+no table there is nothing to construct and nothing here can panic.
+
+```ts
+const hpackEncodeStaticField: (
+  h: HpackHuffman,
+  out: u8[],
+  name: u8[],
+  value: u8[],
+  never: boolean,
+  huffman: boolean,
+) => void
+```
+
+<scalar-field name="h" type="HpackHuffman" required>
+
+The Huffman code the strings are written with.
+
+</scalar-field>
+
+<scalar-field name="out" type="u8[]" required>
+
+The block being built; the field is appended to it.
+
+</scalar-field>
+
+<scalar-field name="name" type="u8[]" required>
+
+The field's name, read and not kept.
+
+</scalar-field>
+
+<scalar-field name="value" type="u8[]" required>
+
+The field's value, read and not kept.
+
+</scalar-field>
+
+<scalar-field name="never" type="boolean" required>
+
+Whether the field is marked never indexed (§7.1.3), so that a proxy keeps it out of its
+  tables too; it is then a literal even when the static table holds it.
+
+</scalar-field>
+
+<scalar-field name="huffman" type="boolean" required>
+
+Whether a literal's strings are Huffman-coded.
 
 </scalar-field>
 
@@ -658,6 +722,7 @@ class HpackDecoder
 | Member | |
 | --- | --- |
 | `new HpackDecoder(settingsLimit: i32, maxHeaderListSize: i32)` | A decoder with an empty table, holding no working storage until the first `decode`. |
+| `copyFloor: i64` | Octets a block may always have copied, whatever `HPACK_COPY_FACTOR` allows it. 0 by default. A field's copies cost at most twice its size, so at twice the header-list limit no list within it is ever refused for its copies. |
 | `maxHeaderListSize: i32` | The header-list limit, in octets counted as RFC 9113 §6.5.2 counts them: the field that takes the block's running total past it, and every one after, is dropped and `decode` answers `HPACK_LIST_TOO_LARGE`. |
 | `names: u8[][]` | The names of the last block's fields, in order: the fields before the list passed its limit, and none after a negative answer. Each array is the decoder's, valid until the next `decode`. |
 | `neverIndexed: boolean[]` | Whether each field of the last block came never indexed (§6.2.3), by the same position as `names`. |
@@ -821,8 +886,9 @@ What an entry costs beyond its name and value (§4.1).
 
 A block that asked the table to take more octets than its copy budget
 allows: `HPACK_COPY_FACTOR` times the larger of the table's maximum size
-and the block's own length. Valid HPACK, but no encoder needs it, and
-HTTP/2 answers it with ENHANCE_YOUR_CALM, not COMPRESSION_ERROR.
+and the block's own length, or `HpackDecoder.copyFloor` where that is more.
+Valid HPACK, but no encoder needs it, and HTTP/2 answers it with
+ENHANCE_YOUR_CALM, not COMPRESSION_ERROR.
 
 </scalar-card>
 

@@ -39,8 +39,8 @@ const RUNS_PER_PAGE = 20
 /**
  * Whether a workflow run is one this release may stand on: a completed,
  * successful, dispatched run of this repository's ci.yml on `release/next`.
- * A `pull_request` run is scoped and may have skipped lanes, a `push` run on
- * `main` skips `runner`, and a fork's run is not this repository's code.
+ * A `pull_request` run is scoped and may have skipped lanes or `runner`, and a
+ * fork's run is not this repository's code.
  *
  * @param {Record<string, any>} run an entry of the list-workflow-runs response
  * @param {string} repo `owner/name`

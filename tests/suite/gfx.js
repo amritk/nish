@@ -147,7 +147,7 @@ const uiPixelChecks = () => {
     if (built.status !== 0) {
       return null
     }
-    const ran = spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
+    const ran = spawnSync(exe, [], { cwd: root, encoding: "utf8", timeout: 120000 })
     check(`ui_paint: the pictures are drawn in ${mode} mode`, ran.status === 0, ran.stderr)
     return ran.status === 0 ? ran.stdout : null
   })
@@ -190,21 +190,27 @@ const uiPixelChecks = () => {
 }
 
 export const uiProgramsSections = () => {
-  // --- WP92 S3, S4, S6 and S7: std/ui/node, std/ui/dirty, std/ui/app, std/ui/layout and std/ui/paint ---
-  // Each `tests/cases/ui_app_*/`, `ui_bind_*/`, `ui_layout_*/`, `ui_paint_*/` and `ui_scenario_*/` is one
-  // program, a directory because it imports `nish/ui/node`. The entry's IR is pinned as `expected.ll`,
+  // --- WP92 S3, S4 and S6 to S8: std/ui/node, dirty, app, layout, paint, atlas and text, and std/font ---
+  // Each `tests/cases/ui_app_*/`, `ui_atlas_*/`, `ui_bind_*/`, `ui_layout_*/`, `ui_paint_*/`,
+  // `ui_scenario_*/`, `ui_text_*/` and `font_*/` is one program, a directory because it
+  // imports `nish/ui/node` or `nish/font/ttf`. The entry's IR is pinned as `expected.ll`,
   // every module it brings in is given to llvm-as, and it prints the same in both
-  // number modes, because a setter takes i32 pixels whatever a bare literal is.
+  // number modes, because a setter takes i32 pixels whatever a bare literal is. It
+  // runs in the root, where a program finds `tests/fonts/`, and an `args` file beside
+  // `main.ts` holds the flags a program needs, one a line.
   if (dealtHere("uiPrograms")) {
     const programs = fs
       .readdirSync(casesDir)
       .filter(
         (name) =>
-          /^ui_(app|bind|layout|paint|scenario)_/.test(name) &&
+          /^(ui_(app|atlas|bind|layout|paint|scenario|text)|font)_/.test(name) &&
           fs.existsSync(path.join(casesDir, name, "main.ts"))
       )
       .filter((name) => !only || name.includes(only))
-    if (!only || "ui_app_ ui_bind_ ui_layout_ ui_paint_ ui_scenario_".includes(only)) {
+    if (
+      !only ||
+      "ui_app_ ui_atlas_ ui_bind_ ui_layout_ ui_paint_ ui_scenario_ ui_text_ font_".includes(only)
+    ) {
       check("ui: there are bindings and scenarios to run", programs.length > 0, `none under ${casesDir}`)
     }
     if (selects("ui_paint")) {
@@ -215,11 +221,15 @@ export const uiProgramsSections = () => {
       const out = path.join(buildDir, "ui", name)
       fs.rmSync(out, { recursive: true, force: true })
       fs.mkdirSync(out, { recursive: true })
+      const argsFile = path.join(at, "args")
+      const flags = fs.existsSync(argsFile)
+        ? fs.readFileSync(argsFile, "utf8").split("\n").filter(Boolean)
+        : []
       const run = (mode) => {
         const exe = path.join(out, `run-${mode}`)
         const ll = path.join(out, mode)
         const built = spawnNish(
-          [path.join(at, "main.ts"), "-o", `${ll}/`, "--link", exe, "--number-mode", mode],
+          [path.join(at, "main.ts"), "-o", `${ll}/`, "--link", exe, "--number-mode", mode, ...flags],
           {
             cwd: root,
             encoding: "utf8",
@@ -255,7 +265,7 @@ export const uiProgramsSections = () => {
         } else if (selects("ui_") || programs.includes(name)) {
           skip(`${name}: llvm-as is not installed`)
         }
-        return spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
+        return spawnSync(exe, [], { cwd: root, encoding: "utf8", timeout: 120000 })
       }
       const ran = run("i32")
       if (ran === null) {
@@ -296,34 +306,102 @@ export const gfxMat4AllocSections = () => {
   if (!picks("gfxMat4Alloc")) {
     return
   }
-  // --- nish/gfx/mat4: no function allocates ---
-  // std/gfx/mat4.ts says its seven functions allocate nothing on any path. This
-  // reads the module's IR as tests/link/gfx_mat4 compiles it: every `call` there
-  // must be an LLVM intrinsic or a function the module itself defines, so a call
-  // into the runtime (an allocation is one) fails it, by name.
-  if (!only || "gfx_mat4_alloc".includes(only)) {
+  // --- nish/gfx/mat4, quat, cull, ray and ease: no function allocates ---
+  // Each of the five says no function of it allocates on any path. This reads
+  // each module's IR as tests/link/gfx_math compiles it: every `call` there must
+  // be an LLVM intrinsic, a function the module itself defines, or one of the
+  // runtime's named for it below, so a call into the rest of the runtime (an
+  // allocation is one) fails it, by name.
+  if (!only || "gfx_mat4_alloc".includes(only) || only === "gfx_math") {
     const dir = path.join(buildDir, "gfx_mat4_alloc") + path.sep
     fs.rmSync(dir, { recursive: true, force: true })
     const built = spawnNish(
-      [path.join(root, "tests", "link", "gfx_mat4", "main.ts"), "--deny-panics", "-o", dir],
+      [path.join(root, "tests", "link", "gfx_math", "main.ts"), "--deny-panics", "-o", dir],
       {
         cwd: root,
         encoding: "utf8",
       }
     )
-    const ll = path.join(dir, "mat4.ll")
+    // What of the runtime each module may call. ease's are `Math.floor` and the
+    // constructor that hands it libm's: a rounding instruction, and three stores
+    // into static storage (runtime/runtime-simd.c).
+    const allowed = { mat4: [], quat: [], cull: [], ray: [], ease: ["nish_floor", "nish_round_init"] }
+    for (const [module, runtime] of Object.entries(allowed)) {
+      const ll = path.join(dir, `${module}.ll`)
+      const ir = built.status === 0 && fs.existsSync(ll) ? fs.readFileSync(ll, "utf8") : ""
+      const defined = new Set([...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\(/gm)].map((m) => m[1]))
+      const called = [...new Set([...ir.matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)].map((m) => m[1]))]
+      const outside = called.filter(
+        (name) => !name.startsWith("llvm.") && !defined.has(name) && !runtime.includes(name)
+      )
+      // The source's own exports, so a function added to the module is named here.
+      const source = fs.readFileSync(path.join(root, "std", "gfx", `${module}.ts`), "utf8")
+      const exported = [...source.matchAll(/^export const (\w+)/gm)].map((m) => m[1])
+      const missing = exported.filter((name) => !defined.has(`nish.${name}`))
+      check(
+        `nish/gfx/${module}: no function allocates`,
+        ir !== "" && exported.length > 0 && missing.length === 0 && called.length > 0 && outside.length === 0,
+        ir === ""
+          ? shown(built)
+          : `${exported.length} exports; not defined in ${module}.ll: ${missing.join(", ") || "none"}; calls that leave the module: ${outside.join(", ") || "none"}`
+      )
+    }
+  }
+  // --- nish/sound/parts: only a constructor allocates ---
+  // A game calls these parts for every block it plays, so std/sound/parts.ts says a
+  // part sets its memory aside when it is made and nothing allocates after that.
+  // This reads the module's IR as tests/link/sound_parts compiles it: outside the
+  // constructors, a call may reach an LLVM intrinsic, `nish_floor` and the start-up
+  // call that picks its routine (`nish_round_init`), or a function of
+  // the module that is not a constructor, `silence` (which makes a cleared array for
+  // one) or the inlined allocator.
+  if (!only || "sound_parts_alloc".includes(only)) {
+    const dir = path.join(buildDir, "sound_parts_alloc") + path.sep
+    fs.rmSync(dir, { recursive: true, force: true })
+    const built = spawnNish(
+      [path.join(root, "tests", "link", "sound_parts", "main.ts"), "--deny-panics", "-o", dir],
+      { cwd: root, encoding: "utf8" }
+    )
+    const ll = path.join(dir, "parts.ll")
     const ir = built.status === 0 && fs.existsSync(ll) ? fs.readFileSync(ll, "utf8") : ""
-    const defined = new Set([...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\(/gm)].map((m) => m[1]))
-    const called = [...new Set([...ir.matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)].map((m) => m[1]))]
-    const outside = called.filter((name) => !name.startsWith("llvm.") && !defined.has(name))
-    const exported = ["Identity", "Perspective", "LookAt", "Multiply", "Translate", "Scale", "RotateY"]
-    const missing = exported.filter((name) => !defined.has(`nish.mat4${name}`))
+    const allocates = (name) =>
+      /\.constructor$/.test(name) || ["nish.silence", "nish_alloc_struct"].includes(name)
+    const bodies = new Map(
+      [...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\([\s\S]*?^\}/gm)].map((m) => [m[1], m[0]])
+    )
+    const plays = [...bodies.keys()].filter((name) => !allocates(name))
+    const outside = plays.flatMap((name) =>
+      [...bodies.get(name).matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)]
+        .map((m) => m[1])
+        .filter(
+          (to) =>
+            !to.startsWith("llvm.") &&
+            !["nish_floor", "nish_round_init"].includes(to) &&
+            (allocates(to) || !bodies.has(to))
+        )
+        .map((to) => `${name} calls ${to}`)
+    )
+    // Every method and function the module exports has to have been read.
+    const source = fs.readFileSync(path.join(root, "std", "sound", "parts.ts"), "utf8")
+    const wanted = []
+    let owner = ""
+    for (const line of source.split("\n")) {
+      owner = /^export class (\w+)/.exec(line)?.[1] ?? (line === "}" ? "" : owner)
+      const method = /^ {2}(\w+)\(/.exec(line)?.[1]
+      const plain = /^export const (\w+) = \(/.exec(line)?.[1]
+      if (owner !== "" && method !== undefined && method !== "constructor") {
+        wanted.push(`nish.${owner}.${method}`)
+      } else if (plain !== undefined) {
+        wanted.push(`nish.${plain}`)
+      }
+    }
+    const missing = wanted.filter((name) => !plays.includes(name))
     check(
-      "nish/gfx/mat4: no function allocates",
-      ir !== "" && missing.length === 0 && called.length > 0 && outside.length === 0,
+      "nish/sound/parts: only a constructor allocates",
+      ir !== "" && wanted.length >= 37 && missing.length === 0 && outside.length === 0,
       ir === ""
         ? shown(built)
-        : `not defined in mat4.ll: ${missing.join(", ") || "none"}; calls that leave the module: ${outside.join(", ") || "none"}`
+        : `${wanted.length} read; not defined in parts.ll: ${missing.join(", ") || "none"}; ${outside.join(", ") || "no call allocates"}`
     )
   }
 }
