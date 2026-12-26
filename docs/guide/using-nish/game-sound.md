@@ -547,9 +547,10 @@ voice, and `fadeBus` brings a whole bus to a volume, which is all a settings
 menu needs. `duck` turns one bus down while another is loud.
 
 Music has no place. `playNote` plays a sound at a pitch, in one of 16
-**layers**, and on an exact frame when one of the 64 places is free. A
-voice that is dying away still has its place. `fadeLayer` brings a layer in or
-out, and the notes that sound already go with it. This program starts two notes together and then takes the drums away:
+**layers**, and on an exact frame while fewer than 64 voices are heard and
+no more than eight others are dying away. `fadeLayer` brings a layer in or out,
+and the notes that sound already go with it. This program starts two notes
+together and then takes the drums away:
 
 <!-- nish:ok -->
 ```ts

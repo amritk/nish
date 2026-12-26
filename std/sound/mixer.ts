@@ -1106,8 +1106,8 @@ export class SoundWorld {
    *
    * What is heard starts when it arrives: the distance over 343 metres a
    * second, less the lead that `setLead` sets. The start is exact to the
-   * frame while fewer than 64 voices are heard, with those still dying away
-   * counted, though the ears add up to 34 frames, 0.7 ms, of their own.
+   * frame while fewer than 64 voices are heard and no more than eight others
+   * are dying away, though the ears add up to 34 frames, 0.7 ms, of their own.
    *
    * A sound that has to wait for another to give way comes in a few
    * milliseconds late, and starts from its first sample. One from `addLoop`

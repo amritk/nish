@@ -1231,7 +1231,32 @@ const ending = (silence: i32): Take => {
   return take
 }
 
+/** `count` clicks on one frame, on the right, as `others` voices stop on the left. */
+const freed = (others: i32, count: i32): Take => {
+  const world = small()
+  const take = new Take(4096)
+  const hum = world.addLoop(tone(48000, 500.0, 0.5), 0)
+  const voices: i32[] = []
+  for (let i: i32 = 0; i < others; i++) {
+    voices.push(world.playNote(hum, 0, SOUND_NOW, 1.0, 0.005, -1.0))
+  }
+  take.until(world, 2560)
+  for (let i: i32 = 0; i < count; i++) {
+    if (i < toI32(voices.length)) {
+      world.stop(voices[i])
+    }
+  }
+  const sound = world.add(click(1.0))
+  for (let i: i32 = 0; i < count; i++) {
+    world.playNote(sound, 0, world.now() + 37.0, 1.0, 0.01, 1.0)
+  }
+  take.until(world, 4096)
+  return take
+}
+
 const starts = (t: Suite): void => {
+  t.ok("a voice that is dying away does not hold up a start", apart(freed(SOUND_HEARD, 8).right, freed(0, 8).right) < 0.000001)
+  t.ok("a ninth that is dying away does", apart(freed(SOUND_HEARD, 9).right, freed(0, 9).right) > 0.005)
   t.ok("a sound that is moved before it starts is as late as where it is", apartFrom(sentTo(1.0, 9600.0), sentTo(40.0, 9600.0), 0) < 0.00001)
   t.ok("a sound started before the first listen is as late as one after it", apartFrom(placedBy(true), placedBy(false), 0) === 0.0)
   t.ok("the last of a sound is heard in both ears", apartFrom(ending(0), ending(1024), 0) < 0.000001)

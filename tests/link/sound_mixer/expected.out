@@ -146,10 +146,12 @@ PASS  the effects bus fades
 PASS  and goes down under another
 PASS  the ambience bus fades
 PASS  and goes down under another
+PASS  a voice that is dying away does not hold up a start
+PASS  a ninth that is dying away does
 PASS  a sound that is moved before it starts is as late as where it is
 PASS  a sound started before the first listen is as late as one after it
 PASS  the last of a sound is heard in both ears
 PASS  speakers chosen before the first mix need no dip
 PASS  through speakers a sound that is very near is near the middle
 PASS  the last layer is one
-nish/sound/mixer: 154 passed, 0 failed, 0 skipped
+nish/sound/mixer: 156 passed, 0 failed, 0 skipped
