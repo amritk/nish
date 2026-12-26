@@ -11535,11 +11535,11 @@ import fixedDeflateTables from "nish/compress/deflate" -> function @nish.fixedDe
 import copyBytes from "nish/bytes" -> function @nish.copyBytes
 import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
 unsafe import 71:10 uncheckedGet from "nish:unsafe"
-unsafe call 533:9 uncheckedGet (node 2165)
-unsafe call 534:10 uncheckedGet (node 2176)
-unsafe call 535:10 uncheckedGet (node 2192)
-unsafe call 536:10 uncheckedGet (node 2208)
-unsafe call 570:31 uncheckedGet (node 2546)
+unsafe call 547:9 uncheckedGet (node 2165)
+unsafe call 548:10 uncheckedGet (node 2176)
+unsafe call 549:10 uncheckedGet (node 2192)
+unsafe call 550:10 uncheckedGet (node 2208)
+unsafe call 584:31 uncheckedGet (node 2546)
 const GZIP_ERR_HEADER: i32 = -9 [exported]
 const GZIP_ERR_CRC: i32 = -10 [exported]
 const GZIP_ERR_SIZE: i32 = -11 [exported]
@@ -11557,7 +11557,7 @@ const GZIP_INTO_WORK: i32[] = new Array<i32>(9249)
 const GZIP_CRC_POLY: i32 = -306674912
 const GZIP_CRC_WORDS: i32 = 2048
 const GZIP_INTO_CRC: i32[] = new Array<i32>(2048)
-struct GzipHeaderScan (class) size=8 align=4
+struct GzipHeaderScan (class) size=8 align=4 exported
   field field: i32 index=0 offset=0 initialized
   field at: i32 index=1 offset=4 initialized
   method reset -> @nish.GzipHeaderScan.reset
@@ -11669,12 +11669,12 @@ function gzipWriteHeader(out: u8[], at: i32, level: i32): i32 -> @nish.gzipWrite
   local -17:12 k: i32 (let)
   local -16:11 i: i32 (const)
   local -12:9 b: i32 (let)
-function GzipHeaderScan.reset(this: GzipHeaderScan): void -> @nish.GzipHeaderScan.reset [method]
+function GzipHeaderScan.reset(this: GzipHeaderScan): void -> @nish.GzipHeaderScan.reset [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   pointer this: size=8 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function gzipReadHeader(crc: Crc32, src: u8[], p: i32, end: i32, scan: GzipHeaderScan): i32 -> @nish.gzipReadHeader
+function gzipReadHeader(crc: Crc32, src: u8[], p: i32, end: i32, scan: GzipHeaderScan): i32 -> @nish.gzipReadHeader [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: p
@@ -12192,6 +12192,9 @@ function zlibWindow(what: string, buf: u8[], off: i32, len: i32): void -> @nish.
   calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
   pointer buf: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function zlibCheckHeader(cmf: i32, flg: i32): i32 -> @nish.zlibCheckHeader [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 function ZlibCompressor.constructor(this: ZlibCompressor, level: i32): void -> @nish.ZlibCompressor.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: level
@@ -12245,7 +12248,7 @@ function ZlibDecompressor.decompressRange(this: ZlibDecompressor, src: u8[], off
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Inflater.reset
   escaping: at end off
-  calls: nish.Inflater.inflateAll nish.Inflater.reset nish.adler32Range nish.getU32BE
+  calls: nish.Inflater.inflateAll nish.Inflater.reset nish.adler32Range nish.getU32BE nish.zlibCheckHeader
   pointer this: size=8 writesThrough=false captured=false
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.Inflater.inflateAll#1 nish.getU32BE#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.Inflater.inflateAll#4 nish.adler32Range#0
@@ -12253,19 +12256,19 @@ function ZlibDecompressor.decompressRange(this: ZlibDecompressor, src: u8[], off
   local +0:11 n: i32 (const)
   local +3:11 second: i32 (const)
   local +4:11 start: i32 (const)
-  local +8:11 cmf: i32 (const)
-  local +9:11 flg: i32 (const)
-  local +16:9 outEnd: i32 (let)
-  local +20:11 inf: Inflater (const)
-  callee +21:5 Inflater.reset -> @nish.Inflater.reset
-  local +22:11 r: i32 (const)
-  callee +22:20 Inflater.inflateAll -> @nish.Inflater.inflateAll
-  local +29:11 q: i32 (const)
-  local +33:11 want: u32 (const)
-  callee +33:23 getU32BE -> @nish.getU32BE
-  local +34:11 outPos: i32 (const)
-  local +36:11 got: i64 (const)
-  callee +36:22 adler32Range -> @nish.adler32Range
+  local +8:11 code: i32 (const)
+  callee +8:23 zlibCheckHeader -> @nish.zlibCheckHeader
+  local +12:9 outEnd: i32 (let)
+  local +16:11 inf: Inflater (const)
+  callee +17:5 Inflater.reset -> @nish.Inflater.reset
+  local +18:11 r: i32 (const)
+  callee +18:20 Inflater.inflateAll -> @nish.Inflater.inflateAll
+  local +25:11 q: i32 (const)
+  local +29:11 want: u32 (const)
+  callee +29:23 getU32BE -> @nish.getU32BE
+  local +30:11 outPos: i32 (const)
+  local +32:11 got: i64 (const)
+  callee +32:22 adler32Range -> @nish.adler32Range
 function zlibCompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, level: i32): i32 -> @nish.zlibCompress [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.ZlibCompressor.compress
