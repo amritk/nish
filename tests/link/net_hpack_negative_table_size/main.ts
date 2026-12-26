@@ -3,7 +3,7 @@
 //
 // It panics, on stderr, with
 //
-//     HpackTable: a maximum size of -1
+//     HpackTable.resize: a maximum size of -1
 //
 // and exits 1; stdout stops at the line printed for the smallest accepted
 // size. The link harness compares stdout and the exit code only, so the
