@@ -979,6 +979,9 @@ against, so a modified copy is caught.
 `rfcs/rfc9964.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc9964.txt>, notices intact.
 
+`rfcs/rfc3629.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc3629.txt>, notices intact.
+
 | RFC | Title | Stream | Copyright |
 | --- | --- | --- | --- |
 | 2046 | Multipurpose Internet Mail Extensions (MIME) Part Two: Media Types | IETF | none printed; published in 1996, before the IETF Trust |
@@ -1003,6 +1006,7 @@ against, so a modified copy is caught.
 | 6901 | JavaScript Object Notation (JSON) Pointer | IETF | © 2013 IETF Trust and the persons identified as the document authors |
 | 9000 | QUIC: A UDP-Based Multiplexed and Secure Transport | IETF | © 2021 IETF Trust and the persons identified as the document authors |
 | 9964 | ML-DSA for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE) | IETF | © 2026 IETF Trust and the persons identified as the document authors |
+| 3629 | UTF-8, a transformation format of ISO 10646 | IETF | © The Internet Society (2003) |
 
 They are redistributed under BCP 78 and the IETF Trust's Legal Provisions
 Relating to IETF Documents (<https://trustee.ietf.org/license-info>), §3.c.i:
@@ -1044,6 +1048,11 @@ note if possible.
 Portions of the QUIC varint contract, spec and test are likewise derived from
 IETF RFC 9000; please reproduce this note if possible.
 
+Portions of the WebSocket UTF-8 contract, spec and test are likewise derived
+from IETF RFC 3629; please reproduce this note if possible. Like RFC 3986, 4231
+and 4648, it was published before the IETF Trust's Legal Provisions and carries
+The Internet Society's notice, so its excerpts rely on §3.c.iii alone.
+
 `.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6901,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9636,9964}.xml` are the `<reference>`
 elements kramdown-rfc fetched from the IETF BibXML Service
 (<https://bib.ietf.org/>), kept unedited so `scripts/build-spec.sh` builds
@@ -1053,6 +1062,9 @@ excerpt under the Legal Provisions above.
 
 `.refcache/reference.RFC.9000.xml` is the same: the `<reference>` element for
 RFC 9000 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.3629.xml` is the same: the `<reference>` element for
+RFC 3629 from the IETF BibXML Service, kept unedited.
 
 ## Public-domain algorithms
 
