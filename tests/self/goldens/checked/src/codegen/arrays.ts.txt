@@ -3889,7 +3889,7 @@ struct ArrayPath (class) size=24 align=8
   field root: Local | null index=0 offset=0
   field path: string index=1 offset=8
   field type: i32 index=2 offset=16
-  constructor -> @ArrayPath.constructor
+  constructor -> @src_codegen_arrays$.ArrayPath.constructor
 struct ArrayBase (class) size=48 align=8
   field arr: string index=0 offset=0
   field header: HoistedHeader | null index=1 offset=8
@@ -4037,7 +4037,7 @@ function valueSlotAccess(emitter: Emitter, elem: i32): string -> @valueSlotAcces
   stackSites=0 stackLocals=0
   callee +0:6 elementAccess -> @elementAccess
   callee +0:31 elementTbaa -> @elementTbaa
-function ArrayPath.constructor(this: ArrayPath, root: Local | null, path: string, type: i32): void -> @ArrayPath.constructor [constructor]
+function ArrayPath.constructor(this: ArrayPath, root: Local | null, path: string, type: i32): void -> @src_codegen_arrays$.ArrayPath.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: path root type
   pointer this: size=24 writesThrough=true captured=false
@@ -4058,12 +4058,12 @@ function ArrayUse.constructor(this: ArrayUse, expr: Node, root: Local, path: str
   stackSites=0 stackLocals=0
 function NO_PATH(): ArrayPath -> @NO_PATH
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
-  calls: ArrayPath.constructor nish_alloc_struct
+  calls: nish_alloc_struct src_codegen_arrays$.ArrayPath.constructor
   stackSites=0 stackLocals=0
-  callee +0:34 new ArrayPath -> @ArrayPath.constructor
+  callee +0:34 new ArrayPath -> @src_codegen_arrays$.ArrayPath.constructor
 function pathOf(emitter: Emitter, expr: Node): ArrayPath -> @pathOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
-  calls: ArrayPath.constructor CheckedProgram.structByType NO_PATH StructInfo.field TypeTable.isStruct nish_alloc_struct nish_panic_index nish_str_concat pathOf unwrapParens
+  calls: CheckedProgram.structByType NO_PATH StructInfo.field TypeTable.isStruct nish_alloc_struct nish_panic_index nish_str_concat pathOf src_codegen_arrays$.ArrayPath.constructor unwrapParens
   pointer emitter: size=480 writesThrough=false captured=false passedTo=pathOf#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   stackSites=0 stackLocals=0
@@ -4071,7 +4071,7 @@ function pathOf(emitter: Emitter, expr: Node): ArrayPath -> @pathOf
   callee +0:17 unwrapParens -> @unwrapParens
   local +2:11 local: Local | null (const)
   callee +4:14 NO_PATH -> @NO_PATH
-  callee +8:12 new ArrayPath -> @ArrayPath.constructor
+  callee +8:12 new ArrayPath -> @src_codegen_arrays$.ArrayPath.constructor
   callee +11:12 NO_PATH -> @NO_PATH
   local +13:9 below: ArrayPath (const)
   callee +13:17 pathOf -> @pathOf
@@ -4083,7 +4083,7 @@ function pathOf(emitter: Emitter, expr: Node): ArrayPath -> @pathOf
   local +25:9 field: FieldInfo | null (const)
   callee +25:17 StructInfo.field -> @StructInfo.field
   callee +27:12 NO_PATH -> @NO_PATH
-  callee +29:10 new ArrayPath -> @ArrayPath.constructor
+  callee +29:10 new ArrayPath -> @src_codegen_arrays$.ArrayPath.constructor
 function hoistedFor(emitter: Emitter, expr: Node): HoistedHeader | null -> @hoistedFor
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq pathOf

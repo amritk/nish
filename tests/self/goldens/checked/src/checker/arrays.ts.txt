@@ -3826,6 +3826,7 @@ import FLAG_OPTIONAL from "../syntax/nodes" -> const FLAG_OPTIONAL
 import FLAG_USING from "../syntax/nodes" -> const FLAG_USING
 import isPatternReceiverName from "../syntax/nodes" -> function @isPatternReceiverName
 import Node from "../syntax/nodes" -> struct Node
+import StringMap from "../support/map" -> struct StringMap
 import StringSet from "../support/map" -> struct StringSet
 import crossesByCopy from "../features/parallel/parallel" -> function @crossesByCopy
 import parallelRole from "../features/parallel/parallel" -> function @parallelRole
@@ -3849,6 +3850,7 @@ import zeroFilledReferenceMessage from "../features/fnrefs/fnrefs" -> function @
 import Local from "./symbols" -> struct Local
 import Scope from "./symbols" -> struct Scope
 import sourceLocal from "./symbols" -> function @sourceLocal
+import STORAGE_PARAM from "./symbols" -> const STORAGE_PARAM
 import isNumeric from "./types" -> function @isNumeric
 import T_ERROR from "./types" -> const T_ERROR
 import T_STRING from "./types" -> const T_STRING
@@ -3858,14 +3860,22 @@ const ARRAY_METHODS: string = "push, pop, indexOf, join, set, fill, sort, map, f
 const ARRAY_LEVEL: string = "[]" [exported]
 const MAP_LEVEL: string = "<>" [exported]
 const UNNAMED: string = ""
+const SLOT_STEP: string = "[]"
+const PARAMETER_STEP: string = "a parameter of "
+struct ArraySource (class) size=32 align=8
+  field expr: Node index=0 offset=0
+  field root: string index=1 offset=8
+  field place: ArrayPath | null index=2 offset=16
+  field placed: boolean index=3 offset=24
+  constructor -> @ArraySource.constructor
 struct Mutation (class) size=24 align=8
-  field root: string index=0 offset=0
+  field array: ArraySource index=0 offset=0
   field elem: string index=1 offset=8
   field what: string index=2 offset=16
   constructor -> @Mutation.constructor
 struct ElementRef (class) size=56 align=8
   field local: Local index=0 offset=0
-  field array: string index=1 offset=8
+  field array: ArraySource index=1 offset=8
   field elem: string index=2 offset=16
   field arrayText: string index=3 offset=24
   field invalidatedBy: string index=4 offset=32
@@ -3878,7 +3888,30 @@ struct SlotOverwrite (class) size=24 align=8 exported
   field reference: Local index=1 offset=8
   field read: Node index=2 offset=16
   constructor -> @SlotOverwrite.constructor
-struct RefWalk (class) size=88 align=8
+struct ArrayPath (class) size=40 align=8
+  field local: Local | null index=0 offset=0
+  field step: string index=1 offset=8
+  field joined: ArrayPath | null index=2 offset=16
+  field parts: ArrayPath | null index=3 offset=24
+  field next: ArrayPath | null index=4 offset=32
+  constructor -> @src_checker_arrays$.ArrayPath.constructor
+struct ArrayNames (class) size=32 align=8
+  field program: CheckedProgram index=0 offset=0
+  field table: TypeTable index=1 offset=8
+  field byName: StringMap index=2 offset=16
+  field named: ArrayPath[] index=3 offset=24
+  constructor -> @ArrayNames.constructor
+  method namePlace -> @ArrayNames.namePlace
+  method localPlace -> @ArrayNames.localPlace
+  method partOf -> @ArrayNames.partOf
+  method pathOf -> @ArrayNames.pathOf
+  method either -> @ArrayNames.either
+  method join -> @ArrayNames.join
+  method mayHoldArray -> @ArrayNames.mayHoldArray
+  method bindLocal -> @ArrayNames.bindLocal
+  method joinParameter -> @ArrayNames.joinParameter
+  method collect -> @ArrayNames.collect
+struct RefWalk (class) size=104 align=8
   field program: CheckedProgram index=0 offset=0
   field table: TypeTable index=1 offset=8
   field ctx: CheckContext | null index=2 offset=16
@@ -3891,13 +3924,20 @@ struct RefWalk (class) size=88 align=8
   field aliased: StringSet index=9 offset=64
   field held: Node[] index=10 offset=72
   field heldScopes: Local[] index=11 offset=80
+  field body: Node index=12 offset=88
+  field names: ArrayNames | null index=13 offset=96
   constructor -> @RefWalk.constructor
+  method arrayNames -> @RefWalk.arrayNames
+  method placeOf -> @RefWalk.placeOf
+  method sameArray -> @RefWalk.sameArray
+  method mutationOf -> @RefWalk.mutationOf
   method holdTaskInputs -> @RefWalk.holdTaskInputs
   method readHeld -> @RefWalk.readHeld
   method report -> @RefWalk.report
   method dropTo -> @RefWalk.dropTo
   method keepFrom -> @RefWalk.keepFrom
   method declaredSince -> @RefWalk.declaredSince
+  method movedBy -> @RefWalk.movedBy
   method invalidate -> @RefWalk.invalidate
   method overwrite -> @RefWalk.overwrite
   method mutationsWithin -> @RefWalk.mutationsWithin
@@ -3908,6 +3948,7 @@ struct RefWalk (class) size=88 align=8
   method visitIdentifier -> @RefWalk.visitIdentifier
   method visitLoop -> @RefWalk.visitLoop
   method visitCall -> @RefWalk.visitCall
+  method movesSource -> @RefWalk.movesSource
   method visitDeclaration -> @RefWalk.visitDeclaration
   method visitAssignment -> @RefWalk.visitAssignment
   method bind -> @RefWalk.bind
@@ -4501,16 +4542,28 @@ function isSortInstance(instance: Instantiation | null): boolean -> @isSortInsta
   stackSites=0 stackLocals=0
   local +0:9 template: TemplateInfo | null (const)
   callee +5:5 isSortModule -> @isSortModule
-function Mutation.constructor(this: Mutation, root: string, elem: string, what: string): void -> @Mutation.constructor [constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: elem root what
-  pointer this: size=24 writesThrough=true captured=false
+function ArraySource.constructor(this: ArraySource, expr: Node): void -> @ArraySource.constructor [constructor]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: expr
+  calls: referenceRoot
+  pointer this: size=32 writesThrough=true captured=false
+  pointer expr: size=40 writesThrough=true captured=true passedTo=referenceRoot#0
   stackSites=0 stackLocals=0
-function ElementRef.constructor(this: ElementRef, local: Local, array: string, elem: string, arrayText: string): void -> @ElementRef.constructor [constructor]
+  callee +0:17 referenceRoot -> @referenceRoot
+function Mutation.constructor(this: Mutation, array: Node, elem: string, what: string): void -> @Mutation.constructor [constructor]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: elem what
+  calls: ArraySource.constructor nish_alloc_struct
+  pointer this: size=24 writesThrough=true captured=false
+  pointer array: size=40 writesThrough=true captured=true passedTo=ArraySource.constructor#1
+  stackSites=0 stackLocals=0
+  callee +0:18 new ArraySource -> @ArraySource.constructor
+function ElementRef.constructor(this: ElementRef, local: Local, array: ArraySource, elem: string, arrayText: string): void -> @ElementRef.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: array arrayText elem local
   pointer this: size=56 writesThrough=true captured=false
   pointer local: size=64 writesThrough=true captured=true
+  pointer array: size=32 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function ElementRef.reachedBy(this: ElementRef, root: string, elem: string): boolean -> @ElementRef.reachedBy [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -4573,7 +4626,7 @@ function elementSource(program: CheckedProgram, table: TypeTable, expr: Node): N
 function collectMutations(program: CheckedProgram, table: TypeTable, call: Node, out: Mutation[]): void -> @collectMutations
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: Mutation.constructor TypeTable.isReadonlyArray inlineArrayElement nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq referenceRoot rootText
+  calls: Mutation.constructor TypeTable.isReadonlyArray inlineArrayElement nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq rootText
   pointer program: size=1048 writesThrough=false captured=false passedTo=inlineArrayElement#0 rootText#0 inlineArrayElement#0
   pointer table: size=224 writesThrough=true captured=true passedTo=inlineArrayElement#1 rootText#1 inlineArrayElement#1 TypeTable.isReadonlyArray#0
   pointer call: size=40 writesThrough=false captured=false
@@ -4584,35 +4637,208 @@ function collectMutations(program: CheckedProgram, table: TypeTable, call: Node,
   local -3:11 elem: string (const)
   callee -3:18 inlineArrayElement -> @inlineArrayElement
   local -1:13 args: string (const)
-  callee +1:9 new Mutation -> @Mutation.constructor
-  callee +2:11 referenceRoot -> @referenceRoot
-  callee +4:14 rootText -> @rootText
-  local +9:9 callee: FunctionSig | null (const)
-  local +13:9 offset: i32 (const)
-  local +14:9 args: Node (const)
-  local +15:7 i: i32 (let)
-  local +17:11 arg: Node (const)
-  local +18:11 elem: string (const)
-  callee +18:18 inlineArrayElement -> @inlineArrayElement
-  local +19:11 at: i32 (const)
-  callee +20:58 TypeTable.isReadonlyArray -> @TypeTable.isReadonlyArray
-  callee +21:16 new Mutation -> @Mutation.constructor
-  callee +21:29 referenceRoot -> @referenceRoot
-function mutationOf(program: CheckedProgram, table: TypeTable, node: Node, root: string): string -> @mutationOf
+  callee +0:16 new Mutation -> @Mutation.constructor
+  callee +0:48 rootText -> @rootText
+  local +3:9 callee: FunctionSig | null (const)
+  local +7:9 offset: i32 (const)
+  local +8:9 args: Node (const)
+  local +9:7 i: i32 (let)
+  local +11:11 arg: Node (const)
+  local +12:11 elem: string (const)
+  callee +12:18 inlineArrayElement -> @inlineArrayElement
+  local +13:11 at: i32 (const)
+  callee +14:58 TypeTable.isReadonlyArray -> @TypeTable.isReadonlyArray
+  callee +15:16 new Mutation -> @Mutation.constructor
+function ArrayPath.constructor(this: ArrayPath, local: Local | null, step: string, next: ArrayPath | null): void -> @src_checker_arrays$.ArrayPath.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: local next step
+  pointer this: size=40 writesThrough=true captured=false
+  pointer local: size=64 writesThrough=true captured=true
+  pointer next: size=40 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function classOf(path: ArrayPath): ArrayPath -> @classOf
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=40
+  sharedWrite: +0:5
+  escaping: path
+  pointer path: size=40 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  local -9:7 top: ArrayPath (let)
+  local -8:7 up: ArrayPath | null (let)
+  local -3:7 at: ArrayPath (let)
+  local -2:7 next: ArrayPath | null (let)
+function sameName(a: Local | null, b: Local | null): boolean -> @sameName
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer a: size=64 writesThrough=false captured=false
+  pointer b: size=64 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function placeIn(first: ArrayPath | null, local: Local | null, step: string): ArrayPath | null -> @placeIn
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: first
+  calls: nish_str_eq sameName
+  pointer first: size=40 writesThrough=true captured=true
+  pointer local: size=64 writesThrough=false captured=false passedTo=sameName#1
+  stackSites=0 stackLocals=0
+  local +0:7 path: ArrayPath | null (let)
+  callee +2:31 sameName -> @sameName
+function ArrayNames.constructor(this: ArrayNames, program: CheckedProgram, table: TypeTable): void -> @ArrayNames.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: program table
+  calls: StringMap.constructor nish_alloc_struct
+  pointer this: size=32 writesThrough=true captured=false
+  pointer program: size=1048 writesThrough=true captured=true
+  pointer table: size=224 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  callee +0:19 new StringMap -> @StringMap.constructor
+function ArrayNames.namePlace(this: ArrayNames, local: Local | null, name: string): ArrayPath -> @ArrayNames.namePlace [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
+  sharedWrite: +0:7
+  escaping: name
+  calls: StringMap.get StringMap.set classOf nish_alloc_struct nish_array_grow placeIn src_checker_arrays$.ArrayPath.constructor
+  pointer this: size=32 writesThrough=false captured=false
+  pointer local: size=64 writesThrough=true captured=true passedTo=placeIn#1 src_checker_arrays$.ArrayPath.constructor#1
+  stackSites=0 stackLocals=0
+  local -9:11 at: i32 (const)
+  callee -9:16 StringMap.get -> @StringMap.get
+  local -8:11 first: ArrayPath | null (const)
+  local -7:11 found: ArrayPath | null (const)
+  callee -7:19 placeIn -> @placeIn
+  callee -5:14 classOf -> @classOf
+  local -3:11 made: ArrayPath (const)
+  callee -3:18 new ArrayPath -> @src_checker_arrays$.ArrayPath.constructor
+  callee -1:7 StringMap.set -> @StringMap.set
+function ArrayNames.localPlace(this: ArrayNames, local: Local): ArrayPath -> @ArrayNames.localPlace [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
+  sharedWrite: via ArrayNames.namePlace
+  escaping: local
+  calls: ArrayNames.namePlace
+  pointer this: size=32 writesThrough=false captured=false passedTo=ArrayNames.namePlace#0
+  pointer local: size=64 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  local +0:11 outer: Local (const)
+  callee +1:12 ArrayNames.namePlace -> @ArrayNames.namePlace
+function ArrayNames.partOf(this: ArrayNames, base: ArrayPath, step: string): ArrayPath -> @ArrayNames.partOf [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
+  sharedWrite: +0:5
+  escaping: step
+  calls: classOf nish_alloc_struct placeIn src_checker_arrays$.ArrayPath.constructor
+  pointer this: size=32 writesThrough=false captured=false
+  pointer base: size=40 writesThrough=true captured=true passedTo=classOf#0
+  stackSites=0 stackLocals=0
+  local -6:11 from: ArrayPath (const)
+  callee -6:18 classOf -> @classOf
+  local -5:11 found: ArrayPath | null (const)
+  callee -5:19 placeIn -> @placeIn
+  callee -3:14 classOf -> @classOf
+  local -1:11 made: ArrayPath (const)
+  callee -1:18 new ArrayPath -> @src_checker_arrays$.ArrayPath.constructor
+function ArrayNames.pathOf(this: ArrayNames, expr: Node): ArrayPath | null -> @ArrayNames.pathOf [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via ArrayNames.namePlace
+  calls: ArrayNames.either ArrayNames.localPlace ArrayNames.namePlace ArrayNames.partOf ArrayNames.pathOf nish_panic_index nish_str_eq unwrapParens
+  pointer this: size=32 writesThrough=false captured=false passedTo=ArrayNames.namePlace#0 ArrayNames.localPlace#0 ArrayNames.namePlace#0 ArrayNames.pathOf#0 ArrayNames.partOf#0 ArrayNames.either#0 ArrayNames.either#0 ArrayNames.pathOf#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  stackSites=0 stackLocals=0
+  local +0:11 inner: Node (const)
+  callee +0:19 unwrapParens -> @unwrapParens
+  local +2:13 local: Local | null (const)
+  callee +3:31 ArrayNames.namePlace -> @ArrayNames.namePlace
+  callee +3:66 ArrayNames.localPlace -> @ArrayNames.localPlace
+  callee +6:14 ArrayNames.namePlace -> @ArrayNames.namePlace
+  local +9:13 base: ArrayPath | null (const)
+  callee +9:20 ArrayNames.pathOf -> @ArrayNames.pathOf
+  callee +10:37 ArrayNames.partOf -> @ArrayNames.partOf
+  callee +13:14 ArrayNames.either -> @ArrayNames.either
+  callee +17:16 ArrayNames.either -> @ArrayNames.either
+  callee +20:16 ArrayNames.pathOf -> @ArrayNames.pathOf
+function ArrayNames.either(this: ArrayNames, left: Node, right: Node): ArrayPath | null -> @ArrayNames.either [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via ArrayNames.pathOf
+  calls: ArrayNames.join ArrayNames.pathOf classOf
+  pointer this: size=32 writesThrough=false captured=false passedTo=ArrayNames.pathOf#0 ArrayNames.pathOf#0 ArrayNames.join#0
+  pointer left: size=40 writesThrough=true captured=true passedTo=ArrayNames.pathOf#1
+  pointer right: size=40 writesThrough=true captured=true passedTo=ArrayNames.pathOf#1
+  stackSites=0 stackLocals=0
+  local +0:11 a: ArrayPath | null (const)
+  callee +0:15 ArrayNames.pathOf -> @ArrayNames.pathOf
+  local +1:11 b: ArrayPath | null (const)
+  callee +1:15 ArrayNames.pathOf -> @ArrayNames.pathOf
+  callee +5:5 ArrayNames.join -> @ArrayNames.join
+  callee +6:12 classOf -> @classOf
+function ArrayNames.join(this: ArrayNames, a: ArrayPath, b: ArrayPath): void -> @ArrayNames.join [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: ArrayNames.join classOf placeIn
+  pointer this: size=32 writesThrough=false captured=false passedTo=ArrayNames.join#0
+  pointer a: size=40 writesThrough=true captured=true passedTo=classOf#0 classOf#0
+  pointer b: size=40 writesThrough=true captured=true passedTo=classOf#0
+  stackSites=0 stackLocals=0
+  local -5:11 into: ArrayPath (const)
+  callee -5:18 classOf -> @classOf
+  local -4:11 from: ArrayPath (const)
+  callee -4:18 classOf -> @classOf
+  local +1:9 part: ArrayPath | null (let)
+  local +4:13 next: ArrayPath | null (const)
+  local +6:13 top: ArrayPath (const)
+  callee +6:19 classOf -> @classOf
+  local +7:13 alike: ArrayPath | null (const)
+  callee +7:21 placeIn -> @placeIn
+  callee +12:9 ArrayNames.join -> @ArrayNames.join
+function ArrayNames.mayHoldArray(this: ArrayNames, type: i32): boolean -> @ArrayNames.mayHoldArray [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: TypeTable.isArray TypeTable.isStruct TypeTable.stripNull
+  pointer this: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 inner: i32 (const)
+  callee +0:19 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +1:12 TypeTable.isArray -> @TypeTable.isArray
+  callee +1:41 TypeTable.isStruct -> @TypeTable.isStruct
+function ArrayNames.bindLocal(this: ArrayNames, local: Local | null, value: ArrayPath | null): void -> @ArrayNames.bindLocal [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via ArrayNames.join
+  calls: ArrayNames.join ArrayNames.localPlace
+  pointer this: size=32 writesThrough=false captured=false passedTo=ArrayNames.join#0 ArrayNames.localPlace#0
+  pointer local: size=64 writesThrough=true captured=true passedTo=ArrayNames.localPlace#1
+  pointer value: size=40 writesThrough=true captured=true passedTo=ArrayNames.join#2
+  stackSites=0 stackLocals=0
+  callee +0:7 ArrayNames.join -> @ArrayNames.join
+  callee +0:17 ArrayNames.localPlace -> @ArrayNames.localPlace
+function ArrayNames.joinParameter(this: ArrayNames, name: Node): void -> @ArrayNames.joinParameter [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via ArrayNames.bindLocal
+  calls: ArrayNames.bindLocal ArrayNames.namePlace inlineArrayElement nish_panic_index nish_str_concat nish_str_eq sourceLocal
+  pointer this: size=32 writesThrough=false captured=false passedTo=ArrayNames.bindLocal#0 ArrayNames.namePlace#0
+  pointer name: size=40 writesThrough=false captured=false passedTo=inlineArrayElement#2
+  stackSites=0 stackLocals=0
+  local +0:11 local: Local | null (const)
+  local +1:11 elem: string (const)
+  callee +1:18 inlineArrayElement -> @inlineArrayElement
+  local +5:11 from: Local | null (const)
+  callee +5:32 sourceLocal -> @sourceLocal
+  callee +7:7 ArrayNames.bindLocal -> @ArrayNames.bindLocal
+  callee +7:28 ArrayNames.namePlace -> @ArrayNames.namePlace
+function ArrayNames.collect(this: ArrayNames, node: Node): void -> @ArrayNames.collect [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via collectMutations
-  escaping: root
-  calls: collectMutations mutationOf nish_str_eq
-  pointer program: size=1048 writesThrough=false captured=false passedTo=collectMutations#0 mutationOf#0
-  pointer table: size=224 writesThrough=true captured=true passedTo=collectMutations#1 mutationOf#1
-  pointer node: size=40 writesThrough=false captured=false passedTo=collectMutations#2
-  stackSites=1 stackLocals=1
-  local +0:11 found: Mutation[] (const)
-  callee +1:5 collectMutations -> @collectMutations
-  local +2:16 m: Mutation (const)
-  local +8:14 child: Node (const)
-  local +9:11 what: string (const)
-  callee +9:18 mutationOf -> @mutationOf
+  sharedWrite: via ArrayNames.bindLocal
+  calls: ArrayNames.bindLocal ArrayNames.collect ArrayNames.either ArrayNames.joinParameter ArrayNames.mayHoldArray ArrayNames.partOf ArrayNames.pathOf nish_panic_index nish_str_eq
+  pointer this: size=32 writesThrough=false captured=false passedTo=ArrayNames.mayHoldArray#0 ArrayNames.bindLocal#0 ArrayNames.pathOf#0 ArrayNames.mayHoldArray#0 ArrayNames.either#0 ArrayNames.pathOf#0 ArrayNames.mayHoldArray#0 ArrayNames.bindLocal#0 ArrayNames.partOf#0 ArrayNames.joinParameter#0 ArrayNames.collect#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=ArrayNames.joinParameter#1
+  stackSites=0 stackLocals=0
+  local +0:13 local: Local | null (const)
+  callee +1:29 ArrayNames.mayHoldArray -> @ArrayNames.mayHoldArray
+  callee +2:9 ArrayNames.bindLocal -> @ArrayNames.bindLocal
+  callee +2:31 ArrayNames.pathOf -> @ArrayNames.pathOf
+  callee +6:11 ArrayNames.mayHoldArray -> @ArrayNames.mayHoldArray
+  callee +7:9 ArrayNames.either -> @ArrayNames.either
+  local +10:13 local: Local | null (const)
+  local +11:13 iterable: ArrayPath | null (const)
+  callee +11:24 ArrayNames.pathOf -> @ArrayNames.pathOf
+  callee +12:50 ArrayNames.mayHoldArray -> @ArrayNames.mayHoldArray
+  callee +13:9 ArrayNames.bindLocal -> @ArrayNames.bindLocal
+  callee +13:31 ArrayNames.partOf -> @ArrayNames.partOf
+  callee +16:7 ArrayNames.joinParameter -> @ArrayNames.joinParameter
+  local +18:16 child: Node (const)
+  callee +19:7 ArrayNames.collect -> @ArrayNames.collect
 function writesLeft(op: string): boolean -> @src_checker_arrays$.writesLeft
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_at nish_str_eq
@@ -4637,21 +4863,71 @@ function slotStoreArray(program: CheckedProgram, table: TypeTable, node: Node): 
   local +0:9 target: Node (const)
   callee +0:18 unwrapParens -> @unwrapParens
   callee +1:42 storesInlineElements -> @storesInlineElements
-function RefWalk.constructor(this: RefWalk, program: CheckedProgram, table: TypeTable, ctx: CheckContext | null, overwrites: SlotOverwrite[] | null, aliased: StringSet): void -> @RefWalk.constructor [constructor]
+function RefWalk.constructor(this: RefWalk, program: CheckedProgram, table: TypeTable, body: Node, ctx: CheckContext | null, overwrites: SlotOverwrite[] | null, aliased: StringSet): void -> @RefWalk.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  escaping: aliased ctx overwrites program table
-  pointer this: size=88 writesThrough=true captured=false
+  escaping: aliased body ctx overwrites program table
+  pointer this: size=104 writesThrough=true captured=false
   pointer program: size=1048 writesThrough=true captured=true
   pointer table: size=224 writesThrough=true captured=true
+  pointer body: size=40 writesThrough=true captured=true
   pointer ctx: size=464 writesThrough=true captured=true
   pointer overwrites: size=0 writesThrough=true captured=true
   pointer aliased: size=8 writesThrough=true captured=true
   stackSites=0 stackLocals=0
+function RefWalk.arrayNames(this: RefWalk): ArrayNames -> @RefWalk.arrayNames [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
+  sharedWrite: +0:5
+  calls: ArrayNames.collect ArrayNames.constructor nish_alloc_struct
+  pointer this: size=104 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -6:11 built: ArrayNames | null (const)
+  local -2:11 names: ArrayNames (const)
+  callee -2:19 new ArrayNames -> @ArrayNames.constructor
+  callee -1:5 ArrayNames.collect -> @ArrayNames.collect
+function RefWalk.placeOf(this: RefWalk, array: ArraySource): ArrayPath | null -> @RefWalk.placeOf [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: ArrayNames.pathOf RefWalk.arrayNames
+  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.arrayNames#0
+  pointer array: size=32 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee +0:21 ArrayNames.pathOf -> @ArrayNames.pathOf
+  callee +0:21 RefWalk.arrayNames -> @RefWalk.arrayNames
+function RefWalk.sameArray(this: RefWalk, a: ArraySource, b: ArraySource): boolean -> @RefWalk.sameArray [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via RefWalk.placeOf
+  calls: RefWalk.placeOf classOf nish_str_eq
+  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.placeOf#0 RefWalk.placeOf#0
+  pointer a: size=32 writesThrough=true captured=false passedTo=RefWalk.placeOf#1
+  pointer b: size=32 writesThrough=true captured=false passedTo=RefWalk.placeOf#1
+  stackSites=0 stackLocals=0
+  local +0:11 left: ArrayPath | null (const)
+  callee +0:18 RefWalk.placeOf -> @RefWalk.placeOf
+  local +1:11 right: ArrayPath | null (const)
+  callee +1:19 RefWalk.placeOf -> @RefWalk.placeOf
+  callee +2:47 classOf -> @classOf
+  callee +2:65 classOf -> @classOf
+function RefWalk.mutationOf(this: RefWalk, node: Node, array: ArraySource, elem: string): string -> @RefWalk.mutationOf [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via collectMutations
+  escaping: elem
+  calls: RefWalk.mutationOf RefWalk.sameArray collectMutations nish_str_eq
+  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.sameArray#0 RefWalk.mutationOf#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=collectMutations#2
+  pointer array: size=32 writesThrough=true captured=false passedTo=RefWalk.sameArray#2 RefWalk.mutationOf#2
+  stackSites=1 stackLocals=1
+  local +0:13 found: Mutation[] (const)
+  callee +1:7 collectMutations -> @collectMutations
+  local +2:18 m: Mutation (const)
+  callee +3:32 RefWalk.sameArray -> @RefWalk.sameArray
+  local +8:16 child: Node (const)
+  local +9:13 what: string (const)
+  callee +9:20 RefWalk.mutationOf -> @RefWalk.mutationOf
 function RefWalk.holdTaskInputs(this: RefWalk, node: Node): void -> @RefWalk.holdTaskInputs [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: capturedReads namesUnder nish_array_grow nish_panic_index sourceLocal unwrapParens
-  pointer this: size=88 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local -25:11 callee: FunctionSig | null (const)
@@ -4672,7 +4948,7 @@ function RefWalk.readHeld(this: RefWalk, block: Node): void -> @RefWalk.readHeld
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: RefWalk.visitIdentifier declaresUsing nish_array_grow
-  pointer this: size=88 writesThrough=true captured=false passedTo=RefWalk.visitIdentifier#0
+  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.visitIdentifier#0
   pointer block: size=40 writesThrough=false captured=false passedTo=declaresUsing#1
   stackSites=0 stackLocals=0
   local -14:11 keptNames: Node[] (const)
@@ -4687,7 +4963,7 @@ function RefWalk.report(this: RefWalk, node: Node, message: string): void -> @Re
   sharedWrite: +0:5
   escaping: message
   calls: CheckContext.error
-  pointer this: size=88 writesThrough=true captured=false
+  pointer this: size=104 writesThrough=true captured=false
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
   local -4:11 ctx: CheckContext | null (const)
@@ -4697,7 +4973,7 @@ function RefWalk.dropTo(this: RefWalk, depth: i32, declaredDepth: i32): void -> 
   sharedWrite: +0:7
   escaping: declaredDepth depth
   calls: RefWalk.declaredSince RefWalk.keepFrom nish_array_grow nish_panic_index
-  pointer this: size=88 writesThrough=false captured=false passedTo=RefWalk.declaredSince#0 RefWalk.keepFrom#0
+  pointer this: size=104 writesThrough=false captured=false passedTo=RefWalk.declaredSince#0 RefWalk.keepFrom#0
   stackSites=1 stackLocals=1
   local -10:11 kept: ElementRef[] (const)
   local -9:9 i: i32 (let)
@@ -4707,33 +4983,43 @@ function RefWalk.keepFrom(this: RefWalk, depth: i32, kept: ElementRef[]): void -
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish_array_grow nish_panic_index
-  pointer this: size=88 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   pointer kept: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +2:16 ref: ElementRef (const)
 function RefWalk.declaredSince(this: RefWalk, local: Local, declaredDepth: i32): boolean -> @RefWalk.declaredSince [method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: declaredDepth
-  pointer this: size=88 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   pointer local: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 i: i32 (let)
-function RefWalk.invalidate(this: RefWalk, m: Mutation): void -> @RefWalk.invalidate [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
-  calls: ElementRef.reachedBy nish_str_eq
-  pointer this: size=88 writesThrough=false captured=false
+function RefWalk.movedBy(this: RefWalk, ref: ElementRef, m: Mutation): boolean -> @RefWalk.movedBy [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via RefWalk.sameArray
+  calls: ElementRef.reachedBy RefWalk.sameArray nish_str_eq
+  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.sameArray#0
+  pointer ref: size=56 writesThrough=false captured=false passedTo=ElementRef.reachedBy#0
   pointer m: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 ElementRef.reachedBy -> @ElementRef.reachedBy
+  callee +0:75 RefWalk.sameArray -> @RefWalk.sameArray
+function RefWalk.invalidate(this: RefWalk, m: Mutation): void -> @RefWalk.invalidate [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  calls: RefWalk.movedBy nish_panic_index nish_str_eq
+  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.movedBy#0
+  pointer m: size=24 writesThrough=false captured=false passedTo=RefWalk.movedBy#2
   stackSites=0 stackLocals=0
   local -4:9 i: i32 (let)
   local -2:13 ref: ElementRef (const)
-  callee -1:39 ElementRef.reachedBy -> @ElementRef.reachedBy
+  callee -1:39 RefWalk.movedBy -> @RefWalk.movedBy
 function RefWalk.overwrite(this: RefWalk, node: Node): void -> @RefWalk.overwrite [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: node
   calls: ElementRef.reachedBy StringSet.has inlineArrayElement nish_arena_mark nish_arena_release referenceRoot slotStoreArray
-  pointer this: size=88 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true passedTo=slotStoreArray#2 inlineArrayElement#2 referenceRoot#0
   stackSites=0 stackLocals=0
   local -10:11 array: Node | null (const)
@@ -4750,7 +5036,7 @@ function RefWalk.mutationsWithin(this: RefWalk, node: Node, out: Mutation[]): vo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via collectMutations
   calls: RefWalk.mutationsWithin RefWalk.overwrite collectMutations
-  pointer this: size=88 writesThrough=false captured=false passedTo=RefWalk.overwrite#0 RefWalk.mutationsWithin#0
+  pointer this: size=104 writesThrough=false captured=false passedTo=RefWalk.overwrite#0 RefWalk.mutationsWithin#0
   pointer node: size=40 writesThrough=true captured=true passedTo=collectMutations#2 RefWalk.overwrite#1
   pointer out: size=0 writesThrough=true captured=false passedTo=collectMutations#3 RefWalk.mutationsWithin#2
   stackSites=0 stackLocals=0
@@ -4762,7 +5048,7 @@ function RefWalk.visit(this: RefWalk, node: Node): void -> @RefWalk.visit [metho
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: RefWalk.checkFieldStore RefWalk.checkOperandOrder RefWalk.dropTo RefWalk.overwrite RefWalk.readHeld RefWalk.visit RefWalk.visitAssignment RefWalk.visitCall RefWalk.visitChildren RefWalk.visitDeclaration RefWalk.visitIdentifier RefWalk.visitLoop nish_panic_index nish_str_eq unwrapParens
-  pointer this: size=88 writesThrough=true captured=false passedTo=RefWalk.visitIdentifier#0 RefWalk.visit#0 RefWalk.readHeld#0 RefWalk.dropTo#0 RefWalk.visitLoop#0 RefWalk.checkOperandOrder#0 RefWalk.checkFieldStore#0 RefWalk.visitCall#0 RefWalk.visitDeclaration#0 RefWalk.visitChildren#0 RefWalk.overwrite#0 RefWalk.visitAssignment#0
+  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.visitIdentifier#0 RefWalk.visit#0 RefWalk.readHeld#0 RefWalk.dropTo#0 RefWalk.visitLoop#0 RefWalk.checkOperandOrder#0 RefWalk.checkFieldStore#0 RefWalk.visitCall#0 RefWalk.visitDeclaration#0 RefWalk.visitChildren#0 RefWalk.overwrite#0 RefWalk.visitAssignment#0
   pointer node: size=40 writesThrough=true captured=true passedTo=RefWalk.visitIdentifier#1 RefWalk.readHeld#1 RefWalk.visitLoop#1 RefWalk.checkOperandOrder#1 RefWalk.checkFieldStore#1 RefWalk.visitCall#1 RefWalk.visitDeclaration#1 RefWalk.visitChildren#1 RefWalk.overwrite#1 RefWalk.visitAssignment#1
   stackSites=0 stackLocals=0
   callee -8:7 RefWalk.visitIdentifier -> @RefWalk.visitIdentifier
@@ -4784,11 +5070,11 @@ function RefWalk.visit(this: RefWalk, node: Node): void -> @RefWalk.visit [metho
   callee +35:7 RefWalk.visitAssignment -> @RefWalk.visitAssignment
 function RefWalk.checkOperandOrder(this: RefWalk, node: Node): void -> @RefWalk.checkOperandOrder [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via mutationOf
-  calls: RefWalk.report elementSource mutationOf nish_str_concat nish_str_eq orderedOperands referenceRoot
-  pointer this: size=88 writesThrough=true captured=false passedTo=RefWalk.report#0
+  sharedWrite: via RefWalk.mutationOf
+  calls: ArraySource.constructor RefWalk.mutationOf RefWalk.report elementSource inlineArrayElement nish_str_concat nish_str_eq orderedOperands rootText
+  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.mutationOf#0 RefWalk.report#0
   pointer node: size=40 writesThrough=false captured=false passedTo=orderedOperands#0
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local +0:11 operands: Node[] (const)
   callee +0:22 orderedOperands -> @orderedOperands
   local +1:9 i: i32 (let)
@@ -4796,33 +5082,39 @@ function RefWalk.checkOperandOrder(this: RefWalk, node: Node): void -> @RefWalk.
   local +4:13 source: Node | null (const)
   callee +4:22 elementSource -> @elementSource
   local +6:15 root: string (const)
-  callee +6:22 referenceRoot -> @referenceRoot
-  local +7:13 j: i32 (let)
-  local +9:17 what: string (const)
-  callee +9:24 mutationOf -> @mutationOf
-  callee +11:13 RefWalk.report -> @RefWalk.report
+  callee +6:22 rootText -> @rootText
+  local +7:15 elem: string (const)
+  callee +7:22 inlineArrayElement -> @inlineArrayElement
+  local +8:13 j: i32 (let)
+  local +10:17 what: string (const)
+  callee +10:24 RefWalk.mutationOf -> @RefWalk.mutationOf
+  callee +10:53 new ArraySource -> @ArraySource.constructor
+  callee +12:13 RefWalk.report -> @RefWalk.report
 function RefWalk.checkFieldStore(this: RefWalk, node: Node): void -> @RefWalk.checkFieldStore [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via mutationOf
-  calls: RefWalk.report elementSource mutationOf nish_panic_index nish_str_concat nish_str_eq referenceRoot src_checker_arrays$.writesLeft unwrapParens
-  pointer this: size=88 writesThrough=true captured=false passedTo=RefWalk.report#0
+  sharedWrite: via RefWalk.mutationOf
+  calls: ArraySource.constructor RefWalk.mutationOf RefWalk.report elementSource inlineArrayElement nish_panic_index nish_str_concat nish_str_eq rootText src_checker_arrays$.writesLeft unwrapParens
+  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.mutationOf#0 RefWalk.report#0
   pointer node: size=40 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   callee +0:81 writesLeft -> @src_checker_arrays$.writesLeft
   local +3:11 target: Node (const)
   callee +3:20 unwrapParens -> @unwrapParens
   local +7:11 source: Node | null (const)
   callee +7:20 elementSource -> @elementSource
   local +11:11 root: string (const)
-  callee +11:18 referenceRoot -> @referenceRoot
-  local +15:11 what: string (const)
-  callee +15:18 mutationOf -> @mutationOf
-  callee +17:7 RefWalk.report -> @RefWalk.report
+  callee +11:18 rootText -> @rootText
+  local +12:11 elem: string (const)
+  callee +12:18 inlineArrayElement -> @inlineArrayElement
+  local +13:11 what: string (const)
+  callee +13:18 RefWalk.mutationOf -> @RefWalk.mutationOf
+  callee +13:52 new ArraySource -> @ArraySource.constructor
+  callee +15:7 RefWalk.report -> @RefWalk.report
 function RefWalk.visitChildren(this: RefWalk, node: Node): void -> @RefWalk.visitChildren [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RefWalk.visit
   calls: RefWalk.visit
-  pointer this: size=88 writesThrough=true captured=false passedTo=RefWalk.visit#0
+  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.visit#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:16 child: Node (const)
@@ -4831,7 +5123,7 @@ function RefWalk.visitIdentifier(this: RefWalk, node: Node): void -> @RefWalk.vi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: CheckedProgram.localText RefWalk.report SlotOverwrite.constructor nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq sourceLocal
-  pointer this: size=88 writesThrough=true captured=false passedTo=RefWalk.report#0
+  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.report#0
   pointer node: size=40 writesThrough=true captured=true passedTo=SlotOverwrite.constructor#3 RefWalk.report#1
   stackSites=0 stackLocals=0
   local -14:11 local: Local | null (const)
@@ -4844,10 +5136,10 @@ function RefWalk.visitIdentifier(this: RefWalk, node: Node): void -> @RefWalk.vi
   callee +4:9 RefWalk.report -> @RefWalk.report
   callee +6:16 CheckedProgram.localText -> @CheckedProgram.localText
 function RefWalk.visitLoop(this: RefWalk, node: Node): void -> @RefWalk.visitLoop [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: ElementRef.constructor RefWalk.dropTo RefWalk.invalidate RefWalk.mutationsWithin RefWalk.visitChildren inlineArrayElement nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq referenceRoot rootText
-  pointer this: size=88 writesThrough=true captured=false passedTo=RefWalk.mutationsWithin#0 RefWalk.invalidate#0 RefWalk.visitChildren#0 RefWalk.dropTo#0
+  calls: ArraySource.constructor ElementRef.constructor RefWalk.dropTo RefWalk.invalidate RefWalk.mutationsWithin RefWalk.visitChildren inlineArrayElement nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq rootText
+  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.mutationsWithin#0 RefWalk.invalidate#0 RefWalk.visitChildren#0 RefWalk.dropTo#0
   pointer node: size=40 writesThrough=true captured=true passedTo=RefWalk.mutationsWithin#1 RefWalk.visitChildren#1
   stackSites=1 stackLocals=1
   local -16:11 found: Mutation[] (const)
@@ -4862,15 +5154,15 @@ function RefWalk.visitLoop(this: RefWalk, node: Node): void -> @RefWalk.visitLoo
   local -3:13 decl: Node (const)
   local -2:13 local: Local | null (const)
   callee +4:11 new ElementRef -> @ElementRef.constructor
-  callee +4:33 referenceRoot -> @referenceRoot
-  callee +4:64 rootText -> @rootText
+  callee +4:33 new ArraySource -> @ArraySource.constructor
+  callee +4:66 rootText -> @rootText
   callee +8:5 RefWalk.visitChildren -> @RefWalk.visitChildren
   callee +9:5 RefWalk.dropTo -> @RefWalk.dropTo
 function RefWalk.visitCall(this: RefWalk, node: Node): void -> @RefWalk.visitCall [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RefWalk.visitChildren
-  calls: RefWalk.holdTaskInputs RefWalk.invalidate RefWalk.report RefWalk.visitChildren collectMutations elementSource nish_panic_index nish_str_concat nish_str_eq referenceRoot
-  pointer this: size=88 writesThrough=true captured=false passedTo=RefWalk.visitChildren#0 RefWalk.holdTaskInputs#0 RefWalk.report#0 RefWalk.invalidate#0
+  calls: RefWalk.holdTaskInputs RefWalk.invalidate RefWalk.movesSource RefWalk.report RefWalk.visitChildren collectMutations elementSource nish_panic_index nish_str_concat rootText
+  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.visitChildren#0 RefWalk.holdTaskInputs#0 RefWalk.movesSource#0 RefWalk.report#0 RefWalk.invalidate#0
   pointer node: size=40 writesThrough=false captured=false passedTo=RefWalk.visitChildren#1 RefWalk.holdTaskInputs#1 collectMutations#2
   stackSites=1 stackLocals=1
   callee +0:5 RefWalk.visitChildren -> @RefWalk.visitChildren
@@ -4881,14 +5173,27 @@ function RefWalk.visitCall(this: RefWalk, node: Node): void -> @RefWalk.visitCal
   local +8:20 arg: Node (const)
   local +9:17 source: Node | null (const)
   callee +9:26 elementSource -> @elementSource
-  callee +10:34 referenceRoot -> @referenceRoot
+  callee +10:52 RefWalk.movesSource -> @RefWalk.movesSource
   callee +11:13 RefWalk.report -> @RefWalk.report
+  callee +13:54 rootText -> @rootText
   callee +18:7 RefWalk.invalidate -> @RefWalk.invalidate
+function RefWalk.movesSource(this: RefWalk, m: Mutation, source: Node): boolean -> @RefWalk.movesSource [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via RefWalk.sameArray
+  calls: ArraySource.constructor RefWalk.sameArray inlineArrayElement nish_str_eq
+  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.sameArray#0
+  pointer m: size=24 writesThrough=false captured=false
+  pointer source: size=40 writesThrough=true captured=true passedTo=inlineArrayElement#2 ArraySource.constructor#1
+  stackSites=1 stackLocals=0
+  local +0:11 elem: string (const)
+  callee +0:18 inlineArrayElement -> @inlineArrayElement
+  callee +1:31 RefWalk.sameArray -> @RefWalk.sameArray
+  callee +1:46 new ArraySource -> @ArraySource.constructor
 function RefWalk.visitDeclaration(this: RefWalk, node: Node): void -> @RefWalk.visitDeclaration [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: RefWalk.bind RefWalk.visitChildren nish_array_grow nish_panic_index
-  pointer this: size=88 writesThrough=true captured=false passedTo=RefWalk.visitChildren#0 RefWalk.bind#0
+  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.visitChildren#0 RefWalk.bind#0
   pointer node: size=40 writesThrough=false captured=false passedTo=RefWalk.visitChildren#1
   stackSites=0 stackLocals=0
   callee -5:5 RefWalk.visitChildren -> @RefWalk.visitChildren
@@ -4899,7 +5204,7 @@ function RefWalk.visitAssignment(this: RefWalk, node: Node): void -> @RefWalk.vi
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RefWalk.bind
   calls: RefWalk.bind nish_panic_index unwrapParens
-  pointer this: size=88 writesThrough=false captured=false passedTo=RefWalk.bind#0
+  pointer this: size=104 writesThrough=false captured=false passedTo=RefWalk.bind#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 target: Node (const)
@@ -4913,7 +5218,7 @@ function RefWalk.bind(this: RefWalk, local: Local, value: Node, replaceFrom: i32
   sharedWrite: via RefWalk.referencesOf
   escaping: replaceFrom
   calls: RefWalk.keepFrom RefWalk.referencesOf nish_array_grow nish_panic_index
-  pointer this: size=88 writesThrough=false captured=false passedTo=RefWalk.referencesOf#0 RefWalk.keepFrom#0
+  pointer this: size=104 writesThrough=false captured=false passedTo=RefWalk.referencesOf#0 RefWalk.keepFrom#0
   pointer local: size=64 writesThrough=true captured=true passedTo=RefWalk.referencesOf#1
   pointer value: size=40 writesThrough=true captured=true passedTo=RefWalk.referencesOf#2
   stackSites=2 stackLocals=2
@@ -4926,10 +5231,10 @@ function RefWalk.bind(this: RefWalk, local: Local, value: Node, replaceFrom: i32
 function RefWalk.referencesOf(this: RefWalk, local: Local, value: Node, out: ElementRef[]): void -> @RefWalk.referencesOf [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: ElementRef.constructor RefWalk.aliasesOf RefWalk.referencesOf elementSource inlineArrayElement nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq referenceRoot rootText sourceLocal unwrapParens
-  pointer this: size=88 writesThrough=false captured=false passedTo=RefWalk.aliasesOf#0 RefWalk.referencesOf#0 RefWalk.referencesOf#0 RefWalk.referencesOf#0 RefWalk.referencesOf#0
+  calls: ArraySource.constructor ElementRef.constructor RefWalk.aliasesOf RefWalk.referencesOf elementSource inlineArrayElement nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq rootText sourceLocal unwrapParens
+  pointer this: size=104 writesThrough=false captured=false passedTo=RefWalk.aliasesOf#0 RefWalk.referencesOf#0 RefWalk.referencesOf#0 RefWalk.referencesOf#0 RefWalk.referencesOf#0
   pointer local: size=64 writesThrough=true captured=true passedTo=ElementRef.constructor#1 RefWalk.aliasesOf#1 RefWalk.referencesOf#1 RefWalk.referencesOf#1 RefWalk.referencesOf#1 RefWalk.referencesOf#1
-  pointer value: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 elementSource#2 inlineArrayElement#2 referenceRoot#0 rootText#2
+  pointer value: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 elementSource#2 inlineArrayElement#2 ArraySource.constructor#1 rootText#2
   pointer out: size=0 writesThrough=true captured=false passedTo=RefWalk.aliasesOf#3 RefWalk.referencesOf#3 RefWalk.referencesOf#3 RefWalk.referencesOf#3 RefWalk.referencesOf#3
   stackSites=0 stackLocals=0
   local -12:11 inner: Node (const)
@@ -4940,7 +5245,7 @@ function RefWalk.referencesOf(this: RefWalk, local: Local, value: Node, out: Ele
   callee -9:20 inlineArrayElement -> @inlineArrayElement
   local -7:15 ref: ElementRef (const)
   callee -7:21 new ElementRef -> @ElementRef.constructor
-  callee -5:11 referenceRoot -> @referenceRoot
+  callee -5:11 new ArraySource -> @ArraySource.constructor
   callee -3:11 rootText -> @rootText
   callee +5:7 RefWalk.aliasesOf -> @RefWalk.aliasesOf
   callee +5:29 sourceLocal -> @sourceLocal
@@ -4952,7 +5257,7 @@ function RefWalk.aliasesOf(this: RefWalk, local: Local, from: Local | null, out:
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: ElementRef.constructor nish_alloc_struct nish_array_grow
-  pointer this: size=88 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   pointer local: size=64 writesThrough=true captured=true passedTo=ElementRef.constructor#1
   pointer from: size=64 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false
@@ -4984,12 +5289,12 @@ function checkElementReferences(ctx: CheckContext, body: Node): void -> @checkEl
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RefWalk.visit
   calls: RefWalk.constructor RefWalk.visit StringSet.constructor nish_alloc_struct
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=RefWalk.constructor#3
-  pointer body: size=40 writesThrough=true captured=true passedTo=RefWalk.visit#1
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=RefWalk.constructor#4
+  pointer body: size=40 writesThrough=true captured=true passedTo=RefWalk.constructor#3 RefWalk.visit#1
   stackSites=1 stackLocals=1
   local +0:9 walk: RefWalk (const)
   callee +0:16 new RefWalk -> @RefWalk.constructor
-  callee +0:63 new StringSet -> @StringSet.constructor
+  callee +0:69 new StringSet -> @StringSet.constructor
   callee +1:3 RefWalk.visit -> @RefWalk.visit
 function slotOverwrites(program: CheckedProgram, table: TypeTable, body: Node, aliased: StringSet): SlotOverwrite[] -> @slotOverwrites [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -4997,8 +5302,8 @@ function slotOverwrites(program: CheckedProgram, table: TypeTable, body: Node, a
   calls: RefWalk.constructor RefWalk.visit
   pointer program: size=1048 writesThrough=true captured=true passedTo=RefWalk.constructor#1
   pointer table: size=224 writesThrough=true captured=true passedTo=RefWalk.constructor#2
-  pointer body: size=40 writesThrough=true captured=true passedTo=RefWalk.visit#1
-  pointer aliased: size=8 writesThrough=true captured=true passedTo=RefWalk.constructor#5
+  pointer body: size=40 writesThrough=true captured=true passedTo=RefWalk.constructor#3 RefWalk.visit#1
+  pointer aliased: size=8 writesThrough=true captured=true passedTo=RefWalk.constructor#6
   stackSites=1 stackLocals=1
   local +0:9 found: SlotOverwrite[] (const)
   local +1:9 walk: RefWalk (const)
