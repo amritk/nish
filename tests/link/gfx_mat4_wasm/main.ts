@@ -5,10 +5,14 @@
 // Values that went through `Math.tan`, `Math.sin`, `Math.cos` or a division
 // by a square root are compared within 1e-6; the rest are exact.
 import {
+  mat4Compose,
   mat4Identity,
+  mat4Invert,
   mat4LookAt,
   mat4Multiply,
+  mat4Orthographic,
   mat4Perspective,
+  mat4Rotate,
   mat4RotateY,
   mat4Scale,
   mat4Translate,
@@ -63,6 +67,26 @@ export const main = (): number => {
   const zFar: f64 = (toF64(m[10]) * -3.0 + toF64(m[14])) / 3.0
   console.log(`perspective depth: near ${zNear}, far ${zFar}`)
 
+  // Reversed depth is the same call with the planes swapped: [10] = 1 / (3 - 1)
+  // and [14] = 3 * 1 / (3 - 1). The near plane, still at z = -1, lands on 1 and
+  // the far one on 0.
+  fill(m, 9.0)
+  mat4Perspective(m, halfPi, 2.0, 3.0, 1.0)
+  ok = check("perspective: reversed", m, [0.5, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.5, -1.0, 0.0, 0.0, 1.5, 0.0]) && ok
+  const rNear: f64 = toF64(m[10]) * -1.0 + toF64(m[14])
+  const rFar: f64 = (toF64(m[10]) * -3.0 + toF64(m[14])) / 3.0
+  console.log(`reversed depth: near ${rNear}, far ${rFar}`)
+
+  // A box 4 wide and 8 high, from 1 to 5 away: 2 / 4, 2 / 8, 1 / (1 - 5) and
+  // 1 / (1 - 5), so z = -1 gives 0 and z = -5 gives 1, with no divide.
+  fill(m, 9.0)
+  mat4Orthographic(m, 4.0, 8.0, 1.0, 5.0)
+  ok = check("orthographic", m, [0.5, 0.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.0, -0.25, 0.0, 0.0, 0.0, -0.25, 1.0]) && ok
+  // Swapped: 1 / (5 - 1) and 5 / (5 - 1), so z = -1 gives 1 and z = -5 gives 0.
+  fill(m, 9.0)
+  mat4Orthographic(m, 4.0, 8.0, 5.0, 1.0)
+  ok = check("orthographic: reversed", m, [0.5, 0.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 1.25, 1.0]) && ok
+
   // From (0, 0, 5) at the origin: the axes stay, and the world moves 5 away.
   fill(m, 9.0)
   mat4LookAt(m, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0)
@@ -115,6 +139,128 @@ export const main = (): number => {
     0.8660254, 0.0, -0.5, 0.0, 0.0, 1.0, 0.0, 0.0, 0.5, 0.0, 0.8660254, 0.0, 0.0, 0.0, 0.0, 1.0,
   ]) && ok
 
+  // A third of a turn about (1, 1, 1) takes +X to +Y, +Y to +Z and +Z to +X.
+  // The axis is not of length 1, so this also shows it is made so.
+  fill(m, 9.0)
+  mat4Rotate(m, 1.0, 1.0, 1.0, 2.0943952)
+  ok = check("rotate: third of a turn", m, [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]) && ok
+
+  // 90 degrees about (0, 3, 4), a 3-4-5 triangle: the unit axis u is
+  // (0, 0.6, 0.8) and cos is 0, so the matrix is u u^T plus the cross matrix.
+  fill(m, 9.0)
+  mat4Rotate(m, 0.0, 3.0, 4.0, halfPi)
+  ok = check("rotate: tilted axis", m, [
+    0.0, 0.8, -0.6, 0.0, -0.8, 0.36, 0.48, 0.0, 0.6, 0.48, 0.64, 0.0, 0.0, 0.0, 0.0, 1.0,
+  ]) && ok
+
+  // About +Y it is mat4RotateY.
+  fill(m, 9.0)
+  mat4Rotate(m, 0.0, 2.0, 0.0, 0.5235988)
+  ok = check("rotate: about +Y", m, [
+    0.8660254, 0.0, -0.5, 0.0, 0.0, 1.0, 0.0, 0.0, 0.5, 0.0, 0.8660254, 0.0, 0.0, 0.0, 0.0, 1.0,
+  ]) && ok
+
+  // An axis so short that its square is 0 in 32 bits still turns.
+  fill(m, 9.0)
+  mat4Rotate(m, 0.0, 1.0e-30, 0.0, halfPi)
+  ok = check("rotate: tiny axis", m, [0.0, 0.0, -1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]) && ok
+
+  fill(m, 9.0)
+  mat4Rotate(m, 0.0, 0.0, 0.0, 1.0)
+  ok = check("rotate: no axis", m, [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]) && ok
+
+  fill(m, 9.0)
+  mat4Rotate(m, toF32(0.0 / 0.0), 1.0, 0.0, 1.0)
+  ok = check("rotate: an axis that is not a number", m, [
+    1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+  ]) && ok
+
+  // The turn (0.5, 0.5, 0.5, 0.5) is the third of a turn above. It is the
+  // second in its array, so the offset is read. Column c is the turned axis
+  // times its own scale.
+  const poses: Float32Array = new Float32Array(8)
+  fill(poses, 0.5)
+  poses[0] = 9.0
+  fill(m, 9.0)
+  mat4Compose(m, 1.0, 2.0, 3.0, poses, 4, 5.0, 6.0, 7.0)
+  ok = check("compose", m, [0.0, 5.0, 0.0, 0.0, 0.0, 0.0, 6.0, 0.0, 7.0, 0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 1.0]) && ok
+
+  // A turn about (0, 0.6, 0.8) whose half angle has sine 0.6 and cosine 0.8, so
+  // the whole angle has cosine 0.28 and sine 0.96. Every term of the matrix is
+  // in play: 0.28 I + 0.72 u u^T + 0.96 [u].
+  const tilted: Float32Array = new Float32Array(4)
+  tilted[0] = 0.0
+  tilted[1] = 0.36
+  tilted[2] = 0.48
+  tilted[3] = 0.8
+  fill(m, 9.0)
+  mat4Compose(m, 0.0, 0.0, 0.0, tilted, 0, 1.0, 1.0, 1.0)
+  ok = check("compose: tilted", m, [
+    0.28, 0.768, -0.576, 0.0, -0.768, 0.5392, 0.3456, 0.0, 0.576, 0.3456, 0.7408, 0.0, 0.0, 0.0, 0.0, 1.0,
+  ]) && ok
+
+  // The inverse of a scale and a move: 1 / scale, and the move undone first.
+  mat4Scale(b, 2.0, 4.0, 8.0)
+  b[12] = 2.0
+  b[13] = 4.0
+  b[14] = 16.0
+  fill(m, 9.0)
+  let had = mat4Invert(m, b)
+  ok = check(`invert: scale and move, ${had}`, m, [
+    0.5, 0.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.0, 0.125, 0.0, -1.0, -1.0, -2.0, 1.0,
+  ]) && ok
+
+  // A matrix with no zero element, of determinant 1: the product of the lower
+  // triangle (1; 1 1; 1 1 1; 1 1 1 1) and its transpose, element (r, c) being
+  // min(r, c) + 1. Its inverse is the second difference.
+  for (let i = 0; i < b.length; i++) {
+    const row: i32 = i % 4
+    const col: i32 = i / 4
+    b[i] = toF32((row < col ? row : col) + 1)
+  }
+  fill(m, 9.0)
+  had = mat4Invert(m, b)
+  ok = check(`invert: every element, ${had}`, m, [
+    2.0, -1.0, 0.0, 0.0, -1.0, 2.0, -1.0, 0.0, 0.0, -1.0, 2.0, -1.0, 0.0, 0.0, -1.0, 1.0,
+  ]) && ok
+
+  // A matrix that is not symmetric, so a transposed answer fails, and into the
+  // array it reads. Columns (1 0 0 0), (2 1 0 0), (3 4 1 0) and (5 6 7 1).
+  mat4Identity(m)
+  m[4] = 2.0
+  m[8] = 3.0
+  m[9] = 4.0
+  m[12] = 5.0
+  m[13] = 6.0
+  m[14] = 7.0
+  had = mat4Invert(m, m)
+  ok = check(`invert: in place, ${had}`, m, [
+    1.0, 0.0, 0.0, 0.0, -2.0, 1.0, 0.0, 0.0, 5.0, -4.0, 1.0, 0.0, -28.0, 22.0, -7.0, 1.0,
+  ]) && ok
+
+  // A perspective camera times its inverse is the identity.
+  mat4Perspective(a, halfPi, 2.0, 1.0, 3.0)
+  had = mat4Invert(b, a)
+  fill(m, 9.0)
+  mat4Multiply(m, a, b)
+  ok = check(`invert: perspective, ${had}`, m, [
+    1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+  ]) && ok
+
+  // No inverse: a scale of 0 along y, and one that is not a number.
+  const nines: f64[] = [9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0]
+  fill(m, 9.0)
+  mat4Scale(a, 1.0, 0.0, 1.0)
+  had = mat4Invert(m, a)
+  ok = check(`invert: flat, ${had}`, m, nines) && ok
+  const zero: f32 = a[5]
+  mat4Scale(a, 1.0, zero / zero, 1.0)
+  had = mat4Invert(m, a)
+  ok = check(`invert: not a number, ${had}`, m, nines) && ok
+  mat4Scale(a, 1.0, toF32(1.0) / zero, 1.0)
+  had = mat4Invert(m, a)
+  ok = check(`invert: infinite, ${had}`, m, nines) && ok
+
   // translate * scale scales first, so the offset is not scaled; scale *
   // translate moves first, so it is.
   mat4Translate(a, 1.0, 2.0, 3.0)
@@ -153,6 +299,15 @@ export const main = (): number => {
   ok = check("short: scale", short, untouched) && ok
   mat4RotateY(short, halfPi)
   ok = check("short: rotateY", short, untouched) && ok
+  mat4Orthographic(short, 4.0, 8.0, 1.0, 5.0)
+  ok = check("short: orthographic", short, untouched) && ok
+  mat4Rotate(short, 1.0, 1.0, 1.0, 1.0)
+  ok = check("short: rotate", short, untouched) && ok
+  mat4Compose(short, 1.0, 2.0, 3.0, poses, 4, 5.0, 6.0, 7.0)
+  ok = check("short: compose", short, untouched) && ok
+  mat4Identity(b)
+  had = mat4Invert(short, b)
+  ok = check(`short: invert out, ${had}`, short, untouched) && ok
   mat4Multiply(short, a, b)
   ok = check("short: multiply out", short, untouched) && ok
   const kept: f64[] = [7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0]
@@ -161,6 +316,17 @@ export const main = (): number => {
   ok = check("short: multiply a", m, kept) && ok
   mat4Multiply(m, a, short)
   ok = check("short: multiply b", m, kept) && ok
+  had = mat4Invert(m, short)
+  ok = check(`short: invert m, ${had}`, m, kept) && ok
+  // Four floats at 5 run past the end of 8, and none lie before 0. The two
+  // greatest offsets are where a test that adds to `at` would wrap.
+  mat4Compose(m, 1.0, 2.0, 3.0, poses, 5, 5.0, 6.0, 7.0)
+  ok = check("short: compose past the end", m, kept) && ok
+  mat4Compose(m, 1.0, 2.0, 3.0, poses, -1, 5.0, 6.0, 7.0)
+  ok = check("short: compose before the start", m, kept) && ok
+  mat4Compose(m, 1.0, 2.0, 3.0, poses, 2147483647, 5.0, 6.0, 7.0)
+  mat4Compose(m, 1.0, 2.0, 3.0, tilted, -2147483648, 5.0, 6.0, 7.0)
+  ok = check("short: compose at the ends of i32", m, kept) && ok
 
   console.log(ok ? "all passed" : "FAILED")
   return ok ? 0 : 1
