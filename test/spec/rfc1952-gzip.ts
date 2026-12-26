@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: f3203654bb24a9c5a10c83f1d3639b902b6489817ba074c3cedddfb0a34027ec
+// vector-contract-sha256: 943ab9cb160047a89cef3b550c94ffb7b1740736d85acbd3782cbd0c275f17f0
 
 import { Suite } from "nish/testing";
 import { gzipCompress, gzipDecompress } from "nish/compress/gzip";
@@ -1518,7 +1518,7 @@ const clause_LIMIT_EXACT = (t: Suite): boolean => {
 };
 
 /**
- * the same member past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT
+ * 65536 zero bytes past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT
  *
  * R-GZIP-LIMIT — rfc1952-gzip §7, MUST:
  *   gzipDecompress MUST return null for members that hold more bytes between
@@ -1528,9 +1528,9 @@ const clause_LIMIT_1024 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
   const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006aeb8e97d700000100"), 1024);
   if (of.why.length > 0) {
-    return t.fail("[LIMIT-1024] the same member past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-GZIP-LIMIT)", `${of.why}`);
+    return t.fail("[LIMIT-1024] 65536 zero bytes past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-GZIP-LIMIT)", `${of.why}`);
   }
-  return t.eqStr("[LIMIT-1024] the same member past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-GZIP-LIMIT)", hexOrNull(o_r), "null");
+  return t.eqStr("[LIMIT-1024] 65536 zero bytes past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-GZIP-LIMIT)", hexOrNull(o_r), "null");
 };
 
 /**

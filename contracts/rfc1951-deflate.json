@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/deflate — raw DEFLATE",
     "main": "rfc1951-deflate",
-    "sha256": "ca04fec4dba6857a9cd3ff4e8a7d239c2b7dde3f166439954023248ee6f03b93"
+    "sha256": "f673589625745e5f6ffb0eb06b3460bc790b3bafe53f667cb61eb7149367618f"
   },
   "sources": [
     {
@@ -1753,7 +1753,7 @@
     {
       "kind": "vector",
       "id": "LIMIT-1024",
-      "title": "the same stream past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT",
+      "title": "65536 zero bytes past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT",
       "covers": ["R-INFLATE-LIMIT"],
       "source": {
         "command": "python3 -c 'import zlib; d = zlib.decompressobj(-15); r = d.decompress(bytes.fromhex(\"edc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a\"), 1024); print(r.hex() if d.eof else \"null\")'"
@@ -2479,7 +2479,7 @@
     {
       "kind": "vector",
       "id": "UNUSED-DISTANCE-LAST",
-      "title": "the same with no byte after it: DEFLATE_ERR_SYMBOL",
+      "title": "the unused code beside a single distance code, with no byte after it: DEFLATE_ERR_SYMBOL",
       "covers": ["R-ONE-DISTANCE"],
       "source": {
         "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0dc0010900000080a0adfe3f517a\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
@@ -2501,7 +2501,7 @@
     {
       "kind": "vector",
       "id": "UNUSED-DISTANCE-EARLY",
-      "title": "the same with 64 bytes after it: DEFLATE_ERR_SYMBOL",
+      "title": "the unused code beside a single distance code, with 64 bytes after it: DEFLATE_ERR_SYMBOL",
       "covers": ["R-ONE-DISTANCE"],
       "source": {
         "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0dc0010900000080a0adfe3f517a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
@@ -2545,7 +2545,7 @@
     {
       "kind": "vector",
       "id": "NO-DISTANCE-EARLY",
-      "title": "the same with 64 bytes after it: DEFLATE_ERR_SYMBOL",
+      "title": "a match in a block with no distance codes, with 64 bytes after it: DEFLATE_ERR_SYMBOL",
       "covers": ["R-NO-DISTANCE"],
       "source": {
         "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0dc0010900000080a0adfe3f515800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
@@ -2611,7 +2611,7 @@
     {
       "kind": "vector",
       "id": "DISTANCE-FAR-EARLY",
-      "title": "the same with 64 bytes after it: DEFLATE_ERR_DISTANCE",
+      "title": "distance 2 after one byte, with 64 bytes after it: DEFLATE_ERR_DISTANCE",
       "covers": ["R-DISTANCE"],
       "source": {
         "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b04c2c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c44400\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance too far back\\\" in str(e) else e)\")'"

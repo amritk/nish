@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/gzip — the gzip file format",
     "main": "rfc1952-gzip",
-    "sha256": "5eb46e5172fdeb4dc6199a0937ff7aec20aabb6d4d290b0c4b09e6c82db5a52b"
+    "sha256": "8d05803b16b593ffcba125b932df99c26252b5ee4f309af387a10df312d6e1e7"
   },
   "sources": [
     {
@@ -1656,7 +1656,7 @@
     {
       "kind": "vector",
       "id": "LIMIT-1024",
-      "title": "the same member past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT",
+      "title": "65536 zero bytes past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT",
       "covers": ["R-GZIP-LIMIT"],
       "source": {
         "command": "python3 -c 'import zlib; d = zlib.decompressobj(31); r = d.decompress(bytes.fromhex(\"1f8b08000000000000ffedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006aeb8e97d700000100\"), 1024); print(r.hex() if d.eof else \"null\")'"

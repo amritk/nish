@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 597a8653f31f2eebcd1009cb004e8fc63c6ecdcc3bbea8fb0c58ad7e01f2d511
+// vector-contract-sha256: cdeca729feaec55e9e1b4329d97c6acea4e7d095f063efbc233db930ab085f62
 
 import { Suite } from "nish/testing";
 import { zlibCompress, zlibDecompress } from "nish/compress/zlib";
@@ -961,7 +961,7 @@ const clause_LIMIT_EXACT = (t: Suite): boolean => {
 };
 
 /**
- * the same stream past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT
+ * 65536 zero bytes past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT
  *
  * R-ZLIB-LIMIT — rfc1950-zlib §7, MUST:
  *   zlibDecompress MUST return null for a stream that holds more bytes than
@@ -971,9 +971,9 @@ const clause_LIMIT_1024 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
   const o_r = plain_zlibDecompress(of, unhex("78daedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a000f0001"), 1024);
   if (of.why.length > 0) {
-    return t.fail("[LIMIT-1024] the same stream past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-ZLIB-LIMIT)", `${of.why}`);
+    return t.fail("[LIMIT-1024] 65536 zero bytes past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-ZLIB-LIMIT)", `${of.why}`);
   }
-  return t.eqStr("[LIMIT-1024] the same stream past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-ZLIB-LIMIT)", hexOrNull(o_r), "null");
+  return t.eqStr("[LIMIT-1024] 65536 zero bytes past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-ZLIB-LIMIT)", hexOrNull(o_r), "null");
 };
 
 /**

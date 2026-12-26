@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/zlib — the zlib format",
     "main": "rfc1950-zlib",
-    "sha256": "2e7f538ac764d20e7b8801046a5dc530a3045082a07fe31d87b173753086b5f1"
+    "sha256": "32bf556fe6db31f12fe0b431f53aef129b0a9bec138901aaeffbb9cd07935eb8"
   },
   "sources": [
     {
@@ -990,7 +990,7 @@
     {
       "kind": "vector",
       "id": "LIMIT-1024",
-      "title": "the same stream past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT",
+      "title": "65536 zero bytes past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT",
       "covers": ["R-ZLIB-LIMIT"],
       "source": {
         "command": "python3 -c 'import zlib; d = zlib.decompressobj(15); r = d.decompress(bytes.fromhex(\"78daedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a000f0001\"), 1024); print(r.hex() if d.eof else \"null\")'"

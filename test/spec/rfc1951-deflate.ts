@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: c33dddbb9aaa73aa99eeb473a390ea7a6a781a57c793b2fd9de54b735280bfd9
+// vector-contract-sha256: 94db73f1103e1a5307b92a8c15a8aa9be2d66876e3d243a8d62c28d3c0c2d2f9
 
 import { Suite } from "nish/testing";
 import { deflateCompress, deflateDecompress } from "nish/compress/deflate";
@@ -1433,7 +1433,7 @@ const clause_LIMIT_EXACT = (t: Suite): boolean => {
 };
 
 /**
- * the same stream past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT
+ * 65536 zero bytes past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT
  *
  * R-INFLATE-LIMIT — rfc1951-deflate §9, MUST:
  *   deflateDecompress MUST return null for a stream that holds more bytes
@@ -1443,9 +1443,9 @@ const clause_LIMIT_1024 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
   const o_r = plain_deflateDecompress(of, unhex("edc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a"), 1024);
   if (of.why.length > 0) {
-    return t.fail("[LIMIT-1024] the same stream past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-INFLATE-LIMIT)", `${of.why}`);
+    return t.fail("[LIMIT-1024] 65536 zero bytes past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-INFLATE-LIMIT)", `${of.why}`);
   }
-  return t.eqStr("[LIMIT-1024] the same stream past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-INFLATE-LIMIT)", hexOrNull(o_r), "null");
+  return t.eqStr("[LIMIT-1024] 65536 zero bytes past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-INFLATE-LIMIT)", hexOrNull(o_r), "null");
 };
 
 /**
@@ -1960,7 +1960,7 @@ const clause_NO_DISTANCE = (t: Suite): boolean => {
 };
 
 /**
- * the same with no byte after it: DEFLATE_ERR_SYMBOL
+ * the unused code beside a single distance code, with no byte after it: DEFLATE_ERR_SYMBOL
  *
  * R-ONE-DISTANCE — RFC 1951 §3, DEFINITION:
  *   If only one distance code is used, it is encoded using one bit, not zero
@@ -1971,13 +1971,13 @@ const clause_UNUSED_DISTANCE_LAST = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
   const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f517a"), 70000);
   if (of.why.length > 0) {
-    return t.fail("[UNUSED-DISTANCE-LAST] the same with no byte after it: DEFLATE_ERR_SYMBOL (R-ONE-DISTANCE)", `${of.why}`);
+    return t.fail("[UNUSED-DISTANCE-LAST] the unused code beside a single distance code, with no byte after it: DEFLATE_ERR_SYMBOL (R-ONE-DISTANCE)", `${of.why}`);
   }
-  return t.eqStr("[UNUSED-DISTANCE-LAST] the same with no byte after it: DEFLATE_ERR_SYMBOL (R-ONE-DISTANCE)", hexOrNull(o_r), "null");
+  return t.eqStr("[UNUSED-DISTANCE-LAST] the unused code beside a single distance code, with no byte after it: DEFLATE_ERR_SYMBOL (R-ONE-DISTANCE)", hexOrNull(o_r), "null");
 };
 
 /**
- * the same with 64 bytes after it: DEFLATE_ERR_SYMBOL
+ * the unused code beside a single distance code, with 64 bytes after it: DEFLATE_ERR_SYMBOL
  *
  * R-ONE-DISTANCE — RFC 1951 §3, DEFINITION:
  *   If only one distance code is used, it is encoded using one bit, not zero
@@ -1988,9 +1988,9 @@ const clause_UNUSED_DISTANCE_EARLY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
   const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f517a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 70000);
   if (of.why.length > 0) {
-    return t.fail("[UNUSED-DISTANCE-EARLY] the same with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-ONE-DISTANCE)", `${of.why}`);
+    return t.fail("[UNUSED-DISTANCE-EARLY] the unused code beside a single distance code, with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-ONE-DISTANCE)", `${of.why}`);
   }
-  return t.eqStr("[UNUSED-DISTANCE-EARLY] the same with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-ONE-DISTANCE)", hexOrNull(o_r), "null");
+  return t.eqStr("[UNUSED-DISTANCE-EARLY] the unused code beside a single distance code, with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-ONE-DISTANCE)", hexOrNull(o_r), "null");
 };
 
 /**
@@ -2010,7 +2010,7 @@ const clause_NO_DISTANCE_LAST = (t: Suite): boolean => {
 };
 
 /**
- * the same with 64 bytes after it: DEFLATE_ERR_SYMBOL
+ * a match in a block with no distance codes, with 64 bytes after it: DEFLATE_ERR_SYMBOL
  *
  * R-NO-DISTANCE — RFC 1951 §3, DEFINITION:
  *   One distance code of zero bits means that there are no distance codes
@@ -2020,9 +2020,9 @@ const clause_NO_DISTANCE_EARLY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
   const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f515800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 70000);
   if (of.why.length > 0) {
-    return t.fail("[NO-DISTANCE-EARLY] the same with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-NO-DISTANCE)", `${of.why}`);
+    return t.fail("[NO-DISTANCE-EARLY] a match in a block with no distance codes, with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-NO-DISTANCE)", `${of.why}`);
   }
-  return t.eqStr("[NO-DISTANCE-EARLY] the same with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-NO-DISTANCE)", hexOrNull(o_r), "null");
+  return t.eqStr("[NO-DISTANCE-EARLY] a match in a block with no distance codes, with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-NO-DISTANCE)", hexOrNull(o_r), "null");
 };
 
 /**
@@ -2056,7 +2056,7 @@ const clause_DISTANCE_FAR = (t: Suite): boolean => {
 };
 
 /**
- * the same with 64 bytes after it: DEFLATE_ERR_DISTANCE
+ * distance 2 after one byte, with 64 bytes after it: DEFLATE_ERR_DISTANCE
  *
  * R-DISTANCE — RFC 1951 §3, DEFINITION:
  *   However a distance cannot refer past the beginning of the output stream.
@@ -2065,9 +2065,9 @@ const clause_DISTANCE_FAR_EARLY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
   const o_r = plain_deflateDecompress(of, unhex("4b04c2c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c44400"), 70000);
   if (of.why.length > 0) {
-    return t.fail("[DISTANCE-FAR-EARLY] the same with 64 bytes after it: DEFLATE_ERR_DISTANCE (R-DISTANCE)", `${of.why}`);
+    return t.fail("[DISTANCE-FAR-EARLY] distance 2 after one byte, with 64 bytes after it: DEFLATE_ERR_DISTANCE (R-DISTANCE)", `${of.why}`);
   }
-  return t.eqStr("[DISTANCE-FAR-EARLY] the same with 64 bytes after it: DEFLATE_ERR_DISTANCE (R-DISTANCE)", hexOrNull(o_r), "null");
+  return t.eqStr("[DISTANCE-FAR-EARLY] distance 2 after one byte, with 64 bytes after it: DEFLATE_ERR_DISTANCE (R-DISTANCE)", hexOrNull(o_r), "null");
 };
 
 /**
