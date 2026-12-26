@@ -761,7 +761,6 @@ const testGlides = (t: Suite): void => {
   t.nearF64("fm: every sample while all three settings move", off, 0.0, 0.000001)
 }
 
-/** One long block and the same samples eight at a time. */
 /** The shape `shape` at the point `p` of its turn, before a jump or a corner is rounded. */
 const plain = (shape: i32, p: f64): f64 => {
   if (shape === 0) {
@@ -821,6 +820,7 @@ const testTurns = (t: Suite): void => {
   testTurn(t, "triangle", 3, (out: f32[], hz: f64): void => c.triangle(out, hz))
 }
 
+/** One long block and the same samples eight at a time. */
 const testSplit = (t: Suite, name: string, long: (out: f32[]) => void, short: (out: f32[]) => void): void => {
   const whole = quiet(1024)
   const all = quiet(1024)
@@ -1547,6 +1547,65 @@ const testEmpty = (t: Suite): void => {
   t.ok("an empty block is no work", normalise(none, 1.0) === 1.0 && resample(none, none, 3.0, 1.0) === 3.0)
 }
 
+/** The scale of `spectrum`: its powers add up to the mean power, with pitch 0 counted once. */
+const testSpectrum = (t: Suite): void => {
+  const flat = quiet(1024)
+  flat.fill(0.5)
+  t.nearF64("spectrum: a constant half, in dB", bandDb(spectrum(flat, 0), RATE, 0.0, 24000.0), -6.0206, 0.0001)
+  t.nearF64("spectrum: a tone", bandDb(spectrum(tone(1024, 3000.0), 0), RATE, 0.0, 24000.0), -3.0103, 0.0001)
+}
+
+/**
+ * A sound that dies away ends in exact silence. It falls by 60 dB in about a
+ * tenth of a second, so after half a second an f32 could still hold what is
+ * left: it is 0 only because the part set its state to 0 on the way.
+ */
+const testHush = (t: Suite, name: string, fill: (out: f32[]) => void): void => {
+  const block = quiet(FRAMES)
+  let early: f64 = 0.0
+  for (let b: i32 = 0; b < 200; b++) {
+    fill(block)
+    if (b === 20) {
+      early = peakOf(block)
+    }
+  }
+  t.ok(`${name}: dies away to exactly 0`, early > 0.000001 && peakOf(block) === 0.0)
+}
+
+const testHushes = (t: Suite): void => {
+  const note = new Adsr(RATE, 0.001, 0.1, 0.0, 0.1)
+  note.press()
+  testHush(t, "adsr", (out: f32[]): void => note.fill(out))
+  const curve = new Decay(RATE, 0.1)
+  curve.strike(1.0)
+  testHush(t, "decay", (out: f32[]): void => curve.fill(out))
+  const blast = new Blast(RATE, 0.01, 1.5)
+  blast.strike(1.0)
+  testHush(t, "blast", (out: f32[]): void => blast.fill(out))
+  const bell = new Modes(RATE, [440.0], [0.1], [1.0])
+  bell.strike(1.0)
+  testHush(t, "modes", (out: f32[]): void => bell.fill(out))
+  const string = new Pluck(RATE, 100.0, 5)
+  string.strike(440.0, 1.0, 0.1, 0.5)
+  testHush(t, "pluck", (out: f32[]): void => string.fill(out))
+  // These two are rung once, by a single 1.
+  const filter = new Filter(RATE)
+  filter.bandPass(100.0, 3.0)
+  const first = impulse(FRAMES)
+  filter.run(first)
+  testHush(t, "filter", (out: f32[]): void => {
+    out.fill(0.0)
+    filter.run(out)
+  })
+  const line = new Delay(200)
+  const hit = impulse(FRAMES)
+  line.run(hit, 100.0, 0.8)
+  testHush(t, "delay", (out: f32[]): void => {
+    out.fill(0.0)
+    line.run(out, 100.0, 0.8)
+  })
+}
+
 export const main = (): i32 => {
   const t = new Suite("sound_parts")
   testSine(t)
@@ -1574,5 +1633,7 @@ export const main = (): i32 => {
   testEnds(t)
   testOnes(t)
   testEmpty(t)
+  testSpectrum(t)
+  testHushes(t)
   return t.done()
 }

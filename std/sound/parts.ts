@@ -30,9 +30,9 @@
  * samples leaves little to spread it over, and a large change there can still
  * click. The first block starts on its setting.
  *
- * What is given as one number for a whole block applies at once, from the
- * block's first sample: the feedback of a `Delay`, the drive of `softClip`, how
- * often `crackle` clicks and the step of `resample`.
+ * Four settings do not move that way. They apply at once, from the block's
+ * first sample: the feedback of a `Delay`, the drive of `softClip`, how often
+ * `crackle` clicks and the step of `resample`.
  *
  * Making a part allocates its state. After that nothing here allocates: not a
  * method, not `resample`, `mixInto`, `multiplyInto`, `fade`, `softClip` or

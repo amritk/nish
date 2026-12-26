@@ -337,4 +337,13 @@ PASS  delay: one sample goes in
 PASS  mixInto: one sample
 PASS  fade: one sample
 PASS  an empty block is no work
-sound_parts: 339 passed, 0 failed, 0 skipped
+PASS  spectrum: a constant half, in dB
+PASS  spectrum: a tone
+PASS  adsr: dies away to exactly 0
+PASS  decay: dies away to exactly 0
+PASS  blast: dies away to exactly 0
+PASS  modes: dies away to exactly 0
+PASS  pluck: dies away to exactly 0
+PASS  filter: dies away to exactly 0
+PASS  delay: dies away to exactly 0
+sound_parts: 348 passed, 0 failed, 0 skipped
