@@ -48,8 +48,11 @@ export const websocketIsUtf8 = (buf: u8[] /* window */): boolean
 ~~~
 
 The parameter is a window: the function takes the array, an offset and a
-length. Every row and every sample passes its bytes with other bytes on both
-sides of them, so an answer that read outside the window would fail.
+length. Every row and every sample passes its bytes at offset 3 with three
+octets A5 before them and three octets 5A after them, so an answer that read
+an octet before the window would be false. Octets 5A are ASCII: a read past
+the window's end can leave the answer as it was. tests/link/net_websocket has
+the window with an octet FF just past it.
 
 # The Encoding {#encoding}
 
@@ -212,6 +215,8 @@ empty (length 0 octets):
 
 ascii16 = 41414141414141414141414141414141
 
+ascii31 = 41414141414141414141414141414141414141414141414141414141414141
+
 ascii63 =
 4141414141414141414141414141414141414141414141414141414141414141
 41414141414141414141414141414141414141414141414141414141414141
@@ -277,9 +282,12 @@ ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace2
 | L-DENSE | `websocketIsUtf8(euro22 = 22 × e282ac)` | `true` | R-SYNTAX, R-ANSWER | `python3 -I ../specs/rfc3629-websocket-utf8.ref.py 22xe282ac` | 66 octets, no ASCII among them |
 | L-BAD-0 | `websocketIsUtf8(concat([ff], ascii63 = 63 × 41))` | `false` | R-NEVER, R-SYNTAX, R-ANSWER | `python3 -I ../specs/rfc3629-websocket-utf8.ref.py ff 63x41` | the octet FF after 0 ASCII octets, and 63 more after it |
 | L-BAD-16 | `websocketIsUtf8(concat(ascii16 = 16 × 41, [ff], ascii63 = 63 × 41))` | `false` | R-NEVER, R-SYNTAX, R-ANSWER | `python3 -I ../specs/rfc3629-websocket-utf8.ref.py 16x41 ff 63x41` | the octet FF after 16 ASCII octets, and 63 more after it |
+| L-BAD-31 | `websocketIsUtf8(concat(ascii31 = 31 × 41, [ff], ascii63 = 63 × 41))` | `false` | R-NEVER, R-SYNTAX, R-ANSWER | `python3 -I ../specs/rfc3629-websocket-utf8.ref.py 31x41 ff 63x41` | the octet FF after 31 ASCII octets, and 63 more after it |
 | L-BAD-32 | `websocketIsUtf8(concat(ascii16 = 16 × 41, ascii16 = 16 × 41, [ff], ascii63 = 63 × 41))` | `false` | R-NEVER, R-SYNTAX, R-ANSWER | `python3 -I ../specs/rfc3629-websocket-utf8.ref.py 16x41 16x41 ff 63x41` | the octet FF after 32 ASCII octets, and 63 more after it |
+| L-BAD-47 | `websocketIsUtf8(concat(ascii16 = 16 × 41, ascii31 = 31 × 41, [ff], ascii63 = 63 × 41))` | `false` | R-NEVER, R-SYNTAX, R-ANSWER | `python3 -I ../specs/rfc3629-websocket-utf8.ref.py 16x41 31x41 ff 63x41` | the octet FF after 47 ASCII octets, and 63 more after it |
 | L-BAD-48 | `websocketIsUtf8(concat(ascii16 = 16 × 41, ascii16 = 16 × 41, ascii16 = 16 × 41, [ff], ascii63 = 63 × 41))` | `false` | R-NEVER, R-SYNTAX, R-ANSWER | `python3 -I ../specs/rfc3629-websocket-utf8.ref.py 16x41 16x41 16x41 ff 63x41` | the octet FF after 48 ASCII octets, and 63 more after it |
 | L-BAD-64 | `websocketIsUtf8(concat(ascii64 = 64 × 41, [ff], ascii63 = 63 × 41))` | `false` | R-NEVER, R-SYNTAX, R-ANSWER | `python3 -I ../specs/rfc3629-websocket-utf8.ref.py 64x41 ff 63x41` | the octet FF after 64 ASCII octets, and 63 more after it |
 | L-BAD-80 | `websocketIsUtf8(concat(ascii64 = 64 × 41, ascii16 = 16 × 41, [ff], ascii63 = 63 × 41))` | `false` | R-NEVER, R-SYNTAX, R-ANSWER | `python3 -I ../specs/rfc3629-websocket-utf8.ref.py 64x41 16x41 ff 63x41` | the octet FF after 80 ASCII octets, and 63 more after it |
 | L-CUT | `websocketIsUtf8(concat(ascii64 = 64 × 41, ascii64 = 64 × 41, [e2 82]))` | `false` | R-SYNTAX, R-ANSWER | `python3 -I ../specs/rfc3629-websocket-utf8.ref.py 64x41 64x41 e282` | a sequence cut short after 128 ASCII octets |
+| L-OPEN | `websocketIsUtf8(concat(ascii31 = 31 × 41, ascii31 = 31 × 41, [e2 82], ascii16 = 16 × 41, [ac]))` | `false` | R-SYNTAX, R-ANSWER | `python3 -I ../specs/rfc3629-websocket-utf8.ref.py 31x41 31x41 e282 16x41 ac` | a sequence of three octets with 16 ASCII octets before its last |
 | L-LAST | `websocketIsUtf8(concat(ascii64 = 64 × 41, [80]))` | `false` | R-SYNTAX, R-ANSWER | `python3 -I ../specs/rfc3629-websocket-utf8.ref.py 64x41 80` | a stray continuation octet after 64 ASCII octets |

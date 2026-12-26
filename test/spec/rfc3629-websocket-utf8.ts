@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: a8c2cb3d6b064a3451796001ace40a218197681e7dd6cc1933be9e515281cf22
+// vector-contract-sha256: 8bebec01960d197a50bde5dd1449810db0e2ec63577b7592976f016c928e1fd4
 
 import { Suite } from "nish/testing";
 import { websocketIsUtf8 } from "nish/net/websocket";
@@ -962,6 +962,23 @@ const clause_L_BAD_0 = (t: Suite): boolean => t.eqBool("[L-BAD-0] the octet FF a
 const clause_L_BAD_16 = (t: Suite): boolean => t.eqBool("[L-BAD-16] the octet FF after 16 ASCII octets, and 63 more after it (R-NEVER, R-SYNTAX, R-ANSWER)", plain_websocketIsUtf8(unhex("41414141414141414141414141414141ff414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141")), false);
 
 /**
+ * the octet FF after 31 ASCII octets, and 63 more after it
+ *
+ * R-NEVER — RFC 3629 §1, DEFINITION:
+ *   The octet values C0, C1, F5 to FF never appear.
+ *
+ * R-SYNTAX — RFC 3629 §4, DEFINITION:
+ *   An octet sequence is valid UTF-8 only if it matches the following
+ *   syntax, which is derived from the rules for encoding UTF-8 and is
+ *   expressed in the ABNF of [RFC2234].
+ *
+ * R-ANSWER — rfc3629-websocket-utf8 §3, MUST:
+ *   websocketIsUtf8 MUST return true when the whole window matches that
+ *   syntax, an empty window included, and false when it does not.
+ */
+const clause_L_BAD_31 = (t: Suite): boolean => t.eqBool("[L-BAD-31] the octet FF after 31 ASCII octets, and 63 more after it (R-NEVER, R-SYNTAX, R-ANSWER)", plain_websocketIsUtf8(unhex("41414141414141414141414141414141414141414141414141414141414141ff414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141")), false);
+
+/**
  * the octet FF after 32 ASCII octets, and 63 more after it
  *
  * R-NEVER — RFC 3629 §1, DEFINITION:
@@ -977,6 +994,23 @@ const clause_L_BAD_16 = (t: Suite): boolean => t.eqBool("[L-BAD-16] the octet FF
  *   syntax, an empty window included, and false when it does not.
  */
 const clause_L_BAD_32 = (t: Suite): boolean => t.eqBool("[L-BAD-32] the octet FF after 32 ASCII octets, and 63 more after it (R-NEVER, R-SYNTAX, R-ANSWER)", plain_websocketIsUtf8(unhex("4141414141414141414141414141414141414141414141414141414141414141ff414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141")), false);
+
+/**
+ * the octet FF after 47 ASCII octets, and 63 more after it
+ *
+ * R-NEVER — RFC 3629 §1, DEFINITION:
+ *   The octet values C0, C1, F5 to FF never appear.
+ *
+ * R-SYNTAX — RFC 3629 §4, DEFINITION:
+ *   An octet sequence is valid UTF-8 only if it matches the following
+ *   syntax, which is derived from the rules for encoding UTF-8 and is
+ *   expressed in the ABNF of [RFC2234].
+ *
+ * R-ANSWER — rfc3629-websocket-utf8 §3, MUST:
+ *   websocketIsUtf8 MUST return true when the whole window matches that
+ *   syntax, an empty window included, and false when it does not.
+ */
+const clause_L_BAD_47 = (t: Suite): boolean => t.eqBool("[L-BAD-47] the octet FF after 47 ASCII octets, and 63 more after it (R-NEVER, R-SYNTAX, R-ANSWER)", plain_websocketIsUtf8(unhex("4141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141ff414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141")), false);
 
 /**
  * the octet FF after 48 ASCII octets, and 63 more after it
@@ -1042,6 +1076,20 @@ const clause_L_BAD_80 = (t: Suite): boolean => t.eqBool("[L-BAD-80] the octet FF
  *   syntax, an empty window included, and false when it does not.
  */
 const clause_L_CUT = (t: Suite): boolean => t.eqBool("[L-CUT] a sequence cut short after 128 ASCII octets (R-SYNTAX, R-ANSWER)", plain_websocketIsUtf8(unhex("4141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141e282")), false);
+
+/**
+ * a sequence of three octets with 16 ASCII octets before its last
+ *
+ * R-SYNTAX — RFC 3629 §4, DEFINITION:
+ *   An octet sequence is valid UTF-8 only if it matches the following
+ *   syntax, which is derived from the rules for encoding UTF-8 and is
+ *   expressed in the ABNF of [RFC2234].
+ *
+ * R-ANSWER — rfc3629-websocket-utf8 §3, MUST:
+ *   websocketIsUtf8 MUST return true when the whole window matches that
+ *   syntax, an empty window included, and false when it does not.
+ */
+const clause_L_OPEN = (t: Suite): boolean => t.eqBool("[L-OPEN] a sequence of three octets with 16 ASCII octets before its last (R-SYNTAX, R-ANSWER)", plain_websocketIsUtf8(unhex("4141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141e28241414141414141414141414141414141ac")), false);
 
 /**
  * a stray continuation octet after 64 ASCII octets
@@ -2244,11 +2292,14 @@ export const main = (): i32 => {
   ran = `${ran}${clause_L_DENSE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_L_BAD_0(t) ? "1" : "0"}`;
   ran = `${ran}${clause_L_BAD_16(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_L_BAD_31(t) ? "1" : "0"}`;
   ran = `${ran}${clause_L_BAD_32(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_L_BAD_47(t) ? "1" : "0"}`;
   ran = `${ran}${clause_L_BAD_48(t) ? "1" : "0"}`;
   ran = `${ran}${clause_L_BAD_64(t) ? "1" : "0"}`;
   ran = `${ran}${clause_L_BAD_80(t) ? "1" : "0"}`;
   ran = `${ran}${clause_L_CUT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_L_OPEN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_L_LAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ONE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_TWO(t) ? "1" : "0"}`;

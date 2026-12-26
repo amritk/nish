@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/net/websocket — whether a window of bytes is UTF-8",
     "main": "rfc3629-websocket-utf8",
-    "sha256": "6fe0d4d2dc2c619c95e838e15fffde96222779f55ae460c86faeef88e7ed3ff7"
+    "sha256": "f5dbac60f8c647f730a713a0686949874644e2c0696203a1ef3d9cf5bb6631c8"
   },
   "sources": [
     {
@@ -1076,6 +1076,39 @@
     },
     {
       "kind": "vector",
+      "id": "L-BAD-31",
+      "title": "the octet FF after 31 ASCII octets, and 63 more after it",
+      "covers": ["R-NEVER", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 31x41 ff 63x41"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "concat": [
+            {
+              "hex": "41",
+              "repeat": 31,
+              "label": "ascii31"
+            },
+            {
+              "hex": "ff"
+            },
+            {
+              "hex": "41",
+              "repeat": 63,
+              "label": "ascii63"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
       "id": "L-BAD-32",
       "title": "the octet FF after 32 ASCII octets, and 63 more after it",
       "covers": ["R-NEVER", "R-SYNTAX", "R-ANSWER"],
@@ -1096,6 +1129,44 @@
               "hex": "41",
               "repeat": 16,
               "label": "ascii16"
+            },
+            {
+              "hex": "ff"
+            },
+            {
+              "hex": "41",
+              "repeat": 63,
+              "label": "ascii63"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "L-BAD-47",
+      "title": "the octet FF after 47 ASCII octets, and 63 more after it",
+      "covers": ["R-NEVER", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 16x41 31x41 ff 63x41"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "concat": [
+            {
+              "hex": "41",
+              "repeat": 16,
+              "label": "ascii16"
+            },
+            {
+              "hex": "41",
+              "repeat": 31,
+              "label": "ascii31"
             },
             {
               "hex": "ff"
@@ -1251,6 +1322,47 @@
             },
             {
               "hex": "e282"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "L-OPEN",
+      "title": "a sequence of three octets with 16 ASCII octets before its last",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 31x41 31x41 e282 16x41 ac"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "concat": [
+            {
+              "hex": "41",
+              "repeat": 31,
+              "label": "ascii31"
+            },
+            {
+              "hex": "41",
+              "repeat": 31,
+              "label": "ascii31"
+            },
+            {
+              "hex": "e282"
+            },
+            {
+              "hex": "41",
+              "repeat": 16,
+              "label": "ascii16"
+            },
+            {
+              "hex": "ac"
             }
           ]
         }
