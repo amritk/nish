@@ -66,9 +66,11 @@ hold the same object.
 
 A class has to live in the same module as the interface it implements, so all
 the classes a `Dyn<Shape>` can hold are declared beside `Shape`. The functions
-that take or return a `Dyn<Shape>` can be in other modules when the program is
-built with `--link`. Without it, C or the host may call any exported function,
-so an exported one that takes or returns a `Dyn` is refused (`NL2936`).
+that take or return a `Dyn<Shape>` can be in other modules only when nothing
+outside the program can call them: in a native `--link` build that declares no C
+function and writes no C header, TypeScript declarations or Node-API module. In
+any other build, WebAssembly included, an exported function that takes or
+returns a `Dyn` is refused (`NL2936`).
 
 ## `Dyn<Shape>` or `<T extends Shape>`
 
