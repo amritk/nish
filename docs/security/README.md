@@ -57,6 +57,7 @@ the record that found it. The notes below the table name each such finding.
 | Static files | [static.md](static.md) | `std/net/static.ts` | 0 / 0 / 1 / 3 | 0 / 0 / 1 / 4 ³² |
 | Regular expressions | [regex.md](regex.md) | `std/regex.ts`; the `nish_regex_scan` kernel in `runtime/runtime-simd.c`, its contract in `runtime/nish.h` and its lowering in `src/features/simd/kernels.ts` | 0 / 0 / 1 / 7 | 0 / 0 / 1 / 0 ¹⁴ |
 | Glob patterns | [glob.md](https://github.com/amritk/nish/blob/main/docs/security/glob.md) | `std/glob.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
+| TrueType fonts | [font.md](https://github.com/amritk/nish/blob/main/docs/security/font.md) | `std/font/ttf.ts`, `std/font/raster.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 |
 | `nish:term` and `std/term` | [term.md](term.md) | `runtime/runtime-term.c`, `std/term.ts`; the `nish:term` builtins' checker rules in `src/` | 0 / 0 / 1 / 4 | 0 / 0 / 0 / 0 |
 | `nish/bytes` runs and `copyBytes` | [bytes.md](bytes.md) | `runtime/runtime-bytes.c` (with `nish_json_put_string`'s walks), `std/bytes.ts`; their lowering in `src/features/simd/kernels.ts` and `src/codegen/arrays.ts`; the N-API array argument in `src/interop/napi.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
 | Browser host | [runtime-browser.md](runtime-browser.md) | `runtime/browser.mjs`, `runtime/browser.d.ts`, `runtime/core/host.mjs` | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 0 ¹⁵ |
@@ -64,7 +65,7 @@ the record that found it. The notes below the table name each such finding.
 | io_uring ring layer | [net-uring.md](https://github.com/amritk/nish/blob/main/docs/security/net-uring.md) | `runtime/runtime-uring.c`; the ring slot layer in `runtime/runtime-net.c` | 0 / 2 / 11 / 20 | 0 / 0 / 0 / 6 ³⁸ |
 | Shared memory between processes | [shm.md](shm.md) | `runtime/runtime-shm.c`, `std/sync/shm.ts`, `std/sync/ring.ts`, `src/features/shm-window/window.ts`, `src/features/shm-window/emit.ts` | 0 / 0 / 1 / 3 | 0 / 0 / 0 / 1 |
 | SQLite amalgamation and `nish/sqlite` | [sqlite.md](sqlite.md) | `runtime/sqlite/sqlite3.c`, `runtime/sqlite/sqlite3.h`, `runtime/sqlite/nish-sqlite.c`, `std/sqlite.ts` | 0 / 0 / 2 / 3 | 0 / 0 / 1 / 5 |
-| Stored credentials | [credential.md](credential.md) | `std/credential.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 7 |
+| Stored credentials | [credential.md](credential.md) | `std/credential.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 9 |
 | A dependency's capabilities | [capabilities.md](capabilities.md) | `src/driver/compilation.ts` (`readCapabilityPolicy`, `packageDirectory`, `settleOwner`, `dependencyAbove`, `rootPackageDirFor`, `grantOf`, `lockRows`, `refuseDependencyCapabilities`), `src/capabilities/report.ts` (`dependencyPackages`, `dependencyMasks`, `dependencyWitness`, `chargeOutside`), `src/driver/manifest.ts` (`manifestReadGrants`, `grantPlace`); the grant arguments (`grantArgument`, `refuseNarrowGrants`, `narrowSandbox` in `src/driver/compilation.ts`, `literalReaches` in `src/capabilities/report.ts`) | 0 / 1 / 0 / 0 | 0 / 0 / 1 / 0 ¹⁶ |
 | A package's C link | [package-link.md](package-link.md) | `src/driver/manifest.ts` (`manifestNish`'s `link` key, `manifestLink`, `manifestReadLinkObject`, `manifestReadLinkList`, `manifestReadLinkGrants`, `manifestLinkLibrary`, `manifestPrintableAscii`, `manifestLinkProblem`, `manifestLinkOutside`), `src/driver/link-inputs.ts`, `src/compile.ts` (`readLinkSet`, `readDependencyLinks`, `linkPackages`, `refuseUngranted`, `addLinkRequest`, `linkEntry`, `linkDirectory`, `addLinkFile`, `addPkgConfig`, `readLinkIncludes`, `linkProgram`), `src/driver/run-cache.ts` (`LinkSet`, `makeRulePaths`, `linkSetLines`, `runCacheKey`), `scripts/build.sh` (the `--link-*` flags) | 0 / 0 / 1 / 2 | 0 / 0 / 0 / 0 ³⁰ |
 | PostgreSQL client, its handler carrier and async pool | [postgres.md](postgres.md) | `std/net/postgres.ts`, `std/net/postgres-carrier.ts`, `std/net/postgres-async.ts`, `std/crypto/scram.ts` | 0 / 0 / 10 / 11 | 0 / 0 / 0 / 1 ¹⁷ |
@@ -782,6 +783,7 @@ RT-21 was found building the runtime for the harness, not by a target.
 | [url.md](url.md) | `url` |
 | [regex.md](regex.md) | `regex` |
 | [glob.md](https://github.com/amritk/nish/blob/main/docs/security/glob.md) | `glob` |
+| [font.md](https://github.com/amritk/nish/blob/main/docs/security/font.md) | `ttf` |
 | [tls.md](tls.md) | `tls-client-hello`, `tls-record`, `tls-server-flight` |
 | [quic.md](quic.md) | `quic-header`, `quic-frame` |
 | [http1-codec.md](http1-codec.md) | `http1`, `websocket`, `websocket-client` |
@@ -859,8 +861,10 @@ only.
 | CRED-3 | Low | `std/credential.ts` (`replaceFile`, `sweep`) | A writer killed before its rename leaves the secret in a private `.tmp` file until the next writer | — |
 | CRED-4 | Low | `std/credential.ts` (`baseDirectory`, `set`) | The owner and mode of the base directory are not checked, so a user who can write to it can take the store away | — |
 | CRED-7 | Low | `std/credential.ts` | Guards no test reaches, listed in the record | — |
-| CRED-8 | Low | `std/credential.ts` (`findItem`), `runtime/runtime-os.c` (`nish_spawn_piped_within`) | A buffer the runtime outgrew while reading `security`'s answer keeps part of the secret until the arena reuses it | — |
-| CRED-10 | Low | `std/credential.ts` (`get`, `remove`) | The index alone says the Keychain holds an account, and not in which file, so a lost index or another keychain path leaves an item that `delete` answers is not there | — |
+| CRED-8 | Low | `std/credential.ts` (`findItem`, `lookFor`), `runtime/runtime-os.c` (`nish_spawn_piped_within`) | A buffer the runtime outgrew while reading the answer of `security` or `secret-tool` keeps part of the secret until the arena reuses it | — |
+| CRED-10 | Low | `std/credential.ts` (`get`, `remove`) | The index alone says the Keychain or the Secret Service holds an account, and not in which keychain, so a lost index or another keychain path leaves an item that `delete` answers is not there | — |
+| CRED-15 | Low | `std/credential.ts` (`store`, `moveToFile`) | A `security` or `secret-tool` that is stopped, or a `clear` that leaves a locked item, can leave an old copy beside the new one, which the index names, until a later `set` or `delete` removes it | — |
+| CRED-16 | Low | `std/credential.ts` (`findItem`, `clearItem`) | `secret-tool` also matches another program's item with the same service and account and more attributes: `delete` removes it, a newer one makes `get` answer `CRED_E_STORE`, and a locked one makes `delete` answer that too | — |
 | SERVE-14 | Low | `std/net/serve.ts` (`serveOn`, `serveFreeSlot`) | No per-peer share of `inFlight`: one client with `inFlight` connections, each holding a slow request, has every other request answered 503 | #1278 |
 | SERVE-22 | Low | `std/net/http1-server.ts` (`nextRequest`), `std/net/serve.ts` (`turnAt`) | A partial head pipelined behind an answer that fits the output buffer loses from `headTimeout` the time the handler before it took, computing or awaiting, and a pipelined request's body loses from its 30 s the time handlers of the same pass held the thread, so either connection can be closed early | — |
 | STATIC-9 | Low | `std/net/static.ts` (`staticFill`) | A file streamed from disk that shrinks while it is sent goes out at its declared length, the missing tail as zero bytes: no carrier offers an abort | — |
