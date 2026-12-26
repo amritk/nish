@@ -559,19 +559,18 @@ the record that found it. The notes below the table name each such finding.
     UPSTREAM-1 to UPSTREAM-6 are properties checked and found to hold.
 27. QM-3, QM-4 and QM-5 (Low) are accepted, with the reason in their record,
     and are not counted.
-28. WH-10 (Low), the root-storage trace believing a graph the page forged,
-    was left open by WP55 and fixed by bounding every pointer and length the
-    trace reads to the arena; it is counted as a fixed Low. Those bounds do
-    not cover the trace's descriptors: WH-12 (Low), a forged descriptor slot
+28. WH-10 (Low), the root-storage trace believing a graph the page forged, was
+    left open by WP55 and fixed by bounding every pointer and length the trace
+    reads to the arena; it is counted as a fixed Low. Those bounds do not
+    cover the trace's descriptors: WH-12 (Low), a forged descriptor slot
     offset that has the compaction write outside the arena, is open and
     untested, and the Total moves by it: open +1 Low. WP59's second memory
-    closes what WH-10 left, a forgery inside the arena, for the default
-    two-memory build; `--memories 1` keeps it, and WH-12 with it. WH-13
-    (Low), a page that calls the module's raw exports round the loader still
-    reaching memory 0, is open and untested by the suite: open +1 Low.
-    WH-11, a tag a page writes into a function-typed field of an
-    `--emit-dts` or `--emit-napi` build, is a property checked and found to
-    hold, and is not counted.
+    closes what WH-10 left for the default two-memory build, not for
+    `--memories 1`, and moves no count. WH-13 (Low), a page that calls the
+    module's raw exports round the loader still reaching memory 0, is open and
+    untested by the suite: open +1 Low. WH-11, a tag a page writes into a
+    function-typed field of an `--emit-dts` or `--emit-napi` build, is a
+    property checked and found to hold, and is not counted.
 29. Fixed in review: OIDC-5 (Medium, a cross-origin `jwks_uri` reached
     internal addresses) and OIDC-6 to OIDC-9 (Low). OIDC-1 to OIDC-4 (Low)
     are accepted, with the reason in their record, and are not counted:

@@ -5,8 +5,8 @@
 and S4 is the security record. A module linked with `--memories 1`, the Safari
 fallback, still has one memory, exports it, and holds every pointer and length
 its kept graph traces to the arena ([security record](security/wasm-host.md),
-WH-10). The stages are in §9 and
-on [its open-work issue](https://github.com/amritk/nish/issues/1861). The owner
+WH-10). The stages are in §9 and on
+[its open-work issue](https://github.com/amritk/nish/issues/1861). The owner
 answered §8 on #1953 (2026-11-22). The plan that tracks the stages is
 [`.claude/plans/wp59-wasm-arena-memory.plan.md`](../.claude/plans/wp59-wasm-arena-memory.plan.md).
 
@@ -551,22 +551,22 @@ encoded was +1,456 and the wasm-arena client +2,127). An export the loader
 skips, such as one with a class, a `T[] | null` result or a `string | null`
 parameter, marks nothing either, because the compiler asks the loader's own
 rule: `wasm-size` measures +300 to +462 for a module with only those (+1,450
-to +2,045 when the compiler kept a list of its own). One function the loader
-leaves out does mark them, under `--no-strict-exports` only: an arrow lifted
-out of a call that names a function (`compileTimeOnly()` in
-`src/checker/program.ts`), which is then an external symbol, and which
-`listedToPage` (`src/codegen/emit.ts`) does not exclude as `externalFunctions`
-does. A module that crosses values links the exchange area, the lend records, the mirror copies and the
-host-import wrappers: the sweep, which wraps one host import, is +1,402, and
-the `wasm-size` rows measure +1,145 (label), +1,492 (arrays) and +1,548 (the
-wasm-arena client, which crosses arrays and strings and wraps host imports).
-Those are over +1 KiB, and the owner accepted up to 2,200 bytes for them on
-#1953 (2026-12-22). Two constants in `tests/runtime-budgets.js` hold the line:
-`WASM_TWO_MEMORY_PAGE_OVERHEAD`, 1,024 bytes, for a module that crosses no
-value, and `WASM_TWO_MEMORY_OVERHEAD`, 2,200, for one that does. The
-`wasm-size` section fails past either. For each row it also pads the one-memory
-module by exactly its ceiling, which must pass, and by one byte more, which
-must fail.
+to +2,045 when the compiler kept a list of its own). There is one exception,
+under `--no-strict-exports` only: an arrow lifted out of a call that names a
+function (`compileTimeOnly()` in `src/checker/program.ts`). It is then an
+external symbol, and it marks the helpers although the loader leaves it out:
+`externalFunctions` excludes it, and `listedToPage` (`src/codegen/emit.ts`)
+does not. A module that crosses values links the exchange area, the lend
+records, the mirror copies and the host-import wrappers: the sweep, which
+wraps one host import, is +1,402, and the `wasm-size` rows measure +1,145
+(label), +1,492 (arrays) and +1,548 (the wasm-arena client, which crosses
+arrays and strings and wraps host imports). Those are over +1 KiB, and the
+owner accepted up to 2,200 bytes for them on #1953 (2026-12-22). Two constants
+in `tests/runtime-budgets.js` hold the line: `WASM_TWO_MEMORY_PAGE_OVERHEAD`,
+1,024 bytes, for a module that crosses no value, and
+`WASM_TWO_MEMORY_OVERHEAD`, 2,200, for one that does. The `wasm-size` section
+fails past either. For each row it also pads the one-memory module by exactly
+its ceiling, which must pass, and by one byte more, which must fail.
 
 The sweep, µs per export call. `touch` adds one to the storage's first word;
 `chatter` calls a host import 1,000 times and touches no storage itself.
@@ -1000,25 +1000,24 @@ Tests:
    reach (S2, below).
 
    **Checked (S1): it holds the target, not the slot.** `nish_slot`
-   (`runtime/runtime-wasm.c:729`) bounds the pointer it reads with
-   `nish_area_end` before it follows it, so a slot's *target* stays in the
-   arena or, for a string, the static data. The slot's own address,
-   `p + d->at[i]` in `nish_fields` (`:741`), is not bounded: a forged
-   `at[i]` reads a word anywhere in memory 0 (or past its end, a bare
-   `memory access out of bounds` trap), and when that word happens to name
-   a block in the kept region, the slot is pushed to `nish_tr.slots` and
-   the compaction later rewrites the word, a write outside the arena (the
-   shadow stack, the static data, the scratch). A forged `to[i]` makes the
-   trace read a descriptor from any address, and a forged `count` walks
-   `at` and `to` past their arrays; neither writes outside the arena by
-   itself. So it is a WH-10 sibling for the single-memory build: the page
-   gains no byte it did not already hold, but it can make the runtime
-   overwrite its own stack or data. The fix there is a bound on the slot
-   address (`p + at[i] + 4` within the block `nish_visit` checked), left to
-   a later stage; the record holds it open as WH-12. The two-memory build is not
-   immune in S1: `nish_page_copy_in` and `nish_page_copy_out` are exports
-   that take any memory-0 address, so a page can still rewrite a descriptor
-   through them.
+   (`runtime/runtime-wasm.c`) bounds the pointer it reads with `nish_area_end`
+   before it follows it, so a slot's *target* stays in the arena or, for a
+   string, the static data. The slot's own address, `p + d->at[i]` in
+   `nish_fields`, is not bounded: a forged `at[i]` reads a word anywhere in
+   memory 0 (or past its end, a bare `memory access out of bounds` trap), and
+   when that word happens to name a block in the kept region, the slot is
+   pushed to `nish_tr.slots` and the compaction later rewrites the word, a
+   write outside the arena (the shadow stack, the static data, the scratch). A
+   forged `to[i]` makes the trace read a descriptor from any address, and a
+   forged `count` walks `at` and `to` past their arrays; neither writes
+   outside the arena by itself. So it is a WH-10 sibling for the single-memory
+   build: the page gains no byte it did not already hold, but it can make the
+   runtime overwrite its own stack or data. The fix there is a bound on the
+   slot address (`p + at[i] + 4` within the block `nish_visit` checked), left
+   to a later stage; the record holds it open as WH-12. The two-memory build
+   is not immune in S1: `nish_page_copy_in` and `nish_page_copy_out` are
+   exports that take any memory-0 address, so a page can still rewrite a
+   descriptor through them.
 
    **Answered (S4): out of reach of `memory`, not of every export.** S2
    bounded both copies above the arena's highest top, so neither reaches the
