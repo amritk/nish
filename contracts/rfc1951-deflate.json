@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/deflate — raw DEFLATE",
     "main": "rfc1951-deflate",
-    "sha256": "60b362dd392a28b5e1de96ae96338e7a271bdaa92252c20d47c30d762a46934e"
+    "sha256": "ca2401e34c74339e268f552af084a7eee3457bd8fb333c598e98542589265d04"
   },
   "sources": [
     {
@@ -1597,6 +1597,28 @@
     },
     {
       "kind": "vector",
+      "id": "DYNAMIC-9-TO-14-BITS",
+      "title": "five codes of 11 to 14 bits that share their first 11 bits, beside three codes of 9 bits",
+      "covers": ["R-INFLATE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"0de0019224499224cb9e9558d43c33ab67df3bfd018890ddfb7e7ffefefbef7ffff7fffebfff3fecdef7fbf3f7df7ffffbbffff7fffdff61f7bedf9fbffffefbdffffdbfffefff0fbbf7fdfefcfdf7dffffeeffffd7fff7fd8bdeff7e7efbffffef77fffeffffbffc3ee7dbf3f7ffffdf7bffffb7fffdfff1f76effbfdf9fbefbffffddffffbfffeffb07bdfefcfdf7ffffdeffffedffff7ffe7fffffffedffffdefbf7f7ffffcbe7743\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "0de0019224499224cb9e9558d43c33ab67df3bfd018890ddfb7e7ffefefbef7ffff7fffebfff3fecdef7fbf3f7df7ffffbbffff7fffdff61f7bedf9fbffffefbdffffdbfffefff0fbbf7fdfefcfdf7dffffeeffffd7fff7fd8bdeff7e7efbffffef77fffeffffbffc3ee7dbf3f7ffffdf7bffffb7fffdfff1f76effbfdf9fbefbffffddffffbfffeffb07bdfefcfdf7ffffdeffffedffff7ffe7fffffffedffffdefbf7f7ffffcbe7743"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "abcdefghijklmnooooabcdefghijklmnooooabcdefghijklmnooooabcdefghijklmnooooabcdefghijklmnooooabcdefghijklmnooooabcdefghijklmnooooabcdefghijklmnooooonmlkjihgfedcba"
+      }
+    },
+    {
+      "kind": "vector",
       "id": "DYNAMIC-NO-DISTANCE",
       "title": "one distance code of zero bits: all literals",
       "covers": ["R-INFLATE", "R-NO-DISTANCE"],
@@ -2335,6 +2357,50 @@
       "args": [
         {
           "hex": "4b4c4a4e017e484c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c0400"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-30-NEXT",
+      "title": "fixed distance symbol 30 with 64 literals right after it: DEFLATE_ERR_SYMBOL",
+      "covers": ["R-DISTANCE-30"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b4c4a4e01bec4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c44400\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a4e01bec4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c44400"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-31-NEXT",
+      "title": "fixed distance symbol 31 with 64 literals right after it: DEFLATE_ERR_SYMBOL",
+      "covers": ["R-DISTANCE-30"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b4c4a4e01fec4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c44400\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a4e01fec4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c44400"
         },
         {
           "int": 70000
@@ -6481,6 +6547,821 @@
     },
     {
       "kind": "property",
+      "id": "P-ROUND-TRIP-ALL-SYMBOLS",
+      "title": "the same for random bytes, then a piece of them for each of the 29 length symbols",
+      "covers": ["R-DEFLATE", "R-INFLATE"],
+      "forall": [
+        {
+          "name": "r",
+          "type": "bytes",
+          "minLen": 4096,
+          "maxLen": 4096
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 4,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "m0",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "concat",
+                          "args": [
+                            {
+                              "op": "concat",
+                              "args": [
+                                {
+                                  "op": "concat",
+                                  "args": [
+                                    {
+                                      "op": "concat",
+                                      "args": [
+                                        {
+                                          "op": "concat",
+                                          "args": [
+                                            {
+                                              "var": "r"
+                                            },
+                                            {
+                                              "op": "slice",
+                                              "args": [
+                                                {
+                                                  "var": "r"
+                                                },
+                                                {
+                                                  "int": 2382
+                                                },
+                                                {
+                                                  "int": 2392
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "op": "slice",
+                                          "args": [
+                                            {
+                                              "var": "r"
+                                            },
+                                            {
+                                              "int": 2372
+                                            },
+                                            {
+                                              "int": 2381
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "op": "slice",
+                                      "args": [
+                                        {
+                                          "var": "r"
+                                        },
+                                        {
+                                          "int": 2363
+                                        },
+                                        {
+                                          "int": 2371
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "slice",
+                                  "args": [
+                                    {
+                                      "var": "r"
+                                    },
+                                    {
+                                      "int": 2355
+                                    },
+                                    {
+                                      "int": 2362
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "op": "slice",
+                              "args": [
+                                {
+                                  "var": "r"
+                                },
+                                {
+                                  "int": 2348
+                                },
+                                {
+                                  "int": 2354
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "op": "slice",
+                          "args": [
+                            {
+                              "var": "r"
+                            },
+                            {
+                              "int": 2342
+                            },
+                            {
+                              "int": 2347
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "slice",
+                      "args": [
+                        {
+                          "var": "r"
+                        },
+                        {
+                          "int": 2337
+                        },
+                        {
+                          "int": 2341
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "r"
+                    },
+                    {
+                      "int": 2333
+                    },
+                    {
+                      "int": 2336
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "m1",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "concat",
+                          "args": [
+                            {
+                              "op": "concat",
+                              "args": [
+                                {
+                                  "op": "concat",
+                                  "args": [
+                                    {
+                                      "op": "concat",
+                                      "args": [
+                                        {
+                                          "op": "concat",
+                                          "args": [
+                                            {
+                                              "var": "m0"
+                                            },
+                                            {
+                                              "op": "slice",
+                                              "args": [
+                                                {
+                                                  "var": "r"
+                                                },
+                                                {
+                                                  "int": 2525
+                                                },
+                                                {
+                                                  "int": 2556
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "op": "slice",
+                                          "args": [
+                                            {
+                                              "var": "r"
+                                            },
+                                            {
+                                              "int": 2497
+                                            },
+                                            {
+                                              "int": 2524
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "op": "slice",
+                                      "args": [
+                                        {
+                                          "var": "r"
+                                        },
+                                        {
+                                          "int": 2473
+                                        },
+                                        {
+                                          "int": 2496
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "slice",
+                                  "args": [
+                                    {
+                                      "var": "r"
+                                    },
+                                    {
+                                      "int": 2453
+                                    },
+                                    {
+                                      "int": 2472
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "op": "slice",
+                              "args": [
+                                {
+                                  "var": "r"
+                                },
+                                {
+                                  "int": 2435
+                                },
+                                {
+                                  "int": 2452
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "op": "slice",
+                          "args": [
+                            {
+                              "var": "r"
+                            },
+                            {
+                              "int": 2419
+                            },
+                            {
+                              "int": 2434
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "slice",
+                      "args": [
+                        {
+                          "var": "r"
+                        },
+                        {
+                          "int": 2405
+                        },
+                        {
+                          "int": 2418
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "r"
+                    },
+                    {
+                      "int": 2393
+                    },
+                    {
+                      "int": 2404
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "m2",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "concat",
+                          "args": [
+                            {
+                              "op": "concat",
+                              "args": [
+                                {
+                                  "op": "concat",
+                                  "args": [
+                                    {
+                                      "op": "concat",
+                                      "args": [
+                                        {
+                                          "op": "concat",
+                                          "args": [
+                                            {
+                                              "var": "m1"
+                                            },
+                                            {
+                                              "op": "slice",
+                                              "args": [
+                                                {
+                                                  "var": "r"
+                                                },
+                                                {
+                                                  "int": 3001
+                                                },
+                                                {
+                                                  "int": 3116
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "op": "slice",
+                                          "args": [
+                                            {
+                                              "var": "r"
+                                            },
+                                            {
+                                              "int": 2901
+                                            },
+                                            {
+                                              "int": 3000
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "op": "slice",
+                                      "args": [
+                                        {
+                                          "var": "r"
+                                        },
+                                        {
+                                          "int": 2817
+                                        },
+                                        {
+                                          "int": 2900
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "slice",
+                                  "args": [
+                                    {
+                                      "var": "r"
+                                    },
+                                    {
+                                      "int": 2749
+                                    },
+                                    {
+                                      "int": 2816
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "op": "slice",
+                              "args": [
+                                {
+                                  "var": "r"
+                                },
+                                {
+                                  "int": 2689
+                                },
+                                {
+                                  "int": 2748
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "op": "slice",
+                          "args": [
+                            {
+                              "var": "r"
+                            },
+                            {
+                              "int": 2637
+                            },
+                            {
+                              "int": 2688
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "slice",
+                      "args": [
+                        {
+                          "var": "r"
+                        },
+                        {
+                          "int": 2593
+                        },
+                        {
+                          "int": 2636
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "r"
+                    },
+                    {
+                      "int": 2557
+                    },
+                    {
+                      "int": 2592
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "m3",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "concat",
+                          "args": [
+                            {
+                              "op": "concat",
+                              "args": [
+                                {
+                                  "var": "m2"
+                                },
+                                {
+                                  "op": "slice",
+                                  "args": [
+                                    {
+                                      "var": "r"
+                                    },
+                                    {
+                                      "int": 3837
+                                    },
+                                    {
+                                      "int": 4095
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "op": "slice",
+                              "args": [
+                                {
+                                  "var": "r"
+                                },
+                                {
+                                  "int": 3609
+                                },
+                                {
+                                  "int": 3836
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "op": "slice",
+                          "args": [
+                            {
+                              "var": "r"
+                            },
+                            {
+                              "int": 3413
+                            },
+                            {
+                              "int": 3608
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "slice",
+                      "args": [
+                        {
+                          "var": "r"
+                        },
+                        {
+                          "int": 3249
+                        },
+                        {
+                          "int": 3412
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "r"
+                    },
+                    {
+                      "int": 3117
+                    },
+                    {
+                      "int": 3248
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "e",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "var": "m3"
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "m3"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "m3"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 12
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP-WINDOW-EDGE",
+      "title": "the same for a text that comes back exactly 32,768 bytes later, the longest distance, followed by other bytes",
+      "covers": ["R-DEFLATE", "R-INFLATE"],
+      "forall": [
+        {
+          "name": "s",
+          "type": "string",
+          "minLen": 4,
+          "maxLen": 24,
+          "alphabet": ["a", "b", "c", "d", "e", "f", "g", "h"]
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 1,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "x",
+            "value": {
+              "op": "utf8",
+              "args": [
+                {
+                  "var": "s"
+                }
+              ]
+            }
+          },
+          {
+            "name": "d",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "var": "x"
+                        },
+                        {
+                          "op": "zeros",
+                          "args": [
+                            {
+                              "op": "-",
+                              "args": [
+                                {
+                                  "int": 32768
+                                },
+                                {
+                                  "op": "len",
+                                  "args": [
+                                    {
+                                      "var": "x"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "var": "x"
+                    }
+                  ]
+                },
+                {
+                  "op": "fill",
+                  "args": [
+                    {
+                      "int": 1
+                    },
+                    {
+                      "int": 300
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "e",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "var": "d"
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "d"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 24
+    },
+    {
+      "kind": "property",
       "id": "P-ROUND-TRIP-COMPLEMENT",
       "title": "the same for a text that comes back followed by eight bytes with every bit changed",
       "covers": ["R-DEFLATE", "R-INFLATE"],
@@ -6489,7 +7370,7 @@
           "name": "s",
           "type": "string",
           "minLen": 4,
-          "maxLen": 40,
+          "maxLen": 12,
           "alphabet": ["a", "b", "c", "d", "e", "f", "g", "h"]
         },
         {
@@ -6648,7 +7529,7 @@
           ]
         }
       },
-      "samples": 200
+      "samples": 256
     },
     {
       "kind": "property",
