@@ -118,7 +118,7 @@ docs/reference/term-probe.md 2
 docs/reference/text.md 1
 docs/reference/threads.md 1
 docs/reference/yaml-lines.md 1
-docs/security/README.md 15
+docs/security/README.md 16
 docs/security/async.md 2
 docs/security/bytes.md 7
 docs/security/c-import.md 15
@@ -173,7 +173,7 @@ docs/security/temporal-tz.md 7
 docs/security/tls.md 40
 docs/security/upstream.md 2
 docs/security/url.md 6
-docs/security/wasm-host.md 6
+docs/security/wasm-host.md 8
 docs/security/webtransport.md 2
 docs/security/yaml.md 10
 std/README.md 3
