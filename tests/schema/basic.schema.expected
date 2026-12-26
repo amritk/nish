@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/user.json",
+  "title": "User",
+  "description": "An account on the service.",
+  "x-owner": "accounts-team",
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "The account number.",
+      "type": "integer",
+      "minimum": 0,
+      "x-nish": {
+        "type": "u32"
+      }
+    },
+    "name": {
+      "examples": [
+        "Ada"
+      ],
+      "type": "string"
+    },
+    "email_address": {
+      "deprecated": true,
+      "type": "string"
+    },
+    "score": {
+      "default": 1.5,
+      "type": "number"
+    },
+    "active": {
+      "default": true,
+      "type": "boolean"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "address": {
+      "$ref": "#/$defs/UserAddress"
+    },
+    "phones": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/UserPhone"
+      }
+    },
+    "class": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "tags",
+    "address"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "UserAddress": {
+      "description": "Address",
+      "type": "object",
+      "properties": {
+        "street": {
+          "type": "string"
+        },
+        "zip": {
+          "type": "integer"
+        },
+        "geo": {
+          "$ref": "#/$defs/UserAddressGeo"
+        }
+      }
+    },
+    "UserAddressGeo": {
+      "type": "object",
+      "properties": {
+        "lat": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "UserPhone": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

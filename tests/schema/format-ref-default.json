@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FormatRefDefault",
+  "description": "A default and a format, both behind a $ref, under --formats-as-tags.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "#/$defs/Id",
+      "description": "Its own words."
+    }
+  },
+  "$defs": {
+    "Id": {
+      "type": "string",
+      "format": "uuid",
+      "default": "none"
+    }
+  }
+}
