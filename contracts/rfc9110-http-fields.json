@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/net/http-fields — field names, field values and HTTP-date",
     "main": "rfc9110-http-fields",
-    "sha256": "c6bbd014f1c00821805c3025fdcc497b9c6c304a45bd65f9485618ec65901ef1"
+    "sha256": "d26d2212690b6329f8ae819da2d64131dea667460a2c1908d13eba603c8c1b5d"
   },
   "sources": [
     {
@@ -54,14 +54,14 @@
       "section": "3.2",
       "level": "MUST",
       "quote": "httpFieldNameValid MUST return false for an empty name, for an octet outside tchar, and for an uppercase letter.",
-      "note": "a token may hold an uppercase letter by RFC 9110. HTTP/2 and HTTP/3 carry names in lowercase, and because names are case-insensitive a program loses nothing by writing them so."
+      "note": "a token may hold an uppercase letter by RFC 9110. HTTP/2 and HTTP/3 carry names in lowercase (RFC 9113 Section 8.2.1, RFC 9114 Section 4.2), and because names are case-insensitive a program loses nothing by writing them so."
     },
     {
       "id": "R-VALUE-OK",
       "section": "4.1",
       "level": "MUST",
       "quote": "httpFieldValueValid MUST return true for an empty value, and for one that is free of CR, LF and NUL and whose first and last octets are both something else than SP or HTAB.",
-      "note": "this accepts more than the field-value rule of RFC 9110 Section 5.5. Its ABNF leaves out every control octet but an inner HTAB; httpFieldValueValid lets the others pass, since they cannot end a line."
+      "note": "this accepts more than the field-value rule of RFC 9110 Section 5.5. That section calls a value with any control octet but an inner HTAB invalid. httpFieldValueValid applies the narrower check of RFC 9113 Section 8.2.1 and RFC 9114 Section 4.2, which refuses CR, LF, NUL and whitespace at an edge, and lets the other control octets pass."
     },
     {
       "id": "R-VALUE-EDGE",
@@ -330,7 +330,7 @@
     {
       "kind": "vector",
       "id": "V-NAME-COLON",
-      "title": "a colon would end the name",
+      "title": "a colon, just past the digits, would end the name",
       "covers": ["R-DELIMITERS", "R-NAME-BAD"],
       "source": {
         "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"636f6e74656e742d747970653a\""
@@ -500,25 +500,6 @@
     },
     {
       "kind": "vector",
-      "id": "V-NAME-COLON-9",
-      "title": "0x3a, just past the digits",
-      "covers": ["R-DELIMITERS", "R-NAME-BAD"],
-      "source": {
-        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"613a\""
-      },
-      "section": "6",
-      "call": "httpFieldNameValid",
-      "args": [
-        {
-          "ascii": "a:"
-        }
-      ],
-      "expect": {
-        "bool": false
-      }
-    },
-    {
-      "kind": "vector",
       "id": "V-NAME-AT",
       "title": "0x40, just before the uppercase letters",
       "covers": ["R-DELIMITERS", "R-NAME-BAD"],
@@ -671,7 +652,7 @@
     },
     {
       "kind": "vector",
-      "id": "V-VALUE-NAMES",
+      "id": "V-VALUE-VCHAR",
       "title": "the first and last VCHAR",
       "covers": ["R-VALUE-OK"],
       "source": {
@@ -691,7 +672,7 @@
     {
       "kind": "vector",
       "id": "V-VALUE-CTL",
-      "title": "control octets other than CR, LF and NUL pass, though the RFC's ABNF has none",
+      "title": "control octets other than CR, LF and NUL pass, those beside LF and CR among them",
       "covers": ["R-VALUE-OK"],
       "source": {
         "spec": "4.1"
@@ -700,7 +681,7 @@
       "call": "httpFieldValueValid",
       "args": [
         {
-          "hex": "61010b1f7f62"
+          "hex": "6101090b0c0e1f7f62"
         }
       ],
       "expect": {
@@ -720,25 +701,6 @@
       "args": [
         {
           "hex": "01"
-        }
-      ],
-      "expect": {
-        "bool": true
-      }
-    },
-    {
-      "kind": "vector",
-      "id": "V-VALUE-NEAR",
-      "title": "the octets beside LF and CR",
-      "covers": ["R-VALUE-OK"],
-      "source": {
-        "spec": "4.1"
-      },
-      "section": "6",
-      "call": "httpFieldValueValid",
-      "args": [
-        {
-          "hex": "61090b0c0e62"
         }
       ],
       "expect": {

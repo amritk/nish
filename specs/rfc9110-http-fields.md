@@ -26,8 +26,7 @@ A name is held to lowercase, as HTTP/2 and HTTP/3 send it.
 
 {::boilerplate bcp14-tagged}
 
-The module holds what the HTTP/2 and HTTP/3 code of `nish/net` share. This
-profile covers its two field checkers and its date writer. Python's
+The module holds what the HTTP code of `nish/net` shares. This profile covers its two field checkers and its date writer. Python's
 `email.utils.formatdate` and a transcription of the RFC's ABNF, both in
 `specs/rfc9110-http-fields.ref.py`, are the second source of the vectors the
 RFC does not print.
@@ -82,8 +81,8 @@ httpFieldNameValid MUST return false for an empty name, for an octet outside
 {: #R-NAME-BAD}
 
 Note: a token may hold an uppercase letter by RFC 9110. HTTP/2 and HTTP/3
-carry names in lowercase, and because names are case-insensitive a program
-loses nothing by writing them so.
+carry names in lowercase (RFC 9113 Section 8.2.1, RFC 9114 Section 4.2), and
+because names are case-insensitive a program loses nothing by writing them so.
 
 ~~~ ts-property
 // P-UPPER covers R-NAME-CASE, R-NAME-BAD — a name is valid in lowercase and invalid with an uppercase letter in it
@@ -100,8 +99,10 @@ else than SP or HTAB.
 {: #R-VALUE-OK}
 
 Note: this accepts more than the `field-value` rule of RFC 9110 Section 5.5.
-Its ABNF leaves out every control octet but an inner HTAB; httpFieldValueValid
-lets the others pass, since they cannot end a line.
+That section calls a value with any control octet but an inner HTAB invalid.
+httpFieldValueValid applies the narrower check of RFC 9113 Section 8.2.1 and
+RFC 9114 Section 4.2, which refuses CR, LF, NUL and whitespace at an edge, and
+lets the other control octets pass.
 
 ~~~ ts-property
 // P-VALUE-OK covers R-VALUE-OK — printable octets with any spaces and tabs between them are a valid value
@@ -202,7 +203,7 @@ forall (n: i64 /* 253402300800..9007199254740991 */) => httpDateWrite(n) === nul
 | V-NAME-UPPER-A | `httpFieldNameValid("xA")` | `false` | R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "7841"` | the first uppercase letter |
 | V-NAME-UPPER-Z | `httpFieldNameValid("xZ")` | `false` | R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "785a"` | the last uppercase letter |
 | V-NAME-SPACE | `httpFieldNameValid("content type")` | `false` | R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "636f6e74656e742074797065"` | a space inside a name |
-| V-NAME-COLON | `httpFieldNameValid("content-type:")` | `false` | R-DELIMITERS, R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "636f6e74656e742d747970653a"` | a colon would end the name |
+| V-NAME-COLON | `httpFieldNameValid("content-type:")` | `false` | R-DELIMITERS, R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "636f6e74656e742d747970653a"` | a colon, just past the digits, would end the name |
 | V-NAME-PSEUDO | `httpFieldNameValid(":path")` | `false` | R-DELIMITERS, R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "3a70617468"` | a pseudo-header's name is not a token |
 | V-NAME-NUL | `httpFieldNameValid([61 00])` | `false` | R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "6100"` | NUL |
 | V-NAME-LF | `httpFieldNameValid([61 0a])` | `false` | R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "610a"` | LF |
@@ -211,7 +212,6 @@ forall (n: i64 /* 253402300800..9007199254740991 */) => httpDateWrite(n) === nul
 | V-NAME-OBS | `httpFieldNameValid([61 80])` | `false` | R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "6180"` | 0x80, the first octet past US-ASCII |
 | V-NAME-FF | `httpFieldNameValid([61 ff])` | `false` | R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "61ff"` | 0xff, the last octet |
 | V-NAME-SLASH | `httpFieldNameValid("a/")` | `false` | R-DELIMITERS, R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "612f"` | 0x2f, just before the digits |
-| V-NAME-COLON-9 | `httpFieldNameValid("a:")` | `false` | R-DELIMITERS, R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "613a"` | 0x3a, just past the digits |
 | V-NAME-AT | `httpFieldNameValid("a@")` | `false` | R-DELIMITERS, R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "6140"` | 0x40, just before the uppercase letters |
 | V-NAME-BRACKET | `httpFieldNameValid("a[")` | `false` | R-DELIMITERS, R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "615b"` | 0x5b, just past the uppercase letters |
 | V-NAME-BRACE | `httpFieldNameValid("a{")` | `false` | R-DELIMITERS, R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "617b"` | 0x7b, just past the lowercase letters |
@@ -220,10 +220,9 @@ forall (n: i64 /* 253402300800..9007199254740991 */) => httpDateWrite(n) === nul
 | V-VALUE-ONE | `httpFieldValueValid("a")` | `true` | R-VALUE-OK | `python3 -I ../specs/rfc9110-http-fields.ref.py value "61"` | a value of one octet |
 | V-VALUE-INNER | `httpFieldValueValid([61 20 09 20 62])` | `true` | R-VALUE-OK | `python3 -I ../specs/rfc9110-http-fields.ref.py value "6120092062"` | spaces and a tab between two octets |
 | V-VALUE-OBS | `httpFieldValueValid([80 ff])` | `true` | R-VALUE-OK | `python3 -I ../specs/rfc9110-http-fields.ref.py value "80ff"` | obs-text, from its first octet to its last |
-| V-VALUE-NAMES | `httpFieldValueValid("!~")` | `true` | R-VALUE-OK | `python3 -I ../specs/rfc9110-http-fields.ref.py value "217e"` | the first and last VCHAR |
-| V-VALUE-CTL | `httpFieldValueValid([61 01 0b 1f 7f 62])` | `true` | R-VALUE-OK | {{value-ok}} | control octets other than CR, LF and NUL pass, though the RFC's ABNF has none |
+| V-VALUE-VCHAR | `httpFieldValueValid("!~")` | `true` | R-VALUE-OK | `python3 -I ../specs/rfc9110-http-fields.ref.py value "217e"` | the first and last VCHAR |
+| V-VALUE-CTL | `httpFieldValueValid([61 01 09 0b 0c 0e 1f 7f 62])` | `true` | R-VALUE-OK | {{value-ok}} | control octets other than CR, LF and NUL pass, those beside LF and CR among them |
 | V-VALUE-CTL-EDGE | `httpFieldValueValid([01])` | `true` | R-VALUE-OK | {{value-ok}} | a control octet other than SP and HTAB passes at an edge |
-| V-VALUE-NEAR | `httpFieldValueValid([61 09 0b 0c 0e 62])` | `true` | R-VALUE-OK | {{value-ok}} | the octets beside LF and CR |
 | V-VALUE-NUL | `httpFieldValueValid([61 00 62])` | `false` | R-VALUE-CONTROL, R-VALUE-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py value "610062"` | NUL inside a value |
 | V-VALUE-NUL-FIRST | `httpFieldValueValid([00 61])` | `false` | R-VALUE-CONTROL, R-VALUE-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py value "0061"` | NUL first |
 | V-VALUE-NUL-LAST | `httpFieldValueValid([61 00])` | `false` | R-VALUE-CONTROL, R-VALUE-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py value "6100"` | NUL last |

@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 7edd1a89f3ad0424c34313f73ce6f308d3ba469e2e8e2d9bb3a8da14fbd7222b
+// vector-contract-sha256: 88b1079aca89fab5c3286085d1c4b7585242682d446fd5d1c8c624ecdccb3b1d
 
 import { Suite } from "nish/testing";
 import { httpDateWrite, httpFieldNameValid, httpFieldValueValid } from "nish/net/http-fields";
@@ -336,7 +336,7 @@ const clause_V_NAME_UPPER_Z = (t: Suite): boolean => t.eqBool("[V-NAME-UPPER-Z] 
 const clause_V_NAME_SPACE = (t: Suite): boolean => t.eqBool("[V-NAME-SPACE] a space inside a name (R-NAME-BAD)", httpFieldNameValid(unhex("636f6e74656e742074797065")), false);
 
 /**
- * a colon would end the name
+ * a colon, just past the digits, would end the name
  *
  * R-DELIMITERS — RFC 9110 §5.6.2, DEFINITION:
  *   Delimiters are chosen from the set of US-ASCII visual characters not
@@ -346,7 +346,7 @@ const clause_V_NAME_SPACE = (t: Suite): boolean => t.eqBool("[V-NAME-SPACE] a sp
  *   httpFieldNameValid MUST return false for an empty name, for an octet
  *   outside tchar, and for an uppercase letter.
  */
-const clause_V_NAME_COLON = (t: Suite): boolean => t.eqBool("[V-NAME-COLON] a colon would end the name (R-DELIMITERS, R-NAME-BAD)", httpFieldNameValid(unhex("636f6e74656e742d747970653a")), false);
+const clause_V_NAME_COLON = (t: Suite): boolean => t.eqBool("[V-NAME-COLON] a colon, just past the digits, would end the name (R-DELIMITERS, R-NAME-BAD)", httpFieldNameValid(unhex("636f6e74656e742d747970653a")), false);
 
 /**
  * a pseudo-header's name is not a token
@@ -427,19 +427,6 @@ const clause_V_NAME_FF = (t: Suite): boolean => t.eqBool("[V-NAME-FF] 0xff, the 
  *   outside tchar, and for an uppercase letter.
  */
 const clause_V_NAME_SLASH = (t: Suite): boolean => t.eqBool("[V-NAME-SLASH] 0x2f, just before the digits (R-DELIMITERS, R-NAME-BAD)", httpFieldNameValid(unhex("612f")), false);
-
-/**
- * 0x3a, just past the digits
- *
- * R-DELIMITERS — RFC 9110 §5.6.2, DEFINITION:
- *   Delimiters are chosen from the set of US-ASCII visual characters not
- *   allowed in a token (DQUOTE and "(),/:;<=>?@[\]{}").
- *
- * R-NAME-BAD — rfc9110-http-fields §3.2, MUST:
- *   httpFieldNameValid MUST return false for an empty name, for an octet
- *   outside tchar, and for an uppercase letter.
- */
-const clause_V_NAME_COLON_9 = (t: Suite): boolean => t.eqBool("[V-NAME-COLON-9] 0x3a, just past the digits (R-DELIMITERS, R-NAME-BAD)", httpFieldNameValid(unhex("613a")), false);
 
 /**
  * 0x40, just before the uppercase letters
@@ -538,17 +525,17 @@ const clause_V_VALUE_OBS = (t: Suite): boolean => t.eqBool("[V-VALUE-OBS] obs-te
  *   that is free of CR, LF and NUL and whose first and last octets are both
  *   something else than SP or HTAB.
  */
-const clause_V_VALUE_NAMES = (t: Suite): boolean => t.eqBool("[V-VALUE-NAMES] the first and last VCHAR (R-VALUE-OK)", httpFieldValueValid(unhex("217e")), true);
+const clause_V_VALUE_VCHAR = (t: Suite): boolean => t.eqBool("[V-VALUE-VCHAR] the first and last VCHAR (R-VALUE-OK)", httpFieldValueValid(unhex("217e")), true);
 
 /**
- * control octets other than CR, LF and NUL pass, though the RFC's ABNF has none
+ * control octets other than CR, LF and NUL pass, those beside LF and CR among them
  *
  * R-VALUE-OK — rfc9110-http-fields §4.1, MUST:
  *   httpFieldValueValid MUST return true for an empty value, and for one
  *   that is free of CR, LF and NUL and whose first and last octets are both
  *   something else than SP or HTAB.
  */
-const clause_V_VALUE_CTL = (t: Suite): boolean => t.eqBool("[V-VALUE-CTL] control octets other than CR, LF and NUL pass, though the RFC's ABNF has none (R-VALUE-OK)", httpFieldValueValid(unhex("61010b1f7f62")), true);
+const clause_V_VALUE_CTL = (t: Suite): boolean => t.eqBool("[V-VALUE-CTL] control octets other than CR, LF and NUL pass, those beside LF and CR among them (R-VALUE-OK)", httpFieldValueValid(unhex("6101090b0c0e1f7f62")), true);
 
 /**
  * a control octet other than SP and HTAB passes at an edge
@@ -559,16 +546,6 @@ const clause_V_VALUE_CTL = (t: Suite): boolean => t.eqBool("[V-VALUE-CTL] contro
  *   something else than SP or HTAB.
  */
 const clause_V_VALUE_CTL_EDGE = (t: Suite): boolean => t.eqBool("[V-VALUE-CTL-EDGE] a control octet other than SP and HTAB passes at an edge (R-VALUE-OK)", httpFieldValueValid(unhex("01")), true);
-
-/**
- * the octets beside LF and CR
- *
- * R-VALUE-OK — rfc9110-http-fields §4.1, MUST:
- *   httpFieldValueValid MUST return true for an empty value, and for one
- *   that is free of CR, LF and NUL and whose first and last octets are both
- *   something else than SP or HTAB.
- */
-const clause_V_VALUE_NEAR = (t: Suite): boolean => t.eqBool("[V-VALUE-NEAR] the octets beside LF and CR (R-VALUE-OK)", httpFieldValueValid(unhex("61090b0c0e62")), true);
 
 /**
  * NUL inside a value
@@ -2566,7 +2543,6 @@ export const main = (): i32 => {
   ran = `${ran}${clause_V_NAME_OBS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_NAME_FF(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_NAME_SLASH(t) ? "1" : "0"}`;
-  ran = `${ran}${clause_V_NAME_COLON_9(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_NAME_AT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_NAME_BRACKET(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_NAME_BRACE(t) ? "1" : "0"}`;
@@ -2575,10 +2551,9 @@ export const main = (): i32 => {
   ran = `${ran}${clause_V_VALUE_ONE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_VALUE_INNER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_VALUE_OBS(t) ? "1" : "0"}`;
-  ran = `${ran}${clause_V_VALUE_NAMES(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_VALUE_VCHAR(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_VALUE_CTL(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_VALUE_CTL_EDGE(t) ? "1" : "0"}`;
-  ran = `${ran}${clause_V_VALUE_NEAR(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_VALUE_NUL(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_VALUE_NUL_FIRST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_VALUE_NUL_LAST(t) ? "1" : "0"}`;
