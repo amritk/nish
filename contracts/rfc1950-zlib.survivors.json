@@ -1,0 +1,124 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 41,
+      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress pins the exact value."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 44,
+      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress pins the exact value."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 47,
+      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress pins the exact value."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 51,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 86,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 87,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 93,
+      "reason": "Range tests that let the prover drop the bounds checks below. Whether out has room for the header is the caller's window: the /* out */ form always has more, so every arm is false."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 109,
+      "reason": "Equivalent. The next line adds FCHECK, whatever brings the header to a multiple of 31, so a base one, two or three higher is made up by an FCHECK that much lower: 0x01, 0x5e, 0x9c and 0xda come out the same for the four values of flevel."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 110,
+      "reason": "Equivalent. The outer remainder matters only where 0x7800 + flg is already a multiple of 31, and for the four values of flevel it leaves 30, 1, 3 and 5."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 115,
+      "reason": "Whether out has room for the trailer. The /* out */ form always has more and starts at a nonzero index, so the deflate stream's end is positive and well inside out for every input a row can name."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 121,
+      "reason": "The mutant tests for a value below -1. adler32 answers -1 only for a window outside src, which line 86 has already refused, so no input reaches either. The mutants that take an Adler-32 of 0 for an error are killed by STORE-ADLER-ZERO."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 131,
+      "reason": "Range tests that let the prover drop the bounds checks on the trailer's four stores. Line 115 has already found room for them, so every arm is false."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 177,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 178,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 179,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 180,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 181,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 182,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 207,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 215,
+      "reason": "The length arm only refuses a stream of under two bytes, and the arms after it are range tests for the prover. A shorter or longer cut is refused by a later test as well, and every refusal reads as null."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 227,
+      "reason": "Equivalent. Where limit is the room left, at + limit is outEnd already."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 231,
+      "reason": "reset on a new Inflater changes nothing, and zlibDecompress makes a new one for each call. Reuse of one ZlibDecompressor is out of this contract's scope; tests/link/std_compress covers it."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 240,
+      "reason": "A trailer of fewer than four bytes is refused by this test or, past it, by the Adler-32 or trailing-bytes test, and every refusal reads as null. The arms on q are range tests for the prover."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 247,
+      "reason": "The mutant tests for a value below -1. adler32Range answers -1 only for a range outside out, and inflateAll has just written that range, so no input reaches either. The mutants that take an Adler-32 of 0 for an error are killed by ADLER-ZERO."
+    }
+  ]
+}

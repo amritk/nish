@@ -1147,3 +1147,23 @@ their `<reference>` elements from the IETF BibXML Service, kept unedited as the
 others are; `specs/*.xml` embeds them. Each is bibliographic metadata and the
 RFC's abstract as that service gives it, which is an excerpt under the
 permission above.
+
+## RFC 1951
+
+`rfcs/rfc1951.txt` is a complete, unmodified copy of the RFC Editor's
+plain-text publication, byte-identical to
+<https://www.rfc-editor.org/rfc/rfc1951.txt>: DEFLATE Compressed Data Format
+Specification version 1.3, © 1996 L. Peter Deutsch. It is an Informational RFC
+whose author kept the copyright, like RFC 1950 and RFC 1952 above, and is
+redistributed under the permission it prints, which is the one quoted there,
+with its copyright notice and that permission intact.
+
+`contracts/rfc1951-deflate.json`, `contracts/rfc1950-zlib.json`,
+`contracts/rfc1952-gzip.json` and the tests vector emits from them quote short,
+unmodified sentences of RFC 1951, RFC 1950 and RFC 1952, each citing its RFC
+and section.
+
+`.refcache/reference.RFC.1951.xml` is its `<reference>` element from the IETF
+BibXML Service, kept unedited as the others are; `specs/rfc1951-deflate.xml`
+embeds it. It is bibliographic metadata and the RFC's abstract as that service
+gives it, which is an excerpt under the same permission.

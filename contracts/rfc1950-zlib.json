@@ -1,0 +1,2012 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc1950-zlib",
+  "source": {
+    "title": "nish/compress/zlib — the zlib format",
+    "main": "rfc1950-zlib",
+    "sha256": "32bf556fe6db31f12fe0b431f53aef129b0a9bec138901aaeffbb9cd07935eb8"
+  },
+  "sources": [
+    {
+      "id": "rfc1950-zlib",
+      "path": "../specs/rfc1950-zlib.xml"
+    },
+    {
+      "id": "rfc1950",
+      "rfc": 1950,
+      "path": "../rfcs/rfc1950.txt",
+      "file": "rfcs/rfc1950.txt",
+      "sha256": "8f0475a5c984657bf26277f73df9456c9b97f175084f0c1748f1eb1f0b9b10b9"
+    }
+  ],
+  "target": {
+    "module": "nish/compress/zlib"
+  },
+  "requirements": [
+    {
+      "id": "R-CORRECT",
+      "source": "rfc1950",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "A compliant compressor must produce streams with correct CMF, FLG and ADLER32, but need not support preset dictionaries."
+    },
+    {
+      "id": "R-ZLIB",
+      "section": "3",
+      "level": "MUST",
+      "quote": "zlibCompress MUST write a zlib stream that holds the window's bytes, at every level from 0 to 9."
+    },
+    {
+      "id": "R-HEADER",
+      "section": "3",
+      "level": "MUST",
+      "quote": "zlibCompress MUST write CMF 0x78, and an FLG whose FLEVEL is 0 at levels 0 and 1, 1 at levels 2 to 5, 2 at level 6 and 3 at levels 7 to 9."
+    },
+    {
+      "id": "R-CHECK",
+      "source": "rfc1950",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "A compliant decompressor must check CMF, FLG, and ADLER32, and provide an error indication if any of these have incorrect values."
+    },
+    {
+      "id": "R-FCHECK",
+      "source": "rfc1950",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "The FCHECK value must be such that CMF and FLG, when viewed as a 16-bit unsigned integer stored in MSB order (CMF*256 + FLG), is a multiple of 31."
+    },
+    {
+      "id": "R-CINFO",
+      "source": "rfc1950",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "Values of CINFO above 7 are not allowed in this version of the specification."
+    },
+    {
+      "id": "R-CM",
+      "source": "rfc1950",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "CM = 15 is reserved."
+    },
+    {
+      "id": "R-FLEVEL",
+      "source": "rfc1950",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "A decompressor may ignore FLEVEL and still be compliant."
+    },
+    {
+      "id": "R-FDICT",
+      "source": "rfc1950",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "A compliant decompressor must give an error indication if FDICT is set and DICTID is not the identifier of a known preset dictionary."
+    },
+    {
+      "id": "R-ADLER",
+      "source": "rfc1950",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "The Adler-32 checksum is stored as s2*65536 + s1 in most- significant-byte first (network) order."
+    },
+    {
+      "id": "R-UNZLIB",
+      "section": "4",
+      "level": "MUST",
+      "quote": "zlibDecompress MUST write the bytes a zlib stream holds and return the index one past the last of them."
+    },
+    {
+      "id": "R-UNZLIB-MALFORMED",
+      "section": "4",
+      "level": "MUST",
+      "quote": "zlibDecompress MUST return null for a zlib stream whose DEFLATE stream is malformed."
+    },
+    {
+      "id": "R-ZLIB-TRUNCATED",
+      "section": "5",
+      "level": "MUST",
+      "quote": "zlibDecompress MUST return null for a stream that ends before its checksum does."
+    },
+    {
+      "id": "R-APPENDED",
+      "source": "rfc1950",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "Any data which may appear after ADLER32 are not part of the zlib stream."
+    },
+    {
+      "id": "R-ZLIB-TRAILING",
+      "section": "6",
+      "level": "MUST",
+      "quote": "zlibDecompress MUST return null for a window with bytes after the checksum."
+    },
+    {
+      "id": "R-ZLIB-LIMIT",
+      "section": "7",
+      "level": "MUST",
+      "quote": "zlibDecompress MUST return null for a stream that holds more bytes than its limit."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "zlibCompress",
+      "params": [
+        {
+          "name": "src",
+          "type": "bytes",
+          "form": "window"
+        },
+        {
+          "name": "level",
+          "type": "i32"
+        }
+      ],
+      "returns": "bytes",
+      "out": {
+        "at": 1,
+        "capacity": "2 * src.length + 70"
+      }
+    },
+    {
+      "name": "zlibDecompress",
+      "params": [
+        {
+          "name": "src",
+          "type": "bytes",
+          "form": "window"
+        },
+        {
+          "name": "limit",
+          "type": "i32"
+        }
+      ],
+      "returns": "bytes?",
+      "out": {
+        "at": 1,
+        "capacity": "70000"
+      }
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "STORE-ONE",
+      "title": "one byte at level 0",
+      "covers": ["R-ZLIB", "R-CORRECT", "R-ADLER"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.compress(bytes.fromhex(\"61\"), 0).hex())'"
+      },
+      "section": "10",
+      "call": "zlibCompress",
+      "args": [
+        {
+          "ascii": "a"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "hex": "7801010100feff6100620062"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "STORE-HELLO",
+      "title": "five bytes at level 0",
+      "covers": ["R-ZLIB", "R-CORRECT", "R-ADLER"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.compress(bytes.fromhex(\"68656c6c6f\"), 0).hex())'"
+      },
+      "section": "10",
+      "call": "zlibCompress",
+      "args": [
+        {
+          "ascii": "hello"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "hex": "7801010500faff68656c6c6f062c0215"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "STORE-FF",
+      "title": "twenty bytes of 0xff at level 0",
+      "covers": ["R-ZLIB", "R-CORRECT", "R-ADLER"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.compress(bytes.fromhex(\"ffffffffffffffffffffffffffffffffffffffff\"), 0).hex())'"
+      },
+      "section": "10",
+      "call": "zlibCompress",
+      "args": [
+        {
+          "hex": "ffffffffffffffffffffffffffffffffffffffff"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "hex": "7801011400ebffffffffffffffffffffffffffffffffffffffffffd14213ed"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HELLO",
+      "title": "a stream zlib wrote at level 6",
+      "covers": ["R-UNZLIB", "R-CHECK"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"789ccb48cdc9c957c8402701680308b1\")).hex())'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789ccb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EMPTY",
+      "title": "an empty stream",
+      "covers": ["R-UNZLIB", "R-CHECK"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"789c030000000001\")).hex())'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789c030000000001"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "hex": ""
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "STORED",
+      "title": "a stored block",
+      "covers": ["R-UNZLIB", "R-CHECK"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"7801010500faff68656c6c6f062c0215\")).hex())'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "7801010500faff68656c6c6f062c0215"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FLEVEL-0",
+      "title": "FLEVEL 0 on the same data",
+      "covers": ["R-UNZLIB", "R-FLEVEL"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"7801cb48cdc9c957c8402701680308b1\")).hex())'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "7801cb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FLEVEL-1",
+      "title": "FLEVEL 1 on the same data",
+      "covers": ["R-UNZLIB", "R-FLEVEL"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"785ecb48cdc9c957c8402701680308b1\")).hex())'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "785ecb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FLEVEL-3",
+      "title": "FLEVEL 3 on the same data",
+      "covers": ["R-UNZLIB", "R-FLEVEL"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"78dacb48cdc9c957c8402701680308b1\")).hex())'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "78dacb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "WINDOW-256",
+      "title": "CINFO 0, a window of 256 bytes",
+      "covers": ["R-UNZLIB", "R-CINFO"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"081dcb48cdc9c957c8402701680308b1\")).hex())'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "081dcb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "STORE-ADLER-ZERO",
+      "title": "data whose Adler-32 is 0 at level 0",
+      "covers": ["R-ZLIB", "R-CORRECT", "R-ADLER"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.compress(bytes.fromhex(\"f8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff10000000000000007\"), 0).hex())'"
+      },
+      "section": "10",
+      "call": "zlibCompress",
+      "args": [
+        {
+          "hex": "f8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff10000000000000007"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "hex": "7801010901f6fef8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff1000000000000000700000000"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ADLER-ZERO",
+      "title": "a stream whose Adler-32 is 0",
+      "covers": ["R-UNZLIB", "R-ADLER"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"78dafbf19f3cf0effff0001f1920801d0000000000\")).hex())'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "78dafbf19f3cf0effff0001f1920801d0000000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "hex": "f8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff10000000000000007"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ADLER-BLOCK",
+      "title": "5553 bytes of 0xff, one past the run Adler-32 sums before it reduces",
+      "covers": ["R-UNZLIB", "R-ADLER"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"78daedc13101000000c2a0fea9670d0fa00000000000b8308e299c8b\")).hex())'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "78daedc13101000000c2a0fea9670d0fa00000000000b8308e299c8b"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "hex": "ff",
+        "repeat": 5553
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FCHECK",
+      "title": "FCHECK off by one bit: ZLIB_ERR_HEADER",
+      "covers": ["R-FCHECK", "R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"789dcb48cdc9c957c8402701680308b1\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect header check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789dcb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FCHECK-CMF",
+      "title": "a CMF the FCHECK does not match: ZLIB_ERR_HEADER",
+      "covers": ["R-FCHECK", "R-CHECK"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"689ccb48cdc9c957c8402701680308b1\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect header check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "689ccb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CM-7",
+      "title": "CM 7 with a good FCHECK: ZLIB_ERR_HEADER",
+      "covers": ["R-CM"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"7785cb48cdc9c957c8402701680308b1\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"unknown compression method\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "7785cb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CM-15",
+      "title": "CM 15, reserved, with a good FCHECK: ZLIB_ERR_HEADER",
+      "covers": ["R-CM"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"7f83cb48cdc9c957c8402701680308b1\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"unknown compression method\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "7f83cb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CM-0",
+      "title": "CM 0 with a good FCHECK: ZLIB_ERR_HEADER",
+      "covers": ["R-CM"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"709ecb48cdc9c957c8402701680308b1\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"unknown compression method\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "709ecb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CM-9",
+      "title": "CM 9 with a good FCHECK: ZLIB_ERR_HEADER",
+      "covers": ["R-CM"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"7994cb48cdc9c957c8402701680308b1\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"unknown compression method\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "7994cb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CINFO-8",
+      "title": "CINFO 8 with a good FCHECK: ZLIB_ERR_HEADER",
+      "covers": ["R-CINFO"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"8898cb48cdc9c957c8402701680308b1\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid window size\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "8898cb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CINFO-15",
+      "title": "CINFO 15 with a good FCHECK: ZLIB_ERR_HEADER",
+      "covers": ["R-CINFO"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"f89bcb48cdc9c957c8402701680308b1\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid window size\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "f89bcb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FDICT",
+      "title": "FDICT with a dictionary nish has no way to be given: ZLIB_ERR_DICTIONARY",
+      "covers": ["R-FDICT"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"78bb062c0215cb48cdc9c90700062c0215\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"Error 2 \\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "78bb062c0215cb48cdc9c90700062c0215"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ADLER-0",
+      "title": "byte 0 of the checksum off by one bit: ZLIB_ERR_ADLER",
+      "covers": ["R-CHECK", "R-ADLER"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"789ccb48cdc9c957c8402701690308b1\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect data check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789ccb48cdc9c957c8402701690308b1"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ADLER-1",
+      "title": "byte 1 of the checksum off by one bit: ZLIB_ERR_ADLER",
+      "covers": ["R-CHECK", "R-ADLER"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"789ccb48cdc9c957c8402701680208b1\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect data check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789ccb48cdc9c957c8402701680208b1"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ADLER-2",
+      "title": "byte 2 of the checksum off by one bit: ZLIB_ERR_ADLER",
+      "covers": ["R-CHECK", "R-ADLER"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"789ccb48cdc9c957c8402701680309b1\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect data check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789ccb48cdc9c957c8402701680309b1"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ADLER-3",
+      "title": "byte 3 of the checksum off by one bit: ZLIB_ERR_ADLER",
+      "covers": ["R-CHECK", "R-ADLER"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"789ccb48cdc9c957c8402701680308b0\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect data check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789ccb48cdc9c957c8402701680308b0"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ADLER-SWAPPED",
+      "title": "the checksum least significant byte first: ZLIB_ERR_ADLER",
+      "covers": ["R-CHECK", "R-ADLER"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"789ccb48cdc9c957c8402701b1080368\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect data check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789ccb48cdc9c957c8402701b1080368"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ADLER-DATA",
+      "title": "a bit of the stored data flipped: ZLIB_ERR_ADLER",
+      "covers": ["R-CHECK", "R-ADLER"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"7801010500faff69656c6c6f062c0215\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incorrect data check\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "7801010500faff69656c6c6f062c0215"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-EMPTY",
+      "title": "no bytes at all: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-ZLIB-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": ""
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-HEADER",
+      "title": "a stream that ends after CMF: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-ZLIB-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"78\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "78"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-BODY",
+      "title": "a stream that ends after the header: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-ZLIB-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"789c\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789c"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-BLOCK",
+      "title": "a stream that ends inside the last block: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-ZLIB-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"789ccb48cdc9c957c84027\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789ccb48cdc9c957c84027"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-TRAILER",
+      "title": "a stream that ends before the checksum: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-ZLIB-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"789ccb48cdc9c957c8402701\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789ccb48cdc9c957c8402701"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-TRAILER-3",
+      "title": "a stream that ends one byte short of its checksum: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-ZLIB-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"789ccb48cdc9c957c8402701680308\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789ccb48cdc9c957c8402701680308"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TYPE-3",
+      "title": "block type 3: DEFLATE_ERR_BLOCK_TYPE",
+      "covers": ["R-UNZLIB-MALFORMED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"789c0700000001\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid block type\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789c0700000001"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-FAR",
+      "title": "a distance past the first byte: DEFLATE_ERR_DISTANCE",
+      "covers": ["R-UNZLIB-MALFORMED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"789c4b04420000000001\\\")).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance too far back\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789c4b04420000000001"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIMIT-EXACT",
+      "title": "65536 zero bytes with room for exactly that many",
+      "covers": ["R-UNZLIB", "R-ZLIB-LIMIT"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"78daedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a000f0001\")).hex())'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "78daedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a000f0001"
+        },
+        {
+          "int": 65536
+        }
+      ],
+      "expect": {
+        "hex": "00",
+        "repeat": 65536
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIMIT-1024",
+      "title": "65536 zero bytes past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT",
+      "covers": ["R-ZLIB-LIMIT"],
+      "source": {
+        "command": "python3 -c 'import zlib; d = zlib.decompressobj(15); r = d.decompress(bytes.fromhex(\"78daedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a000f0001\"), 1024); print(r.hex() if d.eof else \"null\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "78daedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a000f0001"
+        },
+        {
+          "int": 1024
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIMIT-MAX",
+      "title": "the largest limit there is, past the end of the output buffer",
+      "covers": ["R-UNZLIB", "R-ZLIB-LIMIT"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"789ccb48cdc9c957c8402701680308b1\")).hex())'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789ccb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 2147483647
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TRAILING",
+      "title": "one byte after the checksum: DEFLATE_ERR_TRAILING",
+      "covers": ["R-ZLIB-TRAILING"],
+      "source": {
+        "spec": "6"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789ccb48cdc9c957c8402701680308b100"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-HEADER-0",
+      "title": "levels 0 and 1 write 78 01",
+      "covers": ["R-HEADER", "R-FCHECK"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 64
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 1
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "slice",
+            "args": [
+              {
+                "call": "zlibCompress",
+                "args": [
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "var": "level"
+                  }
+                ]
+              },
+              {
+                "int": 0
+              },
+              {
+                "int": 2
+              }
+            ]
+          },
+          {
+            "op": "be16",
+            "args": [
+              {
+                "int": 30721
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-HEADER-1",
+      "title": "levels 2 to 5 write 78 5e",
+      "covers": ["R-HEADER", "R-FCHECK"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 64
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 2,
+          "max": 5
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "slice",
+            "args": [
+              {
+                "call": "zlibCompress",
+                "args": [
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "var": "level"
+                  }
+                ]
+              },
+              {
+                "int": 0
+              },
+              {
+                "int": 2
+              }
+            ]
+          },
+          {
+            "op": "be16",
+            "args": [
+              {
+                "int": 30814
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-HEADER-2",
+      "title": "level 6 writes 78 9c",
+      "covers": ["R-HEADER", "R-FCHECK"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 64
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 6,
+          "max": 6
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "slice",
+            "args": [
+              {
+                "call": "zlibCompress",
+                "args": [
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "var": "level"
+                  }
+                ]
+              },
+              {
+                "int": 0
+              },
+              {
+                "int": 2
+              }
+            ]
+          },
+          {
+            "op": "be16",
+            "args": [
+              {
+                "int": 30876
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-HEADER-3",
+      "title": "levels 7 to 9 write 78 da",
+      "covers": ["R-HEADER", "R-FCHECK"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 64
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 7,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "slice",
+            "args": [
+              {
+                "call": "zlibCompress",
+                "args": [
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "var": "level"
+                  }
+                ]
+              },
+              {
+                "int": 0
+              },
+              {
+                "int": 2
+              }
+            ]
+          },
+          {
+            "op": "be16",
+            "args": [
+              {
+                "int": 30938
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-EMPTY",
+      "title": "an empty window comes back empty at every level, whatever block type carries it",
+      "covers": ["R-ZLIB", "R-UNZLIB"],
+      "forall": [
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "unwrap",
+            "args": [
+              {
+                "call": "zlibDecompress",
+                "args": [
+                  {
+                    "call": "zlibCompress",
+                    "args": [
+                      {
+                        "op": "zeros",
+                        "args": [
+                          {
+                            "int": 0
+                          }
+                        ]
+                      },
+                      {
+                        "var": "level"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "zeros",
+            "args": [
+              {
+                "int": 0
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 10
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP",
+      "title": "what zlibCompress writes at any level, zlibDecompress reads back within a limit of exactly its length",
+      "covers": ["R-ZLIB", "R-UNZLIB"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 2048
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "unwrap",
+            "args": [
+              {
+                "call": "zlibDecompress",
+                "args": [
+                  {
+                    "call": "zlibCompress",
+                    "args": [
+                      {
+                        "var": "d"
+                      },
+                      {
+                        "var": "level"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "len",
+                    "args": [
+                      {
+                        "var": "d"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "var": "d"
+          }
+        ]
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP-MATCHES",
+      "title": "the same for data that repeats",
+      "covers": ["R-ZLIB", "R-UNZLIB"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 1024
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 32000
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "m",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "op": "%",
+                          "args": [
+                            {
+                              "op": "len",
+                              "args": [
+                                {
+                                  "var": "d"
+                                }
+                              ]
+                            },
+                            {
+                              "int": 256
+                            }
+                          ]
+                        },
+                        {
+                          "var": "n"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "d"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "==",
+          "args": [
+            {
+              "op": "unwrap",
+              "args": [
+                {
+                  "call": "zlibDecompress",
+                  "args": [
+                    {
+                      "call": "zlibCompress",
+                      "args": [
+                        {
+                          "var": "m"
+                        },
+                        {
+                          "var": "level"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "m"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "var": "m"
+            }
+          ]
+        }
+      },
+      "samples": 100
+    },
+    {
+      "kind": "property",
+      "id": "P-FLIP-HEADER",
+      "title": "any one bit of the header flipped is refused, since no power of two is a multiple of 31",
+      "covers": ["R-CHECK", "R-FCHECK"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 64
+        },
+        {
+          "name": "bit",
+          "type": "i32",
+          "min": 0,
+          "max": 15
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "op": "isNull",
+        "args": [
+          {
+            "call": "zlibDecompress",
+            "args": [
+              {
+                "op": "flipBit",
+                "args": [
+                  {
+                    "call": "zlibCompress",
+                    "args": [
+                      {
+                        "var": "d"
+                      },
+                      {
+                        "var": "level"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "bit"
+                  }
+                ]
+              },
+              {
+                "int": 70000
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-FLIP-DATA",
+      "title": "any one bit of stored data or of its checksum flipped is refused",
+      "covers": ["R-CHECK", "R-ADLER"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 512
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 2147483647
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "e",
+            "value": {
+              "call": "zlibCompress",
+              "args": [
+                {
+                  "var": "d"
+                },
+                {
+                  "int": 0
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "isNull",
+          "args": [
+            {
+              "call": "zlibDecompress",
+              "args": [
+                {
+                  "op": "flipBit",
+                  "args": [
+                    {
+                      "var": "e"
+                    },
+                    {
+                      "op": "+",
+                      "args": [
+                        {
+                          "int": 56
+                        },
+                        {
+                          "op": "%",
+                          "args": [
+                            {
+                              "var": "n"
+                            },
+                            {
+                              "op": "-",
+                              "args": [
+                                {
+                                  "op": "*",
+                                  "args": [
+                                    {
+                                      "int": 8
+                                    },
+                                    {
+                                      "op": "len",
+                                      "args": [
+                                        {
+                                          "var": "e"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "int": 56
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "int": 70000
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-CUT",
+      "title": "every proper prefix of a stream is refused",
+      "covers": ["R-ZLIB-TRUNCATED"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 256
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 4095
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "e",
+            "value": {
+              "call": "zlibCompress",
+              "args": [
+                {
+                  "var": "d"
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "isNull",
+          "args": [
+            {
+              "call": "zlibDecompress",
+              "args": [
+                {
+                  "op": "slice",
+                  "args": [
+                    {
+                      "var": "e"
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "op": "%",
+                      "args": [
+                        {
+                          "var": "n"
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "int": 70000
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-TRAILING",
+      "title": "any bytes after the checksum are refused",
+      "covers": ["R-ZLIB-TRAILING", "R-APPENDED"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 256
+        },
+        {
+          "name": "t",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 16
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "op": "isNull",
+        "args": [
+          {
+            "call": "zlibDecompress",
+            "args": [
+              {
+                "op": "concat",
+                "args": [
+                  {
+                    "call": "zlibCompress",
+                    "args": [
+                      {
+                        "var": "d"
+                      },
+                      {
+                        "var": "level"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "t"
+                  }
+                ]
+              },
+              {
+                "int": 70000
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-LIMIT",
+      "title": "a limit any amount short of the data is refused",
+      "covers": ["R-ZLIB-LIMIT"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 1024
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 4095
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "op": "isNull",
+        "args": [
+          {
+            "call": "zlibDecompress",
+            "args": [
+              {
+                "call": "zlibCompress",
+                "args": [
+                  {
+                    "var": "d"
+                  },
+                  {
+                    "var": "level"
+                  }
+                ]
+              },
+              {
+                "op": "%",
+                "args": [
+                  {
+                    "var": "n"
+                  },
+                  {
+                    "op": "len",
+                    "args": [
+                      {
+                        "var": "d"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 200
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "ZLIB_ERR_HEADER",
+      "reason": "a constant a vector or property cannot call; rows FCHECK to CINFO-15 name it"
+    },
+    {
+      "name": "ZLIB_ERR_ADLER",
+      "reason": "a constant a vector or property cannot call; the ADLER rows name it"
+    },
+    {
+      "name": "ZLIB_ERR_DICTIONARY",
+      "reason": "a constant a vector or property cannot call; row FDICT names it"
+    },
+    {
+      "name": "ZlibCompressor",
+      "reason": "the reusable form of zlibCompress, which runs it"
+    },
+    {
+      "name": "ZlibDecompressor",
+      "reason": "the reusable form of zlibDecompress, which runs it"
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 41,
+      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress pins the exact value."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 44,
+      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress pins the exact value."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 47,
+      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress pins the exact value."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 51,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 86,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 87,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 93,
+      "reason": "Range tests that let the prover drop the bounds checks below. Whether out has room for the header is the caller's window: the /* out */ form always has more, so every arm is false."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 109,
+      "reason": "Equivalent. The next line adds FCHECK, whatever brings the header to a multiple of 31, so a base one, two or three higher is made up by an FCHECK that much lower: 0x01, 0x5e, 0x9c and 0xda come out the same for the four values of flevel."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 110,
+      "reason": "Equivalent. The outer remainder matters only where 0x7800 + flg is already a multiple of 31, and for the four values of flevel it leaves 30, 1, 3 and 5."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 115,
+      "reason": "Whether out has room for the trailer. The /* out */ form always has more and starts at a nonzero index, so the deflate stream's end is positive and well inside out for every input a row can name."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 121,
+      "reason": "The mutant tests for a value below -1. adler32 answers -1 only for a window outside src, which line 86 has already refused, so no input reaches either. The mutants that take an Adler-32 of 0 for an error are killed by STORE-ADLER-ZERO."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 131,
+      "reason": "Range tests that let the prover drop the bounds checks on the trailer's four stores. Line 115 has already found room for them, so every arm is false."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 177,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 178,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 179,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 180,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 181,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 182,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 207,
+      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 215,
+      "reason": "The length arm only refuses a stream of under two bytes, and the arms after it are range tests for the prover. A shorter or longer cut is refused by a later test as well, and every refusal reads as null."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 227,
+      "reason": "Equivalent. Where limit is the room left, at + limit is outEnd already."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 231,
+      "reason": "reset on a new Inflater changes nothing, and zlibDecompress makes a new one for each call. Reuse of one ZlibDecompressor is out of this contract's scope; tests/link/std_compress covers it."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 240,
+      "reason": "A trailer of fewer than four bytes is refused by this test or, past it, by the Adler-32 or trailing-bytes test, and every refusal reads as null. The arms on q are range tests for the prover."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 247,
+      "reason": "The mutant tests for a value below -1. adler32Range answers -1 only for a range outside out, and inflateAll has just written that range, so no input reaches either. The mutants that take an Adler-32 of 0 for an error are killed by ADLER-ZERO."
+    }
+  ]
+}
