@@ -460,7 +460,8 @@ for the PostgreSQL client, and `std-compress-deflate`, `std-compress-inflate`,
 `std-compress-checksum` and `std-compress-gzip` for `nish/compress`, which all
 read the same 64 KiB of generated text, and `std-term-frame`, `std-raster` and `std-synth` for
 the terminal's `Screen`, `nish/raster`, `nish/synth` and the `nish/host` modules
-a browser game draws and plays through, `sound-parts` for every part of `nish/sound/parts` over
+a browser game draws and plays through, `sound-foley` for every kind of sound
+`nish/sound/foley` and `nish/sound/effects` make, `sound-parts` for every part of `nish/sound/parts` over
 blocks of 128 samples, `std-temporal-arith`, `std-temporal-format` and
 `std-temporal-parse` for `nish/temporal`'s arithmetic, writers and readers, `std-base64-encode` for
 `nish/base64`, `std-math-kernel` for `nish/math`'s kernels and exact decimal readers, `std-yaml-parse` for
