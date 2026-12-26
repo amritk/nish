@@ -125,6 +125,7 @@ const WRITES_MLDSA = [
   "tests/link/net_http_direct_strict/main.ts",
   "tests/link/net_http_fetch/main.ts",
   "tests/link/net_http_fetch_f64/main.ts",
+  "tests/link/net_http_fetch_no_panic/main.ts",
   "tests/link/net_http_fetch_tls/main.ts",
   "tests/link/net_http_server/main.ts",
   "tests/link/net_http_server_bad_limit/main.ts",
