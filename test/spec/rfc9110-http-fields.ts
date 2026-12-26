@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: cbfd6d79173e45a56490479b1766697f02ca7ce168ab8473da2049811c899673
+// vector-contract-sha256: 7edd1a89f3ad0424c34313f73ce6f308d3ba469e2e8e2d9bb3a8da14fbd7222b
 
 import { Suite } from "nish/testing";
 import { httpDateWrite, httpFieldNameValid, httpFieldValueValid } from "nish/net/http-fields";
@@ -2474,7 +2474,7 @@ const clause_P_DATE_DAY = (t: Suite): boolean => {
  *   IMF-fixdate format.
  */
 const clause_P_DATE_ERA = (t: Suite): boolean => {
-  const table_n: i64[] = [(toI64(0) + 240779519997), toI64(0), toI64(1), (toI64(0) + 240779519999), (toI64(0) + 240779520000), (toI64(0) + 240779519987), toI64(16), (toI64(0) + 93240016474), (toI64(0) + 240779519990), (toI64(0) + 231016254970), (toI64(0) + 186579564658), toI64(6), (toI64(0) + 187722445013), (toI64(0) + 152372745768), (toI64(0) + 140535775688), (toI64(0) + 156884281557), (toI64(0) + 56300214588), (toI64(0) + 53467008531), (toI64(0) + 240364701025), (toI64(0) + 240779519994), (toI64(0) + 178562642289), toI64(12), (toI64(0) + 199497587000), (toI64(0) + 166932308951), (toI64(0) + 115017532093), (toI64(0) + 171619273033), toI64(15), toI64(11), (toI64(0) + 157205020363)];
+  const table_n: i64[] = [(toI64(0) + 240779519996), toI64(0), toI64(1), (toI64(0) + 240779519998), (toI64(0) + 240779519999), (toI64(0) + 240779519986), toI64(16), (toI64(0) + 93301784241), (toI64(0) + 240779519989), (toI64(0) + 231078480981), (toI64(0) + 186580888139), toI64(6), (toI64(0) + 187768005660), (toI64(0) + 152395153556), (toI64(0) + 140585005883), (toI64(0) + 156943635222), (toI64(0) + 56364297726), (toI64(0) + 53535493412), (toI64(0) + 240422630222), (toI64(0) + 240779519993), (toI64(0) + 178586871115), toI64(12), (toI64(0) + 199554316867), (toI64(0) + 166963926995), (toI64(0) + 115049744397), (toI64(0) + 171691811499), toI64(15), toI64(11), (toI64(0) + 157218968601)];
   for (let i: i32 = 0; i < 29 && i < table_n.length; i += 1) {
     const r_n: i64 = table_n[i];
     const v_n: i64 = r_n;

@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/net/http-fields — field names, field values and HTTP-date",
     "main": "rfc9110-http-fields",
-    "sha256": "6c6807d577423bc7cedcd4486cb7e7c531a2c6c1b6d51a9e1a2b1e5ddab51fbe"
+    "sha256": "c6bbd014f1c00821805c3025fdcc497b9c6c304a45bd65f9485618ec65901ef1"
   },
   "sources": [
     {
@@ -2821,7 +2821,7 @@
           "name": "n",
           "type": "i64",
           "min": 0,
-          "max": 240779520000
+          "max": 240779519999
         }
       ],
       "assert": {

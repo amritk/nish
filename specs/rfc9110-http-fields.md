@@ -169,7 +169,7 @@ forall (d: i64 /* 0..2932896 */, s: i64 /* 0..86399 */) => unwrap(httpDateWrite(
 
 ~~~ ts-property
 // P-DATE-ERA covers R-DATE — the calendar repeats every 400 years, 146097 days, weekday included
-forall (n: i64 /* 0..240779520000 */) => unwrap(httpDateWrite(n + 12622780800)).slice(0, 12) === unwrap(httpDateWrite(n)).slice(0, 12) && unwrap(httpDateWrite(n + 12622780800)).slice(16, 29) === unwrap(httpDateWrite(n)).slice(16, 29)
+forall (n: i64 /* 0..240779519999 */) => unwrap(httpDateWrite(n + 12622780800)).slice(0, 12) === unwrap(httpDateWrite(n)).slice(0, 12) && unwrap(httpDateWrite(n + 12622780800)).slice(16, 29) === unwrap(httpDateWrite(n)).slice(16, 29)
 ~~~
 
 ## Seconds Without a Date {#date-bad}
