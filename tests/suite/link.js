@@ -5223,13 +5223,23 @@ export const cImportSections = () => {
         sqlite.status === 0 &&
           sqliteText.includes("declare function sqlite3_open(filename: string, ppDb: OutPtr): i32\n") &&
           sqliteText.includes("export const SQLITE_OK: i32 = 0\n") &&
-          sqliteText.includes(" *   sqlite3_exec: parameter `callback` is a function pointer\n") &&
+          sqliteText.includes(
+            "declare function sqlite3_exec(arg0: CPtr, sql: string, callback: " +
+              "(arg0: CPtr | null, arg1: i32, arg2: CPtr | null, arg3: CPtr | null) => i32, "
+          ) &&
+          sqliteText.includes("export declare const sqlite3_version: CAddress\n") &&
           sqliteText.includes(" *   SQLITE_TRANSIENT: not an integer constant\n"),
         shown(sqlite)
       )
       fs.writeFileSync(
         sqliteModule,
-        `${sqliteText}
+        `import { readCString } from "nish:unsafe"
+${sqliteText}
+function columns(ctx: CPtr | null, n: i32, values: CPtr | null, names: CPtr | null): i32 {
+  console.log(\`\${n} columns\`)
+  return 0
+}
+
 export const main = (): i32 => {
   const out = new OutPtr()
   if (sqlite3_open(":memory:", out) !== SQLITE_OK) {
@@ -5241,16 +5251,37 @@ export const main = (): i32 => {
   }
   const v = sqlite3_libversion()
   console.log(v === null ? "none" : v === SQLITE_VERSION ? "version matches" : "version differs")
+  console.log(readCString(sqlite3_version) === SQLITE_VERSION ? "array matches" : "array differs")
+  console.log(\`exec \${sqlite3_exec(db, "select 1, 2 union all select 3, 4", columns, null, out)}\`)
   console.log(\`close \${sqlite3_close(db)}\`)
   return 0
 };
 `
       )
-      const sqliteRun = spawnNish(["run", sqliteModule], { encoding: "utf8" })
+      const sqliteRun = spawnNish(["run", "--allow-panics", sqliteModule], { encoding: "utf8" })
       check(
-        "c-import: the sqlite3.h module links and opens an in-memory database",
-        sqliteRun.status === 0 && sqliteRun.stdout === "version matches\nclose 0\n",
+        "c-import: the sqlite3.h module links, opens a database, reads its version array and runs a callback",
+        sqliteRun.status === 0 &&
+          sqliteRun.stdout === "version matches\narray matches\n2 columns\n2 columns\nexec 0\nclose 0\n",
         shown(sqliteRun)
+      )
+
+      // The callback case's module is what its Regenerate line writes.
+      const callbacksCase = path.join(root, "tests", "link", "c_import_callbacks")
+      const callbacksDir = path.join(cImportDir, "callbacks")
+      fs.cpSync(path.join(callbacksCase, "c"), path.join(callbacksDir, "c"), { recursive: true })
+      const callbacksText = fs.readFileSync(path.join(callbacksCase, "visits.ts"), "utf8")
+      const callbacksLine =
+        callbacksText.split("\n").find((line) => line.startsWith("// Regenerate: nish ")) ?? ""
+      const callbacksRun = spawnNish(callbacksLine.slice("// Regenerate: nish ".length).split(" "), {
+        cwd: callbacksDir,
+        encoding: "utf8",
+      })
+      check(
+        "c-import: the callback case's module is what its Regenerate line writes",
+        callbacksRun.status === 0 &&
+          fs.readFileSync(path.join(callbacksDir, "visits.ts"), "utf8") === callbacksText,
+        shown(callbacksRun)
       )
 
       // WP99 S0: `scripts/interop-survey.mjs` over the vendored headers, whose
@@ -5260,11 +5291,15 @@ export const main = (): i32 => {
       // change that binds less, types less or makes a bound call cost more
       // than C's fails here. A call is at C's cost when its caller's IR names
       // nothing but the C function (`interop-survey.mjs` → "at C's cost"); the
-      // one cost left is the copy a `const char *` result is made into a
-      // `string` with, which is what keeps it valid after C frees it.
+      // two costs left are the copy a `const char *` result is made into a
+      // `string` with, which is what keeps it valid after C frees it, and the
+      // two counters a call that hands C a function moves, which are how a
+      // call C makes later is caught. S25 raised the untyped ceilings: they
+      // count the functions it bound, whose callbacks and `void *` user data
+      // hold a `CPtr`, and no function bound before it gained one.
       const INTEROP_PINS = {
-        "runtime/sqlite/sqlite3.h": { bound: 243, typed: 67, untypedPositions: 243, atCost: 222 },
-        "tests/c-import/survey.h": { bound: 29, typed: 22, untypedPositions: 7, atCost: 28 },
+        "runtime/sqlite/sqlite3.h": { bound: 289, typed: 69, untypedPositions: 394, atCost: 222 },
+        "tests/c-import/survey.h": { bound: 30, typed: 22, untypedPositions: 10, atCost: 28 },
       }
       const surveyRun = spawnSync(
         process.execPath,
@@ -5297,16 +5332,20 @@ export const main = (): i32 => {
           )
         )
         check(
-          `interop survey: every bound ${header} call is measured, and only a string result costs more than C's call`,
+          `interop survey: every bound ${header} call is measured, and only a string result or a callback costs more than C's call`,
           row !== undefined &&
             row.atCost + row.costs.length === row.bound &&
-            row.costs.every((c) => c.cost === "calls @nish.ffi.str" && /^string( \| null)?$/.test(c.result)),
+            row.costs.every(
+              (c) =>
+                (c.cost === "calls @nish.ffi.str" && /^string( \| null)?$/.test(c.result)) ||
+                /^calls (@interop_callback_\d+\$\.cb\.(depth|live)(, |$))+$/.test(c.cost)
+            ),
           JSON.stringify(row === undefined ? null : row.costs)
         )
       }
       const surveyRow = surveyed.find((r) => r.header === "tests/c-import/survey.h")
       check(
-        "interop survey: survey.h's opaque handle and out classes call at C's cost, and survey_name copies its string",
+        "interop survey: survey.h's opaque handle and out classes call at C's cost, survey_name copies its string and survey_on_event counts its callback",
         surveyRow !== undefined &&
           [
             "survey_lock_new",
@@ -5316,7 +5355,7 @@ export const main = (): i32 => {
             "survey_count",
             "survey_norm",
           ].every((name) => surveyRow.atCostNames.includes(name)) &&
-          surveyRow.costs.map((c) => c.name).join() === "survey_name",
+          surveyRow.costs.map((c) => c.name).join() === "survey_name,survey_on_event",
         JSON.stringify(surveyRow === undefined ? null : surveyRow.costs)
       )
 

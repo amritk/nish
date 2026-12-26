@@ -4223,7 +4223,7 @@ struct StructInfo (class) size=224 align=8 exported
   method hasMember -> @StructInfo.hasMember
   method signature -> @StructInfo.signature
   method methodTemplate -> @StructInfo.methodTemplate
-struct CGlobalInfo (class) size=40 align=8 exported
+struct CGlobalInfo (class) size=48 align=8 exported
   field name: string index=0 offset=0
   field type: i32 index=1 offset=8
   field mutable: boolean index=2 offset=12
@@ -4231,6 +4231,7 @@ struct CGlobalInfo (class) size=40 align=8 exported
   field decl: Node index=4 offset=16
   field origin: SourceFile index=5 offset=24
   field layout: StructInfo | null index=6 offset=32
+  field address: boolean index=7 offset=40
   constructor -> @CGlobalInfo.constructor
 struct CGlobalWrite (class) size=24 align=8 exported
   field info: CGlobalInfo index=0 offset=0
@@ -4877,7 +4878,7 @@ function StructInfo.methodTemplate(this: StructInfo, name: string): TemplateInfo
 function CGlobalInfo.constructor(this: CGlobalInfo, name: string, type: i32, mutable: boolean, decl: Node, origin: SourceFile): void -> @CGlobalInfo.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: decl mutable name origin type
-  pointer this: size=40 writesThrough=true captured=false
+  pointer this: size=48 writesThrough=true captured=false
   pointer decl: size=40 writesThrough=true captured=true
   pointer origin: size=56 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -4885,7 +4886,7 @@ function CGlobalWrite.constructor(this: CGlobalWrite, info: CGlobalInfo, source:
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: at info source
   pointer this: size=24 writesThrough=true captured=false
-  pointer info: size=40 writesThrough=true captured=true
+  pointer info: size=48 writesThrough=true captured=true
   pointer source: size=56 writesThrough=true captured=true
   pointer at: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -5265,7 +5266,7 @@ function CheckedProgram.addCGlobal(this: CheckedProgram, name: string, info: CGl
   escaping: info name
   calls: StringMap.set nish_array_grow
   pointer this: size=1120 writesThrough=false captured=false
-  pointer info: size=40 writesThrough=true captured=true
+  pointer info: size=48 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -1:5 StringMap.set -> @StringMap.set
 function CheckedProgram.bindCGlobal(this: CheckedProgram, id: i32, info: CGlobalInfo): void -> @CheckedProgram.bindCGlobal [exported method]
@@ -5274,7 +5275,7 @@ function CheckedProgram.bindCGlobal(this: CheckedProgram, id: i32, info: CGlobal
   escaping: id info
   calls: nish_array_grow nish_panic_index
   pointer this: size=1120 writesThrough=false captured=false
-  pointer info: size=40 writesThrough=true captured=true
+  pointer info: size=48 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -2:11 none: CGlobalInfo | null (const)
 function CheckedProgram.cGlobalAt(this: CheckedProgram, id: i32): CGlobalInfo | null -> @CheckedProgram.cGlobalAt [exported method]

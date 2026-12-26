@@ -1699,7 +1699,7 @@ export class StructInfo {
  */
 export class CGlobalInfo {
   name: string
-  /** What the name reads as: the declared type, or `CPtr` where `layout` is set. */
+  /** What the name reads as: the declared type, or `CPtr` where `layout` or `address` is set. */
   type: i32
   /** `declare let`: the program may write it. */
   mutable: boolean
@@ -1713,6 +1713,8 @@ export class CGlobalInfo {
    * as its address and `readStruct` copies it out.
    */
   layout: StructInfo | null
+  /** `declare const x: CAddress` (WP99 S25): C's variable is an array, and the name reads as its address. */
+  address: boolean
 
   constructor(name: string, type: i32, mutable: boolean, decl: Node, origin: SourceFile) {
     this.name = name
@@ -1722,6 +1724,7 @@ export class CGlobalInfo {
     this.decl = decl
     this.origin = origin
     this.layout = null
+    this.address = false
   }
 }
 

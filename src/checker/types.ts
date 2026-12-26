@@ -64,6 +64,12 @@ export const T_CPTR: i32 = 14
  * and `Int32Array` are, so `builtinTypeName` refuses `type CPtr = ...` outright.
  */
 export const CPTR_NAME: string = "CPtr"
+/**
+ * WP99 S25: `CAddress`, the type of a `declare const` whose C variable is an
+ * array. It is a spelling and not a type of the table: the name it declares
+ * reads as a `CPtr`, the array's address, so nothing else may be of it.
+ */
+export const CADDRESS_NAME: string = "CAddress"
 /** The first id a `TypeTable` hands out; everything below is fixed. */
 const T_FIRST_DERIVED: i32 = 15
 

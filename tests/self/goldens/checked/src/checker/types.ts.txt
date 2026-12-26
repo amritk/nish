@@ -30,6 +30,7 @@ const T_STRING: i32 = 12 [exported]
 const T_VOID: i32 = 13 [exported]
 const T_CPTR: i32 = 14 [exported]
 const CPTR_NAME: string = "CPtr" [exported]
+const CADDRESS_NAME: string = "CAddress" [exported]
 const T_FIRST_DERIVED: i32 = 15
 const K_ARRAY: i32 = 15 [exported]
 const K_STRUCT: i32 = 16 [exported]

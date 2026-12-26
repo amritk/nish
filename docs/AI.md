@@ -1522,7 +1522,7 @@ export const main = (): i32 => {
 ```
 
 - **What crosses.** A parameter is a scalar, a `CPtr`, a `string`, a buffer
-  with its count or a `declare class`; a return is a scalar, `void`, a `CPtr`,
+  with its count, a `declare class` or a callback; a return is a scalar, `void`, a `CPtr`,
   a `string` or an opaque `declare class`. Any other array, a Nish class and an interface are refused.
 - **A buffer** is a `u8[]`, `u16[]`, `u32[]`, `i32[]` or `f32[]`, `readonly` for
   C's `const`, never `| null` (NL2552). Each run of adjacent buffers, all
@@ -1534,6 +1534,10 @@ export const main = (): i32 => {
   out with `indexOf("\u0000")`. **A `string` result is copied** and never
   freed. Declare it `string | null` with `??`, since a `NULL` would panic; one
   the caller must `free` is `CPtr | null`.
+- **A callback** is a parameter `(row: CPtr | null, n: i32) => i32`, passed a
+  top-level function by name, not an arrow or a variable. C may call it only
+  during the call (`ffi-callback` panic). `null` needs the parameter declared
+  `((…) => …) | null` (NL2940).
 - **A `declare class`** is a C struct in declaration order: fixed-width
   integers, `f32`, `f64`, `CPtr` and nested ones, fields only, no `number`
   (NL2755). One with fields stays in its module, out of every exported
@@ -1543,7 +1547,9 @@ export const main = (): i32 => {
 - **A C variable** is `declare const name: T` (read) or `declare let name: T`
   (read and write), with no initialiser. Copy it to a local before a `!== null`
   test. A `char *` is a `CPtr`; `errno` is `cErrno()`. An import of one only
-  reads it (NL2929): the declaring module writes it. A struct is
+  reads it (NL2929): the declaring module writes it. An array
+  is `declare const table: CAddress`, its address, read with `readCString` or
+  `readCBytes` and never assigned (NL2942). A struct is
   `declare const origin: Point & CPtr`, copied by `readStruct(origin)` and not
   exported (NL2930). No write in a program with threads (NL3069), and no C
   variable at all on wasm32 (NL2920).

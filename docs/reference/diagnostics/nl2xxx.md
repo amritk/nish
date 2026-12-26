@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 930 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 933 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16661,7 +16661,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…, and a callback a declared C function takes is never null, and its parameters are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls
+…, and the parameters of a callback a declared C function takes are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls
 ```
 
 ## NL2883
@@ -17131,7 +17131,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…, and a C variable is a scalar, a `CPtr` or a `declare class`
+…, and a C variable is a scalar, a `CPtr`, a `CAddress` or a `declare class`
 ```
 
 ## NL2928
@@ -17542,4 +17542,28 @@ export const main = (): i32 => {
 
 ```log
 A `Buf` opened from `g` cannot outlive it, and here it would: `g` closes at the end of its block, on line 32. Open both in one block, borrow the lender as a parameter, or move both into one handle class that declares the lender's field first
+```
+
+## NL2940
+
+The message of an error contains:
+
+```log
+… takes: its parameter has no `| null`, because nothing says C tests it before calling it; pass a function, or declare the parameter `| null` where C documents `NULL`
+```
+
+## NL2941
+
+The message of an error contains:
+
+```log
+` is only the whole type of a `declare const`: it says that C's variable of that name is an array, whose address the name reads as, so a value that holds one is a `
+```
+
+## NL2942
+
+The message of an error contains:
+
+```log
+` because it is a `CAddress`, the address of a C array, and C assigns no array: `writeCBytes` writes the bytes of one C left writable
 ```

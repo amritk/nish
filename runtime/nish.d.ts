@@ -6396,6 +6396,36 @@ declare interface CPtr {
 }
 
 /**
+ * `CAddress`: the type of a `declare const` whose C variable is an array. The
+ * name reads as the array's address, a `CPtr` that is never null, and reading
+ * it loads nothing.
+ *
+ * ```ts
+ * import { readCString } from "nish:unsafe";
+ *
+ * declare const sqlite3_version: CAddress; // extern const char sqlite3_version[];
+ *
+ * export function main(): i32 {
+ *   console.log(readCString(sqlite3_version));
+ *   return 0;
+ * }
+ * ```
+ *
+ * The declaration says nothing about the array's length or its elements, so
+ * the program reads them as C documents them: `readCString` for text that ends
+ * in a NUL, `readCBytes(name, n)` for `n` bytes. Declaring a pointer variable
+ * (`extern char *p`) as `CAddress` reads the pointer's own bytes instead of
+ * what it points to; that one is a `CPtr`.
+ *
+ * It is written nowhere else: a local, a parameter or a field that holds the
+ * address is a `CPtr` (`` `CAddress` is only the whole type of a `declare
+ * const` ``). The name is never assigned to; `writeCBytes` writes the bytes of
+ * an array C left writable. A wasm32 build refuses it, as it does every C
+ * variable.
+ */
+declare interface CAddress extends CPtr {}
+
+/**
  * `HostHandle<"kind">`: an object the page holds (a canvas, a GPU buffer, a
  * node), passed to and from a host module's functions as the small integer the
  * page's table keys it by (docs/LANGUAGE.md -> Host modules). It is an `i32` in

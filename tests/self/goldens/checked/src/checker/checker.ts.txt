@@ -5245,7 +5245,7 @@ function Checker.bindCGlobalImport(this: Checker, index: i32, info: CGlobalInfo)
   escaping: index info
   calls: CheckContext.error CheckedProgram.addCGlobal Checker.nameTaken StringSet.has nish_panic_index nish_str_concat
   pointer this: size=40 writesThrough=false captured=false passedTo=Checker.nameTaken#0
-  pointer info: size=40 writesThrough=true captured=true passedTo=CheckedProgram.addCGlobal#2
+  pointer info: size=48 writesThrough=true captured=true passedTo=CheckedProgram.addCGlobal#2
   stackSites=0 stackLocals=0
   local -12:11 imp: ImportBinding (const)
   local -11:11 localName: string (const)

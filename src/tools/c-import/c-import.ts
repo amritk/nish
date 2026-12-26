@@ -24,7 +24,7 @@
 // written.
 //
 // The output uses only what the language already has (§2.1). What it cannot
-// say — a function pointer, a variadic, a struct by value — is
+// say — a function pointer it returns, a variadic, a struct by value — is
 // left out and listed in the `Not bound` block at the end, with the reason,
 // so the file says what the library offers that the binding does not. The
 // target's data model is written in the header comment, and
@@ -250,6 +250,7 @@ const isClassReserved = (name: string): boolean =>
   name === "isize" ||
   name === "usize" ||
   name === "CPtr" ||
+  name === "CAddress" ||
   name === "Array" ||
   name === "Map" ||
   name === "Set" ||
@@ -714,6 +715,10 @@ class CType {
   alignedBase: boolean = false
   /** The scalar is an enum's: its size is the C compiler's choice (`-fshort-enums`), so it is no buffer element. */
   enumBase: boolean = false
+  /** For a function pointer C calls or `BASE_FUNC`: the spelling of its result, or empty when `reason` says why no callback is one. */
+  result: string = ""
+  /** And of its parameter list, without the parentheses. */
+  params: string = ""
   /** For `BASE_ARRAY`: the element count of `T [N]`, or -1 when it is not one plain length. */
   length: i32 = -1
   /** For `BASE_ARRAY` with a `length`: the element's spelling, `T`. */
@@ -774,6 +779,77 @@ const firstDeclarator = (spelling: string): i32 => {
     return caret
   }
   return caret >= 0 && caret < star ? caret : star
+}
+
+/**
+ * The type of a function with parameters `list` and result `result`, both as
+ * clang spells them, or of a pointer to one.
+ */
+const functionType = (base: i32, result: string, list: string): CType => {
+  const fn = new CType()
+  fn.base = base
+  if (!list.startsWith("(") || closingParen(list, 0) !== list.length - 1) {
+    fn.reason = "a function pointer"
+    return fn
+  }
+  fn.result = trimSpaces(result)
+  fn.params = trimSpaces(list.slice(1, list.length - 1))
+  return fn
+}
+
+/**
+ * The pointer to a function whose `(*` or `(^` is at `star`, closed at
+ * `close`. Only qualifiers of the pointer itself leave it one a callback is
+ * passed as: anything else in the group is a type around the pointer.
+ */
+const functionPointer = (spelling: string, star: i32, close: i32): CType => {
+  const group = spelling.slice(star + 2, close)
+  let why = ""
+  if (spelling.indexOf("(^") === star) {
+    why = "a block"
+  } else if (group.indexOf("(") >= 0) {
+    why = "a pointer to a function that returns a function pointer"
+  } else if (group.indexOf("*") >= 0) {
+    why = "a pointer to a function pointer"
+  }
+  if (why.length > 0) {
+    const other = new CType()
+    other.base = BASE_FNPTR
+    other.reason = why
+    return other
+  }
+  const fn = functionType(BASE_FNPTR, spelling.slice(0, star), trimSpaces(spelling.slice(close + 1)))
+  fn.nullable = hasWord(group, "_Nullable")
+  fn.nonnull = hasWord(group, "_Nonnull")
+  return fn
+}
+
+/** `spelling` without a leading `const`. */
+const withoutConst = (spelling: string): string =>
+  spelling.startsWith("const ") ? spelling.slice(6) : spelling
+
+/** Whether `t` is one pointer to a function, spelled or through a typedef of either. */
+const isFunctionPointer = (t: CType): boolean =>
+  (t.base === BASE_FNPTR && t.pointers === 0) || (t.base === BASE_FUNC && t.pointers === 1)
+
+/** The parameters of `list`, a C parameter list without its parentheses, split at its own commas. */
+const splitParams = (list: string): string[] => {
+  const out: string[] = []
+  let depth = 0
+  let from = 0
+  for (let i = 0; i < list.length; i++) {
+    const c = list.charCodeAt(i)
+    if (c === 40 || c === 91) {
+      depth++
+    } else if (c === 41 || c === 93) {
+      depth--
+    } else if (c === 44 && depth === 0) {
+      out.push(trimSpaces(list.slice(from, i)))
+      from = i + 1
+    }
+  }
+  out.push(trimSpaces(list.slice(from)))
+  return out
 }
 
 /** A refused type with its reason. */
@@ -966,7 +1042,9 @@ const ownQualifiers = (spelling: string): string => {
     own = own.slice(star + 1)
     star = own.indexOf("*")
   }
-  return own
+  // `int *volatile[3]`: the brackets touch the last word.
+  const bracket = own.indexOf("[")
+  return bracket >= 0 ? own.slice(0, bracket) : own
 }
 
 /**
@@ -1955,7 +2033,7 @@ class Importer {
       v.doc = this.docOf(node)
     }
     // The first declaration with a type to say wins: a composite type only
-    // completes an array, which is refused either way.
+    // completes an array, whose address is the same whatever its length.
     if (v.qualType.length === 0) {
       v.qualType = this.qualType(node)
       v.desugared = this.desugaredType(node)
@@ -2089,6 +2167,12 @@ class Importer {
       return "!a `volatile` variable, which a load the optimizer may merge cannot read"
     }
     const t = this.resolve(v.qualType)
+    if (t.base === BASE_ARRAY && t.pointers === 0) {
+      // C assigns no array, so its name is a `const` whatever C says of the elements.
+      return this.volatileElements(v.qualType)
+        ? "!an array of `volatile` elements, which a load the optimizer may merge cannot read"
+        : `export declare const ${this.word(v.name, AS_IDENT)}: CAddress`
+    }
     const type = this.variableType(t)
     if (type.startsWith("!")) {
       return type
@@ -2189,9 +2273,25 @@ class Importer {
     }
     const open = spelling.indexOf("[")
     const element = trimSpaces(open >= 0 ? spelling.slice(0, open) : spelling)
-    const named = element.startsWith("const ") ? element.slice(6) : element
-    const index = this.typedefs.get(named, -1)
+    const index = this.typedefs.get(withoutConst(element), -1)
     return index >= 0 && index < this.typedefTypes.length && this.isVolatile(this.typedefTypes[index])
+  }
+
+  /** Whether the array type `spelling` has elements that are `volatile`, or structs that hold a field that is. */
+  volatileElements(spelling: string): boolean {
+    if (this.isVolatile(spelling)) {
+      return true
+    }
+    const open = spelling.indexOf("[")
+    const element = this.resolve(trimSpaces(open >= 0 ? spelling.slice(0, open) : spelling))
+    if (open < 0 && element.base === BASE_ARRAY) {
+      // A typedef of an array: what it names has the brackets.
+      const index = this.typedefs.get(withoutConst(spelling), -1)
+      return index >= 0 && index < this.typedefTypes.length && this.volatileElements(this.typedefTypes[index])
+    }
+    return (
+      element.base === BASE_RECORD && element.pointers === 0 && this.holdsVolatile(this.recordOf(element.tag))
+    )
   }
 
   readRecord(node: i32, inHeader: boolean): void {
@@ -2604,6 +2704,12 @@ class Importer {
       return refusedType("an unnamed struct, union or enum")
     }
     const star = firstDeclarator(spelling)
+    const paren = spelling.indexOf("(")
+    if (paren >= 0 && paren !== star) {
+      // `void (int (*)(int))`: a function, whose parameter's declarator is no
+      // part of its own.
+      return functionType(BASE_FUNC, spelling.slice(0, paren), spelling.slice(paren))
+    }
     if (star >= 0) {
       // Clang writes the declarator inside the first `(*` group, and what
       // follows the group says what the pointer is to: `void (*[4])(int)` is
@@ -2628,14 +2734,7 @@ class Importer {
         }
         return refusedType("a pointer to an array")
       }
-      const fn = new CType()
-      fn.base = BASE_FNPTR
-      return fn
-    }
-    if (spelling.indexOf("(") >= 0) {
-      const fn = new CType()
-      fn.base = BASE_FUNC
-      return fn
+      return functionPointer(spelling, star, close)
     }
     const open = spelling.indexOf("[")
     if (open >= 0) {
@@ -3053,8 +3152,67 @@ class Importer {
     return name
   }
 
+  /**
+   * The Nish type of a parameter that is the function pointer `t`: the lent
+   * callback (WP66 S6) of its signature, or `!` and the reason it has none.
+   * `| null` is written only where the header or the overrides say C takes
+   * `NULL`. C does not say whether a pointer it passes may be null, so the
+   * callback's own always may.
+   */
+  callbackType(t: CType, orNull: boolean): string {
+    if (t.reason.length > 0) {
+      return `!${t.reason}`
+    }
+    if (t.params.length === 0) {
+      return "!a callback declared without a prototype, so its parameters are unknown"
+    }
+    const list = new StringBuilder()
+    if (t.params !== "void") {
+      let i = 0
+      for (const spelling of splitParams(t.params)) {
+        if (spelling === "...") {
+          return "!a variadic callback"
+        }
+        const type = this.callbackValue(this.resolve(spelling))
+        if (type.startsWith("!")) {
+          return `!a callback that takes ${type.slice(1)}`
+        }
+        list.add(`${i > 0 ? ", " : ""}arg${i}: ${type}`)
+        i++
+      }
+    }
+    const result = this.resolve(t.result)
+    const isVoid = result.base === BASE_VOID && result.pointers === 0
+    const gives = isVoid ? "void" : this.callbackValue(result)
+    if (gives.startsWith("!")) {
+      return `!a callback that returns ${gives.slice(1)}`
+    }
+    if (gives.startsWith("CPtr")) {
+      return "!a callback that returns a pointer"
+    }
+    const signature = `(${list.toText()}) => ${gives}`
+    return orNull ? `(${signature}) | null` : signature
+  }
+
+  /** The Nish type of a value of type `t` that a callback takes or returns, or `!` and the reason it has none. */
+  callbackValue(t: CType): string {
+    if (t.base === BASE_REFUSED) {
+      return `!${t.pointers > 0 ? "a pointer to " : ""}${t.reason}`
+    }
+    if (t.pointers === 0 && t.base === BASE_RECORD) {
+      return `!a ${t.tag.startsWith("union") ? "union" : "struct"} by value`
+    }
+    if (t.pointers === 1 && t.base === BASE_FUNC) {
+      return "!a function pointer"
+    }
+    return t.pointers > 0 ? "CPtr | null" : this.valueType(t)
+  }
+
   /** The Nish type of a parameter of type `t`, or `!` and the reason it has none. */
   paramType(t: CType, nullable: boolean, nonnull: boolean): string {
+    if (isFunctionPointer(t)) {
+      return this.callbackType(t, (nullable || t.nullable) && !nonnull && !t.nonnull)
+    }
     if (t.pointers === 0) {
       if (t.base === BASE_VOID) {
         return "!`void`"
@@ -3111,9 +3269,6 @@ class Importer {
         return `${this.word(this.records[index].className, AS_IDENT)}${orNull}`
       }
       return `CPtr${orNull}`
-    }
-    if (t.base === BASE_FUNC) {
-      return "!a function pointer"
     }
     return "!a pointer to an array"
   }
@@ -4150,7 +4305,7 @@ class Importer {
       buffer = this.doc.string(bufferAt)
     }
     const t = this.resolve(f.paramTypes[at])
-    if (nullable && t.pointers === 0) {
+    if (nullable && t.pointers === 0 && t.base !== BASE_FNPTR) {
       this.fail(`overrides: ${this.paramWhere(f, param)} is not a pointer, so it cannot be nullable`, 1)
       return
     }

@@ -1,0 +1,11 @@
+// WP99 S25: `CAddress` names a C array, whose address is fixed, so it is the
+// type of a `declare const` and of nothing else.
+declare let moved: CAddress
+declare const maybe: CAddress | null
+declare const many: Array<CAddress>
+declare function take(p: CAddress): void
+declare function give(): CAddress
+
+const echo = (p: CAddress): i32 => 0
+
+export const main = (): i32 => 0
