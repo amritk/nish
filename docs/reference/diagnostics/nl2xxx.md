@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 929 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 930 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -17488,4 +17488,58 @@ export const main = (): i32 => {
 
 ```log
 this call of `read` through `Dyn<Reader>` can reach `Keeps.read`, which keeps `p`, and `Reads.read`, which does not, so whichever class runs, the call would allocate `p` in the arena; `Keeps.read` is in the set through `r = new Keeps()` (nl2938_dyn_escape_join.ts:37): call `Keeps.read` on its own class, or keep that class out of the `Dyn` this call reads
+```
+
+## NL2939
+
+The message of an error contains:
+
+```log
+…` cannot outlive it, and here it would: …
+```
+
+[`nl2939_handle_tie.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2939_handle_tie.ts):
+
+```ts
+// WP99 S22: a handle opened from a lent handle is tied to it. The `using` in
+// `leak` closes the `Gpu` as the function returns, so the `Buf` it would hand
+// back is closed after the `Gpu` it was opened from, and the return is refused.
+declare function gpu_open(): CPtr
+declare function gpu_close(p: CPtr): i32
+declare function buf_open(gpu: CPtr): CPtr
+declare function buf_close(p: CPtr): i32
+
+class Gpu {
+  readonly p: CPtr
+  constructor() {
+    this.p = gpu_open()
+  }
+  [Symbol.dispose](): void {
+    gpu_close(this.p)
+  }
+}
+
+class Buf {
+  readonly p: CPtr
+  constructor(gpu: Gpu) {
+    this.p = buf_open(gpu.p)
+  }
+  [Symbol.dispose](): void {
+    buf_close(this.p)
+  }
+}
+
+const leak = (): Buf => {
+  using g = new Gpu()
+  return new Buf(g)
+}
+
+export const main = (): i32 => {
+  using b = leak()
+  return 0
+}
+```
+
+```log
+A `Buf` opened from `g` cannot outlive it, and here it would: `g` closes at the end of its block, on line 32. Open both in one block, borrow the lender as a parameter, or move both into one handle class that declares the lender's field first
 ```
