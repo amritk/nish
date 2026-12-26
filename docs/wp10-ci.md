@@ -520,8 +520,10 @@ The part was chosen from the 420 pull request runs that failed between
   released compiler and with this one and compares the two, which is what the
   link programs left out would first show.
 - **`bootstrap`** is deferred. The `test` job builds `src/` with the seed, so a
-  construct the seed lacks still fails there, and while the row is off the
-  self-hosting section proves the fixed point itself.
+  construct the seed lacks still fails there, and for a change to `src/` or
+  `std/` the self-hosting section proves the fixed point itself while the row is
+  off. A change to a unit of `runtime/` alone does not select that section, so
+  the Release PR is the first to prove the fixed point with it.
 - **`nish-cmp elision`** is deferred, and runs for a change to the passes whose
   elisions it checks.
 

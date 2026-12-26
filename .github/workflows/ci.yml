@@ -587,7 +587,7 @@ jobs:
       # its own copy of that check as delegated to the row instead of spending
       # about eighty seconds of this job, the longest in the file, on it again.
       # A pull request that defers `bootstrap` gets no flag, and its suite makes
-      # the comparison itself. The WP14 section of tests/run.js says when it honours the flag, and a
+      # the comparison itself if it selects `selfHosting`, as `src/` and `std/` do. The WP14 section of tests/run.js says when it honours the flag, and a
       # check there fails if `bootstrap` has
       # stopped running `scripts/bootstrap.sh --verify`.
       #
@@ -2669,8 +2669,8 @@ jobs:
       # than `npm run build`'s two links (stage1, then stage2 from it), and the
       # runtime_sanitize run below copies it from build/cache rather than
       # linking one of its own. stage2 is not needed: the
-      # `bootstrap (x86_64-linux)` row asserts IR(stage1) == IR(stage2), or the
-      # `test` job does while that row is deferred.
+      # `bootstrap (x86_64-linux)` row asserts IR(stage1) == IR(stage2), or while
+      # that row is deferred the `test` job does, for a change to `src/` or `std/`.
       # The `test` job's first shard saves a miss; this job only reads.
       - name: The compiler under test
         timeout-minutes: 10

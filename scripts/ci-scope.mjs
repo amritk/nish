@@ -238,8 +238,8 @@ export const LANES = [
     names: ["bootstrap (${{ matrix.seed.asset }})"],
     minutes: 6.4,
     // No recorded pull request failed it: the `test` job builds the compiler
-    // from the seed too, and runs the fixed point itself while this is off
-    // (`delegateFlags`). A pull request runs it for its own scripts and
+    // from the seed too, and for a change to `src/` or `std/` runs the fixed
+    // point itself while this is off (`delegateFlags`). A pull request runs it for its own scripts and
     // contract, and for the list of rows it is built from.
     pullRequests: false,
     pullRequestPaths: [
@@ -1228,7 +1228,7 @@ export const RUNTIME_AREAS = [
   {
     files: ["runtime/runtime.c", "runtime/nish.h"],
     core: true,
-    sections: ["arenaUsingExitPaths", "arrayChecks", "builderRuntime", "simd"],
+    sections: ["arenaUsingExitPaths", "arrayChecks", "builderRuntime", "gfxDemos", "simd"],
     links: ["arena", "arr", "builder", "closure", "region", "rt", "struct"],
   },
   {
@@ -1247,7 +1247,7 @@ export const RUNTIME_AREAS = [
   {
     files: ["runtime/runtime-parallel.c", "runtime/runtime-cross.c"],
     core: true,
-    sections: THREAD_SECTIONS,
+    sections: ["gfxDemos", ...THREAD_SECTIONS],
     links: ["atomic", "par", "parallel", "sync", "thread"],
   },
   {

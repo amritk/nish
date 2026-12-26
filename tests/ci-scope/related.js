@@ -497,6 +497,18 @@ export const checkoutFailures = (ciScope, root, tree = ciScope.readTree(root)) =
       wrong.push(`${f}: builds every link program, as a unit with no entry in RUNTIME_AREAS does`)
     }
   }
+  // The demo manifest hashes these, so an edit without a rebuild fails `gfxDemos`.
+  const { inputs } = JSON.parse(fs.readFileSync(path.join(root, "demos/manifest.json"), "utf8"))
+  const hashed = Object.keys(inputs).filter((f) => f.startsWith("runtime/"))
+  for (const f of hashed) {
+    const { suite } = of(f)
+    if (suite.everything === null && !suite.sections.includes("gfxDemos")) {
+      wrong.push(`${f}: leaves out gfxDemos, whose manifest hashes it`)
+    }
+  }
+  if (hashed.length < 10) {
+    wrong.push(`demos/manifest.json hashes only ${hashed.length} files of runtime/`)
+  }
   const zones = [...tree.files].filter((f) => f.startsWith("std/temporal-tzdata"))
   for (const f of zones) {
     const { suite } = of(f)
