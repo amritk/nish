@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reversed: what a schema must say again",
+  "description": "Two lines, the second with a tag of its own.\n@returns nothing, and a */ too.",
+  "$comment": "Read by a person.\nNot by a decoder.",
+  "externalDocs": {
+    "url": "",
+    "description": "No address yet"
+  },
+  "type": "object",
+  "properties": {
+    "__proto__": {
+      "description": "A key no literal can hold unquoted.",
+      "type": "string"
+    },
+    "constructor": {
+      "default": "\u001b[31m",
+      "type": "string"
+    },
+    "tone": {
+      "type": "string",
+      "enum": [
+        "\u202eplain",
+        "\u001b[0m"
+      ]
+    },
+    "written": {
+      "title": "Said twice.",
+      "description": "Written by encode even when the input left it out.",
+      "default": "a \"quoted\" \\ back slash",
+      "type": "string"
+    },
+    "ids": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "x-nish": {
+          "type": "u32"
+        }
+      }
+    },
+    "totals": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "large": {
+      "default": 9007199254740993,
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740993
+    },
+    "fine": {
+      "examples": [
+        1.10,
+        123456789012345678901234567890,
+        1e2
+      ],
+      "type": "number",
+      "multipleOf": 0.001,
+      "x-nish": {
+        "type": "JsonNumber"
+      }
+    },
+    "pattern": {
+      "type": "string",
+      "pattern": "^\\u001b?[a-z\\\\/]*$"
+    },
+    "links": {
+      "externalDocs": {
+        "url": "https://example.com/a",
+        "description": "b"
+      },
+      "type": "string"
+    }
+  },
+  "required": [
+    "__proto__",
+    "tone",
+    "ids",
+    "totals"
+  ]
+}
