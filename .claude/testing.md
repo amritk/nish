@@ -448,11 +448,13 @@ build/nish-runner --shard 2/4     # the second of four slices, dealt by cost
 build/nish-runner --jobs 1        # one process, as `tests/run.js` runs it
 ```
 
-`npm test` builds it and runs it over the `pop` cases — goldens, native
-round trips and rejections — because it spawns a compiler per case and a
-second full pass would double the suite. The full pass runs only at a release,
+`npm test` builds it and runs it over the `pop` cases (goldens, native round
+trips and rejections) and the `host_import` ones (wasm32 goldens), because it
+spawns a compiler per case and a second full pass would double the suite. The full pass runs only at a release,
 in CI's `runner` job: its assertions are ones the `test` job makes on every
-push, and the `pop` run holds the harness in between. A check in `tests/run.js`
+push, and those two runs hold the harness in between. A change to how
+`tests/run.js` compiles a case (`caseCompileArgs`) is made in
+`tests/nish/run.ts` in the same PR. A check in `tests/run.js`
 pins that job's `if:`; the `runner` row of
 [docs/wp10-ci.md](../docs/wp10-ci.md) has its triggers and its cost.
 

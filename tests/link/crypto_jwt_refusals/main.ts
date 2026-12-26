@@ -7,14 +7,17 @@
 // EdDSA keys, whose verify copies the message and the signature out of the
 // token; it refuses no window `verify` lets through, and the last checks show
 // those copies verifying a token's own bytes at an offset inside a larger
-// array.
+// array. The ML-DSA-65 token is from an outside signer, and each check on it
+// changes one thing: its signature, its length, the `alg` it names or the key.
 import { Suite } from "nish/testing";
-import { base64urlEncode } from "nish/crypto/base64url";
+import { base64urlDecode, base64urlEncode } from "nish/crypto/base64url";
 import { hmacSha256 } from "nish/crypto/hmac";
 import {
   JWT_ALG_EDDSA,
   JWT_ALG_ES256,
   JWT_ALG_HS256,
+  JWT_ERR_ALG,
+  JWT_ERR_AUDIENCE,
   JWT_ERR_CLAIMS,
   JWT_ERR_FORMAT,
   JWT_ERR_HEADER,
@@ -26,9 +29,11 @@ import {
   jwtEd25519SigningKey,
   jwtEs256SigningKey,
   jwtHmacKey,
+  jwtMlDsa65Key,
   jwtSignString,
 } from "nish/crypto/jwt";
 import { Secret, secret, wipe } from "nish:secret";
+import { MLDSA65_PUB, MLDSA65_TOKEN } from "../crypto_jwt/outside_signer";
 
 const NOW: i64 = 1700000000;
 const HEADER: string = "{\"alg\":\"HS256\"}";
@@ -89,6 +94,68 @@ const repeat = (s: string, n: i32): string => {
   return out;
 };
 
+/** `tok` with the header `text` in place of its own. */
+const withHeader = (tok: string, text: string): string => base64urlEncode(bytesOf(text)) + tok.substring(tok.indexOf("."));
+
+/** `tok` with the claims `text` in place of its own. */
+const withPayload = (tok: string, text: string): string =>
+  tok.substring(0, tok.indexOf(".")) + "." + base64urlEncode(bytesOf(text)) + tok.substring(lastDot(tok));
+
+/** Every way an ML-DSA-65 token or key is refused. */
+const mlDsa65Refusals = (t: Suite, v: JwtVerifier, hs: JwtKey): void => {
+  const pub: u8[] | null = base64urlDecode(MLDSA65_PUB);
+  const pq: JwtKey | null = pub === null ? null : jwtMlDsa65Key(pub);
+  const raw: Secret<u8[]> = secret(keyBytes());
+  const ed: JwtKey | null = jwtEd25519SigningKey(raw);
+  wipe(raw);
+  if (pub === null || pq === null || ed === null) {
+    t.fail("the ML-DSA-65 and Ed25519 keys load", "null");
+    return;
+  }
+  const tok: string = MLDSA65_TOKEN;
+  const api = new JwtVerifier(JWT_MAX_TOKEN);
+  api.audience = "api";
+  t.eqStr("ML-DSA-65: the token verifies", codeOf(api, pq, tok), want(JWT_OK));
+  // The signature is checked before the claims, so this answer is past it.
+  t.eqStr("ML-DSA-65: verifyOnce names no audience, so it refuses the token's", want(pq.verifyOnce(tok, NOW)), want(JWT_ERR_AUDIENCE));
+
+  const sigAt: i32 = lastDot(tok) + 1;
+  const flipped: string = tok.substring(0, sigAt) + (tok.substring(sigAt, sigAt + 1) === "A" ? "B" : "A") + tok.substring(sigAt + 1);
+  t.eqStr("ML-DSA-65: a changed signature is refused", codeOf(v, pq, flipped), want(JWT_ERR_SIGNATURE));
+  const sig: u8[] | null = base64urlDecode(tok.substring(sigAt));
+  if (sig === null) {
+    t.fail("the token's signature decodes", "null");
+    return;
+  }
+  const input: string = tok.substring(0, sigAt);
+  const long: u8[] = sig.slice(0, sig.length);
+  long.push(toU8(0));
+  const short: u8[] = sig.slice(0, sig.length - 1);
+  t.eqStr("ML-DSA-65: a signature one byte short is refused", codeOf(v, pq, input + base64urlEncode(short)), want(JWT_ERR_SIGNATURE));
+  t.eqStr("ML-DSA-65: a signature one byte long is refused", codeOf(v, pq, input + base64urlEncode(long)), want(JWT_ERR_SIGNATURE));
+  t.eqStr(
+    "ML-DSA-65: another payload under the same signature is refused",
+    codeOf(v, pq, withPayload(tok, "{\"exp\":4102444800}")),
+    want(JWT_ERR_SIGNATURE),
+  );
+
+  t.eqStr("ML-DSA-65: alg ML-DSA-44 is refused", codeOf(v, pq, withHeader(tok, "{\"alg\":\"ML-DSA-44\"}")), want(JWT_ERR_ALG));
+  t.eqStr("ML-DSA-65: alg ML-DSA-87 is refused", codeOf(v, pq, withHeader(tok, "{\"alg\":\"ML-DSA-87\"}")), want(JWT_ERR_ALG));
+  t.eqStr("ML-DSA-65: its token under an Ed25519 key is refused", codeOf(v, ed, tok), want(JWT_ERR_ALG));
+  t.eqStr("ML-DSA-65: its token under an HS256 key is refused", codeOf(v, hs, tok), want(JWT_ERR_ALG));
+  const edTok: string | null = jwtSignString(ed, "{\"exp\":4102444800}");
+  t.eqStr("ML-DSA-65: an EdDSA token under its key is refused", edTok === null ? "null" : codeOf(v, pq, edTok), want(JWT_ERR_ALG));
+  // The token verifies under its own key, so the answer is verifyOnce's and not the token's.
+  t.eqStr("verifyOnce: an Ed25519 key's own token is refused", edTok === null ? "null" : want(ed.verifyOnce(edTok, NOW)), want(JWT_ERR_ALG));
+
+  const longPub: u8[] = pub.slice(0, pub.length);
+  longPub.push(toU8(0));
+  const shortPub: u8[] = pub.slice(0, pub.length - 1);
+  t.ok("jwtMlDsa65Key: the key less its last byte is refused", jwtMlDsa65Key(shortPub) === null);
+  t.ok("jwtMlDsa65Key: the key and one more byte is refused", jwtMlDsa65Key(longPub) === null);
+  ed.wipe();
+};
+
 export const main = (): i32 => {
   const t = new Suite("nish/crypto/jwt refusals");
   const raw: Secret<u8[]> = secret(keyBytes());
@@ -121,8 +188,8 @@ export const main = (): i32 => {
   t.eqStr("signature: one character past a group is refused", codeOf(v, key, input + "." + sig + "AA"), want(JWT_ERR_FORMAT));
   t.eqStr("signature: one byte too many is refused", codeOf(v, key, input + "." + sig + "A"), want(JWT_ERR_SIGNATURE));
   t.eqStr("signature: an empty one is refused", codeOf(v, key, input + "."), want(JWT_ERR_SIGNATURE));
-  t.eqStr("signature: text that decodes past the 1024-byte buffer is refused", codeOf(v, key, input + "." + repeat("A", 1368)), want(JWT_ERR_FORMAT));
-  t.eqStr("signature: text longer than any signature is refused", codeOf(v, key, input + "." + repeat("A", 1369)), want(JWT_ERR_SIGNATURE));
+  t.eqStr("signature: text that decodes to a full 3309-byte buffer is refused by its length", codeOf(v, key, input + "." + repeat("A", 4412)), want(JWT_ERR_SIGNATURE));
+  t.eqStr("signature: text one character longer than any signature is refused before it is decoded", codeOf(v, key, input + "." + repeat("A", 4413)), want(JWT_ERR_SIGNATURE));
 
   // The payload's base64url, under a signature that verifies.
   t.eqStr("payload: one character past a group is refused", codeOf(v, key, signed(h64, p64 + "A")), want(JWT_ERR_FORMAT));
@@ -211,6 +278,7 @@ export const main = (): i32 => {
     t.eqStr("public key: an empty signature is refused", `${v.verifyString(signer, tok.substring(0, last + 1), NOW)}`, want(JWT_ERR_SIGNATURE));
     signer.wipe();
   }
+  mlDsa65Refusals(t, v, key);
   key.wipe();
   return t.done();
 };

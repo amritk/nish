@@ -1,0 +1,41 @@
+trust, nothing: connected, 1 sent
+trust, a notice and a notification: connected, 1 sent
+trust, ErrorResponse at startup: refused, 1 sent
+trust, ReadyForQuery at startup: refused, 1 sent
+trust, BackendKeyData at startup: refused, 1 sent
+trust, AuthenticationOk with data: refused, 1 sent
+trust, a second AuthenticationOk: refused, 1 sent
+trust, ErrorResponse after ok: refused, 1 sent
+trust, a notice whose fields do not end: refused, 1 sent
+trust, a message over maxMessage: refused, 1 sent
+trust, client_encoding LATIN1: refused, 1 sent
+trust, TimeZone Europe/Paris: refused, 1 sent
+trust, DateStyle German: refused, 1 sent
+trust, a BackendKeyData of 12 bytes: refused, 1 sent
+trust, ReadyForQuery of two bytes: refused, 1 sent
+trust, ReadyForQuery in a transaction: refused, 1 sent
+scram, nothing: connected, 3 sent
+scram, a notice and a notification: connected, 3 sent
+scram, ErrorResponse at startup: refused, 1 sent
+scram, ReadyForQuery at startup: refused, 1 sent
+scram, SASL without SCRAM-SHA-256: refused, 1 sent
+scram, ErrorResponse after the first message: refused, 2 sent
+scram, ReadyForQuery after the first message: refused, 2 sent
+scram, AuthenticationOk after the first message: refused, 2 sent
+scram, a zero signature before the proof: refused, 2 sent
+scram, a nonce that is not the client's: refused, 2 sent
+scram, a nonce that adds nothing: refused, 2 sent
+scram, a nonce with a space: refused, 2 sent
+scram, an empty salt: refused, 2 sent
+scram, iterations under the minimum: refused, 2 sent
+scram, iterations over the maximum: refused, 2 sent
+scram, ErrorResponse after the proof: refused, 3 sent
+scram, ReadyForQuery after the proof: refused, 3 sent
+scram, AuthenticationOk after the proof: refused, 3 sent
+scram, a wrong server signature: refused, 3 sent
+scram, an e= answer: refused, 3 sent
+scram, ErrorResponse after the signature: refused, 3 sent
+scram, ReadyForQuery after the signature: refused, 3 sent
+scram, a second signature, of zeros: refused, 3 sent
+scram, ErrorResponse after ok: refused, 3 sent
+PgScramScratch: 675 of 675 as nish/crypto/scram

@@ -1769,7 +1769,7 @@ export const diagnosticsSections = async () => {
       ["examples/hello.ts f64", "NL2140"],
       ["examples/nbody.ts i32", "NL2008"], // written for f64 (its `// smoke: args` line): `Math.sqrt` of an i32
       // Not written for one number mode: an f64 prover gap. Under f64 fetch reaches std/crypto/sha3.ts:443 and
-      // x25519.ts:532, which the prover discharges only under i32, so this drops the example's f64 gate until #3307.
+      // x25519.ts:544, which the prover discharges only under i32, so this drops the example's f64 gate until #3307.
       ["examples/http-get-json.ts f64", "NL2458"],
     ])
     // The walker the gate reads `std/` through reaches a module in a subdirectory,
