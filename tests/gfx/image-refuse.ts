@@ -57,12 +57,27 @@ const fresh = (): void => {
   imageStubAnswer(1)
 }
 
-/** The id of a new image of this kind, or -1. */
+/** The id of a new image of this kind with no smaller copies, or -1. */
 const image = (width: i32, height: i32, layers: i32, format: i32): i32 => {
+  const desc = new GfxImageDesc(width, height)
+  desc.mips = false
+  desc.layers = layers
+  desc.format = format
+  return gfxImage(desc)
+}
+
+/** The id of a new image of this kind with its smaller copies, or -1. */
+const mipped = (width: i32, height: i32, layers: i32, format: i32): i32 => {
   const desc = new GfxImageDesc(width, height)
   desc.layers = layers
   desc.format = format
   return gfxImage(desc)
+}
+
+/** 1 when a fresh run makes such an image with its smaller copies. */
+const makesMipped = (width: i32, height: i32, layers: i32): i32 => {
+  fresh()
+  return flag(mipped(width, height, layers, GFX_FORMAT_R8) === 0)
 }
 
 /** 1 when a fresh run makes such an image. */
@@ -125,6 +140,17 @@ const makeLines = (): void => {
   const full = flag(image(SIDE, SIDE, 1, rgba) >= 0)
   console.log(`bytes over two images ${half} ${full} ${flag(image(1, 1, 1, GFX_FORMAT_R8) >= 0)}`)
   console.log(`bytes in one image ${makes(SIDE, SIDE, 8, GFX_FORMAT_R8)} ${makes(SIDE, SIDE, 9, GFX_FORMAT_R8)}`)
+  // Six such layers in one byte, with every copy down to 1 by 1, are 2 bytes
+  // short of 512 MiB.
+  fresh()
+  const chain = flag(mipped(SIDE, SIDE, 6, GFX_FORMAT_R8) >= 0)
+  const last = flag(mipped(1, 1, 2, GFX_FORMAT_R8) >= 0)
+  console.log(`bytes with smaller copies ${chain} ${last} ${flag(mipped(1, 1, 1, GFX_FORMAT_R8) >= 0)}`)
+  // Twelve layers half as high, or half as wide, are 4 bytes past it, and 12 of
+  // those bytes are the copy made after the shorter side is already 1.
+  console.log(
+    `bytes of a wide and a tall image's copies ${makesMipped(SIDE, SIDE / 2, 11)} ${makesMipped(SIDE, SIDE / 2, 12)} ${makesMipped(SIDE / 2, SIDE, 11)} ${makesMipped(SIDE / 2, SIDE, 12)}`
+  )
   console.log(`count ${many(IMAGES)} ${many(IMAGES + 1)}`)
 
   fresh()
@@ -135,6 +161,8 @@ const makeLines = (): void => {
   console.log(
     `made with ${IMAGE_STUB_LAST[0]} ${IMAGE_STUB_LAST[1]} ${IMAGE_STUB_LAST[2]} ${IMAGE_STUB_LAST[3]} ${IMAGE_STUB_LAST[4]} flags ${IMAGE_STUB_LAST[5]}`
   )
+  mipped(4, 2, 3, rgba)
+  console.log(`made with smaller copies flags ${IMAGE_STUB_LAST[5]}`)
   console.log(`a target of one byte a pixel ${gfxTarget(8, 8, rgba)} ${gfxTarget(8, 8, GFX_FORMAT_R8)}`)
 }
 

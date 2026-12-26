@@ -57,6 +57,7 @@ static int drain(NishGfxDevice *dev) {
  * and to nothing that includes its header. */
 void *nishgfx_images_bind(NishGfxDevice *dev);
 void nishgfx_images_unbind(void *lend);
+void nishgfx_images_levels(void);
 int32_t nishPageGfxImageNew(int32_t image, int32_t width, int32_t height, int32_t layers, int32_t format,
                             int32_t flags);
 int32_t nishPageGfxImageWrite(const uint8_t *pixels, uint32_t at, uint32_t n, int32_t image, int32_t layer, int32_t x,
@@ -81,9 +82,13 @@ static const char *images_refuse(NishGfxInstance *inst, NishGfxDevice *dev, Nish
     return "an image side of 0 or 8193 was not refused";
   if (nishPageGfxImageNew(0, 4, 4, 0, 0x16, 0) != 0 || nishPageGfxImageNew(0, 4, 4, 257, 0x16, 0) != 0)
     return "0 or 257 layers were not refused";
-  if (nishPageGfxImageNew(0, 4, 4, 1, 0x1b, 0) != 0 || nishPageGfxImageNew(0, 4, 4, 1, 0x16, 1) != 0)
-    return "an image of another format, or with a flag, was not refused";
+  if (nishPageGfxImageNew(0, 4, 4, 1, 0x1b, 0) != 0 || nishPageGfxImageNew(0, 4, 4, 1, 0x16, 2) != 0 ||
+      nishPageGfxImageNew(0, 4, 4, 1, 0x16, 3) != 0 || nishPageGfxImageNew(0, 4, 4, 1, 0x16, INT32_MIN) != 0)
+    return "an image of another format, or with a flag past the first, was not refused";
   if (nishPageGfxImageNew(0, 8192, 8192, 3, 0x16, 0) != 0) return "768 MiB in one image was not refused";
+  /* 384 MiB, and 4 bytes past 512 MiB with every level down to 1 by 1. */
+  if (nishPageGfxImageNew(0, 8192, 4096, 12, 0x01, 1) != 0 || nishPageGfxImageNew(0, 4096, 8192, 12, 0x01, 1) != 0)
+    return "the levels of an image were not counted";
   if (nishgfx_device_created(dev, NISHGFX_CREATED_TEXTURES) != before) return "a refused image made a texture";
   if (nishPageGfxImageNew(0, 4, 4, 2, 0x16, 0) != 1 || nishPageGfxImageNew(63, 8, 4, 1, 0x01, 0) != 1)
     return "an image inside the limits was refused";

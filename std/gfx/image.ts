@@ -26,6 +26,12 @@
  * slot nothing was bound to reads one white pixel, and `gfxPass` unbinds all
  * four.
  *
+ * An image also holds smaller copies of itself, each half the size of the one
+ * before, down to 1 by 1. The GPU makes them from what was written, and both
+ * samplers read the ones that fit the size a picture is drawn at, so it does
+ * not shimmer in the distance. They cost a third more memory and
+ * `GfxImageDesc.mips` turns them off, as an atlas of separate pictures wants.
+ *
  * Pixels are rows from the top, 4 bytes a pixel, red, green, blue, alpha, or
  * 1 for `GFX_FORMAT_R8`. They go straight to the GPU and are the caller's
  * again when the call returns: the module keeps no copy of them.
@@ -55,7 +61,7 @@ export const GFX_MAX_IMAGE_SIDE: i32 = 8192
 /** The layers of one image at most. */
 export const GFX_MAX_IMAGE_LAYERS: i32 = 256
 
-/** The bytes a game's images hold at most, all together: 512 MiB. */
+/** The bytes a game's images hold at most, all together, their smaller copies counted: 512 MiB. */
 export const GFX_MAX_IMAGE_BYTES: i32 = 536870912
 
 /** How many images one draw samples at most, and so the slots of `gfxBindImage`. */
@@ -74,6 +80,9 @@ export const GFX_IMAGE_SAMPLER_BINDING: i32 = 14
  */
 export const GFX_IMAGE_TABLE = new Int32Array(64 * 4)
 
+/** The flag that asks `nishPageGfxImageNew` for the smaller copies. */
+const IMAGE_LEVELS: i32 = 1
+
 /** What `gfxImage` makes: a size, and the fields below when their defaults will not do. */
 export class GfxImageDesc {
   /** The width in pixels, 1 to `GFX_MAX_IMAGE_SIDE`. */
@@ -89,6 +98,13 @@ export class GfxImageDesc {
    * one byte a pixel, read as red, with green and blue 0 and alpha 1.
    */
   format: i32
+  /**
+   * Whether it holds smaller copies of itself for a draw far away or at a
+   * slant, a third more memory. True by default. Turn it off for an atlas,
+   * whose neighbours would run together in the copies, and for an image only
+   * ever drawn at its own size or larger.
+   */
+  mips: boolean
 
   /**
    * One sRGB picture of a size.
@@ -101,6 +117,7 @@ export class GfxImageDesc {
     this.height = height
     this.layers = 1
     this.format = GFX_FORMAT_RGBA8_SRGB
+    this.mips = true
   }
 }
 
@@ -112,18 +129,31 @@ const bytesPerPixel = (format: i32): i32 => {
   return format === GFX_FORMAT_RGBA8 || format === GFX_FORMAT_RGBA8_SRGB ? toI32(4) : 0
 }
 
+/** The pixels of one layer: the full size, and with `mips` every smaller copy to 1 by 1. */
+const layerPixels = (width: i32, height: i32, mips: boolean): f64 => {
+  let across: i32 = width
+  let down: i32 = height
+  let pixels: f64 = toF64(across) * toF64(down)
+  while (mips && (across > 1 || down > 1)) {
+    across = across > 1 ? across >> 1 : toI32(1)
+    down = down > 1 ? down >> 1 : toI32(1)
+    pixels += toF64(across) * toF64(down)
+  }
+  return pixels
+}
+
 /**
  * Makes an image, its pixels 0 until `gfxImageWrite`. Call it from
  * `App.setup`.
  *
- * @param desc its size, its layers and its format
+ * @param desc its size, its layers, its format and whether it has smaller copies
  * @returns the image's id, or -1 for a side outside 1 to `GFX_MAX_IMAGE_SIDE`,
  * layers outside 1 to `GFX_MAX_IMAGE_LAYERS`, a format it cannot have, a game
  * that already has `GFX_MAX_IMAGES`, one whose images would hold more than
  * `GFX_MAX_IMAGE_BYTES`, or a program with no GPU device to make it on
  */
 export const gfxImage = (desc: GfxImageDesc): i32 => {
-  const { width, height, layers, format } = desc
+  const { width, height, layers, format, mips } = desc
   if (width < 1 || width > GFX_MAX_IMAGE_SIDE || height < 1 || height > GFX_MAX_IMAGE_SIDE) {
     return -1
   }
@@ -135,7 +165,7 @@ export const gfxImage = (desc: GfxImageDesc): i32 => {
     return -1
   }
   const bytes: f64 =
-    GFX_PASS_STATE[GFX_PASS_IMAGE_BYTES_AT] + toF64(width) * toF64(height) * toF64(layers) * toF64(pixelBytes)
+    GFX_PASS_STATE[GFX_PASS_IMAGE_BYTES_AT] + layerPixels(width, height, mips) * toF64(layers) * toF64(pixelBytes)
   if (bytes > toF64(GFX_MAX_IMAGE_BYTES)) {
     return -1
   }
@@ -147,7 +177,8 @@ export const gfxImage = (desc: GfxImageDesc): i32 => {
   if (at + 3 >= toI32(GFX_IMAGE_TABLE.length)) {
     return -1
   }
-  if (nishPageGfxImageNew(id, width, height, layers, format, 0) !== 1) {
+  const flags: i32 = mips ? IMAGE_LEVELS : toI32(0)
+  if (nishPageGfxImageNew(id, width, height, layers, format, flags) !== 1) {
     return -1
   }
   GFX_IMAGE_TABLE[at] = width

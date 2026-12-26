@@ -1426,6 +1426,8 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
             // The storage writes all come before the first dispatch, and
             // the queue applies them before the encoders submitted below.
             gfxReplayWrites(gpu, count, passStorages, writeData)
+            // As the smaller levels of an image written since the last frame do.
+            images.levels()
             // The dispatches all come before the first pass, so they run
             // before any draw reads what they write.
             gfxReplayDispatches(gpu, count, passComputes)
@@ -5795,6 +5797,13 @@ declare function nishgfx_images_bind(device: NishGfxDevice): CPtr | null
 declare function nishgfx_images_unbind(lend: CPtr): void
 
 /**
+ * Makes the smaller levels of every image layer written since the last call,
+ * which is nothing when none was.
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol in runtime/gfx/nish-gfx.c, named as std/gpu/sys.ts names the shim's others
+declare function nishgfx_images_levels(): void
+
+/**
  * The texture rows a window of `width` by `height` pixels lends: enough for
  * its pixels at `GFX_FRAMEBUFFER_MAX_WIDTH` a row, from
  * `GFX_FRAMEBUFFER_MAX_HEIGHT` to `GFX_FRAMEBUFFER_MAX_LENT`'s rows.
@@ -5899,6 +5908,11 @@ class GfxImageLend {
   bound(): boolean {
     const k = this.lend
     return k !== null
+  }
+
+  /** Makes the smaller levels of what was written since the last call. */
+  levels(): void {
+    nishgfx_images_levels()
   }
 
   /** Releases the images and takes the device back from the shim. */
