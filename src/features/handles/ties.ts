@@ -644,11 +644,10 @@ const checkWrites = (walk: TieWalk, info: StructInfo): void => {
     }
     const owned: OwnedField = info.owned[at]
     const value = assign.children[1]
-    const moved = owned.sinkAt
     walk.field = at
     if (owned.child === null) {
       checkLenders(walk, value, value, info.name)
-    } else if (moved === null || moved !== stmt) {
+    } else {
       checkOpened(walk, value)
     }
   }

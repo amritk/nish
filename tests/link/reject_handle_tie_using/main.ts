@@ -126,6 +126,19 @@ const onePassFills = (): void => {
   }
 }
 
+/** The device reaches `two` through a name read before anything filled `one`. */
+const throughAName = (): void => {
+  const one = new Desc()
+  for (let i = 0; i < 2; i++) {
+    const p = one.dev
+    const two = new Desc()
+    desc_set(two, p)
+    using made = new Made(two)
+    using dev = new Dev()
+    dev.fill(one)
+  }
+}
+
 /** Two instances of one body are one mistake. */
 const inAGeneric = <T>(value: T): T => {
   const desc = new Desc()

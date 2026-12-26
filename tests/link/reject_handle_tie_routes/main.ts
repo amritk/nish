@@ -1,7 +1,17 @@
 // WP99 D10: one function or constructor per way a tied handle could leave the
 // lender that closes before it, each refused where the child is opened. The
 // classes and factories are another module's, `gpu.ts`.
-import { Buffer, buffer_open, buffer_close } from "./sys"
+import {
+  Buffer,
+  buffer_close,
+  buffer_open,
+  Device,
+  device_close,
+  device_open,
+  Instance,
+  instance_close,
+  instance_open
+} from "./sys"
 import { Gpu, VertexBuffer, openBuffer, openGpu, tryBuffer } from "./gpu"
 
 const parenthesised = (): VertexBuffer => {
@@ -152,6 +162,27 @@ class NativeBeforeLender {
     const b = this.buffer
     if (b !== null) {
       buffer_close(b)
+    }
+  }
+}
+
+// Both are native, and the device closes last because it is declared first.
+class DeviceBeforeInstance {
+  readonly device: Device | null
+  readonly instance: Instance | null
+  constructor(id: i32) {
+    this.instance = instance_open(id)
+    const i = this.instance
+    this.device = i !== null ? device_open(i) : null
+  }
+  [Symbol.dispose](): void {
+    const i = this.instance
+    if (i !== null) {
+      instance_close(i)
+    }
+    const d = this.device
+    if (d !== null) {
+      device_close(d)
     }
   }
 }
