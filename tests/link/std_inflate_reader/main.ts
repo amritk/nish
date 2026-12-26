@@ -135,6 +135,17 @@ const zlibDictionary = (): u8[] => [
   0, 163, 241, 33, 239,
 ]
 
+/** `zlib.deflateSync(Buffer.concat([Buffer.alloc(250, 255), Buffer.alloc(100000)]))` */
+const zlibHigh = (): u8[] => [
+  120, 156, 237, 193, 1, 13, 0, 0, 12, 2, 160, 247, 47, 237, 107, 184, 9, 36, 171, 14,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 168, 245, 175, 255,
+  249, 7,
+]
+
 /** `zlib.deflateRawSync(a)` */
 const rawBody = (): u8[] => [
   115, 84, 72, 202, 79, 169, 84, 72, 75, 77, 81, 200, 204, 83, 40, 200, 76, 77, 78, 45,
@@ -272,6 +283,28 @@ const roundTrip = (t: Suite, reader: InflateReader, what: string, gzip: boolean,
   t.eqI32(`${what}: sizes of piece that go wrong`, wrong, 0)
 }
 
+/** Whether a zlib body decodes to `want` when its first `first` bytes come alone and the rest at once. */
+const splitAt = (reader: InflateReader, src: u8[], first: i32, want: u8[]): boolean => {
+  const out: u8[] = new Array<u8>(100000)
+  const got: u8[] = []
+  const len: i32 = toI32(src.length)
+  reader.startZlib()
+  let used: i32 = reader.feed(src, 0, first)
+  let n: i32 = reader.read(out, 0, 100000)
+  while (n >= 0) {
+    for (let i: i32 = 0; i < n; i += 1) {
+      got.push(out[i])
+    }
+    if (n === GZIP_NEED_INPUT && used < len) {
+      used += reader.feed(src, used, len - used)
+    } else if (n === GZIP_NEED_INPUT) {
+      reader.endInput()
+    }
+    n = reader.read(out, 0, 100000)
+  }
+  return n === GZIP_END && same(got, want)
+}
+
 /** How many cuts of `src` shorter than all of it end in another code than `DEFLATE_ERR_TRUNCATED`. */
 const cutsNotTruncated = (reader: InflateReader, gzip: boolean, src: u8[]): i32 => {
   let wrong: i32 = 0
@@ -372,6 +405,22 @@ const roundTrips = (t: Suite, reader: InflateReader): void => {
   t.eqI32("gzip: sets of optional header fields that go wrong", wrong, 0)
   // Ten bytes, the name and its zero fill the 16,384-byte buffer exactly.
   roundTrip(t, reader, "gzip, a header as long as the buffer", true, withFields(8, 16373, 0), a)
+  // Each header after the first starts from nothing, whatever the last one held.
+  roundTrip(t, reader, "gzip, a name and then none", true, joined(gzipNamed(), gzipPlain()), joined(b, a))
+  // The second header fills the rest of the buffer and more, but would fit one of its own.
+  const long: u8[] = joined(gzipPlain(), withFields(8, 16373, 0))
+  roundTrip(t, reader, "gzip, a long header after a member", true, long, joined(a, a))
+  // Up to 98,304 bytes are decoded at once onto a running sum, whose product with their count passes 2^32.
+  const high: u8[] = zlibHigh()
+  const bytes: u8[] = zeros(100250)
+  for (let i: i32 = 0; i < 250; i += 1) {
+    bytes[i] = 255
+  }
+  wrong = 0
+  for (let first: i32 = 1; first < toI32(high.length); first += 1) {
+    wrong += splitAt(reader, high, first, bytes) ? 0 : 1
+  }
+  t.eqI32("zlib, a long run after a high sum: places to cut it that go wrong", wrong, 0)
 }
 
 const refusals = (t: Suite, reader: InflateReader): void => {
@@ -450,7 +499,7 @@ const limits = (t: Suite): void => {
   t.eqI32("a negative limit allows nothing more", codeOf(negative, true, gzipPlain()), DEFLATE_ERR_OUTPUT_LIMIT)
 }
 
-/** How many of the ten calls with a window outside its array are answered with anything but `GZIP_ERR_WINDOW`. */
+/** How many of the calls with a window outside its array are answered with anything but `GZIP_ERR_WINDOW`. */
 const badWindows = (reader: InflateReader): i32 => {
   const OFFS: i32[] = [-1, 0, 65, 1, 8]
   const LENS: i32[] = [1, -1, 0, 64, 2147483647]
@@ -513,6 +562,10 @@ const misuse = (t: Suite): void => {
   t.eqI32("after a failure: feed", reader.feed(plain, 0, len), GZIP_ERR_HEADER)
   t.eqI32("after a failure: room", reader.room(), 0)
   t.eqI32("after a failure: bad windows let through", badWindows(reader), 0)
+  reader.startGzip()
+  reader.feed(big, 0, 20)
+  t.eqI32("a short failure", reader.read(out, 0, 200), GZIP_ERR_HEADER)
+  t.eqI32("after a short failure: room", reader.room(), 0)
   reader.endInput()
   t.eqI32("after a failure: feed after endInput", reader.feed(plain, 0, len), GZIP_ERR_HEADER)
   t.eqI32("a new body after a failure", codeOf(reader, true, plain), GZIP_END)

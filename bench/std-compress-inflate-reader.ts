@@ -132,15 +132,15 @@ export const main = (): i32 => {
   for (let round: i32 = 0; round < n; round++) {
     reader.startGzip()
     const asGzip: i32 = readAll(reader, gzip, 0, gzipEnd, back)
-    sum += toI64(back[round * 4099])
+    sum += toI64(back[round * 409])
     reader.startZlib()
     const asZlib: i32 = readAll(reader, zlib, 0, zlibEnd, back)
-    sum += toI64(back[round * 4111])
+    sum += toI64(back[round * 419])
     // The stream inside the zlib body, without its two bytes of header and
     // four of checksum, is the bare one some servers send.
     reader.startZlib()
     const bare: i32 = readAll(reader, zlib, 2, zlibEnd - 4, back)
-    sum += toI64(back[round * 4127])
+    sum += toI64(back[round * 421])
     if (asGzip !== CORPUS_BYTES || asZlib !== CORPUS_BYTES || bare !== CORPUS_BYTES) {
       console.log(`reading back failed: ${asGzip} ${asZlib} ${bare}`)
       return 1

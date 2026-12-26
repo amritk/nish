@@ -11,6 +11,9 @@ PASS  zlib: sizes of piece that go wrong
 PASS  bare DEFLATE: sizes of piece that go wrong
 PASS  gzip: sets of optional header fields that go wrong
 PASS  gzip, a header as long as the buffer: sizes of piece that go wrong
+PASS  gzip, a name and then none: sizes of piece that go wrong
+PASS  gzip, a long header after a member: sizes of piece that go wrong
+PASS  zlib, a long run after a high sum: places to cut it that go wrong
 PASS  gzip: cuts not told as truncated
 PASS  gzip with every field: cuts not told as truncated
 PASS  zlib: cuts not told as truncated
@@ -79,8 +82,10 @@ PASS  after a failure: read
 PASS  after a failure: feed
 PASS  after a failure: room
 PASS  after a failure: bad windows let through
+PASS  a short failure
+PASS  after a short failure: room
 PASS  after a failure: feed after endInput
 PASS  a new body after a failure
 PASS  a new body over one half read
 PASS  a one-byte body is not read past its end
-inflate reader: 85 passed, 0 failed, 0 skipped
+inflate reader: 90 passed, 0 failed, 0 skipped

@@ -77,19 +77,16 @@ const wordAt = (buf: u8[], at: i32, little: boolean): i64 => {
   let value: i64 = 0
   for (let i: i32 = 0; i < 4; i += 1) {
     const step: i64 = little ? 3 - toI64(i) : toI64(i)
-    const byte: i32 = byteAt(buf, toI64(at) + step)
-    if (byte < 0) {
-      return toI64(-1)
-    }
-    value = (value << 8) | toI64(byte)
+    // A byte outside `buf` is -1, which sets the sign bit, and no later shift clears it.
+    value = (value << 8) | toI64(byteAt(buf, toI64(at) + step))
   }
   return value
 }
 
-/** XORs the four bytes of `word`, low byte first, into `buf[off .. end)`, or as much of it as they reach. */
-const mixWord = (buf: u8[], off: i32, end: i32, word: u32): void => {
+/** XORs the four bytes of `word`, low byte first, into `buf` from `off`, or as many of them as fit. */
+const mixWord = (buf: u8[], off: i32, word: u32): void => {
   let w: u32 = word
-  for (let p: i32 = off; w !== 0 && p >= 0 && p < end && p < toI32(buf.length); p += 1) {
+  for (let p: i32 = off; w !== 0 && p >= 0 && p < toI32(buf.length); p += 1) {
     buf[p] = toU8(toU32(buf[p]) ^ (w & 255))
     w = w >>> 8
   }
@@ -100,14 +97,14 @@ const mixWord = (buf: u8[], off: i32, end: i32, word: u32): void => {
  * same and panics on a bad window, which no caller in a program that also
  * holds `GzipReader` can prove away, so this uses `ofRange`, which always
  * starts afresh. A running CRC enters a checksum only by its first four
- * bytes, so it is mixed into them and out again; a shorter range leaves the
- * bytes of it that were not reached. A range outside `buf`, which `inflate`
+ * bytes, so it is mixed into them and out again; a shorter range leaves over
+ * the bytes of it that were mixed in past `end`. A range outside `buf`, which `inflate`
  * never writes, answers a sum the trailer cannot be relied on to match.
  */
 const carryCrc = (crc: Crc32, sum: u32, buf: u8[], off: i32, end: i32): u32 => {
-  mixWord(buf, off, end, sum)
+  mixWord(buf, off, sum)
   const fresh: u32 = toU32(crc.ofRange(buf, off, end))
-  mixWord(buf, off, end, sum)
+  mixWord(buf, off, sum)
   const len: i64 = toI64(end) - toI64(off)
   return len >= 0 && len < 4 ? fresh ^ (sum >>> toU32(len * 8)) : fresh
 }
@@ -441,7 +438,7 @@ export class InflateReader {
   private gzipStream(): i32 {
     const code: i32 = this.decode()
     const crc: Crc32 | null = this.crc
-    if (code >= 0 && crc !== null) {
+    if (crc !== null) {
       this.sum = carryCrc(crc, this.sum, this.output, this.readPos, this.writePos)
       this.size = this.size + toU32(toI64(this.writePos) - toI64(this.readPos))
     }
@@ -451,7 +448,7 @@ export class InflateReader {
   /** Decodes more of a zlib or bare stream, carrying the Adler-32 of the first; answers as `decode` does. */
   private zlibStream(): i32 {
     const code: i32 = this.decode()
-    if (code >= 0 && this.zlib) {
+    if (this.zlib) {
       this.sum = carryAdler(this.sum, this.output, this.readPos, this.writePos)
     }
     return code
