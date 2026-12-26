@@ -282,11 +282,15 @@ const http2FrameU31 = (buf: u8[], at: i32): i32 => {
 }
 
 /**
- * Writes `value`'s low 32 bits big-endian at `out[at]` and answers true, or
- * answers false and writes nothing when the four bytes are not all inside
- * `out`; every caller has checked they are.
+ * Writes `value`'s low 32 bits big-endian at `out[at]`: the 32-bit field of a
+ * SETTINGS, RST_STREAM, GOAWAY or WINDOW_UPDATE payload. It cannot panic.
+ *
+ * @param out The buffer the four bytes are written into.
+ * @param at Where the first byte goes in `out`.
+ * @param value The value; only its low 32 bits are written.
+ * @returns True when the bytes were written; false, with `out` unchanged, when the four are not all inside `out`.
  */
-const http2FramePut32 = (out: u8[], at: i32, value: i64): boolean => {
+export const http2TryPut32 = (out: u8[], at: i32, value: i64): boolean => {
   // `at` is below `length - 3`, so `at + 3` is inside `out` and cannot wrap.
   if (at < 0 || at >= toI32(out.length) - 3) {
     return false
@@ -323,8 +327,23 @@ const http2FrameAdd = (a: i32, b: i32): i32 => toI32(toI64(a) + toI64(b))
  */
 export const http2ReadHeader = (frame: Http2Frame, buf: u8[], off: i32, len: i32): boolean => {
   http2FrameCheckWindow("http2ReadHeader", buf, off, toI64(len))
-  // The window is inside `buf`, so with nine bytes in it `off` is below
-  // `length - 8`: every byte read is inside `buf` and `off + 9` cannot wrap.
+  return http2TryReadHeader(frame, buf, off, len)
+}
+
+/**
+ * `http2ReadHeader` for a caller that may not panic: a header that is not
+ * inside `buf` is answered as one that has not arrived.
+ *
+ * @param frame The frame the header's fields are written into; left as it was on false.
+ * @param buf The bytes received, read and not kept.
+ * @param off Where the header starts in `buf`.
+ * @param len How many bytes from `off` have arrived.
+ * @returns True when nine bytes were there and the header was read; false when fewer were, or when the
+ *   nine are not all inside `buf`.
+ */
+export const http2TryReadHeader = (frame: Http2Frame, buf: u8[], off: i32, len: i32): boolean => {
+  // With `off` below `length - 8`, every byte read is inside `buf` and
+  // `off + 9` cannot wrap.
   if (len < H2_FRAME_HEADER_SIZE || off < 0 || off >= toI32(buf.length) - 8) {
     return false
   }
@@ -421,11 +440,34 @@ const http2FramePriority = (frame: Http2Frame, buf: u8[], at: i32): i32 => {
  *   with, `H2_FRAME_SIZE_ERROR` or `H2_PROTOCOL_ERROR`.
  */
 export const http2ParseFrame = (frame: Http2Frame, buf: u8[], off: i32, maxFrameSize: i32): i32 => {
-  http2FrameCheckWindow("http2ParseFrame", buf, off, toI64(H2_FRAME_HEADER_SIZE) + toI64(frame.length))
-  // The window holds the nine header bytes unless `frame.length` is negative,
-  // which no header `http2ReadHeader` read can give; with `off` below
-  // `length - 8`, `off + 9` cannot wrap.
-  if (frame.length < 0 || off < 0 || off >= toI32(buf.length) - 8) {
+  const error: i32 = http2TryParseFrame(frame, buf, off, maxFrameSize)
+  // A frame not all inside `buf` is always answered with this code, so no other answer needs the check.
+  if (error === H2_FRAME_SIZE_ERROR) {
+    http2FrameCheckWindow("http2ParseFrame", buf, off, toI64(H2_FRAME_HEADER_SIZE) + toI64(frame.length))
+  }
+  return error
+}
+
+/**
+ * `http2ParseFrame` for a caller that may not panic: a frame that is not all
+ * inside `buf` is answered `H2_FRAME_SIZE_ERROR`.
+ *
+ * @param frame The frame `http2ReadHeader` or `http2TryReadHeader` filled from the same `buf` and `off`.
+ * @param buf The bytes received; the content window points into it.
+ * @param off Where the frame's header starts in `buf`.
+ * @param maxFrameSize This side's SETTINGS_MAX_FRAME_SIZE in bytes; a longer payload is refused.
+ * @returns What `http2ParseFrame` answers, and `H2_FRAME_SIZE_ERROR` also when `[off, off + 9 + frame.length)`
+ *   is not inside `buf`, `frame` then unchanged.
+ */
+export const http2TryParseFrame = (frame: Http2Frame, buf: u8[], off: i32, maxFrameSize: i32): i32 => {
+  // With `off` below `length - 8`, `off + 9` cannot wrap; the sum is widened
+  // so it cannot either.
+  if (
+    frame.length < 0 ||
+    off < 0 ||
+    off >= toI32(buf.length) - 8 ||
+    toI64(off) + toI64(H2_FRAME_HEADER_SIZE) + toI64(frame.length) > toI64(buf.length)
+  ) {
     return H2_FRAME_SIZE_ERROR
   }
   frame.payload = off + H2_FRAME_HEADER_SIZE
@@ -650,9 +692,37 @@ export const http2WriteHeader = (
   if (at < 0 || length < 0 || length > H2_MAX_FRAME_LIMIT) {
     panic(`http2WriteHeader: a frame of ${length} bytes at ${at}`)
   }
+  return http2TryWriteHeader(out, at, length, type, flags, streamId)
+}
+
+/**
+ * `http2WriteHeader` for a caller that may not panic: a header that cannot be
+ * written is answered -1, whatever the reason.
+ *
+ * @param out The buffer the frame is written into.
+ * @param at Where the frame starts in `out`.
+ * @param length The payload's length in bytes, 0 to 2^24 − 1.
+ * @param type The frame type byte; only its low 8 bits are written.
+ * @param flags The flags byte, unchecked; only its low 8 bits are written.
+ * @param streamId The stream identifier, 0 for the connection, to 2^31 − 1.
+ * @returns `at + 9`, where the payload goes, or -1, with `out` unchanged, when `out` has no room for the
+ *   header and `length` bytes after it, or when `at`, `length` or `streamId` is out of its range.
+ */
+export const http2TryWriteHeader = (
+  out: u8[],
+  at: i32,
+  length: i32,
+  type: i32,
+  flags: i32,
+  streamId: i32
+): i32 => {
   // With room for the header, `at` is below `length - 8`: the nine bytes are
   // inside `out` and `at + 9` cannot wrap.
   if (
+    at < 0 ||
+    length < 0 ||
+    length > H2_MAX_FRAME_LIMIT ||
+    streamId < 0 ||
     toI64(at) + toI64(H2_FRAME_HEADER_SIZE) + toI64(length) > toI64(out.length) ||
     at >= toI32(out.length) - 8
   ) {
@@ -845,7 +915,7 @@ export const http2WritePriority = (
   if (body < 0 || body >= toI32(out.length) - 4) {
     return -1
   }
-  http2FramePut32(out, body, toI64(dependency) | (exclusive ? H2_FRAME_EXCLUSIVE : toI64(0)))
+  http2TryPut32(out, body, toI64(dependency) | (exclusive ? H2_FRAME_EXCLUSIVE : toI64(0)))
   // The check above put `weight` at 1 to 256.
   out[body + 4] = toU8(toU32(weight) - toU32(1))
   return body + 5
@@ -866,7 +936,7 @@ export const http2WriteRstStream = (out: u8[], at: i32, streamId: i32, code: i64
   }
   const body: i32 = http2WriteHeader(out, at, 4, H2_FRAME_RST_STREAM, H2_FRAME_ZERO, streamId)
   // With room for the 4 bytes, `body` is below `length - 3`, so `body + 4` cannot wrap.
-  if (body < 0 || !http2FramePut32(out, body, code) || body >= toI32(out.length) - 3) {
+  if (body < 0 || !http2TryPut32(out, body, code) || body >= toI32(out.length) - 3) {
     return -1
   }
   return body + 4
@@ -921,7 +991,7 @@ export const http2WriteSettings = (out: u8[], at: i32, ids: i32[], values: i64[]
     }
     out[at2] = toU8((ids[k] >> 8) & 255)
     out[at2 + 1] = toU8(ids[k] & 255)
-    if (!http2FramePut32(out, at2 + 2, values[k])) {
+    if (!http2TryPut32(out, at2 + 2, values[k])) {
       return -1
     }
   }
@@ -986,7 +1056,7 @@ export const http2WritePushPromise = (
   )
   // The frame was written from `at`, so the field's offset is inside `out` and fits an `i32`.
   const field: i64 = toI64(at) + toI64(H2_FRAME_HEADER_SIZE) + toI64(pad >= 0 ? H2_FRAME_ONE : H2_FRAME_ZERO)
-  if (end < 0 || !http2FramePut32(out, toI32(field), toI64(promisedId))) {
+  if (end < 0 || !http2TryPut32(out, toI32(field), toI64(promisedId))) {
     return -1
   }
   return end
@@ -1053,8 +1123,8 @@ export const http2WriteGoaway = (
   if (
     body < 0 ||
     body >= toI32(out.length) - 7 ||
-    !http2FramePut32(out, body, toI64(lastStreamId)) ||
-    !http2FramePut32(out, body + 4, code) ||
+    !http2TryPut32(out, body, toI64(lastStreamId)) ||
+    !http2TryPut32(out, body + 4, code) ||
     !tryCopyBytes(out, body + 8, debug, off, len)
   ) {
     return -1
@@ -1078,7 +1148,7 @@ export const http2WriteWindowUpdate = (out: u8[], at: i32, streamId: i32, increm
   }
   const body: i32 = http2WriteHeader(out, at, 4, H2_FRAME_WINDOW_UPDATE, H2_FRAME_ZERO, streamId)
   // With room for the 4 bytes, `body` is below `length - 3`, so `body + 4` cannot wrap.
-  if (body < 0 || body >= toI32(out.length) - 3 || !http2FramePut32(out, body, toI64(increment))) {
+  if (body < 0 || body >= toI32(out.length) - 3 || !http2TryPut32(out, body, toI64(increment))) {
     return -1
   }
   return body + 4
