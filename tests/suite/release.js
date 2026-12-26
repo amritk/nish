@@ -3756,8 +3756,9 @@ export const releaseChecksSections = async () => {
     }
 
     // ---- WP12: the release train's version bump ------------------------------------------
-    // `release-pr.yml` bumps three things in one `node -e` script: package.json's version,
-    // package-lock.json's two copies of it, and VERSION in src/driver/branding.ts. Nothing ran it. It is a
+    // `release-pr.yml` bumps four files in one `node -e` script: package.json's version,
+    // package-lock.json's two copies of it, VERSION in src/driver/branding.ts, and the docs
+    // site's docs/site/break/version.mjs. Nothing ran it. It is a
     // workflow step, so it executes exactly once per merge to main, in a place where a
     // failure stops the release train rather than a pull request -- and the person who finds
     // out is whoever wanted to cut a release.
@@ -3796,6 +3797,31 @@ export const releaseChecksSections = async () => {
           path.join(root, "src", "driver/branding.ts"),
           path.join(work, "src", "driver/branding.ts")
         )
+        const served = path.join("docs", "site", "break")
+        fs.cpSync(path.join(root, served), path.join(work, served), { recursive: true })
+        // Named by its directory, so that a repository that was not made is a failure here and
+        // never a commit in the one this suite runs from.
+        const git = (...args) =>
+          spawnSync(
+            "git",
+            [
+              `--git-dir=${path.join(work, ".git")}`,
+              `--work-tree=${work}`,
+              ...["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"],
+              ...args,
+            ],
+            { cwd: work, encoding: "utf8" }
+          )
+        // The files a Release PR changes, as its step stages them, on a branch of their own.
+        const staged = /^ +git add (.*)$/m.exec(workflow)?.[1].split(" ") ?? []
+        fs.mkdirSync(path.join(work, "changelog"))
+        fs.writeFileSync(path.join(work, "changelog", "0.0.0.json"), "{}\n")
+        fs.writeFileSync(path.join(work, "CHANGELOG.md"), "# Changelog\n")
+        const based =
+          git("init", "-q", "-b", "main").status === 0 &&
+          git("add", "-A").status === 0 &&
+          git("commit", "-qm", "base").status === 0 &&
+          git("checkout", "-qb", "release/next").status === 0
         const next = "9.9.9"
         const ran = spawnSync("bash", ["-c", `set -e\nnext=${next}\n${bump}\n`], {
           cwd: work,
@@ -3836,18 +3862,54 @@ export const releaseChecksSections = async () => {
             new RegExp(`VERSION: string = "${next}"`).test(branding),
             (branding.match(/VERSION: string = "[^"]*"/) ?? ["not found"])[0]
           )
+          const page = fs.readFileSync(path.join(work, served, "version.mjs"), "utf8")
+          check(
+            "release-pr: the bump moves the version the docs site's terminal answers with",
+            page.includes(`export const version = "${next}"\n`),
+            page
+          )
+
+          // An approved Release PR stays at one commit while main moves on, so it may write
+          // nothing that a merge to main writes too. The train used to rebuild
+          // docs/site/break/ with the version in it, and every merge that moved `nish --help`
+          // or the game then conflicted with the release. Here such a merge rewrites every
+          // file a rebuild can move, and the release still merges.
+          const added = git("add", ...staged)
+          const stray = git("status", "--porcelain").stdout.split("\n")
+          const left = stray.filter((line) => line !== "" && !/^[AM] {2}/.test(line))
+          check(
+            "release-pr: the step stages every file the bump changed, by name",
+            based && added.status === 0 && staged.length > 0 && !staged.includes("-A") && left.length === 0,
+            `git add ${staged.join(" ")}: ${added.stderr}\nleft: ${left.join("\n")}`
+          )
+          const hashed = JSON.parse(fs.readFileSync(path.join(work, served, "manifest.json"), "utf8"))
+          const rebuilt = [...Object.keys(hashed.outputs), "manifest.json"]
+          const released = git("commit", "-qam", "release").status === 0 && git("checkout", "-q", "main")
+          for (const name of rebuilt) {
+            fs.writeFileSync(path.join(work, served, name), "another build\n")
+          }
+          const moved = git("commit", "-qam", "a rebuild on main")
+          const merged = git("merge", "-q", "--no-edit", "release/next")
+          check(
+            "release-pr: a rebuild of docs/site/break on main merges with a locked Release PR",
+            released?.status === 0 && moved.status === 0 && rebuilt.length > 5 && merged.status === 0,
+            merged.stdout + merged.stderr
+          )
         }
       }
-      // docs/site/break carries the compiler's --help and --version, and the break-web
-      // section fails when they are not the compiler's. v0.40.0's train bumped the
-      // version without rebuilding it, so the tag's own CI failed and nothing was
-      // published. The rebuild has to come after the bump and before the commit.
-      const rebuild = workflow.indexOf("node examples/break-web/build.mjs\n")
+      // The staged names are what keeps a release from conflicting, so a change that adds
+      // one adds it here too, having asked whether another pull request writes that file.
       const commit = workflow.indexOf('git commit -m "$title"')
+      const stages = [...workflow.matchAll(/^ +git add (.*)$/gm)].map((m) => m[1])
       check(
-        "release-pr: the train rebuilds the break game between the version bump and its commit",
-        close >= 0 && rebuild > close && commit > rebuild,
-        `bump ends at ${close}, break-web build at ${rebuild}, commit at ${commit}`
+        "release-pr: the train commits only the files no other pull request writes, and refuses any other change",
+        stages.length === 1 &&
+          stages[0] ===
+            "CHANGELOG.md changelog package.json package-lock.json src/driver/branding.ts docs/site/break/version.mjs" &&
+          commit > workflow.indexOf('if [ -n "$stray" ]; then') &&
+          workflow.indexOf('if [ -n "$stray" ]; then') > workflow.indexOf("git add ") &&
+          !/^\s*(?:run: )?node examples\/\S+build\.mjs/m.test(workflow),
+        stages.join("\n")
       )
 
       // The lock is read before the train builds anything and again right before
@@ -3859,11 +3921,11 @@ export const releaseChecksSections = async () => {
       const reread = workflow.lastIndexOf("node scripts/release-lock.mjs state", push)
       check(
         "release-pr: every step that rewrites the Release PR runs only while it is unlocked, and the lock is read again before the push",
-        ifs.length === 6 &&
+        ifs.length === 3 &&
           ifs
-            .slice(0, 5)
+            .slice(0, 2)
             .every((c) => c === "steps.path.outputs.mode == 'pr' && steps.lock.outputs.locked == 'false'") &&
-          ifs[5] === "${{ !cancelled() && steps.push.outputs.sha != '' }}" &&
+          ifs[2] === "${{ !cancelled() && steps.push.outputs.sha != '' }}" &&
           reread > commit &&
           /^\s*echo "sha=[^\n]*\n(?:\s*#[^\n]*\n)*\s*undone=0\n\s*node scripts\/release-lock\.mjs undo \|\| undone=\$\?\n/m.test(
             workflow.slice(push)

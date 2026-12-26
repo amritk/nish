@@ -43236,6 +43236,7 @@
         "docs/INSTALL.md",
         "docs/IR_COOKBOOK.md",
         "docs/guide/**",
+        "docs/site/break/**",
         "docs/wp10-ci.md",
         "docs/wp12-release.md",
         "docs/wp19-stage0-retirement.md",
