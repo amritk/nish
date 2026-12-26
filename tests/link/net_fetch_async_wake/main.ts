@@ -66,10 +66,12 @@ async function lanes(w: Wire): Promise<void> {
   w.lanesLeft = !a && !b && !c && !d
 }
 
-/** The peer sends task `id` its frame. */
-const send = (w: Wire, id: i32): void => {
+/** The peer sends task `id` its frame, waiting for room: a socket holds fewer than `TASKS` unread ones. */
+async function send(w: Wire, id: i32): Promise<void> {
   const frame: u8[] = [toU8(id % 256), toU8(id / 256)]
-  netWrite(w.far, frame, 0, 2)
+  while (netWrite(w.far, frame, 0, 2) !== 2 && w.answered + w.gone < TASKS) {
+    await sleep(1)
+  }
 }
 
 async function trial(name: string, mode: i32): Promise<void> {
@@ -120,7 +122,7 @@ async function trial(name: string, mode: i32): Promise<void> {
   await sleep(5)
   for (let i: i32 = 0; i < TASKS; i += 1) {
     if (w.left[i] === 0) {
-      send(w, i)
+      await send(w, i)
     }
     if (i % 25 === 24) {
       await sleep(1)

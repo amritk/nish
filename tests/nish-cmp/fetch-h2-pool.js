@@ -1,6 +1,6 @@
 // Async fetches of one origin share an HTTP/2 connection through a FetchPool
-// (WP76 S3). Two new programs, compared against the older std/ the reference
-// ships.
+// (WP76 S3). Two new programs and the HTTP/2 client's error programs, compared
+// against the older std/ the reference ships.
 const CHANGELOG = "async fetches share one pooled h2 connection"
 
 const rows = (program, why, files) =>
@@ -21,5 +21,12 @@ export const declared = [
     "net_fetch_async_h2_pool_flat",
     "a new probe (the arena stays flat over pooled fetches); the reference ships the older std/, whose async fetches do not share an HTTP/2 connection",
     ["fetch.ll", "http2-client.ll", "main.h", "main.ll", "net_http_fetch_tls_client.ll"]
+  ),
+  ...["net_http2_client_errors", "net_http2_client_errors_f64"].flatMap((program) =>
+    rows(
+      program,
+      "`Http2ClientConnection` gains `openable`, how many streams a sharer may still open, so the class's functions are renumbered",
+      ["checks.ll", "http2-client.ll", "net_http2_client_peer.ll"]
+    )
   ),
 ]
