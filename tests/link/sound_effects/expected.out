@@ -102,8 +102,16 @@ PASS  gear: a run of small sounds
 PASS  knife: bright, and swells
 PASS  clothing: quiet, and swells
 PASS  headshot: brighter than a hit
+PASS  left alone: the tone
+PASS  left alone: the waver
+PASS  left alone: the blow, the scrape and the drive
+PASS  left alone: the hiss
+PASS  left alone: the repeats
+PASS  left alone: the swell and the hold
+PASS  left alone: what a seed moves
 PASS  plain: its pitch
 PASS  plain: as long as its hold and fall
+PASS  plain: slopes to nothing over its last hundredth of a second
 PASS  vary: at 0 no seed moves a tone
 PASS  vary: 0.5 moves the pitch by up to half either way
 PASS  level: the loudest sample
@@ -156,6 +164,10 @@ PASS  vary: moves the length
 PASS  vary: moves the pitch of a tone
 PASS  vary: moves the gap
 PASS  vary: moves the pitch of a hiss
+PASS  vary: moves the length of a note with the length
+PASS  vary: moves both ends of a slide, and its time with the length
+PASS  vary: moves the bottom of a hiss
+PASS  vary: the hold is full to its end
 PASS  field 0: held to 0 from below
 PASS  field 0: 0 is in reach
 PASS  field 0: held to 0.95 from above
@@ -311,4 +323,4 @@ PASS  saw: no swell and no fall is still no click
 PASS  a rate out of range is 48,000
 PASS  the lowest rate is in range too
 PASS  nothing turned on is silence
-sound_effects: 313 passed, 0 failed, 0 skipped
+sound_effects: 325 passed, 0 failed, 0 skipped

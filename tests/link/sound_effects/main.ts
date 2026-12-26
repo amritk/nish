@@ -458,6 +458,72 @@ const testSeeds = (t: Suite): void => {
   t.ok("vary: moves the pitch of a tone", spread(pitches, 500.0, 0.42))
   t.ok("vary: moves the gap", spread(gaps, 0.3, 0.41))
   t.ok("vary: moves the pitch of a hiss", spread(heights, fixed, 0.5))
+
+  // Both of these change half way through the sound, so they do so at every length, and at every pitch.
+  const tune = plain()
+  tune.vary = 0.4
+  tune.notes = [1.0, 2.0]
+  tune.noteSeconds = 0.25
+  const glide = plain()
+  glide.vary = 0.4
+  glide.hzTo = 1000.0
+  glide.slide = 0.25
+  // Only the bottom of this hiss moves what is below 1,000 Hz.
+  const thin = plainHiss()
+  thin.vary = 0.4
+  thin.hissLow = 4000.0
+  thin.hissHigh = 20000.0
+  thin.hissTo = 20000.0
+  // The last note is full until it falls, and the shortest falls are under a hundredth of a second.
+  const brief = plain()
+  brief.vary = 0.5
+  brief.hz = 4000.0
+  brief.hzTo = 4000.0
+  brief.hold = 0.05
+  brief.fall = 0.01
+  let steps = true
+  let glides = true
+  let full = true
+  let least: f64 = INFINITE
+  let most: f64 = -INFINITE
+  for (let seed: i32 = 0; seed < 24; seed++) {
+    const two = tune.render(RATE, seed)
+    const long = seconds(two)
+    const second = pitchIn(two, 0.52 * long, 0.75 * long) / pitchIn(two, 0.25 * long, 0.48 * long)
+    steps = steps && second > 1.9 && second < 2.1
+    const slid = glide.render(RATE, seed)
+    const whole = seconds(slid)
+    const there = pitchIn(slid, 0.52 * whole, 0.75 * whole)
+    const nearly = pitchIn(slid, 0.36 * whole, 0.48 * whole) / there
+    const start = pitchIn(slid, 0.0, 0.1 * whole) / there
+    glides = glides && nearly > 0.75 && nearly < 0.92 && start > 0.5 && start < 0.68
+    const power = wholeSpectrum(thin.render(RATE, seed))
+    const under = bandDb(power, RATE, 20.0, 1000.0) - bandDb(power, RATE, 20.0, 20000.0)
+    least = Math.min(least, under)
+    most = Math.max(most, under)
+    const last = brief.render(RATE, seed)
+    full = full && peakIn(last, 0.8 * seconds(last), 0.83 * seconds(last)) > 0.97 * peakOf(last)
+  }
+  t.ok("vary: moves the length of a note with the length", steps)
+  t.ok("vary: moves both ends of a slide, and its time with the length", glides)
+  t.ok("vary: moves the bottom of a hiss", most - least > 8.0)
+  t.ok("vary: the hold is full to its end", full)
+}
+
+/** What a named sound leaves alone is what the reference prints for it, there to be turned up. */
+const testDefaults = (t: Suite): void => {
+  const airy = new Effect(Start.Clothing)
+  t.ok(
+    "left alone: the tone",
+    airy.tone === 0.0 && airy.hz === 440.0 && airy.hzTo === 440.0 && airy.slide === 0.0 && airy.noteSeconds === 0.07,
+  )
+  t.ok("left alone: the waver", airy.waver === 0.0 && airy.waverHz === 6.0)
+  t.ok("left alone: the blow, the scrape and the drive", airy.struck === 0.0 && airy.rubbed === 0.0 && airy.size === 0.3 && airy.drive === 0.0)
+  const toned = new Effect(Start.MenuMove)
+  t.ok("left alone: the hiss", toned.hiss === 0.0 && toned.hissLow === 300.0 && toned.hissHigh === 6000.0 && toned.hissTo === 6000.0)
+  t.ok("left alone: the repeats", toned.times === 1 && toned.gap === 0.1 && toned.again === 0.6)
+  t.ok("left alone: the swell and the hold", toned.attack === 0.001 && toned.hold === 0.0)
+  t.ok("left alone: what a seed moves", new Effect(Start.Pickup).vary === 0.05)
 }
 
 /** What each field of an `Effect` does. */
@@ -465,6 +531,8 @@ const testFields = (t: Suite): void => {
   const steady = plain().render(RATE, 1)
   t.nearF64("plain: its pitch", pitchIn(steady, 0.1, 0.3), 500.0, 5.0)
   t.nearF64("plain: as long as its hold and fall", seconds(steady), 0.5, 0.001)
+  // The fall alone would leave a thousandth of the level here, cut off in one step.
+  t.ok("plain: slopes to nothing over its last hundredth of a second", peakIn(steady, 0.499, 0.5) < 0.0001)
   t.ok("vary: at 0 no seed moves a tone", same(steady, plain().render(RATE, 2)))
   const varied = plain()
   varied.vary = 0.5
@@ -777,7 +845,7 @@ const testLimits = (t: Suite): void => {
     const least = having(which, low)
     const most = having(which, high)
     t.ok(`field ${which}: held to ${low} from below`, same(having(which, low * 0.5 - 0.001), least) && same(having(which, -3.0), least))
-    t.ok(`field ${which}: ${low} is in reach`, !same(having(which, low * 1.5 + high * 0.0001), least))
+    t.ok(`field ${which}: ${low} is in reach`, !same(having(which, low > 0.0 ? low * 1.5 : high * 0.0001), least))
     t.ok(`field ${which}: held to ${high} from above`, same(having(which, high * 1.1), most) && same(having(which, high * 100.0), most))
     t.ok(`field ${which}: ${high} is in reach`, !same(having(which, high * 0.95), most))
     t.ok(`field ${which}: not a number is ${other}`, same(having(which, NAN), having(which, other)))
@@ -859,6 +927,7 @@ export const main = (): i32 => {
   const t = new Suite("sound_effects")
   testNamed(t)
   testCharacter(t)
+  testDefaults(t)
   testFields(t)
   testSeeds(t)
   testLimits(t)
