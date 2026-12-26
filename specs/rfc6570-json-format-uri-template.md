@@ -421,6 +421,10 @@ row holds U+007F to U+009F: a contract cannot write a control character.
 | UCS-100000 | `isUriTemplate("a􀀀b")` | `true` | R-RANGES, R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"a􀀀b"'` | U+100000 as a literal |
 | UCS-10FFFD | `isUriTemplate("a􏿽b")` | `true` | R-RANGES, R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"a􏿽b"'` | U+10FFFD as a literal |
 | UCS-10FFFE | `isUriTemplate("a􏿾b")` | `false` | R-RANGES, R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"a􏿾b"'` | U+10FFFE as a literal |
+| UCS-ALONE | `isUriTemplate("é")` | `true` | R-RANGES, R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"é"'` | a literal past ASCII alone |
+| UCS-FIRST | `isUriTemplate("éa")` | `true` | R-RANGES, R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"éa"'` | a literal past ASCII first |
+| UCS-LAST | `isUriTemplate("a𐀀")` | `true` | R-RANGES, R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"a𐀀"'` | a literal past ASCII last |
+| UCS-BEFORE | `isUriTemplate("é{a}")` | `true` | R-RANGES, R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"é{a}"'` | a literal past ASCII before an expression |
 | UCS-IN-NAME | `isUriTemplate("{a𠀀}")` | `false` | R-RANGES, R-VARCHAR | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"{a𠀀}"'` | a character past U+FFFF in a name |
 
 The strings the table writes with an escape, each as it is on a line of its own:

@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 4991f3df72b61c61c4b8ee806093bc3372eb884ac754748306e430ce0afa7dc9
+// vector-contract-sha256: c8cb2b70ce00f111accb4de89a3c832cac7e728a1c7cb2e4bf0095c234db8455
 
 import { Suite } from "nish/testing";
 import { isUriTemplate } from "nish/json-format";
@@ -3245,6 +3245,58 @@ const clause_UCS_10FFFD = (t: Suite): boolean => t.eqBool("[UCS-10FFFD] U+10FFFD
 const clause_UCS_10FFFE = (t: Suite): boolean => t.eqBool("[UCS-10FFFE] U+10FFFE as a literal (R-RANGES, R-LITERALS)", isUriTemplate("a􏿾b"), false);
 
 /**
+ * a literal past ASCII alone
+ *
+ * R-RANGES — rfc6570-json-format-uri-template §4, MUST:
+ *   The ucschar and iprivate ranges are RFC 3987's; a character past ASCII
+ *   of neither MUST be answered false.
+ *
+ * R-LITERALS — RFC 6570 §2.1, DEFINITION:
+ *   literals = %x21 / %x23-24 / %x26 / %x28-3B / %x3D / %x3F-5B / %x5D /
+ *   %x5F / %x61-7A / %x7E / ucschar / iprivate / pct-encoded
+ */
+const clause_UCS_ALONE = (t: Suite): boolean => t.eqBool("[UCS-ALONE] a literal past ASCII alone (R-RANGES, R-LITERALS)", isUriTemplate("é"), true);
+
+/**
+ * a literal past ASCII first
+ *
+ * R-RANGES — rfc6570-json-format-uri-template §4, MUST:
+ *   The ucschar and iprivate ranges are RFC 3987's; a character past ASCII
+ *   of neither MUST be answered false.
+ *
+ * R-LITERALS — RFC 6570 §2.1, DEFINITION:
+ *   literals = %x21 / %x23-24 / %x26 / %x28-3B / %x3D / %x3F-5B / %x5D /
+ *   %x5F / %x61-7A / %x7E / ucschar / iprivate / pct-encoded
+ */
+const clause_UCS_FIRST = (t: Suite): boolean => t.eqBool("[UCS-FIRST] a literal past ASCII first (R-RANGES, R-LITERALS)", isUriTemplate("éa"), true);
+
+/**
+ * a literal past ASCII last
+ *
+ * R-RANGES — rfc6570-json-format-uri-template §4, MUST:
+ *   The ucschar and iprivate ranges are RFC 3987's; a character past ASCII
+ *   of neither MUST be answered false.
+ *
+ * R-LITERALS — RFC 6570 §2.1, DEFINITION:
+ *   literals = %x21 / %x23-24 / %x26 / %x28-3B / %x3D / %x3F-5B / %x5D /
+ *   %x5F / %x61-7A / %x7E / ucschar / iprivate / pct-encoded
+ */
+const clause_UCS_LAST = (t: Suite): boolean => t.eqBool("[UCS-LAST] a literal past ASCII last (R-RANGES, R-LITERALS)", isUriTemplate("a𐀀"), true);
+
+/**
+ * a literal past ASCII before an expression
+ *
+ * R-RANGES — rfc6570-json-format-uri-template §4, MUST:
+ *   The ucschar and iprivate ranges are RFC 3987's; a character past ASCII
+ *   of neither MUST be answered false.
+ *
+ * R-LITERALS — RFC 6570 §2.1, DEFINITION:
+ *   literals = %x21 / %x23-24 / %x26 / %x28-3B / %x3D / %x3F-5B / %x5D /
+ *   %x5F / %x61-7A / %x7E / ucschar / iprivate / pct-encoded
+ */
+const clause_UCS_BEFORE = (t: Suite): boolean => t.eqBool("[UCS-BEFORE] a literal past ASCII before an expression (R-RANGES, R-LITERALS)", isUriTemplate("é{a}"), true);
+
+/**
  * a character past U+FFFF in a name
  *
  * R-RANGES — rfc6570-json-format-uri-template §4, MUST:
@@ -3986,6 +4038,10 @@ export const main = (): i32 => {
   ran = `${ran}${clause_UCS_100000(t) ? "1" : "0"}`;
   ran = `${ran}${clause_UCS_10FFFD(t) ? "1" : "0"}`;
   ran = `${ran}${clause_UCS_10FFFE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_UCS_ALONE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_UCS_FIRST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_UCS_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_UCS_BEFORE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_UCS_IN_NAME(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_LITERALS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_EXCLUDED(t) ? "1" : "0"}`;

@@ -4,7 +4,7 @@
   "source": {
     "title": "RFC 6570 URI Templates for nish/json-format",
     "main": "rfc6570-json-format-uri-template",
-    "sha256": "f5fe661ee9fd73049af1ee849696eecfe35d05002c2b0d2124e7facf5aef4fa1"
+    "sha256": "5e524388e62154dade80ac935e7b053bc929d81f8c9ddc19b2a590fa930c8509"
   },
   "sources": [
     {
@@ -5252,6 +5252,82 @@
       ],
       "expect": {
         "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-ALONE",
+      "title": "a literal past ASCII alone",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"é\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "é"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-FIRST",
+      "title": "a literal past ASCII first",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"éa\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "éa"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-LAST",
+      "title": "a literal past ASCII last",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a𐀀\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a𐀀"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-BEFORE",
+      "title": "a literal past ASCII before an expression",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"é{a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "é{a}"
+        }
+      ],
+      "expect": {
+        "bool": true
       }
     },
     {
