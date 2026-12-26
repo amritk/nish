@@ -511,6 +511,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-math" }]
                 }
               },
+              "/game-sound": {
+                "type": "page",
+                "title": "Making sounds for a game",
+                "filepath": "docs/guide/using-nish/game-sound.md",
+                "head": {
+                  "title": "Making sounds for a game · Nish",
+                  "meta": [{ "property": "og:title", "content": "Making sounds for a game" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/game-sound" }]
+                }
+              },
               "/gfx-demos": {
                 "type": "link",
                 "title": "Demos",
@@ -2526,6 +2536,27 @@
                           "links": [
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/raster" }
                           ]
+                        }
+                      },
+                      "/sound": {
+                        "type": "group",
+                        "title": "sound",
+                        "children": {
+                          "/parts": {
+                            "type": "page",
+                            "title": "parts",
+                            "filepath": "docs/reference/sound/parts.md",
+                            "head": {
+                              "title": "parts · Nish",
+                              "meta": [{ "property": "og:title", "content": "parts" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/sound/parts"
+                                }
+                              ]
+                            }
+                          }
                         }
                       },
                       "/synth": {

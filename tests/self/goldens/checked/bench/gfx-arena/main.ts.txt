@@ -5982,6 +5982,10 @@ function gfxPassSceneFormat(format: i32): void -> @nish.gfxPassSceneFormat [expo
   calls: nish.gfxPassSceneFormatKnown
   stackSites=0 stackLocals=0
   callee +1:5 gfxPassSceneFormatKnown -> @nish.gfxPassSceneFormatKnown
+function gfxSceneEncodes(): boolean -> @nish.gfxSceneEncodes [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.fptosi.sat.i32.f64
+  stackSites=0 stackLocals=0
 function gfxPassSceneSize(width: i32, height: i32): void -> @nish.gfxPassSceneSize [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

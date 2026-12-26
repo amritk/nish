@@ -142,6 +142,7 @@ import {
   gfxPassWindow,
   gfxPassWindowFrame,
   gfxPassesReady,
+  gfxSceneEncodes,
   gfxShader,
   gfxShaderBlend,
   gfxShaderDepth,
@@ -405,6 +406,12 @@ For a runner: whether the frame just recorded draws into the window's own textur
 <scalar-card title="gfx​Passes​Ready" icon="phosphor/regular/function" href="#gfxpassesready">
 
 Whether the frame's passes will be drawn: false once a record was refused, and for a frame that draws a dead shader.
+
+</scalar-card>
+
+<scalar-card title="gfx​Scene​Encodes" icon="phosphor/regular/function" href="#gfxsceneencodes">
+
+Whether the scene's target encodes what is drawn into it as sRGB.
 
 </scalar-card>
 
@@ -1560,6 +1567,24 @@ true while every record this frame was taken
 
 </scalar-field>
 
+### gfxSceneEncodes
+
+Whether the scene's target encodes what is drawn into it as sRGB. It does
+in a native window whose surface does, and not in a page. A shader that
+draws into the scene writes linear light where this answers `true` and
+encodes its colour where it answers `false`, so that a colour is encoded
+once. Call it in `App.setup` or later: the format is not known before.
+
+```ts
+const gfxSceneEncodes: () => boolean
+```
+
+<scalar-field name="returns" type="boolean">
+
+whether the scene's target encodes
+
+</scalar-field>
+
 ### gfxShader
 
 Declares a shader: WGSL with a vertex entry `vs` and a fragment entry
@@ -2645,14 +2670,16 @@ The floats from one draw's uniform block to the next: 256 bytes, the offset step
 The recorder's state: the frame's command and draw counts, the target it
 presents, whether it is ready, the open pass's size, the scene's size,
 scale and format, the open pass's target, where the post hook's commands
-begin, whether the scene hook drew into the scene, how many targets,
-shaders and WGSL bytes were declared, the bind groups the runner
-rebuilt this frame, how many compute shaders and storages were declared,
-whether the frame has recorded a `gfxPass`, the floats and the commands
-of the frame's storage writes, what `nish/gfx/mesh` counts, and the
-window's depth format, whether the frame drew into it, its size,
+begin, whether the scene hook drew into the scene.
+
+Then how many targets, shaders and WGSL bytes were declared, the bind
+groups the runner rebuilt this frame, how many compute shaders and storages
+were declared, whether the frame has recorded a `gfxPass`, the floats and
+the commands of the frame's storage writes, what `nish/gfx/mesh` counts,
+and the window's depth format, whether the frame drew into it, its size,
 whether the frame used the scene, and how many images `nish/gfx/image`
-made and their bytes. The `GFX_PASS_*_AT` constants name the slots a runner reads.
+made and their bytes. The `GFX_PASS_*_AT` constants name the slots a
+runner reads.
 
 </scalar-card>
 

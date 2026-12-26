@@ -326,6 +326,63 @@ export const gfxMat4AllocSections = () => {
         : `not defined in mat4.ll: ${missing.join(", ") || "none"}; calls that leave the module: ${outside.join(", ") || "none"}`
     )
   }
+  // --- nish/sound/parts: only a constructor allocates ---
+  // A game calls these parts for every block it plays, so std/sound/parts.ts says a
+  // part sets its memory aside when it is made and nothing allocates after that.
+  // This reads the module's IR as tests/link/sound_parts compiles it: outside the
+  // constructors, a call may reach an LLVM intrinsic, `nish_floor` and the start-up
+  // call that picks its routine (`nish_round_init`), or a function of
+  // the module that is not a constructor, `silence` (which makes a cleared array for
+  // one) or the inlined allocator.
+  if (!only || "sound_parts_alloc".includes(only)) {
+    const dir = path.join(buildDir, "sound_parts_alloc") + path.sep
+    fs.rmSync(dir, { recursive: true, force: true })
+    const built = spawnNish(
+      [path.join(root, "tests", "link", "sound_parts", "main.ts"), "--deny-panics", "-o", dir],
+      { cwd: root, encoding: "utf8" }
+    )
+    const ll = path.join(dir, "parts.ll")
+    const ir = built.status === 0 && fs.existsSync(ll) ? fs.readFileSync(ll, "utf8") : ""
+    const allocates = (name) =>
+      /\.constructor$/.test(name) || ["nish.silence", "nish_alloc_struct"].includes(name)
+    const bodies = new Map(
+      [...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\([\s\S]*?^\}/gm)].map((m) => [m[1], m[0]])
+    )
+    const plays = [...bodies.keys()].filter((name) => !allocates(name))
+    const outside = plays.flatMap((name) =>
+      [...bodies.get(name).matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)]
+        .map((m) => m[1])
+        .filter(
+          (to) =>
+            !to.startsWith("llvm.") &&
+            !["nish_floor", "nish_round_init"].includes(to) &&
+            (allocates(to) || !bodies.has(to))
+        )
+        .map((to) => `${name} calls ${to}`)
+    )
+    // Every method and function the module exports has to have been read.
+    const source = fs.readFileSync(path.join(root, "std", "sound", "parts.ts"), "utf8")
+    const wanted = []
+    let owner = ""
+    for (const line of source.split("\n")) {
+      owner = /^export class (\w+)/.exec(line)?.[1] ?? (line === "}" ? "" : owner)
+      const method = /^ {2}(\w+)\(/.exec(line)?.[1]
+      const plain = /^export const (\w+) = \(/.exec(line)?.[1]
+      if (owner !== "" && method !== undefined && method !== "constructor") {
+        wanted.push(`nish.${owner}.${method}`)
+      } else if (plain !== undefined) {
+        wanted.push(`nish.${plain}`)
+      }
+    }
+    const missing = wanted.filter((name) => !plays.includes(name))
+    check(
+      "nish/sound/parts: only a constructor allocates",
+      ir !== "" && wanted.length >= 37 && missing.length === 0 && outside.length === 0,
+      ir === ""
+        ? shown(built)
+        : `${wanted.length} read; not defined in parts.ll: ${missing.join(", ") || "none"}; ${outside.join(", ") || "no call allocates"}`
+    )
+  }
 }
 
 export const gfxPageScopeSections = () => {

@@ -1331,7 +1331,9 @@ the builder, or null when memory runs out
 
 Bind the images of `nish/gfx/image` that `packed` names to bindings 10 to
 13 of a group from nishgfx_bind_group_new(), and the linear sampler that
-repeats them to 14, replacing what they bound.
+repeats them to 14, replacing what they bound. For `nish/gfx` alone: only
+it lends the shim the device the images are made on, by a call declared in
+`std/gfx.ts` and not here, and with none lent this answers -1.
 
 ```ts
 const nishgfx_bind_group_images: (
@@ -1356,7 +1358,8 @@ the group
 <scalar-field name="returns" type="i32">
 
 0, or -1 for a null argument, a group nishgfx_bind_group_create()
-built, no device lent, or an image that was not made
+built, a group on another device than the one lent, no device lent, or
+an image that was not made
 
 </scalar-field>
 
@@ -1448,8 +1451,10 @@ the group, or null for a null argument
 An empty bind group on the device's pass layout
 (nishgfx_pipeline_desc_pass_layout()), filled and rebuilt as a group from
 nishgfx_bind_group_new() is, and set with
-nishgfx_pass_set_bind_group_offset(). Fill every binding from 0 to 9: the
-device refuses a group with one missing.
+nishgfx_pass_set_bind_group_offset(). Fill every binding from 0 to 14: the
+device refuses a group with one missing. 10 to 14 are
+nishgfx_bind_group_images()'s, which answers -1 until `nish/gfx` has lent
+the shim its device, so this layout is for `nish/gfx` alone.
 
 ```ts
 const nishgfx_bind_group_new_pass: (
