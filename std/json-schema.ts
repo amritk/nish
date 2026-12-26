@@ -46,9 +46,9 @@
  * the work `setMaxWork` allows is spent: a step is one keyword, member or
  * item, and text, numbers, patterns and comparisons are charged by their
  * size. `compile` refuses a schema past `JSON_SCHEMA_MAX_NODES`,
- * `JSON_SCHEMA_MAX_RESOURCES`, `JSON_SCHEMA_MAX_PATTERNS`,
- * `JSON_SCHEMA_MAX_PATTERN_SLOTS`, `JSON_SCHEMA_MAX_DISTINCT_PATTERNS`,
- * `JSON_SCHEMA_MAX_ROUNDS` or `JSON_SCHEMA_COMPILE_WORK`. Nothing recurses.
+ * `JSON_SCHEMA_MAX_RESOURCES`, `JSON_SCHEMA_MAX_PATTERN_BYTES`,
+ * `JSON_SCHEMA_MAX_DISTINCT_PATTERNS`, `JSON_SCHEMA_MAX_ROUNDS` or
+ * `JSON_SCHEMA_COMPILE_WORK`. Nothing recurses.
  */
 
 import { jsonEqual, jsonEqualCanonical, jsonEqualFirstDuplicate } from "nish/json-equal"
@@ -92,20 +92,15 @@ export const JSON_SCHEMA_MAX_WORK: i64 = 16777216
 export const JSON_SCHEMA_MAX_NODES: i32 = 100000
 /** The most schema resources (a root, or a subschema with an `$id`) in one schema. */
 export const JSON_SCHEMA_MAX_RESOURCES: i32 = 4096
-/** The most instructions, by an estimate made from their text, of a schema's distinct patterns together. */
-export const JSON_SCHEMA_MAX_PATTERNS: i32 = 1000000
 /**
- * The most capture slots all patterns of a schema have together, each pattern
- * having two for every group at every instruction. `nish/regex` keeps a table of
- * eight bytes for each, so those tables take about 64 MB at most.
+ * The most memory in bytes, by an estimate made from their text, that the
+ * distinct patterns of one schema may take together: what each compiles to, and
+ * the table its searches build as they meet new text. It is an estimate, and it
+ * covers the patterns only, so a process that compiles schemas from strangers
+ * should have a memory limit of its own.
  */
-export const JSON_SCHEMA_MAX_PATTERN_SLOTS: i32 = 8388608
-/**
- * The most distinct patterns one schema may hold. `nish/regex` keeps for each
- * the table its searches build, which is not one of the tables above and was
- * measured at up to 3 MB. A schema written to fill every limit on patterns took
- * a process to about 480 MB.
- */
+export const JSON_SCHEMA_MAX_PATTERN_BYTES: i32 = 475000000
+/** The most distinct patterns one schema may hold. */
 export const JSON_SCHEMA_MAX_DISTINCT_PATTERNS: i32 = 128
 /** The longest chain of references each found only through the one before, outside the places a keyword puts a subschema. */
 export const JSON_SCHEMA_MAX_ROUNDS: i32 = 1024
@@ -355,8 +350,9 @@ const tokenIndex = (token: string): i32 => {
 /**
  * About how many instructions `nish/regex` compiles `p` to, from its text
  * alone: a counted repeat multiplies what it repeats, and a class is one, with
- * one more for each 16 units of its text, which its ranges cost to search. It is what a pattern is charged by, before it is compiled and each
- * time it runs, and errs high.
+ * one more for each 16 units of its text, which its ranges cost to search. It
+ * is what a pattern is charged by, before it is compiled and each time it runs,
+ * and errs high.
  */
 const patternSize = (p: string): i32 => {
   const n: i32 = toI32(p.length)
@@ -453,9 +449,8 @@ const patternSlots = (p: string): i32 => {
 }
 
 /**
- * The steps a `\p{…}` of a pattern is charged when the pattern is compiled. Its
- * class is a table of hundreds of ranges, and compiling it takes about 48 KB,
- * so this also holds the memory of all of them together to about 50 MB.
+ * The steps a `\p{…}` of a pattern is charged when the pattern is compiled: its
+ * class is a table of hundreds of ranges.
  */
 const JSON_SCHEMA_PROPERTY_WORK: i32 = 16384
 
@@ -473,10 +468,55 @@ const propertyWork = (p: string): i32 => {
   return work
 }
 
-/** The steps of compiling `p`: its instructions, the table of their capture slots and its `\p{…}`. */
+/** The most bytes the table that the searches of one pattern build was measured to take. */
+const JSON_SCHEMA_SEARCH_BYTES: i32 = 3000000
+
+/**
+ * About how many bytes `nish/regex` takes for `p`, whose `patternSize` is
+ * `size`, its search tables included. The rates are measured, not derived: a
+ * search table filled as far as it goes, then each instruction with its row of
+ * capture slots, and each class with the characters it lists. A class escape is
+ * charged as a class, because each one gets its own table.
+ */
+const patternBytes = (p: string, size: i32): i32 => {
+  let bytes: i32 = addSizes(JSON_SCHEMA_SEARCH_BYTES, timesSizes(size, addSizes(280, timesSizes(patternSlots(p), 8))))
+  let i: i32 = 0
+  let inClass: boolean = false
+  while (i < toI32(p.length)) {
+    const c: i32 = unitAt(p, i)
+    i = addSizes(i, 1)
+    if (inClass) {
+      bytes = addSizes(bytes, 40)
+    }
+    if (c === 92) {
+      const e: i32 = unitAt(p, i)
+      i = addSizes(i, 1)
+      if (e === 112 || e === 80) {
+        bytes = addSizes(bytes, 48000)
+      } else if (e === 100 || e === 68 || e === 115 || e === 83 || e === 119 || e === 87) {
+        bytes = addSizes(bytes, inClass ? 600 : 1000)
+      }
+    } else if (inClass) {
+      inClass = c !== 93
+    } else if (c === 91) {
+      inClass = true
+      bytes = addSizes(bytes, 400)
+    }
+  }
+  return bytes
+}
+
+/**
+ * The steps the text of a `format: "regex"` is charged: its size and its table
+ * of capture slots, or a step for each 8 bytes it takes to compile where that is
+ * more. The memory is given back when the check returns, so with the default
+ * `setMaxWork` one text holds about 134 MB by that estimate at most.
+ */
 const regexWork = (p: string): i32 => {
   const size: i32 = patternSize(p)
-  return addSizes(propertyWork(p), addSizes(size, timesSizes(size, patternSlots(p)) / 8))
+  const work: i32 = addSizes(propertyWork(p), addSizes(size, timesSizes(size, patternSlots(p)) / 8))
+  const memory: i32 = (patternBytes(p, size) - JSON_SCHEMA_SEARCH_BYTES) / 8
+  return memory > work ? memory : work
 }
 
 /** `formatNumber`: a JSON Pointer. */
@@ -762,8 +802,8 @@ class JsonSchemaBuilder {
 
   /** How many nodes have been read. */
   scanned: i32 = 0
+  /** What `patternBytes` says the patterns compiled so far take. */
   patternTotal: i32 = 0
-  slotTotal: i32 = 0
   assertFormats: boolean
 
   constructor(t: JsonSchemaTables, assertFormats: boolean) {
@@ -1020,9 +1060,8 @@ class JsonSchemaBuilder {
       return 0
     }
     const size: i32 = patternSize(p)
-    this.patternTotal = addSizes(this.patternTotal, size)
-    this.slotTotal = addSizes(this.slotTotal, timesSizes(size, patternSlots(p)))
-    if (this.patternTotal > JSON_SCHEMA_MAX_PATTERNS || this.slotTotal > JSON_SCHEMA_MAX_PATTERN_SLOTS) {
+    this.patternTotal = addSizes(this.patternTotal, patternBytes(p, size))
+    if (this.patternTotal > JSON_SCHEMA_MAX_PATTERN_BYTES) {
       this.fail(n, kind, "the schema's patterns are too large together")
       return 0
     }

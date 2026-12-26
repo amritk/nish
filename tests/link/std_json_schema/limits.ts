@@ -34,6 +34,24 @@ const jsuRounds = (n: i32): string => {
   return parts.join("");
 };
 
+/**
+ * Which pattern of an `allOf` `compile` says makes the patterns too large
+ * together, -1 when the schema compiles and -2 for any other answer. A number,
+ * so that what the schema took is given back before the next one.
+ */
+const jsuTooLargeAt = (schema: string, most: i32): i32 => {
+  const got: string = jsuRefusal(schema);
+  if (got === "compiles") {
+    return -1;
+  }
+  for (let i: i32 = 0; i < most; i++) {
+    if (got === `#/allOf/${i}/pattern: the schema's patterns are too large together`) {
+      return i;
+    }
+  }
+  return -2;
+};
+
 /** What `compile` refuses for its size, with the largest schema it takes beside each. */
 const jsuCompileCaps = (t: Suite): void => {
   const nodes: string = "#: more than 100000 subschemas";
@@ -57,21 +75,45 @@ const jsuCompileCaps = (t: Suite): void => {
     `#/allOf/128/patternProperties: ${distinct}`,
   );
   const one: string = `{"pattern":"${jsuTimes(5, "a{900}", "")}`;
-  jsuSame(t, "compile: patterns of a fair size", jsuRefusal(`{"allOf":[${jsuEach(100, one, '"}')}]}`), "compiles");
+  jsuSame(t, "compile: patterns of a fair size", `${jsuTooLargeAt(`{"allOf":[${jsuEach(80, one, '"}')}]}`, 80)}`, "-1");
   jsuSame(
     t,
     "compile: patterns too large together",
-    jsuRefusal(`{"allOf":[${jsuEach(128, one, '"}')}]}`),
-    "#/allOf/110/pattern: the schema's patterns are too large together",
+    `${jsuTooLargeAt(`{"allOf":[${jsuEach(128, one, '"}')}]}`, 128)}`,
+    "83",
   );
   // A pattern's tables have a row for each instruction and a column for each capture slot.
   const groups: string = `{"pattern":"${jsuTimes(500, "()", "")}a{`;
-  jsuSame(t, "compile: patterns of many groups", jsuRefusal(`{"allOf":[${jsuEach(3, groups, '}"}')}]}`), "compiles");
+  jsuSame(t, "compile: patterns of many groups", `${jsuTooLargeAt(`{"allOf":[${jsuEach(3, groups, '}"}')}]}`, 3)}`, "-1");
   jsuSame(
     t,
     "compile: patterns of many groups, too large together",
-    jsuRefusal(`{"allOf":[${jsuEach(20, groups, '}"}')}]}`),
-    "#/allOf/8/pattern: the schema's patterns are too large together",
+    `${jsuTooLargeAt(`{"allOf":[${jsuEach(64, groups, '}"}')}]}`, 64)}`,
+    "40",
+  );
+  // Each class escape and each bracket class gets a table of its own, and a class keeps what it lists.
+  const escapes: string = `{"pattern":"${jsuTimes(7000, "\\\\S", "")}`;
+  jsuSame(t, "compile: patterns of many class escapes", `${jsuTooLargeAt(`{"allOf":[${jsuEach(30, escapes, '"}')}]}`, 30)}`, "-1");
+  jsuSame(
+    t,
+    "compile: patterns of many class escapes, too large together",
+    `${jsuTooLargeAt(`{"allOf":[${jsuEach(128, escapes, '"}')}]}`, 128)}`,
+    "39",
+  );
+  const members: string = `{"pattern":"${jsuTimes(100, `[${jsuTimes(900, "\\\\S", "")}]`, "")}`;
+  jsuSame(t, "compile: patterns of classes with many members", `${jsuTooLargeAt(`{"allOf":[${jsuEach(6, members, '"}')}]}`, 6)}`, "-1");
+  jsuSame(
+    t,
+    "compile: patterns of classes with many members, too large together",
+    `${jsuTooLargeAt(`{"allOf":[${jsuEach(12, members, '"}')}]}`, 12)}`,
+    "7",
+  );
+  const brackets: string = `{"pattern":"${jsuTimes(3000, "[a]", "")}`;
+  jsuSame(
+    t,
+    "compile: patterns of many small classes, too large together",
+    `${jsuTooLargeAt(`{"allOf":[${jsuEach(128, brackets, '"}')}]}`, 128)}`,
+    "89",
   );
   const places: string = jsuEach(20000, '"d', '":true');
   const work: string = "#: the schema takes too much work to compile";
@@ -231,6 +273,7 @@ const jsuCharges = (t: Suite): void => {
   jsuCharged(t, "pattern by the text and the pattern", 5000, '{"pattern":"^(a|b|c|d)*$"}', '"abcd"', `"${jsuTimes(2000, "a", "")}"`);
   jsuCharged(t, "format reads a string", 500, '{"format":"uri-reference"}', '"a"', `"${long}"`);
   jsuCharged(t, "format regex by the pattern it names", 500, '{"format":"regex"}', '"a{2}"', '"a{900}"');
+  jsuCharged(t, "format regex by the memory its classes take", 5000, '{"format":"regex"}', '"\\\\S"', `"${jsuTimes(100, "\\\\S", "")}"`);
   jsuCharged(t, "format regex by its property escapes", 20000, '{"format":"regex"}', '"\\\\p{L}"', '"\\\\p{L}\\\\P{L}"');
   jsuCharged(t, "format regex by the property escapes of a class", 20000, '{"format":"regex"}', '"[\\\\p{L}]"', '"[\\\\p{L}\\\\p{N}]"');
   jsuCharged(t, "uniqueItems reads the items", 500, '{"uniqueItems":true}', "[1,2]", `[${jsuEach(1000, "", "")}]`);

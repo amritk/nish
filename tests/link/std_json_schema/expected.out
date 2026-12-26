@@ -179,6 +179,11 @@ PASS  compile: patterns of a fair size
 PASS  compile: patterns too large together
 PASS  compile: patterns of many groups
 PASS  compile: patterns of many groups, too large together
+PASS  compile: patterns of many class escapes
+PASS  compile: patterns of many class escapes, too large together
+PASS  compile: patterns of classes with many members
+PASS  compile: patterns of classes with many members, too large together
+PASS  compile: patterns of many small classes, too large together
 PASS  compile: references among many members
 PASS  compile: more references than the work allows
 PASS  compile work: 4000 $ids on a short base
@@ -220,6 +225,7 @@ PASS  charge: maxLength counts a string
 PASS  charge: pattern by the text and the pattern
 PASS  charge: format reads a string
 PASS  charge: format regex by the pattern it names
+PASS  charge: format regex by the memory its classes take
 PASS  charge: format regex by its property escapes
 PASS  charge: format regex by the property escapes of a class
 PASS  charge: uniqueItems reads the items
@@ -339,4 +345,4 @@ PASS  suite: the regular expressions nish/regex does not have
 PASS  formats: every case agrees with upstream
 PASS  formats: the cases that ran
 PASS  formats: the cases of an unknown format, which pass
-std/json-schema: 341 passed, 0 failed, 0 skipped
+std/json-schema: 347 passed, 0 failed, 0 skipped
