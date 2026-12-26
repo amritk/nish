@@ -1511,8 +1511,9 @@ scene path, and holds nothing of the window's.
 holds, and name up to four for a draw to sample. The sizes, the pixels and the
 slots are the program's own numbers; none comes from outside it. They are
 checked because a wrong one would have the GPU's upload read past the pixels,
-or a draw name a texture that does not exist. `std/gfx/image.ts` refuses it when
-the program asks. The page calls (`nishPageGfxImageNew`,
+or a draw name a texture that does not exist.
+
+`std/gfx/image.ts` refuses it when the program asks. The page calls (`nishPageGfxImageNew`,
 `nishPageGfxImageWrite`) are imports a module could call with any numbers, so
 `runtime/page-gfx-image.mjs` checks each again, and `runtime/page-gfx.mjs`
 checks the images a draw names before it draws the frame. Natively
@@ -1531,7 +1532,7 @@ check in `tests/gfx/triangle.c`.
 | The page writes only inside an image it made, from exactly the bytes the rectangle takes, all inside the module's memory | `write` (`runtime/page-gfx-image.mjs`) | the checks that open "the page writes nothing", among them "the page writes nothing from bytes past the end of memory" |
 | The page draws a frame only if each draw's packed images are a whole number of 28 bits that names images it made | `passImagesMade` (`runtime/page-gfx.mjs`) | the checks that open "the page does not draw a frame that": "samples an image in a game with none", "samples an image the page did not make", "packs its images in a negative number", "packs its images in more than 28 bits", "packs its images in a fraction" |
 | Every texture is destroyed with its game | `destroy` (`runtime/page-gfx-image.mjs`) | "the page destroys every texture it made, and forgets its images"; that `startGfx` calls it when the game stops is held by "an image a game's `setup` made is destroyed when the game stops, and not before" (`tests/gfx/checks/page-files.js`), and its mutant |
-| Natively the shim makes and writes an image inside the same limits, on the device lent to it alone, and a bind group takes only images it made on its own device | `nishPageGfxImageNew`, `nishPageGfxImageWrite`, `nishgfx_bind_group_images` (`runtime/gfx/nish-gfx.c`) | "gfx: the shim's image calls refuse an id, a side, a layer count, a format, a flag, a total, a rectangle and a length past their limits, a group an image that was not made, and all of them with no device lent" (`tests/gfx/triangle.c`) |
+| Natively the shim makes and writes an image inside the same limits, on the device lent to it alone, and a bind group takes only images it made on its own device | `nishPageGfxImageNew`, `nishPageGfxImageWrite`, `nishgfx_bind_group_images` (`runtime/gfx/nish-gfx.c`) | "gfx: the shim's image calls refuse an id, a side, a layer count, a format, a flag, a total, a rectangle and a length past their limits, a group an image that was not made, a group on another device, and all of them with no device lent" (`tests/gfx/triangle.c`) |
 
 A write names a pointer into the program's memory and a length. Natively the
 shim takes both from the compiled call, whose array holds that many bytes, and
@@ -1539,8 +1540,8 @@ checks the length against the rectangle; it cannot check the pointer.
 
 A browser reports a texture it has no memory for after the call that made it
 returned, so `gfxImage` answers an id for it. The browser logs the error and
-rejects the frames that sample the image; the game is not told. A target or a
-mesh the browser has no memory for goes the same way.
+rejects the frames that sample the image; the game is not told (GFX-35). A
+target or a mesh the browser has no memory for goes the same way.
 
 These have no mutant that fails a check:
 
@@ -1588,6 +1589,7 @@ These have no mutant that fails a check:
 | GFX-32 | Low | `trailsDrawSetup`, `trailsScene`, `writeSegment` (`examples/gfx/demos/trails-draw.ts`), `main` (`examples/gfx/demos/trails.ts`), `examples/gfx/demos/web/trails.ts` | What the neon trails demo leaves with no failing check. (1) That a frame creates no GPU buffer or texture is checked over 30 frames, and no mutant of the demo fails that check: the runner makes objects only from what `setup` declared. (2) The count of what one offscreen resize remakes, 7 textures and no buffer, is failed by no mutant, and no pixel is read after the resize. (3) A step and a frame allocate: the step makes its action map and two tap regions anew (`mapOf`, `tapped`, `trails-run.ts`), and the frame its sprite batch, camera and font sprite, as the arena demo does; no `.ll` pin or check bounds what they allocate. (4) The cap of 32 trail segment writes a frame is reached by the ring check's catch-up, but no mutant removes it and no check fails without it; nor does one fail when a refused segment write is not sent again, when a row's offset is not a multiple of 32 bytes other than through the ring check's last offset, when a paused step counts as an idle one, or when a crash after a won round zeroes the score. (5) No check passes `--steps` or `--drive` a bad value. (6) The page's own `app.maxPixelRatio` is read by no check. (7) The browser compare allows 128 pixels more than 8 apart and 8 more than 128. | Open |
 | GFX-33 | Low | `UiApp` (`std/ui/app.ts`), `examples/ui/todos.ts`, `examples/ui/hud.ts` | What the `nish/ui/app` runner leaves with no failing mutant. (1) Five things have no mutant: the `drawing` test in `UiApp.draw`, held by `tests/cases/ui_app_events` and `tests/cases/ui_app_frame`; the constructor's request for what is marked already, held by `ui_app_frame` alone; and the cut of the picture to the window, its presenting in each frame and the reuse of its buffer, held by `tests/cases/ui_app_present`. Each failed when its line was removed once by hand. (2) The two latency checks of the windowed run have no mutant of their own. (3) Nor do the two Chromium checks. (4) A change made in the program's `step` or `update` hook, or in its `draw` before `UiApp.draw`, asks for one frame more than it needs in a waiting app; no check counts it. (5) No mutant fails the idle check's 100 ms of CPU by itself: the one that does not wait also fails its counts of waits and frames. | Open |
 | GFX-34 | Low | `gfxReadInput` (`std/gfx/input.ts`), called by `UiApp.draw` (`std/ui/app.ts`) | A program that uses `nish/ui/node` keeps, until it ends, memory that each frame should give back: about 1 KB of the arena for each call of `gfxReadInput`. The compiler frees a function's allocations when it returns only where it can prove that nothing stores them, and it gives up on that proof in a program where any module holds a reference in a module constant, as `std/ui/node.ts` does. So a window left open grows by about 1 KB for each frame an event causes, a mouse movement included: about 60 KB a second while the mouse moves at 60 frames a second. `UiApp.draw` skips the call when no event waits, so an idle app does not grow. A game that calls `gfxReadInput` itself on each step grows by about 1 KB a step, whether or not there is input. | **Open.** The fix is in `gfxReadInput`, which can reuse one `GfxInput`, or in the compiler's proof. |
+| GFX-35 | Low | `make` (`runtime/page-gfx-image.mjs`), `gfxImage` (`std/gfx/image.ts`) | A browser that has no memory for a texture says so after the call that made it returned. `gfxImage` has answered an id by then, so a game in a page is not told: the browser logs the error and rejects each frame that samples the image. `gfxTarget` and `gfxMesh` answer the same way. The caps (64 images, 512 MiB) bound what one game asks for, not what the machine has left. | **Open.** A page would have to wait for the browser's answer before `App.setup` returned, or tell the game in a later frame. No check here runs a browser out of memory. |
 
 ## Trust model
 

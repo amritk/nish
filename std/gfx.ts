@@ -4328,9 +4328,9 @@ class GfxPassComputes {
 }
 
 /**
- * One cached pass group: the samplers and the uniform block bound once,
- * the three textures, the storage at 6 and the depth at 8 bound when a draw
- * takes it.
+ * One cached pass group: the samplers and the uniform block bound once, and
+ * the three textures, the storage at 6, the depth at 8, the images at 10 to
+ * 13 and their sampler at 14 bound when a draw takes it.
  */
 class GfxPassGroup {
   /** The group, or null without passes. */

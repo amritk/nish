@@ -25,7 +25,7 @@ layer:
 ```ts
 import { App, runApp } from "nish/gfx"
 import { GfxImageDesc, gfxBindImage, gfxImage, gfxImageWrite } from "nish/gfx/image"
-import { GFX_FORMAT_RGBA8, GFX_FORMAT_SCENE, GFX_LOAD_CLEAR, GFX_TARGET_SCENE, gfxDraw, gfxPass, gfxShader } from "nish/gfx/pass"
+import { GFX_FORMAT_SCENE, GFX_LOAD_CLEAR, GFX_TARGET_SCENE, gfxDraw, gfxPass, gfxSceneEncodes, gfxShader } from "nish/gfx/pass"
 
 const TILES: string = `
 @group(0) @binding(10) var tiles: texture_2d_array<f32>;
@@ -37,7 +37,18 @@ struct Out { @builtin(position) at: vec4<f32>, @location(0) uv: vec2<f32> };
 }
 @fragment fn fs(in: Out) -> @location(0) vec4<f32> {
   let layer = select(0, 1, in.uv.x > 3.0);
-  return textureSample(tiles, repeating, in.uv, layer);
+  return vec4<f32>(encode(textureSample(tiles, repeating, in.uv, layer).rgb), 1.0);
+}
+`
+// The image is sampled as linear light. Something encodes it back to sRGB
+// once: the scene's target, where it can, and this shader where it cannot.
+const TARGET_ENCODES: string = `
+fn encode(c: vec3<f32>) -> vec3<f32> { return c; }
+`
+const SHADER_ENCODES: string = `
+fn encode(c: vec3<f32>) -> vec3<f32> {
+  let high = 1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - 0.055;
+  return select(high, c * 12.92, c <= vec3<f32>(0.0031308));
 }
 `
 const SIDE: i32 = 16
@@ -61,10 +72,10 @@ const tile = (red: u8, green: u8, blue: u8): u8[] => {
 }
 
 const setup = (): void => {
-  IDS[0] = gfxShader(TILES, GFX_FORMAT_SCENE)
+  const encode: string = gfxSceneEncodes() ? TARGET_ENCODES : SHADER_ENCODES
+  IDS[0] = gfxShader(`${TILES}${encode}`, GFX_FORMAT_SCENE)
   const tiles = new GfxImageDesc(SIDE, SIDE)
   tiles.layers = 2
-  tiles.format = GFX_FORMAT_RGBA8 // unlit, so the colours pass through as painted
   IDS[1] = gfxImage(tiles)
   const brick: boolean = gfxImageWrite(IDS[1], 0, tile(178, 74, 52))
   const slate: boolean = gfxImageWrite(IDS[1], 1, tile(92, 108, 128))
@@ -107,15 +118,22 @@ some of them again every frame.
 | Format | A pixel | Use it for |
 | --- | --- | --- |
 | `GFX_FORMAT_RGBA8_SRGB` | 4 bytes: red, green, blue, alpha | colour, as image files hold it. The default |
-| `GFX_FORMAT_RGBA8` | 4 bytes: red, green, blue, alpha | numbers that are not colour, such as directions, or colour drawn with no lighting |
+| `GFX_FORMAT_RGBA8` | 4 bytes: red, green, blue, alpha | numbers that are not colour, such as directions |
 | `GFX_FORMAT_R8` | 1 byte, which the shader reads as red | a mask, a height or the coverage of a letter |
 
 The formats come from `nish/gfx/pass`. The GPU turns an sRGB colour into linear
-light as it samples, which is what lighting needs. That light has to be encoded
-back to sRGB before it is shown, or the picture is too dark: by your last
-shader, or by a [window that encodes](gfx-games.md#shadows-and-an-antialiased-window).
-The other two formats reach the shader as they were written, 0 to 255 as 0.0 to
-1.0.
+light as it samples, which is what lighting needs. The other two formats reach
+the shader as they were written, 0 to 255 as 0.0 to 1.0.
+
+Linear light has to be encoded back to sRGB once before it is shown. With no
+encode the picture is too dark, and with two it is too pale. Which side does it
+depends on what your last shader draws into:
+
+- The scene's target encodes in some windows and not in others.
+  `gfxSceneEncodes()` says which, from `App.setup` on, and your shader encodes
+  when it answers `false`. The program above does this.
+- The window encodes when you [ask it to](gfx-games.md#shadows-and-an-antialiased-window).
+- No other target encodes, unless you made it with `GFX_FORMAT_RGBA8_SRGB`.
 
 `gfxImage` answers -1, and makes nothing, for:
 
@@ -125,6 +143,10 @@ The other two formats reach the shader as they were written, 0 to 255 as 0.0 to
 - a 65th image
 - images that hold more than 512 MiB together
 - a program that found no GPU
+- a page whose game sets neither `App.scene` nor `App.post`
+
+It does not answer -1 when a browser runs out of memory for the image. The
+browser logs an error, and does not draw the frames that sample it.
 
 An image lives until `runApp` returns. `gfxImageWidth`, `gfxImageHeight` and
 `gfxImageFormat` answer what it was made with.

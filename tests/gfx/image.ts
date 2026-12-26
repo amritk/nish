@@ -6,12 +6,16 @@
 //   row 1  a 4 by 1 image read from two repeats before 0 to two past it
 //   row 2  the same bytes as an sRGB image, then as a linear one
 //   row 3  a GFX_FORMAT_R8 mask 5 pixels wide, three rows of it
-//   row 4  the layer a rectangle was written over, a texel a cell
-//   row 5  the layer beside it, which the rectangle left alone
-//   row 6  a layer written in setup, then one written in each later frame,
-//          after the draw that reads it was recorded
+//   row 4  the layer a rectangle was written over, a texel a cell, read two
+//          repeats above 0
+//   row 5  the layer beside it, which the rectangle left alone, read one
+//          repeat past 0
+//   row 6  a layer written in setup, then one each later frame writes after
+//          the draw that reads it was recorded: its bright pixel changes
+//          column a frame, so the frame before's write reads red
 //   row 7  slots 0 to 3 with slot 0 unbound, then all four in the next pass,
-//          which starts with none bound
+//          which starts with none bound, then a point halfway between two
+//          texels, magnified and minified
 //   row 8  a plain draw, no mesh, that samples slot 3
 //
 // `counts` answers what the loop left behind and `report` adds the grid. A
@@ -51,7 +55,8 @@ const ROWS: i32 = 9
 const CELL: i32 = 8
 const NONE: f64 = 0.0
 const FULL: f64 = 1.0
-// The floats an instance is: x, y, half size and slot, then u, v and layer.
+// The floats an instance is: x, y, half size and slot, then u, v, layer and
+// mip level. The images have one level, so a level past 0 only minifies.
 const INSTANCE_FLOATS: i32 = 8
 
 // A cell reads one point of its image, so the grid holds no blend of two
@@ -77,10 +82,10 @@ struct Out {
   let layer = i32(in.uv.z);
   var c = vec4<f32>(0.0);
   switch in.slot {
-    case 0: { c = textureSampleLevel(image0, tiled, in.uv.xy, layer, 0.0); }
-    case 1: { c = textureSampleLevel(image1, tiled, in.uv.xy, layer, 0.0); }
-    case 2: { c = textureSampleLevel(image2, tiled, in.uv.xy, layer, 0.0); }
-    default: { c = textureSampleLevel(image3, tiled, in.uv.xy, layer, 0.0); }
+    case 0: { c = textureSampleLevel(image0, tiled, in.uv.xy, layer, in.uv.w); }
+    case 1: { c = textureSampleLevel(image1, tiled, in.uv.xy, layer, in.uv.w); }
+    case 2: { c = textureSampleLevel(image2, tiled, in.uv.xy, layer, in.uv.w); }
+    default: { c = textureSampleLevel(image3, tiled, in.uv.xy, layer, in.uv.w); }
   }
   return vec4<f32>(c.rgb, 1.0);
 }
@@ -117,8 +122,8 @@ const STATUS = new Int32Array(1)
 const STATE = new Float64Array(5)
 // [0] the arena's mark at the start of the last draw.
 const MARK = new Float64Array(1)
-// The pixel a frame writes: kept here so that a frame allocates none.
-const LATE: u8[] = new Array<u8>(4)
+// The pixels a frame writes: kept here so that a frame allocates none.
+const LATE: u8[] = new Array<u8>(8)
 
 /** A byte, for a value the caller keeps from 0 to 255. */
 const byte = (value: i32): u8 => toU8(value & 255)
@@ -184,9 +189,9 @@ const paint = (): void => {
   wrote(gfxImageWrite(IMAGES[5], 1, ramp(128)))
   const patch: u8[] = [255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255]
   wrote(gfxImageWriteRect(IMAGES[5], 1, 1, 2, 2, 2, patch))
-  IMAGES[6] = made(1, 1, 2, GFX_FORMAT_RGBA8)
-  wrote(gfxImageWrite(IMAGES[6], 0, [255, 128, 0, 255]))
-  wrote(gfxImageWrite(IMAGES[6], 1, [255, 0, 0, 255]))
+  IMAGES[6] = made(2, 1, 2, GFX_FORMAT_RGBA8)
+  wrote(gfxImageWrite(IMAGES[6], 0, [255, 128, 0, 255, 255, 128, 0, 255]))
+  wrote(gfxImageWrite(IMAGES[6], 1, [255, 0, 0, 255, 255, 0, 0, 255]))
 }
 
 /** Declares the target, the quad, the shaders and the images. */
@@ -225,13 +230,13 @@ export const draw = (alpha: f64): void => {
   STATE[0] = STATE[0] + FULL
 }
 
-/** Writes instance `row * 16 + column`: that cell, reading `slot` at u, v of `layer`. */
-const put = (column: i32, row: i32, slot: i32, u: f64, v: f64, layer: i32): void => {
+/** Writes instance `row * 16 + column`: that cell, reading `slot` at u, v of `layer`, at mip `level`. */
+const put = (column: i32, row: i32, slot: i32, u: f64, v: f64, layer: i32, level: f64): void => {
   if (column < 0 || column >= COLUMNS || row < 0 || row >= ROWS) {
     return
   }
   const at: i32 = (row * COLUMNS + column) * INSTANCE_FLOATS
-  if (at + 6 >= toI32(GFX_MESH_INSTANCES.length)) {
+  if (at + 7 >= toI32(GFX_MESH_INSTANCES.length)) {
     return
   }
   GFX_MESH_INSTANCES[at] = toF32(toF64(column) * 8.0 + 4.0)
@@ -241,27 +246,34 @@ const put = (column: i32, row: i32, slot: i32, u: f64, v: f64, layer: i32): void
   GFX_MESH_INSTANCES[at + 4] = toF32(u)
   GFX_MESH_INSTANCES[at + 5] = toF32(v)
   GFX_MESH_INSTANCES[at + 6] = toF32(toF64(layer))
+  GFX_MESH_INSTANCES[at + 7] = toF32(level)
 }
+
+/** The column of `IMAGES[6]` this frame writes bright: 0 and 1 by turns. */
+const turn = (): i32 => toI32(STATE[0]) % 2
 
 /** Fills the frame's instances in place. */
 const fill = (): void => {
+  const late: f64 = (toF64(turn()) + 0.5) / 2.0
   for (let column: i32 = 0; column < COLUMNS; column++) {
     const x = toF64(column)
     const across: f64 = (toF64(column % 4) + 0.5) / 4.0
     const down: f64 = (toF64(column / 4) + 0.5) / 4.0
-    put(column, 0, 0, 0.5, 0.5, column)
-    put(column, 1, 1, (x + 0.5) / 4.0 - 2.0, 0.5, 0)
-    put(column, 2, column < 8 ? toI32(2) : toI32(3), (toF64(column % 8) + 0.5) / 8.0, 0.5, 0)
+    put(column, 0, 0, 0.5, 0.5, column, NONE)
+    put(column, 1, 1, (x + 0.5) / 4.0 - 2.0, 0.5, 0, NONE)
+    put(column, 2, column < 8 ? toI32(2) : toI32(3), (toF64(column % 8) + 0.5) / 8.0, 0.5, 0, NONE)
     if (column < 15) {
-      put(column, 3, 0, (toF64(column % 5) + 0.5) / 5.0, (toF64(column / 5) + 0.5) / 3.0, 0)
+      put(column, 3, 0, (toF64(column % 5) + 0.5) / 5.0, (toF64(column / 5) + 0.5) / 3.0, 0, NONE)
     }
-    put(column, 4, 1, across, down, 1)
-    put(column, 5, 1, across, down, 0)
-    put(column, 6, 2, 0.5, 0.5, column < 8 ? toI32(0) : toI32(1))
+    put(column, 4, 1, across, down - 2.0, 1, NONE)
+    put(column, 5, 1, across, down + 1.0, 0, NONE)
+    put(column, 6, 2, column < 8 ? 0.25 : late, 0.5, column < 8 ? toI32(0) : toI32(1), NONE)
     if (column < 8) {
-      put(column, 7, column % 4, 0.125, 0.125, 0)
+      put(column, 7, column % 4, 0.125, 0.125, 0, NONE)
     }
   }
+  put(8, 7, 1, 0.25, 0.125, 0, NONE)
+  put(9, 7, 1, 0.25, 0.125, 0, FULL)
 }
 
 /** Draws `count` cells of `row` from `column`. */
@@ -291,15 +303,20 @@ export const post = (alpha: f64): void => {
   cells(6, 0, 16)
   // From the second frame on, so that no setup or first frame wrote it.
   if (STATE[0] >= 2.0) {
-    LATE[1] = 128
-    LATE[2] = 255
-    LATE[3] = 255
+    for (let column: i32 = 0; column < 2; column++) {
+      const bright: boolean = column === turn()
+      LATE[column * 4] = bright ? 0 : 255
+      LATE[column * 4 + 1] = bright ? 128 : 0
+      LATE[column * 4 + 2] = bright ? 255 : 0
+      LATE[column * 4 + 3] = 255
+    }
     if (!gfxImageWrite(IMAGES[6], 1, LATE)) {
       STATE[4] = STATE[4] + FULL
     }
   }
   gfxBindImage(0, -1)
   cells(7, 0, 4)
+  cells(7, 8, 2)
   gfxPass(IDS[2], GFX_LOAD_KEEP, NONE, NONE, NONE, NONE)
   cells(7, 4, 4)
   gfxBindImage(3, IMAGES[1])

@@ -18,7 +18,17 @@ import { passesDrawable } from "../../../runtime/page-gfx.mjs"
 import { createGfxImages } from "../../../runtime/page-gfx-image.mjs"
 import { answersOf, pageMutants, refusalRun } from "./meshes.js"
 import { writePage } from "./audio.js"
-import { browserGrid, draw, nativeRun, pageBuild, pass, storageOf, TOLERANCE } from "./passes.js"
+import { gfxPrefix } from "./game.js"
+import {
+  browserGrid,
+  draw,
+  drawnMutants,
+  nativeRun,
+  pageBuild,
+  pass,
+  storageOf,
+  TOLERANCE,
+} from "./passes.js"
 import { deterministicBuild } from "./present.js"
 import { matchGrid } from "../grid.js"
 
@@ -358,21 +368,39 @@ const replayRun = (drawable, records, check) => {
     "gfx image: the page draws a draw that samples images it made, at every slot",
     answer(1 + (2 << 7) + (3 << 14) + (4 << 21), { made: (i) => i <= 3 }) === true
   )
+  // The last image's number takes the seventh bit of its slot.
+  check(
+    "gfx image: the page draws a draw that samples image 63, at every slot",
+    [0, 1, 2, 3].every((slot) => answer(64 * 2 ** (slot * 7), { made: (i) => i === 63 }) === true)
+  )
   const refused = (name, ...args) =>
     check(`gfx image: the page does not draw a frame that ${name}`, answer(...args) === false)
   refused("samples an image in a game with none", 1, null)
-  refused("samples an image the page did not make", 2 << 21, { made: (i) => i === 0 })
+  for (let slot = 0; slot < 4; slot++) {
+    refused(`samples an image the page did not make at slot ${slot}`, 2 << (slot * 7), { made: (i) => i === 0 })
+  }
   refused("packs its images in a negative number", -1, every)
   refused("packs its images in more than 28 bits", 2 ** 28, every)
   refused("packs its images in a fraction", 1.5, every)
 }
 
-const REPLAY_CHECKS = 7
+const REPLAY_CHECKS = 11
 
 const REPLAY_MUTANTS = [
   ["if (packed === 0) return true;", "", "in a game with images and without"],
   ["if (images === null || ", "if (", "samples an image in a game with none"],
-  ["!images.made(image)", "false", "samples an image the page did not make"],
+  ["!images.made(image)", "false", "samples an image the page did not make at slot 0"],
+  [
+    "for (let i = 0; i < PASS_IMAGE_SLOTS; i++) {\n    const image",
+    "for (let i = 1; i < PASS_IMAGE_SLOTS; i++) {\n    const image",
+    "samples an image the page did not make at slot 0",
+  ],
+  [
+    "for (let i = 0; i < PASS_IMAGE_SLOTS; i++) {\n    const image",
+    "for (let i = 0; i < PASS_IMAGE_SLOTS - 1; i++) {\n    const image",
+    "samples an image the page did not make at slot 3",
+  ],
+  ["& (2 ** PASS_IMAGE_BITS - 1)) - 1;", "& 63) - 1;", "samples image 63, at every slot"],
   ["(packed > 0 && packed <", "(packed <", "packs its images in a negative number"],
   [
     "packed > 0 && packed < 2 ** (PASS_IMAGE_SLOTS * PASS_IMAGE_BITS)",
@@ -495,7 +523,194 @@ const browserChecks = (helpers) => {
   if (dir === null) {
     return
   }
-  browserGrid(helpers, { label: "gfx image", file: "image", dir, counted: "refused 0 0" })
+  const grid = browserGrid(helpers, { label: "gfx image", file: "image", dir, counted: "refused 0 0" })
+  if (grid !== null) {
+    drawnMutants(helpers, { file: "image", dir, grid, mutants: SAMPLER_MUTANTS })
+  }
+}
+
+// One setting of the images' sampler in page-gfx.mjs gone, and the cells
+// [column, row] of tests/gfx/image.ts that show it.
+const SAMPLER_MUTANTS = [
+  {
+    guard: "the images' repeat along u",
+    was: 'addressModeU: "repeat",',
+    to: "",
+    cells: [[0, 1]],
+  },
+  {
+    guard: "the images' repeat along v",
+    was: 'addressModeV: "repeat",',
+    to: "",
+    cells: [[0, 4]],
+  },
+  {
+    guard: "the images' linear magnification",
+    was: 'magFilter: "linear",\n      minFilter: "linear",\n      addressModeU',
+    to: 'magFilter: "nearest",\n      minFilter: "linear",\n      addressModeU',
+    cells: [[8, 7]],
+  },
+  {
+    guard: "the images' linear minification",
+    was: 'magFilter: "linear",\n      minFilter: "linear",\n      addressModeU',
+    to: 'magFilter: "linear",\n      minFilter: "nearest",\n      addressModeU',
+    cells: [[9, 7]],
+  },
+]
+
+// The guide's program, and what a check needs of it: a known size and title,
+// what it was told about the scene, and, offscreen, two of its pixels. Its
+// left half is the first layer and its right half the second.
+const GUIDE = "docs/guide/using-nish/gfx-images.md"
+const GUIDE_TITLE = "nish-image-guide"
+const GUIDE_SIDE = 192
+const GUIDE_LEFT = 48
+const GUIDE_RIGHT = 144
+const GUIDE_AT = 80
+const GUIDE_ENDS = "  return runApp(app)\n"
+const GUIDE_CHOICE = "gfxSceneEncodes() ? TARGET_ENCODES : SHADER_ENCODES\n"
+const GUIDE_SIZED = `  app.title = "${GUIDE_TITLE}"
+  app.width = ${GUIDE_SIDE}
+  app.height = ${GUIDE_SIDE}
+`
+const GUIDE_WINDOW = `${GUIDE_SIZED}${GUIDE_ENDS}`
+const guidePixel = (x) => {
+  const at = (GUIDE_AT * GUIDE_SIDE + x) * 4
+  return `  if (pixels.length > ${at + 2}) {
+    console.log(\`pixel ${x} ${GUIDE_AT} \${pixels[${at}]} \${pixels[${at + 1}]} \${pixels[${at + 2}]}\`)
+  }
+`
+}
+const GUIDE_OFFSCREEN = `${GUIDE_SIZED}  app.offscreen = true
+  app.frames = 2
+  const status = runApp(app)
+  const pixels = app.pixels
+${guidePixel(GUIDE_LEFT)}${guidePixel(GUIDE_RIGHT)}  return status
+`
+// The guide says each layer's colour reads as it was written.
+const GUIDE_BRICK = [178, 74, 52]
+const GUIDE_SLATE = [92, 108, 128]
+
+// The window and tests/gfx/image-window-x11.c under one Xvfb display: $1 the
+// program, $2 the helper. When the helper fails the program is killed, so a
+// missing window fails the check instead of hanging the job.
+const GUIDE_UNDER_XVFB = `"$1" & app=$!
+"$2" ${GUIDE_TITLE} ${GUIDE_LEFT} ${GUIDE_AT} ${GUIDE_RIGHT}; helper=$?
+if [ $helper -ne 0 ]; then kill $app; fi
+wait $app; status=$?
+echo "helper $helper app $status"`
+
+/** How far the two pixels `out` prints are from the guide's colours, in the channel furthest off. */
+const guideOff = (out) => {
+  const want = [...GUIDE_BRICK, ...GUIDE_SLATE]
+  const got = [...out.matchAll(/^pixel \d+ \d+ (-?\d+) (-?\d+) (-?\d+)$/gm)].flatMap((m) => m.slice(1).map(Number))
+  return got.length === want.length ? Math.max(...want.map((w, i) => Math.abs(w - got[i]))) : Number.NaN
+}
+
+/**
+ * The guide's program shows the bytes it wrote, whichever side encodes: in a
+ * window whose scene does, and offscreen, where the shader has to. A copy of
+ * it that always leaves the encode to one side misses in the run where that
+ * side is the wrong one.
+ */
+const guideChecks = (helpers) => {
+  const { has, check, skip, shown, nish, root, buildDir } = helpers
+  const prefix = gfxPrefix(root)
+  if (prefix === null) {
+    skip(`gfx image: SDL3 and wgpu-native are not installed, so ${GUIDE}'s program is not run`)
+    return
+  }
+  const text = fs.readFileSync(path.join(root, GUIDE), "utf8")
+  const program = /```ts\n([\s\S]*?)```/.exec(text)?.[1] ?? ""
+  const ready = program.includes(GUIDE_ENDS) && program.includes(GUIDE_CHOICE)
+  check(`gfx image: ${GUIDE} opens with a program that asks which side encodes`, ready, program)
+  if (!ready) {
+    return
+  }
+  const dir = path.join(buildDir, "gfx-image-guide")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  /** The program with `ending` in place of its last line and `choice` as its encode, linked, or null. */
+  const linked = (name, ending, choice) => {
+    const source = path.join(dir, `${name}.ts`)
+    fs.writeFileSync(
+      source,
+      program
+        .replace(GUIDE_CHOICE, () => `${choice}  console.log(gfxSceneEncodes() ? "scene encodes" : "shader encodes")\n`)
+        .replace(GUIDE_ENDS, () => ending)
+    )
+    const exe = path.join(dir, name)
+    const built = spawnSync(nish, [source, "--link", exe], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, NISH_GFX_PREFIX: prefix },
+    })
+    check(`gfx image: the guide's program links natively (${name})`, built.status === 0, shown(built))
+    return built.status === 0 ? exe : null
+  }
+  const offscreen = (name, choice) => {
+    const exe = linked(name, GUIDE_OFFSCREEN, choice)
+    return exe === null ? null : spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
+  }
+  const plain = offscreen("offscreen", GUIDE_CHOICE)
+  if (plain === null) {
+    return
+  }
+  if (plain.status === 77) {
+    skip(`gfx image: no GPU adapter answered (${plain.stderr.trim()}), so ${GUIDE}'s program is not run`)
+    return
+  }
+  check(
+    "gfx image: offscreen, where the scene does not encode, the guide's program shows the colours it wrote",
+    plain.status === 0 && plain.stdout.includes("shader encodes") && guideOff(plain.stdout) <= TOLERANCE,
+    shown(plain)
+  )
+  const dark = offscreen("offscreen-dark", "TARGET_ENCODES\n")
+  check(
+    "gfx image: offscreen, the guide's program with no encode of its own shows other colours",
+    dark !== null && dark.status === 0 && guideOff(dark.stdout) > TOLERANCE,
+    dark === null ? "" : shown(dark)
+  )
+  if (!has("xvfb-run")) {
+    skip(`gfx image: xvfb-run is not on PATH, so ${GUIDE}'s program is not run in a window`)
+    return
+  }
+  const helper = path.join(dir, "image-window-x11")
+  const source = path.join(root, "tests", "gfx", "image-window-x11.c")
+  const helped = spawnSync("clang", ["-Wall", "-Wextra", "-Werror", "-O1", source, "-lX11", "-o", helper], {
+    encoding: "utf8",
+  })
+  check(
+    "gfx image: tests/gfx/image-window-x11.c builds with -Wall -Wextra -Werror",
+    helped.status === 0,
+    shown(helped)
+  )
+  if (helped.status !== 0) {
+    return
+  }
+  const opened = (name, choice) => {
+    const exe = linked(name, GUIDE_WINDOW, choice)
+    return exe === null
+      ? null
+      : spawnSync(
+          "xvfb-run",
+          ["-a", "-s", "-screen 0 320x200x24", "sh", "-c", GUIDE_UNDER_XVFB, "sh", exe, helper],
+          { encoding: "utf8", timeout: 120000 }
+        )
+  }
+  const shows = (ran) => ran !== null && ran.stdout.includes("helper 0 app 0") && ran.stdout.includes("scene encodes")
+  const windowed = opened("window", GUIDE_CHOICE)
+  check(
+    "gfx image: in a window whose scene encodes, the guide's program shows the colours it wrote",
+    shows(windowed) && guideOff(windowed.stdout) <= TOLERANCE,
+    windowed === null ? "" : shown(windowed)
+  )
+  const pale = opened("window-pale", "SHADER_ENCODES\n")
+  check(
+    "gfx image: in a window whose scene encodes, the guide's program that encodes too shows other colours",
+    shows(pale) && guideOff(pale.stdout) > TOLERANCE,
+    pale === null ? "" : shown(pale)
+  )
 }
 
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
@@ -519,4 +734,9 @@ export default (helpers) => {
   })
   nativeChecks(helpers)
   browserChecks(helpers)
+  // Only on Linux: the window needs X11 and Xvfb, and gfx-macos fails on any
+  // SKIP but its own.
+  if (process.platform === "linux") {
+    guideChecks(helpers)
+  }
 }

@@ -63,7 +63,7 @@ int32_t nishPageGfxImageWrite(const uint8_t *pixels, uint32_t at, uint32_t n, in
                               int32_t y, int32_t width, int32_t height);
 
 /* NULL, or what the images did not refuse. */
-static const char *images_refuse(NishGfxDevice *dev, NishGfxPipeline *pipeline) {
+static const char *images_refuse(NishGfxInstance *inst, NishGfxDevice *dev, NishGfxPipeline *pipeline) {
   static const uint8_t px[64];
   NishGfxBindGroup *g = nishgfx_bind_group_new(dev, pipeline, 0);
   if (g == NULL) return "no group for the images";
@@ -116,6 +116,19 @@ static const char *images_refuse(NishGfxDevice *dev, NishGfxPipeline *pipeline) 
   if (nishgfx_bind_group_images(g, 1u | 64u << 21) != 0 || nishgfx_bind_group_images(g, 0) != 0 ||
       nishgfx_bind_group_images(g, 1u | 65u << 7) != -1)
     return "a group did not take the images that were made";
+  if (nishPageGfxImageNew(2, 8192, 1, 1, 0x01, 0) != 1 || nishPageGfxImageNew(3, 1, 8192, 1, 0x01, 0) != 1 ||
+      nishPageGfxImageNew(4, 1, 1, 256, 0x01, 0) != 1)
+    return "an image 8192 a side or of 256 layers was refused";
+  /* An adapter gives one device, so the second device takes another. */
+  NishGfxAdapter *adapter = nishgfx_adapter_request(inst, NULL, 0);
+  NishGfxDevice *other = adapter == NULL ? NULL : nishgfx_device_request(inst, adapter);
+  NishGfxBindGroup *foreign = other == NULL ? NULL : nishgfx_bind_group_new_pass(other);
+  if (foreign == NULL) return "no group on a second device";
+  if (nishgfx_bind_group_images(foreign, 0) != -1 || nishgfx_bind_group_images(foreign, 1) != -1)
+    return "a group took images made on another device";
+  nishgfx_bind_group_release(foreign);
+  nishgfx_device_release(other);
+  nishgfx_adapter_release(adapter);
   /* A builder takes 16 entries: 13 others leave room for 3 of the 5, and 12
    * for the images and not the sampler. */
   for (uint32_t others = 12; others <= 13; others++) {
@@ -553,7 +566,7 @@ int main(void) {
   /* The images (WP113 S1). */
   {
     drain(dev);
-    const char *kept = images_refuse(dev, pipeline);
+    const char *kept = images_refuse(inst, dev, pipeline);
     if (kept != NULL) return fail(kept);
     if (drain(dev) != 0) return fail("a refused image call reached the device");
     printf("triangle: an image call holds every number it is handed to its own limits, and to nothing with no device lent\n");

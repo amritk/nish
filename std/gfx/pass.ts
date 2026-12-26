@@ -457,14 +457,16 @@ export const GFX_PASS_IMAGE_BYTES_AT: i32 = 32
  * The recorder's state: the frame's command and draw counts, the target it
  * presents, whether it is ready, the open pass's size, the scene's size,
  * scale and format, the open pass's target, where the post hook's commands
- * begin, whether the scene hook drew into the scene, how many targets,
- * shaders and WGSL bytes were declared, the bind groups the runner
- * rebuilt this frame, how many compute shaders and storages were declared,
- * whether the frame has recorded a `gfxPass`, the floats and the commands
- * of the frame's storage writes, what `nish/gfx/mesh` counts, and the
- * window's depth format, whether the frame drew into it, its size,
+ * begin, whether the scene hook drew into the scene.
+ *
+ * Then how many targets, shaders and WGSL bytes were declared, the bind
+ * groups the runner rebuilt this frame, how many compute shaders and storages
+ * were declared, whether the frame has recorded a `gfxPass`, the floats and
+ * the commands of the frame's storage writes, what `nish/gfx/mesh` counts,
+ * and the window's depth format, whether the frame drew into it, its size,
  * whether the frame used the scene, and how many images `nish/gfx/image`
- * made and their bytes. The `GFX_PASS_*_AT` constants name the slots a runner reads.
+ * made and their bytes. The `GFX_PASS_*_AT` constants name the slots a
+ * runner reads.
  */
 export const GFX_PASS_STATE = new Float64Array(33)
 
@@ -1902,6 +1904,18 @@ export const gfxPassSceneFormat = (format: i32): void => {
     gfxPassSceneFormatKnown(format) ? format : GFX_FORMAT_RGBA8
   )
 }
+
+/**
+ * Whether the scene's target encodes what is drawn into it as sRGB. It does
+ * in a native window whose surface does, and not in a page. A shader that
+ * draws into the scene writes linear light where this answers `true` and
+ * encodes its colour where it answers `false`, so that a colour is encoded
+ * once. Call it in `App.setup` or later: the format is not known before.
+ *
+ * @returns whether the scene's target encodes
+ */
+export const gfxSceneEncodes = (): boolean =>
+  toI32(GFX_PASS_STATE[GFX_PASS_SCENE_FORMAT_AT]) === GFX_FORMAT_RGBA8_SRGB
 
 /**
  * For a runner: sets the scene's size and resizes every scaled target to
