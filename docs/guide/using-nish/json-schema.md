@@ -80,9 +80,16 @@ errors:
 
 There is no message. `describe()` writes one line from the fields, which does
 for a log; for a text a person reads, switch on `keyword` and write your own.
-Two things differ from ajv on purpose. After a `$ref`, `schemaPath` is the
-place the reference leads to. And a subschema that is `false` reports the
-keyword `false schema`.
+
+Where a subschema is `false`, the keyword reported depends on its place, as it
+does in ajv. `"additionalProperties": false`, `"unevaluatedProperties": false`,
+`"unevaluatedItems": false` and an `"items": false` that stands beside
+`prefixItems` report their own keyword. Anywhere else, such as
+`"properties": {"a": false}`, the keyword is `false schema` and `schemaPath`
+ends in `/false schema`.
+
+The errors are close to ajv's, not equal to them. See
+[Differences from ajv](#differences-from-ajv) before you compare the two.
 
 `validate` stops at the first failure. To get them all, ask the compiler:
 
@@ -135,6 +142,45 @@ The details in `params`, by keyword:
 | `oneOf` | `{"passingSchemas":[0,2]}`, or `null` when none passed |
 | `if` | `{"failingKeyword":"then"}` |
 
+### Differences from ajv
+
+These are the differences found by running both on the same schemas, against ajv
+8.18's build for draft 2020-12. There may be others.
+
+In `schemaPath`:
+
+- ajv percent-encodes a name, as in `#/patternProperties/%5Ea/type`. Here it is
+  `#/patternProperties/^a/type`.
+- After a `$ref`, `schemaPath` here is always the place in the document that the
+  reference leads to, such as `#/$defs/x/type`. ajv writes the reference's own
+  text when it names an `$anchor` or an `$id` (`#foo/type`), and can start again
+  at `#` when the place it leads to is recursive or holds a `$ref` itself
+  (`#/maxProperties`).
+
+In the errors given:
+
+- `uniqueItems` names a different pair of equal items when there are several. On
+  `[1,2,1,2]` the pair here is `{"i":2,"j":0}`, and in ajv `{"i":3,"j":1}`.
+- When `items` names a type, ajv leaves items of another type out of
+  `uniqueItems`. Here every item is compared.
+- When stopping at the first failure, ajv can add an `if` error after a `then`
+  that is a `$ref`, and goes on through the other properties of a
+  `patternProperties` inside an `anyOf` or `oneOf`. Here neither happens.
+
+In whether the value is valid:
+
+- With `contains` beside or inside a schema that has `unevaluatedItems`, ajv
+  takes every item as evaluated. Here only the items that match `contains` are,
+  as the draft says, so `{"contains":{"type":"string"},"unevaluatedItems":false}`
+  refuses `["a",1]`.
+- When stopping at the first failure, ajv accepts `[]` for a `contains` that
+  stands beside `prefixItems`. Here it is invalid.
+- ajv compares numbers as doubles. Here they are compared by their digits.
+- ajv still applies the older keyword `dependencies`. Here it is ignored.
+
+In whether the schema compiles: a `$ref` that leads back to itself without
+reaching a smaller value is refused here, and accepted by ajv.
+
 ## What a schema may use
 
 Every keyword of draft 2020-12 that checks a value is supported, `unevaluatedItems`,
@@ -181,7 +227,11 @@ as the program has the memory a call takes (see below).
 - `compile` refuses a schema of more than 100,000 subschemas, one with more
   than 4,096 `$id`s (the whole schema counts as one), one whose patterns are
   too large together, and one that takes too much work to compile, such as
-  thousands of `$id`s under a very long one.
+  thousands of `$id`s under a very long one. It also refuses one whose
+  references take more than 1,024 rounds to follow, where each round finds
+  subschemas only a reference reaches.
+- A compiled pattern is kept in memory, and one with many groups is far larger
+  than its text. The patterns of one schema may take about 64 MB together.
 
 A step is a keyword, a member or an item, and a long string, number, pattern or
 comparison costs more steps the longer it is. `SchemaResult.work` holds what a
@@ -194,6 +244,9 @@ Leave it off for a value a stranger sent.
 
 The steps do not count memory. Keep one `Schema` and call it for every value:
 it uses its working lists again. Each call still takes memory for its answer
-and for some keywords, `uniqueItems` and a large `const` most of all, and that
-memory stays until the program or an enclosing scope ends. `validate` cannot be
+and for some keywords, and that memory stays until the program or an enclosing
+scope ends. `minLength`, `maxLength`, `pattern` and `format` copy the string
+they check. `additionalProperties`, `patternProperties` and `propertyNames` copy
+each name. `uniqueItems` and a large `const` or `enum` take more than those. A
+thousand calls on one string of 100 KB take about 100 MB. `validate` cannot be
 called inside a `using a = arena()` block.
