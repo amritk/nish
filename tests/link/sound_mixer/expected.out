@@ -52,6 +52,7 @@ PASS  a bus goes down under another
 PASS  which is not turned down itself
 PASS  and comes back after
 PASS  none of it clicks
+PASS  a silent bus fades too
 PASS  256 voices play
 PASS  and the next is refused
 PASS  64 of them are heard
@@ -79,6 +80,7 @@ PASS  it holds 4,096
 PASS  and has room for what was played
 PASS  16 play at once
 PASS  a stopped one makes room
+PASS  and leaves none of its sound behind
 PASS  only a live voice takes blocks
 PASS  a live voice that is given more in time loses only the block
 PASS  it runs out and comes back without a click
@@ -120,4 +122,4 @@ PASS  a sound that is not there is refused
 PASS  no handle is no voice
 PASS  and nothing played
 PASS  the names are as they were
-nish/sound/mixer: 122 passed, 0 failed, 0 skipped
+nish/sound/mixer: 124 passed, 0 failed, 0 skipped

@@ -23,7 +23,7 @@ import {
   SoundWorld,
 } from "nish/sound/mixer"
 import { Suite } from "nish/testing"
-import { badSamples, clickSize, gainDbAt, loudnessDb, peakOf, pitchOf, spectrum } from "../sound_measure"
+import { badSamples, clickSize, gainDbAt, loudnessDb, peakOf, pitchOf, sampleAt, spectrum } from "../sound_measure"
 
 const BLOCK: i32 = 128
 const TURN: f64 = 6.283185307179586
@@ -197,7 +197,7 @@ const band = (xs: readonly f32[], low: f64, high: f64): f64 => {
   const from = plus(firstOf(xs), -8)
   const near = quiet(256)
   for (let i: i32 = 0; i < 256; i++) {
-    set(near, i, plus(from, i) < 0 ? 0.0 : sample(xs, plus(from, i)))
+    set(near, i, sampleAt(xs, plus(from, i)))
   }
   let power: f64 = 0.0
   for (let k: i32 = 0; k < 8; k++) {
@@ -545,6 +545,15 @@ const buses = (t: Suite): void => {
   take.until(world, 96000)
   t.nearF64("and comes back after", loudnessDb(take.left, 91200, 96000) - full, -6.02, 0.5)
   t.ok("none of it clicks", beside(take.left, 1000.0, 200, 96000) < 0.0005)
+
+  // A bus with nothing on it still goes where it was sent, so the first note is not played at the old volume.
+  const idle = small()
+  const late = new Take(14400)
+  idle.fadeBus(SOUND_MUSIC, 0.5, 480.0)
+  late.until(idle, 4864)
+  idle.playNote(idle.addLoop(tone(48000, 1000.0, 0.5), 0), SOUND_NO_LAYER, SOUND_NOW, 1.0, 1.0, -1.0)
+  late.until(idle, 14400)
+  t.nearF64("a silent bus fades too", loudnessDb(late.left, 4864, 4912) - loudnessDb(late.left, 9664, 9712), 0.0, 0.05)
 }
 
 const crowd = (t: Suite): void => {
@@ -577,6 +586,13 @@ const crowd = (t: Suite): void => {
   t.ok("and nothing clicks", beside(take.right, 1000.0, 6000, 8192) < 0.0005)
 }
 
+/** Start `count` quiet notes of `sound`, all on the left. */
+const crowdWith = (world: SoundWorld, sound: i32, count: i32): void => {
+  for (let i: i32 = 0; i < count; i++) {
+    world.playNote(sound, 0, SOUND_NOW, 1.0, 0.02, -1.0)
+  }
+}
+
 /** Whether a quiet voice is still heard with 64 louder ones, when it has `priority`. */
 const kept = (priority: i32): boolean => {
   const world = small()
@@ -585,9 +601,7 @@ const kept = (priority: i32): boolean => {
   world.setPriority(voice, priority)
   const hum = world.addLoop(tone(48000, 500.0, 0.5), 0)
   take.until(world, 1024)
-  for (let i: i32 = 0; i < 70; i++) {
-    world.playNote(hum, 0, SOUND_NOW, 1.0, 0.02, -1.0)
-  }
+  crowdWith(world, hum, 70)
   take.until(world, 16384)
   return loudnessDb(take.right, 8192, 16384) > -60.0
 }
@@ -657,7 +671,9 @@ const live = (t: Suite): void => {
   t.ok("16 play at once", count === SOUND_LIVE)
   world.stop(voice)
   take.until(world, 2816)
-  t.ok("a stopped one makes room", world.pushLive(voice, sound, 10) === 0 && world.playLive(1.0, 0.0, 0.0, 1.0) !== SOUND_NO_VOICE)
+  const next = world.playLive(1.0, 0.0, 0.0, 1.0)
+  t.ok("a stopped one makes room", world.pushLive(voice, sound, 10) === 0 && next !== SOUND_NO_VOICE)
+  t.ok("and leaves none of its sound behind", world.liveHeld(next) === 0)
   const note = world.playNote(world.add(sound), 0, SOUND_NOW, 1.0, 1.0, 0.0)
   t.ok("only a live voice takes blocks", world.pushLive(note, sound, 10) === 0 && world.liveHeld(note) === 0)
 }
@@ -808,9 +824,7 @@ const beside64 = (priority: i32, gain: f64, waits: boolean): f64 => {
   const world = small()
   const take = new Take(12288)
   const hum = world.addLoop(tone(48000, 500.0, 0.5), 0)
-  for (let i: i32 = 0; i < SOUND_HEARD; i++) {
-    world.playNote(hum, 0, SOUND_NOW, 1.0, 0.02, -1.0)
-  }
+  crowdWith(world, hum, SOUND_HEARD)
   let voice: i32 = SOUND_NO_VOICE
   if (waits) {
     voice = world.playNote(hum, 0, SOUND_NOW, 1.0, 0.0, 1.0)
@@ -837,9 +851,7 @@ const ranks = (t: Suite): void => {
   const hum = world.addLoop(tone(48000, 500.0, 0.5), 0)
   const held = world.playNote(hum, 0, SOUND_NOW, 1.0, 0.01, 1.0)
   world.setPriority(held, 1)
-  for (let i: i32 = 1; i < SOUND_HEARD; i++) {
-    world.playNote(hum, 0, SOUND_NOW, 1.0, 0.02, -1.0)
-  }
+  crowdWith(world, hum, SOUND_HEARD - 1)
   // Twenty turns of the tone, so the newcomer is in step with the rest.
   take.until(world, 1920)
   world.playNote(hum, 0, SOUND_NOW, 1.0, 0.2, -1.0)
@@ -852,9 +864,7 @@ const ranks = (t: Suite): void => {
   const loud = crowd.playNote(crowd.addLoop(tone(48000, 1000.0, 0.5), 0), 0, SOUND_NOW, 1.0, 1.0, 1.0)
   crowd.setPriority(loud, -1)
   const rest = crowd.addLoop(tone(48000, 500.0, 0.5), 0)
-  for (let i: i32 = 1; i < SOUND_HEARD; i++) {
-    crowd.playNote(rest, 0, SOUND_NOW, 1.0, 0.02, -1.0)
-  }
+  crowdWith(crowd, rest, SOUND_HEARD - 1)
   last.until(crowd, 1930)
   crowd.playNote(rest, 0, SOUND_NOW, 1.0, 0.02, -1.0)
   last.until(crowd, 8192)
@@ -863,9 +873,7 @@ const ranks = (t: Suite): void => {
   const line = small()
   const heard = new Take(12288)
   const drone = line.addLoop(tone(48000, 500.0, 0.5), 0)
-  for (let i: i32 = 0; i < SOUND_HEARD; i++) {
-    line.playNote(drone, 0, SOUND_NOW, 1.0, 0.02, -1.0)
-  }
+  crowdWith(line, drone, SOUND_HEARD)
   const waiter = line.playNote(drone, 0, SOUND_NOW, 1.0, 0.0, -1.0)
   heard.until(line, 1920)
   line.setVolume(waiter, 0.026)
@@ -876,9 +884,7 @@ const ranks = (t: Suite): void => {
   const queue = small()
   const taken = new Take(12288)
   const low = queue.addLoop(tone(48000, 500.0, 0.5), 0)
-  for (let i: i32 = 0; i < SOUND_HEARD; i++) {
-    queue.playNote(low, 0, SOUND_NOW, 1.0, 0.02, -1.0)
-  }
+  crowdWith(queue, low, SOUND_HEARD)
   taken.until(queue, 1920)
   queue.setPriority(queue.playNote(low, 0, SOUND_NOW, 1.0, 0.5, -1.0), -1)
   queue.setPriority(queue.playNote(low, 0, SOUND_NOW, 1.0, 0.01, 1.0), 1)

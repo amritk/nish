@@ -118,9 +118,6 @@ const BUSES: i32 = 4
 /** The most frames mixed in one go. A longer `mix` is cut into blocks of it. */
 const BLOCK: i32 = 128
 
-/** Room for a block and for the ears to write a little past it. */
-const BLOCK_ROOM: i32 = 144
-
 /** Where a block starts in the line the ears read. */
 const LINE_AT: i32 = EAR_HISTORY
 
@@ -130,7 +127,7 @@ const SLOTS: i32 = 72
 /** The most voices that take the place of another in one block. */
 const SWAPS: i32 = 8
 
-/** The voice in a handle; the rest of it counts the voices that were there before. */
+/** A handle is this times the count of the voices that were there before, and the voice. */
 const HANDLES: i32 = 256
 
 /** The last count of a handle, after which it starts again. */
@@ -184,8 +181,8 @@ const SAMPLE_LIMIT: f32 = 1000000.0
 /** The largest gain, 60 dB; a bigger one is a mistake. */
 const GAIN_LIMIT: f64 = 1000.0
 
-/** How much of the level is left behind a wall that hides all of the sound: -18 dB. */
-const HIDDEN: f64 = 0.126
+/** The natural logarithm of 0.126, the part of the level left behind a wall that hides all of the sound: -18 dB. */
+const HIDDEN_LOG: f64 = -2.071473372030659
 
 /**
  * How fast distance dulls a sound. The low-pass has a cutoff of 40 kHz over
@@ -194,8 +191,8 @@ const HIDDEN: f64 = 0.126
  */
 const DULLNESS: f64 = 0.19098593171027442
 
-/** What a wall that hides all of the sound adds to that measure: a cutoff of 400 Hz. */
-const DULLEST: f64 = 100.0
+/** The natural logarithm of 100, which a wall that hides all of the sound adds to that measure: a cutoff of 400 Hz. */
+const DULLEST_LOG: f64 = 4.605170185988092
 
 /** Where the limit at the end starts to bend the mix. Below it nothing is touched. */
 const KNEE: f32 = 0.8
@@ -232,9 +229,7 @@ const silence = (frames: i32): f32[] => {
   if (frames < 0) {
     return []
   }
-  const xs = new Array<f32>(frames)
-  xs.fill(0.0)
-  return xs
+  return new Array<f32>(frames)
 }
 
 /** A gain that moves in a straight line. */
@@ -415,12 +410,21 @@ class Ring {
   /** Whether it has run out. One that has not started has not. */
   dry: boolean = false
   taken: boolean = false
+
+  /** Empty it for another voice. */
+  reset(): void {
+    this.first = 0
+    this.count = 0
+    this.last = 0.0
+    this.gap = 0.0
+    this.dry = false
+  }
 }
 
 /** Voices that share a volume. */
 class Bus {
-  readonly left: f32[] = silence(BLOCK_ROOM)
-  readonly right: f32[] = silence(BLOCK_ROOM)
+  readonly left: f32[] = silence(BLOCK)
+  readonly right: f32[] = silence(BLOCK)
   readonly volume: Slope = new Slope(1.0)
   /** How loud it has been, with a quick rise and a slow fall. */
   level: f64 = 0.0
@@ -430,6 +434,8 @@ class Bus {
   gain: f32 = 1.0
   /** The bus that ducks it, or -1. */
   under: i32 = -1
+  /** Whether nothing was played on it in this block. */
+  silent: boolean = true
 }
 
 /** `Slot`s, `Voice`s and the rest are made here, so nothing past set-up makes one. */
@@ -798,7 +804,7 @@ const pour = (out: f32[], line: f32[], at: i32, gain: f32, gainTo: f32, frames: 
   const change4 = splatF32x4(change)
   const first = splatF32x4(gain)
   const lanes = f32x4(1.0, 2.0, 3.0, 4.0)
-  // The last four may run past the block, into the room that is there for it.
+  // The last four may run past `frames`, but not past a whole block.
   for (let i: i32 = 0; i < frames; i += 4) {
     const from: i32 = at + i
     if (i > toI32(out.length) - 4 || from < 0 || from > toI32(line.length) - 4) {
@@ -809,7 +815,7 @@ const pour = (out: f32[], line: f32[], at: i32, gain: f32, gainTo: f32, frames: 
   }
 }
 
-/** Silence a block, and the room past it. */
+/** Silence a block. */
 const hush = (out: f32[]): void => {
   const none = splatF32x4(0.0)
   for (let i: i32 = 0; i <= toI32(out.length) - 4; i += 4) {
@@ -872,8 +878,8 @@ export class SoundWorld {
   private readonly live: i32[]
   /** The voice that is being worked on, with the end of its last block before it. */
   private readonly line: f32[] = silence(EAR_HISTORY + BLOCK + EAR_SPARE)
-  private readonly mixLeft: f32[] = silence(BLOCK_ROOM)
-  private readonly mixRight: f32[] = silence(BLOCK_ROOM)
+  private readonly mixLeft: f32[] = silence(BLOCK)
+  private readonly mixRight: f32[] = silence(BLOCK)
   private readonly place: Glide = new Glide()
   private readonly forward: Glide = new Glide()
   private readonly up: Glide = new Glide()
@@ -1106,7 +1112,7 @@ export class SoundWorld {
     if (sound < 0 || sound >= this.soundCount || !isPlace(x, y, z)) {
       return this.refuse()
     }
-    return this.play(PLACED, sound, x, y, z, volume, startFrame, 1.0)
+    return this.play(PLACED, SOUND_EFFECTS, sound, x, y, z, volume, startFrame, 1.0)
   }
 
   /**
@@ -1131,13 +1137,21 @@ export class SoundWorld {
     if (sound < 0 || sound >= this.soundCount) {
       return this.refuse()
     }
-    const voice = this.play(NOTE, sound, 0.0, 0.0, 0.0, gain, startFrame, within(rate, 0.0625, 16.0, 1.0))
-    const at = this.find(voice)
-    if (at >= 0 && at < toI32(this.voices.length)) {
-      const v = this.voices[at]
+    const voice = this.play(
+      NOTE,
+      SOUND_MUSIC,
+      sound,
+      0.0,
+      0.0,
+      0.0,
+      gain,
+      startFrame,
+      within(rate, 0.0625, 16.0, 1.0)
+    )
+    const v = this.find(voice)
+    if (v !== null) {
       v.pan = within(pan, -1.0, 1.0, 0.0)
       v.layer = layer >= 0 && layer < SOUND_LAYERS ? layer : SOUND_NO_LAYER
-      v.bus = SOUND_MUSIC
     }
     return voice
   }
@@ -1164,19 +1178,13 @@ export class SoundWorld {
     if (free < 0 || free >= toI32(rings.length) || !isPlace(x, y, z)) {
       return this.refuse()
     }
-    const voice = this.play(LIVE, 0, x, y, z, volume, SOUND_NOW, 1.0)
-    const at = this.find(voice)
-    if (at >= 0 && at < toI32(this.voices.length)) {
-      const v = this.voices[at]
+    const voice = this.play(LIVE, SOUND_AMBIENCE, 0, x, y, z, volume, SOUND_NOW, 1.0)
+    const v = this.find(voice)
+    if (v !== null) {
       const ring = rings[free]
       ring.taken = true
-      ring.first = 0
-      ring.count = 0
-      ring.last = 0.0
-      ring.gap = 0.0
-      ring.dry = false
+      ring.reset()
       v.ring = free
-      v.bus = SOUND_AMBIENCE
     }
     return voice
   }
@@ -1191,7 +1199,17 @@ export class SoundWorld {
   }
 
   /** Start a voice of any kind. */
-  private play(kind: i32, sound: i32, x: f64, y: f64, z: f64, volume: f64, startFrame: f64, rate: f64): i32 {
+  private play(
+    kind: i32,
+    bus: i32,
+    sound: i32,
+    x: f64,
+    y: f64,
+    z: f64,
+    volume: f64,
+    startFrame: f64,
+    rate: f64
+  ): i32 {
     const count: i32 = this.liveCount
     if (count < 0 || count >= SOUND_VOICES || count >= toI32(this.live.length)) {
       return this.refuse()
@@ -1218,7 +1236,7 @@ export class SoundWorld {
     v.kind = kind
     v.sound = sound
     v.layer = SOUND_NO_LAYER
-    v.bus = SOUND_EFFECTS
+    v.bus = bus
     v.priority = 0
     v.slot = -1
     v.playing = true
@@ -1237,17 +1255,26 @@ export class SoundWorld {
     return v.kind === PLACED ? v.far * TRAVEL : 0.0
   }
 
-  /** The voice of a handle, or -1 when it has ended. */
-  private find(voice: i32): i32 {
+  /** The voice of a handle, or null when it has ended. It undoes what `play` answers. */
+  private find(voice: i32): Voice | null {
     if (voice < 0) {
-      return -1
+      return null
     }
-    const at: i32 = voice & 255
-    if (at >= toI32(this.voices.length)) {
-      return -1
+    const at: i32 = voice % HANDLES
+    if (at < 0 || at >= toI32(this.voices.length)) {
+      return null
     }
     const v = this.voices[at]
-    return v.playing && !v.stopping && v.age === voice >> 8 ? at : -1
+    return v.playing && !v.stopping && v.age === voice / HANDLES ? v : null
+  }
+
+  /** The ring of a live voice, or null for one that is not live or has ended. */
+  private ringOf(v: Voice | null): Ring | null {
+    if (v === null || v.kind !== LIVE) {
+      return null
+    }
+    const ring: i32 = v.ring
+    return ring >= 0 && ring < toI32(this.rings.length) ? this.rings[ring] : null
   }
 
   /**
@@ -1258,7 +1285,7 @@ export class SoundWorld {
    * @returns false once it has ended or been stopped
    */
   playing(voice: i32): boolean {
-    return this.find(voice) >= 0
+    return this.find(voice) !== null
   }
 
   /**
@@ -1304,9 +1331,9 @@ export class SoundWorld {
    * @param z how far back
    */
   moveTo(voice: i32, x: f64, y: f64, z: f64): void {
-    const at = this.find(voice)
-    if (at >= 0 && at < toI32(this.voices.length) && isPlace(x, y, z)) {
-      this.voices[at].at.go(x, y, z, this.clock)
+    const v = this.find(voice)
+    if (v !== null && isPlace(x, y, z)) {
+      v.at.go(x, y, z, this.clock)
     }
   }
 
@@ -1318,12 +1345,11 @@ export class SoundWorld {
    * @param amount how much of the sound is hidden, 0 for none to 1 for all
    */
   occlude(voice: i32, amount: f64): void {
-    const at = this.find(voice)
-    if (at >= 0 && at < toI32(this.voices.length)) {
-      const v = this.voices[at]
+    const v = this.find(voice)
+    if (v !== null) {
       const o = within(amount, 0.0, 1.0, 0.0)
-      v.hidden = Math.exp(o * Math.log(HIDDEN))
-      v.dull = Math.exp(o * Math.log(DULLEST)) - 1.0
+      v.hidden = Math.exp(o * HIDDEN_LOG)
+      v.dull = Math.exp(o * DULLEST_LOG) - 1.0
     }
   }
 
@@ -1334,9 +1360,9 @@ export class SoundWorld {
    * @param volume its gain, as the play took it
    */
   setVolume(voice: i32, volume: f64): void {
-    const at = this.find(voice)
-    if (at >= 0 && at < toI32(this.voices.length)) {
-      this.voices[at].volume = within(volume, 0.0, GAIN_LIMIT, 0.0)
+    const v = this.find(voice)
+    if (v !== null) {
+      v.volume = within(volume, 0.0, GAIN_LIMIT, 0.0)
     }
   }
 
@@ -1350,9 +1376,9 @@ export class SoundWorld {
    * @param priority a voice starts with 0, and more matters more
    */
   setPriority(voice: i32, priority: i32): void {
-    const at = this.find(voice)
-    if (at >= 0 && at < toI32(this.voices.length)) {
-      this.voices[at].priority = priority
+    const v = this.find(voice)
+    if (v !== null) {
+      v.priority = priority
     }
   }
 
@@ -1365,9 +1391,9 @@ export class SoundWorld {
    *   `SOUND_INTERFACE`; any other is ignored
    */
   setBus(voice: i32, bus: i32): void {
-    const at = this.find(voice)
-    if (at >= 0 && at < toI32(this.voices.length) && bus >= 0 && bus < BUSES) {
-      this.voices[at].bus = bus
+    const v = this.find(voice)
+    if (v !== null && bus >= 0 && bus < BUSES) {
+      v.bus = bus
     }
   }
 
@@ -1377,9 +1403,9 @@ export class SoundWorld {
    * @param voice what a play answered
    */
   stop(voice: i32): void {
-    const at = this.find(voice)
-    if (at >= 0 && at < toI32(this.voices.length)) {
-      this.voices[at].stopping = true
+    const v = this.find(voice)
+    if (v !== null) {
+      v.stopping = true
     }
   }
 
@@ -1396,15 +1422,10 @@ export class SoundWorld {
    *   or the voice has 4,096 waiting, and 0 for a voice that is not live
    */
   pushLive(voice: i32, block: readonly f32[], frames: i32): i32 {
-    const at = this.find(voice)
-    if (at < 0 || at >= toI32(this.voices.length) || this.voices[at].kind !== LIVE) {
+    const ring = this.ringOf(this.find(voice))
+    if (ring === null) {
       return 0
     }
-    const index: i32 = this.voices[at].ring
-    if (index < 0 || index >= toI32(this.rings.length)) {
-      return 0
-    }
-    const ring = this.rings[index]
     const { samples, count, first } = ring
     if (count < 0 || count > SOUND_LIVE_FRAMES || first < 0 || first > SOUND_LIVE_FRAMES) {
       return 0
@@ -1441,12 +1462,8 @@ export class SoundWorld {
    * @returns 0 to 4,096, and 0 for a voice that is not live
    */
   liveHeld(voice: i32): i32 {
-    const at = this.find(voice)
-    if (at < 0 || at >= toI32(this.voices.length) || this.voices[at].kind !== LIVE) {
-      return 0
-    }
-    const index: i32 = this.voices[at].ring
-    return index >= 0 && index < toI32(this.rings.length) ? this.rings[index].count : 0
+    const ring = this.ringOf(this.find(voice))
+    return ring === null ? 0 : ring.count
   }
 
   /**
@@ -1595,13 +1612,12 @@ export class SoundWorld {
     const v = this.voices[index]
     v.at.step(frames)
     this.sight(v)
-    const { sound, ring, layer } = v
+    const { sound, layer } = v
     let peak: f64 = 1.0
     let over = false
-    if (v.kind === LIVE) {
-      if (ring >= 0 && ring < toI32(this.rings.length)) {
-        v.to = v.from + Math.min(frames, toF64(this.rings[ring].count))
-      }
+    const ring = this.ringOf(v)
+    if (ring !== null) {
+      v.to = v.from + Math.min(frames, toF64(ring.count))
       v.wanted = v.to > v.from
     } else if (sound >= 0 && sound < toI32(this.sounds.length)) {
       const s = this.sounds[sound]
@@ -1638,16 +1654,15 @@ export class SoundWorld {
   /** Take a voice off the list, and free what it holds. */
   private end(v: Voice, index: i32, listed: i32): void {
     const { liveCount: count, live } = this
-    const { slot, ring } = v
+    const slot: i32 = v.slot
     if (slot >= 0 && slot < toI32(this.slots.length)) {
       this.slots[slot].voice = -1
     }
-    if (v.kind === LIVE && ring >= 0 && ring < toI32(this.rings.length)) {
-      this.rings[ring].taken = false
+    const ring = this.ringOf(v)
+    if (ring !== null) {
+      ring.taken = false
     }
-    v.slot = -1
     v.playing = false
-    v.wanted = false
     // The handles that are out are for the voice that was here.
     const age: i32 = v.age
     v.age = age >= 0 && age < LAST_AGE ? age + 1 : 0
@@ -1692,9 +1707,12 @@ export class SoundWorld {
     }
     let swaps: i32 = 0
     while (swaps < SWAPS) {
-      const next = this.loudest()
       const free = this.freeSlot()
-      if (next < 0 || next >= toI32(this.voices.length) || free < 0 || free >= toI32(slots.length)) {
+      if (free < 0 || free >= toI32(slots.length)) {
+        break
+      }
+      const next = this.loudest()
+      if (next < 0 || next >= toI32(this.voices.length)) {
         break
       }
       const v = this.voices[next]
@@ -1712,8 +1730,7 @@ export class SoundWorld {
         slots[last].leaving = true
         swaps += 1
       }
-      this.seat(slots[free], v, next)
-      v.slot = free
+      this.seat(slots[free], free, v, next)
     }
     this.heardCount = heard
   }
@@ -1727,13 +1744,14 @@ export class SoundWorld {
       const at: i32 = this.live[i]
       if (at >= 0 && at < toI32(this.voices.length)) {
         const v = this.voices[at]
-        // By what `beats` goes by, so that when this one takes no place none does.
-        const claim = this.claim(v)
-        const more = best < 0 || v.priority > priority || (v.priority === priority && claim > loud)
-        if (v.wanted && v.slot < 0 && more) {
-          best = at
-          priority = v.priority
-          loud = claim
+        if (v.wanted && v.slot < 0) {
+          // By what `beats` goes by, so that when this one takes no place none does.
+          const claim = this.claim(v)
+          if (best < 0 || v.priority > priority || (v.priority === priority && claim > loud)) {
+            best = at
+            priority = v.priority
+            loud = claim
+          }
         }
       }
     }
@@ -1771,9 +1789,10 @@ export class SoundWorld {
     return -1
   }
 
-  /** Make a slot ready for a voice that is now heard. */
-  private seat(s: Slot, v: Voice, index: i32): void {
+  /** Give slot `s`, the one at `slot`, to voice `v`, the one at `index`. */
+  private seat(s: Slot, slot: i32, v: Voice, index: i32): void {
     s.voice = index
+    v.slot = slot
     s.leaving = false
     s.fresh = true
     s.fade = 1.0
@@ -1863,9 +1882,9 @@ export class SoundWorld {
 
   /** Take a live voice's block out of its ring, into the line. */
   private drain(v: Voice, n: i32): void {
-    const ring: i32 = v.ring
-    if (ring >= 0 && ring < toI32(this.rings.length)) {
-      readRing(this.rings[ring], this.line, n)
+    const ring = this.ringOf(v)
+    if (ring !== null) {
+      readRing(ring, this.line, n)
     }
     v.from = v.to
   }
@@ -1879,10 +1898,9 @@ export class SoundWorld {
     for (const b of buses) {
       // No more than a full duck needs, or one after a loud sound would hold
       // on for as long as the sound takes to fade from there.
-      const peak = Math.min(
-        toF64(Math.max(peakOf(b.left, n), peakOf(b.right, n))) * b.volume.value(),
-        DUCK_FULL
-      )
+      const raw: f32 = Math.max(peakOf(b.left, n), peakOf(b.right, n))
+      const peak = Math.min(toF64(raw) * b.volume.value(), DUCK_FULL)
+      b.silent = raw === 0.0
       b.level += ((peak - b.level) * frames) / (frames + (peak > b.level ? DUCK_CLOSE : DUCK_OPEN))
     }
     const veil: f32 = this.veil
@@ -1896,8 +1914,10 @@ export class SoundWorld {
         gain *= 1.0 - (b.depth * buses[under].level) / DUCK_FULL
       }
       const to: f32 = toF32(gain) * this.veil
-      pour(mixLeft, b.left, 0, b.gain, to, n)
-      pour(mixRight, b.right, 0, b.gain, to, n)
+      if (!b.silent) {
+        pour(mixLeft, b.left, 0, b.gain, to, n)
+        pour(mixRight, b.right, 0, b.gain, to, n)
+      }
       b.gain = to
     }
     limit(mixLeft)

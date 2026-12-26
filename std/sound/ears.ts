@@ -114,9 +114,7 @@ const silence = (frames: i32): f32[] => {
   if (frames < 0) {
     return []
   }
-  const xs = new Array<f32>(frames)
-  xs.fill(0.0)
-  return xs
+  return new Array<f32>(frames)
 }
 
 /**
@@ -384,7 +382,9 @@ export class Ear {
       this.moving = true
       return
     }
-    ears.look(x, y, z, this.taps)
+    const spent = this.taps
+    this.taps = this.nextTaps
+    this.nextTaps = spent
     this.delay = want
     this.nextDelay = want
     this.placed = true

@@ -296,7 +296,7 @@ const pass = (forms: Form[], form: i32, line: f32[], taps: f32[], out: f32[], ea
     if (form < toI32(forms.length)) {
       forms[form](line, 20, taps, out, FRAMES)
     } else {
-      if (form === 5) {
+      if (form > toI32(forms.length)) {
         ear.aim(ears, 1.0, toF64(k % 32) * 0.01, -1.0)
       }
       ear.add(line, EAR_HISTORY, out, FRAMES)
@@ -335,7 +335,7 @@ const race = (): f64 => {
       total += pass(forms, form, line, taps, out, ears, ear)
     }
     const nanos: f64 = toF64(monotonicNanos()) - from
-    console.log(`${name}: ${nanos / (toF64(RACE_PASSES * PASS_EARS) * toF64(FRAMES))}`)
+    console.log(`${name}: ${nanos / (toF64(RACE_PASSES) * toF64(PASS_EARS) * toF64(FRAMES))}`)
     form += 1
   }
   return total

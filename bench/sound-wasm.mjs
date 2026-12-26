@@ -171,6 +171,7 @@ const timeMode = (mode) => {
   if (times.size === 0) {
     fail(`${mode} printed no row`)
   }
+  // By place in `SIDES`: what is reported. The other two are each a copy of the one before.
   const kept = [0, 2, 4]
   const unit = mode === "time" ? "ns a frame" : "ns a sample for one ear"
   console.log(`\n${mode}, ${unit}: median (least to most) of ${rounds} rounds\n`)
