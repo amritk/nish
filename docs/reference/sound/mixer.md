@@ -119,7 +119,7 @@ class SoundWorld
 | `refused(): i32` | How many plays have been answered with `SOUND_NO_VOICE`. |
 | `setBus(voice: i32, bus: i32): void` | Move a voice to another bus. Do it straight after the play, because the change is at once. |
 | `setLead(frames: f64): void` | Say how far ahead of the ears the mix is made. A sound that has a way to travel starts that much sooner, so it is not late twice. It holds for the voices that start after it. |
-| `setPriority(voice: i32, priority: i32): void` | Say how much a voice matters when more than 64 could be heard. A voice gives way to one of a higher priority however loud it is, and to a louder one of its own. One that has been playing unheard has to be half as loud again, so that two of much the same loudness do not take turns. |
+| `setPriority(voice: i32, priority: i32): void` | Say how much a voice matters when more than 64 could be heard. A voice gives way to one of a higher priority however loud it is, and to a louder one of its own. One that was heard and gave way has to be half as loud again as the one it replaces, so that two of much the same loudness do not take turns. |
 | `setVolume(voice: i32, volume: f64): void` | Change the volume of a voice. |
 | `stop(voice: i32): void` | Stop a voice. It dies away in 5 ms, and its handle is dead at once. |
 | `voiceCount(): i32` | How many voices play, heard or not. One that was stopped counts, and keeps its place, until it has died away. |

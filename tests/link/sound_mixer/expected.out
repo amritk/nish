@@ -92,6 +92,7 @@ PASS  silence that follows a gap is silence
 PASS  a mix up to 0.79 is not touched
 PASS  one of eighty times full scale stays within it
 PASS  so does one of a hundred million times
+PASS  a sound moved before it starts is heard from where it is
 PASS  a voice hears nothing of the one that had its slot
 PASS  a leap from one ear to the other is spread out
 PASS  and from one speaker to the other
@@ -103,6 +104,7 @@ PASS  as loud as it was
 PASS  a voice that has been heard takes no slot by being a little louder
 PASS  it does by being half as loud again
 PASS  one that starts needs only be louder
+PASS  also in the place of one that was heard and has ended
 PASS  or of a higher priority
 PASS  a louder voice takes the slot of one with no priority
 PASS  and not of a quieter one that has it
@@ -123,6 +125,7 @@ PASS  a sound that is not there is refused
 PASS  no handle is no voice
 PASS  and nothing played
 PASS  the head shades the far ear from 1 kHz up
+PASS  and no lower than that
 PASS  a filter that does not fit is not written
 PASS  of nine that start at once, the ninth is heard too
 PASS  and one that starts while eight take their slots
@@ -149,4 +152,4 @@ PASS  the last of a sound is heard in both ears
 PASS  speakers chosen before the first mix need no dip
 PASS  through speakers a sound that is very near is near the middle
 PASS  the last layer is one
-nish/sound/mixer: 151 passed, 0 failed, 0 skipped
+nish/sound/mixer: 154 passed, 0 failed, 0 skipped

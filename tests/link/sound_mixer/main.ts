@@ -797,12 +797,28 @@ const jolt = (speakers: boolean, what: i32): f64 => {
   return Math.max(beside(take.left, 500.0, 3000, 12000), beside(take.right, 500.0, 3000, 12000))
 }
 
+/** A click that starts at frame 8,192 20 m ahead, put there at once or while it waits. */
+const setOut = (moved: boolean): Take => {
+  const world = small()
+  world.setLead(1200.0)
+  const take = new Take(14000)
+  const voice = world.playAt(world.add(click(0.5)), 0.0, 0.0, moved ? -2.0 : -20.0, 1.0, 8192)
+  take.until(world, 4096)
+  if (moved) {
+    world.moveTo(voice, 0.0, 0.0, -20.0)
+  }
+  take.until(world, 14000)
+  return take
+}
+
 const smooth = (t: Suite): void => {
+  const moved = setOut(true)
+  t.ok("a sound moved before it starts is heard from where it is", apartFrom(moved, setOut(false), 0) === 0.0 && peakOf(moved.left) > 0.001)
   t.ok("a voice hears nothing of the one that had its slot", apartFrom(slotAfter(true), slotAfter(false), 4096) === 0.0)
-  t.ok("a leap from one ear to the other is spread out", jolt(false, 0) < 0.022)
-  t.ok("and from one speaker to the other", jolt(true, 1) < 0.002)
-  t.ok("so is a wall that comes down at once", jolt(false, 2) < 0.015)
-  t.ok("a change to speakers or headphones dips first, however small the mix", jolt(false, 3) < 0.008 && jolt(true, 3) < 0.008)
+  t.ok("a leap from one ear to the other is spread out", jolt(false, 0) < 0.021)
+  t.ok("and from one speaker to the other", jolt(true, 1) < 0.0012)
+  t.ok("so is a wall that comes down at once", jolt(false, 2) < 0.008)
+  t.ok("a change to speakers or headphones dips first, however small the mix", jolt(false, 3) < 0.005 && jolt(true, 3) < 0.005)
 
   // Speakers, across to the other side, and headphones again.
   const world = small()
@@ -831,18 +847,22 @@ const smooth = (t: Suite): void => {
 
 /**
  * Sixty-four notes on the left at a gain of 0.02, and what one on the right
- * does beside them. One that waits was heard before they were.
+ * does beside them. One that waits was heard before they were. With `again`, one
+ * that was heard before they were has ended, and this one has its place.
  */
-const beside64 = (priority: i32, gain: f64, waits: boolean): f64 => {
+const beside64 = (priority: i32, gain: f64, waits: boolean, again: boolean): f64 => {
   const world = small()
   const take = new Take(12288)
   const hum = world.addLoop(tone(48000, 500.0, 0.5), 0)
   let voice: i32 = SOUND_NO_VOICE
-  if (waits) {
+  if (waits || again) {
     voice = world.playNote(hum, 0, SOUND_NOW, 1.0, 0.1, 1.0)
   }
   crowdWith(world, hum, SOUND_HEARD)
   take.until(world, 1024)
+  if (again) {
+    world.stop(voice)
+  }
   if (waits) {
     world.setVolume(voice, 0.0)
   }
@@ -858,10 +878,11 @@ const beside64 = (priority: i32, gain: f64, waits: boolean): f64 => {
 }
 
 const ranks = (t: Suite): void => {
-  t.ok("a voice that has been heard takes no slot by being a little louder", beside64(0, 0.024, true) < -200.0)
-  t.ok("it does by being half as loud again", beside64(0, 0.034, true) > -45.0)
-  t.ok("one that starts needs only be louder", beside64(0, 0.024, false) > -45.0 && beside64(0, 0.01, false) < -200.0)
-  t.ok("or of a higher priority", beside64(1, 0.01, false) > -52.0)
+  t.ok("a voice that has been heard takes no slot by being a little louder", beside64(0, 0.024, true, false) < -200.0)
+  t.ok("it does by being half as loud again", beside64(0, 0.034, true, false) > -45.0)
+  t.ok("one that starts needs only be louder", beside64(0, 0.024, false, false) > -45.0 && beside64(0, 0.01, false, false) < -200.0)
+  t.ok("also in the place of one that was heard and has ended", beside64(0, 0.024, false, true) > -45.0)
+  t.ok("or of a higher priority", beside64(1, 0.01, false, false) > -52.0)
   // A quiet voice of a higher priority holds its slot while a louder one takes another.
   const world = small()
   const take = new Take(12288)
@@ -1012,7 +1033,8 @@ const shadow = (side: Take, hz: f64): f64 => band(side.right, hz * 0.94, hz * 1.
 
 const shadows = (t: Suite): void => {
   const side = clickAt(1.0, 0.0, 0.0)
-  t.ok("the head shades the far ear from 1 kHz up", shadow(side, 1000.0) > 4.0 && shadow(side, 1500.0) > 6.0)
+  t.ok("the head shades the far ear from 1 kHz up", shadow(side, 1000.0) > 4.0 && shadow(side, 1500.0) > 6.5)
+  t.ok("and no lower than that", shadow(side, 1000.0) < 4.5 && shadow(side, 1500.0) < 7.2)
   const few = tone(23, 1000.0, 0.5)
   set(few, 0, 7.0)
   t.ok("a filter that does not fit is not written", toF64(new Ears().look(1.0, 0.0, 0.0, few)) === 0.0 && sample(few, 0) === 7.0)

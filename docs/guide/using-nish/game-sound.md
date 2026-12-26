@@ -337,8 +337,9 @@ your settings menu.
 
 A world plays up to 256 voices, and up to 64 of them are heard. When more could
 be, the quietest give way, over 5 milliseconds. A voice that is not heard keeps
-its place in its sound, so it comes back where it should be, once it is half as
-loud again as one that is heard.
+its place in its sound, so it comes in where it should be. One that has not been
+heard yet has to be louder than one that is. One that was heard and gave way has
+to be half as loud again, so that two sounds do not take turns.
 
 While all 64 are busy, eight louder sounds can start at the same moment and be
 heard at once. The ones after those wait for others to give way, about 5
@@ -360,10 +361,10 @@ puts it), `SOUND_AMBIENCE`, `SOUND_MUSIC` and `SOUND_INTERFACE`. `setBus` moves 
 voice, and `fadeBus` brings a whole bus to a volume, which is all a settings
 menu needs. `duck` turns one bus down while another is loud.
 
-Music has no place. `playNote` plays a sound at a pitch, on an exact frame, in
-one of 16 **layers**. `fadeLayer` brings a layer in or out, and the notes that
-sound already go with it. This program starts two notes together and
-then takes the drums away:
+Music has no place. `playNote` plays a sound at a pitch, in one of 16
+**layers**, and on an exact frame when one of the 64 places is free. `fadeLayer`
+brings a layer in or out, and the notes that sound already go with it. This
+program starts two notes together and then takes the drums away:
 
 <!-- nish:ok -->
 ```ts
