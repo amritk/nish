@@ -554,11 +554,10 @@ function patternBytes(p: string, size: i32): i32 -> @nish.patternBytes
   calls: nish.addSizes nish.patternSlots nish.timesSizes nish.unitAt
   stackSites=0 stackLocals=0
   local +0:7 bytes: i32 (let)
-  callee +0:20 addSizes -> @nish.addSizes
-  callee +0:55 timesSizes -> @nish.timesSizes
-  callee +0:72 addSizes -> @nish.addSizes
-  callee +0:86 timesSizes -> @nish.timesSizes
-  callee +0:97 patternSlots -> @nish.patternSlots
+  callee +0:20 timesSizes -> @nish.timesSizes
+  callee +0:37 addSizes -> @nish.addSizes
+  callee +0:51 timesSizes -> @nish.timesSizes
+  callee +0:62 patternSlots -> @nish.patternSlots
   local +1:7 i: i32 (let)
   local +2:7 inClass: boolean (let)
   local +4:11 c: i32 (const)
@@ -572,9 +571,9 @@ function patternBytes(p: string, size: i32): i32 -> @nish.patternBytes
   callee +15:17 addSizes -> @nish.addSizes
   callee +21:15 addSizes -> @nish.addSizes
 function regexWork(p: string): i32 -> @nish.regexWork
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: p
-  calls: nish.addSizes nish.patternBytes nish.patternSize nish.patternSlots nish.propertyWork nish.timesSizes nish_panic_overflow
+  calls: nish.addSizes nish.patternBytes nish.patternSize nish.patternSlots nish.propertyWork nish.timesSizes
   stackSites=0 stackLocals=0
   local +0:9 size: i32 (const)
   callee +0:21 patternSize -> @nish.patternSize
@@ -585,7 +584,7 @@ function regexWork(p: string): i32 -> @nish.regexWork
   callee +1:62 timesSizes -> @nish.timesSizes
   callee +1:79 patternSlots -> @nish.patternSlots
   local +2:9 memory: i32 (const)
-  callee +2:24 patternBytes -> @nish.patternBytes
+  callee +2:23 patternBytes -> @nish.patternBytes
 function formatNumber(name: string): i32 -> @nish.formatNumber
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
@@ -979,7 +978,8 @@ function JsonSchemaBuilder.pattern(this: JsonSchemaBuilder, n: i32, kind: i32, p
   local -1:11 size: i32 (const)
   callee -1:23 patternSize -> @nish.patternSize
   callee +0:25 addSizes -> @nish.addSizes
-  callee +0:53 patternBytes -> @nish.patternBytes
+  callee +0:53 addSizes -> @nish.addSizes
+  callee +0:88 patternBytes -> @nish.patternBytes
   callee +2:7 JsonSchemaBuilder.fail -> @nish.JsonSchemaBuilder.fail
   callee +5:5 JsonSchemaBuilder.charge -> @nish.JsonSchemaBuilder.charge
   callee +5:17 propertyWork -> @nish.propertyWork
@@ -1937,7 +1937,7 @@ function JsonSchemaRun.scalar(this: JsonSchemaRun, kind: i32, a: i32, b: i32): v
   callee +18:7 JsonSchemaRun.measured -> @nish.JsonSchemaRun.measured
   callee +18:27 codePointLength -> @nish.codePointLength
 function JsonSchemaRun.format(this: JsonSchemaRun, id: i32, s: string): boolean -> @nish.JsonSchemaRun.format [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonSchemaRun.charge
   escaping: id s
   calls: nish.JsonSchemaRun.charge nish.isJsonPointer nish.isRelativeJsonPointer nish.jsonFormatCheck nish.regexWork nish_str_eq

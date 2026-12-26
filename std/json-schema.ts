@@ -472,14 +472,14 @@ const propertyWork = (p: string): i32 => {
 const JSON_SCHEMA_SEARCH_BYTES: i32 = 3000000
 
 /**
- * About how many bytes `nish/regex` takes for `p`, whose `patternSize` is
- * `size`, its search tables included. The rates are measured, not derived: a
- * search table filled as far as it goes, then each instruction with its row of
- * capture slots, and each class with the characters it lists. A class escape is
- * charged as a class, because each one gets its own table.
+ * About how many bytes `nish/regex` takes to compile `p`, whose `patternSize`
+ * is `size`, without `JSON_SCHEMA_SEARCH_BYTES`. The rates are measured, not
+ * derived: each instruction with its row of capture slots, and each class with
+ * the characters it lists. A class escape is charged as a class, because each
+ * one gets its own table.
  */
 const patternBytes = (p: string, size: i32): i32 => {
-  let bytes: i32 = addSizes(JSON_SCHEMA_SEARCH_BYTES, timesSizes(size, addSizes(280, timesSizes(patternSlots(p), 8))))
+  let bytes: i32 = timesSizes(size, addSizes(280, timesSizes(patternSlots(p), 8)))
   let i: i32 = 0
   let inClass: boolean = false
   while (i < toI32(p.length)) {
@@ -515,7 +515,7 @@ const patternBytes = (p: string, size: i32): i32 => {
 const regexWork = (p: string): i32 => {
   const size: i32 = patternSize(p)
   const work: i32 = addSizes(propertyWork(p), addSizes(size, timesSizes(size, patternSlots(p)) / 8))
-  const memory: i32 = (patternBytes(p, size) - JSON_SCHEMA_SEARCH_BYTES) / 8
+  const memory: i32 = patternBytes(p, size) / 8
   return memory > work ? memory : work
 }
 
@@ -802,7 +802,7 @@ class JsonSchemaBuilder {
 
   /** How many nodes have been read. */
   scanned: i32 = 0
-  /** What `patternBytes` says the patterns compiled so far take. */
+  /** What the patterns compiled so far take: `patternBytes` and `JSON_SCHEMA_SEARCH_BYTES` for each. */
   patternTotal: i32 = 0
   assertFormats: boolean
 
@@ -1060,7 +1060,7 @@ class JsonSchemaBuilder {
       return 0
     }
     const size: i32 = patternSize(p)
-    this.patternTotal = addSizes(this.patternTotal, patternBytes(p, size))
+    this.patternTotal = addSizes(this.patternTotal, addSizes(JSON_SCHEMA_SEARCH_BYTES, patternBytes(p, size)))
     if (this.patternTotal > JSON_SCHEMA_MAX_PATTERN_BYTES) {
       this.fail(n, kind, "the schema's patterns are too large together")
       return 0
