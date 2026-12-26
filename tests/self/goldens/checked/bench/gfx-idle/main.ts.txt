@@ -2902,7 +2902,7 @@ function nishgfx_images_unbind(lend: CPtr): void -> @nishgfx_images_unbind
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: foreign
   stackSites=0 stackLocals=0
-function nishgfx_images_levels(): void -> @nishgfx_images_levels
+function nishgfx_images_levels(): i32 -> @nishgfx_images_levels
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: foreign
   stackSites=0 stackLocals=0

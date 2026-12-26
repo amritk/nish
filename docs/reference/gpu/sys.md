@@ -4216,8 +4216,8 @@ the device it lives on
 <scalar-field name="filter" type="u32" required>
 
 NISHGFX_FILTER_NEAREST or NISHGFX_FILTER_LINEAR, for
-magnifying and minifying both, or NISHGFX_FILTER_COMPARE to compare a
-depth texture with a reference, linearly
+magnifying, minifying and between the levels of a texture that has them, or
+NISHGFX_FILTER_COMPARE to compare a depth texture with a reference, linearly
 
 </scalar-field>
 
@@ -5571,7 +5571,7 @@ at or before. It is NISHGFX_FILTER_LINEAR with the bit 2 for the comparison;
 
 `NISHGFX_FILTER_LINEAR: i32`
 
-The four nearest texels, weighted.
+The four nearest texels, weighted, of the two nearest levels where a texture has levels.
 
 </scalar-card>
 
