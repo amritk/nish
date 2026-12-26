@@ -1,0 +1,726 @@
+// `nish/sound/mixer`, measured: what each ear is given for a sound in a known
+// place, and which sample every start, loop and fade lands on. Each check is
+// for one feature of the mixer and fails with that feature taken out.
+//
+// Compiled with `--deny-panics`, which refuses a call that could stop the
+// program: this file calls every export, so it is also the proof that none can.
+import {
+  SOUND_AMBIENCE,
+  SOUND_EFFECTS,
+  SOUND_HEARD,
+  SOUND_INTERFACE,
+  SOUND_LAYERS,
+  SOUND_LIVE,
+  SOUND_LIVE_FRAMES,
+  SOUND_MUSIC,
+  SOUND_NO_LAYER,
+  SOUND_NO_SOUND,
+  SOUND_NO_VOICE,
+  SOUND_NOW,
+  SOUND_RATE,
+  SOUND_SOUNDS,
+  SOUND_VOICES,
+  SoundWorld,
+} from "nish/sound/mixer"
+import { Suite } from "nish/testing"
+import { badSamples, clickSize, gainDbAt, loudnessDb, peakOf, pitchOf, spectrum } from "../sound_measure"
+
+const BLOCK: i32 = 128
+const TURN: f64 = 6.283185307179586
+/** The speed of sound, in metres a second. */
+const SPEED: f64 = 343.0
+/** Frames of lead, which is more than a sound a metre off takes to arrive. */
+const LEAD: f64 = 200.0
+const ZERO: f64 = 0.0
+const NAN: f64 = ZERO / ZERO
+const INFINITE: f64 = 1.0 / ZERO
+
+/** An array of `n` samples of silence. */
+const quiet = (n: i32): f32[] => {
+  if (n < 0) {
+    return []
+  }
+  const xs = new Array<f32>(n)
+  xs.fill(0.0)
+  return xs
+}
+
+/** `a + b`, held to the largest and smallest `i32`. */
+const plus = (a: i32, b: i32): i32 => toI32(toF64(a) + toF64(b))
+
+/** The frames from `a` to `b`. */
+const between = (a: i32, b: i32): f64 => toF64(b) - toF64(a)
+
+/** `xs[i]`, or -99 past either end, which no sample here is. */
+const sample = (xs: readonly f32[], i: i32): f64 => (i >= 0 && i < toI32(xs.length) ? toF64(xs[i]) : -99.0)
+
+/** Set `xs[i]`, unless it is past either end. */
+const set = (xs: f32[], i: i32, x: f64): void => {
+  if (i >= 0 && i < toI32(xs.length)) {
+    xs[i] = toF32(x)
+  }
+}
+
+/** A single sample of `level`, and silence after it. */
+const click = (level: f64): f32[] => {
+  const xs = quiet(16)
+  set(xs, 0, level)
+  return xs
+}
+
+/** `n` samples of a sine. */
+const tone = (n: i32, hz: f64, level: f64): f32[] => {
+  const xs = quiet(n)
+  for (let i: i32 = 0; i < n; i++) {
+    set(xs, i, level * Math.sin((TURN * hz * toF64(i)) / toF64(SOUND_RATE)))
+  }
+  return xs
+}
+
+/** `n` samples that are all different, up to 0.7, so one out of place shows. */
+const marked = (n: i32): f32[] => {
+  const xs = quiet(n)
+  for (let i: i32 = 0; i < n; i++) {
+    const k = toF64(i) * 0.6180339887498949
+    set(xs, i, 1.4 * (k - Math.floor(k)) - 0.7)
+  }
+  return xs
+}
+
+/** What a world plays, a side to an array. */
+class Take {
+  readonly left: f32[]
+  readonly right: f32[]
+  private readonly out: Float32Array
+  private at: i32 = 0
+
+  constructor(frames: i32) {
+    this.left = quiet(frames)
+    this.right = quiet(frames)
+    this.out = new Float32Array(8192)
+  }
+
+  /** The frames taken so far. */
+  taken(): i32 {
+    return this.at
+  }
+
+  /** Take `frames` more, up to 4,096, in one `mix`. */
+  more(world: SoundWorld, frames: i32): void {
+    const out = this.out
+    world.mix(out, frames)
+    for (let i: i32 = 0; i < frames && i < 4096; i++) {
+      const from: i32 = i * 2
+      if (from >= 0 && from < toI32(out.length) - 1) {
+        set(this.left, plus(this.at, i), toF64(out[from]))
+        set(this.right, plus(this.at, i), toF64(out[from + 1]))
+      }
+    }
+    this.at = plus(this.at, frames)
+  }
+
+  /** Take blocks of 128 until there are `frames`. */
+  until(world: SoundWorld, frames: i32): void {
+    while (this.at < frames) {
+      this.more(world, BLOCK)
+    }
+  }
+}
+
+/** A small world whose mix is heard as it is made. */
+const small = (): SoundWorld => {
+  const world = new SoundWorld(200000)
+  world.setLead(0.0)
+  return world
+}
+
+/** What the ears are given for a click at a place a metre or so away. */
+const clickAt = (x: f64, y: f64, z: f64): Take => {
+  const world = small()
+  const take = new Take(4096)
+  world.playAt(world.add(click(0.5)), x, y, z, 1.0, SOUND_NOW)
+  take.until(world, 4096)
+  return take
+}
+
+/** The place of the largest sample. */
+const peakAt = (xs: readonly f32[]): i32 => {
+  let best: i32 = 0
+  for (let i: i32 = 0; i < toI32(xs.length); i++) {
+    if (Math.abs(sample(xs, i)) > Math.abs(sample(xs, best))) {
+      best = i
+    }
+  }
+  return best
+}
+
+/** The place of the first sample that is not silence, or -1. */
+const firstOf = (xs: readonly f32[]): i32 => {
+  for (let i: i32 = 0; i < toI32(xs.length); i++) {
+    if (Math.abs(sample(xs, i)) > 0.00001) {
+      return i
+    }
+  }
+  return -1
+}
+
+/** The largest difference between two takes. */
+const apart = (a: readonly f32[], b: readonly f32[]): f64 => {
+  let most: f64 = 0.0
+  for (let i: i32 = 0; i < toI32(a.length); i++) {
+    most = Math.max(most, Math.abs(sample(a, i) - sample(b, i)))
+  }
+  return most
+}
+
+/**
+ * The worst click beside a steady tone, between samples `from` and `to`. A
+ * tone of pitch `hz` is `2 * cos(w)` times its last sample less the one before
+ * it, exactly, so what is left over is not the tone.
+ */
+const beside = (xs: readonly f32[], hz: f64, from: i32, to: i32): f64 => {
+  const turn = 2.0 * Math.cos((TURN * hz) / toF64(SOUND_RATE))
+  let worst: f64 = 0.0
+  for (let i: i32 = Math.max(from, 2); i < to; i++) {
+    const guess = turn * sample(xs, plus(i, -1)) - sample(xs, plus(i, -2))
+    worst = Math.max(worst, Math.abs(sample(xs, i) - guess))
+  }
+  return worst
+}
+
+/**
+ * How much of a click got through between two pitches, in dB: the mean of eight
+ * spread evenly by ear. It is worked out from the 256 samples round where the
+ * click arrived, so when that was makes no difference.
+ */
+const band = (xs: readonly f32[], low: f64, high: f64): f64 => {
+  const from = plus(firstOf(xs), -8)
+  const near = quiet(256)
+  for (let i: i32 = 0; i < 256; i++) {
+    set(near, i, plus(from, i) < 0 ? 0.0 : sample(xs, plus(from, i)))
+  }
+  let power: f64 = 0.0
+  for (let k: i32 = 0; k < 8; k++) {
+    const hz = low * Math.pow(high / low, (toF64(k) + 0.5) / 8.0)
+    power += Math.pow(10.0, gainDbAt(near, SOUND_RATE, hz) / 10.0)
+  }
+  return (10.0 * Math.log(power / 8.0)) / Math.log(10.0)
+}
+
+/** The most that two places differ in any third of an octave from 4 to 12 kHz. */
+const colour = (a: Take, b: Take): f64 => {
+  let most: f64 = 0.0
+  for (let hz: f64 = 4000.0; hz < 9600.0; hz = hz * 1.2599) {
+    const top = hz * 1.2599
+    most = Math.max(most, Math.abs(band(a.right, hz, top) - band(b.right, hz, top)))
+  }
+  return most
+}
+
+const ears = (t: Suite): void => {
+  const right = clickAt(1.0, 0.0, 0.0)
+  const left = clickAt(-1.0, 0.0, 0.0)
+  const late = (1000.0 * between(peakAt(right.right), peakAt(right.left))) / toF64(SOUND_RATE)
+  t.ok("the near ear hears a sound at the side 0.6 to 0.75 ms sooner", late >= 0.6 && late <= 0.75)
+  const louder = band(right.right, 4000.0, 16000.0) - band(right.left, 4000.0, 16000.0)
+  t.ok("and at least 8 dB louder above 4 kHz", louder >= 8.0)
+  t.ok("left is right mirrored, sample for sample", apart(left.left, right.right) === 0.0 && apart(left.right, right.left) === 0.0)
+  t.ok("a click is heard at all", peakOf(right.right) > 0.05)
+
+  const ahead = clickAt(0.0, 0.0, -1.0)
+  const behind = clickAt(0.0, 0.0, 1.0)
+  const above = clickAt(0.0, 1.0, 0.0)
+  const below = clickAt(0.0, -1.0, 0.0)
+  t.ok("a sound ahead is the same in both ears", apart(ahead.left, ahead.right) === 0.0)
+  t.ok("ahead and behind differ by 3 dB somewhere", colour(ahead, behind) >= 3.0)
+  t.ok("ahead and above do", colour(ahead, above) >= 3.0)
+  t.ok("ahead and below do", colour(ahead, below) >= 3.0)
+  t.ok("above and below do", colour(above, below) >= 3.0)
+  t.ok("behind and above do", colour(behind, above) >= 3.0)
+  t.ok("behind and below do", colour(behind, below) >= 3.0)
+}
+
+/** A listener who looks along +x, and one who lies on their left side. */
+const listener = (t: Suite): void => {
+  const plain = clickAt(1.0, 0.0, 0.0)
+  const world = small()
+  const take = new Take(4096)
+  world.listen(10.0, 5.0, -3.0, 4.0, 0.0, 0.0, 0.0, 2.0, 0.0)
+  // Right of one who looks along +x is +z.
+  world.playAt(world.add(click(0.5)), 10.0, 5.0, -2.0, 1.0, SOUND_NOW)
+  take.until(world, 4096)
+  t.ok("a turned listener's right is turned with them", apart(take.right, plain.right) < 0.0001)
+  const other = small()
+  const lying = new Take(4096)
+  other.listen(0.0, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0)
+  other.playAt(other.add(click(0.5)), 0.0, 1.0, 0.0, 1.0, SOUND_NOW)
+  lying.until(other, 4096)
+  t.ok("one who lies on their left side hears the sky on the right", apart(lying.right, plain.right) < 0.0001)
+}
+
+/** The answer to a click some way ahead. */
+const farClick = (far: f64, hidden: f64, lead: f64): Take => {
+  const world = small()
+  const take = new Take(65536)
+  world.setLead(lead)
+  const voice = world.playAt(world.add(click(0.5)), 0.0, 0.0, -far, 1.0, SOUND_NOW)
+  world.occlude(voice, hidden)
+  take.until(world, 65536)
+  return take
+}
+
+const distance = (t: Suite): void => {
+  let last = farClick(1.0, 0.0, 0.0)
+  let halves = true
+  let dulls = true
+  for (let far: f64 = 2.0; far < 70.0; far = far * 2.0) {
+    const next = farClick(far, 0.0, 0.0)
+    const low = band(last.left, 100.0, 400.0) - band(next.left, 100.0, 400.0)
+    const high = band(last.left, 8000.0, 16000.0) - band(next.left, 8000.0, 16000.0)
+    halves = halves && Math.abs(low - 6.02) < 0.3
+    dulls = dulls && high > low + 0.2
+    last = next
+  }
+  t.ok("a sound loses 6 dB for each doubling of its distance", halves)
+  t.ok("and its highs fade faster", dulls)
+
+  const near = firstOf(farClick(1.0, 0.0, 0.0).left)
+  const away = firstOf(farClick(343.0, 0.0, 0.0).left)
+  t.nearF64("a sound 343 m away is heard a second later", between(near, away), 47860.0, 3.0)
+  t.nearF64("less the lead", between(firstOf(farClick(343.0, 0.0, 1200.0).left), away), 1200.0, 1.0)
+  t.ok("a lead never starts a sound early", firstOf(farClick(1.0, 0.0, 1200.0).left) >= 0)
+}
+
+const wall = (t: Suite): void => {
+  let last = farClick(1.0, 0.0, 0.0)
+  let quieter = true
+  let duller = true
+  for (let k: i32 = 1; k <= 5; k++) {
+    const next = farClick(1.0, toF64(k) * 0.2, 0.0)
+    const low = band(last.left, 100.0, 300.0) - band(next.left, 100.0, 300.0)
+    const high = band(last.left, 4000.0, 8000.0) - band(next.left, 4000.0, 8000.0)
+    quieter = quieter && low > 1.0
+    duller = duller && high > low + 0.5
+    last = next
+  }
+  t.ok("more wall is quieter at every step", quieter)
+  t.ok("and duller at every step", duller)
+}
+
+/** The pitch heard from a 1 kHz tone that passes by at 30 m/s, before or after it does. */
+const passing = (from: f64): f64 => {
+  const world = small()
+  const take = new Take(40000)
+  const voice = world.playAt(world.addLoop(tone(48000, 1000.0, 0.5), 0), 1.0, 0.0, from, 1.0, SOUND_NOW)
+  for (let step: i32 = 0; step < 50; step++) {
+    world.moveTo(voice, 1.0, 0.0, from + (30.0 * toF64(step)) / 60.0)
+    take.more(world, 800)
+  }
+  return pitchOf(spectrum(take.left, 20000), SOUND_RATE, 700.0, 1400.0)
+}
+
+const movement = (t: Suite): void => {
+  const coming = passing(-60.0)
+  const going = passing(35.0)
+  t.ok("a tone that comes at 30 m/s is as much higher as Doppler says", Math.abs(coming / ((1000.0 * SPEED) / (SPEED - 30.0)) - 1.0) < 0.01)
+  t.ok("and one that goes is as much lower", Math.abs(going / ((1000.0 * SPEED) / (SPEED + 30.0)) - 1.0) < 0.01)
+
+  const world = small()
+  const take = new Take(48000)
+  const voice = world.playAt(world.addLoop(tone(48000, 1000.0, 0.5), 0), 0.0, 0.0, -10.0, 1.0, SOUND_NOW)
+  take.until(world, 4096)
+  world.moveTo(voice, 0.0, 0.0, -300.0)
+  take.until(world, 20000)
+  world.moveTo(voice, 0.0, 0.0, -10.0)
+  take.until(world, 48000)
+  t.nearF64("a leap across the map does not bend the pitch", pitchOf(spectrum(take.left, 20000), SOUND_RATE, 200.0, 5000.0), 1000.0, 1.0)
+}
+
+const turning = (t: Suite): void => {
+  const world = small()
+  const take = new Take(60000)
+  world.playAt(world.addLoop(tone(48000, 500.0, 0.5), 0), 0.0, 0.0, -1.0, 1.0, SOUND_NOW)
+  while (take.taken() < 60000) {
+    const angle = Math.min((toF64(take.taken()) - 4800.0) / 48000.0, 1.0) * TURN
+    const a = Math.max(angle, 0.0)
+    world.listen(0.0, 0.0, 0.0, Math.sin(a), 0.0, -Math.cos(a), 0.0, 1.0, 0.0)
+    take.more(world, 800)
+  }
+  t.ok("a full turn in a second has no click over -60 dB on the left", beside(take.left, 500.0, 4000, 60000) < 0.001)
+  t.ok("nor on the right", beside(take.right, 500.0, 4000, 60000) < 0.001)
+  t.ok("and is louder on the left at first, then on the right", loudnessDb(take.left, 15000, 18000) - loudnessDb(take.right, 15000, 18000) > 0.15 && loudnessDb(take.right, 39000, 42000) - loudnessDb(take.left, 39000, 42000) > 0.15)
+}
+
+/** The answer to a click at an angle from ahead, through speakers. */
+const speakerClick = (angle: f64): Take => {
+  const world = small()
+  const take = new Take(1024)
+  world.headphones(false)
+  world.setLead(LEAD)
+  take.until(world, 512)
+  world.playAt(world.add(click(0.5)), Math.sin(angle), 0.0, -Math.cos(angle), 1.0, SOUND_NOW)
+  take.until(world, 1024)
+  return take
+}
+
+const speakers = (t: Suite): void => {
+  let steady = true
+  let bare = true
+  for (let k: i32 = 0; k < 16; k++) {
+    const take = speakerClick((toF64(k) * TURN) / 16.0)
+    const l = sample(take.left, 512)
+    const r = sample(take.right, 512)
+    steady = steady && Math.abs(l * l + r * r - 0.25) < 0.0001
+    set(take.left, 512, 0.0)
+    set(take.right, 512, 0.0)
+    bare = bare && peakOf(take.left) === 0.0 && peakOf(take.right) === 0.0
+  }
+  t.ok("through speakers every direction has the same power", steady)
+  t.ok("and one click stays one sample, with no filter and no delay", bare)
+  const right = speakerClick(TURN / 4.0)
+  t.ok("the right speaker has what is on the right", sample(right.right, 512) > 0.49 && Math.abs(sample(right.left, 512)) < 0.01)
+
+  const world = small()
+  const take = new Take(24000)
+  world.playAt(world.addLoop(tone(48000, 500.0, 0.5), 0), 1.0, 0.0, 0.0, 1.0, SOUND_NOW)
+  take.until(world, 12800)
+  world.headphones(false)
+  take.until(world, 24000)
+  t.ok("the change to speakers does not click", beside(take.right, 500.0, 4000, 24000) < 0.02)
+}
+
+/** How many samples of `got`, from `at` on, are not `want` on a loop from `loop`. */
+const wrong = (got: readonly f32[], at: i32, want: readonly f32[], loop: i32): i32 => {
+  let count: f64 = 0.0
+  let k: i32 = 0
+  for (let i: i32 = 0; i < toI32(got.length); i++) {
+    if (i < at) {
+      count += sample(got, i) === 0.0 ? 0.0 : 1.0
+      continue
+    }
+    if (loop < 0 && k >= toI32(want.length)) {
+      count += sample(got, i) === 0.0 ? 0.0 : 1.0
+      continue
+    }
+    count += sample(got, i) === sample(want, k) ? 0.0 : 1.0
+    k = plus(k, 1)
+    if (loop >= 0 && k >= toI32(want.length)) {
+      k = loop
+    }
+  }
+  return toI32(count)
+}
+
+const exact = (t: Suite): void => {
+  const sound = marked(1000)
+  const world = small()
+  const once = world.add(sound)
+  const take = new Take(4096)
+  world.playNote(once, 0, 677.0, 1.0, 1.0, -1.0)
+  take.until(world, 4096)
+  t.ok("a note starts on its frame inside a block, and is the sound bit for bit", wrong(take.left, 677, sound, -1) === 0)
+  t.ok("and all of it is on the side it is panned to", peakOf(take.right) === 0.0)
+
+  const looped = small()
+  const rounds = new Take(8192)
+  looped.playNote(looped.addLoop(sound, 301), 0, 39.0, 1.0, 1.0, -1.0)
+  rounds.until(looped, 8192)
+  t.ok("a loop joins with no gap and no repeat", wrong(rounds.left, 39, sound, 301) === 0)
+
+  const tiny = small()
+  const few = marked(3)
+  const spun = new Take(2048)
+  tiny.playNote(tiny.addLoop(few, 0), 0, 5.0, 1.0, 1.0, -1.0)
+  spun.until(tiny, 2048)
+  t.ok("nor does a loop of three samples", wrong(spun.left, 5, few, 0) === 0)
+
+  const uneven = small()
+  const pieces = new Take(8192)
+  uneven.playNote(uneven.addLoop(sound, 301), 0, 39.0, 1.0, 1.0, -1.0)
+  while (pieces.taken() < 7800) {
+    pieces.more(uneven, 1)
+    pieces.more(uneven, 130)
+    pieces.more(uneven, 259)
+  }
+  let same = true
+  for (let i: i32 = 0; i < 7800; i++) {
+    same = same && sample(pieces.left, i) === sample(rounds.left, i)
+  }
+  t.ok("the size of a mix does not change it", same)
+  t.nearF64("and the clock counts every frame", uneven.now(), toF64(pieces.taken()), 0.0)
+
+  // Through speakers a placed sound is the samples too, less the pan.
+  const placed = small()
+  const heard = new Take(2048)
+  placed.headphones(false)
+  placed.setLead(LEAD)
+  heard.until(placed, 512)
+  placed.playAt(placed.add(sound), 1.0, 0.0, 0.0, 1.0, 677.0)
+  heard.until(placed, 2048)
+  t.ok("a placed sound starts on its frame too", wrong(heard.right, 677, sound, -1) === 0)
+
+  const past = small()
+  const now = new Take(4096)
+  now.until(past, 1024)
+  past.playNote(past.add(sound), 0, 3.0, 1.0, 1.0, -1.0)
+  now.until(past, 4096)
+  t.ok("a start that has passed is the next frame", wrong(now.left, 1024, sound, -1) === 0)
+
+  const high = small()
+  const octave = new Take(20000)
+  high.playNote(high.addLoop(tone(48000, 1000.0, 0.5), 0), 0, SOUND_NOW, 1.5, 1.0, 0.0)
+  octave.until(high, 20000)
+  t.nearF64("a rate of 1.5 is a fifth up", pitchOf(spectrum(octave.left, 1000), SOUND_RATE, 500.0, 4000.0), 1500.0, 0.5)
+  t.ok("with nothing beside it", beside(octave.left, 1500.0, 100, 20000) < 0.0005)
+}
+
+const music = (t: Suite): void => {
+  const world = small()
+  const take = new Take(24000)
+  const sound = world.addLoop(tone(48000, 1000.0, 0.5), 0)
+  world.playNote(sound, 3, SOUND_NOW, 1.0, 1.0, -1.0)
+  world.playNote(sound, 4, SOUND_NOW, 1.0, 1.0, 1.0)
+  take.until(world, 4864)
+  world.fadeLayer(3, 0.0, 4800.0)
+  take.until(world, 24000)
+  const before = loudnessDb(take.left, 0, 4800)
+  t.nearF64("a layer fades under a note that sounds", loudnessDb(take.left, 7240, 7288) - before, -6.02, 0.5)
+  t.ok("to nothing", loudnessDb(take.left, 9900, 24000) < -200.0)
+  t.ok("without a click", beside(take.left, 1000.0, 200, 24000) < 0.0005)
+  t.nearF64("and leaves the other layers alone", loudnessDb(take.right, 9600, 14400) - before, 0.0, 0.01)
+}
+
+const buses = (t: Suite): void => {
+  const world = small()
+  const take = new Take(96000)
+  const sound = world.addLoop(tone(48000, 1000.0, 0.5), 0)
+  world.playNote(sound, SOUND_NO_LAYER, SOUND_NOW, 1.0, 1.0, -1.0)
+  const other = world.playNote(sound, SOUND_NO_LAYER, 48000.0, 1.0, 1.0, 1.0)
+  world.setBus(other, SOUND_INTERFACE)
+  world.duck(SOUND_MUSIC, SOUND_INTERFACE, 0.5)
+  take.until(world, 9600)
+  const full = loudnessDb(take.left, 4800, 9600)
+  world.fadeBus(SOUND_MUSIC, 0.5, 4800.0)
+  take.until(world, 57600)
+  t.nearF64("a bus fades", loudnessDb(take.left, 19200, 24000) - full, -6.02, 0.02)
+  t.nearF64("a bus goes down under another", loudnessDb(take.left, 52800, 57600) - full, -12.04, 0.05)
+  t.nearF64("which is not turned down itself", loudnessDb(take.right, 52800, 57600) - full, 0.0, 0.05)
+  world.stop(other)
+  take.until(world, 96000)
+  t.nearF64("and comes back after", loudnessDb(take.left, 91200, 96000) - full, -6.02, 0.5)
+  t.ok("none of it clicks", beside(take.left, 1000.0, 200, 96000) < 0.0005)
+}
+
+const crowd = (t: Suite): void => {
+  const world = small()
+  const take = new Take(48000)
+  const hum = world.addLoop(tone(48000, 1000.0, 0.5), 0)
+  let first: i32 = SOUND_NO_VOICE
+  for (let i: i32 = 0; i < SOUND_VOICES; i++) {
+    const voice = world.playAt(hum, 0.0, 0.0, -1.0, 0.002, SOUND_NOW)
+    first = i === 0 ? voice : first
+  }
+  t.ok("256 voices play", world.voiceCount() === SOUND_VOICES && world.refused() === 0)
+  t.ok("and the next is refused", world.playAt(hum, 0.0, 0.0, -1.0, 1.0, SOUND_NOW) === SOUND_NO_VOICE && world.refused() === 1)
+  take.until(world, 4096)
+  t.ok("64 of them are heard", world.heard() === SOUND_HEARD)
+  t.nearF64("as loud as 64 are", loudnessDb(take.right, 2048, 4096), -26.9, 0.5)
+  world.stop(first)
+  t.ok("a stopped voice is over at once", !world.playing(first))
+  take.until(world, 8192)
+  t.ok("and makes room", world.voiceCount() === SOUND_VOICES - 1)
+  const next = world.playAt(hum, 0.0, 0.0, -1.0, 0.5, SOUND_NOW)
+  t.ok("a handle is not used again", next !== SOUND_NO_VOICE && next !== first && !world.playing(first))
+  take.until(world, 12288)
+  t.ok("a louder voice takes the place of a quiet one", world.heard() === SOUND_HEARD && loudnessDb(take.right, 10240, 12288) - loudnessDb(take.right, 2048, 4096) > 8.0)
+  t.ok("and nothing clicks", beside(take.right, 1000.0, 6000, 8192) < 0.0005)
+}
+
+/** Whether a quiet voice is still heard with 64 louder ones, when it has `priority`. */
+const kept = (priority: i32): boolean => {
+  const world = small()
+  const take = new Take(16384)
+  const voice = world.playNote(world.addLoop(tone(48000, 3000.0, 0.5), 0), 0, SOUND_NOW, 1.0, 0.01, 1.0)
+  world.setPriority(voice, priority)
+  const hum = world.addLoop(tone(48000, 500.0, 0.5), 0)
+  take.until(world, 1024)
+  for (let i: i32 = 0; i < 70; i++) {
+    world.playNote(hum, 0, SOUND_NOW, 1.0, 0.02, -1.0)
+  }
+  take.until(world, 16384)
+  return loudnessDb(take.right, 8192, 16384) > -60.0
+}
+
+const giving = (t: Suite): void => {
+  t.ok("the quietest of 65 gives way", !kept(0))
+  t.ok("unless its priority is higher", kept(1))
+  t.ok("a lower priority does not help", !kept(-1))
+
+  const world = small()
+  const take = new Take(4096)
+  const voice = world.playNote(world.addLoop(tone(48000, 1000.0, 0.5), 0), 0, SOUND_NOW, 1.0, 1.0, -1.0)
+  take.until(world, 2048)
+  world.stop(voice)
+  take.until(world, 4096)
+  t.ok("a voice that stops dies away", beside(take.left, 1000.0, 200, 4096) < 0.005)
+  t.ok("in 5 ms", loudnessDb(take.left, 2048, 2200) > -40.0 && loudnessDb(take.left, 2048 + 256, 4096) < -200.0)
+  t.ok("and its place is free", world.voiceCount() === 0)
+}
+
+const unheard = (t: Suite): void => {
+  // Three seconds of three pitches: the one that is heard says how far it is.
+  const long = quiet(72000)
+  for (let i: i32 = 0; i < 72000; i++) {
+    const hz: f64 = i < 24000 ? 500.0 : i < 48000 ? 1000.0 : 2000.0
+    set(long, i, 0.5 * Math.sin((TURN * hz * toF64(i)) / toF64(SOUND_RATE)))
+  }
+  const world = small()
+  const take = new Take(48000)
+  const voice = world.playNote(world.add(long), 0, SOUND_NOW, 1.0, 0.0, -1.0)
+  take.until(world, 30016)
+  t.ok("a voice too quiet to hear is not mixed", world.heard() === 0 && world.playing(voice))
+  world.setVolume(voice, 1.0)
+  take.until(world, 46000)
+  t.nearF64("but it has moved on in its sound", pitchOf(spectrum(take.left, 31000), SOUND_RATE, 300.0, 4000.0), 1000.0, 1.0)
+  t.ok("and comes in without a click", beside(take.left, 1000.0, 29000, 46000) < 0.005)
+  take.until(world, 48000)
+  while (world.now() < 73000.0) {
+    take.more(world, BLOCK)
+  }
+  t.ok("a sound that ends frees its voice", !world.playing(voice) && world.voiceCount() === 0)
+}
+
+const live = (t: Suite): void => {
+  const world = small()
+  const take = new Take(4096)
+  world.headphones(false)
+  take.until(world, 512)
+  const sound = marked(SOUND_LIVE_FRAMES)
+  const voice = world.playLive(1.0, 0.0, 0.0, 1.0)
+  t.ok("a live voice takes what it is given", world.pushLive(voice, sound, 1000) === 1000 && world.liveHeld(voice) === 1000)
+  take.until(world, 1536)
+  let same = true
+  for (let i: i32 = 0; i < 1000; i++) {
+    same = same && sample(take.right, plus(512, i)) === sample(sound, i)
+  }
+  t.ok("and plays it as it is", same)
+  t.ok("then silence", loudnessDb(take.right, 1512, 1536) < -200.0 && world.liveHeld(voice) === 0)
+  t.ok("it holds 4,096", world.pushLive(voice, sound, 9999) === SOUND_LIVE_FRAMES && world.pushLive(voice, sound, 1) === 0)
+  take.until(world, 1664)
+  t.ok("and has room for what was played", world.pushLive(voice, sound, 9999) === BLOCK)
+  let count: i32 = 1
+  while (count < 100 && world.playLive(1.0, 0.0, 0.0, 1.0) !== SOUND_NO_VOICE) {
+    count += 1
+  }
+  t.ok("16 play at once", count === SOUND_LIVE)
+  world.stop(voice)
+  take.until(world, 2304)
+  t.ok("a stopped one makes room", world.pushLive(voice, sound, 10) === 0 && world.playLive(1.0, 0.0, 0.0, 1.0) !== SOUND_NO_VOICE)
+  const note = world.playNote(world.add(sound), 0, SOUND_NOW, 1.0, 1.0, 0.0)
+  t.ok("only a live voice takes blocks", world.pushLive(note, sound, 10) === 0 && world.liveHeld(note) === 0)
+}
+
+const loudest = (t: Suite): void => {
+  const world = small()
+  const take = new Take(4096)
+  const sound = world.addLoop(tone(48000, 1000.0, 0.79), 0)
+  world.playNote(sound, 0, SOUND_NOW, 1.0, 1.0, -1.0)
+  take.until(world, 4096)
+  t.ok("a mix up to 0.79 is not touched", apart(take.left, tone(4096, 1000.0, 0.79)) === 0.0)
+  for (let i: i32 = 0; i < 20; i++) {
+    world.playNote(sound, 0, SOUND_NOW, 1.0, 5.0, -1.0)
+  }
+  const loud = new Take(4096)
+  loud.until(world, 4096)
+  t.ok("one of eighty times full scale stays within it", peakOf(loud.left) <= 1.0 && peakOf(loud.left) > 0.99)
+}
+
+/** Every call with a value that makes no sense. The mix has to stay a mix. */
+const nonsense = (t: Suite): void => {
+  const world = new SoundWorld(-5)
+  t.ok("a bank of less than nothing is one of a second", world.add(quiet(47000)) !== SOUND_NO_SOUND && world.add(quiet(2000)) === SOUND_NO_SOUND)
+  const bank = small()
+  t.ok("a sound that does not fit is refused", bank.add(quiet(200001)) === SOUND_NO_SOUND)
+  t.ok("so is an empty one", bank.add([]) === SOUND_NO_SOUND)
+  t.ok("and a loop from past its end", bank.addLoop(marked(10), 10) === SOUND_NO_SOUND && bank.addLoop(marked(10), -1) === SOUND_NO_SOUND)
+  let count: i32 = 0
+  while (count < 5000 && bank.add(click(0.5)) !== SOUND_NO_SOUND) {
+    count += 1
+  }
+  t.ok("a bank has 1,024 sounds", count === SOUND_SOUNDS)
+
+  const bad = tone(4800, 1000.0, 0.5)
+  set(bad, 100, NAN)
+  set(bad, 200, INFINITE)
+  set(bad, 300, -1.0e30)
+  const odd = small()
+  const take = new Take(24000)
+  const sound = odd.addLoop(bad, 0)
+  const values: f64[] = [NAN, INFINITE, -INFINITE, -1.0, 1.0e300, -1.0e300, 0.5]
+  for (const x of values) {
+    odd.listen(x, x, x, x, x, x, x, x, x)
+    odd.listen(0.0, 0.0, 0.0, x, 0.0, 0.0, x, 0.0, 0.0)
+    odd.setLead(x)
+    const a = odd.playAt(sound, 1.0, 0.0, 0.0, x, x)
+    odd.playAt(sound, x, x, x, 1.0, SOUND_NOW)
+    const b = odd.playNote(sound, 3, x, x, x, x)
+    const c = odd.playLive(1.0, 1.0, 1.0, x)
+    odd.pushLive(c, bad, toI32(bad.length))
+    odd.moveTo(a, x, x, x)
+    odd.occlude(a, x)
+    odd.setVolume(b, x)
+    odd.fadeLayer(3, x, x)
+    odd.fadeBus(SOUND_EFFECTS, x, x)
+    odd.duck(SOUND_MUSIC, SOUND_EFFECTS, x)
+    take.more(odd, 1024)
+  }
+  odd.fadeBus(SOUND_EFFECTS, 1.0, 0.0)
+  odd.listen(0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0)
+  take.until(odd, 24000)
+  t.ok("no bad number reaches the mix", badSamples(take.left) === 0 && badSamples(take.right) === 0)
+  t.ok("which stays within full scale", peakOf(take.left) <= 1.0 && peakOf(take.right) <= 1.0)
+  t.ok("a place that is not one is refused", odd.refused() > 0 && odd.playAt(sound, NAN, 0.0, 0.0, 1.0, SOUND_NOW) === SOUND_NO_VOICE)
+
+  const wild = small()
+  const plain = new Take(1024)
+  const none: i32[] = [-1, 255, 256, 2147483647, -2147483648]
+  for (const n of none) {
+    wild.moveTo(n, 0.0, 0.0, 0.0)
+    wild.occlude(n, 1.0)
+    wild.setVolume(n, 1.0)
+    wild.setPriority(n, 1)
+    wild.setBus(n, n)
+    wild.stop(n)
+    wild.pushLive(n, bad, n)
+    wild.fadeBus(n, 0.0, 0.0)
+    wild.fadeLayer(n, 0.0, 0.0)
+    wild.duck(n, n, 1.0)
+    wild.mix(new Float32Array(3), n)
+  }
+  t.ok("a sound that is not there is refused", wild.playAt(0, 0.0, 0.0, 0.0, 1.0, SOUND_NOW) === SOUND_NO_VOICE && wild.playNote(-1, 0, SOUND_NOW, 1.0, 1.0, 0.0) === SOUND_NO_VOICE)
+  t.ok("no handle is no voice", !wild.playing(SOUND_NO_VOICE) && wild.liveHeld(SOUND_NO_VOICE) === 0)
+  plain.until(wild, 1024)
+  t.ok("and nothing played", peakOf(plain.left) === 0.0 && clickSize(plain.right, 0, 1024) === 0.0)
+  t.ok("the names are as they were", SOUND_LAYERS === 16 && SOUND_AMBIENCE === 1)
+}
+
+export const main = (): i32 => {
+  const t = new Suite("nish/sound/mixer")
+  ears(t)
+  listener(t)
+  distance(t)
+  wall(t)
+  movement(t)
+  turning(t)
+  speakers(t)
+  exact(t)
+  music(t)
+  buses(t)
+  crowd(t)
+  giving(t)
+  unheard(t)
+  live(t)
+  loudest(t)
+  nonsense(t)
+  return t.done()
+}

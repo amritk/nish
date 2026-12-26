@@ -255,8 +255,7 @@ export class Ears {
     const b: i32 = ring * SPOKES + beside
     const c: i32 = a + SPOKES
     const d: i32 = b + SPOKES
-    const taps = this.taps
-    const delays = this.delays
+    const { taps, delays } = this
     const count: i32 = toI32(delays.length)
     if (a >= count || b >= count || c >= count || d >= count) {
       return 0.0
@@ -322,6 +321,11 @@ export class Ear {
   private nextTaps: f32[]
   private readonly from: f32[]
   private readonly to: f32[]
+  private x: f64 = 0.0
+  private y: f64 = 0.0
+  private z: f64 = 0.0
+  /** The delay of the direction last aimed at, which `delay` may be short of. */
+  private goal: f32 = 0.0
   private delay: f32 = 0.0
   private nextDelay: f32 = 0.0
   private placed: boolean = false
@@ -358,7 +362,15 @@ export class Ear {
    *   direction that is not one holds here
    */
   aim(ears: Ears, x: f64, y: f64, z: f64): void {
+    // A sound that stays put needs no blend, which is the dearer way to hear it.
+    if (this.placed && x === this.x && y === this.y && z === this.z && this.delay === this.goal) {
+      return
+    }
     const want: f32 = ears.look(x, y, z, this.nextTaps)
+    this.x = x
+    this.y = y
+    this.z = z
+    this.goal = want
     if (this.placed) {
       this.nextDelay = Math.min(Math.max(want, this.delay - 2.0), this.delay + 2.0)
       this.moving = true
