@@ -535,6 +535,10 @@ const runShimChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
         "gfx: nishgfx_compute_pipeline_create_storage refuses 0 and 9 storages and a null device, shader or entry, and builds 1 and 8",
         "a compute layout refuses 0 and 9 storages and a null device, shader or entry, and builds 1 and 8",
       ],
+      [
+        "gfx: the shim's image calls refuse an id, a side, a layer count, a format, a flag, a total, a rectangle and a length past their limits, a group an image that was not made, a group on another device, and all of them with no device lent",
+        "an image call holds every number it is handed to its own limits, and to nothing with no device lent",
+      ],
       ["gfx: a resize SDL reports below zero reaches the program as 0", "a resize to -5 x 7 reads 0 x 7"],
       [
         "gfx: a finger keeps its id's low 31 bits at its window pixel, a pad event from no open slot or an unopenable pad queues nothing, and event_read refuses 9 words, saturates a place and masks a key's top bit",

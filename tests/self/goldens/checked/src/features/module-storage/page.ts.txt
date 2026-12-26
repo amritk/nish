@@ -4,5 +4,5 @@ entry: src/features/module-storage/page.ts
 const HOST_IMPORT_MODULE: string = "host" [exported]
 const PAGE_GFX_SPECIFIER: string = "nish/gfx/page" [exported]
 const PAGE_GFX_IMPORT_MODULE: string = "nish/page/gfx" [exported]
-const PAGE_GFX_TEXT: string = "export function nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32 { return 0 }\n" [exported]
+const PAGE_GFX_TEXT: string = "export function nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32 { return 0 }\nexport function nishPageGfxImageNew(image: i32, width: i32, height: i32, layers: i32, format: i32, flags: i32): i32 { return 0 }\nexport function nishPageGfxImageWrite(pixels: u8[], at: u32, n: u32, image: i32, layer: i32, x: i32, y: i32, width: i32, height: i32): i32 { return 0 }\n" [exported]
 const PAGE_MODULE_REFUSAL: string = "`nish/gfx/page` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx`" [exported]

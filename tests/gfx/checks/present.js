@@ -186,33 +186,21 @@ const pageChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
 }
 
 /**
- * The page's own module is std's, not `ffi`: a `--deterministic` page build
- * that presents a caller's buffer compiles (src/analysis/attributes.ts
+ * The page's own module is std's, not `ffi`: a `--deterministic` page build of
+ * tests/gfx/`program` compiles (src/analysis/attributes.ts
  * `pageModuleFunction`), as the gallery's demos are built.
  */
-const deterministicCheck = ({ check, shown, nish, root, buildDir }) => {
-  const dir = path.join(buildDir, "gfx-present-deterministic")
+export const deterministicBuild = ({ check, shown, nish, root, buildDir }, { program, out, name }) => {
+  const dir = path.join(buildDir, out)
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
-  const compiled = spawnSync(
-    nish,
-    [
-      path.join("tests", "gfx", "present-web.ts"),
-      "--target",
-      "wasm32",
-      "--deterministic",
-      "--deny",
-      "ffi",
-      "-o",
-      `${dir}${path.sep}`,
-    ],
-    { cwd: root, encoding: "utf8" }
-  )
-  check(
-    "gfx: tests/gfx/present-web.ts builds for wasm32 under --deterministic --deny ffi: nish/gfx/page is no ffi",
-    compiled.status === 0,
-    shown(compiled)
-  )
+  const source = path.join("tests", "gfx", program)
+  const flags = ["--target", "wasm32", "--deterministic", "--deny", "ffi"]
+  const compiled = spawnSync(nish, [source, ...flags, "-o", `${dir}${path.sep}`], {
+    cwd: root,
+    encoding: "utf8",
+  })
+  check(name, compiled.status === 0, shown(compiled))
 }
 
 /** WP101 S1b: `runGfxChecks` calls this with tests/run.js's helpers. */
@@ -222,6 +210,10 @@ export default (helpers) => {
   sideChecks(helpers, kit)
   nativeChecks(helpers, kit)
   kit.done()
-  deterministicCheck(helpers)
+  deterministicBuild(helpers, {
+    program: "present-web.ts",
+    out: "gfx-present-deterministic",
+    name: "gfx: tests/gfx/present-web.ts builds for wasm32 under --deterministic --deny ffi: nish/gfx/page is no ffi",
+  })
   pageChecks(helpers)
 }

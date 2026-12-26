@@ -27,6 +27,7 @@ import {
   GFX_FORMAT_DEPTH24,
   GFX_FORMAT_DEPTH32F,
   GFX_FORMAT_NONE,
+  GFX_FORMAT_R8,
   GFX_FORMAT_RGBA16F,
   GFX_FORMAT_RGBA8,
   GFX_FORMAT_RGBA8_SRGB,
@@ -60,6 +61,8 @@ import {
   GFX_PASS_COMPUTE_ERRORS,
   GFX_PASS_DRAWS_AT,
   GFX_PASS_GROUPS_BUILT_AT,
+  GFX_PASS_IMAGES_AT,
+  GFX_PASS_IMAGE_BYTES_AT,
   GFX_PASS_MESHES_AT,
   GFX_PASS_MESH_INDEX_WORDS_AT,
   GFX_PASS_MESH_INSTANCE_FLOATS_AT,
@@ -111,6 +114,7 @@ import {
   gfxDrawInstanced,
   gfxPass,
   gfxPassBeginFrame,
+  gfxPassBindImage,
   gfxPassCompareKnown,
   gfxPassComputeBuilt,
   gfxPassComputeEntry,
@@ -138,6 +142,7 @@ import {
   gfxPassWindow,
   gfxPassWindowFrame,
   gfxPassesReady,
+  gfxSceneEncodes,
   gfxShader,
   gfxShaderBlend,
   gfxShaderDepth,
@@ -236,6 +241,12 @@ For a runner: begins a frame's recording, with nothing recorded, the scene prese
 
 </scalar-card>
 
+<scalar-card title="gfx​Pass​Bind​Image" icon="phosphor/regular/function" href="#gfxpassbindimage">
+
+For nish/gfx/image: binds `image` at `slot` for the next draws.
+
+</scalar-card>
+
 <scalar-card title="gfx​Pass​Compare​Known" icon="phosphor/regular/function" href="#gfxpasscompareknown">
 
 For `nish/gfx/mesh` and this module: whether `compare` is a `GFX_COMPARE_*` value.
@@ -286,7 +297,7 @@ For nish/gfx/mesh, and what `gfxDraw` and `gfxDrawInstanced` record: a draw into
 
 <scalar-card title="gfx​Pass​Groups​Rebuilt" icon="phosphor/regular/function" href="#gfxpassgroupsrebuilt">
 
-The bind groups the runner made for the last frame's draws: one each time a draw samples a set of targets none of its kept groups holds.
+The bind groups the runner made for the last frame's draws: one each time a draw binds a set of targets, storage, depth and images none of its 16 kept groups holds.
 
 </scalar-card>
 
@@ -316,7 +327,7 @@ For nish/gfx/mesh: marks the frame not ready, for a refused record.
 
 <scalar-card title="gfx​Pass​Reset" icon="phosphor/regular/function" href="#gfxpassreset">
 
-For a runner: forgets every target, shader, compute shader, storage and mesh, before a game's `setup`.
+For a runner: forgets every target, shader, compute shader, storage, mesh and image, before a game's `setup`.
 
 </scalar-card>
 
@@ -395,6 +406,12 @@ For a runner: whether the frame just recorded draws into the window's own textur
 <scalar-card title="gfx​Passes​Ready" icon="phosphor/regular/function" href="#gfxpassesready">
 
 Whether the frame's passes will be drawn: false once a record was refused, and for a frame that draws a dead shader.
+
+</scalar-card>
+
+<scalar-card title="gfx​Scene​Encodes" icon="phosphor/regular/function" href="#gfxsceneencodes">
+
+Whether the scene's target encodes what is drawn into it as sRGB.
 
 </scalar-card>
 
@@ -501,8 +518,10 @@ Every pass shader has one layout: binding 0 a linear sampler, 1 to 3
 textures, 4 a uniform block of 16 floats (`array<vec4<f32>, 4>`) that a
 shader may declare up to 32 floats wide (`array<vec4<f32>, 8>`), 5 a
 nearest sampler, 6 a read-only storage buffer (`var<storage, read>`)
-both stages read, 7 the frame's uniform block of `nish/gfx/mesh`, and 8
-and 9 a target's depth and its comparison sampler, all in group 0. A draw
+both stages read, 7 the frame's uniform block of `nish/gfx/mesh`, 8
+and 9 a target's depth and its comparison sampler, 10 to 13 the images
+`gfxBindImage` of `nish/gfx/image` binds, and 14 the linear sampler that
+repeats them, all in group 0. A draw
 here has no vertex buffer (`gfxDrawMesh` of `nish/gfx/mesh` draws one that
 has); its shader makes positions from `@builtin(vertex_index)`, so
 `gfxDraw(s, 3)` draws one triangle that covers the target, and
@@ -897,6 +916,34 @@ the fraction of each side of the scene the frame draws
 
 </scalar-field>
 
+### gfxPassBindImage
+
+For nish/gfx/image: binds `image` at `slot` for the next draws. The four
+bound images are one number, 7 bits a slot from the lowest: the image's
+number plus 1, 0 for none.
+
+```ts
+const gfxPassBindImage: (slot: i32, image: i32) => boolean
+```
+
+<scalar-field name="slot" type="i32" required>
+
+0 to 3, bindings 10 to 13
+
+</scalar-field>
+
+<scalar-field name="image" type="i32" required>
+
+an image made, or -1 for the placeholder
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+false, and the frame is not ready, for a slot past 0 to 3 or an unknown image
+
+</scalar-field>
+
 ### gfxPassCompareKnown
 
 For `nish/gfx/mesh` and this module: whether `compare` is a `GFX_COMPARE_*`
@@ -1136,9 +1183,9 @@ false, and the frame is not ready, for each refusal of `gfxDraw`
 ### gfxPassGroupsRebuilt
 
 The bind groups the runner made for the last frame's draws: one each
-time a draw samples a set of targets none of its kept groups holds. A
-chain that samples the same sets every frame answers 0 after its first.
-Read it in `draw`, for the frame before.
+time a draw binds a set of targets, storage, depth and images none of its
+16 kept groups holds. A chain that binds the same sets every frame, 16 or
+fewer, answers 0 after its first. Read it in `draw`, for the frame before.
 
 ```ts
 const gfxPassGroupsRebuilt: () => i32
@@ -1214,8 +1261,8 @@ false, for the refusing function to answer
 
 ### gfxPassReset
 
-For a runner: forgets every target, shader, compute shader, storage and
-mesh, before a game's `setup`.
+For a runner: forgets every target, shader, compute shader, storage,
+mesh and image, before a game's `setup`.
 
 ```ts
 const gfxPassReset: () => void
@@ -1517,6 +1564,24 @@ const gfxPassesReady: () => boolean
 <scalar-field name="returns" type="boolean">
 
 true while every record this frame was taken
+
+</scalar-field>
+
+### gfxSceneEncodes
+
+Whether the scene's target encodes what is drawn into it as sRGB. It does
+in a native window whose surface does, and not in a page. A shader that
+draws into the scene writes linear light where this answers `true` and
+encodes its colour where it answers `false`, so that a colour is encoded
+once. Call it in `App.setup` or later: the format is not known before.
+
+```ts
+const gfxSceneEncodes: () => boolean
+```
+
+<scalar-field name="returns" type="boolean">
+
+whether the scene's target encodes
 
 </scalar-field>
 
@@ -2020,7 +2085,7 @@ A shader's colour replaces the target's.
 
 </scalar-card>
 
-<scalar-card title="11" icon="phosphor/regular/hash">
+<scalar-card title="12" icon="phosphor/regular/hash">
 
 `GFX_COMMAND_FLOATS: i32`
 
@@ -2166,6 +2231,14 @@ from the reversal.
 No colour: a target `gfxTargetWith` declares with depth alone, and the
 shaders with no fragment entry that draw into it. No `WGPUTextureFormat`
 has this value.
+
+</scalar-card>
+
+<scalar-card title="0x01" icon="phosphor/regular/hash">
+
+`GFX_FORMAT_R8: i32`
+
+One 8-bit channel, read as red: `WGPUTextureFormat_R8Unorm`. An image of `nish/gfx/image` may have it; a target may not.
 
 </scalar-card>
 
@@ -2397,8 +2470,9 @@ The frame's commands, `GFX_COMMAND_FLOATS` floats each: a pass is
 `GFX_OP_PASS`, its target, its load, its colour's red, green, blue and
 alpha, then the depth it clears to; a draw is `GFX_OP_DRAW`, its shader, its vertex count, its
 uniform slot, the targets bound at 1, 2 and 3 (-1 for none), its
-instances, the storage bound at 6 (-1 for none), its first instance, and
-the target whose depth is bound at 8 (-1 for none); a mesh draw is
+instances, the storage bound at 6 (-1 for none), its first instance,
+the target whose depth is bound at 8 (-1 for none), and the images bound
+at 10 to 13 packed in one number, `gfxPassBindImage`'s; a mesh draw is
 `GFX_OP_MESH` and the same, with its mesh for the vertex count; a dispatch is
 `GFX_OP_DISPATCH`, its compute shader, its workgroups along x, y and z,
 and its uniform slot; a storage write is `GFX_OP_WRITE`, its storage,
@@ -2455,6 +2529,22 @@ Each compute shader's compile error, `GFX_SHADER_ERROR_BYTES` bytes each, one by
 `GFX_PASS_GROUPS_BUILT_AT: i32`
 
 `GFX_PASS_STATE`'s slot of the bind groups the runner rebuilt this frame.
+
+</scalar-card>
+
+<scalar-card title="31" icon="phosphor/regular/hash">
+
+`GFX_PASS_IMAGES_AT: i32`
+
+`GFX_PASS_STATE`'s slot of how many images `nish/gfx/image` made.
+
+</scalar-card>
+
+<scalar-card title="32" icon="phosphor/regular/hash">
+
+`GFX_PASS_IMAGE_BYTES_AT: i32`
+
+`GFX_PASS_STATE`'s slot of the bytes those images hold.
 
 </scalar-card>
 
@@ -2580,13 +2670,16 @@ The floats from one draw's uniform block to the next: 256 bytes, the offset step
 The recorder's state: the frame's command and draw counts, the target it
 presents, whether it is ready, the open pass's size, the scene's size,
 scale and format, the open pass's target, where the post hook's commands
-begin, whether the scene hook drew into the scene, how many targets,
-shaders and WGSL bytes were declared, the bind groups the runner
-rebuilt this frame, how many compute shaders and storages were declared,
-whether the frame has recorded a `gfxPass`, the floats and the commands
-of the frame's storage writes, what `nish/gfx/mesh` counts, and the
-window's depth format, whether the frame drew into it, its size, and
-whether the frame used the scene. The `GFX_PASS_*_AT` constants name the slots a runner reads.
+begin, whether the scene hook drew into the scene.
+
+Then how many targets, shaders and WGSL bytes were declared, the bind
+groups the runner rebuilt this frame, how many compute shaders and storages
+were declared, whether the frame has recorded a `gfxPass`, the floats and
+the commands of the frame's storage writes, what `nish/gfx/mesh` counts,
+and the window's depth format, whether the frame drew into it, its size,
+whether the frame used the scene, and how many images `nish/gfx/image`
+made and their bytes. The `GFX_PASS_*_AT` constants name the slots a
+runner reads.
 
 </scalar-card>
 
