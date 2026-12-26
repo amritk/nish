@@ -1,5 +1,5 @@
-// The array methods `reduce` and `find`, and the four templates behind each
-// pair in std/array.ts.
+// The array methods `reduce` and `find`, and the six templates behind them in
+// std/array.ts.
 const changelog = "Array `reduce` with a start value and `find`"
 
 /** Programs the reference refuses, since it has neither method. */
@@ -24,6 +24,8 @@ const SHARES_REDUCE = [
   ["tests/link/net_handler_lifo/main.ts", "mldsa.ll"],
   ["tests/link/net_handler_shed/main.ts", "mldsa.ll"],
   ["tests/link/net_tls_client_tcp/main.ts", "std_crypto_mldsa.ll"],
+  ["tests/link/std_postgres_async_handshake/main.ts", "mldsa.ll"],
+  ["tests/link/std_postgres_sslmode/main.ts", "mldsa.ll"],
 ]
 
 /** Programs with a `.find(...)` call on a class of their own, which now loads std/array.ts as `.map(...)` does. */
@@ -56,6 +58,6 @@ export const declared = [
       file,
       changelog,
       why: "a `.find(...)` call on a class now loads std/array.ts, as a `.map(...)` call does, so every module after it is numbered one higher in the names that carry a module's number; nothing else moves",
-    })),
+    }))
   ),
 ]
