@@ -19876,7 +19876,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3855,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
+      "reason": "How many whole bytes a word at once adds to the bit buffer. The survivor, 64 - bc, skips a byte only when the bit count is a multiple of 8 here, and no row gets here with one."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -19931,7 +19931,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3895,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
+      "reason": "How many whole bytes a word at once adds to the bit buffer. The survivor, 62 - bc, gives 7 for a bit count of 0, 1 or 2, as 63 - bc does, and the count is under 3 here."
     },
     {
       "file": "std/compress/deflate.ts",
