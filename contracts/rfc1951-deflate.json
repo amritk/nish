@@ -15111,27 +15111,27 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 76,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. No test pins the number."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 79,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable here. tests/link/std_compress_sweep pins the number: its checksum takes the code in."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 82,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable here. tests/link/std_compress_sweep pins the number: its checksum takes the code in."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 85,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable here. tests/link/std_compress_sweep pins the number: its checksum takes the code in."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 92,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable here. tests/link/std_compress_sweep pins the number: its checksum takes the code in."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15141,22 +15141,22 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 98,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable here. tests/link/std_compress_sweep pins the number: its checksum takes the code in."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 101,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable here. tests/link/std_compress_sweep pins the number: its checksum takes the code in."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 104,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable here. tests/link/std_compress_sweep pins the number: its checksum takes the code in."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 112,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. No test pins the number."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15186,7 +15186,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 130,
-      "reason": "The size of the hash table. With one entry more the last is spare. With one fewer, only the last bucket is lost, and no row sees whether an input reaches it."
+      "reason": "The size of the hash table. With one entry more the last is spare. With one fewer, the hash still reaches the missing entry, and that unchecked store writes one past the array's end, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15196,12 +15196,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 136,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 139,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15261,67 +15261,67 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 244,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The range of an integer<…> type, which only the bounds prover reads. No index passed here is negative, and none comes near 2^31."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 252,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The range of an integer<…> type, which only the bounds prover reads. No index passed here is negative, and none comes near 2^31."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 260,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The window check of `Deflater`'s own methods. The one-shot call does not go through them, so no row reaches it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 267,
-      "reason": "The range of an integer<…> type, or a test the prover reads: index 0 is never loaded, because a window starts at a nonzero index, and the upper bound is near 2^31, past any input a row can hold."
+      "reason": "The range of an integer<…> type, which only the bounds prover reads. No index passed here is negative, and none comes near 2^31."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 289,
-      "reason": "The range of an integer<…> type, or a test the prover reads: index 0 is never loaded, because a window starts at a nonzero index, and the upper bound is near 2^31, past any input a row can hold."
+      "reason": "The range of an integer<…> type, which only the bounds prover reads. No index passed here is negative, and none comes near 2^31."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 300,
-      "reason": "The range of an integer<…> type, or a test the prover reads: index 0 is never loaded, because a window starts at a nonzero index, and the upper bound is near 2^31, past any input a row can hold."
+      "reason": "The range of an integer<…> type, which only the bounds prover reads. No index passed here is negative, and none comes near 2^31."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 315,
-      "reason": "The range of an integer<…> type, or a test the prover reads: index 0 is never loaded, because a window starts at a nonzero index, and the upper bound is near 2^31, past any input a row can hold."
+      "reason": "The upper half of the count of matching bits. The mutant counts fewer, so a match is taken shorter than it is: the stream may be longer and decodes to the same data."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 317,
-      "reason": "The range of an integer<…> type, or a test the prover reads: index 0 is never loaded, because a window starts at a nonzero index, and the upper bound is near 2^31, past any input a row can hold."
+      "reason": "The upper half of the count of matching bits. The mutant counts fewer, so a match is taken shorter than it is: the stream may be longer and decodes to the same data."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 328,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "An offset or a length of -1 gets past this test, and the check on the range in `compressRange` then refuses it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 329,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The caller tests only the sign of this answer."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 333,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "A window that starts one byte past the array's end gets past this test. The gap is then negative, and the next test refuses it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 334,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The caller tests only the sign of -2. With -0 the end is before the window's start, and `compressRange` refuses that."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 337,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The caller tests only the sign of -2. With `< -1` a window one byte too long gets an end past the array, and `compressRange` refuses that."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15356,47 +15356,47 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 380,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 381,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 382,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 383,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 385,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 386,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 387,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 388,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 390,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15471,12 +15471,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 579,
-      "reason": "count[0] is set to 0 after the loop that counts, and the last entry holds something only when a compressor is used again. The one-shot call makes a fresh one."
+      "reason": "count[0] is set to 0 after the loop that counts, so it need not be cleared before it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 584,
-      "reason": "Lengths are 0 to 15, and count[0] is cleared after the loop, so the arms move only what no length reaches. A length of 15 needs a tree that deep, whose symbol counts grow like the Fibonacci numbers, and no input a row holds has one."
+      "reason": "The variants differ only at lengths 0 and 15 and at lengths outside 0 to 15, which no entry holds. count[0] is cleared after the loop, and count[15] feeds only the test c >= 288, which needs more symbols than a set has: the code loop reads up to count[14]."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15606,17 +15606,17 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 703,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "Which symbols get a code. The variants also give one to a symbol that never appears. The code stays complete, which RFC 1951 allows, and the stream may be longer."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 704,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "The sort of the symbols by weight. The mutant leaves them unsorted or a step out, which gives other lengths that are still a complete code. The stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 706,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "The sort of the symbols by weight. The mutant leaves them unsorted or a step out, which gives other lengths that are still a complete code. The stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15661,22 +15661,22 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 732,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "The sort of the symbols by weight. The mutant leaves them unsorted or a step out, which gives other lengths that are still a complete code. The stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 733,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "The sort of the symbols by weight. The mutant leaves them unsorted or a step out, which gives other lengths that are still a complete code. The stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 734,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "The sort of the symbols by weight. The mutant leaves them unsorted or a step out, which gives other lengths that are still a complete code. The stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 735,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "The sort of the symbols by weight. The mutant leaves them unsorted or a step out, which gives other lengths that are still a complete code. The stream is valid and may be longer, and no row that reaches the line measures it. One variant also reads or writes one entry outside the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15686,12 +15686,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 756,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "The sort of the symbols by weight. The mutant leaves them unsorted or a step out, which gives other lengths that are still a complete code. The stream is valid and may be longer, and no row that reaches the line measures it. One variant also reads or writes one entry outside the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 766,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "The sort of the symbols by weight. The mutant leaves them unsorted or a step out, which gives other lengths that are still a complete code. The stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15701,32 +15701,32 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 779,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "The sort of the symbols by weight. The mutant leaves them unsorted or a step out, which gives other lengths that are still a complete code. The stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 780,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "The sort of the symbols by weight. The mutant leaves them unsorted or a step out, which gives other lengths that are still a complete code. The stream is valid and may be longer, and no row that reaches the line measures it. One variant also reads or writes one entry outside the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 781,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "The sort of the symbols by weight. The mutant leaves them unsorted or a step out, which gives other lengths that are still a complete code. The stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 782,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "The sort of the symbols by weight. The mutant leaves them unsorted or a step out, which gives other lengths that are still a complete code. The stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 788,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "The sort of the symbols by weight. The mutant leaves them unsorted or a step out, which gives other lengths that are still a complete code. The stream is valid and may be longer, and no row that reaches the line measures it. One variant also reads or writes one entry outside the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 789,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15736,17 +15736,17 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 793,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 795,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 796,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15756,17 +15756,17 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 801,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 802,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 806,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15776,7 +15776,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 813,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15786,7 +15786,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 818,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15796,7 +15796,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 826,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15806,17 +15806,17 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 844,
-      "reason": "The count of codes at each depth of the tree. The mutant walks one step the arrays make empty, or leaves a count nothing reads, and the lengths come out the same or as another complete code."
+      "reason": "The clearing of the counts per depth. The variants leave the count of depth 0, or the last entry, as it was. The limit is at most 15, so only the counts up to 16 are used, and depth 0 holds no symbol."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 847,
-      "reason": "The count of codes at each depth of the tree. The mutant walks one step the arrays make empty, or leaves a count nothing reads, and the lengths come out the same or as another complete code."
+      "reason": "The count of codes at each depth of the tree. The mutant walks a step that finds nothing, starts from a value set again, or sends a depth at the limit to the fix-up, which folds it back. The lengths are the same or another complete code."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 850,
-      "reason": "The count of codes at each depth of the tree. The mutant walks one step the arrays make empty, or leaves a count nothing reads, and the lengths come out the same or as another complete code."
+      "reason": "The count of codes at each depth of the tree. The mutant walks a step that finds nothing, starts from a value set again, or sends a depth at the limit to the fix-up, which folds it back. The lengths are the same or another complete code."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15826,7 +15826,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 855,
-      "reason": "The count of codes at each depth of the tree. The mutant walks one step the arrays make empty, or leaves a count nothing reads, and the lengths come out the same or as another complete code."
+      "reason": "The count of codes at each depth of the tree. The mutant walks a step that finds nothing, starts from a value set again, or sends a depth at the limit to the fix-up, which folds it back. The lengths are the same or another complete code."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15836,12 +15836,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 863,
-      "reason": "The count of codes at each depth of the tree. The mutant walks one step the arrays make empty, or leaves a count nothing reads, and the lengths come out the same or as another complete code."
+      "reason": "The count of codes at each depth of the tree. The mutant walks a step that finds nothing, starts from a value set again, or sends a depth at the limit to the fix-up, which folds it back. The lengths are the same or another complete code."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 867,
-      "reason": "The count of codes at each depth of the tree. The mutant walks one step the arrays make empty, or leaves a count nothing reads, and the lengths come out the same or as another complete code."
+      "reason": "The count of codes at each depth of the tree. The mutant walks a step that finds nothing, starts from a value set again, or sends a depth at the limit to the fix-up, which folds it back. The lengths are the same or another complete code."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15851,57 +15851,57 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 882,
-      "reason": "The fix-up of a tree deeper than the limit. The surviving variants are its range tests, which no count meets, and values nothing reads after it. The variants that change the lengths are killed by the round-trip properties."
+      "reason": "The fix-up of a tree deeper than the limit. The variants are range tests no count meets, values nothing reads after it, and another choice of which shorter length is split. The lengths are the same or another complete code, and the stream may be longer."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 884,
-      "reason": "The fix-up of a tree deeper than the limit. The surviving variants are its range tests, which no count meets, and values nothing reads after it. The variants that change the lengths are killed by the round-trip properties."
+      "reason": "The fix-up of a tree deeper than the limit. The variants are range tests no count meets, values nothing reads after it, and another choice of which shorter length is split. The lengths are the same or another complete code, and the stream may be longer."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 888,
-      "reason": "The fix-up of a tree deeper than the limit. The surviving variants are its range tests, which no count meets, and values nothing reads after it. The variants that change the lengths are killed by the round-trip properties."
+      "reason": "The fix-up of a tree deeper than the limit. The variants are range tests no count meets, values nothing reads after it, and another choice of which shorter length is split. The lengths are the same or another complete code, and the stream may be longer."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 892,
-      "reason": "The fix-up of a tree deeper than the limit. The surviving variants are its range tests, which no count meets, and values nothing reads after it. The variants that change the lengths are killed by the round-trip properties."
+      "reason": "The fix-up of a tree deeper than the limit. The variants are range tests no count meets, values nothing reads after it, and another choice of which shorter length is split. The lengths are the same or another complete code, and the stream may be longer."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 894,
-      "reason": "The fix-up of a tree deeper than the limit. The surviving variants are its range tests, which no count meets, and values nothing reads after it. The variants that change the lengths are killed by the round-trip properties."
+      "reason": "The fix-up of a tree deeper than the limit. The variants are range tests no count meets, values nothing reads after it, and another choice of which shorter length is split. The lengths are the same or another complete code, and the stream may be longer."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 903,
-      "reason": "The fix-up of a tree deeper than the limit. The surviving variants are its range tests, which no count meets, and values nothing reads after it. The variants that change the lengths are killed by the round-trip properties."
+      "reason": "The fix-up of a tree deeper than the limit. The variants are range tests no count meets, values nothing reads after it, and another choice of which shorter length is split. The lengths are the same or another complete code, and the stream may be longer."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 905,
-      "reason": "The fix-up of a tree deeper than the limit. The surviving variants are its range tests, which no count meets, and values nothing reads after it. The variants that change the lengths are killed by the round-trip properties."
+      "reason": "The fix-up of a tree deeper than the limit. The variants are range tests no count meets, values nothing reads after it, and another choice of which shorter length is split. The lengths are the same or another complete code, and the stream may be longer."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 909,
-      "reason": "The fix-up of a tree deeper than the limit. The surviving variants are its range tests, which no count meets, and values nothing reads after it. The variants that change the lengths are killed by the round-trip properties."
+      "reason": "The fix-up of a tree deeper than the limit. The variants are range tests no count meets, values nothing reads after it, and another choice of which shorter length is split. The lengths are the same or another complete code, and the stream may be longer."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 910,
-      "reason": "The fix-up of a tree deeper than the limit. The surviving variants are its range tests, which no count meets, and values nothing reads after it. The variants that change the lengths are killed by the round-trip properties."
+      "reason": "The fix-up of a tree deeper than the limit. The variants are range tests no count meets, values nothing reads after it, and another choice of which shorter length is split. The lengths are the same or another complete code, and the stream may be longer."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 913,
-      "reason": "The fix-up of a tree deeper than the limit. The surviving variants are its range tests, which no count meets, and values nothing reads after it. The variants that change the lengths are killed by the round-trip properties."
+      "reason": "The fix-up of a tree deeper than the limit. The variants are range tests no count meets, values nothing reads after it, and another choice of which shorter length is split. The lengths are the same or another complete code, and the stream may be longer."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 918,
-      "reason": "The fix-up of a tree deeper than the limit. The surviving variants are its range tests, which no count meets, and values nothing reads after it. The variants that change the lengths are killed by the round-trip properties."
+      "reason": "The fix-up of a tree deeper than the limit. The variants are range tests no count meets, values nothing reads after it, and another choice of which shorter length is split. The lengths are the same or another complete code, and the stream may be longer."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16126,17 +16126,17 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1089,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1090,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1092,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16191,7 +16191,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1103,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16256,12 +16256,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1117,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1118,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16366,157 +16366,157 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1181,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1182,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1183,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1206,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The window check of `Deflater`'s own methods. The one-shot call does not go through them, so no row reaches it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1237,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The window check of `Deflater`'s own methods. The one-shot call does not go through them, so no row reaches it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1242,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1243,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1245,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1247,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1258,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1259,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1260,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1262,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1264,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1265,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1267,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1279,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1291,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1297,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1298,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1299,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1301,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1306,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1307,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1308,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1317,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1318,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1320,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1321,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1322,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1327,
-      "reason": "Where the input's positions sit in the hash tables of a compressor that is used again, or past 2^30. A one-shot call has one input at a small index, and any delta that keeps positions positive gives the same matches or valid others."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16526,12 +16526,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1350,
-      "reason": "The room left in out. The /* out */ form for compress has room for more than twice the data, so no store runs out."
+      "reason": "The room left in out. In the rows of deflateCompress out has room for more than twice the data, so the path is never taken. A caller whose out is too small would see the mutant."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1354,
-      "reason": "The room left in out. The /* out */ form for compress has room for more than twice the data, so no store runs out."
+      "reason": "The room left in out. In the rows of deflateCompress out has room for more than twice the data, so the path is never taken. A caller whose out is too small would see the mutant."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16556,32 +16556,32 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1410,
-      "reason": "The mutant is on the path where out has no room, which the compress rows' out buffer never reaches."
+      "reason": "The room left in out. In the rows of deflateCompress out has room for more than twice the data, so the path is never taken. A caller whose out is too small would see the mutant."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1411,
-      "reason": "The mutant is on the path where out has no room, which the compress rows' out buffer never reaches."
+      "reason": "The report that out was too small. In the rows of deflateCompress out always has room, so it is never made. A caller whose out is too small would see the mutant."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1434,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The public call has already checked the window, so the values tested here are never negative or out of order. The variants differ only on such values."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1435,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The public call has already checked both windows, so this refusal is never returned."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1437,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The public call has already checked the output window, so the values are never negative or out of order. The other variants refuse output that starts at index 0 or has no room, and every generated test writes from index 5 into an array with room."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1438,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The public call has already checked both windows, so this refusal is never returned."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16646,52 +16646,52 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1491,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1496,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1498,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1499,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1501,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1502,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1503,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1505,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1516,
-      "reason": "overrun is set only when out has no room, which the compress rows' out buffer never reaches."
+      "reason": "The report that out was too small. In the rows of deflateCompress out always has room, so it is never made. A caller whose out is too small would see the mutant."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1517,
-      "reason": "overrun is set only when out has no room, which the compress rows' out buffer never reaches."
+      "reason": "The report that out was too small. In the rows of deflateCompress out always has room, so it is never made. A caller whose out is too small would see the mutant."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16766,7 +16766,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1573,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "The caller has already ruled out a negative position."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16782,11 +16782,6 @@
       "file": "std/compress/deflate.ts",
       "line": 1576,
       "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
-    },
-    {
-      "file": "std/compress/deflate.ts",
-      "line": 1577,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16816,7 +16811,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1589,
-      "reason": "The range of an integer<…> type, which the prover reads. No row's input comes near 2^31 bytes. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "The range of an integer<…> type, which only the bounds prover reads. The position is never negative, and none comes near 2^31."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16861,7 +16856,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1607,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "History starts at the window's start, which the public call has already checked, so it is never negative."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16976,7 +16971,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1657,
-      "reason": "Chooses which candidates the match finder tries or which match it keeps. Every candidate is compared byte by byte before it is used, so another choice is a longer or shorter stream that decodes to the same data. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "The range of an integer<…> type, which only the bounds prover reads. The position is never negative, and none comes near 2^31."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -17040,11 +17035,6 @@
     },
     {
       "file": "std/compress/deflate.ts",
-      "line": 1687,
-      "reason": "The mutant leaves a frequency for a symbol the block does not hold, or a count that is set again. The code gains a length nothing uses, which RFC 1951 allows."
-    },
-    {
-      "file": "std/compress/deflate.ts",
       "line": 1688,
       "reason": "The mutant leaves a frequency for a symbol the block does not hold, or a count that is set again. The code gains a length nothing uses, which RFC 1951 allows."
     },
@@ -17052,11 +17042,6 @@
       "file": "std/compress/deflate.ts",
       "line": 1689,
       "reason": "The mutant leaves a frequency for a symbol the block does not hold, or a count that is set again. The code gains a length nothing uses, which RFC 1951 allows."
-    },
-    {
-      "file": "std/compress/deflate.ts",
-      "line": 1700,
-      "reason": "The state is fresh for the first block. For a later one the mutant keeps the last block's symbol counts, which only adds to the weights of its codes. Any weights give a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -17101,7 +17086,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1719,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "The public call has already checked the window, so the values tested here are never negative or out of order. The other variants refuse an end of 0, which no row brings here."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -17161,7 +17146,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1742,
-      "reason": "Chooses which candidates the match finder tries or which match it keeps. Every candidate is compared byte by byte before it is used, so another choice is a longer or shorter stream that decodes to the same data. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "The range of an integer<…> type, which only the bounds prover reads. The position is never negative, and none comes near 2^31."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -17326,12 +17311,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1819,
-      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times in its 16383 tokens, an input of tens of kilobytes this contract does not hold."
+      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times, which no row's compression makes."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1820,
-      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times in its 16383 tokens, an input of tens of kilobytes this contract does not hold."
+      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times, which no row's compression makes."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -17376,487 +17361,482 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1842,
-      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times in its 16383 tokens, an input of tens of kilobytes this contract does not hold."
+      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times, which no row's compression makes."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1859,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1862,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1863,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1864,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1865,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1866,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1867,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1869,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1871,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1872,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1879,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1880,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1882,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1883,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1885,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1886,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1887,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1891,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1892,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1893,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1895,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1896,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1898,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1899,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1900,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1901,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1902,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1904,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1905,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1907,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1908,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1909,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1910,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1911,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1912,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1913,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1914,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1916,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1917,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1918,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1922,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1923,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1924,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1926,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1927,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1928,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1933,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1935,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1936,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1937,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1939,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1940,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1941,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1942,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1943,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1944,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1945,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1947,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1948,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1950,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1951,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1952,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1953,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1954,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1955,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1957,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1958,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1959,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1960,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1961,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1962,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1964,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1967,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1968,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1969,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1971,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1972,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1973,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1975,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1976,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1977,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1978,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1982,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1984,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1986,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1987,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1989,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1991,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1992,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1993,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1996,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1997,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1999,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2000,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2003,
-      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
-    },
-    {
-      "file": "std/compress/deflate.ts",
-      "line": 2016,
-      "reason": "The mutant keeps the last block's symbol counts, which only adds to the weights of the next block's codes. The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/std_gzip_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -17911,7 +17891,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2038,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "The public call has already checked the window, so the values tested here are never negative or out of order. The other variants refuse an end of 0, which no row brings here."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -17976,7 +17956,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2068,
-      "reason": "Chooses which candidates the match finder tries or which match it keeps. Every candidate is compared byte by byte before it is used, so another choice is a longer or shorter stream that decodes to the same data. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "Which positions go into the hash chains. One missed or recorded twice changes only the candidates, and each is compared byte by byte before it is used, so the stream may be longer and decodes to the same data."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -18001,7 +17981,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2082,
-      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times in its 16383 tokens, an input of tens of kilobytes this contract does not hold."
+      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times, which no row's compression makes."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -18026,12 +18006,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2101,
-      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times in its 16383 tokens, an input of tens of kilobytes this contract does not hold."
+      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times, which no row's compression makes."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2102,
-      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times in its 16383 tokens, an input of tens of kilobytes this contract does not hold."
+      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times, which no row's compression makes."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -18131,7 +18111,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2163,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "The public call has already checked the window, so the values tested here are never negative or out of order. The other variants refuse an empty range, output at index 0 or output with no room, and no row brings one here."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -18226,7 +18206,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2232,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it. Without the clearing, an earlier block's weights are carried into this one's."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -18301,7 +18281,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2274,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -18311,7 +18291,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2280,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -18321,7 +18301,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2286,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -18331,7 +18311,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2292,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -18356,7 +18336,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2306,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -18366,7 +18346,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2312,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -18396,7 +18376,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2348,
-      "reason": "The order or weight of the symbols decides only the shape of the Huffman tree. Any shape gives a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
+      "reason": "A symbol's weight. Another weight gives another complete code, which RFC 1951 allows: the stream is valid and may be longer, and no row that reaches the line measures it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -18431,7 +18411,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2375,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "The public call has already checked the window, so `start` is never negative here."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -18956,7 +18936,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2555,
-      "reason": "The surviving variant writes the header of a fixed block that is not the last. A compressor gets there only with more than 16383 tokens that cost least in the fixed code, an input this contract does not hold."
+      "reason": "The header of a fixed block that is not the last. No row's compression writes one."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -19116,22 +19096,22 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2727,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2729,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Where the input's positions sit in the hash tables. A compressor that is used again or fed in pieces, or a position past 2^30, could see the mutant. The one-shot call has a fresh compressor and a small input, where a shift that keeps positions positive gives the same matches or other valid ones."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2731,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2732,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The end is a position in `out`, which is past index 5 in every generated test, or -1. A -1 that gets past this test goes to `flushBits`, and the answer is negative too, which reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -19276,7 +19256,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3299,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -19306,32 +19286,32 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3329,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3330,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3331,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3332,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3333,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3334,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -19501,32 +19481,32 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3498,
-      "reason": "The slow table is built only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants change what is built for longer codes, which are refused first."
+      "reason": "The slow table. It is read only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants build it when it is not needed, or change its entries for longer codes, which are refused first."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3505,
-      "reason": "The slow table is built only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants change what is built for longer codes, which are refused first."
+      "reason": "The slow table. It is read only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants build it when it is not needed, or change its entries for longer codes, which are refused first."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3506,
-      "reason": "The slow table is built only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants change what is built for longer codes, which are refused first."
+      "reason": "The slow table. It is read only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants build it when it is not needed, or change its entries for longer codes, which are refused first."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3509,
-      "reason": "The slow table is built only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants change what is built for longer codes, which are refused first."
+      "reason": "The slow table. It is read only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants build it when it is not needed, or change its entries for longer codes, which are refused first."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3513,
-      "reason": "The slow table is built only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants change what is built for longer codes, which are refused first."
+      "reason": "The slow table. It is read only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants change entries for longer codes or for undefined ones, and one writes one past the entries, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3518,
-      "reason": "The slow table is built only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants change what is built for longer codes, which are refused first."
+      "reason": "The slow table. It is read only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants build it when it is not needed, or change its entries for longer codes, which are refused first."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -19536,7 +19516,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3524,
-      "reason": "The slow table is built only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants change what is built for longer codes, which are refused first."
+      "reason": "The slow table. It is read only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants build it when it is not needed, or change its entries for longer codes, which are refused first."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -19551,22 +19531,22 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3537,
-      "reason": "The slow table is built only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants change what is built for longer codes, which are refused first."
+      "reason": "The slow table. It is read only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants change entries for longer codes or for undefined ones, and one writes one past the entries, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3540,
-      "reason": "The slow table is built only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants change what is built for longer codes, which are refused first."
+      "reason": "The slow table. It is read only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants build it when it is not needed, or change its entries for longer codes, which are refused first."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3541,
-      "reason": "The slow table is built only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants change what is built for longer codes, which are refused first."
+      "reason": "The slow table. It is read only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants build it when it is not needed, or change its entries for longer codes, which are refused first."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3543,
-      "reason": "The slow table is built only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants change what is built for longer codes, which are refused first."
+      "reason": "The slow table. It is read only for an incomplete code, which deflateDecompress accepts only as no distance code or one of one bit. The variants build it when it is not needed, or change its entries for longer codes, which are refused first."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -19746,92 +19726,92 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3728,
-      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The range tests are never met, and an unused code and a short input are both refused, which reads as null."
+      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The mutant changes at most which refusal an undefined code or a short input gets, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3729,
-      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The range tests are never met, and an unused code and a short input are both refused, which reads as null."
+      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The mutant changes at most which refusal an undefined code or a short input gets, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3730,
-      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The range tests are never met, and an unused code and a short input are both refused, which reads as null."
+      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The mutant changes at most which refusal an undefined code or a short input gets, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3736,
-      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The range tests are never met, and an unused code and a short input are both refused, which reads as null."
+      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The mutant changes at most which refusal an undefined code or a short input gets, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3737,
-      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The range tests are never met, and an unused code and a short input are both refused, which reads as null."
+      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The mutant changes at most which refusal an undefined code or a short input gets, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3738,
-      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The range tests are never met, and an unused code and a short input are both refused, which reads as null."
+      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The mutant changes at most which refusal an undefined code or a short input gets, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3740,
-      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The range tests are never met, and an unused code and a short input are both refused, which reads as null."
+      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The mutant changes at most which refusal an undefined code or a short input gets, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3741,
-      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The range tests are never met, and an unused code and a short input are both refused, which reads as null."
+      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The mutant changes at most which refusal an undefined code or a short input gets, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3745,
-      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The range tests are never met, and an unused code and a short input are both refused, which reads as null."
+      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The mutant changes at most which refusal an undefined code or a short input gets, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3746,
-      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The range tests are never met, and an unused code and a short input are both refused, which reads as null."
+      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The mutant changes at most which refusal an undefined code or a short input gets, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3748,
-      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The range tests are never met, and an unused code and a short input are both refused, which reads as null."
+      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The mutant changes at most which refusal an undefined code or a short input gets, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3749,
-      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The range tests are never met, and an unused code and a short input are both refused, which reads as null."
+      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The mutant changes at most which refusal an undefined code or a short input gets, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3750,
-      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The range tests are never met, and an unused code and a short input are both refused, which reads as null."
+      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The mutant changes at most which refusal an undefined code or a short input gets, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3751,
-      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The range tests are never met, and an unused code and a short input are both refused, which reads as null."
+      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The mutant changes at most which refusal an undefined code or a short input gets, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3755,
-      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The range tests are never met, and an unused code and a short input are both refused, which reads as null."
+      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The mutant changes at most which refusal an undefined code or a short input gets, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3756,
-      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The range tests are never met, and an unused code and a short input are both refused, which reads as null."
+      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The mutant changes at most which refusal an undefined code or a short input gets, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3757,
-      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The range tests are never met, and an unused code and a short input are both refused, which reads as null."
+      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The mutant changes at most which refusal an undefined code or a short input gets, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3759,
-      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The range tests are never met, and an unused code and a short input are both refused, which reads as null."
+      "reason": "slowDecode, read only for an incomplete code: no distance code or one of one bit. The mutant changes at most which refusal an undefined code or a short input gets, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -19841,17 +19821,17 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3778,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, a bit past those asked for is read again, and a header cut short is refused on either path."
+      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3780,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, a bit past those asked for is read again, and a header cut short is refused on either path."
+      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3785,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, a bit past those asked for is read again, and a header cut short is refused on either path."
+      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -19886,32 +19866,32 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3852,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, a bit past those asked for is read again, and a header cut short is refused on either path."
+      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3853,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, a bit past those asked for is read again, and a header cut short is refused on either path."
+      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3855,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, a bit past those asked for is read again, and a header cut short is refused on either path."
+      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3858,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, a bit past those asked for is read again, and a header cut short is refused on either path."
+      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3859,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, a bit past those asked for is read again, and a header cut short is refused on either path."
+      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3864,
-      "reason": "Whether a header has the bits its next field needs. A block's symbols always follow its header, so equality never decides the answer of a stream that is accepted, and every refusal reads as null."
+      "reason": "Whether a header has the bits its next field needs. The variants with a stricter test refuse only a stream cut short right there, and those with a looser one read bits that are not there and leave the refusal to a later test. Both read as null."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -19936,32 +19916,32 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3891,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, a bit past those asked for is read again, and a header cut short is refused on either path."
+      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3892,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, a bit past those asked for is read again, and a header cut short is refused on either path."
+      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3893,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, a bit past those asked for is read again, and a header cut short is refused on either path."
+      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3895,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, a bit past those asked for is read again, and a header cut short is refused on either path."
+      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3898,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, a bit past those asked for is read again, and a header cut short is refused on either path."
+      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3904,
-      "reason": "Whether a header has the bits its next field needs. A block's symbols always follow its header, so equality never decides the answer of a stream that is accepted, and every refusal reads as null."
+      "reason": "Whether a header has the bits its next field needs. The variants with a stricter test refuse only a stream cut short right there, and those with a looser one read bits that are not there and leave the refusal to a later test. Both read as null."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -19981,27 +19961,27 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3933,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, a bit past those asked for is read again, and a header cut short is refused on either path."
+      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3934,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, a bit past those asked for is read again, and a header cut short is refused on either path."
+      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3935,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, a bit past those asked for is read again, and a header cut short is refused on either path."
+      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3941,
-      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, a bit past those asked for is read again, and a header cut short is refused on either path."
+      "reason": "How the bit buffer is filled. Eight bytes at once and one byte at a time put the same bits in it, and a bit past those asked for is read again. A variant with a looser end test reads past the window, or past the array, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3949,
-      "reason": "Only a code length code with no symbols leaves such an entry, since build refuses any other incomplete one. Its first symbol is refused here or by a later test, and both read as null."
+      "reason": "Only a code length code with no symbols leaves such an entry, since build refuses any other incomplete one. The mutant changes which test refuses it, and every refusal reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20011,7 +19991,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3954,
-      "reason": "Whether a header has the bits its next field needs. A block's symbols always follow its header, so equality never decides the answer of a stream that is accepted, and every refusal reads as null."
+      "reason": "Whether a header has the bits its next field needs. The variants with a stricter test refuse only a stream cut short right there, and those with a looser one read bits that are not there and leave the refusal to a later test. Both read as null."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20056,17 +20036,17 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4010,
-      "reason": "The array always has 320 entries, so the size test never decides. A code set without the end of block code is refused here, or where the input ends with the block unfinished, and both read as null."
+      "reason": "The array always has 320 entries, so the size test never decides. A code set without the end of block code is refused here or by a later test, and both read as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 4109,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The public call has already checked the input window, so its values are never negative or out of order. The `>=` variant refuses only an empty input, which is refused as truncated without it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 4112,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The public call has already checked the output window, and history starts where the output does, at index 5 in every generated test. The variants differ only on a history at or below 0, or on a window out of order."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20101,7 +20081,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4168,
-      "reason": "Whether the four bytes of LEN and NLEN are left. With fewer, a later test finds the read index past the window's end, so the stream is refused on either side, and every refusal reads as null."
+      "reason": "Whether the four bytes of LEN and NLEN are left. With fewer, a later test finds the read index past the window's end and refuses. Some variants first read past the window, unchecked, which the generated test cannot see."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20166,7 +20146,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4269,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "The refusal of a stored block when out is full. The mutant refuses the same stream with another code, and the contract reads every refusal as null."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20241,7 +20221,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4419,
-      "reason": "at is never negative, and it is 0 only at the start of a window at index 0. The /* out */ form starts at a nonzero index."
+      "reason": "at is never negative, and it is 0 only at the start of a window at index 0. The generated test's out windows all start past it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20336,12 +20316,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4506,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "How a stream is refused. The mutant refuses it with another code or at a later test, and may write to out first. Every refusal reads as null, and the test checks out only on success. A table entry of 0, which some variants read as a refusal, is in no table a valid stream builds."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 4508,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "How a stream is refused. The mutant refuses it with another code or at a later test, and may write to out first. Every refusal reads as null, and the test checks out only on success. A table entry of 0, which some variants read as a refusal, is in no table a valid stream builds."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20361,7 +20341,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4520,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "How a stream is refused. The mutant refuses it with another code or at a later test, and may write to out first. Every refusal reads as null, and the test checks out only on success. A table entry of 0, which some variants read as a refusal, is in no table a valid stream builds."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20381,7 +20361,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4534,
-      "reason": "The mutant refuses the same stream, after it has written past the limit. The emitted test checks the bytes around the window only when the call succeeds, so a row cannot see it."
+      "reason": "The mutant writes past the limit, then refuses the stream. The test checks the bytes around the window only on success, so it cannot see this. A caller with data after its window would."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20406,7 +20386,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4545,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "How a stream is refused. The mutant refuses it with another code or at a later test, and may write to out first. Every refusal reads as null, and the test checks out only on success. A table entry of 0, which some variants read as a refusal, is in no table a valid stream builds."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20431,7 +20411,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4560,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "How a stream is refused. The mutant refuses it with another code or at a later test, and may write to out first. Every refusal reads as null, and the test checks out only on success. A table entry of 0, which some variants read as a refusal, is in no table a valid stream builds."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20451,17 +20431,17 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4565,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "How a stream is refused. The mutant refuses it with another code or at a later test, and may write to out first. Every refusal reads as null, and the test checks out only on success. A table entry of 0, which some variants read as a refusal, is in no table a valid stream builds."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 4567,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "How a stream is refused. The mutant refuses it with another code or at a later test, and may write to out first. Every refusal reads as null, and the test checks out only on success. A table entry of 0, which some variants read as a refusal, is in no table a valid stream builds."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 4569,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "How a stream is refused. The mutant refuses it with another code or at a later test, and may write to out first. Every refusal reads as null, and the test checks out only on success. A table entry of 0, which some variants read as a refusal, is in no table a valid stream builds."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20486,7 +20466,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4579,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "How a stream is refused. The mutant refuses it with another code or at a later test, and may write to out first. Every refusal reads as null, and the test checks out only on success. A table entry of 0, which some variants read as a refusal, is in no table a valid stream builds."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20536,7 +20516,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4607,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "How a stream is refused. The mutant refuses it with another code or at a later test, and may write to out first. Every refusal reads as null, and the test checks out only on success. A table entry of 0, which some variants read as a refusal, is in no table a valid stream builds."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20556,7 +20536,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4616,
-      "reason": "The mutant refuses the same stream, after it has written past the limit. The emitted test checks the bytes around the window only when the call succeeds, so a row cannot see it."
+      "reason": "The mutant writes past the limit, then refuses the stream. The test checks the bytes around the window only on success, so it cannot see this. A caller with data after its window would."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20566,7 +20546,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4631,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "How a stream is refused. The mutant refuses it with another code or at a later test, and may write to out first. Every refusal reads as null, and the test checks out only on success. A table entry of 0, which some variants read as a refusal, is in no table a valid stream builds."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20621,7 +20601,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4709,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "An offset, length or limit of -1 that gets past this test is refused by a later one, and an empty input is refused as truncated. The variants on `at` differ only at 0 and below, and every generated test writes from index 5."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20631,7 +20611,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4715,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "A window that starts one byte past the input gets past this test, and the next one refuses it. One that starts at the input's end is empty, so it is refused either way. Every generated test's output has room."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20646,7 +20626,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4721,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "An input window one byte too long gets past this test, and `inflateAll` refuses it. The limit is never negative here, so neither is `take`."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20656,7 +20636,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4726,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "`take` is at most the room, so the gap is never negative."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20666,12 +20646,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4732,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Initial or reset state. A fresh compressor or decompressor already holds it, or sets it before it reads it. One that is kept and used again could see the mutant. This contract holds only the one-shot call, which makes a fresh one, so it cannot."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 4737,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The position is never negative. It is 0 only when no input was read, which is an error with or without this test, and every error reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20686,7 +20666,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4756,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. "
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. No test pins the number."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -20696,7 +20676,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4780,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "An input window outside `src` that gets past this test is refused by `compressRange`. The variants on `at` differ only at 0 and below or at the end of `out`, and every generated test writes from index 5 into an array with room."
     }
   ]
 }

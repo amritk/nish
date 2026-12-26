@@ -153,67 +153,67 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 244,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The range of an integer<…> type, which only the bounds prover reads. No index passed here is negative, and none comes near 2^31."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 252,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The range of an integer<…> type, which only the bounds prover reads. No index passed here is negative, and none comes near 2^31."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 260,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The window check of `Deflater`'s own methods. The one-shot call does not go through them, so no row reaches it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 267,
-      "reason": "The range of an integer<…> type, or a test the prover reads: index 0 is never loaded, because a window starts at a nonzero index, and the upper bound is near 2^31, past any input a row can hold."
+      "reason": "The range of an integer<…> type, which only the bounds prover reads. No index passed here is negative, and none comes near 2^31."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 289,
-      "reason": "The range of an integer<…> type, or a test the prover reads: index 0 is never loaded, because a window starts at a nonzero index, and the upper bound is near 2^31, past any input a row can hold."
+      "reason": "The range of an integer<…> type, which only the bounds prover reads. No index passed here is negative, and none comes near 2^31."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 300,
-      "reason": "The range of an integer<…> type, or a test the prover reads: index 0 is never loaded, because a window starts at a nonzero index, and the upper bound is near 2^31, past any input a row can hold."
+      "reason": "The range of an integer<…> type, which only the bounds prover reads. No index passed here is negative, and none comes near 2^31."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 315,
-      "reason": "The range of an integer<…> type, or a test the prover reads: index 0 is never loaded, because a window starts at a nonzero index, and the upper bound is near 2^31, past any input a row can hold."
+      "reason": "The upper half of the count of matching bits. The mutant counts fewer, so a match is taken shorter than it is: the stream may be longer and decodes to the same data."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 317,
-      "reason": "The range of an integer<…> type, or a test the prover reads: index 0 is never loaded, because a window starts at a nonzero index, and the upper bound is near 2^31, past any input a row can hold."
+      "reason": "The upper half of the count of matching bits. The mutant counts fewer, so a match is taken shorter than it is: the stream may be longer and decodes to the same data."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 328,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "An offset or a length of -1 gets past this test, and the check on the range in `compressRange` then refuses it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 329,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The caller tests only the sign of this answer."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 333,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "A window that starts one byte past the array's end gets past this test. The gap is then negative, and the next test refuses it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 334,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The caller tests only the sign of -2. With -0 the end is before the window's start, and `compressRange` refuses that."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 337,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The caller tests only the sign of -2. With `< -1` a window one byte too long gets an end past the array, and `compressRange` refuses that."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -363,7 +363,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 579,
-      "reason": "count[0] is set to 0 after the loop that counts, and the last entry holds something only when a compressor is used again. The one-shot call makes a fresh one."
+      "reason": "count[0] is set to 0 after the loop that counts, so it need not be cleared before it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -1273,12 +1273,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1206,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The window check of `Deflater`'s own methods. The one-shot call does not go through them, so no row reaches it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1237,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The window check of `Deflater`'s own methods. The one-shot call does not go through them, so no row reaches it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -1458,22 +1458,22 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1434,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The public call has already checked the window, so the values tested here are never negative or out of order. The variants differ only on such values."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1435,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The public call has already checked both windows, so this refusal is never returned."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1437,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The public call has already checked the output window, so the values are never negative or out of order. The other variants refuse output that starts at index 0 or has no room, and every generated test writes from index 5 into an array with room."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1438,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The public call has already checked both windows, so this refusal is never returned."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -1658,7 +1658,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1573,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "The caller has already ruled out a negative position."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -1674,11 +1674,6 @@
       "file": "std/compress/deflate.ts",
       "line": 1576,
       "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
-    },
-    {
-      "file": "std/compress/deflate.ts",
-      "line": 1577,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -1708,7 +1703,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1589,
-      "reason": "The range of an integer<…> type, which the prover reads. No row's input comes near 2^31 bytes. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "The range of an integer<…> type, which only the bounds prover reads. The position is never negative, and none comes near 2^31."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -1753,7 +1748,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1607,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "History starts at the window's start, which the public call has already checked, so it is never negative."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -1868,7 +1863,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1657,
-      "reason": "Chooses which candidates the match finder tries or which match it keeps. Every candidate is compared byte by byte before it is used, so another choice is a longer or shorter stream that decodes to the same data. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "The range of an integer<…> type, which only the bounds prover reads. The position is never negative, and none comes near 2^31."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -1932,11 +1927,6 @@
     },
     {
       "file": "std/compress/deflate.ts",
-      "line": 1687,
-      "reason": "The mutant leaves a frequency for a symbol the block does not hold, or a count that is set again. The code gains a length nothing uses, which RFC 1951 allows."
-    },
-    {
-      "file": "std/compress/deflate.ts",
       "line": 1688,
       "reason": "The mutant leaves a frequency for a symbol the block does not hold, or a count that is set again. The code gains a length nothing uses, which RFC 1951 allows."
     },
@@ -1988,7 +1978,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1719,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "The public call has already checked the window, so the values tested here are never negative or out of order. The other variants refuse an end of 0, which no row brings here."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -2048,7 +2038,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1742,
-      "reason": "Chooses which candidates the match finder tries or which match it keeps. Every candidate is compared byte by byte before it is used, so another choice is a longer or shorter stream that decodes to the same data. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "The range of an integer<…> type, which only the bounds prover reads. The position is never negative, and none comes near 2^31."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -2213,12 +2203,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1819,
-      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times in its 16383 tokens, an input of tens of kilobytes this contract does not hold."
+      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times, which no row's compression makes."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 1820,
-      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times in its 16383 tokens, an input of tens of kilobytes this contract does not hold."
+      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times, which no row's compression makes."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -2263,7 +2253,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1842,
-      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times in its 16383 tokens, an input of tens of kilobytes this contract does not hold."
+      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times, which no row's compression makes."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -2793,7 +2783,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2038,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "The public call has already checked the window, so the values tested here are never negative or out of order. The other variants refuse an end of 0, which no row brings here."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -2858,7 +2848,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2068,
-      "reason": "Chooses which candidates the match finder tries or which match it keeps. Every candidate is compared byte by byte before it is used, so another choice is a longer or shorter stream that decodes to the same data. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "Which positions go into the hash chains. One missed or recorded twice changes only the candidates, and each is compared byte by byte before it is used, so the stream may be longer and decodes to the same data."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -2883,7 +2873,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2082,
-      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times in its 16383 tokens, an input of tens of kilobytes this contract does not hold."
+      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times, which no row's compression makes."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -2908,12 +2898,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2101,
-      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times in its 16383 tokens, an input of tens of kilobytes this contract does not hold."
+      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times, which no row's compression makes."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2102,
-      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times in its 16383 tokens, an input of tens of kilobytes this contract does not hold."
+      "reason": "A symbol counted twice changes only the shape of the Huffman tree, as any weight does. The count test beside it could then refuse only a block that uses one symbol more than 8192 times, which no row's compression makes."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -3013,7 +3003,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2163,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "The public call has already checked the window, so the values tested here are never negative or out of order. The other variants refuse an empty range, output at index 0 or output with no room, and no row brings one here."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -4013,7 +4003,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2732,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The end is a position in `out`, which is past index 5 in every generated test, or -1. A -1 that gets past this test goes to `flushBits`, and the answer is negative too, which reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -4943,12 +4933,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4109,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The public call has already checked the input window, so its values are never negative or out of order. The `>=` variant refuses only an empty input, which is refused as truncated without it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 4112,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The public call has already checked the output window, and history starts where the output does, at index 5 in every generated test. The variants differ only on a history at or below 0, or on a window out of order."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -5503,7 +5493,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4709,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "An offset, length or limit of -1 that gets past this test is refused by a later one, and an empty input is refused as truncated. The variants on `at` differ only at 0 and below, and every generated test writes from index 5."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -5513,7 +5503,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4715,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "A window that starts one byte past the input gets past this test, and the next one refuses it. One that starts at the input's end is empty, so it is refused either way. Every generated test's output has room."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -5528,7 +5518,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4721,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "An input window one byte too long gets past this test, and `inflateAll` refuses it. The limit is never negative here, so neither is `take`."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -5538,7 +5528,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4726,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "`take` is at most the room, so the gap is never negative."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -5553,7 +5543,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4737,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The position is never negative. It is 0 only when no input was read, which is an error with or without this test, and every error reads as null."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -5578,7 +5568,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4780,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "An input window outside `src` that gets past this test is refused by `compressRange`. The variants on `at` differ only at 0 and below or at the end of `out`, and every generated test writes from index 5 into an array with room."
     }
   ]
 }
