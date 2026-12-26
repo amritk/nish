@@ -222,8 +222,7 @@ jobs:
           ' "$next"
 
       # The docs site's break game is committed with the compiler's --help and
-      # --version written into it: docs/site/break/shell.mjs and manifest.json,
-      # and examples/break-web/help.ts, which game.wasm is compiled from.
+      # --version written into it: docs/site/break/shell.mjs and manifest.json.
       # tests/run.js's break-web section fails when they are not what the
       # compiler says, so the bump above has to rebuild them in the same pull
       # request. v0.40.0 is what happens otherwise: tagged with the game still
