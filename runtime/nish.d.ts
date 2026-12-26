@@ -6989,7 +6989,7 @@ interface Array<T> {
    * Fold the elements, in order, into one number or `boolean`, as
    * `Array.prototype.reduce` does: the accumulator starts at `initialValue`,
    * and each callback answer replaces it. The accumulator has the type of
-   * `initialValue`, which is required (NL2939); an array, object or string is
+   * `initialValue`, which is required (NL2945); an array, object or string is
    * refused (NL2940). A bare literal takes the element type of an `f64[]`, an
    * `i32[]` or an `i64[]`, and the number mode's type otherwise. The callback
    * is `map`'s with the accumulator before the element; a fourth parameter,
@@ -7144,7 +7144,7 @@ interface ReadonlyArray<T> {
    * Fold the elements, in order, into one number or `boolean`, as
    * `Array.prototype.reduce` does: the accumulator starts at `initialValue`,
    * and each callback answer replaces it. The accumulator has the type of
-   * `initialValue`, which is required (NL2939); an array, object or string is
+   * `initialValue`, which is required (NL2945); an array, object or string is
    * refused (NL2940). A bare literal takes the element type of an `f64[]`, an
    * `i32[]` or an `i64[]`, and the number mode's type otherwise. The callback
    * is `map`'s with the accumulator before the element; a fourth parameter,

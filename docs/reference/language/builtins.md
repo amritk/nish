@@ -4447,7 +4447,7 @@ answers `init`. The callback takes the accumulator and the element, and the
 index if it names a third parameter; JavaScript's fourth, the array, is refused
 (NL2942, `reject_arr_reduce_fourth_param`).
 
-**`init` is required** (NL2939, `reject_arr_reduce_no_init`). Without one
+**`init` is required** (NL2945, `reject_arr_reduce_no_init`). Without one
 JavaScript starts from element 0 and throws a `TypeError` on an empty array,
 which nothing in the type says.
 

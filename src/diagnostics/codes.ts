@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1142
+export const RULE_COUNT: i32 = 1143
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -238,7 +238,7 @@ const diagnosticRules = (): string[] => [
   "`, which implements `Compact`: an N-API addon runs in Node's process, which Nish does not own, so nothing keeps free the range its links count from; an export to Node takes and returns no compact object",
   "NL4020",
   "`reduce` needs a second argument, the accumulator's first value: without one JavaScript starts from element 0 and throws on an empty array; pass the value an empty array should answer, `xs.reduce(f, 0)`",
-  "NL2939",
+  "NL2945",
   "` does not declare: Node copies every own field of an instance and none of its methods, so a class instance is spread only into a type that declares each of its fields; otherwise set the fields by name",
   "NL2706",
   "` values: an arrow stored as this type captures values, and two references to one arrow with different captures are different functions; compare each with `null`, or compare the values the arrows read",
@@ -1728,6 +1728,8 @@ const diagnosticRules = (): string[] => [
   "NL2851",
   "` can never match: the discriminant is `",
   "NL2532",
+  "` cannot outlive it, and here it would: ",
+  "NL2939",
   "` declares methods, and a call through `",
   "NL2906",
   "`: import `Builder` and `builder` from `",

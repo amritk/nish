@@ -376,7 +376,7 @@ These come up often enough to know before you meet them:
 | `if (xs.length)` | `NL2188`: a condition must be a `boolean` | `if (xs.length !== 0)` |
 | `a == b` | `NL1047`: loose equality | `a === b` |
 | `xs.concat(ys)` | `NL2249`: unknown method | a `for...of` loop that pushes; the methods there are, are in [Arrays and strings](../language/arrays-and-strings.md) |
-| `xs.reduce(f)` | `NL2939`: no first value | `xs.reduce(f, 0)` |
+| `xs.reduce(f)` | `NL2945`: no first value | `xs.reduce(f, 0)` |
 | `xs.reduce(f, [])`, `xs.reduce(f, "")` | `NL2940`: the accumulator is a number or a `boolean` | a `for...of` loop that pushes, or `join` |
 | `xs.reduceRight(f, 0)`, `xs.findLast(f)` | `NL2941`: it walks from the last element | a `for` loop that counts down |
 | `let x = xs.find(f)` | `NL2361`: a `T \| undefined` in a `let` | `const x = xs.find(f)`, tested against `undefined`, or `xs.find(f) ?? d` |

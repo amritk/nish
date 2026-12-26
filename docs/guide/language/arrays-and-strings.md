@@ -194,7 +194,7 @@ export const main = (): i32 => {
 };
 ```
 
-- **The first value is required** (NL2939). Without one, JavaScript throws on an
+- **The first value is required** (NL2945). Without one, JavaScript throws on an
   empty array. Here an empty array answers `init`.
 - **The accumulator is a number or a `boolean`** (NL2940). To build a string, an
   array or an object, write a `for...of` loop.

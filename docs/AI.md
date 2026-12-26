@@ -208,7 +208,7 @@ rejects. This table is the highest-value part of the page.
 | `throw new Error(m)` | `` `throw` is forbidden `` | `return Err(m)`, or `panic(m)` to end the process |
 | `try { … } catch { … }` | `` `try`/`catch`/`finally` is forbidden `` | `Result<T, E>` and `isErr()` |
 | `xs.concat(ys)`, `.shift` | `` Unknown method `concat` on i32[] (supported: push, pop, indexOf, join, set, fill, sort, map, filter, some, every, find, findIndex, forEach, reduce, slice) `` | a `for` loop; `map`, `filter`, `forEach`, `some`, `every`, `find`, `findIndex` and `slice` work with a one- or two-parameter callback, `reduce` with a two- or three-parameter one |
-| `xs.reduce(f)` | `` `reduce` needs a second argument, the accumulator's first value … `` (NL2939) | `xs.reduce(f, 0)` |
+| `xs.reduce(f)` | `` `reduce` needs a second argument, the accumulator's first value … `` (NL2945) | `xs.reduce(f, 0)` |
 | `xs.reduce(f, "")`, `xs.reduce(f, [])` | `` The accumulator of `reduce` is a number or a boolean … `` (NL2940) | a `for` loop that pushes, or `join` |
 | `xs.reduceRight(f, 0)`, `xs.findLast(f)`, `xs.findLastIndex(f)` | `` `findLast` walks the array from its last element … `` (NL2941) | `for (let i = xs.length - 1; i >= 0; i--)` |
 | `let x = xs.find(f)`, `g(xs.find(f))` | `` `xs.find(...)` is `T \| undefined` and cannot be … `` (NL2361 to NL2371) | `const x = xs.find(f); if (x !== undefined) { ... }`, or `xs.find(f) ?? d` |
@@ -1564,6 +1564,10 @@ export const main = (): i32 => {
   `readonly` and set first in the constructor. `[Symbol.dispose]` closes the
   pointers only: the compiler closes a handle-class field itself.
   Neither a panic nor `process.exit` closes it. Rules: `LANGUAGE.md` → "A handle class".
+- **A handle opened from a lent handle closes before it** (NL2939): never
+  return a child from the function whose `using` opened its parent, and in a
+  class that owns both declare the parent's field first. A factory borrows the
+  parent as a parameter: `const mk = (g: Gpu): Buf => new Buf(g)`.
 - **Not on `--target wasm32`** (NL2666; `wasm32-wasi` keeps it): import the
   function from the page's module named by `--host`, where scalars, enums,
   `HostHandle<"kind">` and buffer windows cross.

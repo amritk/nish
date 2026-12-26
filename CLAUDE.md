@@ -156,10 +156,20 @@ conflict-resolved by hand.** Read the diff.
 | codegen that `docs/IR_COOKBOOK.md` shows | `NISH=build/nish bash docs/cookbook/regen.sh`; its `--check` before pushing a `src/` change | CI's `examples` job is red with every example passing |
 | `runtime/nish.h`, `runtime/runtime-wasm.c`, `runtime/runtime-parallel.c`, `runtime/runtime-cross.c`, `runtime/page-gfx.mjs`, `runtime/page.mjs`, `scripts/build.sh` or a demo's sources | `node examples/gfx/demos/build.mjs`, for `demos/manifest.json` (`--check` exits 0) | the `gfx-demos` section of a `test` shard is red (`node tests/run.js gfx-demos`) |
 
-**Merge `main` on a conflict, just before merging, and after any `src/` or
-`std/` change lands on `main`**, even with no textual conflict; at no other
-time. Use `npm run sync-main`: it merges, regenerates the goldens and stages
-them without committing. A sync can stale a fact the branch pins: after it, run
+**Merge `main` on a conflict, and otherwise only when both of these hold**, just
+before merging the PR:
+
+- the PR changes `src/`, `std/`, `tests/cases/` or a golden
+  (`tests/self/goldens/`, `tests/differential/goldens/`), and
+- `main` has gained a `src/` or `std/` change since the PR's green CI run was
+  created: after a `git fetch`, `git log --since=<the run's created_at>
+  origin/main -- src std` prints a commit.
+
+Two such changes can move one golden without a textual conflict. Every other PR
+merges on green, however far `main` has moved
+([why](docs/wp10-ci.md#what-runs-when)). Use `npm run sync-main`: it merges,
+regenerates the goldens and stages them without committing. A sync can stale a
+fact the branch pins: after it, run
 `node scripts/gen-diagnostic-codes.mjs --check` (a code the branch adds may now
 be taken). Details: selfhost.md → ["The goldens"](.claude/selfhost.md#the-goldens).
 
