@@ -909,3 +909,24 @@ A `declare class` with fields names the struct itself, and `readStruct` copies
 it. `runtime/nish.d.ts` types that parameter `CPtr`, so the variable is written
 `Point & CPtr` and `tsc` accepts the call too. The parser takes an intersection
 in a C variable alone, and `checkCGlobal` takes only that pair.
+
+## 12. S22, as built
+
+The rule is `handleTies` in `src/features/handles/ties.ts`, a pass after
+`handleFindings` that returns at once for a program with no handle class.
+
+- **A call is read by what it is lent.** A handle a `new` or a factory gives is
+  tied to every handle argument it borrows, and to every handle whose pointer
+  is among the arguments. No callee's body is read, so the answer does not
+  depend on the order modules or functions are checked, and a recursive factory
+  needs no fixpoint. The cost is that a call whose child keeps nothing of a
+  lent handle is tied to it all the same.
+- **The new refusals are the return and the field** (NL2939). A collection, a
+  capture and a wider `using` were refused by the earlier handle rules, and
+  `reject_handle_tie_array`, `_capture` and `_wider` pin that.
+- **An owner tied to the lender may take the child.** A class whose constructor
+  is lent a parent and opens a child from it into its own field is itself tied
+  to that parent at its `new`, so nothing escapes.
+- **Objects that carry a pointer share one list.** A body that puts a lender's
+  pointer in an object ties each handle opened with any object of that body,
+  since the pass follows no aliases.

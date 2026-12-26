@@ -372,6 +372,23 @@ it has one, and the refusals listed in `owned.refusals.json`,
 `c-import: the narrow integers keep their width and sign through a handle's methods and the companion`
 and `tests/link/c_import_zlib_wrappers`.
 
+### A handle opened from another handle
+
+A C library may read the parent as it frees the child, so closing the parent
+first is a use after free, whether the two classes are generated or written by
+hand. `handleTies` (`src/features/handles/ties.ts`) refuses it at compile time,
+with no runtime fallback and no opt-out. It reads a call's arguments and not
+what C does with them, so it ties a child to every handle the call was lent.
+
+| Property | Where | The check that fails without it |
+| --- | --- | --- |
+| A child handle is never closed after the handle it was opened from. | `handleTies` in `src/features/handles/ties.ts` | `tests/link/reject_handle_tie_return`, `reject_handle_tie_transitive`, `reject_handle_tie_field`, `reject_handle_tie_pointer`, `reject_handle_tie_struct` and `reject_handle_tie_routes` |
+| A child handle is not put in a collection, captured, or bound in a scope wider than its own `using`. | the handle rules in `src/features/handles/handles.ts` | `tests/link/reject_handle_tie_array`, `reject_handle_tie_capture` and `reject_handle_tie_wider` |
+
+Accepted limits: a parent's pointer that C returns as an integer is not
+followed, and a C function that stores one open handle inside another's native
+state is not seen.
+
 ### An override the header does not support
 
 `readOverrides` refuses, with exit 1 and nothing written, a file that is not a

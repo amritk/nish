@@ -1560,6 +1560,10 @@ export const main = (): i32 => {
   `readonly` and set first in the constructor. `[Symbol.dispose]` closes the
   pointers only: the compiler closes a handle-class field itself.
   Neither a panic nor `process.exit` closes it. Rules: `LANGUAGE.md` → "A handle class".
+- **A handle opened from a lent handle closes before it** (NL2939): never
+  return a child from the function whose `using` opened its parent, and in a
+  class that owns both declare the parent's field first. A factory borrows the
+  parent as a parameter: `const mk = (g: Gpu): Buf => new Buf(g)`.
 - **Not on `--target wasm32`** (NL2666; `wasm32-wasi` keeps it): import the
   function from the page's module named by `--host`, where scalars, enums,
   `HostHandle<"kind">` and buffer windows cross.
