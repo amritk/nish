@@ -3804,7 +3804,7 @@ class Point {
   (`reject_cls_super`). A class is never a subtype of another class, so
   a method call names exactly one symbol unless its receiver is a
   [`Dyn<I>`](#dynamic-dispatch-dyni), whose call is a switch on a tag over
-  the classes that reach it, never a vtable. The widening `extends` used to provide is
+  the classes that reach it, never a vtable. For the widening of `extends`, use
   `implements`, below: repeat the fields you were going to inherit as the
   class's first fields and name an interface that declares them. Shared
   behaviour is a free function over that interface.
@@ -7860,11 +7860,13 @@ areaOf(s);
   implements the interface: a local holds what its initialiser and its
   assignments give it, a parameter what the calls pass, a return what the body
   returns (`dyn_places`, `dyn_places_members`, `tests/run.js` "dyn_modules").
-  Where the value came by a way the compiler does not follow (an `await`, a
-  parameter of a function also used as a value), the set is every class the
-  program converts to `Dyn<Shape>` (`dyn_unfollowed`, `dyn_async`), and so it
-  is where no class is stored into the place at all (`dyn_no_store`). One function body that serves two function arguments takes
-  the classes of both (`dyn_shared_instance`).
+  One function body that serves two function arguments takes the classes of
+  both (`dyn_shared_instance`).
+- **A place it cannot follow has every class.** Where the value came by a way
+  the compiler does not follow (an `await`, a parameter of a function also used
+  as a value), the set is every class the program converts to `Dyn<Shape>`
+  (`dyn_unfollowed`, `dyn_async`), and so it is where no class is stored into
+  the place at all (`dyn_no_store`).
 - **A program that converts one class pays nothing.** When `Square` is the only
   class converted to `Dyn<Shape>`, `Dyn<Shape>` is `%struct.Square*` with no
   tag, and the call is the direct call of `@Square.area`, byte for byte the IR
@@ -7888,13 +7890,13 @@ areaOf(s);
 - **The arena sees every member.** An argument the dispatcher hands on is
   kept wherever one member keeps it, so a loop that passes a fresh object to
   a `Dyn` call stays on the stack only when no member of the set keeps it
-  (`dyn_escape_a`, `dyn_escape_c`, `dyn_escape_elsewhere`). When one member
-  keeps it and another does not, the call would allocate for both, so it is
-  refused:
-  `` this call of `read` through `Dyn<Reader>` can reach `Keeps.read`, which keeps `p`, and `Reads.read`, which does not, so whichever class runs, the call would allocate `p` in the arena; ... ``
-  (NL2938; `reject_dyn_escape_join`, `tests/link/dyn_escape_join`). When every
+  (`dyn_escape_a`, `dyn_escape_c`, `dyn_escape_elsewhere`). When every
   member keeps it, the call compiles and the object is in the arena, as for a
   direct call (`dyn_argument_kept`; `dyn_receiver_kept` for the receiver).
+- **Members that disagree on keeping an argument are refused.** When one
+  member keeps it and another does not, the call would allocate for both:
+  `` this call of `read` through `Dyn<Reader>` can reach `Keeps.read`, which keeps `p`, and `Reads.read`, which does not, so whichever class runs, the call would allocate `p` in the arena; ... ``
+  (NL2938; `reject_dyn_escape_join`, `tests/link/dyn_escape_join`).
 - **A task cannot be given one**: `spawn` refuses a `Dyn` argument as it does
   any object of the spawner's region (`reject_dyn_spawn`).
 - **`Dyn<I>` takes one interface that declares a method.** Any other

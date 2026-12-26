@@ -26,12 +26,14 @@ A plain `I` value is a `T extends I` bound or a single class; `Dyn<I>`
 is the choice made at run time. The value is two words, a tag naming its
 class and the object, and a call is a switch on the tag with a direct call
 per class that converts to it. When the program converts only one class to
-it, the value is the object alone and the call is direct. `===` compares the objects. A `Dyn<I>` is
-made from a class instance, never from a plain `I` (NL2934); it is not
-stored in a field, an array or a map (NL2935), does not cross the C or
-host boundary (NL2936), and has no fields to read (NL2937).
+it, the value is the object alone and the call is direct.
 
 </scalar-callout>
+
+`===` compares the objects. A `Dyn<I>` is made from a class instance, never
+from a plain `I` (NL2934); it is not stored in a field, an array or a map
+(NL2935), does not cross the C or host boundary (NL2936), and has no fields
+to read (NL2937).
 
 <scalar-detail title="Under Node">
 
