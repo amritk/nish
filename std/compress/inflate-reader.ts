@@ -6,7 +6,7 @@
  *     import { GZIP_END, GZIP_NEED_INPUT } from "nish/compress/gzip";
  *     import { InflateReader } from "nish/compress/inflate-reader";
  *
- *     const reader = new InflateReader(1 << 20); // at most 1 MiB decoded
+ *     const reader = new InflateReader(toI64(1048576)); // at most 1 MiB decoded
  *     reader.startGzip(); // or startZlib(), for HTTP's `deflate`
  *     let n: i32 = reader.read(out, 0, 8192);
  *     while (n === GZIP_NEED_INPUT || n > 0) {
@@ -139,7 +139,7 @@ const carryAdler = (sum: u32, buf: u8[], off: i32, end: i32): u32 => {
  * method panics. A decoding failure is final: `read` and `feed` answer it
  * until the next `startGzip` or `startZlib`. Not shared between threads.
  *
- *     const reader = new InflateReader(1 << 20);
+ *     const reader = new InflateReader(toI64(1048576));
  *     reader.startZlib();
  *     reader.feed(body, 0, len); // len fits the 16 KB buffer
  *     reader.endInput();
