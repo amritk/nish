@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HintUnion",
+  "type": "object",
+  "properties": {
+    "pet": {
+      "$ref": "#/$defs/Animal",
+      "x-nish": {
+        "name": "Animal"
+      }
+    },
+    "toy": {
+      "$ref": "#/$defs/Plaything"
+    }
+  },
+  "required": [
+    "pet",
+    "toy"
+  ],
+  "$defs": {
+    "Animal": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/AnimalCat"
+        },
+        {
+          "$ref": "#/$defs/AnimalDog"
+        }
+      ],
+      "discriminator": {
+        "propertyName": "type"
+      }
+    },
+    "AnimalCat": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "cat"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "AnimalDog": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "dog"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "Plaything": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/PlaythingBall"
+        },
+        {
+          "$ref": "#/$defs/PlaythingRope"
+        }
+      ],
+      "discriminator": {
+        "propertyName": "kind"
+      }
+    },
+    "PlaythingBall": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "ball"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "PlaythingRope": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "rope"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    }
+  }
+}
