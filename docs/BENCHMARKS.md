@@ -10157,4 +10157,6 @@ build exports the function and has no `main`. The sound comes from:
 | one impact | 29,752 | 28,200 | 17,180 |
 | one effect | 56,136 | 53,288 | 32,436 |
 
-These are file sizes, which are exact and have no band.
+These are file sizes, which are exact and have no band. The first row's three
+files are byte for byte what the compiler at `da1c44416` builds, before the
+modules existed.
