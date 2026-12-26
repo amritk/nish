@@ -1511,7 +1511,11 @@ export const gfxBindDepth = (target: i32): boolean => {
  * @returns false, and the frame is not ready, for a slot past 0 to 3 or an unknown image
  */
 export const gfxPassBindImage = (slot: i32, image: i32): boolean => {
-  if (slot < 0 || slot > 3 || image < -1 || toF64(image) >= GFX_PASS_STATE[GFX_PASS_IMAGES_AT]) {
+  if (slot < 0 || slot > 3) {
+    return gfxPassRefuse()
+  }
+  // 63 is the last image nish/gfx/image makes, so a number plus 1 fits its 7 bits.
+  if (image < -1 || image > 63 || toF64(image) >= GFX_PASS_STATE[GFX_PASS_IMAGES_AT]) {
     return gfxPassRefuse()
   }
   const shift: i32 = slot * 7
