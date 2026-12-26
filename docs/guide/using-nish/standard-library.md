@@ -281,6 +281,7 @@ shown).
 | [`nish/json-value`](#nishjson-value) | `JsonDocument`: any JSON document as a tree to read, change and write back, with every number kept exactly as written |
 | [`nish/json-recover`](#nishjson-recover) | `JsonRecoverReader`: a broken JSON document read past its errors, for a linter or an editor: every error with its range, and the tree of what could be read |
 | [`nish/json-lines`](json-lines.md) | `jsonLineSpans` to find each record of an NDJSON buffer, and `jsonLinesCheck` to check every record in parallel |
+| [`nish/json-schema`](json-schema.md) | `SchemaCompiler`: check any value of a `JsonDocument` against a JSON Schema (draft 2020-12) your program reads at run time |
 | [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`, 1-based or as the zero-based lines and UTF-16 columns editors count; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
 | [`nish/map`](#nishmap) | `getOrInsert` and `reserve` for `Map` |
@@ -1443,6 +1444,14 @@ than by `nish/net/url`, which refuses valid URIs that could mislead a client,
 such as a percent-encoded host. Every case of JSON-Schema-Test-Suite's
 `optional/format` for these formats gives the suite's answer
 (`tests/link/std_json_format`).
+
+## `nish/json-schema`
+
+`nish/json-schema` checks a value against a JSON Schema your program reads
+while it runs: a file, a request body, a part of an OpenAPI document. For a
+schema you know when you write the program, a class is shorter
+([Schema classes](schema-classes.md)). See
+[Validating with a JSON Schema](json-schema.md).
 
 ## `nish/yaml`
 

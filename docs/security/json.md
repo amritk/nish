@@ -7,9 +7,9 @@ what it caps and where the cap is set, what it allocates, and the test that
 pins each property. It is written with the code rather than after an audit, so
 that the audit of the JSON layer starts from evidence. The typed layer that
 decodes into a class (#573) has its own section, [The typed layer](#the-typed-layer),
-with its own scope, anchors and findings, and so do [the dynamic tree](#the-dynamic-tree)
-and [the recovering reader](#the-recovering-reader), which reads a text the
-others refuse.
+with its own scope, anchors and findings, and so do [the dynamic tree](#the-dynamic-tree),
+[the recovering reader](#the-recovering-reader), which reads a text the
+others refuse, and [the schema validator](#the-schema-validator).
 
 **Anchors.** Every `file:line` below is at `4411ea9`, the module's head in this
 change, on top of `main` at `ce9d394`, except where a paragraph names another
@@ -1109,3 +1109,147 @@ where the two differ on purpose are the `differences:` and `depth:` lines.
   for `json-recover`.
 - `performance gate: ${source} compiles with no performance warning (--number-mode ${mode})`,
   for `std/json-recover.ts` in both number modes.
+
+## The schema validator
+
+`nish/json-schema` (#2023): `SchemaCompiler`, which compiles a JSON Schema of
+draft 2020-12 held in a `JsonDocument`, and `Schema.validate`, which checks a
+value of any `JsonDocument` against it. A server runs it on a body, and it may
+take the schema from a peer too.
+
+**Anchors.** Every `file:line` in this section is at `ebfb45fd2` on
+`feature/wp69-json-schema-runtime/s1-core`.
+
+**Result.** A schema and a value end in an answer: valid, invalid with its
+errors, or unusable with a reason. Depth, steps, subschemas, resources,
+patterns and the search for references each have a limit, and each limit has a
+case that fails without it. One finding is open: JSON-32 (Medium), the memory
+a call takes and does not give back.
+
+### Scope
+
+| File | What |
+| --- | --- |
+| `std/json-schema.ts` | `SchemaCompiler`: `setAllErrors`, `setAssertFormats`, `setMaxWork`, `compile`; `Schema.validate`; `SchemaResult`; `SchemaError.describe`; the compiler behind them (`JsonSchemaTables`, `JsonSchemaBuilder`), the walk (`JsonSchemaRun`), and the helpers before the classes |
+
+Both documents are [the dynamic tree](#the-dynamic-tree)'s, whose limits hold
+before anything here reads them. What it calls is recorded elsewhere or has no
+record of its own: `nish/regex`, `nish/net/url`, `nish/json-equal`,
+`nish/json-format`, `nish/json-number` and `nish/json-pointer`.
+
+### Threat model
+
+The attacker writes the value, the schema, or both. A win is a panic, a call
+that does not end, time or memory the limits do not bound, or `SCHEMA_VALID`
+for a value that was not checked. The program is trusted: it sets the options,
+and it does two things this module cannot check for it.
+
+- It tests for `SCHEMA_VALID`. A test for `SCHEMA_INVALID` alone lets the
+  third answer, `SCHEMA_UNUSABLE`, through.
+- It leaves the schema's document as it was compiled. `validate` notices a
+  document that was cleared or parsed again and no longer has the schema's
+  handle; it does not notice a member changed with `set`, or a new text whose
+  values reuse the handle.
+
+A reference is resolved inside the schema's document only. Nothing here opens
+a file or a connection.
+
+### Findings
+
+| Id | Severity | Where | Description | Disposition |
+| --- | --- | --- | --- | --- |
+| JSON-32 | Medium | `std/json-schema.ts:2104` (`unique`), `:1896` (`equals`), `:2191` (`propertyNames`), `:1779` (`matches`) | `validate` takes memory that stays until the program or an enclosing scope ends, and the compiler refuses a call of it inside a `using` arena block. On an array of 10,000 numbers (59 KB of text), one call leaves 1.7 MB behind under `uniqueItems`, 3 MB when two items are equal, and 390 KB under a `const` of such an array, all taken in `nish/json-equal`; 10,000 member names leave 860 KB under `propertyNames`. A call on a small value leaves 31 to 880 bytes. The step limit bounds one call, not a server's sum of them. Only a schema that uses such keywords has the large figures. | **Open.** The walk's own lists are kept in the `Schema` and used again (`:1543`), so what is left is what the modules it calls take. Closing it needs `jsonEqual`, its duplicate search and `Regex.test` to take their working memory from the caller. |
+
+**Untested guards.** These are read from the code only, since no input reaches
+them. The stop "a member's name is too long to check" (`:2191`)
+needs a name the scratch document cannot store. The helpers `cell`, `textAt`,
+`putCell`, `popCell` and `unitAt` (`:191` to `:269`) answer a
+fixed value for an index out of range, and `addSizes`, `timesSizes` and
+`reachLabel` for a sum or product past `i32`. In `restart`, emptying `todo` and
+setting `reach` change no answer.
+
+### Properties verified
+
+Each is pinned by a line of `tests/link/std_json_schema`'s `expected.out`
+(quoted). A line said to fail was seen to fail with that check removed.
+
+**Nesting uses no stack, and is capped.** The walk keeps its frames in an
+array. `enter` (`:1628`) gives up at 4,096 open subschemas with
+`SCHEMA_UNUSABLE` ("depth: well below the cap", "depth: past the cap"). With
+the check removed, "depth: a $dynamicRef to itself" and "depth: past the cap"
+fail.
+
+**A reference loop that reaches no smaller value is refused by `compile`.**
+`cycle` (`:1428`) looks at every keyword that applies a subschema to the
+same value ("cycle: $ref to itself", "cycle: through allOf", and one line each
+for `anyOf`, `oneOf`, `not`, `if`, `then`, `else` and `dependentSchemas`); with
+the refusal in `build` (`:1471`) removed, these fail. A loop through a
+member or an item is accepted, because the value gets smaller ("cycle: into a
+member is no cycle", "cycle: into an item is no cycle"). Where a `$dynamicRef`
+leads is known only while validating, so a loop through one is stopped by the
+depth cap ("depth: a $dynamicRef to itself") or by the budget ("work: a
+$dynamicRef to itself, on a smaller budget").
+
+**One `validate` spends a bounded number of steps.** Every operation and every
+subschema entered is a step, and `charge` (`:1560`) gives up past
+`setMaxWork`'s limit, 16,777,216 unless the program sets another ("work: a
+schema that doubles", "work: the default budget", "work: a budget below zero is
+zero"). Work that grows with a size is charged by that size before it is done,
+and each such charge has a line that fails without it:
+
+- a `pattern` by the text times the pattern (`matches`, `:1779`):
+  "charge: pattern by the text and the pattern";
+- `multipleOf` by the steps of the division (`divide`, `:1823`):
+  "charge: multipleOf divides";
+- `uniqueItems` by all it reads (`unique`, `:2104`): "charge:
+  uniqueItems reads the items", "charge: uniqueItems reads inside the items";
+- `const` and `enum` by both values (`equals`, `:1896`): "charge: enum
+  reads a string it compares", "charge: enum reads a value it compares";
+- `format` by the text, or for `regex` by the program it compiles (`format`,
+  `:1878`): "charge: format reads a string", "charge: format regex by
+  the pattern it names";
+- an error by its text (`report`, `:1726`): "charge: an error by the
+  text it holds", so a list of errors is bounded by the budget too.
+
+**`compile` is bounded.** It refuses more than 100,000 subschemas (`node`,
+`:671`; "compile: 100001 subschemas"), 4,096 resources (`identify`,
+`:768`; "compile: 4097 resources"), patterns too large together
+(`pattern`, `:881`; "compile: patterns too large together") and
+1,024 rounds of the search for references (`resolve`, `:1352`;
+"compile: 1025 references in a chain"). Each of those lines fails without its
+check. The bases, references and member searches are charged to a budget of
+their own (`:656`; "compile: more references than the work allows",
+"compile work: 4000 $ids on a long base", "compile work: 4000 $refs on a long
+base").
+
+**What was not decided is not a pass.** A limit reached, a number too large to
+compare or divide, a handle that names nothing and a schema document that was
+parsed again each give `SCHEMA_UNUSABLE`, with no errors ("results: a number
+too large to compare", "results: a number too large to divide", "results: a
+handle that names nothing", "results: the schema's document parsed again",
+"results: which is neither a pass nor a fail").
+
+**One call does not change the next.** The kept walk is put back to its
+beginning by `restart` (`:1543`) however the last call ended. Fourteen
+values, each after each, get the answer, errors, handles and steps a newly
+compiled schema gives ("reuse: a kept schema answers as a new one, the first
+error" and "…, every error"); some of the calls stop part way ("reuse: some of
+those stop part way, the first error"). With the reset of any of `errors`,
+`reason`, `work`, `saved`, `marks`, `nameOf` or `start` removed, these fail.
+
+**A reference out of the document is refused.** `{"$ref":"other.json"}` does
+not compile ("refused: {"$ref":"other.json"}"). The upstream tests that need
+another document or another draft are listed one by one as waiting, and one that starts
+to agree fails the run ("suite: the tests that wait").
+
+**The answers are JSON-Schema-Test-Suite's.** The draft 2020-12 files run from
+the pack in `tests/json-schema-suite`, required and optional, and each verdict
+is the suite's ("suite: the tests that ran", "formats: every case agrees with
+upstream").
+
+### Tests
+
+- `link/${name}: exits with ${wantCode} and stdout matches expected.out`, for
+  `std_json_schema`: every line quoted in this section.
+- `performance gate: ${source} compiles with no performance warning (--number-mode ${mode})`,
+  for `std/json-schema.ts` in both number modes.
