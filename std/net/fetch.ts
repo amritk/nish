@@ -2082,8 +2082,8 @@ const httpClientDecodeText = (code: i32, limit: i64): string => {
  * came off the wire, it hands back the decoded bytes, at most `limit` of
  * them. A body with no bytes is empty in any coding, as the answer to a HEAD
  * and a 304 are, so a coding it cannot undo is refused at the first byte
- * rather than at the head. Its buffers are built on a coding's first body and
- * kept for the next.
+ * rather than at the head. Its reader is built on the first body it decodes
+ * and kept until the limit changes.
  */
 class HttpClientDecoder {
   /** The most decoded bytes a body may have. */

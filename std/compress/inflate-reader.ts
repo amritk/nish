@@ -232,7 +232,6 @@ export class InflateReader {
     this.histStart = 0
     this.phase = 0
     this.sum = 1
-    this.size = 0
     this.more = true
     this.gzip = gzip
     this.member = false
@@ -378,7 +377,6 @@ export class InflateReader {
           return this.gzip ? GZIP_ERR_CRC : ZLIB_ERR_ADLER
         }
         this.inStart = toI32(toI64(this.inStart) + 4)
-        this.phase = 3
         if (this.gzip) {
           if (wordAt(this.input, this.inStart, true) !== toI64(this.size)) {
             return GZIP_ERR_SIZE
@@ -386,6 +384,8 @@ export class InflateReader {
           this.inStart = toI32(toI64(this.inStart) + 4)
           this.member = true
           this.phase = 0
+        } else {
+          this.phase = 3
         }
       } else {
         return avail > 0 ? DEFLATE_ERR_TRAILING : 0

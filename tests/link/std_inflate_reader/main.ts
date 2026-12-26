@@ -8,6 +8,7 @@
 // dated by `touch -d 2026-01-01T00:00Z b.txt`. Whatever the tools do not
 // write (the optional header fields, a damaged byte) is built from these by
 // the test that needs it.
+import { equalBytes } from "nish/bytes"
 import { Crc32 } from "nish/compress/checksum"
 import {
   DEFLATE_ERR_BLOCK_TYPE,
@@ -186,22 +187,10 @@ const joined = (a: u8[], b: u8[]): u8[] => {
   return out
 }
 
-const zeros = (n: i32): u8[] => {
-  const out: u8[] = []
-  for (let i: i32 = 0; i < n; i += 1) {
-    out.push(0)
-  }
-  return out
-}
+const zeros = (n: i32): u8[] => new Array<u8>(n)
 
 /** The first `n` bytes of `src`. */
-const cut = (src: u8[], n: i32): u8[] => {
-  const out: u8[] = []
-  for (let i: i32 = 0; i < n; i += 1) {
-    out.push(src[i])
-  }
-  return out
-}
+const cut = (src: u8[], n: i32): u8[] => src.slice(0, n)
 
 /** `src` with the byte at `at` changed. */
 const damaged = (src: u8[], at: i32): u8[] => {
@@ -210,20 +199,10 @@ const damaged = (src: u8[], at: i32): u8[] => {
   return out
 }
 
-const same = (a: u8[], b: u8[]): boolean => {
-  if (a.length !== b.length) {
-    return false
-  }
-  for (let i: i32 = 0; i < a.length; i += 1) {
-    if (a[i] !== b[i]) {
-      return false
-    }
-  }
-  return true
-}
+const same = (a: u8[], b: u8[]): boolean => a.length === b.length && equalBytes(a, 0, b, 0, toI32(a.length))
 
-/** Reads `src` through `reader`, at most `piece` bytes in and `max` bytes out at a time. */
-const run = (reader: InflateReader, gzip: boolean, src: u8[], piece: i32, max: i32): Outcome => {
+/** Reads `src` through `reader`: `first` bytes in, then at most `piece` at a time, and at most `max` out. */
+const runFrom = (reader: InflateReader, gzip: boolean, src: u8[], first: i32, piece: i32, max: i32): Outcome => {
   const got = new Outcome()
   const out: u8[] = new Array<u8>(max)
   const len: i32 = toI32(src.length)
@@ -240,7 +219,8 @@ const run = (reader: InflateReader, gzip: boolean, src: u8[], piece: i32, max: i
         got.bytes.push(out[i])
       }
     } else if (n === GZIP_NEED_INPUT && used < len) {
-      const want: i32 = len - used < piece ? len - used : piece
+      const most: i32 = used < first ? first - used : piece
+      const want: i32 = len - used < most ? len - used : most
       const took: i32 = reader.feed(src, used, want)
       if (took <= 0) {
         // Input asked for and then not taken: no caller could go on.
@@ -260,6 +240,10 @@ const run = (reader: InflateReader, gzip: boolean, src: u8[], piece: i32, max: i
     }
   }
 }
+
+/** Reads `src` through `reader`, at most `piece` bytes in and `max` bytes out at a time. */
+const run = (reader: InflateReader, gzip: boolean, src: u8[], piece: i32, max: i32): Outcome =>
+  runFrom(reader, gzip, src, piece, piece, max)
 
 /** The code a body ends in when it is given whole, and that one byte at a time ends in the same; -3000 when not. */
 const codeOf = (reader: InflateReader, gzip: boolean, src: u8[]): i32 => {
@@ -285,24 +269,8 @@ const roundTrip = (t: Suite, reader: InflateReader, what: string, gzip: boolean,
 
 /** Whether a zlib body decodes to `want` when its first `first` bytes come alone and the rest at once. */
 const splitAt = (reader: InflateReader, src: u8[], first: i32, want: u8[]): boolean => {
-  const out: u8[] = new Array<u8>(100000)
-  const got: u8[] = []
-  const len: i32 = toI32(src.length)
-  reader.startZlib()
-  let used: i32 = reader.feed(src, 0, first)
-  let n: i32 = reader.read(out, 0, 100000)
-  while (n >= 0) {
-    for (let i: i32 = 0; i < n; i += 1) {
-      got.push(out[i])
-    }
-    if (n === GZIP_NEED_INPUT && used < len) {
-      used += reader.feed(src, used, len - used)
-    } else if (n === GZIP_NEED_INPUT) {
-      reader.endInput()
-    }
-    n = reader.read(out, 0, 100000)
-  }
-  return n === GZIP_END && same(got, want)
+  const got: Outcome = runFrom(reader, false, src, first, 1 << 20, 100000)
+  return got.code === GZIP_END && same(got.bytes, want)
 }
 
 /** How many cuts of `src` shorter than all of it end in another code than `DEFLATE_ERR_TRUNCATED`. */
