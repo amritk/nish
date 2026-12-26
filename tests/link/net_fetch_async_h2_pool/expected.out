@@ -8,9 +8,11 @@ PASS  with 4 streams open and 2 fetches waiting, 3 more are answered HTTP_E_POOL
 PASS  the 6 that ran or waited are answered, by one connection
 PASS  the 3 refused were never sent
 PASS  the pool takes fetches again once the line is empty
+PASS  a maxParked raised on a pool in use counts from the next fetch on
 PASS  a fetch that waits for another to open the connection counts as parked
 PASS  with maxParked 0 none waits
-PASS  when the one that opens the connection fails, each behind it tries for itself
+PASS  when the one that opens the connection fails, each fetch is answered HTTP_E_REFUSED
+PASS  a pool that lets none wait leaves no descriptor open
 PASS  after a GOAWAY mid-flight every fetch is answered, by two connections
 PASS  the unprocessed ones shared one fresh connection
 PASS  only the 10 the GOAWAY left unprocessed were sent again, POSTs, once each
@@ -44,6 +46,8 @@ PASS  and the next opens its own
 PASS  a stalled fetch times out while others on its connection are answered
 PASS  the others go on, on the same connection
 PASS  the connection outlives the fetch that gave up
+PASS  a connection that went silent takes no further fetch
+PASS  an answer read by the fetch that leaves wakes the one it is for
 PASS  8 bodies of 1 MB arrive whole over one connection
 PASS  8 POST bodies of 300 kB arrive whole over one connection
-48 checks passed, 0 failed
+52 checks passed, 0 failed

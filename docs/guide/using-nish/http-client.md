@@ -220,7 +220,10 @@ opens a connection of its own.
 - `dns` is not compared: a fetch with other resolver settings uses the
   connection already open.
 - A fetch that waits uses one file descriptor of its process until it is
-  answered.
+  answered, so with `ulimit -n` at 1024 fewer than 1,024 can wait: the rest
+  fail with `HTTP_E_IO`.
+- When a fetch times out and the server has sent nothing since it last made
+  progress, the connection takes no more fetches. The next opens a new one.
 
 An https server that picks HTTP/1.1 gets one connection for each fetch, closed
 once the body is read.
@@ -240,7 +243,8 @@ after its last.
 Each fetch made with a pool keeps some memory (about 6 KB over HTTP/2 and 21 KB
 over plain http) until the function that made the pool returns. In a program
 that runs for a long time, make the pool in the function that runs one batch of
-fetches, not once in `main`.
+fetches, not once in `main`, and call `pool.close()` before it returns: a pool
+that is dropped without it leaves its idle connections open.
 
 `fetch` does not run under `--emit-ts`: it waits on its socket with
 `nish:async`'s `readable` and `writable`, which `nish --emit-ts` refuses with

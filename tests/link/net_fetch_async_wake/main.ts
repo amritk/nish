@@ -90,7 +90,7 @@ async function trial(name: string, mode: i32): Promise<void> {
     first = 4
   }
   for (let i: i32 = first; i < TASKS; i += 1) {
-    spawn(alone(w, i, mode === FIRST_TIMES_OUT && i === 0 ? 60 : patience))
+    spawn(alone(w, i, mode === FIRST_TIMES_OUT && i === 0 ? 500 : patience))
   }
   // Every task has parked. Nothing arrives for a while, and no task may run in it.
   await sleep(20)
@@ -102,7 +102,7 @@ async function trial(name: string, mode: i32): Promise<void> {
     cancel(w.ids[0])
   }
   if (mode === FIRST_TIMES_OUT) {
-    await sleep(60)
+    await sleep(500)
   }
   if (mode === HALF_CANCELLED) {
     for (let i: i32 = 0; i < TASKS / 2; i += 1) {

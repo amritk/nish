@@ -563,7 +563,8 @@ An https connection on which the server chose HTTP/2 is shared: fetches to
 one origin run on it at the same time, as many as the server allows and no
 more than 100. A fetch past that waits until another ends, and so does one
 that finds the connection still being opened; `maxParked` bounds how many
-wait.
+wait. Once a fetch times out and the server has sent nothing since that fetch
+last made progress, the connection takes no more fetches.
 
 Fetches share a connection only when their origin, proxy, trust roots,
 distrusted keys, outbound policy and response header limit are all the same.
@@ -571,7 +572,8 @@ An https connection that speaks HTTP/1.1 is not kept.
 
 What a fetch allocates while it is handed a pool is freed when the function
 that made the pool returns, not when the fetch ends. A program that fetches
-for as long as it runs makes a new pool for each batch of work.
+for as long as it runs makes a new pool for each batch of work, and calls
+`close()` on it before the function that made it returns.
 
 ```ts
 class FetchPool
@@ -581,7 +583,7 @@ class FetchPool
 | --- | --- |
 | `new FetchPool(maxIdlePerOrigin: i32 = 4)` | An empty pool. |
 | `maxIdlePerOrigin: i32` | The most idle connections kept for one route (origin, or proxy). |
-| `maxParked: i32` | The most fetches that wait for one shared HTTP/2 connection, 1024 unless set; the next is answered `HTTP_E_POOL_FULL`. |
+| `maxParked: i32` | The most fetches that wait for one shared HTTP/2 connection, 1024 unless set; the next is answered `HTTP_E_POOL_FULL`. Each that waits uses a file descriptor, so a process allowed fewer runs out of those first, and the fetch is answered `HTTP_E_IO`. |
 | `close(): void` | Closes every idle connection; the pool can still keep new ones. A shared connection in use takes no further fetch, and closes when its last ends. |
 | `idle(): i32` | How many idle connections the pool holds, shared ones without a fetch included. |
 

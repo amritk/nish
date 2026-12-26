@@ -3,10 +3,10 @@
 // re-runs itself as the client, with `https_proxy` naming their proxy. The
 // servers count connections and write down every request that arrives, so
 // "one connection" and "sent once" are their answer, not the client's.
-import { awaitAll } from "nish:async"
-import { writeFileSync } from "nish:fs"
+import { awaitAll, sleep } from "nish:async"
+import { readdirSync, writeFileSync } from "nish:fs"
 import { netClose, netLocalPort, tcpListen } from "nish:net"
-import { spawn as spawnProcess } from "nish:process"
+import { monotonicNanos, spawn as spawnProcess } from "nish:process"
 import { FetchPool, HTTP_E_REFUSED, HTTP_E_NONE, HTTP_E_POOL_FULL, HTTP_E_READ_TIMEOUT, HttpOptions, RequestInit, fetch } from "nish/net/fetch"
 import { OutboundPolicy } from "nish/net/outbound"
 import { strangerRootPem, trustedRootPem } from "../net_http_fetch_tls/certs"
@@ -204,6 +204,22 @@ async function parking(t: Tally, narrow: string, options: HttpOptions): Promise<
   t.check(unsent === 3, "the 3 refused were never sent")
   const again: i32 = await together(first, 1)
   t.check(again === 1 && first.conns[0] === b.conns[0], "the pool takes fetches again once the line is empty")
+
+  const more: FetchPool = new FetchPool()
+  more.maxParked = 2
+  const c: Batch = new Batch(`${narrow}/echo/`, options, more)
+  await together(c, 1)
+  await together(c, 28)
+  const turned: i32 = c.ended(HTTP_E_POOL_FULL)
+  more.maxParked = 40
+  const all: i32 = await together(c, 28)
+  t.check(turned > 0 && all === 28 && c.links() === 1, "a maxParked raised on a pool in use counts from the next fetch on")
+}
+
+/** How many descriptors this process has open. */
+const descriptors = (): i32 => {
+  const all = readdirSync("/proc/self/fd")
+  return all.ok ? toI32(all.value.length) : -1
 }
 
 /** A pool with no connection yet: the fetches behind the one that opens it wait too. */
@@ -225,7 +241,18 @@ async function opening(t: Tally, wide: string, options: HttpOptions): Promise<vo
   netClose(gone)
   const d: Batch = new Batch(`https://127.0.0.1:${port}/`, options, new FetchPool())
   const up: i32 = await together(d, 6)
-  t.check(up === 0 && d.ended(HTTP_E_REFUSED) === 6, "when the one that opens the connection fails, each behind it tries for itself")
+  t.check(up === 0 && d.ended(HTTP_E_REFUSED) === 6, "when the one that opens the connection fails, each fetch is answered HTTP_E_REFUSED")
+
+  const before: i32 = descriptors()
+  for (let i: i32 = 0; i < 5; i += 1) {
+    const each: FetchPool = new FetchPool()
+    each.maxParked = 0
+    const e: Batch = new Batch(`${wide}/echo/`, options, each)
+    await together(e, 2)
+    each.close()
+  }
+  const after: i32 = descriptors()
+  t.check(said(`${before} descriptors, then ${after}`, before > 0 && before === after), "a pool that lets none wait leaves no descriptor open")
 }
 
 async function leaving(t: Tally, wide: string, options: HttpOptions): Promise<void> {
@@ -350,9 +377,39 @@ async function stalling(t: Tally, wide: string, pem: string): Promise<void> {
   stalled.texts = [""]
   const [none, n] = await awaitAll(one(stalled, 0), busy(others, stalled))
   t.check(said(`${n} ${stalled.codes[0]} ${stalled.texts[0]} ${others.texts[0]}`, none === 0 && stalled.codes[0] === HTTP_E_READ_TIMEOUT), "a stalled fetch times out while others on its connection are answered")
-  t.check(n > 3 && others.conns[0] === link, "the others go on, on the same connection")
+  t.check(n > 3 && n < 100000 && others.conns[0] === link, "the others go on, on the same connection")
   await together(others, 1)
   t.check(others.conns[0] === link, "the connection outlives the fetch that gave up")
+
+  const silent: FetchPool = new FetchPool()
+  const quiet: Batch = new Batch(`${wide}/echo/`, options, silent)
+  await together(quiet, 1)
+  const old: string = quiet.conns[0]
+  const mute: Batch = new Batch(`${wide}/mute/`, options, silent)
+  await together(mute, 2)
+  const next: i32 = await together(quiet, 1)
+  t.check(said(`${mute.codes[0]} ${quiet.texts[0]}`, mute.ended(HTTP_E_READ_TIMEOUT) === 2 && next === 1 && quiet.conns[0] !== old), "a connection that went silent takes no further fetch")
+}
+
+/** Asks for the second record of `/split` once the first has been read. */
+async function rest(url: string, options: HttpOptions): Promise<i32> {
+  await sleep(200)
+  await ask(url, options)
+  return 0
+}
+
+/** One record that ends an answer and holds the next one whole, read by the fetch that is then done. */
+async function splitting(t: Tally, wide: string, pem: string): Promise<void> {
+  const options: HttpOptions = trusting(pem)
+  options.readTimeoutMs = 4000
+  const pool: FetchPool = new FetchPool()
+  await together(new Batch(`${wide}/echo/`, options, pool), 1)
+  const b: Batch = new Batch(`${wide}/split/`, options, pool)
+  const start: i64 = monotonicNanos()
+  const [done, _] = await awaitAll(together(b, 2), rest(`${wide}/rest`, options))
+  const ms: i64 = (monotonicNanos() - start) / toI64(1000000)
+  const whole: i32 = toI32(b.texts[0].length) + toI32(b.texts[1].length)
+  t.check(said(`${done} answered, ${whole} bytes, ${ms} ms`, done === 2 && whole === 24365 && ms < toI64(3000)), "an answer read by the fetch that leaves wakes the one it is for")
 }
 
 async function bodies(t: Tally, wide: string, options: HttpOptions): Promise<void> {
@@ -400,6 +457,7 @@ async function client(widePort: i32, narrowPort: i32, pem: string, otherPem: str
   await keys(t, widePort, narrow, pem, otherPem)
   await unkept(t, wide, options)
   await stalling(t, wide, pem)
+  await splitting(t, wide, pem)
   await bodies(t, wide, options)
   console.log(`${t.passed} checks passed, ${t.failed} failed`)
   return t.failed === 0 ? 0 : 1

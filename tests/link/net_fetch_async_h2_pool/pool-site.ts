@@ -10,8 +10,12 @@
 // answer those alone; every later connection answers it as usual. `/refuse/…`
 // is reset with REFUSED_STREAM, `/refuse-once/…` the first time its path is
 // asked for, and `/broken/…` with INTERNAL_ERROR. The Nth `/drop-N/…` drops its
-// connection, unanswered. `/silent/…` never answers. `/big-N/…` is N bytes. Any
-// other path answers its request line and what its body summed to.
+// connection, unanswered. `/silent/…` never answers, and `/mute/…` stops its
+// connection answering anything again. `/big-N/…` is N bytes. Two `/split/…`
+// are answered in two TLS records: the first ends inside the first one's body,
+// and the second, sent when `/rest` is asked for, holds the end of that body
+// and the whole of the other answer. Any other path answers its request line
+// and what its body summed to.
 //
 // `/log` answers the requests written down since the last time it was asked,
 // one `path` a line and never `/flat`, and `/stats` the connections that were opened since then,
@@ -80,6 +84,8 @@ class Link {
   open: Exchange[] = []
   /** Set once it has sent a GOAWAY: a request above it is not answered. */
   last: i32 = 0x7fffffff
+  /** Set by `/mute`. */
+  mute: boolean = false
 }
 
 export class PoolSite {
@@ -99,6 +105,9 @@ export class PoolSite {
   peak: i32 = 0
   left: boolean = false
   freed: boolean = false
+  /** The slot that owes the second record of `/split`, and that record. */
+  splitSlot: i32 = -1
+  splitRest: u8[] = []
 
   constructor(loop: i32, index: i32, streams: i32) {
     const none: u8[] = []
@@ -293,8 +302,20 @@ export class PoolSite {
     if (path !== "/flat") {
       this.log = `${this.log}${e.method} ${path}\n`
     }
-    if (e.stream > link.last || path.startsWith("/silent")) {
+    link.mute = link.mute || path.startsWith("/mute/")
+    if (e.stream > link.last || link.mute || path.startsWith("/silent")) {
       return
+    }
+    if (path.startsWith("/split/")) {
+      e.held = true
+      if (this.waiting("/split/") === 2) {
+        this.split(slot, link)
+      }
+      return
+    }
+    if (path === "/rest" && this.splitSlot >= 0) {
+      this.raw(this.splitSlot, this.splitRest)
+      this.splitSlot = -1
     }
     if (path.startsWith("/hold-") && !this.freed) {
       e.held = true
@@ -339,9 +360,40 @@ export class PoolSite {
     link.last = last
     // Behind the server's back: its own `goaway` names the last it read.
     const frame: u8[] = [0, 0, 8, 7, 0, 0, 0, 0, 0, 0, 0, toU8(last / 256), toU8(last % 256), 0, 0, 0, 0]
+    this.raw(slot, frame)
+  }
+
+  /** Sends `bytes` as one TLS record, past the server's own HTTP/2 connection. */
+  raw(slot: i32, bytes: u8[]): void {
     this.server.flush(slot)
-    this.server.tls.connection(slot).write(frame, 0, toI32(frame.length))
+    this.server.tls.connection(slot).write(bytes, 0, toI32(bytes.length))
     this.server.tls.flush(slot)
+  }
+
+  /** Answers the two open `/split` requests, but keeps the second record back for `/rest`. */
+  split(slot: i32, link: Link): void {
+    const both: u8[] = []
+    for (const e of link.open) {
+      if (e.path.startsWith("/split/")) {
+        // The first body is 16000 bytes; the second fills the record: 8000 + 10 + 9 + 8365 = 16384.
+        const length: i32 = both.length === 0 ? 16000 : 8365
+        // HEADERS with END_HEADERS and `:status: 200`, then DATA with END_STREAM.
+        for (const b of [toI32(0), 0, 1, 1, 4, 0, 0, e.stream / 256, e.stream % 256, 0x88]) {
+          both.push(toU8(b))
+        }
+        for (const b of [toI32(0), length / 256, length % 256, 0, 1, 0, 0, e.stream / 256, e.stream % 256]) {
+          both.push(toU8(b))
+        }
+        for (let i: i32 = 0; i < length; i += 1) {
+          both.push(toU8(120))
+        }
+        e.held = false
+        e.done = true
+      }
+    }
+    this.raw(slot, both.slice(0, 8019))
+    this.splitSlot = slot
+    this.splitRest = both.slice(8019)
   }
 }
 

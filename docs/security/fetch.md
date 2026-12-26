@@ -341,19 +341,32 @@ were sent again, POSTs, once each`, `one refused twice is an error`, `POST
 request processed twice, at most.
 
 **What one fetch can do to another.** Every fetch on the connection reads for
-all of them, so one that ends early hands the socket on
-(`tests/link/net_fetch_async_wake`, where the control without the hand-off
-leaves 299 of 300 tasks waiting). A stalled fetch ends alone at its
+all of them, so one that ends early hands the socket on (`the others go on, on
+the same connection`). `tests/link/net_fetch_async_wake` is a model of that
+hand-off, not a run of `fetch.ts`: it cancels and times out the reading task,
+and its control without the hand-off leaves 299 of 300 tasks waiting. A fetch that
+leaves hands on what it had read (`an answer read by the fetch that leaves wakes
+the one it is for`).
+
+A stalled fetch ends alone at its
 `readTimeoutMs`, which bytes for other streams do not start again (`a stalled
 fetch times out while others on its connection are answered`, `the others go on,
-on the same connection`). A server that breaks the connection fails every fetch
+on the same connection`).
+
+**When a connection is given up.** A fetch that times out takes the connection
+out of the pool when the server has sent nothing since that fetch last moved (`a
+connection that went silent takes no further fetch`). A server that breaks the connection fails every fetch
 on it.
 
 **What it costs, recorded open.** A shared connection holds three descriptors
 and each waiting fetch one more, so a program that parks many needs a matching
-`ulimit -n`. A fetch handed a pool keeps about 6 KB (21 KB over plain http)
+`ulimit -n`: past it a fetch fails with `HTTP_E_IO` before `maxParked` is
+reached.
+
+A fetch handed a pool keeps about 6 KB (21 KB over plain http)
 until the function that made the pool returns: a loop that never ends should
-make a pool for each batch. `tests/link/net_fetch_async_h2_pool_flat` shows that
+make a pool for each batch, and `close()` it, since a dropped pool leaves its
+idle connections and their descriptors open. `tests/link/net_fetch_async_h2_pool_flat` shows that
 form flat over 40 pools of 100 fetches; one pool held for the whole program
 grows.
 

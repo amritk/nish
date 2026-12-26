@@ -4514,9 +4514,9 @@ class HttpClientMux {
     return (this.blocked && !this.writing) || (!this.h2.pending() && !this.reading && !this.eof && !this.dead)
   }
 
-  /** Wakes the tasks that could take a role left open. */
+  /** Wakes the tasks that could take a role left open, or what was read and not looked at. */
   pass(): void {
-    if (!this.uncovered()) {
+    if (!this.uncovered() && !this.h2.pending()) {
       return
     }
     if (this.bell.waiters > 0) {
@@ -4627,15 +4627,16 @@ class HttpClientOrigin {
 
   /** Takes a place at the end of the line; 0 when `max` wait already. */
   enqueue(max: i32): i64 {
-    if (max > 0 && toI32(this.tickets.length) === 0) {
-      this.tickets = new Array<i64>(max)
-    }
     const at: i32 = this.queued
-    if (at >= max || at < 0 || at >= toI32(this.tickets.length)) {
+    if (at >= max || at < 0) {
       return toI64(0)
     }
     this.lastTicket = this.lastTicket < HTTP_CLIENT_NEVER ? this.lastTicket + toI64(1) : toI64(1)
-    this.tickets[at] = this.lastTicket
+    if (at < toI32(this.tickets.length)) {
+      this.tickets[at] = this.lastTicket
+    } else {
+      this.tickets.push(this.lastTicket)
+    }
     this.queued = at + 1
     return this.lastTicket
   }
@@ -4690,7 +4691,8 @@ class HttpClientOrigin {
  * one origin run on it at the same time, as many as the server allows and no
  * more than 100. A fetch past that waits until another ends, and so does one
  * that finds the connection still being opened; `maxParked` bounds how many
- * wait.
+ * wait. Once a fetch times out and the server has sent nothing since that fetch
+ * last made progress, the connection takes no more fetches.
  *
  * Fetches share a connection only when their origin, proxy, trust roots,
  * distrusted keys, outbound policy and response header limit are all the same.
@@ -4698,14 +4700,17 @@ class HttpClientOrigin {
  *
  * What a fetch allocates while it is handed a pool is freed when the function
  * that made the pool returns, not when the fetch ends. A program that fetches
- * for as long as it runs makes a new pool for each batch of work.
+ * for as long as it runs makes a new pool for each batch of work, and calls
+ * `close()` on it before the function that made it returns.
  */
 export class FetchPool {
   /** The most idle connections kept for one route (origin, or proxy). */
   maxIdlePerOrigin: i32
   /**
    * The most fetches that wait for one shared HTTP/2 connection, 1024 unless
-   * set; the next is answered `HTTP_E_POOL_FULL`.
+   * set; the next is answered `HTTP_E_POOL_FULL`. Each that waits uses a file
+   * descriptor, so a process allowed fewer runs out of those first, and the
+   * fetch is answered `HTTP_E_IO`.
    */
   maxParked: i32 = 1024
   private origins: HttpClientOrigin[]
@@ -5059,7 +5064,15 @@ class HttpClientConn {
       refused = s.notProcessed
       mux.h2.leave(s)
     }
+    if (!mux.dead) {
+      // What this fetch read and never looked at may hold another's answer.
+      mux.h2.settle()
+    }
     mux.flush()
+    if (mux.h2.routed) {
+      mux.h2.routed = false
+      mux.bell.ring()
+    }
     mux.pass()
     mux.announce()
     const origin: HttpClientOrigin | null = mux.origin
@@ -5068,7 +5081,11 @@ class HttpClientConn {
       return
     }
     const last: boolean = origin.queued === 0 && mux.h2.count() === 0
-    if (refused || !mux.usable() || (last && !origin.keeps)) {
+    // A server silent since this fetch last moved may be gone: no other fetch should find out by waiting.
+    const { code } = this.fault
+    const silent: boolean =
+      (code === HTTP_E_READ_TIMEOUT || code === HTTP_E_TOTAL_TIMEOUT) && mux.heard <= this.heard
+    if (refused || silent || !mux.usable() || (last && !origin.keeps)) {
       origin.retire(mux)
     }
   }
@@ -5796,6 +5813,10 @@ const httpClientBeginAsync = async (
     const read: boolean = mux.refill()
     mux.h2.settle()
     const sent: boolean = mux.flush()
+    if (mux.h2.routed) {
+      mux.h2.routed = false
+      mux.bell.ring()
+    }
     if (conn.overdue()) {
       return false
     }
@@ -5879,10 +5900,6 @@ const httpClientJoinAsync = async (
         mux.flush()
       }
     }
-    if (!origin.gate.open()) {
-      answer = HTTP_CLIENT_ALONE
-      continue
-    }
     if (ticket === toI64(0)) {
       ticket = origin.enqueue(maxParked)
       if (ticket === toI64(0)) {
@@ -5893,6 +5910,11 @@ const httpClientJoinAsync = async (
         answer = -1
         continue
       }
+    }
+    // Opened by a fetch that has a place in line: leaving the line closes it.
+    if (!origin.gate.open()) {
+      answer = HTTP_CLIENT_ALONE
+      continue
     }
     // An opener has the connect timeout to come up with the connection; an
     // open one only has to go on answering somebody.
