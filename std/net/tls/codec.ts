@@ -2161,32 +2161,8 @@ export const tlsEncodeNewSessionTicket = (
   return out
 }
 
-/**
- * What a server's CertificateVerify signs (§4.4.3), in a fresh array
- * (`tlsWriteCertificateVerifyContent`).
- *
- * @param transcriptHash The whole transcript hash through the server's Certificate.
- * @returns The content to sign: 98 bytes of prefix, then the hash. It has no handshake header.
- */
-export const tlsCertificateVerifyContent = (transcriptHash: u8[]): u8[] => {
-  const none: u8[] = []
-  const length: i32 = toI32(transcriptHash.length)
-  const out: u8[] = tlsZeros(
-    tlsWriteCertificateVerifyContent(none, TLS_CODEC_FROM, transcriptHash, TLS_CODEC_FROM, length)
-  )
-  tlsWriteCertificateVerifyContent(out, TLS_CODEC_FROM, transcriptHash, TLS_CODEC_FROM, length)
-  return out
-}
-
-/**
- * What a client's CertificateVerify signs (§4.4.3), in a fresh array: `tlsCertificateVerifyContent`
- * with the context string "TLS 1.3, client CertificateVerify".
- *
- * @param transcriptHash The whole transcript hash through the client's own Certificate.
- * @returns The content to sign: 98 bytes of prefix, then the hash. It has no handshake header.
- */
-export const tlsClientCertificateVerifyContent = (transcriptHash: u8[]): u8[] => {
-  const context: string = "TLS 1.3, client CertificateVerify"
+/** `writeVerifyContent` for the side `context` names, over the whole of `transcriptHash`, into a fresh array. */
+const freshVerifyContent = (context: string, transcriptHash: u8[]): u8[] => {
   const none: u8[] = []
   const length: i32 = toI32(transcriptHash.length)
   const out: u8[] = tlsZeros(
@@ -2195,6 +2171,26 @@ export const tlsClientCertificateVerifyContent = (transcriptHash: u8[]): u8[] =>
   writeVerifyContent(out, TLS_CODEC_FROM, context, transcriptHash, TLS_CODEC_FROM, length)
   return out
 }
+
+/**
+ * What a server's CertificateVerify signs (§4.4.3), in a fresh array
+ * (`tlsWriteCertificateVerifyContent`).
+ *
+ * @param transcriptHash The whole transcript hash through the server's Certificate.
+ * @returns The content to sign: 98 bytes of prefix, then the hash. It has no handshake header.
+ */
+export const tlsCertificateVerifyContent = (transcriptHash: u8[]): u8[] =>
+  freshVerifyContent("TLS 1.3, server CertificateVerify", transcriptHash)
+
+/**
+ * What a client's CertificateVerify signs (§4.4.3), in a fresh array: `tlsCertificateVerifyContent`
+ * with the context string "TLS 1.3, client CertificateVerify".
+ *
+ * @param transcriptHash The whole transcript hash through the client's own Certificate.
+ * @returns The content to sign: 98 bytes of prefix, then the hash. It has no handshake header.
+ */
+export const tlsClientCertificateVerifyContent = (transcriptHash: u8[]): u8[] =>
+  freshVerifyContent("TLS 1.3, client CertificateVerify", transcriptHash)
 
 // ---------------------------------------------------------------------------
 // The client's half: the ClientHello it writes and the server flight it reads.

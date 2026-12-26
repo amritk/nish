@@ -19,7 +19,7 @@
 import { Secret, wipe } from "nish:secret"
 import { equalBytes } from "nish/bytes"
 import { p256PublicKey } from "nish/crypto/p256"
-import { x509ParseChain, x509ParseP256PrivateKey } from "nish/crypto/x509"
+import { X509Certificate, x509ParseChain, x509ParseP256PrivateKey } from "nish/crypto/x509"
 import { TlsClientCertificate } from "nish/net/tls/client"
 
 /** A typed zero: a bare literal is an `f64` under `--number-mode f64`. */
@@ -52,22 +52,20 @@ export const tlsClientCertificateFromPem = (
   chainPem: string,
   keyPem: string
 ): TlsClientCertificate | null => {
-  const chain: u8[][] = []
-  let point: u8[] = []
-  for (const certificate of x509ParseChain(chainPem) ?? []) {
-    if (toI32(chain.length) === 0 && certificate.p256) {
-      point = certificate.publicKey
-    }
-    chain.push(certificate.der)
-  }
-  if (toI32(point.length) === 0) {
+  const parsed: X509Certificate[] = x509ParseChain(chainPem) ?? []
+  if (parsed.length === 0 || !parsed[0].p256) {
     return null
   }
   const key: Secret<u8[]> | null = x509ParseP256PrivateKey(keyPem)
   if (key === null) {
     return null
   }
-  const own: TlsClientCertificate | null = keyIsFor(key, point) ? new TlsClientCertificate(chain, key) : null
+  const own: TlsClientCertificate | null = keyIsFor(key, parsed[0].publicKey)
+    ? new TlsClientCertificate(
+        parsed.map((certificate: X509Certificate): u8[] => certificate.der),
+        key
+      )
+    : null
   wipe(key)
   if (own !== null && !own.sendable()) {
     own.wipe()

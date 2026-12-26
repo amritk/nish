@@ -162,6 +162,7 @@ import {
   TLS_SECRET_SERVER_APPLICATION,
   TLS_SECRET_SERVER_HANDSHAKE,
   TlsSecretPool,
+  tlsHeldClone,
   tlsHeldCopyIn,
   tlsIsZeroSecret,
   tlsSignEcdsaP256,
@@ -212,15 +213,6 @@ const TLS_CLIENT_CERTIFICATE_VERIFY_MAX: i32 = 80
 /** The longest `server_name` a ClientHello carries: a DNS name's 253 characters, under the extension's own bound. */
 const TLS_CLIENT_SERVER_NAME_MAX: i32 = 253
 
-/** A fresh copy of `bytes`, for `expose` to run on a key. */
-const copyKey = (bytes: u8[]): u8[] => {
-  const copy: u8[] = new Array<u8>(toI32(bytes.length))
-  for (let k: i32 = 0; k < toI32(copy.length) && k < toI32(bytes.length); k++) {
-    copy[k] = bytes[k]
-  }
-  return copy
-}
-
 /** How many bytes `key` holds, for `expose` to run on it. */
 const keyLength = (key: u8[]): i32 => toI32(key.length)
 
@@ -246,7 +238,7 @@ export class TlsClientCertificate {
    */
   constructor(chain: u8[][], key: Secret<u8[]>) {
     this.chain = chain
-    this.key = secret(expose(key, copyKey))
+    this.key = secret(expose(key, tlsHeldClone))
   }
 
   /**

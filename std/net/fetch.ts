@@ -638,8 +638,6 @@ export class FetchSyncClient {
   private bodyOpen: boolean = false
   /** Whether the latest response's body is read through `decoder`. */
   private coded: boolean = false
-  /** Whether the hop being fetched offers the client certificate. */
-  private offers: boolean = false
   /** Whether the open connection was made for a hop that offered it. */
   private offered: boolean = false
   /** Whether this is `fetchSync`'s client, closed whole once its one body is done with. @internal */
@@ -708,7 +706,7 @@ export class FetchSyncClient {
     }
     const hop: HttpClientHop = new HttpClientHop(req.method, req.body, req.names, req.values)
     while (url !== null) {
-      this.offers = hop.offers && httpClientHasOwn(this.options)
+      this.own.choose(this.options, hop.offers)
       const res: HttpResponse | null = this.exchange(url, hop.method, hop.names, hop.values, hop.body)
       if (res === null) {
         return null
@@ -886,14 +884,14 @@ export class FetchSyncClient {
 
   /** Whether the open connection was offered the certificate this hop would offer, or none as this one. */
   private sameOwn(): boolean {
-    return this.offered === this.offers && (!this.offers || this.own.current(this.options))
+    return this.offered === this.own.offers && (!this.offered || this.own.current(this.options))
   }
 
   /** Reads the client certificate this hop offers, if any; false, with the error set, when it cannot be used. */
   private loadOwn(): boolean {
-    this.offered = this.offers
+    this.offered = this.own.offers
     const fault: HttpClientFault = new HttpClientFault()
-    if (!this.offers || this.own.load(this.options, fault)) {
+    if (this.own.load(this.options, fault)) {
       return true
     }
     this.fail(fault.code, fault.message)
@@ -914,8 +912,13 @@ export class FetchSyncClient {
       return false
     }
     const fault: HttpClientFault = new HttpClientFault()
-    const own: TlsClientCertificate | null = this.offers ? this.own.certificate : null
-    const conn: TlsRecordClient | null = httpClientTlsStart(host, early, this.options.http2, own, fault)
+    const conn: TlsRecordClient | null = httpClientTlsStart(
+      host,
+      early,
+      this.options.http2,
+      this.own.offer(),
+      fault
+    )
     if (conn === null) {
       this.fail(fault.code, fault.message)
       return false
@@ -2899,16 +2902,24 @@ const httpClientLoadTrust = (options: HttpOptions, fault: HttpClientFault): TlsC
   return trust
 }
 
-/** Whether `options` name a client certificate, or half of one. */
-const httpClientHasOwn = (options: HttpOptions): boolean =>
-  options.clientCertPemPath !== null || options.clientKeyPemPath !== null
-
 /** The client certificate `HttpOptions` names, kept from its first use until `wipe`. */
 class HttpClientOwn {
-  certificate: TlsClientCertificate | null = null
+  /** Whether the hop being fetched offers it. */
+  offers: boolean = false
+  private certificate: TlsClientCertificate | null = null
   /** The files `certificate` was read from. */
   private certPath: string = ""
   private keyPath: string = ""
+
+  /** Settles whether the next hop offers it: `options` name one, or half of one, and the hop `allowed` it. */
+  choose(options: HttpOptions, allowed: boolean): void {
+    this.offers = allowed && (options.clientCertPemPath !== null || options.clientKeyPemPath !== null)
+  }
+
+  /** What this hop's server is to be offered, once `load` has read it; null for none. */
+  offer(): TlsClientCertificate | null {
+    return this.offers ? this.certificate : null
+  }
 
   /** Whether `certificate` came from the files `options` name now, which are the caller's to change. */
   current(options: HttpOptions): boolean {
@@ -2923,12 +2934,12 @@ class HttpClientOwn {
   }
 
   /**
-   * Reads the certificate and key `options` name, unless they are the ones
-   * held. False with `fault` set when they are no usable pair. The key's text
+   * Reads the certificate and key `options` name, unless this hop offers none
+   * or they are the ones held. False with `fault` set when they are no usable pair. The key's text
    * is a string, which nothing can wipe (X509-7 in docs/security/crypto-x509.md).
    */
   load(options: HttpOptions, fault: HttpClientFault): boolean {
-    if (this.current(options)) {
+    if (!this.offers || this.current(options)) {
       return true
     }
     this.wipe()
@@ -4374,8 +4385,6 @@ class HttpClientConn {
   trust: TlsClientTrust | null = null
   /** The certificate the fetch's options give it, read before its first dial that may offer it. */
   own: HttpClientOwn
-  /** Whether the hop being fetched offers `own`. */
-  offers: boolean = false
 
   constructor(options: HttpOptions) {
     this.options = options
@@ -4607,8 +4616,13 @@ const httpClientSecureAsync = async (conn: HttpClientConn, host: string, early: 
     conn.fault.fail(HTTP_E_CERTIFICATE, "no trusted root certificates are loaded")
     return false
   }
-  const own: TlsClientCertificate | null = conn.offers ? conn.own.certificate : null
-  const tls: TlsRecordClient | null = httpClientTlsStart(host, early, conn.options.http2, own, conn.fault)
+  const tls: TlsRecordClient | null = httpClientTlsStart(
+    host,
+    early,
+    conn.options.http2,
+    conn.own.offer(),
+    conn.fault
+  )
   if (tls === null) {
     return false
   }
@@ -5097,7 +5111,7 @@ const httpClientOpenAsync = async (
       return false
     }
   }
-  if (secure && conn.offers && !conn.own.load(conn.options, conn.fault)) {
+  if (secure && !conn.own.load(conn.options, conn.fault)) {
     return false
   }
   const fd: i32 = await httpClientDialAsync(conn, way.dialHost, way.dialPort)
@@ -5388,7 +5402,7 @@ const httpClientFetchAsync = async (
   }
   const hop: HttpClientHop = new HttpClientHop(init.method, init.body, init.names, init.values)
   while (url !== null) {
-    conn.offers = hop.offers && httpClientHasOwn(options)
+    conn.own.choose(options, hop.offers)
     const res: FetchResponse | null = await httpClientExchangeAsync(
       conn,
       url,
