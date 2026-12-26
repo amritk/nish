@@ -4,6 +4,7 @@ PASS  left is right mirrored, sample for sample
 PASS  a click is heard at all
 PASS  a sound ahead is the same in both ears
 PASS  ahead and behind differ by 3 dB somewhere
+PASS  a sound behind is duller
 PASS  ahead and above do
 PASS  ahead and below do
 PASS  above and below do
@@ -11,6 +12,7 @@ PASS  behind and above do
 PASS  behind and below do
 PASS  a turned listener's right is turned with them
 PASS  one who lies on their left side hears the sky on the right
+PASS  how long a listener's forward and up are does not matter
 PASS  a sound loses 6 dB for each doubling of its distance
 PASS  and its highs fade faster
 PASS  a sound 343 m away is heard a second later
@@ -21,6 +23,7 @@ PASS  and duller at every step
 PASS  a tone that comes at 30 m/s is as much higher as Doppler says
 PASS  and one that goes is as much lower
 PASS  a leap across the map does not bend the pitch
+PASS  nor is anything heard of it
 PASS  a full turn in a second has no click over -60 dB on the left
 PASS  nor on the right
 PASS  a turn in twenty seconds has no click either
@@ -63,6 +66,7 @@ PASS  unless its priority is higher
 PASS  a lower priority does not help
 PASS  a voice that stops dies away
 PASS  in 5 ms
+PASS  and not sooner
 PASS  and its place is free
 PASS  a voice too quiet to hear is not mixed
 PASS  but it has moved on in its sound
@@ -78,6 +82,25 @@ PASS  a stopped one makes room
 PASS  only a live voice takes blocks
 PASS  a mix up to 0.79 is not touched
 PASS  one of eighty times full scale stays within it
+PASS  so does one of a hundred million times
+PASS  a voice hears nothing of the one that had its slot
+PASS  a leap from one ear to the other is spread out
+PASS  and from one speaker to the other
+PASS  so is a wall that comes down at once
+PASS  a change to speakers or headphones dips first, however small the mix
+PASS  back on headphones a sound is where it has gone to
+PASS  a rate a thousandth up is a clean tone
+PASS  as loud as it was
+PASS  a voice under way takes no slot by being a little louder
+PASS  it does by being half as loud again
+PASS  one that starts needs only be louder
+PASS  or of a higher priority
+PASS  a louder voice takes the slot of one with no priority
+PASS  and not of a quieter one that has it
+PASS  a voice that is put out dies away
+PASS  of two that wait, priority goes before loudness
+PASS  a bad sample harms no other voice
+PASS  a live voice too quiet to hear still plays through its blocks
 PASS  a bank of less than nothing is one of a second
 PASS  a sound that does not fit is refused
 PASS  so is an empty one
@@ -90,4 +113,4 @@ PASS  a sound that is not there is refused
 PASS  no handle is no voice
 PASS  and nothing played
 PASS  the names are as they were
-nish/sound/mixer: 92 passed, 0 failed, 0 skipped
+nish/sound/mixer: 115 passed, 0 failed, 0 skipped

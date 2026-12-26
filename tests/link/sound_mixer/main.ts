@@ -233,11 +233,34 @@ const ears = (t: Suite): void => {
   const below = clickAt(0.0, -1.0, 0.0)
   t.ok("a sound ahead is the same in both ears", apart(ahead.left, ahead.right) === 0.0)
   t.ok("ahead and behind differ by 3 dB somewhere", colour(ahead, behind) >= 3.0)
+  t.ok("a sound behind is duller", band(ahead.right, 8000.0, 16000.0) - band(behind.right, 8000.0, 16000.0) >= 4.0)
   t.ok("ahead and above do", colour(ahead, above) >= 3.0)
   t.ok("ahead and below do", colour(ahead, below) >= 3.0)
   t.ok("above and below do", colour(above, below) >= 3.0)
   t.ok("behind and above do", colour(behind, above) >= 3.0)
   t.ok("behind and below do", colour(behind, below) >= 3.0)
+}
+
+/** The loudest difference between two takes from frame `from` on. */
+const apartFrom = (a: Take, b: Take, from: i32): f64 => {
+  let most: f64 = 0.0
+  for (let i: i32 = from; i < toI32(a.left.length); i++) {
+    most = Math.max(most, Math.abs(sample(a.left, i) - sample(b.left, i)))
+    most = Math.max(most, Math.abs(sample(a.right, i) - sample(b.right, i)))
+  }
+  return most
+}
+
+/** A listener who turns a quarter to the right, told so in numbers `scale` times too long. */
+const turned = (scale: f64): Take => {
+  const world = small()
+  const take = new Take(8192)
+  world.playAt(world.addLoop(marked(4800), 0), 0.0, 0.0, -1.0, 1.0, SOUND_NOW)
+  world.listen(0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0)
+  take.until(world, 2048)
+  world.listen(0.0, 0.0, 0.0, scale, 0.0, 0.0, 0.0, scale, 0.0)
+  take.until(world, 8192)
+  return take
 }
 
 /** A listener who looks along +x, and one who lies on their left side. */
@@ -256,6 +279,7 @@ const listener = (t: Suite): void => {
   other.playAt(other.add(click(0.5)), 0.0, 1.0, 0.0, 1.0, SOUND_NOW)
   lying.until(other, 4096)
   t.ok("one who lies on their left side hears the sky on the right", apart(lying.right, plain.right) < 0.0001)
+  t.ok("how long a listener's forward and up are does not matter", apartFrom(turned(1.0), turned(1000.0), 0) === 0.0)
 }
 
 /** The answer to a click some way ahead. */
@@ -334,6 +358,7 @@ const movement = (t: Suite): void => {
   world.moveTo(voice, 0.0, 0.0, -10.0)
   take.until(world, 48000)
   t.nearF64("a leap across the map does not bend the pitch", pitchOf(spectrum(take.left, 20000), SOUND_RATE, 200.0, 5000.0), 1000.0, 1.0)
+  t.ok("nor is anything heard of it", beside(take.left, 1000.0, 3000, 48000) < 0.02)
 }
 
 const turning = (t: Suite): void => {
@@ -580,6 +605,7 @@ const giving = (t: Suite): void => {
   take.until(world, 4096)
   t.ok("a voice that stops dies away", beside(take.left, 1000.0, 200, 4096) < 0.005)
   t.ok("in 5 ms", loudnessDb(take.left, 2048, 2200) > -40.0 && loudnessDb(take.left, 2048 + 256, 4096) < -200.0)
+  t.ok("and not sooner", loudnessDb(take.left, 2048 + 132, 2048 + 190) > -20.0)
   t.ok("and its place is free", world.voiceCount() === 0)
 }
 
@@ -649,7 +675,183 @@ const loudest = (t: Suite): void => {
   const loud = new Take(4096)
   loud.until(world, 4096)
   t.ok("one of eighty times full scale stays within it", peakOf(loud.left) <= 1.0 && peakOf(loud.left) > 0.99)
+  const huge = new Take(2048)
+  world.playNote(world.addLoop(tone(48000, 1000.0, 100000.0), 0), 0, SOUND_NOW, 1.0, 1000.0, 1.0)
+  huge.until(world, 2048)
+  t.ok("so does one of a hundred million times", peakOf(huge.right) === 1.0)
 }
+
+/** A click behind, in a slot that a loud sound above has or has not just left. */
+const slotAfter = (used: boolean): Take => {
+  const world = small()
+  const take = new Take(8192)
+  const hum = world.addLoop(tone(4800, 1000.0, 0.7), 0)
+  const tap = world.add(click(0.5))
+  if (used) {
+    const voice = world.playAt(hum, 0.0, 1.0, 0.0, 1.0, SOUND_NOW)
+    take.until(world, 1024)
+    world.stop(voice)
+  }
+  take.until(world, 4096)
+  world.playAt(tap, 0.0, 0.0, 1.0, 1.0, SOUND_NOW)
+  take.until(world, 8192)
+  return take
+}
+
+
+/** A steady tone that is moved, hidden or heard another way at frame 4,096. */
+const jolt = (speakers: boolean, what: i32): f64 => {
+  const world = small()
+  const take = new Take(12000)
+  world.headphones(!speakers)
+  take.until(world, 1024)
+  const hum = world.addLoop(tone(48000, 500.0, 0.5), 0)
+  const voice = what === 1 ? world.playAt(hum, -1.0, 0.0, -1.0, 1.0, SOUND_NOW) : world.playAt(hum, -0.9, 0.0, 0.0, 1.0, SOUND_NOW)
+  take.until(world, 4096)
+  if (what === 0) {
+    world.moveTo(voice, 0.9, 0.0, 0.0)
+  } else if (what === 1) {
+    world.moveTo(voice, 1.0, 0.0, -1.0)
+  } else if (what === 2) {
+    world.occlude(voice, 1.0)
+  } else {
+    world.headphones(speakers)
+  }
+  while (take.taken() < 12000) {
+    take.more(world, what === 3 ? 16 : BLOCK)
+  }
+  return Math.max(beside(take.left, 500.0, 3000, 12000), beside(take.right, 500.0, 3000, 12000))
+}
+
+const smooth = (t: Suite): void => {
+  t.ok("a voice hears nothing of the one that had its slot", apartFrom(slotAfter(true), slotAfter(false), 4096) === 0.0)
+  t.ok("a leap from one ear to the other is spread out", jolt(false, 0) < 0.02)
+  t.ok("and from one speaker to the other", jolt(true, 1) < 0.002)
+  t.ok("so is a wall that comes down at once", jolt(false, 2) < 0.015)
+  t.ok("a change to speakers or headphones dips first, however small the mix", jolt(false, 3) < 0.008 && jolt(true, 3) < 0.008)
+
+  // Speakers, across to the other side, and headphones again.
+  const world = small()
+  const plain = small()
+  const take = new Take(24000)
+  const same = new Take(24000)
+  const voice = world.playAt(world.addLoop(tone(48000, 500.0, 0.5), 0), 1.0, 0.0, 0.0, 1.0, SOUND_NOW)
+  plain.playAt(plain.addLoop(tone(48000, 500.0, 0.5), 0), -1.0, 0.0, 0.0, 1.0, SOUND_NOW)
+  take.until(world, 4096)
+  world.headphones(false)
+  take.until(world, 5120)
+  world.moveTo(voice, -1.0, 0.0, 0.0)
+  take.until(world, 12032)
+  world.headphones(true)
+  take.until(world, 24000)
+  same.until(plain, 24000)
+  t.ok("back on headphones a sound is where it has gone to", apartFrom(take, same, 12288) === 0.0)
+
+  const drift = small()
+  const bent = new Take(24000)
+  drift.playNote(drift.addLoop(tone(48000, 1000.0, 0.5), 0), 0, SOUND_NOW, 1.001, 1.0, -1.0)
+  bent.until(drift, 24000)
+  t.ok("a rate a thousandth up is a clean tone", beside(bent.left, 1001.0, 200, 24000) < 0.000002)
+  t.nearF64("as loud as it was", loudnessDb(bent.left, 200, 24000) - loudnessDb(tone(24000, 1000.0, 0.5), 200, 24000), 0.0, 0.001)
+}
+
+/** Sixty-four notes on the left at a gain of 0.02, and what one on the right does beside them. */
+const beside64 = (priority: i32, gain: f64, waits: boolean): f64 => {
+  const world = small()
+  const take = new Take(12288)
+  const hum = world.addLoop(tone(48000, 500.0, 0.5), 0)
+  for (let i: i32 = 0; i < SOUND_HEARD; i++) {
+    world.playNote(hum, 0, SOUND_NOW, 1.0, 0.02, -1.0)
+  }
+  let voice: i32 = SOUND_NO_VOICE
+  if (waits) {
+    voice = world.playNote(hum, 0, SOUND_NOW, 1.0, 0.0, 1.0)
+  }
+  take.until(world, 2048)
+  if (waits) {
+    world.setVolume(voice, gain)
+  } else {
+    voice = world.playNote(hum, 0, SOUND_NOW, 1.0, gain, 1.0)
+  }
+  world.setPriority(voice, priority)
+  take.until(world, 12288)
+  return loudnessDb(take.right, 8192, 12288)
+}
+
+const ranks = (t: Suite): void => {
+  t.ok("a voice under way takes no slot by being a little louder", beside64(0, 0.024, true) < -200.0)
+  t.ok("it does by being half as loud again", beside64(0, 0.034, true) > -45.0)
+  t.ok("one that starts needs only be louder", beside64(0, 0.024, false) > -45.0 && beside64(0, 0.01, false) < -200.0)
+  t.ok("or of a higher priority", beside64(1, 0.01, false) > -52.0)
+  // A quiet voice of a higher priority holds its slot while a louder one takes another.
+  const world = small()
+  const take = new Take(12288)
+  const hum = world.addLoop(tone(48000, 500.0, 0.5), 0)
+  const held = world.playNote(hum, 0, SOUND_NOW, 1.0, 0.01, 1.0)
+  world.setPriority(held, 1)
+  for (let i: i32 = 1; i < SOUND_HEARD; i++) {
+    world.playNote(hum, 0, SOUND_NOW, 1.0, 0.02, -1.0)
+  }
+  // Twenty turns of the tone, so the newcomer is in step with the rest.
+  take.until(world, 1920)
+  world.playNote(hum, 0, SOUND_NOW, 1.0, 0.2, -1.0)
+  take.until(world, 12288)
+  t.nearF64("a louder voice takes the slot of one with no priority", loudnessDb(take.left, 8160, 12288) - loudnessDb(take.left, 960, 1920), 1.16, 0.05)
+  t.ok("and not of a quieter one that has it", loudnessDb(take.right, 8192, 12288) > -52.0)
+  // The one that is put out here is by far the loudest, so that a cut would be heard.
+  const crowd = small()
+  const last = new Take(8192)
+  const loud = crowd.playNote(crowd.addLoop(tone(48000, 1000.0, 0.5), 0), 0, SOUND_NOW, 1.0, 1.0, 1.0)
+  crowd.setPriority(loud, -1)
+  const rest = crowd.addLoop(tone(48000, 500.0, 0.5), 0)
+  for (let i: i32 = 1; i < SOUND_HEARD; i++) {
+    crowd.playNote(rest, 0, SOUND_NOW, 1.0, 0.02, -1.0)
+  }
+  last.until(crowd, 1930)
+  crowd.playNote(rest, 0, SOUND_NOW, 1.0, 0.02, -1.0)
+  last.until(crowd, 8192)
+  t.ok("a voice that is put out dies away", beside(last.right, 1000.0, 200, 8192) < 0.005 && loudnessDb(last.right, 4096, 8192) < -200.0)
+  // Of two that wait, the one of the higher priority is taken first.
+  const queue = small()
+  const taken = new Take(12288)
+  const low = queue.addLoop(tone(48000, 500.0, 0.5), 0)
+  for (let i: i32 = 0; i < SOUND_HEARD; i++) {
+    queue.playNote(low, 0, SOUND_NOW, 1.0, 0.02, -1.0)
+  }
+  taken.until(queue, 1920)
+  queue.setPriority(queue.playNote(low, 0, SOUND_NOW, 1.0, 0.5, -1.0), -1)
+  queue.setPriority(queue.playNote(low, 0, SOUND_NOW, 1.0, 0.01, 1.0), 1)
+  taken.until(queue, 12288)
+  t.ok("of two that wait, priority goes before loudness", loudnessDb(taken.right, 8192, 12288) > -52.0)
+}
+
+const spoilt = (t: Suite): void => {
+  const bad = marked(1000)
+  set(bad, 100, NAN)
+  set(bad, 900, INFINITE)
+  const good = marked(2048)
+  const world = small()
+  const take = new Take(2048)
+  world.headphones(false)
+  take.until(world, 512)
+  world.playNote(world.addLoop(good, 0), 0, SOUND_NOW, 1.0, 1.0, 1.0)
+  world.playNote(world.addLoop(bad, 0), 0, SOUND_NOW, 1.0, 1.0, -1.0)
+  world.pushLive(world.playLive(-1.0, 0.0, 0.0, 1.0), bad, 1000)
+  take.until(world, 2048)
+  let same = true
+  for (let i: i32 = 0; i < 1024; i++) {
+    same = same && sample(take.right, plus(512, i)) === sample(good, i)
+  }
+  t.ok("a bad sample harms no other voice", same)
+
+  const idle = small()
+  const none = new Take(2048)
+  const voice = idle.playLive(1.0, 0.0, 0.0, 0.0)
+  idle.pushLive(voice, marked(1000), 1000)
+  none.until(idle, 1024)
+  t.ok("a live voice too quiet to hear still plays through its blocks", idle.liveHeld(voice) === 0)
+}
+
 
 /** Every call with a value that makes no sense. The mix has to stay a mix. */
 const nonsense = (t: Suite): void => {
@@ -737,6 +939,9 @@ export const main = (): i32 => {
   unheard(t)
   live(t)
   loudest(t)
+  smooth(t)
+  ranks(t)
+  spoilt(t)
   nonsense(t)
   return t.done()
 }

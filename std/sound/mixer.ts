@@ -56,8 +56,8 @@ import {
   extract,
   f32x4,
   gt,
-  le,
   loadF32x4,
+  max,
   mul,
   select,
   splatF32x4,
@@ -793,12 +793,11 @@ const hush = (out: f32[]): void => {
   }
 }
 
-/** The largest sample of a block, whichever way it goes. What is not a number does not count. */
+/** The largest sample of a block, whichever way it goes. */
 const peakOf = (xs: f32[], frames: i32): f32 => {
   let peak = splatF32x4(0.0)
   for (let i: i32 = 0; i < frames && i <= toI32(xs.length) - 4; i += 4) {
-    const x = abs(loadF32x4(xs, i))
-    peak = select(gt(x, peak), x, peak)
+    peak = max(peak, abs(loadF32x4(xs, i)))
   }
   return Math.max(Math.max(extract(peak, 0), extract(peak, 1)), Math.max(extract(peak, 2), extract(peak, 3)))
 }
@@ -806,22 +805,20 @@ const peakOf = (xs: f32[], frames: i32): f32 => {
 /**
  * Bend what is above the knee so that nothing reaches full scale: above it, a
  * sample `u` knees-to-full over the knee becomes `u / (1 + u)` of the way. The
- * two halves meet with the same slope. What is not a number is silence.
+ * two halves meet with the same slope.
  */
 const limit = (xs: f32[]): void => {
   const knee = splatF32x4(KNEE)
   const room = splatF32x4(toF32(1.0) - KNEE)
   const one = splatF32x4(1.0)
   const none = splatF32x4(0.0)
-  const most = splatF32x4(SAMPLE_LIMIT)
   for (let i: i32 = 0; i <= toI32(xs.length) - 4; i += 4) {
     const x = loadF32x4(xs, i)
     const size = abs(x)
     const u = div(sub(size, knee), room)
     const bent = add(knee, mul(room, div(u, add(u, one))))
     const sign = select(gt(x, none), one, splatF32x4(-1.0))
-    const held = select(gt(size, knee), mul(sign, bent), x)
-    store(select(le(size, most), held, none), xs, i)
+    store(select(gt(size, knee), mul(sign, bent), x), xs, i)
   }
 }
 
@@ -948,7 +945,7 @@ export class SoundWorld {
         if (from >= 0 && from < toI32(bank.length) && to >= 0 && to < toI32(bank.length)) {
           bank[to] = bank[from]
         }
-        at = at + 1 < length ? at + 1 : loop
+        at = at + 1
       }
     }
     const sound = this.sounds[id]
@@ -1470,7 +1467,10 @@ export class SoundWorld {
    *   between -1 and 1. Up to 0.8 it is the plain sum, and above that it is
    *   bent so that it never passes 1
    * @param frames how many frames of two samples; any number, though 128 at a
-   *   time costs least. No more are mixed than `out` holds
+   *   time is best. It costs least, and a voice's new volume or place is
+   *   reached across one call or 128 frames, whichever is shorter, so a change
+   *   in a much smaller call is a sharper one. No more are mixed than `out`
+   *   holds
    */
   mix(out: Float32Array, frames: i32): void {
     const all: i32 = Math.min(frames, toI32(out.length) >> 1)
