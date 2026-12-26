@@ -5410,26 +5410,26 @@ export const workflowPermissionsSections = async () => {
     )
 
     // playground.yml's build runs on a pull request that touches a file it
-    // reads. The reads come from the job's own text: each script its steps name
-    // and what that script runs, build.mjs's imports, and each path build.mjs
-    // joins to the root (a directory counts whole). The compiler's two config
-    // files and the lock are named here, because it finds them by itself.
+    // reads. The job runs playground/cloudflare.sh, the command Cloudflare
+    // deploys the site with, so the reads come from that script's text: each
+    // script it runs, build.mjs's imports, and each path build.mjs joins to the
+    // root (a directory counts whole). The compiler's two config files and the
+    // lock are named here, because it finds them by itself.
     const playgroundYml = fs.readFileSync(path.join(root, ".github", "workflows", "playground.yml"), "utf8")
     const playgroundPaths = ciScope.workflowPaths(playgroundYml)
     const siteJob = ciJob(playgroundYml, "build")
-    const siteScripts = [
-      ...siteJob.matchAll(/^ {8,}(?:run: )?(?:bash|node|\.) ([\w./-]+\.(?:sh|mjs))/gm),
-    ].map((m) => m[1])
-    const siteActions = [...siteJob.matchAll(/uses: \.\/(\.github\/actions\/[\w-]+)$/gm)].map((m) => m[1])
+    const siteCommand = fs.readFileSync(path.join(root, "playground", "cloudflare.sh"), "utf8")
+    const siteScripts = [...siteCommand.matchAll(/^(?:bash|node|\.) ([\w./-]+\.(?:sh|mjs))/gm)].map(
+      (m) => m[1]
+    )
     const siteBuild = fs.readFileSync(path.join(root, "playground", "build.mjs"), "utf8")
     const siteJoins = [...siteBuild.matchAll(/join\(root, ((?:"[^"]+"(?:, )?)+)/g)]
       .map((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((part) => part[1]).join("/"))
       .filter((f) => f !== "build" && !f.startsWith("build/"))
     const siteReads = [
       ".github/workflows/playground.yml",
+      "playground/cloudflare.sh",
       ...siteScripts,
-      ...siteActions.flatMap((dir) => filesUnder(dir)),
-      ".github/apt-mirror.sh",
       "install.sh",
       ...["build.mjs", "page/main.mjs", "worker/build.mjs", "worker/run.mjs"].flatMap((f) => [
         ...importsOf(`playground/${f}`),
@@ -5446,7 +5446,6 @@ export const workflowPermissionsSections = async () => {
       ["scripts/fetch-seed.sh", "scripts/nish-compiler.sh", "playground/build.mjs"].every((f) =>
         siteScripts.includes(f)
       ) &&
-        siteActions.length > 0 &&
         ["scripts/build.sh", "src/compile.ts", "std"].every((f) => siteJoins.includes(f)) &&
         ["web/wasi.mjs", "examples/gfx/demos/headers.mjs"].every((f) => siteReads.includes(f)) &&
         siteMisses.length === 0,
@@ -5455,136 +5454,50 @@ export const workflowPermissionsSections = async () => {
         : `missing: ${siteMisses.join(", ") || "none"}; scripts ${siteScripts.join(", ")}; joins ${siteJoins.join(", ")}`
     )
 
-    // The Cloudflare token (SC-36 in docs/security/supply-chain.md) reaches one
-    // step: the deploy job's last, after wrangler is installed without scripts.
-    // `deploy` is an input no pull request can set, and the job's `if:` refuses
-    // a pull request besides.
+    // Cloudflare builds and deploys the site itself (SC-36 in
+    // docs/security/supply-chain.md), so the pull request's build is the proof
+    // that its command works: the job runs that script and nothing else, on the
+    // Ubuntu release the script unpacks packages for.
     const uncommented = (text) => text.replace(/^\s*#.*$/gm, "")
-    const siteYml = uncommented(playgroundYml)
-    const siteDeploy = ciJob(playgroundYml, "deploy")
-    const deploySteps = stepsOf(siteDeploy)
-    const lastStep = deploySteps.at(-1) ?? ""
-    const tokenUses = (siteYml.match(/\bsecrets\b(?!:)/g) ?? []).length
-    /** A step's `run: |` script, its YAML indent off. A step without one reads as `exit 0`, which fails its check. */
-    const runScriptOf = (step) =>
-      /^ {8}run: \|\n((?: {10}.*\n?|\n)+)/m.exec(step)?.[1].replace(/^ {10}/gm, "") ?? "exit 0"
+    const siteRuns = [...uncommented(siteJob).matchAll(/^ {6,8}(?:- )?run: (.*)$/gm)].map((m) => m[1])
     check(
-      "playground.yml: only the last step of `deploy` sees the Cloudflare secrets, and no pull request runs it",
-      /^ {4}if: \$\{\{ inputs\.deploy && github\.event_name != 'pull_request' \}\}$/m.test(siteDeploy) &&
-        tokenUses === 2 &&
-        /^ {10}CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}$/m.test(lastStep) &&
-        /^ {10}CLOUDFLARE_ACCOUNT_ID: \$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}$/m.test(lastStep) &&
-        /wrangler\.js pages deploy /.test(lastStep) &&
-        !/wrangler(?:\.js)? pages deploy /.test(siteYml.replace(lastStep, "")) &&
-        deploySteps.some((s) => /^ {8}run: npm ci --ignore-scripts --prefix playground\/deploy$/m.test(s)) &&
-        !/npx|npm (?:i|install|exec)\b/.test(siteYml),
-      `secrets named ${tokenUses} times; the last deploy step:\n${lastStep}`
+      "playground.yml: the build runs Cloudflare's own command, and only that, on Ubuntu 24.04",
+      siteRuns.join("\n") === "bash playground/cloudflare.sh" &&
+        /^ {4}runs-on: ubuntu-24\.04$/m.test(siteJob) &&
+        !/continue-on-error/.test(uncommented(playgroundYml)),
+      `runs: ${siteRuns.join(" | ") || "(none)"}`
     )
 
-    // What the token's job runs is wrangler and nothing of the checkout: it
-    // fetches playground/deploy/ alone, uses GitHub's own actions, and its two
-    // commands are the install and the deploy.
-    const deployCheckout = deploySteps.filter((s) => /uses: actions\/checkout@/.test(s))
-    const deployUses = [...siteDeploy.matchAll(/\buses: (\S+)/g)].map((m) => m[1])
+    // The repository holds no secret a workflow reads: npm trusts release.yml's
+    // identity, and Cloudflare reads the repository rather than being sent to.
+    const workflowsDir = path.join(root, ".github", "workflows")
+    const secretReads = fs
+      .readdirSync(workflowsDir)
+      .filter((file) =>
+        /\bsecrets\b/.test(uncommented(fs.readFileSync(path.join(workflowsDir, file), "utf8")))
+      )
     check(
-      "playground.yml: `deploy` checks out playground/deploy/ alone and runs none of the checkout's code",
-      deployCheckout.length === 1 &&
-        /^ {10}sparse-checkout: \/playground\/deploy\/$/m.test(deployCheckout[0]) &&
-        /^ {10}sparse-checkout-cone-mode: false$/m.test(deployCheckout[0]) &&
-        /^ {10}persist-credentials: false$/m.test(deployCheckout[0]) &&
-        deployUses.length > 0 &&
-        deployUses.every((u) =>
-          /^actions\/(?:checkout|setup-node|download-artifact)@[0-9a-f]{40}$/.test(u)
-        ) &&
-        (siteDeploy.match(/\brun:/g) ?? []).length === 2 &&
-        (runScriptOf(lastStep).match(/\b(?:node|npm|bash|sh|source) .*/g) ?? []).join("\n") ===
-          'node node_modules/wrangler/bin/wrangler.js pages deploy "$RUNNER_TEMP/dist" \\',
-      `uses ${deployUses.join(", ")}; its checkout:\n${deployCheckout.join("\n")}`
+      "no workflow reads a repository secret or passes one on",
+      secretReads.length === 0,
+      `these name \`secrets\`: ${secretReads.join(", ")}`
     )
 
-    // What is deployed comes from main or a release's tag, and from no cache
-    // another run saved (SC-30 in docs/security/supply-chain.md).
-    const siteSteps = stepsOf(siteJob)
-    const refStep = siteSteps[0] ?? ""
-    const refScript = runScriptOf(refStep)
-    const refused = spawnSync("bash", ["-e", "-c", refScript], {
-      encoding: "utf8",
-      env: { PATH: process.env.PATH, GITHUB_REF: "refs/heads/topic" },
-    })
-    const aptSteps = siteSteps.filter((s) => /uses: \.\/\.github\/actions\/apt-install$/m.test(s))
-    check(
-      "playground.yml: a deploy is refused unless it is from main or a v* tag, and its build restores no cache",
-      refStep.includes(
-        "if: ${{ inputs.deploy && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v') }}"
-      ) &&
-        refused.status === 1 &&
-        /^::error::refs\/heads\/topic /m.test(refused.stdout) &&
-        /^ {4}needs: build$/m.test(siteDeploy) &&
-        !/continue-on-error/.test(siteYml) &&
-        aptSteps.length > 0 &&
-        aptSteps.every((s) => /^ {10}cache: \$\{\{ inputs\.deploy && 'false' \|\| 'true' \}\}$/m.test(s)) &&
-        !/actions\/cache|^ {10}cache: (?!\$\{\{ inputs\.deploy)/m.test(siteYml),
-      `exit ${refused.status}: ${refused.stdout}${refused.stderr}; the steps:\n${refStep}\n${aptSteps.join("\n")}`
-    )
-
-    // The step names each missing secret and fails before wrangler starts. Run
-    // here with a `wrangler` that records that it was reached.
-    const deployScript = runScriptOf(lastStep)
-    const deployDir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-playground-deploy-"))
-    const wranglerBin = path.join(deployDir, "node_modules", "wrangler", "bin")
-    fs.mkdirSync(wranglerBin, { recursive: true })
-    fs.writeFileSync(
-      path.join(wranglerBin, "wrangler.js"),
-      'console.log("wrangler", ...process.argv.slice(2))\n'
-    )
-    const runDeploy = (secrets) =>
-      spawnSync("bash", ["-e", "-c", deployScript], {
-        cwd: deployDir,
-        encoding: "utf8",
-        env: {
-          PATH: process.env.PATH,
-          RUNNER_TEMP: "/tmp/r",
-          GITHUB_SHA: "abc",
-          GITHUB_REF_NAME: "v1",
-          ...secrets,
-        },
-      })
-    const without = runDeploy({ CLOUDFLARE_API_TOKEN: "", CLOUDFLARE_ACCOUNT_ID: "" })
-    const half = runDeploy({ CLOUDFLARE_API_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "" })
-    const both = runDeploy({ CLOUDFLARE_API_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "a" })
-    fs.rmSync(deployDir, { recursive: true, force: true })
-    check(
-      "playground.yml: the deploy step fails naming each secret that is not set, before wrangler runs",
-      without.status === 1 &&
-        /::error::.*CLOUDFLARE_API_TOKEN is not set/.test(without.stdout) &&
-        /::error::.*CLOUDFLARE_ACCOUNT_ID is not set/.test(without.stdout) &&
-        !/^wrangler /m.test(without.stdout) &&
-        half.status === 1 &&
-        !/CLOUDFLARE_API_TOKEN is not set/.test(half.stdout) &&
-        !/^wrangler /m.test(half.stdout) &&
-        both.status === 0 &&
-        /^wrangler pages deploy \/tmp\/r\/dist --project-name \S+ --branch main /m.test(both.stdout),
-      [without, half, both].map((r) => `exit ${r.status}: ${r.stdout}${r.stderr}`).join("\n")
-    )
-
-    // release.yml deploys beside `npm`: once `release` has published, with both
-    // secrets passed by name, and with no job waiting on the deploy.
-    const sitePublish = ciJob(releaseYml, "playground")
-    const waiters = [...uncommented(releaseYml).matchAll(/^ {4}needs: (.*)$/gm)].filter((m) =>
-      /\bplayground\b/.test(m[1])
+    // The Worker serves the directory build.mjs writes, runs no code, and
+    // answers a missing path with 404.html and not with the page.
+    const siteWorker = JSON.parse(
+      fs
+        .readFileSync(path.join(root, "playground", "wrangler.jsonc"), "utf8")
+        .replace(/^\s*\/\/.*$/gm, "")
+        .replace(/,(\s*[}\]])/g, "$1")
     )
     check(
-      "release.yml: `playground` deploys after `release`, passes its two secrets by name, and nothing waits on it",
-      /^ {4}needs: \[release\]$/m.test(sitePublish) &&
-        /^ {4}if: \$\{\{ !cancelled\(\) && needs\.release\.result == 'success' \}\}$/m.test(sitePublish) &&
-        /^ {4}uses: \.\/\.github\/workflows\/playground\.yml$/m.test(sitePublish) &&
-        /^ {6}deploy: true$/m.test(sitePublish) &&
-        (sitePublish.match(/\$\{\{ secrets\./g) ?? []).length === 2 &&
-        /^ {6}CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}$/m.test(sitePublish) &&
-        /^ {6}CLOUDFLARE_ACCOUNT_ID: \$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}$/m.test(sitePublish) &&
-        !/secrets: inherit/.test(uncommented(releaseYml)) &&
-        waiters.length === 0,
-      `${waiters.length} jobs need it; the job:\n${sitePublish}`
+      "playground/wrangler.jsonc: the Worker serves playground/dist, runs no script and answers a missing path with 404",
+      siteWorker.name === "nish-playground" &&
+        siteWorker.main === undefined &&
+        siteWorker.assets.directory === "./dist" &&
+        siteWorker.assets.not_found_handling === "404-page" &&
+        /^let dist = join\(here, "dist"\)$/m.test(siteBuild),
+      JSON.stringify(siteWorker)
     )
   }
   if (selects("nish-cmp-main", "release.yml", "ci.yml")) {
