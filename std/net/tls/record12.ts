@@ -39,6 +39,7 @@
  * Written from RFC 5246, RFC 5288 and RFC 7905, not ported from another
  * implementation.
  */
+import { tryCopyBytes } from "nish/bytes"
 import { AesKey, aesGcmOpen, aesGcmSeal, aesKeyInto, aesKeyWipe } from "nish/crypto/aes"
 import { chacha20Poly1305Open, chacha20Poly1305Seal } from "nish/crypto/chacha20poly1305"
 import {
@@ -69,8 +70,8 @@ export const TLS12_EXPLICIT_NONCE_SIZE: i32 = 8
 /** The most `seal` adds to its content: the header, an AES-GCM record's nonce bytes and the tag. */
 export const TLS12_RECORD_OVERHEAD: i32 = 29
 
-/** The length of the additional data every record authenticates (RFC 5246 §6.2.3.3). */
-const TLS12_AAD_SIZE: i32 = 13
+/** A typed zero for offsets: a bare literal is an `f64` under `--number-mode f64`. */
+const TLS12_START: i32 = 0
 
 /** Whether a protected record may have content type `type`: ChangeCipherSpec may not, since only a renegotiation sends one under keys. */
 const typeAllowed = (type: i32): boolean =>
@@ -104,7 +105,7 @@ const sequenceInto = (sequence: i64, out: u8[]): void => {
 const additionalData = (sequence: i64, type: i32, length: i32): u8[] => {
   const aad: u8[] = new Array<u8>(13)
   sequenceInto(sequence, aad)
-  if (TLS12_AAD_SIZE <= toI32(aad.length)) {
+  if (toI32(aad.length) > 12) {
     aad[8] = toU8(type)
     aad[9] = toU8(TLS_LEGACY_VERSION >> 8)
     aad[10] = toU8(TLS_LEGACY_VERSION & 255)
@@ -197,16 +198,12 @@ export class Tls12RecordProtection {
     if (keyLength === 0 || toI32(key.length) !== keyLength || toI32(iv.length) !== ivLength) {
       return false
     }
-    for (let k: i32 = 0; k < toI32(iv.length) && k < toI32(this.iv.length); k += 1) {
-      this.iv[k] = iv[k]
-    }
+    tryCopyBytes(this.iv, TLS12_START, iv, TLS12_START, ivLength)
     if (ivLength === TLS12_GCM_IV_SIZE) {
       using _scope = arena()
       aesKeyInto(key, keyLength === 16 ? this.aes128 : this.aes256)
     } else {
-      for (let k: i32 = 0; k < toI32(key.length) && k < toI32(this.chacha.length); k += 1) {
-        this.chacha[k] = key[k]
-      }
+      tryCopyBytes(this.chacha, TLS12_START, key, TLS12_START, keyLength)
     }
     this.suite = suite
     return true
@@ -217,6 +214,11 @@ export class Tls12RecordProtection {
     return tls12SuiteKeyLength(this.suite) === 16 ? this.aes128 : this.aes256
   }
 
+  /** How many nonce bytes a record of the installed suite carries: 8 for AES-GCM, none for ChaCha20-Poly1305. */
+  private explicitSize(): i32 {
+    return tls12SuiteIvLength(this.suite) === TLS12_GCM_IV_SIZE ? TLS12_EXPLICIT_NONCE_SIZE : 0
+  }
+
   /**
    * The nonce for the 8 bytes `low`, in a fresh array the caller wipes: the
    * IV with them XORed into its last 8. That is RFC 7905 §2 for the sequence
@@ -225,9 +227,7 @@ export class Tls12RecordProtection {
    */
   private nonce(low: u8[]): u8[] {
     const out: u8[] = new Array<u8>(12)
-    for (let k: i32 = 0; k < toI32(out.length) && k < toI32(this.iv.length); k += 1) {
-      out[k] = this.iv[k]
-    }
+    tryCopyBytes(out, TLS12_START, this.iv, TLS12_START, toI32(out.length))
     let to: i32 = 4
     for (let k: i32 = 0; k < toI32(low.length) && to >= 0 && to < toI32(out.length); k += 1) {
       out[to] = toU8(toI32(out[to]) ^ toI32(low[k]))
@@ -271,18 +271,14 @@ export class Tls12RecordProtection {
     if (off < 0 || off > 1073741823 || len < 0 || len > 16384 || at < 0 || at > 1073741823) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
-    const explicit: i32 = tls12SuiteIvLength(this.suite) === TLS12_GCM_IV_SIZE ? TLS12_EXPLICIT_NONCE_SIZE : 0
+    const explicit: i32 = this.explicitSize()
     const body: i32 = explicit + len + TLS_RECORD_TAG_SIZE
     if (!tlsRecordWindowFits(toI32(out.length), at, TLS_RECORD_HEADER_SIZE + body)) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
     using _scope = arena()
     const plaintext: u8[] = new Array<u8>(toU16(len))
-    let j: i32 = off
-    for (let k: i32 = 0; k < toI32(plaintext.length) && j < toI32(data.length); k += 1) {
-      plaintext[k] = data[j]
-      j += 1
-    }
+    tryCopyBytes(plaintext, TLS12_START, data, off, len)
     const low: u8[] = new Array<u8>(8)
     sequenceInto(sequence, low)
     const aad: u8[] = additionalData(sequence, type, len)
@@ -295,7 +291,6 @@ export class Tls12RecordProtection {
     if (sealed === null || toI32(sealed.length) !== body - explicit) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
-    const ciphertext: u8[] = sealed
     if (at + 4 < toI32(out.length)) {
       out[at] = toU8(type)
       out[at + 1] = toU8(TLS_LEGACY_VERSION >> 8)
@@ -303,16 +298,10 @@ export class Tls12RecordProtection {
       out[at + 3] = toU8(body >> 8)
       out[at + 4] = toU8(body & 255)
     }
-    // The window at `out[at]` was checked for the whole record, so the bound on `out` never binds.
-    let to: i32 = at + TLS_RECORD_HEADER_SIZE
-    for (let k: i32 = 0; k < explicit && k < toI32(low.length) && to >= 0 && to < toI32(out.length); k += 1) {
-      out[to] = low[k]
-      to += 1
-    }
-    for (let k: i32 = 0; k < toI32(ciphertext.length) && to >= 0 && to < toI32(out.length); k += 1) {
-      out[to] = ciphertext[k]
-      to += 1
-    }
+    // The window at `out[at]` was checked for the whole record, so neither copy is refused.
+    const to: i32 = at + TLS_RECORD_HEADER_SIZE
+    tryCopyBytes(out, to, low, TLS12_START, explicit)
+    tryCopyBytes(out, to + explicit, sealed, TLS12_START, body - explicit)
     this.sequence = next
     return TLS_RECORD_HEADER_SIZE + body
   }
@@ -370,7 +359,7 @@ export class Tls12RecordProtection {
     if (((toI32(record[off + 1]) << 8) | toI32(record[off + 2])) !== TLS_LEGACY_VERSION) {
       return -TLS_ALERT_PROTOCOL_VERSION
     }
-    const explicit: i32 = tls12SuiteIvLength(this.suite) === TLS12_GCM_IV_SIZE ? TLS12_EXPLICIT_NONCE_SIZE : 0
+    const explicit: i32 = this.explicitSize()
     const length: i32 = len - TLS_RECORD_HEADER_SIZE - explicit - TLS_RECORD_TAG_SIZE
     if (length < 0) {
       return -TLS_ALERT_BAD_RECORD_MAC
@@ -381,20 +370,10 @@ export class Tls12RecordProtection {
     using _scope = arena()
     const low: u8[] = new Array<u8>(8)
     sequenceInto(sequence, low)
-    let from: i32 = off + TLS_RECORD_HEADER_SIZE
-    for (
-      let k: i32 = 0;
-      k < explicit && k < toI32(low.length) && from >= 0 && from < toI32(record.length);
-      k += 1
-    ) {
-      low[k] = record[from]
-      from += 1
-    }
+    const from: i32 = off + TLS_RECORD_HEADER_SIZE
+    tryCopyBytes(low, TLS12_START, record, from, explicit)
     const sealed: u8[] = new Array<u8>(toU16(length + TLS_RECORD_TAG_SIZE))
-    for (let k: i32 = 0; k < toI32(sealed.length) && from >= 0 && from < toI32(record.length); k += 1) {
-      sealed[k] = record[from]
-      from += 1
-    }
+    tryCopyBytes(sealed, TLS12_START, record, from + explicit, length + TLS_RECORD_TAG_SIZE)
     const aad: u8[] = additionalData(sequence, type, length)
     const nonce: u8[] = this.nonce(low)
     const opened: u8[] | null =
@@ -405,18 +384,12 @@ export class Tls12RecordProtection {
     if (opened === null) {
       return -TLS_ALERT_BAD_RECORD_MAC
     }
-    const content: u8[] = opened
     this.sequence = next
     if (length === 0 && type !== TLS_CONTENT_APPLICATION_DATA) {
       return -TLS_ALERT_UNEXPECTED_MESSAGE
     }
-    if (!tlsRecordWindowFits(toI32(out.length), at, length)) {
+    if (!tryCopyBytes(out, at, opened, TLS12_START, length)) {
       return -TLS_ALERT_INTERNAL_ERROR
-    }
-    let to: i32 = at
-    for (let k: i32 = 0; k < toI32(content.length) && to >= 0 && to < toI32(out.length); k += 1) {
-      out[to] = content[k]
-      to += 1
     }
     this.contentType = type
     return length

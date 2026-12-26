@@ -97,10 +97,6 @@ const verifyHex = (hashLength: i32, master: u8[], fromClient: boolean, transcrip
   return hex;
 };
 
-/**
- * What `tls12KeysInto` writes for `suite`, in the key block's own order, or
- * "refused", or "wrote" when it refused after writing a byte.
- */
 class KeyBlock {
   suite: i32;
   master: u8[];
@@ -122,6 +118,10 @@ class KeyBlock {
     this.serverIv = new Array<u8>(tls12SuiteIvLength(suite));
   }
 
+  /**
+   * What `tls12KeysInto` writes for `suite`, in the key block's own order, or
+   * "refused", or "wrote" when it refused after writing a byte.
+   */
   derive(): string {
     const held: Secret<u8[]> = secret(copyOf(this.master));
     const written: boolean = tls12KeysInto(
@@ -198,39 +198,36 @@ const prfChecks = (t: Suite): void => {
     "7b0c18e9ced410ed1804f2cfa34a336a1c14dffb4900bb5fd7942107e81c83cde9ca0faa60be9fe34f82b1233c9146a0e534cb400fed2700884f9dc236f80edd8bfa961144c9e8d792eca722a7b32fc3d416d473ebc2c5fd4abfdad05d9184259b5bf8cd4d90fa0d31e2dec479e4f1a26066f2eea9a69236a3e52655c9e9aee691c8f3a26854308d5eaa3be85e0990703d73e56f"
   );
   const one: i32 = 1;
-  t.eqStr(
-    "one byte is the first of a longer output",
-    prfHex(SHA256, fromHex("9bbe436ba940f017b17652849a71db35"), "test label", seed256, one),
-    "e3"
-  );
-  const longest: string = prfHex(SHA256, counting(one, SHA256), "x", [], TLS12_PRF_MAX_OUTPUT);
+  t.eqStr("one byte is the first of a longer output", prfHex(SHA256, key256, "test label", seed256, one), "e3");
+  const key: u8[] = counting(one, SHA256);
+  const longest: string = prfHex(SHA256, key, "x", [], TLS12_PRF_MAX_OUTPUT);
   t.eqI32("the longest output is derived whole", toI32(longest.length), TLS12_PRF_MAX_OUTPUT * 2);
   t.eqStr(
     "to its last block",
     longest.slice(toI32(TLS12_PRF_MAX_OUTPUT * 2 - 64)),
     "31a2629cb817d760b402df5c54db1715803fb787418fe38cd383cc169e0a8028"
   );
-  t.eqStr("no bytes asked for", prfHex(SHA256, counting(one, SHA256), "x", [], toI32(0)), "null");
-  t.eqStr("a negative length", prfHex(SHA256, counting(one, SHA256), "x", [], toI32(-1)), "null");
+  t.eqStr("no bytes asked for", prfHex(SHA256, key, "x", [], toI32(0)), "null");
+  t.eqStr("a negative length", prfHex(SHA256, key, "x", [], toI32(-1)), "null");
   t.eqStr(
     "an output past the limit",
-    prfHex(SHA256, counting(one, SHA256), "x", [], TLS12_PRF_MAX_OUTPUT + 1),
+    prfHex(SHA256, key, "x", [], TLS12_PRF_MAX_OUTPUT + 1),
     "null"
   );
-  t.eqStr("SHA-1's hash length", prfHex(toI32(20), counting(one, SHA256), "x", [], one), "null");
+  t.eqStr("SHA-1's hash length", prfHex(toI32(20), key, "x", [], one), "null");
   const widest: string = repeated("x", TLS12_PRF_MAX_SEED);
   t.eqI32(
     "a label and a seed at their limits",
     toI32(prfHex(SHA384, counting(one, SHA384), widest, counting(one, TLS12_PRF_MAX_SEED), one).length),
     toI32(2)
   );
-  t.eqStr("a label past the limit", prfHex(SHA256, counting(one, SHA256), `${widest}x`, [], one), "null");
+  t.eqStr("a label past the limit", prfHex(SHA256, key, `${widest}x`, [], one), "null");
   t.eqStr(
     "a seed past the limit",
-    prfHex(SHA256, counting(one, SHA256), "x", counting(one, TLS12_PRF_MAX_SEED + 1), one),
+    prfHex(SHA256, key, "x", counting(one, TLS12_PRF_MAX_SEED + 1), one),
     "null"
   );
-  t.eqStr("a label that is not ASCII", prfHex(SHA256, counting(one, SHA256), "cl\u00e9", [], one), "null");
+  t.eqStr("a label that is not ASCII", prfHex(SHA256, key, "cl\u00e9", [], one), "null");
 };
 
 const masterChecks = (t: Suite): void => {

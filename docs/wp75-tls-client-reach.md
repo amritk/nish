@@ -30,11 +30,11 @@ the older protocol on purpose, and it narrows that finding without closing it:
 | --- | --- | --- |
 | Key exchange | ECDHE over x25519 or secp256r1, with a fresh key for each connection | RSA key transport, static ECDH, finite-field DHE, anonymous ECDH, PSK, any other curve, an explicitly described curve |
 | Cipher suites | the six in §3 | CBC, RC4, NULL, export and every other suite |
-| Server signatures (ServerKeyExchange, chain) | ECDSA with P-256 or P-384, RSA-PSS, and RSA PKCS#1 v1.5, each with SHA-256 or stronger | SHA-1, MD5, DSA |
+| Server signatures (ServerKeyExchange, chain) | ECDSA with P-256 (or P-384, on the chain only), RSA-PSS, and RSA PKCS#1 v1.5, each with SHA-256 or stronger | SHA-1, MD5, DSA |
 | Master secret | the extended master secret only (RFC 7627) | the RFC 5246 §8.1 master secret |
 | Extensions the server must send | `extended_master_secret`; `renegotiation_info` with an empty `renegotiated_connection` (RFC 5746 §3.4) | a ServerHello without either; an extension the client did not offer |
 | Renegotiation | none | a HelloRequest is ignored, and any other handshake message after Finished is a fatal alert |
-| Resumption | none: the client keeps no session and sends no `session_ticket`. Its session id is the made-up one of RFC 8446 §D.4, which TLS 1.3 needs | a TLS 1.2 ServerHello that echoes the session id, which would be a resumption (RFC 5246 §7.4.1.3): `illegal_parameter` |
+| Resumption | none: the client keeps no session and sends no `session_ticket`. Its session id is the made-up one of RFC 8446 §D.4, which the TLS 1.3 offer sends for middleboxes | a TLS 1.2 ServerHello that echoes the session id, which would be a resumption (RFC 5246 §7.4.1.3): `illegal_parameter` |
 | Compression | the null method only | any other method |
 | Record protection | AEAD, §4 | MAC-then-encrypt and encrypt-then-MAC |
 
@@ -107,7 +107,8 @@ The record of what was reviewed is [`security/tls12.md`](security/tls12.md).
   `client finished` or `server finished` (§7.4.9).
 - **Nonce.** AES-GCM: the 4-byte fixed IV, then 8 bytes sent at the front of
   the record (RFC 5288 §3). The sender writes its record sequence number
-  there, so a nonce does not repeat while each key is installed once.
+  there, so a nonce does not repeat while each key is installed once and the
+  caller leaves `sequence` alone.
   ChaCha20-Poly1305: the 12-byte IV with the sequence number XOR-ed into its last 8 bytes, and
   nothing sent (RFC 7905 §2).
 - **Additional data.** 13 bytes: sequence number, content type, version 0x0303

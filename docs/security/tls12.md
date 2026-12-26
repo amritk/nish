@@ -53,8 +53,8 @@ two link programs also run as `link/net_tls12_prf_f64` and
 `link/net_tls12_record_f64`, under `--number-mode f64`. The checks of
 `net_tls12_record` run once for each of AES-128-GCM, AES-256-GCM and
 ChaCha20-Poly1305, except those of `install`, `clear` and a direction without
-keys, and "an explicit nonce that is not the sequence number", which only
-AES-GCM has.
+keys, and "an explicit nonce that is not the sequence number", which runs under
+AES-128-GCM only.
 
 | Property | How | Test |
 | --- | --- | --- |

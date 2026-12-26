@@ -37,6 +37,7 @@
  * another implementation.
  */
 import { Secret, expose, secret, wipe } from "nish:secret"
+import { tryCopyBytes } from "nish/bytes"
 import { hmacSha256Secret, hmacSha384Secret } from "nish/crypto/hmac"
 import { SHA256_SIZE } from "nish/crypto/sha256"
 import { SHA384_SIZE } from "nish/crypto/sha512"
@@ -155,24 +156,6 @@ const labelAscii = (label: string): boolean => {
   return true
 }
 
-/** Copies `from[off ..]` over `to`, as many bytes as both have. */
-const copyFrom = (from: u8[], off: i32, to: u8[]): void => {
-  let j: i32 = off
-  for (let k: i32 = 0; k < toI32(to.length) && j >= 0 && j < toI32(from.length); k += 1) {
-    to[k] = from[j]
-    j += 1
-  }
-}
-
-/** Copies all of `from` into `to[at ..]`, as many bytes as fit. */
-const copyAt = (from: u8[], to: u8[], at: i32): void => {
-  let j: i32 = at
-  for (let k: i32 = 0; k < toI32(from.length) && j >= 0 && j < toI32(to.length); k += 1) {
-    to[j] = from[k]
-    j += 1
-  }
-}
-
 /** One HMAC of the chain: SHA-384 for a hash length of 48, SHA-256 for 32. */
 const hmacOf = (hashLength: i32, key: Secret<u8[]>, data: u8[]): u8[] =>
   hashLength === SHA384_SIZE ? hmacSha384Secret(key, data) : hmacSha256Secret(key, data)
@@ -192,8 +175,6 @@ const prfPlain = (
   const seedLength: i32 = toI32(seed.length)
   if (
     (hashLength !== SHA256_SIZE && hashLength !== SHA384_SIZE) ||
-    hashLength < 0 ||
-    hashLength > 48 ||
     length < 1 ||
     length > TLS12_PRF_MAX_OUTPUT ||
     labelLength > TLS12_PRF_MAX_SEED ||
@@ -202,29 +183,27 @@ const prfPlain = (
   ) {
     return null
   }
-  // `A(i) + label + seed`, whose first bytes each round overwrites. The tests
-  // above keep the three lengths under 2^12, which `toU16` keeps exactly.
-  const full: u8[] = new Array<u8>(toU16(hashLength + labelLength + seedLength))
-  let j: i32 = hashLength
-  for (let k: i32 = 0; k < labelLength && j >= 0 && j < toI32(full.length); k += 1) {
-    full[j] = toU8(toI32(label.charCodeAt(k)))
-    j += 1
-  }
-  copyAt(seed, full, j)
-
+  // The tests above keep the three lengths under 2^12, which `toU16` keeps exactly.
   const labelSeed: u8[] = new Array<u8>(toU16(labelLength + seedLength))
-  copyFrom(full, hashLength, labelSeed)
-  const chain: u8[] = hmacOf(hashLength, key, labelSeed)
+  for (let k: i32 = 0; k < labelLength && k < toI32(labelSeed.length); k += 1) {
+    labelSeed[k] = toU8(toI32(label.charCodeAt(k)))
+  }
+  tryCopyBytes(labelSeed, labelLength, seed, TLS12_FROM, seedLength)
+  // `A(i) + label + seed`, whose first bytes each round overwrites.
+  const full: u8[] = new Array<u8>(toU16(hashLength + labelLength + seedLength))
+  tryCopyBytes(full, hashLength, labelSeed, TLS12_FROM, labelLength + seedLength)
 
   const out: u8[] = new Array<u8>(toU16(length))
+  let chain: u8[] = labelSeed
   for (let at: i32 = 0; at < length && at <= TLS12_PRF_MAX_OUTPUT; at += hashLength) {
-    copyAt(chain, full, TLS12_FROM)
-    const block: u8[] = hmacOf(hashLength, key, full)
-    copyAt(block, out, at)
-    wipe(block)
     const next: u8[] = hmacOf(hashLength, key, chain)
-    copyAt(next, chain, TLS12_FROM)
-    wipe(next)
+    wipe(chain)
+    chain = next
+    tryCopyBytes(full, TLS12_FROM, chain, TLS12_FROM, hashLength)
+    const block: u8[] = hmacOf(hashLength, key, full)
+    const left: i32 = length - at
+    tryCopyBytes(out, at, block, TLS12_FROM, left < hashLength ? left : hashLength)
+    wipe(block)
   }
   wipe(chain)
   wipe(full)
@@ -313,10 +292,7 @@ export const tls12KeysInto = (
   const keyLength: i32 = tls12SuiteKeyLength(suite)
   const ivLength: i32 = tls12SuiteIvLength(suite)
   if (
-    keyLength < 16 ||
-    keyLength > 32 ||
-    ivLength < 4 ||
-    ivLength > 12 ||
+    keyLength === 0 ||
     expose(master, heldLength) !== TLS12_MASTER_SECRET_SIZE ||
     toI32(clientRandom.length) !== TLS12_RANDOM_SIZE ||
     toI32(serverRandom.length) !== TLS12_RANDOM_SIZE ||
@@ -328,8 +304,8 @@ export const tls12KeysInto = (
     return false
   }
   const seed: u8[] = new Array<u8>(64)
-  copyAt(serverRandom, seed, TLS12_FROM)
-  copyAt(clientRandom, seed, TLS12_RANDOM_SIZE)
+  tryCopyBytes(seed, TLS12_FROM, serverRandom, TLS12_FROM, TLS12_RANDOM_SIZE)
+  tryCopyBytes(seed, TLS12_RANDOM_SIZE, clientRandom, TLS12_FROM, TLS12_RANDOM_SIZE)
   const block: u8[] | null = prfPlain(
     tls12SuiteHashLength(suite),
     master,
@@ -340,10 +316,10 @@ export const tls12KeysInto = (
   if (block === null) {
     return false
   }
-  copyFrom(block, TLS12_FROM, clientKey)
-  copyFrom(block, keyLength, serverKey)
-  copyFrom(block, 2 * keyLength, clientIv)
-  copyFrom(block, 2 * keyLength + ivLength, serverIv)
+  tryCopyBytes(clientKey, TLS12_FROM, block, TLS12_FROM, keyLength)
+  tryCopyBytes(serverKey, TLS12_FROM, block, keyLength, keyLength)
+  tryCopyBytes(clientIv, TLS12_FROM, block, 2 * keyLength, ivLength)
+  tryCopyBytes(serverIv, TLS12_FROM, block, 2 * keyLength + ivLength, ivLength)
   wipe(block)
   return true
 }

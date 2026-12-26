@@ -39,7 +39,7 @@ import {
 } from "nish/net/tls/record";
 import { TLS12_RECORD_OVERHEAD, Tls12RecordProtection } from "nish/net/tls/record12";
 import { fromHex, toHex } from "../crypto_x509/hex";
-import { ZERO, allZero, ascii, filled, range } from "../net_tls_record_common/bytes";
+import { ZERO, allZero, ascii, filled, join, range } from "../net_tls_record_common/bytes";
 import { counting } from "../net_tls12_prf/checks";
 
 /** What a refusal answers, typed: a bare literal is an `f64` under `--number-mode f64`. */
@@ -140,13 +140,7 @@ const flipped = (record: u8[], at: i32, mask: i32): u8[] => {
 };
 
 /** A record header for `type` and `length`, then `length` zero bytes. */
-const zeroRecord = (type: i32, length: i32): u8[] => {
-  const out: u8[] = [toU8(type), toU8(3), toU8(3), toU8(length >> 8), toU8(length & 255)];
-  for (let k: i32 = 0; k < length; k++) {
-    out.push(toU8(0));
-  }
-  return out;
-};
+const zeroRecord = (type: i32, length: i32): u8[] => join([[toU8(type), toU8(3), toU8(3), toU8(length >> 8), toU8(length & 255)], filled(length, ZERO)]);
 
 const vectorChecks = (t: Suite, v: Vectors): void => {
   const hello: u8[] = ascii("hello, tls 1.2");
@@ -219,22 +213,21 @@ const vectorChecks = (t: Suite, v: Vectors): void => {
     TLS_MAX_PLAINTEXT
   );
   t.ok(`${v.name}: to the bytes sealed`, allZero(back));
-  const explicit: i32 = tls12SuiteIvLength(v.suite) === 4 ? 8 : 0;
-  const over: i32 = explicit + TLS_MAX_PLAINTEXT + 1 + TAG;
   t.eqStr(
     `${v.name}: a record of 2^14 + 1 bytes`,
-    openHex(directionFor(v.suite), zeroRecord(TLS_CONTENT_APPLICATION_DATA, over)),
+    openHex(directionFor(v.suite), zeroRecord(TLS_CONTENT_APPLICATION_DATA, sealedSize(v.suite, TLS_MAX_PLAINTEXT + 1) - 5)),
     `${-TLS_ALERT_RECORD_OVERFLOW}`
   );
   t.eqStr(
     `${v.name}: a record too short for its tag`,
-    openHex(directionFor(v.suite), zeroRecord(TLS_CONTENT_APPLICATION_DATA, explicit + TAG - 1)),
+    openHex(directionFor(v.suite), zeroRecord(TLS_CONTENT_APPLICATION_DATA, sealedSize(v.suite, ZERO) - 6)),
     `${BAD_MAC}`
   );
 };
 
 /** Keys: what installs, what does not, and what a cleared direction does. */
 const keyChecks = (t: Suite): void => {
+  const vectors: Vectors[] = allVectors();
   const aes: i32 = TLS12_ECDHE_RSA_AES_128_GCM_SHA256;
   const chacha: i32 = TLS12_ECDHE_RSA_CHACHA20_POLY1305_SHA256;
   const key16: u8[] = counting(ZERO, toI32(16));
@@ -244,7 +237,7 @@ const keyChecks = (t: Suite): void => {
   const p = new Tls12RecordProtection();
   t.eqBool("a new direction has no keys", p.isProtected(), false);
   t.eqStr("and seals nothing", sealHex(p, TLS_CONTENT_APPLICATION_DATA, []), `${INTERNAL}`);
-  t.eqStr("and opens nothing", openHex(p, fromHex(allVectors()[0].handshake)), `${INTERNAL}`);
+  t.eqStr("and opens nothing", openHex(p, fromHex(vectors[0].handshake)), `${INTERNAL}`);
 
   t.eqBool("a suite outside the profile", p.install(toI32(0x009c), key16, iv4), false);
   t.eqBool("an AES-128 key of 32 bytes", p.install(aes, key32, iv4), false);
@@ -260,7 +253,7 @@ const keyChecks = (t: Suite): void => {
   t.eqStr(
     "starts again at record 0 with the new keys",
     sealHex(p, TLS_CONTENT_HANDSHAKE, counting(toI32(0x14), TAG)),
-    allVectors()[2].handshake
+    vectors[2].handshake
   );
   t.eqBool("an install that fails", p.install(chacha, key16, iv12), false);
   t.eqBool("leaves no earlier keys either", p.isProtected(), false);
@@ -271,9 +264,9 @@ const keyChecks = (t: Suite): void => {
   t.eqStr(
     "an AES-GCM install after a ChaCha20 one",
     sealHex(p, TLS_CONTENT_HANDSHAKE, counting(toI32(0x14), TAG)),
-    allVectors()[0].handshake
+    vectors[0].handshake
   );
-  t.eqStr("opens its next record", openHex(p, fromHex(allVectors()[0].data)), "23:68656c6c6f2c20746c7320312e32");
+  t.eqStr("opens its next record", openHex(p, fromHex(vectors[0].data)), "23:68656c6c6f2c20746c7320312e32");
   p.clear();
   t.eqBool("a cleared direction has no keys", p.isProtected(), false);
   t.eqI64("nor a sequence number", p.sequence, toI64(0));
