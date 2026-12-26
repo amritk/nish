@@ -95,6 +95,7 @@ cases/arr_find_callback_writes added after R6: no rewriter to freeze it with
 cases/arr_find_in_loop added after R6: no rewriter to freeze it with
 cases/arr_find_index added after R6: no rewriter to freeze it with
 cases/arr_find_inline added after R6: no rewriter to freeze it with
+cases/arr_find_reduce_generic added after R6: no rewriter to freeze it with
 cases/arr_find_reduce_lent added after R6: no rewriter to freeze it with
 cases/arr_find_widths added after R6: no rewriter to freeze it with
 cases/arr_foreach added after R6: no rewriter to freeze it with

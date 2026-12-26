@@ -4278,6 +4278,20 @@ function checkAsTemplateCall(ctx: CheckContext, call: Node, access: Node, args: 
   local -4:9 moved: Node[] (const)
   local -3:14 arg: Node (const)
   callee +10:10 checkGenericCallBound -> @checkGenericCallBound
+function restoreArrayMethodCall(call: Node): void -> @restoreArrayMethodCall [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: Node.constructor arrayMethodOfLocal nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq
+  pointer call: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -16:9 name: Node (const)
+  local -15:9 method: string (const)
+  callee -15:49 arrayMethodOfLocal -> @arrayMethodOfLocal
+  local -11:9 args: Node (const)
+  local -10:9 access: Node (const)
+  callee -10:18 new Node -> @Node.constructor
+  local -6:9 written: Node[] (const)
+  local -5:7 i: i32 (let)
 function callbackArity(ctx: CheckContext, arg: Node, scope: Scope): i32 -> @callbackArity
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckContext.signature FunctionBindings.get FunctionSig.writtenArity Scope.lookup nish_panic_index unwrapParens
@@ -4313,28 +4327,46 @@ function checkCallbackMethod(ctx: CheckContext, call: Node, access: Node, args: 
   callee +13:10 checkAsTemplateCall -> @checkAsTemplateCall
   callee +18:5 arrayMethodLocal -> @arrayMethodLocal
   callee +18:22 arrayMethodTemplate -> @arrayMethodTemplate
+function arrayHandedToReference(program: CheckedProgram, table: TypeTable, call: Node, elem: string): Node | null -> @arrayHandedToReference
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.fnRefParamsOf TypeTable.isFnRef TypeTable.isReadonlyArray inlineArrayElement nish_panic_index nish_str_eq
+  pointer program: size=1120 writesThrough=false captured=false passedTo=inlineArrayElement#0
+  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.isFnRef#0 TypeTable.fnRefParamsOf#0 TypeTable.isReadonlyArray#0 inlineArrayElement#1
+  pointer call: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 type: i32 (const)
+  callee +1:20 TypeTable.isFnRef -> @TypeTable.isFnRef
+  local +4:9 params: i32[] (const)
+  callee +4:18 TypeTable.fnRefParamsOf -> @TypeTable.fnRefParamsOf
+  local +5:9 args: Node[] (const)
+  local +6:7 i: i32 (let)
+  callee +8:10 TypeTable.isReadonlyArray -> @TypeTable.isReadonlyArray
+  callee +8:46 inlineArrayElement -> @inlineArrayElement
 function inlineArrayWrite(program: CheckedProgram, table: TypeTable, node: Node, elem: string): string -> @inlineArrayWrite
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via collectMutations
   escaping: elem
-  calls: collectMutations inlineArrayElement inlineArrayWrite nish_panic_index nish_str_concat nish_str_eq rootText slotStoreArray
-  pointer program: size=1120 writesThrough=false captured=false passedTo=slotStoreArray#0 inlineArrayElement#0 rootText#0 collectMutations#0 rootText#0 inlineArrayWrite#0
-  pointer table: size=248 writesThrough=true captured=true passedTo=slotStoreArray#1 inlineArrayElement#1 rootText#1 collectMutations#1 rootText#1 inlineArrayWrite#1
-  pointer node: size=40 writesThrough=false captured=false passedTo=slotStoreArray#2 inlineArrayElement#2 rootText#2 collectMutations#2
+  calls: arrayHandedToReference collectMutations inlineArrayElement inlineArrayWrite nish_panic_index nish_str_concat nish_str_eq rootText slotStoreArray
+  pointer program: size=1120 writesThrough=false captured=false passedTo=slotStoreArray#0 inlineArrayElement#0 rootText#0 arrayHandedToReference#0 rootText#0 collectMutations#0 rootText#0 inlineArrayWrite#0
+  pointer table: size=248 writesThrough=true captured=true passedTo=slotStoreArray#1 inlineArrayElement#1 rootText#1 arrayHandedToReference#1 rootText#1 collectMutations#1 rootText#1 inlineArrayWrite#1
+  pointer node: size=40 writesThrough=false captured=false passedTo=slotStoreArray#2 inlineArrayElement#2 rootText#2 arrayHandedToReference#2 rootText#2 collectMutations#2
   stackSites=1 stackLocals=1
   local +0:9 stored: Node | null (const)
   callee +0:18 slotStoreArray -> @slotStoreArray
   callee +1:26 inlineArrayElement -> @inlineArrayElement
   callee +2:29 rootText -> @rootText
   local +5:11 callee: Node (const)
-  local +8:11 sorts: boolean (const)
-  local +9:11 found: Mutation[] (const)
-  callee +10:5 collectMutations -> @collectMutations
-  local +11:16 m: Mutation (const)
-  callee +14:24 rootText -> @rootText
-  local +19:14 child: Node (const)
-  local +20:11 inside: string (const)
-  callee +20:20 inlineArrayWrite -> @inlineArrayWrite
+  local +6:11 handed: Node | null (const)
+  callee +6:20 arrayHandedToReference -> @arrayHandedToReference
+  callee +8:26 rootText -> @rootText
+  local +12:11 sorts: boolean (const)
+  local +13:11 found: Mutation[] (const)
+  callee +14:5 collectMutations -> @collectMutations
+  local +15:16 m: Mutation (const)
+  callee +18:24 rootText -> @rootText
+  local +23:14 child: Node (const)
+  local +24:11 inside: string (const)
+  callee +24:20 inlineArrayWrite -> @inlineArrayWrite
 function spelledArrayWrite(node: Node): string -> @spelledArrayWrite
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isArrayWriteMethod nish_panic_index nish_str_concat nish_str_eq spelledArrayWrite src_checker_arrays$.writesLeft unwrapParens
@@ -4343,16 +4375,17 @@ function spelledArrayWrite(node: Node): string -> @spelledArrayWrite
   callee +0:40 writesLeft -> @src_checker_arrays$.writesLeft
   local +1:11 target: Node (const)
   callee +1:20 unwrapParens -> @unwrapParens
-  local +7:11 method: string (const)
-  callee +8:9 isArrayWriteMethod -> @isArrayWriteMethod
-  local +12:14 child: Node (const)
-  local +13:11 inside: string (const)
-  callee +13:20 spelledArrayWrite -> @spelledArrayWrite
+  local +7:11 callee: Node (const)
+  local +8:9 method: string (let)
+  callee +13:9 isArrayWriteMethod -> @isArrayWriteMethod
+  local +17:14 child: Node (const)
+  local +18:11 inside: string (const)
+  callee +18:20 spelledArrayWrite -> @spelledArrayWrite
 function checkFind(ctx: CheckContext, call: Node, access: Node, args: Node, receiver: i32, scope: Scope): i32 -> @checkFind
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorAtProperty
   escaping: receiver
-  calls: CheckContext.error CheckContext.errorAtProperty TypeTable.isPointer TypeTable.maybeOf TypeTable.refOf TypeTable.scalarPayload TypeTable.typeName checkCallbackMethod inlineArrayElement inlineArrayWrite nish_panic_index nish_str_concat nish_str_eq spelledArrayWrite
+  calls: CheckContext.error CheckContext.errorAtProperty TypeTable.isPointer TypeTable.maybeOf TypeTable.refOf TypeTable.scalarPayload TypeTable.typeName checkCallbackMethod inlineArrayElement inlineArrayWrite nish_panic_index nish_str_concat nish_str_eq spelledArrayWrite unwrapParens
   pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorAtProperty#0 checkCallbackMethod#0 CheckContext.error#0
   pointer call: size=40 writesThrough=true captured=true passedTo=checkCallbackMethod#1
   pointer access: size=40 writesThrough=false captured=false passedTo=CheckContext.errorAtProperty#1 checkCallbackMethod#2
@@ -4374,12 +4407,14 @@ function checkFind(ctx: CheckContext, call: Node, access: Node, args: Node, rece
   callee +15:18 inlineArrayElement -> @inlineArrayElement
   local +16:9 callee: FunctionSig | null (const)
   local +17:9 instance: Instantiation | null (const)
-  local +19:16 fn: FunctionSig (const)
-  local +20:13 write: string (const)
-  callee +22:13 inlineArrayWrite -> @inlineArrayWrite
-  callee +23:13 spelledArrayWrite -> @spelledArrayWrite
-  callee +25:9 CheckContext.error -> @CheckContext.error
-  callee +33:10 TypeTable.maybeOf -> @TypeTable.maybeOf
+  local +19:11 written: Node (const)
+  callee +19:21 unwrapParens -> @unwrapParens
+  local +20:16 fn: FunctionSig (const)
+  local +21:13 write: string (const)
+  callee +23:13 inlineArrayWrite -> @inlineArrayWrite
+  callee +24:13 spelledArrayWrite -> @spelledArrayWrite
+  callee +26:9 CheckContext.error -> @CheckContext.error
+  callee +34:10 TypeTable.maybeOf -> @TypeTable.maybeOf
 function builtInitialValue(init: Node): string -> @builtInitialValue
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer init: size=40 writesThrough=false captured=false
@@ -4743,6 +4778,21 @@ function elementSource(program: CheckedProgram, table: TypeTable, expr: Node): N
   callee +10:9 inlineArrayElement -> @inlineArrayElement
   callee +14:7 isFindCall -> @isFindCall
   callee +14:28 inlineArrayElement -> @inlineArrayElement
+function elementSources(program: CheckedProgram, table: TypeTable, expr: Node, out: Node[]): void -> @elementSources
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: elementSource elementSources nish_array_grow nish_panic_index nish_str_eq unwrapParens
+  pointer program: size=1120 writesThrough=false captured=false passedTo=elementSources#0 elementSources#0 elementSource#0
+  pointer table: size=248 writesThrough=false captured=false passedTo=elementSources#1 elementSources#1 elementSource#1
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 elementSource#2
+  pointer out: size=0 writesThrough=true captured=false passedTo=elementSources#3 elementSources#3
+  stackSites=0 stackLocals=0
+  local -8:9 inner: Node (const)
+  callee -8:17 unwrapParens -> @unwrapParens
+  callee -6:5 elementSources -> @elementSources
+  callee -5:5 elementSources -> @elementSources
+  local -2:9 source: Node | null (const)
+  callee -2:18 elementSource -> @elementSource
 function collectMutations(program: CheckedProgram, table: TypeTable, call: Node, out: Mutation[]): void -> @collectMutations
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -4957,40 +5007,42 @@ function RefWalk.visit(this: RefWalk, node: Node): void -> @RefWalk.visit [metho
   callee +35:7 RefWalk.visitAssignment -> @RefWalk.visitAssignment
 function RefWalk.checkOperandOrder(this: RefWalk, node: Node): void -> @RefWalk.checkOperandOrder [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via mutationOf
-  calls: RefWalk.report elementSource mutationOf nish_str_concat nish_str_eq orderedOperands referenceRoot
+  sharedWrite: via elementSources
+  calls: RefWalk.report elementSources mutationOf nish_str_concat nish_str_eq orderedOperands referenceRoot
   pointer this: size=88 writesThrough=true captured=false passedTo=RefWalk.report#0
   pointer node: size=40 writesThrough=false captured=false passedTo=orderedOperands#0
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=1
   local +0:11 operands: Node[] (const)
   callee +0:22 orderedOperands -> @orderedOperands
   local +1:9 i: i32 (let)
   local +3:13 operand: Node (const)
-  local +4:13 source: Node | null (const)
-  callee +4:22 elementSource -> @elementSource
-  local +6:15 root: string (const)
-  callee +6:22 referenceRoot -> @referenceRoot
-  local +7:13 j: i32 (let)
-  local +9:17 what: string (const)
-  callee +9:24 mutationOf -> @mutationOf
-  callee +11:13 RefWalk.report -> @RefWalk.report
+  local +4:13 sources: Node[] (const)
+  callee +5:7 elementSources -> @elementSources
+  local +6:18 source: Node (const)
+  local +7:15 root: string (const)
+  callee +7:22 referenceRoot -> @referenceRoot
+  local +8:13 j: i32 (let)
+  local +10:17 what: string (const)
+  callee +10:24 mutationOf -> @mutationOf
+  callee +12:13 RefWalk.report -> @RefWalk.report
 function RefWalk.checkFieldStore(this: RefWalk, node: Node): void -> @RefWalk.checkFieldStore [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via mutationOf
-  calls: RefWalk.report elementSource mutationOf nish_panic_index nish_str_concat nish_str_eq referenceRoot src_checker_arrays$.writesLeft unwrapParens
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via elementSources
+  calls: RefWalk.report elementSources mutationOf nish_panic_index nish_str_concat nish_str_eq referenceRoot src_checker_arrays$.writesLeft unwrapParens
   pointer this: size=88 writesThrough=true captured=false passedTo=RefWalk.report#0
   pointer node: size=40 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=1
   callee +0:81 writesLeft -> @src_checker_arrays$.writesLeft
   local +3:11 target: Node (const)
   callee +3:20 unwrapParens -> @unwrapParens
-  local +7:11 source: Node | null (const)
-  callee +7:20 elementSource -> @elementSource
-  local +11:11 root: string (const)
-  callee +11:18 referenceRoot -> @referenceRoot
-  local +15:11 what: string (const)
-  callee +15:18 mutationOf -> @mutationOf
-  callee +17:7 RefWalk.report -> @RefWalk.report
+  local +7:11 sources: Node[] (const)
+  callee +8:5 elementSources -> @elementSources
+  local +9:16 source: Node (const)
+  local +10:13 root: string (const)
+  callee +10:20 referenceRoot -> @referenceRoot
+  local +11:13 what: string (const)
+  callee +11:44 mutationOf -> @mutationOf
+  callee +13:9 RefWalk.report -> @RefWalk.report
 function RefWalk.visitChildren(this: RefWalk, node: Node): void -> @RefWalk.visitChildren [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RefWalk.visit
@@ -5042,21 +5094,22 @@ function RefWalk.visitLoop(this: RefWalk, node: Node): void -> @RefWalk.visitLoo
 function RefWalk.visitCall(this: RefWalk, node: Node): void -> @RefWalk.visitCall [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RefWalk.visitChildren
-  calls: RefWalk.holdTaskInputs RefWalk.invalidate RefWalk.report RefWalk.visitChildren collectMutations elementSource nish_panic_index nish_str_concat nish_str_eq referenceRoot
+  calls: RefWalk.holdTaskInputs RefWalk.invalidate RefWalk.report RefWalk.visitChildren collectMutations elementSources nish_panic_index nish_str_concat nish_str_eq referenceRoot
   pointer this: size=88 writesThrough=true captured=false passedTo=RefWalk.visitChildren#0 RefWalk.holdTaskInputs#0 RefWalk.report#0 RefWalk.invalidate#0
   pointer node: size=40 writesThrough=false captured=false passedTo=RefWalk.visitChildren#1 RefWalk.holdTaskInputs#1 collectMutations#2
-  stackSites=1 stackLocals=1
+  stackSites=2 stackLocals=2
   callee +0:5 RefWalk.visitChildren -> @RefWalk.visitChildren
   callee +1:5 RefWalk.holdTaskInputs -> @RefWalk.holdTaskInputs
   local +2:11 found: Mutation[] (const)
   callee +3:5 collectMutations -> @collectMutations
   local +4:16 m: Mutation (const)
   local +8:20 arg: Node (const)
-  local +9:17 source: Node | null (const)
-  callee +9:26 elementSource -> @elementSource
-  callee +10:34 referenceRoot -> @referenceRoot
-  callee +11:13 RefWalk.report -> @RefWalk.report
-  callee +18:7 RefWalk.invalidate -> @RefWalk.invalidate
+  local +9:17 sources: Node[] (const)
+  callee +10:11 elementSources -> @elementSources
+  local +11:22 source: Node (const)
+  callee +12:17 referenceRoot -> @referenceRoot
+  callee +13:15 RefWalk.report -> @RefWalk.report
+  callee +21:7 RefWalk.invalidate -> @RefWalk.invalidate
 function RefWalk.visitDeclaration(this: RefWalk, node: Node): void -> @RefWalk.visitDeclaration [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
