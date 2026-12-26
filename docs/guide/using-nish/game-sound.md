@@ -185,7 +185,8 @@ play the result later, as with the bell above.
 
 The last number of every call is a **seed**. The same seed gives the same sound
 every time. Another seed gives another sound of the same kind, as two real steps
-on the same gravel are never quite alike.
+on the same gravel are never quite alike. An effect whose `vary` you set to 0 can
+sound the same with every seed.
 
 ## Footsteps
 
