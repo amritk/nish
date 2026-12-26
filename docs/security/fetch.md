@@ -353,10 +353,15 @@ A stalled fetch ends alone at its
 fetch times out while others on its connection are answered`, `the others go on,
 on the same connection`).
 
-**When a connection is given up.** A fetch that times out takes the connection
-out of the pool when the server has sent nothing since that fetch last moved (`a
-connection that went silent takes no further fetch`). A server that breaks the connection fails every fetch
-on it.
+**When a connection is given up.** A fetch that times out on a connection takes
+it out of the pool when the server has been silent for that fetch's
+`readTimeoutMs` with a request to answer (`a connection that went silent takes no
+further fetch`, `short deadlines give up a connection silent for readTimeoutMs`).
+The silence counts from the first request sent after the server's last bytes.
+A `totalTimeoutMs` that ends sooner does not (`a fetch whose own deadline is short
+leaves the connection to the others`), and neither does a fetch that times out
+while it waits for a stream. A server that breaks the connection fails every
+fetch on it.
 
 **What it costs, recorded open.** A shared connection holds three descriptors
 and each waiting fetch one more, so a program that parks many needs a matching

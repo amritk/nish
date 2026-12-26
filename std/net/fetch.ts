@@ -3633,6 +3633,8 @@ class HttpClientH2 {
   private inLen: i32 = 0
   /** Which exchange's body is written first, a different one each time. */
   private turn: i32 = 0
+  /** Whether an exchange may have some of its body still to write. */
+  private bodies: boolean = false
   /** Whether the server closed its side. */
   private finished: boolean = false
   /** Whether a GOAWAY said that the server takes no more requests here. */
@@ -3702,12 +3704,18 @@ class HttpClientH2 {
     while (this.dropped.length > 0) {
       this.dropped.pop()
     }
+    if (!this.bodies) {
+      return
+    }
+    this.bodies = false
     const count: i32 = toI32(this.streams.length)
     const first: i32 = this.turn < count ? this.turn : HTTP_CLIENT_ZERO
     for (let round: i32 = 0; round < 2; round += 1) {
       for (let i: i32 = 0; i < toI32(this.streams.length); i += 1) {
         if (i >= first === (round === 0)) {
-          this.pushOne(this.streams[i])
+          const s: HttpClientH2Stream = this.streams[i]
+          this.pushOne(s)
+          this.bodies = this.bodies || s.outBody !== null
         }
       }
     }
@@ -3789,6 +3797,7 @@ class HttpClientH2 {
     )
     if (id > 0) {
       s.begin(id, request)
+      this.bodies = this.bodies || s.outBody !== null
       this.streams.push(s)
     }
     return id
@@ -4342,6 +4351,8 @@ class HttpClientBell {
 class HttpClientMux {
   /** When the server was last heard from. */
   heard: i64
+  /** When the first request since then was sent, or 0 if none was. */
+  asked: i64 = 0
   tls: TlsRecordClient
   h2: HttpClientH2
   bell: HttpClientBell
@@ -4464,6 +4475,7 @@ class HttpClientMux {
         this.tls.end()
       } else {
         this.heard = monotonicNanos()
+        this.asked = 0
         this.tls.receive(this.rbuf, 0, n)
       }
     }
@@ -4487,6 +4499,23 @@ class HttpClientMux {
       netShutdown(this.fd, HTTP_CLIENT_SHUT_BOTH)
     }
     this.bell.ring()
+  }
+
+  /** Wakes those parked on it when what was read is for one of them. */
+  wake(): void {
+    if (this.h2.routed) {
+      this.h2.routed = false
+      this.bell.ring()
+    }
+  }
+
+  /** `HttpClientH2.begin`, noting when the server was first asked for something. */
+  begin(s: HttpClientH2Stream, request: HttpClientH2Request): i32 {
+    const id: i32 = this.h2.begin(s, request)
+    if (id > 0 && this.asked === 0) {
+      this.asked = monotonicNanos()
+    }
+    return id
   }
 
   /** Whether another stream may be opened on it, now or once one ends. */
@@ -4651,6 +4680,16 @@ class HttpClientOrigin {
     return this.queued
   }
 
+  /** Whether fewer than `count` are ahead of `ticket`, by `place`, without looking past them. */
+  among(ticket: i64, count: i32): boolean {
+    for (let i: i32 = 0; i < count && i < this.queued && i < toI32(this.tickets.length); i += 1) {
+      if (this.tickets[i] === ticket) {
+        return true
+      }
+    }
+    return this.queued < count
+  }
+
   /** Gives up `ticket`'s place, if it has one. */
   leave(ticket: i64): void {
     const at: i32 = this.place(ticket)
@@ -4691,8 +4730,9 @@ class HttpClientOrigin {
  * one origin run on it at the same time, as many as the server allows and no
  * more than 100. A fetch past that waits until another ends, and so does one
  * that finds the connection still being opened; `maxParked` bounds how many
- * wait. Once a fetch times out and the server has sent nothing since that fetch
- * last made progress, the connection takes no more fetches.
+ * wait. When a fetch on it times out and the server has been silent for that
+ * fetch's `readTimeoutMs` with a request to answer, the connection takes no
+ * more fetches.
  *
  * Fetches share a connection only when their origin, proxy, trust roots,
  * distrusted keys, outbound policy and response header limit are all the same.
@@ -5069,10 +5109,7 @@ class HttpClientConn {
       mux.h2.settle()
     }
     mux.flush()
-    if (mux.h2.routed) {
-      mux.h2.routed = false
-      mux.bell.ring()
-    }
+    mux.wake()
     mux.pass()
     mux.announce()
     const origin: HttpClientOrigin | null = mux.origin
@@ -5081,10 +5118,13 @@ class HttpClientConn {
       return
     }
     const last: boolean = origin.queued === 0 && mux.h2.count() === 0
-    // A server silent since this fetch last moved may be gone: no other fetch should find out by waiting.
+    // A server silent for `readTimeoutMs` may be gone: no other fetch should find out by waiting.
+    // A deadline that ended sooner says nothing of the server, unless earlier fetches got no answer either.
     const { code } = this.fault
+    const ms: i32 = this.options.readTimeoutMs
     const silent: boolean =
-      (code === HTTP_E_READ_TIMEOUT || code === HTTP_E_TOTAL_TIMEOUT) && mux.heard <= this.heard
+      (code === HTTP_E_READ_TIMEOUT && mux.heard <= this.heard) ||
+      (code === HTTP_E_TOTAL_TIMEOUT && ms > 0 && mux.asked !== 0 && monotonicNanos() >= httpClientAfter(mux.asked, ms))
     if (refused || silent || !mux.usable() || (last && !origin.keeps)) {
       origin.retire(mux)
     }
@@ -5496,10 +5536,7 @@ const httpClientPumpMuxAsync = async (
     const event: i32 = mux.h2.next(s)
     const read: boolean = event === HTTP1_NEED_MORE && mux.refill()
     const sent: boolean = mux.flush()
-    if (mux.h2.routed) {
-      mux.h2.routed = false
-      mux.bell.ring()
-    }
+    mux.wake()
     mux.announce()
     // What the server says of the connection is no answer to the request.
     conn.gotByte = s.answered
@@ -5808,15 +5845,12 @@ const httpClientBeginAsync = async (
   request: HttpClientH2Request
 ): Promise<boolean> => {
   conn.heard = monotonicNanos()
-  let id: i32 = mux.h2.begin(s, request)
+  let id: i32 = mux.begin(s, request)
   while (id === H2_CLIENT_AGAIN) {
     const read: boolean = mux.refill()
     mux.h2.settle()
     const sent: boolean = mux.flush()
-    if (mux.h2.routed) {
-      mux.h2.routed = false
-      mux.bell.ring()
-    }
+    mux.wake()
     if (conn.overdue()) {
       return false
     }
@@ -5827,7 +5861,7 @@ const httpClientBeginAsync = async (
         return false
       }
     }
-    id = mux.usable() ? mux.h2.begin(s, request) : H2_CLIENT_CLOSED
+    id = mux.usable() ? mux.begin(s, request) : H2_CLIENT_CLOSED
   }
   if (id > 0) {
     mux.flush()
@@ -5878,8 +5912,8 @@ const httpClientJoinAsync = async (
         origin.retire(mux)
         continue
       }
-      if (origin.place(ticket) < mux.h2.conn.openable()) {
-        const id: i32 = mux.h2.begin(s, request)
+      if (origin.among(ticket, mux.h2.conn.openable())) {
+        const id: i32 = mux.begin(s, request)
         if (id > 0) {
           conn.mux = mux
           conn.stream = s
@@ -6016,8 +6050,7 @@ const httpClientConnectAsync = async (
  */
 const httpClientAdoptMux = (
   conn: HttpClientConn,
-  origin: HttpClientOrigin | null,
-  mine: boolean
+  origin: HttpClientOrigin | null
 ): HttpClientMux | null => {
   const tls: TlsRecordClient | null = conn.tls
   if (tls === null || tls.tls.alpn() !== "h2") {
@@ -6032,7 +6065,7 @@ const httpClientAdoptMux = (
   conn.fd = -1
   conn.rbuf = []
   conn.plain = []
-  if (origin !== null && origin.mux === null && (mine || !origin.opening) && mux.bell.open()) {
+  if (origin !== null && origin.mux === null && !origin.opening && mux.bell.open()) {
     mux.origin = origin
     origin.mux = mux
     origin.plain = false
@@ -6120,12 +6153,12 @@ const httpClientOpenAsync = async (
     mine = joined === HTTP_CLIENT_OPENS
   }
   const opened = await httpClientConnectAsync(conn, url, way)
-  const mux: HttpClientMux | null = opened ? httpClientAdoptMux(conn, origin, mine) : null
   if (mine && origin !== null) {
     // Those in line run only once this task parks, so its own request goes first.
     origin.opening = false
     origin.gate.ring()
   }
+  const mux: HttpClientMux | null = opened ? httpClientAdoptMux(conn, origin) : null
   if (mux === null) {
     return opened
   }

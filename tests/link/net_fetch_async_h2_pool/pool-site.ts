@@ -13,9 +13,9 @@
 // connection, unanswered. `/silent/…` never answers, and `/mute/…` stops its
 // connection answering anything again. `/big-N/…` is N bytes. Two `/split/…`
 // are answered in two TLS records: the first ends inside the first one's body,
-// and the second, sent when `/rest` is asked for, holds the end of that body
-// and the whole of the other answer. Any other path answers its request line
-// and what its body summed to.
+// and the second, sent when `/rest` is asked for (`-` while none is owed),
+// holds the end of that body and the whole of the other answer. Any other path
+// answers its request line and what its body summed to.
 //
 // `/log` answers the requests written down since the last time it was asked,
 // one `path` a line and never `/flat`, and `/stats` the connections that were opened since then,
@@ -313,7 +313,11 @@ export class PoolSite {
       }
       return
     }
-    if (path === "/rest" && this.splitSlot >= 0) {
+    if (path === "/rest") {
+      if (this.splitSlot < 0) {
+        this.reply(slot, e, [45])
+        return
+      }
       this.raw(this.splitSlot, this.splitRest)
       this.splitSlot = -1
     }

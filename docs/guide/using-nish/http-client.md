@@ -222,8 +222,10 @@ opens a connection of its own.
 - A fetch that waits uses one file descriptor of its process until it is
   answered, so with `ulimit -n` at 1024 fewer than 1,024 can wait: the rest
   fail with `HTTP_E_IO`.
-- When a fetch times out and the server has sent nothing since it last made
-  progress, the connection takes no more fetches. The next opens a new one.
+- When a fetch on the connection times out and the server has been silent for
+  that fetch's `readTimeoutMs` with a request to answer, the connection takes no
+  more fetches. The next opens a new one. A shorter `totalTimeoutMs` ends its
+  own fetch and leaves the connection in use.
 
 An https server that picks HTTP/1.1 gets one connection for each fetch, closed
 once the body is read.

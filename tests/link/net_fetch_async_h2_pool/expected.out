@@ -47,7 +47,9 @@ PASS  a stalled fetch times out while others on its connection are answered
 PASS  the others go on, on the same connection
 PASS  the connection outlives the fetch that gave up
 PASS  a connection that went silent takes no further fetch
+PASS  a fetch whose own deadline is short leaves the connection to the others
+PASS  short deadlines give up a connection silent for readTimeoutMs
 PASS  an answer read by the fetch that leaves wakes the one it is for
 PASS  8 bodies of 1 MB arrive whole over one connection
 PASS  8 POST bodies of 300 kB arrive whole over one connection
-52 checks passed, 0 failed
+54 checks passed, 0 failed

@@ -7,7 +7,7 @@ import { awaitAll, sleep } from "nish:async"
 import { readdirSync, writeFileSync } from "nish:fs"
 import { netClose, netLocalPort, tcpListen } from "nish:net"
 import { monotonicNanos, spawn as spawnProcess } from "nish:process"
-import { FetchPool, HTTP_E_REFUSED, HTTP_E_NONE, HTTP_E_POOL_FULL, HTTP_E_READ_TIMEOUT, HttpOptions, RequestInit, fetch } from "nish/net/fetch"
+import { FetchPool, HTTP_E_REFUSED, HTTP_E_NONE, HTTP_E_POOL_FULL, HTTP_E_READ_TIMEOUT, HTTP_E_TOTAL_TIMEOUT, HttpOptions, RequestInit, fetch } from "nish/net/fetch"
 import { OutboundPolicy } from "nish/net/outbound"
 import { strangerRootPem, trustedRootPem } from "../net_http_fetch_tls/certs"
 import { trusting } from "../net_http_fetch_tls/client"
@@ -35,6 +35,20 @@ class Batch {
     this.url = url
     this.options = options
     this.pool = pool
+  }
+
+  /** Makes room for the answers of `count` fetches. */
+  clear(count: i32): void {
+    this.codes = []
+    this.conns = []
+    this.texts = []
+    this.refused = 0
+    for (let i: i32 = 0; i < count; i += 1) {
+      this.codes.push(toI32(-1))
+      this.conns.push("")
+      this.texts.push("")
+    }
+    this.count = count
   }
 
   /** How many ended with `code`. */
@@ -108,16 +122,7 @@ async function eight(b: Batch, from: i32): Promise<i32> {
 
 /** Makes `count` fetches of `b` at once, 64 at most; how many were answered. */
 async function together(b: Batch, count: i32): Promise<i32> {
-  b.codes = []
-  b.conns = []
-  b.texts = []
-  b.refused = 0
-  for (let i: i32 = 0; i < count; i += 1) {
-    b.codes.push(toI32(-1))
-    b.conns.push("")
-    b.texts.push("")
-  }
-  b.count = count
+  b.clear(count)
   const [p, q, r, s, t, u, v, w] = await awaitAll(
     eight(b, 0), eight(b, 8), eight(b, 16), eight(b, 24),
     eight(b, 32), eight(b, 40), eight(b, 48), eight(b, 56),
@@ -372,9 +377,7 @@ async function stalling(t: Tally, wide: string, pem: string): Promise<void> {
   await together(others, 1)
   const link: string = others.conns[0]
   const stalled: Batch = new Batch(`${wide}/silent/`, options, pool)
-  stalled.codes = [toI32(-1)]
-  stalled.conns = [""]
-  stalled.texts = [""]
+  stalled.clear(1)
   const [none, n] = await awaitAll(one(stalled, 0), busy(others, stalled))
   t.check(said(`${n} ${stalled.codes[0]} ${stalled.texts[0]} ${others.texts[0]}`, none === 0 && stalled.codes[0] === HTTP_E_READ_TIMEOUT), "a stalled fetch times out while others on its connection are answered")
   t.check(n > 3 && n < 100000 && others.conns[0] === link, "the others go on, on the same connection")
@@ -389,12 +392,37 @@ async function stalling(t: Tally, wide: string, pem: string): Promise<void> {
   await together(mute, 2)
   const next: i32 = await together(quiet, 1)
   t.check(said(`${mute.codes[0]} ${quiet.texts[0]}`, mute.ended(HTTP_E_READ_TIMEOUT) === 2 && next === 1 && quiet.conns[0] !== old), "a connection that went silent takes no further fetch")
+
+  // A fetch's own deadline says nothing of the server until that server has been silent for `readTimeoutMs`.
+  const short: HttpOptions = trusting(pem)
+  short.totalTimeoutMs = 200
+  const kept: FetchPool = new FetchPool()
+  const fine: Batch = new Batch(`${wide}/echo/`, trusting(pem), kept)
+  await together(fine, 1)
+  const first: string = fine.conns[0]
+  const hasty: Batch = new Batch(`${wide}/silent/`, short, kept)
+  await together(hasty, 1)
+  await together(fine, 1)
+  t.check(said(`${hasty.codes[0]} ${fine.texts[0]}`, hasty.ended(HTTP_E_TOTAL_TIMEOUT) === 1 && fine.conns[0] === first), "a fetch whose own deadline is short leaves the connection to the others")
+
+  const brief: HttpOptions = trusting(pem)
+  brief.readTimeoutMs = 1500
+  brief.totalTimeoutMs = 900
+  const gone: Batch = new Batch(`${wide}/mute/`, brief, kept)
+  await together(gone, 1)
+  const early: i32 = gone.ended(HTTP_E_TOTAL_TIMEOUT)
+  await together(gone, 1)
+  await together(fine, 1)
+  t.check(said(`${early} ${gone.codes[0]} ${fine.texts[0]}`, early === 1 && gone.ended(HTTP_E_TOTAL_TIMEOUT) === 1 && fine.codes[0] === HTTP_E_NONE && fine.conns[0] !== first), "short deadlines give up a connection silent for readTimeoutMs")
 }
 
 /** Asks for the second record of `/split` once the first has been read. */
 async function rest(url: string, options: HttpOptions): Promise<i32> {
-  await sleep(200)
-  await ask(url, options)
+  let text: string = "-"
+  while (text === "-") {
+    await sleep(200)
+    text = await ask(url, options)
+  }
   return 0
 }
 
