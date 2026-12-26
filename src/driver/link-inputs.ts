@@ -3,7 +3,7 @@
 // `pkg-config` printed, and whether a prebuilt file is the kind of file its
 // name says. Both fail closed. A word this reader does not know is refused
 // rather than passed on or dropped, since the next version of a `.pc` file may
-// print anything (docs/security/package-link.md, PL-2 and PL-3).
+// print anything (docs/security/package-link.md, PL-2 and PL-11).
 
 import { manifestLinkDefine, manifestLinkLibrary, manifestPrintableAscii } from "./manifest"
 import { StringBuilder } from "../support/strings"

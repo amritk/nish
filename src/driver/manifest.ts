@@ -800,76 +800,53 @@ export const LINK_UNGRANTED: string =
   ", which the root package does not grant it: a dependency's `nish.link` takes effect only once the root's `nish.link.dependencies` names it"
 
 /**
+ * Every list a `nish.link` object may hold (WP99 S11's table,
+ * docs/wp99-native-interop.md, 6.7), in the order a build takes them: what a
+ * package's sources are compiled with comes before its sources, and its own
+ * directories and libraries before those `pkg-config` answers. The reader, the
+ * grant check and the link all walk this one table, so a key one of them knows
+ * is a key all of them do.
+ */
+export const linkKeys = (): string[] => [
+  // `-L`: directories, of the package or outside it.
+  "libraryDirs",
+  // `-l`.
+  "libraries",
+  // `-I` for the package's own `sources`: directories, of the package or outside it.
+  "includeDirs",
+  // `-D` for the package's own `sources`: `NAME` or `NAME=VALUE`.
+  "defines",
+  // Names `pkg-config --cflags --libs` is asked for at build time.
+  "pkgConfig",
+  // The package's `.c` files, compiled into the link.
+  "sources",
+  // The package's `.a` files.
+  "staticLibraries",
+  // The package's `.o` files.
+  "objects",
+  // `-framework`, on macOS alone.
+  "frameworks",
+  // `-rpath`: `$ORIGIN`, a path under it, or an absolute path.
+  "rpath",
+]
+
+/**
  * One `{ "libraries": [...], "sources": [...], ... }` object of `nish.link`:
  * the entries as written, each beside its span. An entry is here only once
- * `manifestLinkProblem` found nothing wrong with it. The keys are WP99 S11's
- * table (docs/wp99-native-interop.md, 6.7).
+ * `manifestLinkProblem` found nothing wrong with it.
  */
 export class LinkRequest {
-  /** Names `pkg-config --cflags --libs` is asked for at build time. */
-  pkgConfig: ManifestList
-  /** `-l`. */
-  libraries: ManifestList
-  /** `-L`: directories, of the package or outside it. */
-  libraryDirs: ManifestList
-  /** `-framework`, on macOS alone. */
-  frameworks: ManifestList
-  /** `-rpath`: `$ORIGIN`, a path under it, or an absolute path. */
-  rpath: ManifestList
-  /** The package's `.c` files, compiled into the link. */
-  sources: ManifestList
-  /** `-I` for the package's own `sources`: directories, of the package or outside it. */
-  includeDirs: ManifestList
-  /** `-D` for the package's own `sources`: `NAME` or `NAME=VALUE`. */
-  defines: ManifestList
-  /** The package's `.a` files. */
-  staticLibraries: ManifestList
-  /** The package's `.o` files. */
-  objects: ManifestList
+  /** Beside `linkKeys()`: the list under each key. */
+  lists: ManifestList[]
 
   constructor() {
-    this.pkgConfig = new ManifestList()
-    this.libraries = new ManifestList()
-    this.libraryDirs = new ManifestList()
-    this.frameworks = new ManifestList()
-    this.rpath = new ManifestList()
-    this.sources = new ManifestList()
-    this.includeDirs = new ManifestList()
-    this.defines = new ManifestList()
-    this.staticLibraries = new ManifestList()
-    this.objects = new ManifestList()
+    this.lists = linkKeys().map((_key) => new ManifestList())
   }
 
   /** The list under the key `key`, or null for a key `nish.link` does not have. */
   list(key: string): ManifestList | null {
-    if (key === "pkgConfig") {
-      return this.pkgConfig
-    }
-    if (key === "libraries") {
-      return this.libraries
-    }
-    if (key === "libraryDirs") {
-      return this.libraryDirs
-    }
-    if (key === "frameworks") {
-      return this.frameworks
-    }
-    if (key === "rpath") {
-      return this.rpath
-    }
-    if (key === "sources") {
-      return this.sources
-    }
-    if (key === "includeDirs") {
-      return this.includeDirs
-    }
-    if (key === "defines") {
-      return this.defines
-    }
-    if (key === "staticLibraries") {
-      return this.staticLibraries
-    }
-    return key === "objects" ? this.objects : null
+    const at = linkKeys().indexOf(key)
+    return at >= 0 && at < this.lists.length ? this.lists[at] : null
   }
 }
 
@@ -933,6 +910,10 @@ export class LinkManifest {
   }
 }
 
+/** Whether `code` is an ASCII letter, a digit or `_`. */
+const manifestWordByte = (code: i32): boolean =>
+  isDigit(code) || (code >= UPPER_A && code <= 90) || (code >= LOWER_A && code <= LOWER_Z) || code === 95
+
 /** Whether `name` is a library name `-l` takes and no flag: `[A-Za-z0-9_][A-Za-z0-9_.+-]*`. */
 export const manifestLinkLibrary = (name: string): boolean => {
   if (name.length === 0 || name.length > 255) {
@@ -941,10 +922,8 @@ export const manifestLinkLibrary = (name: string): boolean => {
   let i = 0
   while (i < name.length) {
     const code = name.charCodeAt(i)
-    const plain =
-      isDigit(code) || (code >= UPPER_A && code <= 90) || (code >= LOWER_A && code <= LOWER_Z) || code === 95
     const inner = code === DOT || code === PLUS || code === MINUS
-    if (!plain && !(inner && i > 0)) {
+    if (!manifestWordByte(code) && !(inner && i > 0)) {
       return false
     }
     i = i + 1
@@ -1033,8 +1012,7 @@ export const manifestLinkDefine = (text: string): boolean => {
   let i = 0
   while (i < name.length) {
     const code = name.charCodeAt(i)
-    const letter = (code >= UPPER_A && code <= 90) || (code >= LOWER_A && code <= LOWER_Z) || code === 95
-    if (!letter && !(isDigit(code) && i > 0)) {
+    if (!manifestWordByte(code) || (i === 0 && isDigit(code))) {
       return false
     }
     i = i + 1
@@ -1060,16 +1038,25 @@ const manifestLinkRpath = (path: string): boolean => {
   )
 }
 
-/** Why `entry` is no entry of `nish.link`'s list `kind`, or `""` when it is one. */
-const manifestLinkProblem = (kind: string, entry: string): string => {
+/** What the name of each file in `nish.link`'s list `kind` ends in, or `""` for a list that names no files. */
+export const manifestLinkSuffix = (kind: string): string => {
   if (kind === "sources") {
-    return manifestLinkFileProblem(entry, ".c")
+    return ".c"
   }
   if (kind === "staticLibraries") {
-    return manifestLinkFileProblem(entry, ".a")
+    return ".a"
   }
-  if (kind === "objects") {
-    return manifestLinkFileProblem(entry, ".o")
+  return kind === "objects" ? ".o" : ""
+}
+
+/**
+ * Why `entry` is no entry of `nish.link`'s list `kind`, or `""` when it is
+ * one. A kind no rule here is for has every entry refused.
+ */
+const manifestLinkProblem = (kind: string, entry: string): string => {
+  const suffix = manifestLinkSuffix(kind)
+  if (suffix.length > 0) {
+    return manifestLinkFileProblem(entry, suffix)
   }
   if (kind === "includeDirs" || kind === "libraryDirs") {
     return manifestLinkDirProblem(entry)
@@ -1088,16 +1075,19 @@ const manifestLinkProblem = (kind: string, entry: string): string => {
   if (kind === "pkgConfig" && entry.endsWith(".pc")) {
     return `\`${entry}\` is a file, not a pkg-config package name`
   }
-  if (manifestLinkLibrary(entry)) {
-    return ""
-  }
-  let what = "a library name"
-  if (kind === "pkgConfig") {
+  let what = ""
+  if (kind === "libraries") {
+    what = "a library name"
+  } else if (kind === "pkgConfig") {
     what = "a pkg-config package name"
   } else if (kind === "frameworks") {
     what = "a framework name"
+  } else {
+    return `\`${entry}\` is in \`${kind}\`, a list this build has no rule for`
   }
-  return `\`${entry}\` is not ${what} (letters, digits, \`_\`, \`.\`, \`+\` and \`-\`, and no \`.\`, \`+\` or \`-\` first)`
+  return manifestLinkLibrary(entry)
+    ? ""
+    : `\`${entry}\` is not ${what} (letters, digits, \`_\`, \`.\`, \`+\` and \`-\`, and no \`.\`, \`+\` or \`-\` first)`
 }
 
 /**

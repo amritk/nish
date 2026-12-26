@@ -72,7 +72,7 @@ import {
   optInCapabilities,
 } from "./capabilities/capabilities"
 import { compatFeatureNames, compatHasFeature, compatKnownText } from "./features/compat/compat"
-import { addOnce, Compilation, EmittedModule } from "./driver/compilation"
+import { addOnce, beneathAny, Compilation, EmittedModule } from "./driver/compilation"
 import { NUMBER_MODE_F64, NUMBER_MODE_I32 } from "./checker/context"
 import { checkedText } from "./dump/dump"
 import {
@@ -93,8 +93,10 @@ import {
   LINK_UNGRANTED,
   LinkManifest,
   LinkRequest,
+  linkKeys,
   manifestLink,
   manifestLinkOutside,
+  manifestLinkSuffix,
   manifestNish,
 } from "./driver/manifest"
 import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG, Options } from "./driver/options"
@@ -2536,7 +2538,7 @@ const readDependencyLinks = (
       reportLinkProblems(compilation, source, asked)
       const grant = granted.grantFor(dependency.name, real)
       const label = compilation.dependencyLabel(dependency.name, real)
-      for (const kind of linkKinds()) {
+      for (const kind of linkKeys()) {
         refuseUngranted(compilation, source, label, kind, asked.own, grant)
       }
       const site = new LinkSite(compilation, source, dependency.dir, real, place)
@@ -2608,24 +2610,6 @@ const reportLinkProblems = (compilation: Compilation, source: SourceFile, link: 
   }
 }
 
-/**
- * Every list of a `nish.link` that asks for something, in the order they are
- * taken: what a package's sources are compiled with comes before its sources,
- * and its own directories and libraries before those `pkg-config` answers.
- */
-const linkKinds = (): string[] => [
-  "libraryDirs",
-  "libraries",
-  "includeDirs",
-  "defines",
-  "pkgConfig",
-  "sources",
-  "staticLibraries",
-  "objects",
-  "frameworks",
-  "rpath",
-]
-
 /** What a dependency does with an entry of its list `kind`, as NL3061 says it. */
 const linkVerb = (kind: string): string => {
   if (kind === "libraries") {
@@ -2652,7 +2636,10 @@ const linkVerb = (kind: string): string => {
   if (kind === "objects") {
     return "links the object file"
   }
-  return kind === "frameworks" ? "links the framework" : "sets the run path"
+  if (kind === "frameworks") {
+    return "links the framework"
+  }
+  return kind === "rpath" ? "sets the run path" : `asks under \`${kind}\` for`
 }
 
 /** NL3061 for each entry of `asked`'s list `kind` (the `nish.link` of the dependency `label` names) that `grant`'s does not name. */
@@ -2691,12 +2678,15 @@ class LinkPlace {
   wasm: boolean
   darwin: boolean
   windows: boolean
+  /** The private directory a `pkg-config` answer is written in: null until the first asks for it, `""` when there is none. */
+  scratchRoot: string | null
 
   constructor(links: boolean, wasm: boolean, triple: string) {
     this.links = links
     this.wasm = wasm
     this.darwin = triple.indexOf("-apple-") >= 0
     this.windows = triple === WINDOWS_TRIPLE
+    this.scratchRoot = null
   }
 }
 
@@ -2742,7 +2732,7 @@ class LinkSite {
  */
 const addLinkRequest = (site: LinkSite, asked: LinkRequest, grant: LinkRequest, links: LinkSet): void => {
   const flags: string[] = []
-  for (const kind of linkKinds()) {
+  for (const kind of linkKeys()) {
     const list = asked.list(kind)
     const granted = grant.list(kind)
     if (list !== null && granted !== null) {
@@ -2783,12 +2773,11 @@ const linkEntry = (site: LinkSite, kind: string, entry: string, flags: string[],
     return ""
   }
   if (kind === "defines") {
-    flags.push("--link-define")
-    flags.push(entry)
+    pushFlag(flags, "--link-define", entry)
     return ""
   }
   if (kind === "pkgConfig") {
-    return site.place.links ? addPkgConfig(entry, flags, links) : ""
+    return site.place.links ? addPkgConfig(site.place, entry, flags, links) : ""
   }
   if (kind === "frameworks") {
     if (site.place.links && !site.place.darwin) {
@@ -2812,8 +2801,7 @@ const linkEntry = (site: LinkSite, kind: string, entry: string, flags: string[],
     if (kind === "libraryDirs") {
       addOnce(links.libraryDirs, real)
     } else {
-      flags.push("--link-include")
-      flags.push(real)
+      pushFlag(flags, "--link-include", real)
     }
     return ""
   }
@@ -2832,7 +2820,7 @@ const linkDirectory = (site: LinkSite, entry: string): string | null => {
   if (real === null || base === null || !isDirectorySync(real)) {
     return null
   }
-  return manifestLinkOutside(entry) || real === base || real.startsWith(`${base}/`) ? real : null
+  return manifestLinkOutside(entry) || beneathAny(real, [base]) ? real : null
 }
 
 /**
@@ -2849,14 +2837,15 @@ const addLinkFile = (
   links: LinkSet
 ): string => {
   const real = realPath(joinPath([site.dir, entry]))
-  let suffix = ".c"
-  if (kind === "staticLibraries") {
-    suffix = ".a"
-  } else if (kind === "objects") {
-    suffix = ".o"
-  }
+  const suffix = manifestLinkSuffix(kind)
   const base = site.realDir
-  if (base === null || real === null || !real.startsWith(`${base}/`) || !real.endsWith(suffix)) {
+  if (
+    suffix.length === 0 ||
+    base === null ||
+    real === null ||
+    !real.startsWith(`${base}/`) ||
+    !real.endsWith(suffix)
+  ) {
     return `\`${entry}\` is no file inside the package`
   }
   if (kind === "sources") {
@@ -2884,8 +2873,9 @@ const addLinkFile = (
  * (`pkgConfigFlags`), and one that fails takes the whole answer with it. The
  * tool is the one on `$PATH`, and it runs only for a compile that links.
  */
-const addPkgConfig = (name: string, flags: string[], links: LinkSet): string => {
-  const scratch = privateScratchFile(".pc")
+const addPkgConfig = (place: LinkPlace, name: string, flags: string[], links: LinkSet): string => {
+  const root = pkgConfigRoot(place)
+  const scratch = root.length === 0 ? "" : makeScratchFile(root, ".pc")
   if (scratch.length === 0) {
     return `pkg-config was not asked for \`${name}\`: there is no private directory for its answer (set HOME or XDG_CACHE_HOME)`
   }
@@ -2904,14 +2894,8 @@ const addPkgConfig = (name: string, flags: string[], links: LinkSet): string => 
   if (answer.problem.length > 0) {
     return `pkg-config answers \`${name}\` with ${answer.problem}`
   }
-  for (const dir of answer.includeDirs) {
-    flags.push("--link-include")
-    flags.push(dir)
-  }
-  for (const define of answer.defines) {
-    flags.push("--link-define")
-    flags.push(define)
-  }
+  pushEach(flags, "--link-include", answer.includeDirs)
+  pushEach(flags, "--link-define", answer.defines)
   for (const dir of answer.libraryDirs) {
     addOnce(links.libraryDirs, dir)
   }
@@ -2921,17 +2905,30 @@ const addPkgConfig = (name: string, flags: string[], links: LinkSet): string => 
   return ""
 }
 
-/** A scratch file (`makeScratchFile`) in the run cache's root, made private as a miss makes it, or `""`. */
-const privateScratchFile = (suffix: string): string => {
+/** The run cache's root, made private as a miss makes it and checked once a compile, or `""` when it cannot be. */
+const pkgConfigRoot = (place: LinkPlace): string => {
+  const known = place.scratchRoot
+  if (known !== null) {
+    return known
+  }
   const root = runCacheRoot()
-  if (root.length === 0 || distrustOf(root, false, true).length > 0 || !makeDirectory(root)) {
-    return ""
+  const usable = root.length > 0 && distrustOf(root, false, true).length === 0 && quietPrivateRoot(root)
+  const made = usable ? root : ""
+  place.scratchRoot = made
+  return made
+}
+
+/** Push `flag` and its value onto `argv`. */
+const pushFlag = (argv: string[], flag: string, value: string): void => {
+  argv.push(flag)
+  argv.push(value)
+}
+
+/** Push `flag` and a value onto `argv` for each of `values`. */
+const pushEach = (argv: string[], flag: string, values: string[]): void => {
+  for (const value of values) {
+    pushFlag(argv, flag, value)
   }
-  const chmod: string[] = ["chmod", "700", root]
-  if (spawnSyncTo(chmod, "/dev/null", "/dev/null") !== 0 || distrustOf(root, false, true).length > 0) {
-    return ""
-  }
-  return makeScratchFile(root, suffix)
 }
 
 /**
@@ -3350,6 +3347,21 @@ const makePrivateRoot = (cacheRoot: string, json: boolean): boolean => {
 }
 
 /**
+ * `makePrivateRoot` for a caller that does without the directory when it
+ * cannot be had, so nothing is reported. `chmod` succeeds for root on any
+ * directory, so the owner is asked after it as the run cache asks it (CLI-7):
+ * a root another user made, or a link at its path, is not this user's, and
+ * nothing in it is used.
+ */
+const quietPrivateRoot = (root: string): boolean => {
+  if (!makeDirectory(root)) {
+    return false
+  }
+  const chmod: string[] = ["chmod", "700", root]
+  return spawnSyncTo(chmod, "/dev/null", "/dev/null") === 0 && distrustOf(root, false, true).length === 0
+}
+
+/**
  * One cache miss: the IR written and linked in a scratch directory of the
  * entry's own, and the binary moved into place with `mv`, which is one
  * `rename` inside a directory. Two runs that miss on the same program at once
@@ -3569,31 +3581,15 @@ const linkProgram = (
   // WP66 S7: what the packages' `nish.link` asked for and the root granted,
   // each name and path already checked by `readLinkSet`; build.sh checks the
   // names again, since it is a script anyone may call.
-  for (const name of links.libraries) {
-    argv.push("--link-lib")
-    argv.push(name)
-  }
-  for (const dir of links.libraryDirs) {
-    argv.push("--link-dir")
-    argv.push(dir)
-  }
+  pushEach(argv, "--link-lib", links.libraries)
+  pushEach(argv, "--link-dir", links.libraryDirs)
   for (const source of links.sources) {
-    argv.push("--link-source")
-    argv.push(source.path)
+    pushFlag(argv, "--link-source", source.path)
     pushAll(argv, source.flags)
   }
-  for (const path of links.prebuilt) {
-    argv.push("--link-prebuilt")
-    argv.push(path)
-  }
-  for (const name of links.frameworks) {
-    argv.push("--link-framework")
-    argv.push(name)
-  }
-  for (const path of links.rpaths) {
-    argv.push("--link-rpath")
-    argv.push(path)
-  }
+  pushEach(argv, "--link-prebuilt", links.prebuilt)
+  pushEach(argv, "--link-framework", links.frameworks)
+  pushEach(argv, "--link-rpath", links.rpaths)
   argv.push("-o")
   argv.push(link)
   pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange, cross)
@@ -3884,17 +3880,7 @@ const cachedRuntime = (
   if (!(profile === "debug" || profile === "speed" || profile === "size") || cacheRoot.length === 0) {
     return none
   }
-  if (!makeDirectory(cacheRoot)) {
-    return none
-  }
-  const privateRoot: string[] = ["chmod", "700", cacheRoot]
-  if (spawnSyncTo(privateRoot, "/dev/null", "/dev/null") !== 0) {
-    return none
-  }
-  // `chmod` succeeds for root on any directory, so the owner is asked as the
-  // run cache asks it (CLI-7): a root another user made, or a link at its
-  // path, is not this user's, and its objects are not linked.
-  if (distrustOf(cacheRoot, false, true).length > 0) {
+  if (!quietPrivateRoot(cacheRoot)) {
     return none
   }
   const cc = cCompiler()
@@ -4057,14 +4043,7 @@ const stageModule = (
  */
 const stageModules = (outputs: string[], irs: string[], recipe: string): StagedModules | null => {
   const cacheRoot = moduleCacheRoot()
-  if (recipe.length === 0 || cacheRoot.length === 0 || !makeDirectory(cacheRoot)) {
-    return null
-  }
-  const privateRoot: string[] = ["chmod", "700", cacheRoot]
-  if (spawnSyncTo(privateRoot, "/dev/null", "/dev/null") !== 0) {
-    return null
-  }
-  if (distrustOf(cacheRoot, false, true).length > 0) {
+  if (recipe.length === 0 || cacheRoot.length === 0 || !quietPrivateRoot(cacheRoot)) {
     return null
   }
   const dir = makeScratchDirectory(cacheRoot)

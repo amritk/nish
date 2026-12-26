@@ -6077,7 +6077,7 @@ export const addOnce = (list: string[], value: string): void => {
 }
 
 /** Whether `path`, a normalized absolute path, is one of `dirs` or beneath one. */
-const beneathAny = (path: string, dirs: string[]): boolean => {
+export const beneathAny = (path: string, dirs: string[]): boolean => {
   for (const dir of dirs) {
     if (path === dir || dir === "/" || path.startsWith(`${dir}/`)) {
       return true

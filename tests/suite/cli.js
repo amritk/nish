@@ -7760,17 +7760,23 @@ export const main = (): i32 => {
           fs.copyFileSync(path.join(keysDir, "built", name), path.join(outDir, name))
           fs.symlinkSync(path.join(outDir, name), path.join(keysDir, "built", `out-${name}`))
         }
-        fs.symlinkSync(outDir, path.join(keysDir, "out"))
-        for (const [link, problem] of [
-          [{ staticLibraries: ["built/out-libarchive.a"] }, "`built/out-libarchive.a` is no file inside"],
-          [{ objects: ["built/out-object.o"] }, "`built/out-object.o` is no file inside"],
-          [{ libraryDirs: ["out"] }, "`out` is no directory, or a symbolic link carries it out"],
-          [{ includeDirs: ["out"] }, "`out` is no directory, or a symbolic link carries it out"],
-        ]) {
-          keysManifest(link)
-          const escapedKey = keysNish(["run", "main.ts"])
+        for (const name of ["out-libs", "out-inc"]) {
+          fs.symlinkSync(outDir, path.join(keysDir, name))
+        }
+        const escapes = {
+          staticLibraries: ["built/out-libarchive.a"],
+          objects: ["built/out-object.o"],
+          libraryDirs: ["out-libs"],
+          includeDirs: ["out-inc"],
+        }
+        keysManifest(escapes)
+        const escapedKey = keysNish(["run", "main.ts"])
+        for (const [key, [entry]] of Object.entries(escapes)) {
+          const problem = key.endsWith("Dirs")
+            ? `\`${entry}\` is no directory, or a symbolic link carries it out`
+            : `\`${entry}\` is no file inside`
           check(
-            `package-link: \`${JSON.stringify(link)}\`, a symbolic link out of the package, is refused`,
+            `package-link: \`${entry}\` in \`${key}\`, a symbolic link out of the package, is refused`,
             escapedKey.status === 1 && escapedKey.stdout === "" && escapedKey.stderr.includes(problem),
             keysShown(escapedKey)
           )
@@ -7806,13 +7812,10 @@ export const main = (): i32 => {
             keysShown(framework) + keysShown(frameworkIr)
           )
         }
-        for (const [key, entry] of Object.entries({
-          ...keysLink,
-          frameworks: ["Cocoa"],
-          rpath: ["$ORIGIN"],
-        })) {
-          keysManifest({ [key]: entry })
-          const wasm = keysNish(["main.ts", "--profile", "wasi", "--link", path.join(pkgDir, "keys.wasm")])
+        const everyKey = { ...keysLink, frameworks: ["Cocoa"], rpath: ["$ORIGIN"] }
+        keysManifest(everyKey)
+        const wasm = keysNish(["main.ts", "--profile", "wasi", "--link", path.join(pkgDir, "keys.wasm")])
+        for (const [key, entry] of Object.entries(everyKey)) {
           check(
             `package-link: a wasm link refuses \`${key}\``,
             wasm.status === 1 &&

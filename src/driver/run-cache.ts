@@ -388,8 +388,8 @@ export const makeRulePaths = (text: string): string[] | null => {
  * frameworks and run paths, and for each library directory the names in it and
  * the hash of every file a named library could be there, so a library
  * rebuilt in place, or one that now shadows another, is a different binary.
- * Empty for a
- * link that names none, so every key from before WP66 S7 is the bytes it was.
+ * Empty for a link that names none, so every key from before WP66 S7 is the
+ * bytes it was.
  */
 export const linkSetLines = (links: LinkSet): string => {
   const key = new StringBuilder()
