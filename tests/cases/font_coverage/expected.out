@@ -1,0 +1,185 @@
+254 edges: true 2048x2048
+256 edges: false 0x0
+the widest: true 2048x10
+a pixel too wide: false 0x0
+the highest: true 10x2048
+a pixel too high: false 0x0
+two bars a pixel apart: 3x1 at 0,-1
+ff00ff
+an arm on a stem: 5x3 at 0,-3
+ffff000000
+ffff808080
+ffff000000
+a start on the last point: 10x10 at 0,-10
+00000000000876c4ebfa
+0000000000b0ffffffff
+0000000000f7ffffffff
+0000000000ceffffffff
+000000000065ffffffff
+000000000004cdffffff
+00000000000029f3ffff
+0000000000000051fdff
+00000000000000006eff
+0000000000000000007b
+a start halfway to the last point: 10x10 at 0,-10
+000000003993c6e4f5fa
+00000063fffffffffff5
+0000009affffffffffe4
+00000037fcffffffffc6
+0000000074ffffffff93
+000000000074fcffff39
+000000000000379a6300
+00000000000000000000
+00000000000000000000
+00000000000000000000
+far to the right: true 0x0 at 4198400,0
+4 pixels: true true: 4x4 at 2,-4
+ffffffff
+ffffffff
+ffffffff
+ffffffff
+a quarter to the right: true true: 5x4 at 2,-4
+bfffffff40
+bfffffff40
+bfffffff40
+bfffffff40
+half a pixel to the right: true true: 5x4 at 2,-4
+80ffffff80
+80ffffff80
+80ffffff80
+80ffffff80
+3 pixels and a half: true true: 5x4 at 1,-4
+2080808020
+40ffffff40
+40ffffff40
+40ffffff40
+a tenth of a pixel: true true: 1x1 at 0,-1
+03
+a hole: true true: 4x7 at 0,-7
+bf8080bf
+80000080
+80000080
+80000080
+80000080
+80000080
+bf8080bf
+no point on the curve: true true: 8x8 at 1,-8
+00000d2d24020000
+0395faffffe44800
+6afffffffffff211
+b6ffffffffffff50
+c8ffffffffffff62
+adffffffffffff47
+4fffffffffffe008
+0062d4f9f0b32700
+two parts: true true: 8x5 at 1,-4
+ffffffff00000000
+ffffffff00000000
+ffffffff0066cc66
+ffffffff0080ff80
+00000000001a331a
+nothing: true true: 0x0 at 0,0
+nothing at no scale: true true: 0x0 at 0,0
+nothing at a scale below none: true true: 0x0 at 0,0
+no scale: true false: 0x0 at 0,0
+a scale below none: true false: 0x0 at 0,0
+a scale that is no number: true false: 0x0 at 0,0
+a shift that is no number: true false: 0x0 at 0,0
+the largest side: true true 2048x2048
+a side that is larger: true false: 0x0 at 0,0
+covered to each side: true true: 4x4 at 2,-4
+ffffffff
+ffffffff
+ffffffff
+ffffffff
+outside: 0 0 0 0
+a at 14: 7x9 at 0,-8
+0000437f752200
+0095e086a7f42c
+08a62b0000c388
+000140727bd496
+01afd27b6ace96
+30ff160000ad96
+27ff510248f19a
+0081f9fcd0b9bc
+00000c1a000000
+g at 14: 7x11 at 0,-8
+00004b825f205b
+0082f59da9e4e7
+15fa5700007fe7
+49fb0700005ee7
+53f10000005ee7
+36fe1600005ee7
+03dc9e0712bfe7
+0034e0faefb5e6
+0004031c0776d3
+00b775274ae778
+002aaae0d37702
+& at 14: 9x12 at 0,-11
+0000000a0900000000
+0005a6faf996020000
+005af01c1cee420000
+0075d40006e7450000
+002afa5ebab9030000
+0000a0ffa106000000
+0072efb8d60f0d9709
+24fd4006c2b839f503
+48fb020015dee8aa00
+15f471020897ff7800
+0048e1f1f7cc75f743
+0000011a1300000000
+@ at 14: 12x14 at 0,-10
+0000000359a6c2b67d170000
+000017c7a344243373d93f00
+0004c961000000000020d713
+0066a5000052b7a632007076
+00cb360051d3347ea80024ba
+0dee0200d4410072900004da
+2ad3001cf5030089780003dd
+2ece0039db0000a2610021c1
+16e70025f51321ef67008570
+00dc2a00aceecf62e2beab06
+0076aa00001a03000d150000
+0005be9a1300000419000000
+0000077ddbd0c8da63000000
+00000000000e120000000000
+R at 12 and 0 quarters: 8x9 at 0,-9
+0287878778300000
+04ff766580ed5400
+04ff1d00006ebc00
+04ff1d00006dbc00
+04ff715f7cea4900
+04ff998ce3670000
+04ff1d005ed20300
+04ff1d0002d26300
+04ff1d00004ce50a
+R at 12 and 1 quarters: 7x9 at 1,-9
+6887877f490100
+c39d6572d79200
+c35d00002ff804
+c35d00002df704
+c3995f6dd78300
+c3b68cc7a60000
+c35d0024f11e00
+c35d000095a200
+c35d000018f232
+R at 12 and 2 quarters: 7x9 at 1,-9
+468787845e0900
+83c4656ab8cc05
+839d000004ea3d
+839d000004e93c
+83c15f64b7c003
+83d38caae00600
+839d0005d95500
+839d000055dc06
+839d000001ca70
+R at 12 and 3 quarters: 7x9 at 1,-9
+248787866d1900
+44ea656797ed23
+44dd000000ae7d
+44dd000000ad7c
+44e95f6194e51c
+44ef8c90fa2900
+44dd00009e9500
+44dd00001df227
+44dd0000008cb0

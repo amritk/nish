@@ -7,6 +7,7 @@ What to draw, as a list of ops in flat arrays. A painter reads it from the first
 ```ts
 import {
   DisplayList,
+  GLYPH_BYTES,
   OP_COLOURS,
   OP_NUMS,
   Op,
@@ -88,7 +89,7 @@ one from the `0xRRGGBB` a node has.
 
 Op `i` is `kinds[i]`, the `OP_NUMS`
 numbers from `nums[i * OP_NUMS]`, the `OP_COLOURS` colours from
-`colours[i * OP_COLOURS]`, and `pictures[i]`. `clear` keeps their room, so a
+`colours[i * OP_COLOURS]`, `pictures[i]` and `faces[i]`. `clear` keeps their room, so a
 list that is filled again allocates only when it grows past its longest.
 
 </scalar-detail>
@@ -131,6 +132,7 @@ class DisplayList
 | `byteLength: i32` | The number of bytes of text. |
 | `readonly bytes: u8[]` | The text of the glyph runs. Only the first `byteLength` count. |
 | `readonly colours: u32[]` | The colours of the ops, `OP_COLOURS` for each. |
+| `readonly faces: (Face \| null)[]` | The font of each op, or `null` for one that is not an `Op.Glyphs`, or is in `nish/raster`'s font. |
 | `readonly kinds: Op[]` | What each op is. Only the first `length` count. |
 | `length: i32` | The number of ops. |
 | `readonly nums: f64[]` | The numbers of the ops, `OP_NUMS` for each. |
@@ -140,6 +142,7 @@ class DisplayList
 | `byte(i: i32): u8` | One byte of the text. |
 | `clear(): void` | Takes every op out, and keeps the room they had. |
 | `colour(op: i32, i: i32): u32` | One colour of an op. |
+| `face(op: i32): Face \| null` | The font of an op. |
 | `fill(s: Shape, colour: u32): void` | Fills a shape with one colour. |
 | `glyphs(x: f64, y: f64, size: f64, colour: u32, text: string): void` | Draws a line of text in `nish/raster`'s font, whose glyphs are 5 by 7 font pixels and 6 apart. |
 | `gradient(s: Shape, angle: f64): void` | Fills a shape with colours along a line. Call `stop` for each of them next: it draws nothing without one. |
@@ -153,6 +156,7 @@ class DisplayList
 | `pushOpacity(v: f64): void` | Makes each op that follows fainter, on top of the opacities there are. Where two of them overlap, the lower one shows through the upper one. |
 | `shadow(s: Shape, blur: f64, colour: u32): void` | Draws the shadow of a shape, under it as well as around it. |
 | `stop(offset: f64, colour: u32): boolean` | Adds a colour to the gradient that was the last op. |
+| `typeset(x: f64, y: f64, scale: f64, colour: u32, text: TextLines): void` | Draws a text in a font of its own, with an op for each of its lines. What a glyph has further than half the size of the font outside of its line is not drawn. |
 
 ### Picture
 
@@ -205,6 +209,14 @@ The most stops a gradient has.
 ## Constants
 
 <scalar-grid cols="2">
+
+<scalar-card title="6" icon="phosphor/regular/hash">
+
+`GLYPH_BYTES: i32`
+
+The bytes of one glyph in `DisplayList.bytes`, in a run that has a `Face`.
+
+</scalar-card>
 
 <scalar-card title="4" icon="phosphor/regular/hash">
 

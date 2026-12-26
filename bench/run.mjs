@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 106 programs, and the
+//     --instructions    count the instructions each of the 113 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -1033,6 +1033,12 @@ const FIXED_KEY = "fixed-key.so"
  */
 const PINNED_THREADS = "1"
 
+/** The font bench/std-font.ts and bench/std-ui-text.ts read, placed in `dir`, where the program runs. */
+const fontFile = (dir) => {
+  fs.copyFileSync(path.join(root, "tests", "fonts", "roboto-subset.ttf"), path.join(dir, "font.ttf"))
+  return {}
+}
+
 /**
  * The store bench/std-credential.ts reads, planted in `dir` as
  * std/credential.ts lays one out, and the environment that names it. The
@@ -1268,6 +1274,16 @@ const STD_COUNTED = [
   {
     name: "std-ui-paint",
     what: "a panel of 8 bordered rows over nish/ui/paint and nish/ui/paint-cpu: one row recoloured and its rectangle redrawn a round, a text one round in 8 and the panel's gap one in 64",
+  },
+  {
+    name: "std-font",
+    what: "nish/font/ttf and nish/font/raster over a Roboto subset: a line measured with its kerning and a glyph drawn a round, and the font read again one round in 32",
+    fixture: fontFile,
+  },
+  {
+    name: "std-ui-text",
+    what: "a column of 8 texts in a font over nish/ui/text and nish/ui/atlas: a text changed, broken into lines and redrawn a round, the width one round in 32 and a font size one in 64",
+    fixture: fontFile,
   },
   {
     name: "await-all-nowait",
