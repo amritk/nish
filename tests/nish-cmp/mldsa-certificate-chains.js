@@ -341,6 +341,7 @@ const WRITES_MLDSA = [
   "tests/link/std_postgres_async_seat_statement_panic/main.ts",
   "tests/link/std_postgres_async_seat_ticket_panic/main.ts",
   "tests/link/std_postgres_async_size_panic/main.ts",
+  "tests/link/std_postgres_async_tls_panic/main.ts",
   "tests/link/std_postgres_carrier/main.ts",
   "tests/link/std_postgres_carrier_attach_panic/main.ts",
   "tests/link/std_postgres_carrier_batcher_panic/main.ts",
