@@ -142,5 +142,5 @@ export const declared = programs.map((program) => ({
   program,
   file: "json-format.ll",
   changelog: "Refuse a percent-encoded octet in an IPvFuture address in isUri and isIri",
-  why: "jfIpLiteral in nish/json-format calls jfFind before jfUriRun, so it gains a branch and every id after it in the module moves",
+  why: "jfIpLiteral in nish/json-format calls jfFind before jfUriRun, so that one function gains a branch and a phi; the rest of the module is unchanged",
 }))
