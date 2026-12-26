@@ -408,8 +408,8 @@ import Failure.errorTextEnum from "nish/failure" -> generic function failureErro
 import Failure.toLogJson from "nish/failure" -> generic function failureToLogJson
 import Failure.toPublic from "nish/failure" -> generic function failureToPublic
 import Failure.toPublicJson from "nish/failure" -> generic function failureToPublicJson
-unsafe import 190:10 wrappingAdd from "nish:unsafe"
-unsafe call 666:23 wrappingAdd (node 1559)
+unsafe import 194:10 wrappingAdd from "nish:unsafe"
+unsafe call 670:23 wrappingAdd (node 1559)
 const HTTP_E_NONE: i32 = 0 [exported]
 const HTTP_E_URL: i32 = 1 [exported]
 const HTTP_E_DNS: i32 = 2 [exported]
