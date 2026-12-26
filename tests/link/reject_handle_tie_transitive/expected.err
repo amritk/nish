@@ -1,0 +1,1 @@
+main.ts:43:10: error: A `Pass` opened from `buf` cannot outlive it, and here it would: `buf` closes at the end of its block, on line 44. Open both in one block, borrow the lender as a parameter, or move both into one handle class that declares the lender's field first
