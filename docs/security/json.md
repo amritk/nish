@@ -1246,7 +1246,9 @@ large together (`pattern`, `:1012`; "compile: 129 distinct patterns", "compile:
 patterns too large together", "compile: patterns of many groups, too large
 together") and 1,024 rounds of the search for references (`resolve`, `:1491`;
 "compile: 1025 references in a chain"). Each of those lines fails without its
-check. The bases, references, member searches, `const` and `enum` values and
+check.
+
+The bases, references, member searches, `const` and `enum` values and
 property classes are charged to a budget of their own (`:787`; "compile: more
 references than the work allows", "compile work: 4000 $ids on a long base",
 "compile work: 4000 $refs on a long base", and those of JSON-34 and JSON-40).
