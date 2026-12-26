@@ -583,9 +583,10 @@ chain is at its limit, because every check over the leaf hashes all of it.
 | RSA-8192, 32-bit exponent, SHA-512 | 797 ms | 6.8 MiB | 631 ms | 2.6 MiB |
 
 Times are medians of 10 calls at `--profile speed` on a 2.10 GHz Xeon, with
-the code of `4e79c62b`. Every row comes from one session of five rounds, and
-each round timed every chain twice in a new process. Calls spread widely, from
-the fastest to the slowest:
+`x509.ts` and `pki.ts` as the change that adds ML-DSA-65 merges them, comments
+aside, on the base `d34466df`. Every row comes from one session of five rounds,
+and each round timed every chain twice in a new process. Calls spread widely,
+from the fastest to the slowest:
 
 | Issuers sign with | 1 MiB | TLS |
 | --- | --- | --- |
