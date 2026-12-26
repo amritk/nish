@@ -335,7 +335,10 @@ A vertex is eight floats: its place, its normal, and its picture coordinates
 from 0 to 1. `shapeAttributes(desc)` tells a shader so, as locations 0, 1 and 2,
 which leaves the attributes of an instance to start at 3. Every triangle is
 counter-clockwise from outside, so a closed shape can be drawn with
-`GFX_CULL_BACK`. A plane has one side, and is not there from below.
+`GFX_CULL_BACK`. A plane has one side, and is not there from below. With one size
+far smaller than another, such as a torus whose tube is a billionth of its ring,
+or a size near the smallest an `f32` holds, corners can round together, and a
+triangle there may have no area or face any way.
 
 <!-- nish:ok -->
 ```ts

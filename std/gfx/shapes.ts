@@ -11,7 +11,10 @@
  * surface faces there at length 1, x, y and z; and its picture coordinates, u
  * and v. `shapeAttributes` tells a shader that layout. Every shape has its
  * middle at 0, 0, 0 and y up, and every triangle is counter-clockwise seen from
- * the side its surface faces, so all of them draw under `GFX_CULL_BACK`.
+ * the side its surface faces, so all of them draw under `GFX_CULL_BACK`. The
+ * limit is an `f32`: with one size far smaller than another, or near the
+ * smallest an `f32` holds, corners can round together, and a triangle there may
+ * have no area or face any way.
  *
  * Picture coordinates run from 0 to 1, u to the right and v down from the top of
  * the picture, as `gfxTexture` stores one. Seen from outside, no shape shows its
@@ -130,10 +133,10 @@ export const planeShape = (width: f32, depth: f32, columns: i32, rows: i32): Gfx
   const across = held(columns, 1)
   const down = held(rows, 1)
   const shape = blank((across + 1) * (down + 1), across * down * 2)
-  for (let row = 0; row <= down; row++) {
+  for (let row: i32 = 0; row <= down; row++) {
     const v = toF64(row) / toF64(down)
     const first = row * (across + 1)
-    for (let column = 0; column <= across; column++) {
+    for (let column: i32 = 0; column <= across; column++) {
       const u = toF64(column) / toF64(across)
       const x = (u - 0.5) * toF64(width)
       const z = (v - 0.5) * toF64(depth)
@@ -173,7 +176,7 @@ export const sphereShape = (radius: f32, around: i32, down: i32): GfxShape => {
   const count = (columns + 1) * (rows - 1) + 2 * columns
   const shape = blank(count, columns * (rows - 1) * 2)
   tips(shape, 0, columns, r, 0.0, 1.0, 0.0)
-  for (let row = 1; row < rows; row++) {
+  for (let row: i32 = 1; row < rows; row++) {
     const v = toF64(row) / toF64(rows)
     const out = Math.sin(v * Math.PI)
     const up = Math.cos(v * Math.PI)
@@ -184,7 +187,7 @@ export const sphereShape = (radius: f32, around: i32, down: i32): GfxShape => {
     }
   }
   tips(shape, count - columns, columns, -r, 0.0, -1.0, 1.0)
-  for (let column = 0; column < columns; column++) {
+  for (let column: i32 = 0; column < columns; column++) {
     const above = count - columns * 2 - 1 + column
     triangle(shape, column, column, columns + column, columns + column + 1)
     triangle(shape, columns * (rows * 2 - 3) + column, above, count - columns + column, above + 1)
@@ -231,7 +234,7 @@ export const cylinderShape = (top: f32, bottom: f32, height: f32, around: i32): 
     const shape = blank(columns * 3 + 2, columns * 2)
     tips(shape, 0, columns, y, out, up, 0.0)
     ring(shape, columns, columns, lower, -y, out, up, 1.0)
-    for (let column = 0; column < columns; column++) {
+    for (let column: i32 = 0; column < columns; column++) {
       triangle(shape, column, column, columns + column, columns + column + 1)
     }
     end(shape, columns * 2 + 1, columns, columns, lower, -y, -1.0)
@@ -270,7 +273,7 @@ export const torusShape = (radius: f32, tube: f32, around: i32, along: i32): Gfx
   const columns = held(around, 3)
   const rows = held(along, 3)
   const shape = blank((columns + 1) * (rows + 1), columns * rows * 2)
-  for (let row = 0; row <= rows; row++) {
+  for (let row: i32 = 0; row <= rows; row++) {
     // The last row is the first one again, to the bit.
     const turn: f64 = row === rows ? 0.0 : (toF64(row) / toF64(rows)) * 2.0 * Math.PI
     const out = -Math.cos(turn)
@@ -336,7 +339,7 @@ const vertex = (
     return
   }
   const at = index * 8
-  if (at + 7 >= out.length) {
+  if (at + 7 >= toI32(out.length)) {
     return
   }
   out[at] = toF32(x)
@@ -356,7 +359,7 @@ const triangle = (shape: GfxShape, index: i32, a: i32, b: i32, c: i32): void => 
     return
   }
   const at = index * 3
-  if (at + 2 >= out.length) {
+  if (at + 2 >= toI32(out.length)) {
     return
   }
   out[at] = a
@@ -369,7 +372,7 @@ const triangle = (shape: GfxShape, index: i32, a: i32, b: i32, c: i32): void => 
  * and the row below it, from triangle `index` on.
  */
 const strip = (shape: GfxShape, index: i32, columns: Steps, above: i32, below: i32): void => {
-  for (let column = 0; column < columns; column++) {
+  for (let column: i32 = 0; column < columns; column++) {
     const right = column + 1
     triangle(shape, index + column * 2, above + column, below + column, below + right)
     triangle(shape, index + column * 2 + 1, above + column, below + right, above + right)
@@ -395,7 +398,7 @@ const ring = (
   if (first < 0 || first > MOST) {
     return
   }
-  for (let column = 0; column <= columns; column++) {
+  for (let column: i32 = 0; column <= columns; column++) {
     const u = toF64(column) / toF64(columns)
     // The last column is the first one again, to the bit, so no gap shows.
     const turn: f64 = column === columns ? 0.0 : u * 2.0 * Math.PI
@@ -410,7 +413,7 @@ const ring = (
  * with the normal and the u of the middle of its column.
  */
 const tips = (shape: GfxShape, first: i32, columns: Steps, y: f64, out: f64, up: f64, v: f64): void => {
-  for (let column = 0; column < columns; column++) {
+  for (let column: i32 = 0; column < columns; column++) {
     const u = (toF64(column) + 0.5) / toF64(columns)
     const turn = u * 2.0 * Math.PI
     vertex(shape, first + column, 0.0, y, 0.0, -Math.sin(turn) * out, up, -Math.cos(turn) * out, u, v)
@@ -427,7 +430,7 @@ const end = (shape: GfxShape, first: i32, index: i32, columns: Steps, radius: f6
     return
   }
   vertex(shape, first, 0.0, y, 0.0, 0.0, up, 0.0, 0.5, 0.5)
-  for (let column = 0; column < columns; column++) {
+  for (let column: i32 = 0; column < columns; column++) {
     const turn = (toF64(column) / toF64(columns)) * 2.0 * Math.PI
     const x = -Math.sin(turn)
     const z = -Math.cos(turn)
@@ -465,7 +468,7 @@ const face = (
   const ux = ny * rz - nz * ry
   const uy = nz * rx - nx * rz
   const uz = nx * ry - ny * rx
-  for (let corner = 0; corner < 4; corner++) {
+  for (let corner: i32 = 0; corner < 4; corner++) {
     // The corners go left to right along the upper edge, then along the lower.
     const u: f64 = corner % 2 === 0 ? 0.0 : 1.0
     const v: f64 = corner < 2 ? 0.0 : 1.0

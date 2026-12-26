@@ -76,6 +76,47 @@ PASS torus 7 by 5: normals
 PASS torus 7 by 5: triangles
 PASS torus 7 by 5: picture coordinates
 PASS torus 7 by 5: edges
+PASS plane 32 by 16: 561 vertices and 3072 indices
+PASS plane 32 by 16: places
+PASS plane 32 by 16: normals
+PASS plane 32 by 16: triangles
+PASS plane 32 by 16: picture coordinates
+PASS plane 32 by 16: edges
+PASS sphere 32 by 16: 559 vertices and 2880 indices
+PASS sphere 32 by 16: places
+PASS sphere 32 by 16: normals
+PASS sphere 32 by 16: triangles
+PASS sphere 32 by 16: picture coordinates
+PASS sphere 32 by 16: edges
+PASS cylinder of 32: 132 vertices and 384 indices
+PASS cylinder of 32: places
+PASS cylinder of 32: normals
+PASS cylinder of 32: triangles
+PASS cylinder of 32: picture coordinates
+PASS cylinder of 32: edges
+PASS cone of 32: 98 vertices and 192 indices
+PASS cone of 32: places
+PASS cone of 32: normals
+PASS cone of 32: triangles
+PASS cone of 32: picture coordinates
+PASS cone of 32: edges
+PASS torus 32 by 16: 561 vertices and 3072 indices
+PASS torus 32 by 16: places
+PASS torus 32 by 16: normals
+PASS torus 32 by 16: triangles
+PASS torus 32 by 16: picture coordinates
+PASS torus 32 by 16: edges
+PASS sphere: 1 around is held to 3
+PASS cylinder: 1 around is held to 3
+PASS cone: 1 around is held to 3
+PASS torus: 1 around is held to 3
+PASS torus: 1 along is held to 3
+PASS sphere: 2 around is held to 3
+PASS cylinder: 2 around is held to 3
+PASS cone: 2 around is held to 3
+PASS torus: 2 around is held to 3
+PASS torus: 2 along is held to 3
+PASS sphere: 1 down is held to 2
 PASS plane: 0 and 257 columns are held to 1 and 256
 PASS plane: 0 and 257 rows are held to 1 and 256
 PASS sphere: 0 and 257 around are held to 3 and 256
@@ -122,6 +163,7 @@ PASS cylinder: infinity gives no shape
 PASS cone: infinity gives no shape
 PASS torus: infinity gives no shape
 PASS cylinder: a top below 0, NaN or infinity gives no shape
+PASS torus: a tube just narrower than its ring gives one
 PASS torus: a tube as wide as its ring gives no shape
 PASS torus: a tube wider than its ring gives no shape
 PASS torus: a ring and a tube past f32 give no shape

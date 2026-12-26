@@ -106,6 +106,8 @@ struct Out {
 const IDS = new Int32Array(3)
 // The mesh of each pair, then the large sphere's.
 const MESHES = new Int32Array(8)
+// The triangles of each pair's shape.
+const TRIANGLES = new Int32Array(7)
 // [0] what `report`'s runApp answered, [1] the triangle to flip in every
 // shape of a pair, `NO_FLIP` or `EVERY`.
 const STATUS = new Int32Array(2)
@@ -130,17 +132,26 @@ const meshOf = (shape: GfxShape, flipped: i32): i32 => {
   return gfxMesh(shape.vertices, indices)
 }
 
+/** Declares pair `pair`'s mesh, as `meshOf` does, and keeps how many triangles it has. */
+const declare = (pair: i32, shape: GfxShape, flipped: i32): void => {
+  if (pair < 0 || pair >= PAIRS) {
+    return
+  }
+  TRIANGLES[pair] = toI32(shape.indices.length) / 3
+  MESHES[pair] = meshOf(shape, flipped)
+}
+
 /** Declares the target, the meshes and the shaders. */
 export const setup = (): void => {
   IDS[2] = gfxTargetScaledDepth(1, GFX_FORMAT_SCENE)
   const flipped = STATUS[1]
-  MESHES[0] = meshOf(boxShape(1.2, 1.1, 1.0), flipped)
-  MESHES[1] = meshOf(planeShape(1.4, 1.4, 2, 2), flipped)
-  MESHES[2] = meshOf(sphereShape(0.95, 7, 4), flipped)
-  MESHES[3] = meshOf(cylinderShape(0.6, 0.6, 1.4, 7), flipped)
-  MESHES[4] = meshOf(cylinderShape(0.0, 0.7, 1.3, 7), flipped)
-  MESHES[5] = meshOf(torusShape(0.62, 0.32, 7, 4), flipped)
-  MESHES[6] = meshOf(cylinderShape(0.7, 0.4, 1.2, 7), flipped)
+  declare(0, boxShape(1.2, 1.1, 1.0), flipped)
+  declare(1, planeShape(1.4, 1.4, 2, 2), flipped)
+  declare(2, sphereShape(0.95, 7, 4), flipped)
+  declare(3, cylinderShape(0.6, 0.6, 1.4, 7), flipped)
+  declare(4, cylinderShape(0.0, 0.7, 1.3, 7), flipped)
+  declare(5, torusShape(0.62, 0.32, 7, 4), flipped)
+  declare(6, cylinderShape(0.7, 0.4, 1.2, 7), flipped)
   // Never flipped, and most of the vertices, so a run that flips one triangle
   // goes without it.
   if (flipped < 0) {
@@ -282,14 +293,15 @@ export const counts = (): string => `frames ${STATE[0]} unready ${STATE[1]} left
 
 /**
  * Runs the app offscreen for `frames` frames and answers the counts, the
- * holes in each shape in the order they are drawn, then a 16 by 9 grid of the
+ * holes in each shape in the order they are drawn, the triangles of each but
+ * the large sphere, then a 16 by 9 grid of the
  * frame's pixels, each cell's centre as `r,g,b`, a row a line. It answers ""
  * when runApp does not answer 0, and `status` answers what it did.
  *
  * @param frames how many frames to draw
  * @param flipped the triangle to wind the other way in every shape but the
  * large sphere, -1 for none or -2 for every one
- * @returns the counts, the holes and the grid, or ""
+ * @returns the counts, the holes, the triangles and the grid, or ""
  */
 export const report = (frames: i32, flipped: i32): string => {
   STATUS[1] = flipped
@@ -304,7 +316,11 @@ export const report = (frames: i32, flipped: i32): string => {
     holes.push(`${holesIn(pixels, pair * 2) + holesIn(pixels, pair * 2 + 1)}`)
   }
   holes.push(`${holesIn(pixels, PAIRS * 2)}`)
-  const lines: string[] = [counts(), `holes ${holes.join(" ")}`]
+  const triangles: string[] = []
+  for (let pair: i32 = 0; pair < PAIRS; pair++) {
+    triangles.push(`${TRIANGLES[pair]}`)
+  }
+  const lines: string[] = [counts(), `holes ${holes.join(" ")}`, `triangles ${triangles.join(" ")}`]
   for (let row: i32 = 0; row < ROWS; row++) {
     const cells: string[] = []
     for (let column: i32 = 0; column < COLUMNS; column++) {

@@ -79,7 +79,10 @@ A vertex is eight `f32`: where it is, x, y and z; its normal, the way the
 surface faces there at length 1, x, y and z; and its picture coordinates, u
 and v. `shapeAttributes` tells a shader that layout. Every shape has its
 middle at 0, 0, 0 and y up, and every triangle is counter-clockwise seen from
-the side its surface faces, so all of them draw under `GFX_CULL_BACK`.
+the side its surface faces, so all of them draw under `GFX_CULL_BACK`. The
+limit is an `f32`: with one size far smaller than another, or near the
+smallest an `f32` holds, corners can round together, and a triangle there may
+have no area or face any way.
 
 </scalar-callout>
 

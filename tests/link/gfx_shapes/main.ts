@@ -429,6 +429,31 @@ const checkCounts = (low: i32, high: i32): void => {
   )
 }
 
+// Every count from 1 to one less than a shape's own minimum, on every argument
+// that has one: a limit of 1 for them all would let these through.
+const checkFewCounts = (): void => {
+  for (let few: i32 = 1; few < 3; few++) {
+    verdict(`sphere: ${few} around is held to 3`, sameShape(sphereShape(1.0, few, 4), sphereShape(1.0, 3, 4)))
+    verdict(
+      `cylinder: ${few} around is held to 3`,
+      sameShape(cylinderShape(1.0, 1.0, 1.0, few), cylinderShape(1.0, 1.0, 1.0, 3))
+    )
+    verdict(
+      `cone: ${few} around is held to 3`,
+      sameShape(cylinderShape(0.0, 1.0, 1.0, few), cylinderShape(0.0, 1.0, 1.0, 3))
+    )
+    verdict(
+      `torus: ${few} around is held to 3`,
+      sameShape(torusShape(2.0, 1.0, few, 4), torusShape(2.0, 1.0, 3, 4))
+    )
+    verdict(
+      `torus: ${few} along is held to 3`,
+      sameShape(torusShape(2.0, 1.0, 4, few), torusShape(2.0, 1.0, 4, 3))
+    )
+  }
+  verdict("sphere: 1 down is held to 2", sameShape(sphereShape(1.0, 4, 1), sphereShape(1.0, 4, 2)))
+}
+
 // The most steps are 256 and no fewer, which the comparisons above do not show.
 const checkMostCounts = (): void => {
   verdict(
@@ -484,6 +509,11 @@ const checkBadSizes = (): void => {
     isEmpty(cylinderShape(-1.0, 1.0, 1.0, 4)) &&
       isEmpty(cylinderShape(NOT_A_NUMBER, 1.0, 1.0, 4)) &&
       isEmpty(cylinderShape(ENDLESS, 1.0, 1.0, 4))
+  )
+  // 0.99999994 is the f32 next below 1.
+  verdict(
+    "torus: a tube just narrower than its ring gives one",
+    countsAre(torusShape(1.0, 0.99999994, 4, 4), 25, 96)
   )
   verdict("torus: a tube as wide as its ring gives no shape", isEmpty(torusShape(1.0, 1.0, 4, 4)))
   verdict("torus: a tube wider than its ring gives no shape", isEmpty(torusShape(1.0, 1.5, 4, 4)))
@@ -569,6 +599,13 @@ export const main = (): void => {
   checkCylinder("cone", 0.0, 1.5, 1.0, 8)
   checkTorus(2.0, 0.5, 3, 3)
   checkTorus(1.0, 0.75, 7, 5)
+  // The guide's sizes.
+  checkPlane(2.0, 6.0, 32, 16)
+  checkSphere(1.5, 32, 16)
+  checkCylinder("cylinder", 1.0, 1.0, 3.0, 32)
+  checkCylinder("cone", 0.0, 1.5, 1.0, 32)
+  checkTorus(2.0, 0.5, 32, 16)
+  checkFewCounts()
   checkCounts(0, 257)
   checkCounts(I32_MIN, I32_MAX)
   checkMostCounts()

@@ -8,7 +8,7 @@
 import { report, status } from "./shapes"
 import { argv } from "nish:process"
 
-/** Runs 3 frames, or 600 with `--long`, and prints the counts, the holes and the grid. */
+/** Runs 3 frames, or 600 with `--long`, and prints what `report` answers. */
 export const main = (): i32 => {
   const args = argv
   const asked = toI32(args.length) > 1 ? args[1] : ""

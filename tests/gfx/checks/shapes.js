@@ -40,7 +40,7 @@ const nativeChecks = (helpers) => {
   if (ran === null) {
     return
   }
-  const [frames, holes, ...rows] = ran.stdout.trimEnd().split("\n")
+  const [frames, holes, triangles, ...rows] = ran.stdout.trimEnd().split("\n")
   const grid = rows.join("\n")
   const off = matchGrid("shapes", grid, TOLERANCE)
   check("gfx shapes: natively, tests/gfx/shapes.ts draws its reference grid", off === null, off ?? "")
@@ -50,6 +50,9 @@ const nativeChecks = (helpers) => {
     holes === "holes 0 0 0 0 0 0 0 0",
     holes
   )
+  // Below, a triangle past a count here would never be flipped.
+  const known = `triangles ${SHAPES.map(([, count]) => count).join(" ")}`
+  check("gfx shapes: natively, each shape has the triangles this check flips", triangles === known, triangles)
 
   const again = (...args) =>
     spawnSync(path.join(buildDir, "gfx-shapes", "gfx-shapes"), args, { encoding: "utf8", timeout: 120000 })
@@ -75,7 +78,7 @@ const nativeChecks = (helpers) => {
   }
 
   const inside = again("--flip", "-2")
-  const turned = inside.stdout.trimEnd().split("\n").slice(2).join("\n")
+  const turned = inside.stdout.trimEnd().split("\n").slice(3).join("\n")
   const same = SHAPES.filter((_, i) => slotCells(turned, i * 2) === slotCells(grid, i * 2)).map(
     ([what]) => what
   )
