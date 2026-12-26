@@ -129,11 +129,14 @@ Linear light has to be encoded back to sRGB once before it is shown. With no
 encode the picture is too dark, and with two it is too pale. Which side does it
 depends on what your last shader draws into:
 
-- The scene's target encodes in some windows and not in others.
-  `gfxSceneEncodes()` says which, from `App.setup` on, and your shader encodes
-  when it answers `false`. The program above does this.
-- The window encodes when you [ask it to](gfx-games.md#shadows-and-an-antialiased-window).
-- No other target encodes, unless you made it with `GFX_FORMAT_RGBA8_SRGB`.
+- The scene's target encodes in some windows and not in others, and so does
+  every target of `GFX_FORMAT_SCENE`, the format a target has when you name
+  none. `gfxSceneEncodes()` says which, from `App.setup` on, and your shader
+  encodes when it answers `false`. The program above does this.
+- The window encodes when you [ask it to](gfx-games.md#shadows-and-an-antialiased-window)
+  and the GPU can. `app.windowSrgb` says whether it does, once `setup` has run,
+  and your shader encodes when it is `false`.
+- A target of `GFX_FORMAT_RGBA8_SRGB` always encodes. The other formats never do.
 
 `gfxImage` answers -1, and makes nothing, for:
 

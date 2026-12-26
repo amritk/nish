@@ -1515,7 +1515,7 @@ slots are the program's own numbers; none comes from outside it. They are
 checked because a wrong one would have the GPU's upload read past the pixels,
 or a draw name a texture that does not exist.
 
-`std/gfx/image.ts` refuses it when the program asks. The page calls (`nishPageGfxImageNew`,
+`std/gfx/image.ts` refuses a wrong size, slot or pixel count when the program asks. The page calls (`nishPageGfxImageNew`,
 `nishPageGfxImageWrite`) are imports a module could call with any numbers, so
 `runtime/page-gfx-image.mjs` checks each again, and `runtime/page-gfx.mjs`
 checks the images a draw names before it draws the frame. Natively
