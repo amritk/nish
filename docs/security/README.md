@@ -568,9 +568,10 @@ the record that found it. The notes below the table name each such finding.
     closes what WH-10 left, a forgery inside the arena, for the default
     two-memory build; `--memories 1` keeps it, and WH-12 with it. WH-13
     (Low), a page that calls the module's raw exports round the loader still
-    reaching memory 0, is open and untested by the suite: open +1 Low. WH-11, a tag a
-    page writes into a function-typed field of an `--emit-dts` or `--emit-napi` build, is a
-    property checked and found to hold, and is not counted.
+    reaching memory 0, is open and untested by the suite: open +1 Low.
+    WH-11, a tag a page writes into a function-typed field of an
+    `--emit-dts` or `--emit-napi` build, is a property checked and found to
+    hold, and is not counted.
 29. Fixed in review: OIDC-5 (Medium, a cross-origin `jwks_uri` reached
     internal addresses) and OIDC-6 to OIDC-9 (Low). OIDC-1 to OIDC-4 (Low)
     are accepted, with the reason in their record, and are not counted:
