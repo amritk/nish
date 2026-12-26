@@ -183,25 +183,38 @@ forall (a: i32 /* 0..2 */, b: i32 /* 3..4 */, n: i32 /* 1..40 */, m: i32 /* 1..6
 ~~~
 
 ~~~ ts-property
-// P-ROUND-TRIP-EDIT covers R-DEFLATE, R-INFLATE — the same for a text, then the text again with a byte put in and its halves swapped
+// P-ROUND-TRIP-EDIT covers R-DEFLATE, R-INFLATE — the same for a text, then the text again with a byte put in and its halves swapped, and zeros enough after it that a longest match fits
 // samples: 200
-forall (s: string /* 12..60 "abcdefgh" */, u: string /* 4..60 "abcdefgh" */, c: i32 /* 0..255 */, level: i32 /* 1..9 */) =>
+forall (s: string /* 10..14 "abcdefgh" */, u: string /* 4..60 "abcdefgh" */, c: i32 /* 0..255 */, level: i32 /* 1..9 */) =>
   {
     const x = utf8(s)
     const y = utf8(u)
     const z = fill(c, 1)
-    const d = x.concat(y).concat(x).concat(z).concat(y).concat(x).concat(z).concat(x).concat(y)
+    const d = x.concat(y).concat(x).concat(z).concat(y).concat(x).concat(z).concat(x).concat(y).concat(zeros(300))
     const e = deflateCompress(d, level)
     return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
   }
 ~~~
 
 ~~~ ts-property
-// P-ROUND-TRIP-ZEROS covers R-DEFLATE, R-INFLATE — the same for runs of zeros that end in different bytes
+// P-ROUND-TRIP-ZEROS covers R-DEFLATE, R-INFLATE — the same for runs of zeros that end in bytes with no bit in common, then bytes they share, and the same zeros after them
 // samples: 200
-forall (a: i32 /* 1..255 */, b: i32 /* 1..255 */, n: i32 /* 3..24 */, m: i32 /* 3..24 */, level: i32 /* 1..9 */) =>
+forall (a: i32 /* 1..15 */, b: i32 /* 1..15 */, c: i32 /* 1..255 */, n: i32 /* 3..12 */, level: i32 /* 1..9 */) =>
   {
-    const d = zeros(n).concat(fill(a, 1)).concat(zeros(m)).concat(fill(b, 1)).concat(zeros(n)).concat(fill(a, 2)).concat(zeros(m))
+    const x = zeros(n).concat(fill(a, 1)).concat(fill(c, 2))
+    const y = zeros(n).concat(fill(b * 16, 1)).concat(fill(c, 2))
+    const d = x.concat(y).concat(y).concat(x).concat(y).concat(zeros(300))
+    const e = deflateCompress(d, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+  }
+~~~
+
+~~~ ts-property
+// P-ROUND-TRIP-BLOCKS covers R-DEFLATE, R-INFLATE, R-FULL-RANGE — the same for data that takes more than one block
+// samples: 6
+forall (s: string /* 4000..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, t: string /* 4000..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, u: string /* 4000..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, v: string /* 4000..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, w: string /* 4000..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, level: i32 /* 1..9 */) =>
+  {
+    const d = utf8(s).concat(utf8(t)).concat(utf8(u)).concat(utf8(v)).concat(utf8(w))
     const e = deflateCompress(d, level)
     return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
   }

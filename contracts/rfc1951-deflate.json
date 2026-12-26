@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/deflate — raw DEFLATE",
     "main": "rfc1951-deflate",
-    "sha256": "87085b09fd8f4b3b2ff8f78dbe22c5ec045d905ee044f7480c40c14e06a0f96e"
+    "sha256": "e5269f9284e8e91655b47cac6bc90d99e966272fc1237ec15408ece045ead5e8"
   },
   "sources": [
     {
@@ -3753,14 +3753,14 @@
     {
       "kind": "property",
       "id": "P-ROUND-TRIP-EDIT",
-      "title": "the same for a text, then the text again with a byte put in and its halves swapped",
+      "title": "the same for a text, then the text again with a byte put in and its halves swapped, and zeros enough after it that a longest match fits",
       "covers": ["R-DEFLATE", "R-INFLATE"],
       "forall": [
         {
           "name": "s",
           "type": "string",
-          "minLen": 12,
-          "maxLen": 60,
+          "minLen": 10,
+          "maxLen": 14,
           "alphabet": ["a", "b", "c", "d", "e", "f", "g", "h"]
         },
         {
@@ -3848,45 +3848,58 @@
                                           "op": "concat",
                                           "args": [
                                             {
-                                              "var": "x"
+                                              "op": "concat",
+                                              "args": [
+                                                {
+                                                  "var": "x"
+                                                },
+                                                {
+                                                  "var": "y"
+                                                }
+                                              ]
                                             },
                                             {
-                                              "var": "y"
+                                              "var": "x"
                                             }
                                           ]
                                         },
                                         {
-                                          "var": "x"
+                                          "var": "z"
                                         }
                                       ]
                                     },
                                     {
-                                      "var": "z"
+                                      "var": "y"
                                     }
                                   ]
                                 },
                                 {
-                                  "var": "y"
+                                  "var": "x"
                                 }
                               ]
                             },
                             {
-                              "var": "x"
+                              "var": "z"
                             }
                           ]
                         },
                         {
-                          "var": "z"
+                          "var": "x"
                         }
                       ]
                     },
                     {
-                      "var": "x"
+                      "var": "y"
                     }
                   ]
                 },
                 {
-                  "var": "y"
+                  "op": "zeros",
+                  "args": [
+                    {
+                      "int": 300
+                    }
+                  ]
                 }
               ]
             }
@@ -3959,17 +3972,23 @@
     {
       "kind": "property",
       "id": "P-ROUND-TRIP-ZEROS",
-      "title": "the same for runs of zeros that end in different bytes",
+      "title": "the same for runs of zeros that end in bytes with no bit in common, then bytes they share, and the same zeros after them",
       "covers": ["R-DEFLATE", "R-INFLATE"],
       "forall": [
         {
           "name": "a",
           "type": "i32",
           "min": 1,
-          "max": 255
+          "max": 15
         },
         {
           "name": "b",
+          "type": "i32",
+          "min": 1,
+          "max": 15
+        },
+        {
+          "name": "c",
           "type": "i32",
           "min": 1,
           "max": 255
@@ -3978,13 +3997,7 @@
           "name": "n",
           "type": "i32",
           "min": 3,
-          "max": 24
-        },
-        {
-          "name": "m",
-          "type": "i32",
-          "min": 3,
-          "max": 24
+          "max": 12
         },
         {
           "name": "level",
@@ -3995,6 +4008,100 @@
       ],
       "assert": {
         "let": [
+          {
+            "name": "x",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "zeros",
+                      "args": [
+                        {
+                          "var": "n"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "var": "a"
+                        },
+                        {
+                          "int": 1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "fill",
+                  "args": [
+                    {
+                      "var": "c"
+                    },
+                    {
+                      "int": 2
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "y",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "zeros",
+                      "args": [
+                        {
+                          "var": "n"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "op": "*",
+                          "args": [
+                            {
+                              "var": "b"
+                            },
+                            {
+                              "int": 16
+                            }
+                          ]
+                        },
+                        {
+                          "int": 1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "fill",
+                  "args": [
+                    {
+                      "var": "c"
+                    },
+                    {
+                      "int": 2
+                    }
+                  ]
+                }
+              ]
+            }
+          },
           {
             "name": "d",
             "value": {
@@ -4013,72 +4120,25 @@
                               "op": "concat",
                               "args": [
                                 {
-                                  "op": "concat",
-                                  "args": [
-                                    {
-                                      "op": "zeros",
-                                      "args": [
-                                        {
-                                          "var": "n"
-                                        }
-                                      ]
-                                    },
-                                    {
-                                      "op": "fill",
-                                      "args": [
-                                        {
-                                          "var": "a"
-                                        },
-                                        {
-                                          "int": 1
-                                        }
-                                      ]
-                                    }
-                                  ]
+                                  "var": "x"
                                 },
                                 {
-                                  "op": "zeros",
-                                  "args": [
-                                    {
-                                      "var": "m"
-                                    }
-                                  ]
+                                  "var": "y"
                                 }
                               ]
                             },
                             {
-                              "op": "fill",
-                              "args": [
-                                {
-                                  "var": "b"
-                                },
-                                {
-                                  "int": 1
-                                }
-                              ]
+                              "var": "y"
                             }
                           ]
                         },
                         {
-                          "op": "zeros",
-                          "args": [
-                            {
-                              "var": "n"
-                            }
-                          ]
+                          "var": "x"
                         }
                       ]
                     },
                     {
-                      "op": "fill",
-                      "args": [
-                        {
-                          "var": "a"
-                        },
-                        {
-                          "int": 2
-                        }
-                      ]
+                      "var": "y"
                     }
                   ]
                 },
@@ -4086,7 +4146,7 @@
                   "op": "zeros",
                   "args": [
                     {
-                      "var": "m"
+                      "int": 300
                     }
                   ]
                 }
@@ -4157,6 +4217,499 @@
         }
       },
       "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP-BLOCKS",
+      "title": "the same for data that takes more than one block",
+      "covers": ["R-DEFLATE", "R-INFLATE", "R-FULL-RANGE"],
+      "forall": [
+        {
+          "name": "s",
+          "type": "string",
+          "minLen": 4000,
+          "maxLen": 4096,
+          "alphabet": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "q",
+            "r",
+            "s",
+            "t",
+            "u",
+            "v",
+            "w",
+            "x",
+            "y",
+            "z",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9"
+          ]
+        },
+        {
+          "name": "t",
+          "type": "string",
+          "minLen": 4000,
+          "maxLen": 4096,
+          "alphabet": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "q",
+            "r",
+            "s",
+            "t",
+            "u",
+            "v",
+            "w",
+            "x",
+            "y",
+            "z",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9"
+          ]
+        },
+        {
+          "name": "u",
+          "type": "string",
+          "minLen": 4000,
+          "maxLen": 4096,
+          "alphabet": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "q",
+            "r",
+            "s",
+            "t",
+            "u",
+            "v",
+            "w",
+            "x",
+            "y",
+            "z",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9"
+          ]
+        },
+        {
+          "name": "v",
+          "type": "string",
+          "minLen": 4000,
+          "maxLen": 4096,
+          "alphabet": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "q",
+            "r",
+            "s",
+            "t",
+            "u",
+            "v",
+            "w",
+            "x",
+            "y",
+            "z",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9"
+          ]
+        },
+        {
+          "name": "w",
+          "type": "string",
+          "minLen": 4000,
+          "maxLen": 4096,
+          "alphabet": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "q",
+            "r",
+            "s",
+            "t",
+            "u",
+            "v",
+            "w",
+            "x",
+            "y",
+            "z",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9"
+          ]
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 1,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "d",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "concat",
+                          "args": [
+                            {
+                              "op": "utf8",
+                              "args": [
+                                {
+                                  "var": "s"
+                                }
+                              ]
+                            },
+                            {
+                              "op": "utf8",
+                              "args": [
+                                {
+                                  "var": "t"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "op": "utf8",
+                          "args": [
+                            {
+                              "var": "u"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "utf8",
+                      "args": [
+                        {
+                          "var": "v"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "utf8",
+                  "args": [
+                    {
+                      "var": "w"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "e",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "var": "d"
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "d"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 6
     },
     {
       "kind": "property",
