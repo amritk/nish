@@ -1,1 +1,4 @@
-one slot: 1
+1: size 1, accepted 1, refused false, busy 1, answered true
+0: size 0, accepted 0, refused true, busy 0, answered false
+-1: size 0, accepted 0, refused true, busy 0, answered false
+65537: size 0, accepted 0, refused true, busy 0, answered false

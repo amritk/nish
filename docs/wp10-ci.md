@@ -34,10 +34,20 @@ that way can be red together: the self-goldens and the `.ll` they share move
 without a textual conflict (#549 after #547). Nothing tests `main` between
 the merges, so the next pull request to run those checks finds it, or else the
 Release PR's run does, and a failure there blocks the release rather than
-development. The same holds for a deferred lane. Merging `main` in before
-merging a `src/` or `std/` change (`npm run sync-main`, which regenerates
-`tests/self/goldens/` and the differential register and stages them for
-review) is what keeps the pair from landing.
+development. The same holds for a deferred lane. Merging `main` in (`npm run
+sync-main`, which regenerates `tests/self/goldens/` and the differential
+register and stages them for review) is what keeps the pair from landing, so a
+pull request that changes `src/`, `std/`, `tests/cases/` or a golden does that
+before it merges when a `src/` or `std/` change has landed on `main` since its
+run was created.
+
+Until 2026-12-26 every pull request did, whatever it changed. That day 11 of
+the first 20 commits to `main` changed `src/` or `std/`, and #4171, which
+changed neither and moved no golden, went through CI two more times for them.
+A pull request outside those paths can still break beside a compiler change
+that lands during its run, such as a script that reads what the compiler
+prints. That is accepted: the next pull request to run the check finds it, or
+the Release PR's run does before anything is published.
 
 `ci.yml` and `pr-title.yml` also have a `merge_group` trigger, a merge queue's
 event. No queue is on for `main`; the trigger is what would let the required

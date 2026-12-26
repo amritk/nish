@@ -517,7 +517,9 @@ the record that found it. The notes below the table name each such finding.
 23. RSA-1, RSA-3 and RSA-4 (Low), the DigestInfo without its NULL refused,
     the key-size and exponent caps, and a message over 2^31 − 1 bytes
     panicking in the hash, are accepted, with the reason in their record, and
-    are not counted. RSA-2 and RSA-5 are properties checked and found to hold.
+    are not counted. Nor is RSA-7 (Low), a key with the ROCA weakness, which
+    reads and verifies, and which `rsaIsRoca` tells. RSA-2 and RSA-5 are
+    properties checked and found to hold.
     RSA-S1 to RSA-S6 cover RSA-PSS signing. RSA-S4 (Low), the key's bounds and
     strict DER, is fixed by design. RSA-S5 (Low), what a wipe cannot reach,
     is recorded. RSA-S1 to RSA-S3 are properties, and RSA-S6 is a test gap,
@@ -581,7 +583,9 @@ the record that found it. The notes below the table name each such finding.
     fetches block where the caller calls them, a body over the bound is
     stopped by the transport's cap before any parser sees it, discovery is
     read once, and the `kid` is read unauthenticated to choose a key.
-    OIDC-P1 to OIDC-P5 are properties checked and found to hold.
+    OIDC-11 (Low), an RSA key with the ROCA weakness, is accepted with a
+    warning and not counted. OIDC-P1 to OIDC-P6 are properties checked and
+    found to hold.
     The Total is the sum of every row above it, this one included, column
     by column: fixed `3 / 18 / 98 / 211` and open `0 / 0 / 3 / 42`. The
     Total `main` carried before this row (fixed `3 / 17 / 96 / 207`, open

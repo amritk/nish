@@ -55,11 +55,12 @@ export const relayPortOf = (text: string): i32 => {
   }
   let v: i32 = 0
   for (let k: i32 = 0; k < n; k++) {
-    const d: i32 = toI32(text.charCodeAt(k)) - 48
-    if (d < 0 || d > 9) {
+    const c: i32 = toI32(text.charCodeAt(k))
+    // Below 6554 a digit more stays under 65540; `0`..`9`'s low four bits are their value.
+    if (c < 48 || c > 57 || v < 0 || v > 6553) {
       return -1
     }
-    v = v * 10 + d
+    v = v * 10 + (c & 0x0f)
   }
   return v <= 65535 ? v : -1
 }
@@ -70,19 +71,30 @@ export const relayIsAddress = (text: string): boolean => {
   return netAddress(scratch, text, 0) === 0
 }
 
-/** Each comma-separated part of `text`, trimmed of spaces, onto `into`; empty parts are dropped. */
-export const relaySplitSans = (text: string, into: string[]): void => {
+/**
+ * Each comma-separated part of `text`, trimmed of spaces, onto `into`; empty
+ * parts are dropped. False, with nothing added, for a text past 65535 bytes.
+ */
+export const relaySplitSans = (text: string, into: string[]): boolean => {
+  // A list of names is far shorter; the cap is what keeps the cursors' steps inside i32.
+  if (text.length > 0xffff) {
+    return false
+  }
   let start: i32 = 0
-  const n: i32 = toI32(text.length)
+  const n: i32 = toI32(text.length) & 0xffff
   for (let k: i32 = 0; k <= n; k++) {
     if (k === n || (k >= 0 && k < toI32(text.length) && text.charCodeAt(k) === 44)) {
       let a: i32 = start
       let b: i32 = k
-      while (a >= 0 && a < b && a < toI32(text.length) && text.charCodeAt(a) === 32) {
+      while (a >= 0 && a < b && a < 0xffff && a < toI32(text.length) && text.charCodeAt(a) === 32) {
         a = a + 1
       }
-      while (b > a && b - 1 >= 0 && b - 1 < toI32(text.length) && text.charCodeAt(b - 1) === 32) {
-        b = b - 1
+      while (b > a && b > 0 && b <= 0xffff) {
+        const last: i32 = b - 1
+        if (last < 0 || last >= toI32(text.length) || text.charCodeAt(last) !== 32) {
+          break
+        }
+        b = last
       }
       if (b > a && a >= 0 && b <= toI32(text.length)) {
         into.push(text.slice(a, b))
@@ -90,6 +102,7 @@ export const relaySplitSans = (text: string, into: string[]): void => {
       start = k + 1
     }
   }
+  return true
 }
 
 /** The environment's options into `o`. */
@@ -123,8 +136,8 @@ export const relayOptionsFromEnv = (o: RelayOptions): void => {
     o.key = key
   }
   const sans: string | null = getenv("CS_RELAY_SAN")
-  if (sans !== null) {
-    relaySplitSans(sans, o.sans)
+  if (sans !== null && !relaySplitSans(sans, o.sans)) {
+    o.error = "CS_RELAY_SAN is longer than 65535 bytes"
   }
   // Present rather than truthy: `CS_RELAY_OFFLOAD=0` meaning "on" is a trap.
   const offload: string | null = getenv("CS_RELAY_OFFLOAD")
@@ -179,9 +192,17 @@ export const relayParseArgs = (o: RelayOptions, argv: readonly string[], from: i
       o.error = `unknown option ${flag}`
       return
     }
-    i = i + 2
+    // Past the flag and then its value, each step behind a test against the
+    // length, which is what keeps it inside i32: the value is there, so the
+    // second test always holds.
+    i = i + 1
+    if (i < toI32(argv.length)) {
+      i = i + 1
+    }
   }
-  if (o.path.length === 0 || o.path.charCodeAt(0) !== 47) {
+  const path: string = o.path
+  // biome-ignore lint/style/useExplicitLengthCheck: `< 1` is the form that proves `charCodeAt(0)` below; the prover does not read `=== 0`
+  if (path.length < 1 || path.charCodeAt(0) !== 47) {
     o.error = `bad path ${o.path}: a path starts with /`
   }
 }
