@@ -415,7 +415,7 @@ export class Effect {
    */
   render(rate: i32, seed: i32): f32[] {
     const chance = new Rng(seed)
-    const good = rate >= 1000 && rate <= 1000000 ? rate : 48000
+    const good: i32 = rate >= 1000 && rate <= 1000000 ? rate : 48000
     const hz = toF64(good)
     const vary = within(this.vary, 0.0, 0.5, 0.0)
     const again = within(this.again, 0.0, 1.0, 0.0)
