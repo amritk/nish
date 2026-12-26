@@ -870,6 +870,181 @@ attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end iface-method-sig -->
 
+When the class is only known at run time, the value is a `Dyn<Shape>`: the
+class's tag, numbered from 1, beside the pointer, in two registers. The call
+goes to a dispatcher the compiler writes for the place, whose `switch` calls
+each class's `area` directly and takes the last class as its `default`. No
+object gains a header and there is no table. A program that converts a single
+class has neither the tag nor the dispatcher.
+
+<!-- cookbook:begin dyn-dispatch -->
+```ts
+import { Dyn } from "nish:dyn"
+
+interface Shape {
+  area(): i32
+}
+
+class Square implements Shape {
+  side: i32 = 3
+
+  area(): i32 {
+    return this.side * this.side
+  }
+}
+
+class Strip implements Shape {
+  long: i32 = 5
+
+  area(): i32 {
+    return this.long
+  }
+}
+
+const pick = (wide: boolean): Dyn<Shape> => (wide ? new Strip() : new Square())
+
+export const test = (wide: boolean): i32 => pick(wide).area()
+```
+
+```llvm
+%struct.Shape = type {}
+%struct.Square = type { i32 }
+%struct.Strip = type { i32 }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
+declare extern_weak void @nish_panic_overflow(i32 noundef) #4
+declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #5
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #6 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define internal noundef i32 @Square.area(%struct.Square* noundef nonnull readonly align 8 dereferenceable(4) nocapture %this) #0 {
+entry:
+  %0 = getelementptr inbounds %struct.Square, %struct.Square* %this, i32 0, i32 0
+  %1 = load i32, i32* %0, align 4
+  %2 = getelementptr inbounds %struct.Square, %struct.Square* %this, i32 0, i32 0
+  %3 = load i32, i32* %2, align 4
+  %4 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %1, i32 %3)
+  %5 = extractvalue { i32, i1 } %4, 0
+  %6 = extractvalue { i32, i1 } %4, 1
+  br i1 %6, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  ret i32 %5
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 2)
+  unreachable
+}
+
+define internal noundef i32 @Strip.area(%struct.Strip* noundef nonnull readonly align 8 dereferenceable(4) nocapture %this) #1 {
+entry:
+  %0 = getelementptr inbounds %struct.Strip, %struct.Strip* %this, i32 0, i32 0
+  %1 = load i32, i32* %0, align 4
+  ret i32 %1
+}
+
+define internal noundef { i32, %struct.Shape* } @pick(i1 noundef zeroext %wide) #2 {
+entry:
+  br i1 %wide, label %cond.true, label %cond.false
+
+cond.true:
+  %0 = call i8* @nish_alloc_struct(i64 4)
+  %1 = bitcast i8* %0 to %struct.Strip*
+  %2 = getelementptr inbounds %struct.Strip, %struct.Strip* %1, i32 0, i32 0
+  store i32 5, i32* %2, align 4
+  %3 = bitcast %struct.Strip* %1 to %struct.Shape*
+  %4 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
+  %5 = insertvalue { i32, %struct.Shape* } %4, %struct.Shape* %3, 1
+  br label %cond.end
+
+cond.false:
+  %6 = call i8* @nish_alloc_struct(i64 4)
+  %7 = bitcast i8* %6 to %struct.Square*
+  %8 = getelementptr inbounds %struct.Square, %struct.Square* %7, i32 0, i32 0
+  store i32 3, i32* %8, align 4
+  %9 = bitcast %struct.Square* %7 to %struct.Shape*
+  %10 = insertvalue { i32, %struct.Shape* } undef, i32 1, 0
+  %11 = insertvalue { i32, %struct.Shape* } %10, %struct.Shape* %9, 1
+  br label %cond.end
+
+cond.end:
+  %12 = phi { i32, %struct.Shape* } [ %5, %cond.true ], [ %11, %cond.false ]
+  ret { i32, %struct.Shape* } %12
+}
+
+define noundef i32 @test(i1 noundef zeroext %wide) #0 {
+entry:
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = call { i32, %struct.Shape* } @pick(i1 %wide)
+  %1 = call i32 @$dyn.0.Shape.area.0({ i32, %struct.Shape* } %0)
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 %1
+}
+
+define internal noundef i32 @$dyn.0.Shape.area.0({ i32, %struct.Shape* } noundef %this) #0 {
+entry:
+  %0 = extractvalue { i32, %struct.Shape* } %this, 0
+  switch i32 %0, label %sw.default [
+    i32 1, label %sw.case
+  ]
+
+sw.case:
+  %1 = extractvalue { i32, %struct.Shape* } %this, 1
+  %2 = bitcast %struct.Shape* %1 to %struct.Square*
+  %3 = call i32 @Square.area(%struct.Square* %2)
+  ret i32 %3
+
+sw.default:
+  %4 = extractvalue { i32, %struct.Shape* } %this, 1
+  %5 = bitcast %struct.Shape* %4 to %struct.Strip*
+  %6 = call i32 @Strip.area(%struct.Strip* %5)
+  ret i32 %6
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #4 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #5 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end dyn-dispatch -->
+
 ### A generic method
 
 A method may declare type parameters of its own, and each (receiver struct,
