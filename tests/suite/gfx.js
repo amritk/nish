@@ -351,6 +351,7 @@ export const gfxPageScopeSections = () => {
       "runtime/page-gfx-input.mjs",
       "runtime/page-gfx-mesh.mjs",
       "runtime/page-gfx-sprite.mjs",
+      "runtime/page-gfx-stream.mjs",
       "runtime/page-parts.mjs",
     ]
     const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-page-scope-"))

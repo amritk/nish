@@ -221,6 +221,8 @@ export interface GfxLoopOptions {
   readonly ready?: (storage: Record<string, ArrayLike<number>>) => Promise<unknown> | null;
   /** Runs at the top of every frame callback, due or not. */
   readonly poll?: () => void;
+  /** Called once a frame is presented, before `after`: plays the sound the frame pushed. */
+  readonly sound?: () => void;
   /** Called once a frame is presented. */
   readonly after?: () => void;
   /** True keeps callbacks coming while the loop waits, as a connected gamepad does. */

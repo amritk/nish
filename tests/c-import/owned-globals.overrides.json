@@ -1,0 +1,9 @@
+{
+  "macros": {
+    "METER_SET": "short(struct meter *, signed char)",
+    "HALF": "short(short)",
+    "NOT": "_Bool(_Bool)",
+    "METER_SCRAP": "void(struct meter *)",
+    "METER_KEEP": "void(struct meter *)"
+  }
+}

@@ -95,7 +95,7 @@ npm install                 # install (npm ci in CI)
 bash scripts/fetch-seed.sh  # the last release into build/seed/, once (or set NISH_BOOTSTRAP)
 npm run build               # build/nish to keep; npm test builds its own
 npm run check               # ambient tsc --noEmit over src/, std/, tests/nish
-npm test                    # the full suite: goldens, llvm-as, native, runtime, differential; CI runs up to nine shards of it, fewer or none with a ci:local receipt
+npm test                    # the full suite: goldens, llvm-as, native, runtime, differential; CI runs what a change needs of it, on up to nine shards
 node tests/run.js <sub>     # only cases whose name contains <sub>
 npm run test:update         # write missing .ll goldens for new cases
 npm run lint                # file names, install scripts, RFC specs, cast wraps, old idioms, then biome (formatting included); any error fails CI
@@ -231,13 +231,15 @@ find. A run that skipped anything has not proved what it looks like it proved.
 `.claude/hooks/session-start.sh` installs the toolchain in a fresh container so
 this does not happen silently.
 
-**The `test (…, shard N/9)` rows CI created, with a green `ci-gate`, are the
-full-suite run a pull request is judged by**
-([definition of done](./CLAUDE.md#definition-of-done)). There are nine, or
-fewer or none when the step summary of `scope` says why: a receipt from
+**`ci-gate`, green on the current head, is what a pull request is judged by**
+([definition of done](./CLAUDE.md#definition-of-done)). It waits for the
+`test (…, shard N/9)` rows CI created: as many as the sections, cases and link
+programs that read a changed file need, so nine, fewer or none, and the step
+summary of `scope` says why
+([the related checks](docs/wp10-ci.md#the-related-checks)). A receipt from
 `npm run ci:local`
-([`.claude/testing.md`](./.claude/testing.md#a-receipt-from-cilocal)), paths the
-suite never reads, or only CI's own files. Read each shard's summary as you
+([`.claude/testing.md`](./.claude/testing.md#a-receipt-from-cilocal)) leaves
+fewer still. Read each shard's summary as you
 would a local one — no `DEGRADED:` banner, no skip outside the environmental
 ones below — because green rows with skips in them have proved no more than one
 degraded local run. A shard's summary also
@@ -257,14 +259,12 @@ A green pull request has also not run the deferred lanes (`simd-arm64`,
 `sha256-macos`, `ref32-macos`, `gfx`, `gfx-macos`, the two `gfx-windows` jobs,
 `windows-native` and `postgres-live`, reporting green with their steps skipped) unless it changed
 one of their own paths, nor the aarch64 rows of `bootstrap` and
-`nish-cmp-elision`; add `ci:full` before merging a change to NEON, Apple,
+`nish-cmp-elision`, nor any compiler job for a change outside `src/`,
+`runtime/`, the compiler's own `std/` modules and that job's own harness; add `ci:full` before merging a change to NEON, Apple,
 Metal, DX12, ref32-layout or postgres code those paths do not name
 ([`docs/wp10-ci.md`](docs/wp10-ci.md#scoped-lanes), "Deferred lanes").
 Nothing runs on `main` after a merge: what a pull request left is met by the
-Release PR's run ([What runs when](docs/wp10-ci.md#what-runs-when)). A pull
-request that changes only CI's own files (`.github/**`, the root
-`package.json`, `scripts/ci-scope.mjs`) runs, in shard 1, the few sections that
-read them: the other shards are not created, and that is its full gate.
+Release PR's run ([What runs when](docs/wp10-ci.md#what-runs-when)).
 Each shard's summary line, FAIL lines and SKIP lines are also copied into the
 job's step summary (the "Test summary" step, `scripts/ci-test-summary.mjs`),
 which is uploaded separately from the console log. Read them there when the
@@ -283,8 +283,7 @@ assumed:
 - `npm run check` green, and `node tests/run.js <filter>` green for every
   section or program the change touches (a `src/` change adds the `wasi` and
   `selfhost` sections and regenerated goldens; [`CLAUDE.md`](./CLAUDE.md)).
-- Every CI `test` row the run created green **and not degraded** on the current
-  head, with a green `ci-gate`. Read each shard's skip count, per *Trusting a
+- `ci-gate` green on the current head, and no CI `test` row **degraded**. Read each shard's skip count, per *Trusting a
   test run* above: a `DEGRADED:`
   banner, or a skip that is not one of the three environmental ones (no WASI
   sysroot on a local machine, though never in CI, whose `test` job installs
@@ -321,10 +320,10 @@ is now:
 1. **Every required check is green on the *current head*.** A run from three
    pushes ago proves nothing about this commit.
 2. **No conflict with `main`** (`mergeable_state` is clean).
-3. **The suite was actually run** on this change, undegraded: every `test`
-   row the run created on the current head, its summary read per above, and the
-   receipt or the reason the step summary of `scope` gives for the rest (or the
-   local full run in the two exception cases, stated in the PR body).
+3. **The related checks were actually run** on this change, undegraded:
+   `ci-gate` green on the current head and each `test` row's summary read per
+   above (or the local full run in the two exception cases, stated in the PR
+   body).
 4. **No human is objecting**: no changes-requested review, no unresolved review
    thread. Answer or implement first, then merge.
 5. **It is not the Release PR.** `chore(release): <version>` on `release/next`
