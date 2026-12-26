@@ -1,8 +1,8 @@
 // Where a `Dyn<I>` may not go (WP60 S2, `docs/wp60-dyn-dispatch.md` §2.6,
 // D6). Stage 2 lowers a call through one by the places that feed it, which it
 // can name only while the value sits in a local, a parameter or a return: a
-// field, an element or a type argument would join the places of every write,
-// which stage 3 builds. And its tag is an index this program's dispatchers
+// field, an element, a type argument or a `Result` arm would join the places of
+// every write, which stage 3 builds. And its tag is an index this program's dispatchers
 // read, so no signature C or the host reads can carry one.
 
 import { CheckContext } from "../../checker/context"

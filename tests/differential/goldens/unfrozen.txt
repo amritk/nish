@@ -338,6 +338,8 @@ cases/dyn_declared_order added after R6: no rewriter to freeze it with
 cases/dyn_eq added after R6: no rewriter to freeze it with
 cases/dyn_eq_one added after R6: no rewriter to freeze it with
 cases/dyn_member_direct added after R6: no rewriter to freeze it with
+cases/dyn_no_conversion added after R6: no rewriter to freeze it with
+cases/dyn_no_store added after R6: no rewriter to freeze it with
 cases/dyn_places added after R6: no rewriter to freeze it with
 cases/dyn_places_members added after R6: no rewriter to freeze it with
 cases/dyn_receiver_kept added after R6: no rewriter to freeze it with

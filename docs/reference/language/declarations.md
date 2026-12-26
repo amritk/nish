@@ -3091,8 +3091,8 @@ export const main = (): void => {
   (NL2891, `closure_reject_this`).
 - **Four slots of 8 bytes.** More than four captures is NL2886
   (`closure_reject_width`). Each capture is a number, a `boolean`, a string, an
-  array or an object; anything else, a function reference among them, is
-  NL2888 (`closure_reject_slot`), and a scope, lock, guard or channel is
+  array or an object; anything else, a function reference or a `Dyn<I>` among
+  them, is NL2888 (`closure_reject_slot`, `reject_dyn_closure_capture`), and a scope, lock, guard or channel is
   NL2892 (`closure_reject_guard`).
 - **It is not compared.** `===` and `!==` on a function type some closure is
   stored as are NL2887 (`closure_reject_compare`); a test against `null` is
@@ -6214,10 +6214,10 @@ ones the program puts in the value it is called on, not every class that
 implements the interface: a local holds what its initialiser and its
 assignments give it, a parameter what the calls pass, a return what the body
 returns (`dyn_places`, `dyn_places_members`, `tests/run.js` "dyn_modules").
-Where the value came by a way the compiler does not follow (a `Result`'s
-`value`, an `await`, a parameter of a function also used as a value), the set
-is every class the program converts to `Dyn<Shape>` (`dyn_unfollowed`,
-`dyn_async`), and one function body that serves two function arguments takes
+Where the value came by a way the compiler does not follow (an `await`, a
+parameter of a function also used as a value), the set is every class the
+program converts to `Dyn<Shape>` (`dyn_unfollowed`, `dyn_async`), and so it
+is where no class is stored into the place at all (`dyn_no_store`). One function body that serves two function arguments takes
 the classes of both (`dyn_shared_instance`).
 
 **A program that converts one class pays nothing.** When `Square` is the only
@@ -6226,6 +6226,10 @@ tag, and the call is the direct call of `@Square.area`, byte for byte the IR
 of the program that names `Square` (`dyn_set_of_one`,
 `dyn_set_of_one_direct`, `dyn_eq_one`). A place with one class in a program
 that converts several has a dispatcher with one arm and no `switch`.
+
+**A program that converts no class still compiles.** No value of
+`Dyn<Shape>` exists, so a call on one cannot run, and its dispatcher is a
+trap (`dyn_no_conversion`).
 
 **More than eight classes at one call is warning NL9031**, a choice at run
 time where a direct call makes none (`tests/wordings/nl9031_dyn_wide_set`).
@@ -6267,10 +6271,13 @@ argument count is
 `tests/link/dyn_from_plain`).
 
 **A `Dyn` lives in locals, parameters and returns.** A field, an array
-element or a `Map` type argument of type `Dyn<I>` is
+element, a `Map` type argument or a `Result` arm of type `Dyn<I>` is
 `` a `Dyn<Shape>` lives in locals, parameters and returns: storing one in a field is not supported yet; keep the class's own `kind` field and `switch` on it ``
 (NL2935; `reject_dyn_stored_field`, `reject_dyn_stored_array`,
-`reject_dyn_stored_map`, `tests/link/dyn_stored_field`).
+`reject_dyn_stored_map`, `reject_dyn_stored_result`,
+`tests/link/dyn_stored_field`). An arrow stored as a value cannot read one
+either, however few classes the program converts (NL2888,
+`reject_dyn_closure_capture`; [Closures](#closures)).
 
 **A `Dyn` does not cross C or the host.** Its tag is an index this
 program's dispatchers read, so a host-visible function that takes or

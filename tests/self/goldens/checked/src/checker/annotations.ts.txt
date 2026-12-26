@@ -235,14 +235,6 @@ function some<i32, (type) => ...>(xs: readonly i32[], pred: void): boolean -> @n
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (type) => ... -> @DynPlaces.takesDyn$arrow0
-function some<Node, (arg) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.25.DynPlaces.scanArgs$arrow0 [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: DynPlaces.scanArgs$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (arg) => ... -> @DynPlaces.scanArgs$arrow0
 function some<ConstInfo, (constant) => ...>(xs: readonly ConstInfo[], pred: void): boolean -> @nish.some$$ConstInfo$fn.17.keepsState$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: keepsState$arrow0
@@ -3854,7 +3846,6 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
   calls: nish_str_eq
   stackSites=0 stackLocals=0
 import secretContainerMessage from "../features/secret/secret" -> function @containerMessage
-import rejectStoredMask from "../features/simd/simd" -> function @rejectStoredMask
 import simdImportMessage from "../features/simd/simd" -> function @simdImportMessage
 import simdLaneType from "../features/simd/simd" -> function @simdLaneType
 import simdMaskLane from "../features/simd/simd" -> function @simdMaskLane
@@ -4368,10 +4359,10 @@ function resultArmIsReference(ctx: CheckContext, arm: i32): boolean -> @resultAr
 function resolveResult(node: Node, args: Node, argc: i32, ctx: CheckContext): i32 -> @resolveResult
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
-  calls: CheckContext.errorType TypeTable.holdsSecret TypeTable.resultOf TypeTable.typeName containerMessage nish_panic_index nish_str_concat rejectForeignPointer rejectOpaque rejectStoredMask resolveType resultArmIsReference
+  calls: CheckContext.errorType TypeTable.holdsSecret TypeTable.resultOf TypeTable.typeName containerMessage nish_panic_index nish_str_concat rejectForeignPointer rejectOpaque rejectStored resolveType resultArmIsReference
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1
   pointer args: size=40 writesThrough=false captured=false
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 resolveType#1 resolveType#1 rejectForeignPointer#0 rejectForeignPointer#0 rejectOpaque#0 rejectOpaque#0 rejectStoredMask#0 rejectStoredMask#0 CheckContext.errorType#0 resultArmIsReference#0 resultArmIsReference#0 CheckContext.errorType#0 CheckContext.errorType#0
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 resolveType#1 resolveType#1 rejectForeignPointer#0 rejectForeignPointer#0 rejectOpaque#0 rejectOpaque#0 rejectStored#0 rejectStored#0 CheckContext.errorType#0 resultArmIsReference#0 resultArmIsReference#0 CheckContext.errorType#0 CheckContext.errorType#0
   stackSites=0 stackLocals=0
   callee +0:12 CheckContext.errorType -> @CheckContext.errorType
   local +2:9 ok: i32 (const)
@@ -4382,8 +4373,8 @@ function resolveResult(node: Node, args: Node, argc: i32, ctx: CheckContext): i3
   callee +10:7 rejectForeignPointer -> @rejectForeignPointer
   callee +13:7 rejectOpaque -> @rejectOpaque
   callee +16:7 rejectOpaque -> @rejectOpaque
-  callee +19:7 rejectStoredMask -> @rejectStoredMask
-  callee +22:7 rejectStoredMask -> @rejectStoredMask
+  callee +19:7 rejectStored -> @rejectStored
+  callee +22:7 rejectStored -> @rejectStored
   callee +25:7 TypeTable.holdsSecret -> @TypeTable.holdsSecret
   callee +25:36 TypeTable.holdsSecret -> @TypeTable.holdsSecret
   local +26:11 spelled: string (const)

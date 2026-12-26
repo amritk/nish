@@ -76,16 +76,17 @@ Both call an interface's methods. The difference is when the class is known:
 | --- | --- | --- |
 | The class is chosen | when the program is compiled | when it runs |
 | One variable can hold different classes | no | yes |
-| `s.area()` compiles to | a direct call | a `switch` over the classes that can reach it, each a direct call |
+| `s.area()` compiles to | a direct call | a `switch` over classes, each arm a direct call |
 | The function is compiled | once per class it is called with | once |
 
 Prefer `<T extends Shape>` when each call has one class. Reach for `Dyn<Shape>`
 when one variable must hold any of several.
 
-The compiler sees the whole program, so the `switch` lists only the classes
-that can reach that call, not every class that implements `Shape`. There is no
-vtable and no field added to the object. A call that more than eight classes
-can reach still compiles, with warning NL9031.
+The `switch` lists classes the program converts to `Dyn<Shape>`. Where the
+compiler can follow which of them reach a call, it leaves the others out;
+where it cannot, for example after an `await`, it lists them all. There is no
+vtable and no field added to the object. A `switch` over more than eight
+classes still compiles, with warning NL9031.
 
 A `switch` you write by hand on a `kind` field is faster in one case we
 measured: a hot loop that picks one of two classes for every call, following a
@@ -95,7 +96,7 @@ longer. If a loop like that matters to your program, time both.
 ## Where a `Dyn` can be
 
 A `Dyn<Shape>` lives in a local, a parameter or a return. Storing one in a
-field, an array or a `Map` is not supported yet:
+field, an array, a `Map` or a `Result` is not supported yet:
 
 <!-- nish:err NL2935 -->
 ```ts
@@ -125,7 +126,8 @@ export const main = (): i32 => new Scene(new Square()).first.area();
 To keep a list of mixed kinds today, give each class a `kind` field and
 `switch` on it, or use a [discriminated union](unions.md). A
 `Dyn<Shape> | null` is not supported either, and neither is passing one to C
-or taking one in a function the host calls.
+or taking one in a function the host calls. An arrow stored as a value cannot
+read one (`NL2888`).
 
 Only the interface's methods are reachable through a `Dyn<Shape>`. To read a
 field, add a method that returns it.

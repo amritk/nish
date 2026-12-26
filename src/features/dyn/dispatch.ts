@@ -39,7 +39,9 @@ const structAnywhere = (modules: RefModule[], first: RefModule, type: i32): Stru
 
 /**
  * The dispatcher of `method` (`I`'s signature) on `dynType`, defined in
- * `module` as `name`: `this` is the receiver and `$a0...` the arguments.
+ * `module` as `name`: `this` is the receiver and `$a0...` the arguments. With
+ * no members its body is never checked, and the emitter writes one that traps
+ * (`emitEmptyDispatcher`).
  */
 const makeDynDispatcher = (
   module: RefModule,
@@ -95,9 +97,11 @@ const makeDynDispatcher = (
     i = i + 1
   }
   module.growTables()
-  // An arm names its member as `this.$mk`, so the body has no `$mk` to bind.
-  const unbound: FunctionSig[] = []
-  checkSyntheticBody(module, fn, unbound, scope)
+  if (members.length > 0) {
+    // An arm names its member as `this.$mk`, so the body has no `$mk` to bind.
+    const unbound: FunctionSig[] = []
+    checkSyntheticBody(module, fn, unbound, scope)
+  }
   module.program.functions.push(fn)
   return fn
 }
@@ -261,15 +265,13 @@ export const resolveDynCalls = (table: TypeTable, modules: RefModule[]): boolean
       }
       const info = structAnywhere(modules, module, iface)
       const method = info?.signature(name) ?? null
-      if (info === null || method === null || members.length === 0) {
-        // No class was ever converted to this `Dyn<I>`, so no value of it
-        // exists to call: the call stays unresolved and the emitter traps.
+      if (info === null || method === null) {
         c = c + 1
         continue
       }
       const key = `${m}:${iface}:${name}:${set.join(".")}`
       const at = keys.get(key, -1)
-      let dispatcher: FunctionSig = members[0]
+      let dispatcher: FunctionSig = method
       if (at >= 0 && at < made.length) {
         dispatcher = made[at]
       } else {
@@ -278,7 +280,11 @@ export const resolveDynCalls = (table: TypeTable, modules: RefModule[]): boolean
         }
         // With one class in the whole program the value is the class's own
         // pointer, so no dispatcher or tag stands between it and the call.
-        if (table.dynSole(iface) < 0) {
+        if (table.dynSole(iface) >= 0 && members.length > 0) {
+          dispatcher = members[0]
+        } else {
+          // With no class converted to this `Dyn<I>` no value of it exists to
+          // call, so the dispatcher has no members and traps.
           dispatcher = makeDynDispatcher(
             module,
             `$dyn.${m}.${table.symbolOf(iface)}.${name}.${made.length}`,

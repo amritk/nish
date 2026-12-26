@@ -1,5 +1,5 @@
 // `Dyn<I>` from `nish:dyn` (WP60 S2): the reference has no such module, so only the candidate compiles these.
-export const declared = [
+const programs = [
   "docs/cookbook/dyn-dispatch.ts",
   "tests/cases/dyn_argument_kept.ts",
   "tests/cases/dyn_async.ts",
@@ -13,6 +13,8 @@ export const declared = [
   "tests/cases/dyn_escape_c.ts",
   "tests/cases/dyn_escape_elsewhere.ts",
   "tests/cases/dyn_member_direct.ts",
+  "tests/cases/dyn_no_conversion.ts",
+  "tests/cases/dyn_no_store.ts",
   "tests/cases/dyn_places.ts",
   "tests/cases/dyn_places_members.ts",
   "tests/cases/dyn_receiver_kept.ts",
@@ -28,3 +30,15 @@ export const declared = [
   changelog: "Dyn of an interface in locals, parameters, returns and calls",
   why: "a program new in this change: it imports `nish:dyn`, a module the reference does not have, so only the candidate compiles it",
 }))
+
+// The new compiler modules, compiled as roots: each holds `analyzeFunctions`, which an earlier unreleased change moved.
+const sources = ["dispatch", "emit", "places", "refuse"].flatMap((name) =>
+  ["abi.ll", "attributes.ll", "compilation.ll", `${name}.h`].map((file) => ({
+    program: `src/features/dyn/${name}.ts`,
+    file,
+    changelog: "keep a returned sort or wrap result for its caller",
+    why: "the program holds `analyzeFunctions`, whose `units` is no longer `readonly` (nor `const` in the header), as `settleBuilderScopes` hands it to `map`'s template",
+  }))
+)
+
+export const declared = [...programs, ...sources]

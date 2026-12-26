@@ -235,14 +235,6 @@ function some<i32, (type) => ...>(xs: readonly i32[], pred: void): boolean -> @n
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (type) => ... -> @DynPlaces.takesDyn$arrow0
-function some<Node, (arg) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.25.DynPlaces.scanArgs$arrow0 [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: DynPlaces.scanArgs$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (arg) => ... -> @DynPlaces.scanArgs$arrow0
 function some<ConstInfo, (constant) => ...>(xs: readonly ConstInfo[], pred: void): boolean -> @nish.some$$ConstInfo$fn.17.keepsState$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: keepsState$arrow0
@@ -7163,7 +7155,7 @@ function collectStatedFacts(unit: AnalysisUnit, table: TypeTable, opts: Options,
   pointer unit: size=24 writesThrough=true captured=true passedTo=FactCollector.constructor#1
   pointer table: size=248 writesThrough=true captured=true passedTo=structSize#1 pointerAlign#1 rootsHoldNoPointer#1 isScalarArgument#0 isPointerParam#0 structSize#1 pointerTarget#0 TypeTable.stripNull#0 pointerAlign#1 pointerTarget#0 markJsonRoute#1 isPointerParam#0 filledByC#1 TypeTable.stripNull#0 FactCollector.constructor#2 checksRangesInPrologue#0 TypeTable.isRanged#0 markMapRoute#0 routeCalleesOf#0
   pointer opts: size=272 writesThrough=true captured=true passedTo=structSize#2 structSize#2 Options.recordsPanics#0 Options.recordsPanics#0 FactCollector.constructor#3 checksRangesInPrologue#1
-  pointer sig: size=344 writesThrough=true captured=true passedTo=isChannelSend#0 jsonRouteOf#0 isArraySliceInstance#0 isAtomicArrayMethod#0 isWindowGuard#0 isFaultGuard#0 rootsHoldNoPointer#2 jsonRouteOf#0 markJsonRoute#2 isChannelSend#0 isAtomicMethod#0 isAtomicArrayMethod#0 isRegionIntrinsic#1 isBuilderIntrinsic#1 builderRoleIn#1 isShmWindowIntrinsic#1 FunctionSig.foreign#0 filledByC#2 FactCollector.constructor#4 FunctionSig.body#0 initialisesFields#0 FunctionSig.isDispatcher#0 checksRangesInPrologue#2 isRegionEntry#0 isSpawnEntry#0 isMapRoute#0 markMapRoute#1 routeCalleesOf#1 secretRoleOf#0 isLockMethod#0 isDitToggle#1 FunctionSig.suspends#0
+  pointer sig: size=344 writesThrough=true captured=true passedTo=isChannelSend#0 jsonRouteOf#0 isArraySliceInstance#0 isAtomicArrayMethod#0 isWindowGuard#0 isFaultGuard#0 rootsHoldNoPointer#2 jsonRouteOf#0 markJsonRoute#2 isChannelSend#0 isAtomicMethod#0 isAtomicArrayMethod#0 isRegionIntrinsic#1 isBuilderIntrinsic#1 builderRoleIn#1 isShmWindowIntrinsic#1 FunctionSig.foreign#0 filledByC#2 FactCollector.constructor#4 FunctionSig.body#0 initialisesFields#0 FunctionSig.isDispatcher#0 FunctionSig.isDispatcher#0 checksRangesInPrologue#2 isRegionEntry#0 isSpawnEntry#0 isMapRoute#0 markMapRoute#1 routeCalleesOf#1 secretRoleOf#0 isLockMethod#0 isDitToggle#1 FunctionSig.suspends#0
   pointer memory: size=104 writesThrough=false captured=false
   pointer known: size=24 writesThrough=true captured=true passedTo=FactCollector.constructor#6
   stackSites=3 stackLocals=3
@@ -7239,6 +7231,7 @@ function collectStatedFacts(unit: AnalysisUnit, table: TypeTable, opts: Options,
   local +7:11 site: Node | null (const)
   callee +7:31 StructInfo.allocatingInitializer -> @StructInfo.allocatingInitializer
   callee +9:7 FactCollector.noteInitializers -> @FactCollector.noteInitializers
+  callee +19:7 FunctionSig.isDispatcher -> @FunctionSig.isDispatcher
   callee +21:14 FunctionSig.isDispatcher -> @FunctionSig.isDispatcher
   local +22:11 tail: string[] (const)
   callee +23:5 panicTailCallees -> @panicTailCallees

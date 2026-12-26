@@ -10,14 +10,6 @@ function some<i32, (type) => ...>(xs: readonly i32[], pred: void): boolean -> @n
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (type) => ... -> @DynPlaces.takesDyn$arrow0
-function some<Node, (arg) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.25.DynPlaces.scanArgs$arrow0 [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: DynPlaces.scanArgs$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (arg) => ... -> @DynPlaces.scanArgs$arrow0
 function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.structName$arrow0 nish_array_grow
@@ -4088,7 +4080,7 @@ function DynPlaces.flow(this: DynPlaces, node: Node, place: DynPlace): void -> @
 function DynPlaces.scanArgs(this: DynPlaces, node: Node, given: Node): void -> @DynPlaces.scanArgs [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: DynPlaces.flow DynPlaces.functionOf nish.some$$Node$fn.25.DynPlaces.scanArgs$arrow0 nish_panic_index nish_panic_overflow nish_str_eq
+  calls: DynPlaces.flow DynPlaces.functionOf nish_panic_index nish_panic_overflow nish_str_eq
   pointer this: size=136 writesThrough=true captured=true passedTo=DynPlaces.functionOf#0 DynPlaces.flow#0
   pointer node: size=40 writesThrough=false captured=false
   pointer given: size=40 writesThrough=false captured=false
@@ -4097,12 +4089,10 @@ function DynPlaces.scanArgs(this: DynPlaces, node: Node, given: Node): void -> @
   callee -4:19 DynPlaces.functionOf -> @DynPlaces.functionOf
   local +1:11 args: Node[] (const)
   local +3:11 self: i32 (const)
-  local +5:11 written: boolean (const)
-  callee +5:22 some<Node, (arg) => ...> -> @nish.some$$Node$fn.25.DynPlaces.scanArgs$arrow0
-  local +6:9 k: i32 (let)
-  local +8:13 at: i32 (const)
-  local +9:13 place: DynPlace (const)
-  callee +11:9 DynPlaces.flow -> @DynPlaces.flow
+  local +4:9 k: i32 (let)
+  local +6:13 at: i32 (const)
+  local +7:13 place: DynPlace (const)
+  callee +9:9 DynPlaces.flow -> @DynPlaces.flow
 function DynPlaces.walk(this: DynPlaces, node: Node): void -> @DynPlaces.walk [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
@@ -4251,7 +4241,3 @@ function (type) => ...(type: i32, table: TypeTable): boolean -> @DynPlaces.takes
   pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.isDyn#0
   stackSites=0 stackLocals=0
   callee +0:42 TypeTable.isDyn -> @TypeTable.isDyn
-function (arg) => ...(arg: Node): boolean -> @DynPlaces.scanArgs$arrow0
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer arg: size=40 writesThrough=false captured=false
-  stackSites=0 stackLocals=0

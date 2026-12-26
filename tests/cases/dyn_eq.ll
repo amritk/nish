@@ -9,6 +9,8 @@
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
 declare void @nish_free_arena() #0
+declare noundef i64 @nish_arena_mark() #0
+declare void @nish_arena_release(i64 noundef) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #0
 declare extern_weak void @nish_panic_overflow(i32 noundef) #4
 declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #2
@@ -117,6 +119,7 @@ entry:
   %b.addr = alloca { i32, %struct.Shape* }, align 8
   %c.addr = alloca { i32, %struct.Shape* }, align 8
   %d.addr = alloca { i32, %struct.Shape* }, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 4)
   %1 = bitcast i8* %0 to %struct.Square*
   call void @Square.constructor(%struct.Square* %1, i32 3)
@@ -180,6 +183,7 @@ entry:
   %46 = icmp ne %struct.Shape* %44, %45
   %47 = select i1 %46, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
   call void @nish_print(i8* %47)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

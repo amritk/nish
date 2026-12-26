@@ -952,11 +952,11 @@ export class Emitter {
     if (sig.dispatcher && this.opts.profile === "debug" && sig.refMembers.length > 0) {
       emitTagCheck(this, sig) // WP51 §6
     }
-    if (sig.dynDispatcher && this.opts.profile === "debug") {
+    if (sig.dynDispatcher && this.opts.profile === "debug" && sig.refMembers.length > 0) {
       emitDynTagCheck(this, sig) // WP60 §2.3
     }
-    if (sig.dispatcher && sig.refMembers.length === 0) {
-      emitEmptyDispatcher(this) // WP51 §2.3
+    if (sig.isDispatcher() && sig.refMembers.length === 0) {
+      emitEmptyDispatcher(this) // WP51 §2.3, WP60 §2.4
     } else if (secretRoleOf(sig) === SECRET_WIPE) {
       emitWipeBody(this, sig)
     } else if (isRegionIntrinsic(this.program, sig)) {

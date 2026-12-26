@@ -15,7 +15,7 @@
 // context is one argument that is already being threaded.
 
 import { containerMessage as secretContainerMessage } from "../features/secret/secret"
-import { rejectStoredMask, simdImportMessage, simdLaneType, simdMaskLane } from "../features/simd/simd"
+import { simdImportMessage, simdLaneType, simdMaskLane } from "../features/simd/simd"
 import { rejectStored } from "../features/dyn/refuse"
 import { LANGUAGE } from "../driver/branding"
 import { StringMap, StringSet } from "../support/map"
@@ -939,10 +939,10 @@ const resolveResult = (node: Node, args: Node, argc: i32, ctx: CheckContext): i3
   if (rejectOpaque(ctx, err, "a `Result` arm", args.children[1])) {
     return T_ERROR
   }
-  if (rejectStoredMask(ctx, ok, "a `Result` arm", args.children[0])) {
+  if (rejectStored(ctx, ok, "a `Result` arm", args.children[0])) {
     return T_ERROR
   }
-  if (rejectStoredMask(ctx, err, "a `Result` arm", args.children[1])) {
+  if (rejectStored(ctx, err, "a `Result` arm", args.children[1])) {
     return T_ERROR
   }
   if (ctx.table.holdsSecret(ok) || ctx.table.holdsSecret(err)) {

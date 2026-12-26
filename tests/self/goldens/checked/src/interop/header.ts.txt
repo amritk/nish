@@ -253,14 +253,6 @@ function some<i32, (type) => ...>(xs: readonly i32[], pred: void): boolean -> @n
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (type) => ... -> @DynPlaces.takesDyn$arrow0
-function some<Node, (arg) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.25.DynPlaces.scanArgs$arrow0 [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: DynPlaces.scanArgs$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (arg) => ... -> @DynPlaces.scanArgs$arrow0
 function some<ConstInfo, (constant) => ...>(xs: readonly ConstInfo[], pred: void): boolean -> @nish.some$$ConstInfo$fn.17.keepsState$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: keepsState$arrow0

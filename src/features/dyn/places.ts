@@ -317,13 +317,11 @@ export class DynPlaces {
     const args = given.children
     // A method's or constructor's `this` is its parameter 0.
     const self = owner.sig.paramNames.length > 0 && owner.sig.paramNames[0] === "this" ? 1 : 0
-    // After a spread, an argument's position is not its parameter's.
-    const written = !args.some((arg: Node): boolean => arg.kind === NodeKind.Spread)
     let k = 0
     while (k < owner.params.length) {
       const at = owner.params[k] - self
       const place = owner.places[k]
-      if (written && at >= 0 && at < args.length) {
+      if (at >= 0 && at < args.length) {
         this.flow(args[at], place)
       } else {
         place.wide = true
