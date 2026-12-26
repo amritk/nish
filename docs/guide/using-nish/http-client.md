@@ -301,8 +301,9 @@ same over both. Four things you may notice:
   connection, a POST included.
 - A header section, or the trailers, that the server cuts into more than 64
   frames and one more for every 1,024 bytes of it is refused with
-  `HTTP_E_PROTOCOL`, even under `maxHeaderBytes`. HTTP/1.1 has no frames, and so
-  no such limit.
+  `HTTP_E_PROTOCOL`, even under `maxHeaderBytes`. Each frame is checked against
+  the bytes received so far, so small frames first can be refused in a section
+  that would end long enough. HTTP/1.1 has no frames, and so no such limit.
 
 Each fetch is one request on its connection: a `FetchSyncClient` sends the next
 request over the same connection, and `await fetch` opens one for each https

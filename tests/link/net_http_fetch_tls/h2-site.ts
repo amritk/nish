@@ -178,12 +178,8 @@ export class H2Site {
     let idle: i32 = 0;
     while (event !== H2_ERROR && idle < 8) {
       idle = event === H2_NEED_MORE ? idle + 1 : 0;
-      if (event !== H2_NEED_MORE && !this.answer(slot, s, conn, event)) {
-        // Gone without a close_notify.
-        this.server.flush(slot);
-        this.server.tls.connection(slot).abort();
-        this.server.close(slot);
-        return;
+      if (event !== H2_NEED_MORE) {
+        this.answer(slot, s, conn, event);
       }
       event = this.server.next(slot);
     }
@@ -205,6 +201,16 @@ export class H2Site {
     this.server.flush(slot);
     this.server.tls.connection(slot).write(frame, 0, toI32(frame.length));
     this.server.tls.flush(slot);
+  }
+
+  /**
+   * Drops a slot's connection without a close_notify, once what it was given is sent. Only the
+   * write side ends, and the client's close frees the slot: a close with bytes of the client's
+   * unread is a reset, for which Windows throws away a response the client has not read yet.
+   */
+  drop(slot: i32): void {
+    this.server.flush(slot);
+    netShutdown(this.server.fd(slot), 1);
   }
 
   /** Sends a PING on every connection that asked for `/pings`, at most once in 50 ms. */
@@ -251,8 +257,8 @@ export class H2Site {
     this.push(conn, s);
   }
 
-  /** Takes one event of a slot's connection; false when the connection is to be dropped. */
-  answer(slot: i32, s: H2Slot, conn: Http2Connection, event: i32): boolean {
+  /** Takes one event of a slot's connection. */
+  answer(slot: i32, s: H2Slot, conn: Http2Connection, event: i32): void {
     if (event === H2_REQUEST) {
       s.stream = conn.stream;
       s.path = text(conn.fields.path);
@@ -261,34 +267,36 @@ export class H2Site {
       s.sum = 0;
       if (s.path === "/early") {
         this.reply(conn, s, httpFieldBytes("early"));
-        return true;
+      } else if (conn.endStream) {
+        this.whole(slot, s, conn);
       }
-      return conn.endStream ? this.whole(slot, s, conn) : true;
+      return;
     }
     if (conn.stream !== s.stream || s.path === "/early") {
-      return true;
+      return;
     }
     if (event === H2_DATA) {
       for (let i: i32 = 0; i < conn.dataLength; i++) {
         s.sum = (s.sum + toI32(conn.data[conn.dataStart + i])) % 1000003;
       }
       s.received += conn.dataLength;
-      return conn.endStream ? this.whole(slot, s, conn) : true;
     }
-    return event === H2_TRAILERS ? this.whole(slot, s, conn) : true;
+    if (event === H2_TRAILERS || (event === H2_DATA && conn.endStream)) {
+      this.whole(slot, s, conn);
+    }
   }
 
-  /** The request on `s` is whole: answers it; false when the connection is to be dropped. */
-  whole(slot: i32, s: H2Slot, conn: Http2Connection): boolean {
+  /** The request on `s` is whole: answers it. */
+  whole(slot: i32, s: H2Slot, conn: Http2Connection): void {
     const path: string = s.path;
     if (path === "/silent" || path === "/pings") {
-      return true;
+      return;
     }
     if (path === "/shut") {
       this.server.flush(slot);
       this.server.tls.connection(slot).close();
       this.server.tls.flush(slot);
-      return true;
+      return;
     }
     if (path === "/refuse") {
       this.refusals += 1;
@@ -296,13 +304,13 @@ export class H2Site {
     if (path === "/refuse" || (path === "/refuse-once" && !this.refused)) {
       this.refused = true;
       conn.reset(s.stream, REFUSED_STREAM);
-      return true;
+      return;
     }
     this.refused = false;
     if (path.startsWith("/limits-")) {
       this.server.flush(slot);
       sendAll(this.server.tls, slot, limitsHttp2(limitsOf(path), s.stream));
-      return true;
+      return;
     }
     for (let i: i32 = 0; path === "/goodbye" && i < H2_SLOTS; i++) {
       if (this.server.holds(i) && this.slots[i].path === "/idle") {
@@ -313,17 +321,12 @@ export class H2Site {
       this.head(conn, s, 200, "content-length", "10", false);
       conn.writeData(s.stream, httpFieldBytes("half."), 0, 5, false);
       if (path === "/cut") {
-        // Only the write side ends: a close with bytes of the client's unread is a reset, which the
-        // client would report instead of the missing close_notify.
-        this.server.flush(slot);
-        netShutdown(this.server.fd(slot), 1);
-        return true;
-      }
-      if (path === "/reset") {
+        this.drop(slot);
+      } else if (path === "/reset") {
         this.server.flush(slot);
         conn.reset(s.stream, INTERNAL_ERROR);
       }
-      return true;
+      return;
     }
     if (path === "/late-end" || path === "/unmodified") {
       this.head(conn, s, path === "/late-end" ? 200 : 304, "content-length", "1234", false);
@@ -402,7 +405,8 @@ export class H2Site {
     }
     if (path === "/last") {
       conn.goaway();
+    } else if (path === "/drop") {
+      this.drop(slot);
     }
-    return path !== "/drop";
   }
 }
