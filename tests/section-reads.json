@@ -29700,11 +29700,15 @@
       "files": [
         "package.json",
         "scripts/build.sh",
+        "std/array.ts",
         "std/gfx/mat4.ts",
         "std/math.ts",
+        "std/random.ts",
+        "std/sound/foley.ts",
         "std/sound/parts.ts",
         "std/testing.ts",
         "tests/link/gfx_mat4/main.ts",
+        "tests/link/sound_foley/main.ts",
         "tests/link/sound_measure.ts",
         "tests/link/sound_parts/main.ts"
       ]
