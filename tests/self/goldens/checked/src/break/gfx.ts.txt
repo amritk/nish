@@ -2244,6 +2244,42 @@ function discAlpha(view: View, cx: f64, cy: f64, r: f64, colour: i32, alpha: f64
   callee +1:5 rasterFrame -> @rasterFrame
   callee +4:5 pixelX -> @pixelX
   callee +5:5 pixelY -> @pixelY
+function ring(view: View, cx: f64, cy: f64, r: f64, width: f64, colour: i32, alpha: f64): void -> @ring [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via rasterRect
+  escaping: alpha colour cx cy
+  calls: llvm.maximum.f64 llvm.smax.i32 llvm.smin.i32 llvm.sqrt.f64 pixelX pixelY rasterFrame rasterPixel rasterRect rasterWeight
+  pointer view: size=72 writesThrough=false captured=false passedTo=pixelX#0 pixelY#0
+  stackSites=0 stackLocals=0
+  local +0:9 px: f64 (const)
+  callee +0:19 pixelX -> @pixelX
+  local +1:9 py: f64 (const)
+  callee +1:19 pixelY -> @pixelY
+  local +2:9 outer: f64 (const)
+  local +3:9 inner: f64 (const)
+  local +4:9 weight: i32 (const)
+  callee +4:23 rasterWeight -> @rasterWeight
+  local +5:9 pixels: i32[] (const)
+  callee +5:30 rasterFrame -> @rasterFrame
+  local +6:9 from: i32 (const)
+  callee +6:30 rasterPixel -> @rasterPixel
+  local +7:9 to: i32 (const)
+  callee +7:28 rasterPixel -> @rasterPixel
+  local +8:12 y: i32 (let)
+  local +9:11 dy: f64 (const)
+  local +10:11 reach: f64 (const)
+  local +14:11 half: f64 (const)
+  local +17:11 gap: f64 (const)
+  local +18:11 x0: i32 (const)
+  callee +18:21 rasterPixel -> @rasterPixel
+  local +19:11 x1: i32 (const)
+  callee +19:21 rasterPixel -> @rasterPixel
+  local +20:11 x2: i32 (const)
+  callee +20:21 rasterPixel -> @rasterPixel
+  local +21:11 x3: i32 (const)
+  callee +21:21 rasterPixel -> @rasterPixel
+  callee +22:5 rasterRect -> @rasterRect
+  callee +23:5 rasterRect -> @rasterRect
 function glow(view: View, cx: f64, cy: f64, r: f64, colour: i32, strength: f64): void -> @glow [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via rasterGlow

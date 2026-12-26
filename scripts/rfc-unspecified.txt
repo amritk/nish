@@ -95,7 +95,6 @@ std/net/http-compress.ts RFC9110
 std/net/http-fields.ts RFC3986
 std/net/http-fields.ts RFC7541
 std/net/http-fields.ts RFC8441
-std/net/http-fields.ts RFC9110
 std/net/http-fields.ts RFC9113
 std/net/http-fields.ts RFC9114
 std/net/http-fields.ts RFC9204
@@ -169,7 +168,6 @@ std/net/quic-listener.ts RFC9001
 std/net/quic-listener.ts RFC9002
 std/net/quic-packet.ts RFC8446
 std/net/quic-packet.ts RFC8999
-std/net/quic-packet.ts RFC9000
 std/net/quic-packet.ts RFC9001
 std/net/quic-recovery.ts RFC3168
 std/net/quic-recovery.ts RFC8899
@@ -226,7 +224,6 @@ std/net/url.ts RFC3629
 std/net/url.ts RFC4291
 std/net/url.ts RFC6335
 std/net/url.ts RFC9112
-std/net/websocket.ts RFC3629
 std/net/websocket.ts RFC9110
 std/net/webtransport.ts RFC8441
 std/net/webtransport.ts RFC9220

@@ -29718,8 +29718,12 @@
         "std/gfx/quat.ts",
         "std/gfx/ray.ts",
         "std/math.ts",
+        "std/sound/parts.ts",
+        "std/testing.ts",
         "tests/link/gfx_mat4/main.ts",
-        "tests/link/gfx_math/main.ts"
+        "tests/link/gfx_math/main.ts",
+        "tests/link/sound_measure.ts",
+        "tests/link/sound_parts/main.ts"
       ]
     },
     "gfxPageScope": {
