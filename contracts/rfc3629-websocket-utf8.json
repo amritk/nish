@@ -2523,5 +2523,87 @@
       "name": "websocketCheckResponse",
       "reason": "reads the server's response from an Http1Parser, a class of nish/net/http1-codec"
     }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/net/websocket.ts",
+      "line": 189,
+      "reason": "Equivalent: the loop only skips blocks that are all ASCII, and the octets it leaves are read one at a time. `i` is never negative and `to` is at most the length, so each changed bound skips a block fewer, or a block of ASCII that reaches past `to`, which no answer depends on."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 197,
+      "reason": "Equivalent: a step of 63 reads the last octet of an ASCII block twice."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 199,
+      "reason": "Equivalent: the loop only skips blocks that are all ASCII, and the octets it leaves are read one at a time. `i` is never negative and `to` is at most the length, so each changed bound skips a block fewer, or a block of ASCII that reaches past `to`, which no answer depends on."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 203,
+      "reason": "Equivalent: a step of 15 reads the last octet of an ASCII block twice."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 255,
+      "reason": "Equivalent: when `stop` is the length, both branches give the length."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 256,
+      "reason": "Equivalent, but for the two mutants that write 1: a checked window's `stop` is never negative, and an `end` of 0 or -1 runs no loop. Those two change only a window that ends at index 0 or 1, unreachable through the contract, whose /* window */ form passes offset 3. tests/link/net_websocket pins the window of one octet at offset 0. tests/link/net_websocket and tests/link/net_websocket_utf8_window do not check the empty window at offset 0 of an array that starts with an octet that is not ASCII, which `? 1` refuses."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 259,
+      "reason": "Equivalent at -1: `k` is never negative. The two mutants that skip index 0 are unreachable through the contract, whose /* window */ form passes offset 3; tests/link/net_websocket pins a window at offset 0."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 267,
+      "reason": "Equivalent: the ASCII skip never runs, and every octet is read one at a time. Only the speed changes."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 269,
+      "reason": "Equivalent: the ASCII skip's answer is dropped, and every octet is read one at a time. Only the speed changes."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 270,
+      "reason": "Equivalent: `skipped` only chooses how many octets are read before the next skip."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 272,
+      "reason": "Equivalent: `span` is only how many octets are read before the next skip. At `- 16` the inner loop reads none, and the next skip takes nothing, so 64 are read."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 273,
+      "reason": "Equivalent: when `span` is `end`, both branches give `end`."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 274,
+      "reason": "Equivalent at -1 and at `k <= size`: `k` is never negative, and `lim` is at most the length. The rest are unreachable through the contract, whose /* window */ form passes offset 3 and puts ASCII past the window: the two that skip index 0 never end on a window at offset 0, and `<= lim` and `||` read past the window. tests/link/net_websocket pins both, the second with an FF just past the window."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 302,
+      "reason": "Unreachable through the contract: websocketIsUtf8 reads only `need` after the run. WsDecoder reads `lo` when a character is split between two reads. tests/link/net_websocket and tests/link/net_websocket_utf8_window pass without the line."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 303,
+      "reason": "Unreachable through the contract: websocketIsUtf8 reads only `need` after the run. WsDecoder reads `hi` when a character is split between two reads. tests/link/net_websocket and tests/link/net_websocket_utf8_window pass without the line."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 331,
+      "reason": "Unreachable through the contract: its /* window */ form passes offset 3 and a window inside the buffer. tests/link/net_websocket pins a window at offset 0, one that ends where the buffer does and an empty one at the buffer's end, which `off <= 0`, `off < 1`, `off >= length` and `len >= length - off` refuse. It and tests/link/net_websocket_utf8_window do not check a negative offset, a negative length or a window that runs past the end from inside the buffer, which the rest change."
+    }
   ]
 }

@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 8bebec01960d197a50bde5dd1449810db0e2ec63577b7592976f016c928e1fd4
+// vector-contract-sha256: bede8012da255c844fd7857b58bed7ed525e90db898e64c5fe694184dbb3f83d
 
 import { Suite } from "nish/testing";
 import { websocketIsUtf8 } from "nish/net/websocket";
