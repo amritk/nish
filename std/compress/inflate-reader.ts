@@ -368,7 +368,7 @@ export class InflateReader {
         }
         this.phase = 1
       } else if (this.phase === 1) {
-        const code: i32 = this.stream()
+        const code: i32 = this.gzip ? this.gzipStream() : this.zlibStream()
         if (code !== INFLATE_DONE) {
           return code
         }
@@ -437,8 +437,33 @@ export class InflateReader {
     return INFLATE_DONE
   }
 
-  /** Decodes more of the stream: `INFLATE_DONE` at its end, 0 when it can go no further, or a negative code. */
-  private stream(): i32 {
+  /** Decodes more of a gzip member, carrying its CRC-32 and length; answers as `decode` does. */
+  private gzipStream(): i32 {
+    const code: i32 = this.decode()
+    const crc: Crc32 | null = this.crc
+    if (code >= 0 && crc !== null) {
+      this.sum = carryCrc(crc, this.sum, this.output, this.readPos, this.writePos)
+      this.size = this.size + toU32(toI64(this.writePos) - toI64(this.readPos))
+    }
+    return code
+  }
+
+  /** Decodes more of a zlib or bare stream, carrying the Adler-32 of the first; answers as `decode` does. */
+  private zlibStream(): i32 {
+    const code: i32 = this.decode()
+    if (code >= 0 && this.zlib) {
+      this.sum = carryAdler(this.sum, this.output, this.readPos, this.writePos)
+    }
+    return code
+  }
+
+  /**
+   * Decodes more of the stream into `output[readPos .. writePos)`, which is
+   * empty before it: `INFLATE_DONE` at its end, 0 when it can go no further,
+   * or a negative code. It has two callers so that it stays a function of its
+   * own: inlined, the decode loop shares its registers with all of `read`.
+   */
+  private decode(): i32 {
     let from: i32 = this.writePos
     if (from > 32768) {
       // Everything decoded has been read, so only the window is kept.
@@ -472,13 +497,6 @@ export class InflateReader {
       return DEFLATE_ERR_OUTPUT_LIMIT
     }
     this.left = left - made
-    const crc: Crc32 | null = this.crc
-    if (this.gzip && crc !== null) {
-      this.sum = carryCrc(crc, this.sum, this.output, from, inf.outPos)
-      this.size = this.size + toU32(made)
-    } else if (this.zlib) {
-      this.sum = carryAdler(this.sum, this.output, from, inf.outPos)
-    }
     return code === INFLATE_NEED_INPUT || code === INFLATE_NEED_OUTPUT ? 0 : code
   }
 }

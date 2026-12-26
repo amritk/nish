@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 105 programs, and the
+//     --instructions    count the instructions each of the 106 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -1109,6 +1109,10 @@ const STD_COUNTED = [
   {
     name: "std-compress-gzip",
     what: "gzip and zlib round trips, one-shot and through GzipWriter and GzipReader",
+  },
+  {
+    name: "std-compress-inflate-reader",
+    what: "InflateReader over gzip, zlib and bare DEFLATE streams fed 1500 bytes at a time",
   },
   {
     name: "std-term-frame",
