@@ -3,11 +3,11 @@
 // against the older std/ the reference ships.
 const CHANGELOG = "async fetches share one pooled h2 connection"
 
-const rows = (program, why, files) =>
+const rows = (program, why, files, changelog = CHANGELOG) =>
   files.map((file) => ({
     program: `tests/link/${program}/main.ts`,
     file,
-    changelog: CHANGELOG,
+    changelog,
     why,
   }))
 
@@ -21,6 +21,20 @@ export const declared = [
     "net_fetch_async_h2_pool_flat",
     "a new probe (the arena stays flat over pooled fetches); the reference ships the older std/, whose async fetches do not share an HTTP/2 connection",
     ["fetch.ll", "http2-client.ll", "main.h", "main.ll", "net_http_fetch_tls_client.ll"]
+  ),
+  ...rows(
+    "net_fetch_async_h2_pool_flat",
+    "the reference's `BufferPool.give` panics on a misused give (#3996); here it and the methods that give a borrowed buffer back return a boolean, so the pool, the record layer and the test server's modules move and renumber",
+    [
+      "buffer-pool.ll",
+      "h2-site.ll",
+      "http2-tls.ll",
+      "limits.ll",
+      "pool-site.ll",
+      "record.ll",
+      "servers.ll",
+    ],
+    "BufferPool.give and giveSecret answer false for a misused give"
   ),
   ...["net_http2_client_errors", "net_http2_client_errors_f64"].flatMap((program) =>
     rows(
