@@ -2,7 +2,7 @@
 // each check that is charged by its own size. The charge cases ask one schema
 // about a small value and a large one under one budget, so a charge that went
 // missing would answer the large one too.
-import { JSON_SCHEMA_MAX_WORK, SCHEMA_VALID, SchemaCompiler } from "nish/json-schema";
+import { JSON_SCHEMA_MAX_WORK, SCHEMA_UNUSABLE, SCHEMA_VALID, SchemaCompiler } from "nish/json-schema";
 import { Suite } from "nish/testing";
 import { jsuAsk, jsuCompile, JsuText, jsuRefusal, jsuShow, jsuTimes } from "./ask";
 
@@ -53,6 +53,15 @@ const jsuCompileCaps = (t: Suite): void => {
     jsuRefusal(`{"allOf":[${jsuEach(3000, one, '"}')}]}`),
     "#/allOf/553/pattern: the schema's patterns are too large together",
   );
+  // A pattern's tables have a row for each instruction and a column for each capture slot.
+  const groups: string = `{"pattern":"${jsuTimes(500, "()", "")}a{`;
+  jsuSame(t, "compile: patterns of many groups", jsuRefusal(`{"allOf":[${jsuEach(3, groups, '}"}')}]}`), "compiles");
+  jsuSame(
+    t,
+    "compile: patterns of many groups, too large together",
+    jsuRefusal(`{"allOf":[${jsuEach(20, groups, '}"}')}]}`),
+    "#/allOf/8/pattern: the schema's patterns are too large together",
+  );
   const places: string = jsuEach(20000, '"d', '":true');
   const work: string = "#: the schema takes too much work to compile";
   jsuSame(
@@ -93,6 +102,10 @@ const jsuCompileWork = (t: Suite): void => {
   jsuSame(t, "compile work: 4000 $refs on a long base", jsuRefusal(`{${long},${refs}}`), work);
   jsuSame(t, "compile work: 60 consts, each in the last, around a short string", jsuRefusal(jsuNested(60, 100)), "compiles");
   jsuSame(t, "compile work: 60 consts, each in the last, around a long string", jsuRefusal(jsuNested(60, 300000)), work);
+  const name: string = jsuTimes(1000, "k", "");
+  const far = (n: i32): string => `{"$defs":{${jsuEach(n, `"${name}`, '":true')}},"allOf":[${jsuEach(n, `{"$ref":"#/$defs/${name}`, '"}')}]}`;
+  jsuSame(t, "compile work: 100 $refs among 100 long names", jsuRefusal(far(100)), "compiles");
+  jsuSame(t, "compile work: 1200 $refs among 1200 long names", jsuRefusal(far(1200)), work);
   // A regular expression's property class is charged 1024 steps, so the limit is 16384 of them.
   const classes: string = jsuTimes(100, "\\\\p{L}", "");
   const patterns = (n: i32): string => `{"allOf":[${jsuEach(n, `{"pattern":"${classes}`, '"}')}]}`;
@@ -168,6 +181,10 @@ const jsuRunCaps = (t: Suite): void => {
   jsuSame(t, "work: a $dynamicRef to itself, on a smaller budget", jsuAsk(compiler, branching, "1"), "unusable: the work passes the limit of 1000 steps");
   compiler.setMaxWork(-5);
   jsuSame(t, "work: a budget below zero is zero", jsuAsk(compiler, '{"type":"integer"}', "1"), "unusable: the work passes the limit of 0 steps");
+  // A class is charged by the ranges it may hold, not by each character of its text.
+  const prose: string = '{"items":{"pattern":"^[A-Za-z0-9 _.,;:!?()-]{0,1000}$"}}';
+  const lines: string = jsuTimes(40, `"${jsuTimes(200, "a", "")}"`, ",");
+  jsuSame(t, "work: 40 strings against a long class", jsuAsk(new SchemaCompiler(), prose, `[${lines}]`), "valid");
   t.ok("work: the default budget", JSON_SCHEMA_MAX_WORK === 16777216);
 };
 
@@ -212,6 +229,9 @@ const jsuCharges = (t: Suite): void => {
   jsuCharged(t, "propertyNames reads the names", 500, '{"propertyNames":true}', '{"a":1}', `{"${long}":1}`);
   jsuCharged(t, "properties looks among the members", 500, '{"properties":{"d1":true}}', '{"d1":1}', `{${jsuEach(5000, '"d', '":1')}}`);
   jsuCharged(t, "required looks among the members", 500, '{"required":["d1"]}', '{"d1":1}', `{${jsuEach(5000, '"d', '":1')}}`);
+  const name: string = jsuTimes(1000, "k", "");
+  jsuCharged(t, "required compares the names it looks among", 500, `{"required":["${name}0"]}`, `{"${name}0":1}`, `{${jsuEach(100, `"${name}`, '":1')}}`);
+  jsuCharged(t, "format regex by its groups", 5000, '{"format":"regex"}', '"()()"', `"${jsuTimes(300, "()", "")}"`);
   jsuCharged(t, "additionalProperties reads each member", 500, '{"additionalProperties":true}', '{"d1":1}', `{${jsuEach(5000, '"d', '":1')}}`);
   jsuCharged(t, "unevaluatedProperties reads each member", 500, '{"properties":{"x":true},"unevaluatedProperties":true}', '{"d1":1}', `{${jsuEach(5000, '"d', '":1')}}`);
   jsuCharged(t, "items goes to each item", 500, '{"items":true}', "[1]", `[${jsuEach(1000, "", "")}]`);
@@ -237,7 +257,9 @@ const jsuCharges = (t: Suite): void => {
  * far smaller than a chunk.
  */
 const jsuTaken = (schema: string, item: string): i64 => {
-  const compiled = jsuCompile(new SchemaCompiler(), schema);
+  const compiler = new SchemaCompiler();
+  compiler.setAssertFormats(true);
+  const compiled = jsuCompile(compiler, schema);
   if (compiled.isErr()) {
     return -1;
   }
@@ -278,9 +300,45 @@ const jsuUnseen = (t: Suite): void => {
   jsuBlind(t, "a limit of 250 digits", '{"minimum":7}', `{"minimum":${digits}}`, "1");
   jsuBlind(t, "a long name in required", '{"required":["a"]}', `{"required":["${long}"]}`, "{}");
   jsuBlind(t, "a long name in dependentRequired", '{"dependentRequired":{"b":["a"]}}', `{"dependentRequired":{"b":["${long}"]}}`, '{"b":1}');
+  jsuBlind(t, "a long const", '{"const":"a"}', `{"const":"${long}"}`, "1");
+  jsuBlind(t, "a long value in enum", '{"enum":["a"]}', `{"enum":["${long}"]}`, "1");
+  jsuBlind(t, "a long pattern", '{"pattern":"^a"}', `{"pattern":"^a|${jsuTimes(100, "[a]", "")}"}`, '"b"');
+  jsuBlind(t, "a long format name", '{"format":"date"}', '{"format":"date-time"}', '"b"');
   jsuCopies(t, "propertyNames", '{"propertyNames":{"type":"null"}}', 2);
   jsuCopies(t, "additionalProperties", '{"additionalProperties":false}', 1);
   jsuCopies(t, "unevaluatedProperties", '{"unevaluatedProperties":false}', 1);
+};
+
+/** The memory `validate` takes on `value` when a budget of `budget` steps stops it, or a negative number if nothing stops it. */
+const jsuStoppedIn = (budget: i64, schema: string, value: string): i64 => {
+  const compiler = new SchemaCompiler();
+  compiler.setAssertFormats(true);
+  compiler.setMaxWork(budget);
+  const compiled = jsuCompile(compiler, schema);
+  if (compiled.isErr()) {
+    return -1;
+  }
+  const text = new JsuText(value);
+  let most: i64 = -2;
+  for (let i: i32 = 0; i < 4; i++) {
+    const before = Arena.used();
+    const state: i32 = compiled.value.validate(text.doc, text.root).state;
+    const taken: i64 = Arena.used() - before;
+    most = state === SCHEMA_UNUSABLE && taken > most ? taken : most;
+  }
+  return most;
+};
+
+/**
+ * A check whose charge passes the budget is not made: its memory is what the
+ * string it reads and the reason take. The regex is one `nish/regex` refuses, so
+ * compiling it would also build an error.
+ */
+const jsuStopped = (t: Suite): void => {
+  const match: i64 = jsuStoppedIn(100, '{"pattern":"^a{900}b"}', `"${jsuTimes(1000, "a", "")}"`);
+  t.ok("stopped: a pattern the budget does not cover is not run", match >= 0 && match < 2800);
+  const build: i64 = jsuStoppedIn(100, '{"format":"regex"}', '"(a{1000}){1000}"');
+  t.ok("stopped: a regex the budget does not cover is not compiled", build >= 0 && build < 500);
 };
 
 /** An error's text is built in a buffer of its own size: what else the schema holds costs it nothing. */
@@ -332,6 +390,7 @@ export const jsuLimits = (t: Suite): void => {
   jsuRunCaps(t);
   jsuCharges(t);
   jsuUnseen(t);
+  jsuStopped(t);
   jsuPadded(t, "type", '"type":"string"');
   jsuPadded(t, "const", '"const":2');
   jsuPadded(t, "enum", '"enum":[2,3]');

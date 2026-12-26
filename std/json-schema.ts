@@ -35,9 +35,10 @@
  * no lookaround and no backreference: a schema that uses one does not compile.
  *
  * **Errors.** `validate` stops at the first failure unless the compiler was
- * told `setAllErrors(true)`. Even then `anyOf`, `oneOf`, `contains`, `if` and
- * `propertyNames` add their own error after the errors of the subschemas that
- * caused it, so `errors` can hold more than one.
+ * told `setAllErrors(true)`. Even then `anyOf`, `oneOf` and `propertyNames`
+ * add their own error after the errors of the subschemas that caused it, and so
+ * do an `if` and a `contains` below one of them, so `errors` can hold more than
+ * one.
  *
  * **Limits.** Neither a schema nor a value can make a call run without end.
  * A `$ref` cycle that never reaches a smaller value is refused by `compile`.
@@ -46,7 +47,7 @@
  * item, and text, numbers, patterns and comparisons are charged by their
  * size. `compile` refuses a schema past `JSON_SCHEMA_MAX_NODES`,
  * `JSON_SCHEMA_MAX_RESOURCES`, `JSON_SCHEMA_MAX_PATTERNS`,
- * `JSON_SCHEMA_MAX_ROUNDS` or `JSON_SCHEMA_COMPILE_WORK`. Nothing recurses.
+ * `JSON_SCHEMA_MAX_PATTERN_SLOTS`, `JSON_SCHEMA_MAX_ROUNDS` or `JSON_SCHEMA_COMPILE_WORK`. Nothing recurses.
  */
 
 import { jsonEqual, jsonEqualCanonical, jsonEqualFirstDuplicate } from "nish/json-equal"
@@ -92,6 +93,12 @@ export const JSON_SCHEMA_MAX_NODES: i32 = 100000
 export const JSON_SCHEMA_MAX_RESOURCES: i32 = 4096
 /** The most instructions, by an estimate made from their text, of a schema's distinct patterns together. */
 export const JSON_SCHEMA_MAX_PATTERNS: i32 = 1000000
+/**
+ * The most capture slots all patterns of a schema have together, each pattern
+ * having two for every group at every instruction. `nish/regex` keeps a table of
+ * eight bytes for each, so patterns take about 64 MB at most.
+ */
+export const JSON_SCHEMA_MAX_PATTERN_SLOTS: i32 = 8388608
 /** The longest chain of references each found only through the one before, outside the places a keyword puts a subschema. */
 export const JSON_SCHEMA_MAX_ROUNDS: i32 = 1024
 /**
@@ -104,8 +111,9 @@ export const JSON_SCHEMA_COMPILE_WORK: i64 = 16777216
 
 /**
  * The keywords, in the order their numbers below count; a number is also the
- * kind of the operation the keyword compiles to. `2` to `36` is the order the
- * operations run in, which is ajv's.
+ * kind of the operation the keyword compiles to, and `advance` tells by its
+ * range what kind of value an operation reads. The order the operations run in
+ * is that of `read`, which is ajv's.
  */
 const JSON_SCHEMA_KEYWORDS: string =
   "false schema,type,maximum,minimum,exclusiveMaximum,exclusiveMinimum,multipleOf,maxLength,minLength,pattern,format,$dynamicRef,$ref,const,enum,not,anyOf,oneOf,allOf,if,maxItems,minItems,prefixItems,items,contains,uniqueItems,unevaluatedItems,maxProperties,minProperties,required,propertyNames,additionalProperties,properties,patternProperties,dependentRequired,dependentSchemas,unevaluatedProperties,then,else,minContains,maxContains,$defs,definitions,contentSchema,$id,$anchor,$dynamicAnchor"
@@ -184,6 +192,10 @@ const JSON_SCHEMA_QUIET: i32 = 1
 const JSON_SCHEMA_TRACK: i32 = 2
 /** Frame flag: the subschema has failed. */
 const JSON_SCHEMA_FAILED: i32 = 4
+/** Frame flag: the subschema is one of the choices of `anyOf`, `oneOf`, `contains` or `propertyNames`, or below one. */
+const JSON_SCHEMA_CHOICE: i32 = 8
+/** Frame flag: `type` failed, and the frame ends after the keywords for a value of any kind. */
+const JSON_SCHEMA_ENDING: i32 = 16
 
 /** The numbers a suspended frame takes on the stack. */
 const JSON_SCHEMA_FRAME: i32 = 9
@@ -215,6 +227,9 @@ const popCell = (a: i32[]): i32 => {
 /** Whether `kind` is one of the two `unevaluated*` keywords. */
 const isUnevaluated = (kind: i32): boolean =>
   kind === JSON_SCHEMA_UNEVALUATED_ITEMS || kind === JSON_SCHEMA_UNEVALUATED_PROPERTIES
+
+/** Whether `kind` is a keyword for a value of any kind, `type` apart. */
+const isGeneral = (kind: i32): boolean => kind >= JSON_SCHEMA_DYNAMIC_REF && kind <= JSON_SCHEMA_IF
 
 /** Whether `kind` applies a run of subschemas, to the value or to its members or items, each of which has to pass. */
 const eachPasses = (kind: i32): boolean =>
@@ -257,6 +272,9 @@ const timesSizes = (a: i32, b: i32): i32 => heldSize(toI64(a) * toI64(b))
 
 /** What reading `n` units of text, or looking through `n` members, is charged. */
 const readingCost = (n: i32): i32 => (n > 0 ? n / 8 + 1 : 1)
+
+/** What looking for `name` in `n` members is charged: each of them, and the text each can share with it. */
+const searchCost = (n: i32, name: string): i32 => readingCost(timesSizes(n, readingCost(toI32(name.length))))
 
 /** The bit of kind `kind` of `nish/json-value`, from `1` up, in a `type` mask. */
 const kindBit = (kind: i32): i32 => (kind > 0 ? toI32(1) << (kind - 1) : 0)
@@ -328,8 +346,8 @@ const tokenIndex = (token: string): i32 => {
 
 /**
  * About how many instructions `nish/regex` compiles `p` to, from its text
- * alone: a counted repeat multiplies what it repeats, a class counts by its
- * length. It is what a pattern is charged by, before it is compiled and each
+ * alone: a counted repeat multiplies what it repeats, and a class is one, with
+ * one more for each 16 units of its text, which its ranges cost to search. It is what a pattern is charged by, before it is compiled and each
  * time it runs, and errs high.
  */
 const patternSize = (p: string): i32 => {
@@ -369,12 +387,11 @@ const patternSize = (p: string): i32 => {
       total = addSizes(total, repeated)
       last = repeated
     } else if (c === 91) {
-      last = 1
+      const from: i32 = i
       while (i < n && unitAt(p, i) !== 93) {
-        const units: i32 = unitAt(p, i) === 92 ? 2 : 1
-        i = addSizes(i, units)
-        last = addSizes(last, units)
+        i = addSizes(i, unitAt(p, i) === 92 ? 2 : 1)
       }
+      last = addSizes(1, below(i - from + 1) / 16)
       total = addSizes(total, last)
       i = addSizes(i, 1)
     } else {
@@ -396,6 +413,36 @@ const patternSize = (p: string): i32 => {
   return total
 }
 
+/**
+ * The capture slots of `p` at each of its instructions, from its text alone: two
+ * for the match, two for each group that captures, and one for a repeat of a
+ * group, which may match nothing.
+ */
+const patternSlots = (p: string): i32 => {
+  let slots: i32 = 2
+  let i: i32 = 0
+  let inClass: boolean = false
+  while (i < toI32(p.length)) {
+    const c: i32 = unitAt(p, i)
+    const next: i32 = unitAt(p, addSizes(i, 1))
+    if (c === 92) {
+      i = addSizes(i, 1)
+    } else if (inClass) {
+      inClass = c !== 93
+    } else if (c === 91) {
+      inClass = true
+    } else if (c === 40) {
+      const after: i32 = unitAt(p, addSizes(i, 3))
+      const named: boolean = unitAt(p, addSizes(i, 2)) === 60 && after !== 61 && after !== 33
+      slots = next !== 63 || named ? addSizes(slots, 2) : slots
+    } else if (c === 41 && (next === 42 || next === 43 || next === 63 || next === 123)) {
+      slots = addSizes(slots, 1)
+    }
+    i = addSizes(i, 1)
+  }
+  return slots
+}
+
 /** The steps a `\p{…}` of a pattern is charged when the pattern is compiled: its class is a table of hundreds of ranges. */
 const JSON_SCHEMA_PROPERTY_WORK: i32 = 1024
 
@@ -411,6 +458,12 @@ const propertyWork = (p: string): i32 => {
     work = e === 112 || e === 80 ? addSizes(work, JSON_SCHEMA_PROPERTY_WORK) : work
   }
   return work
+}
+
+/** The steps of compiling `p`: its instructions, the table of their capture slots and its `\p{…}`. */
+const regexWork = (p: string): i32 => {
+  const size: i32 = patternSize(p)
+  return addSizes(propertyWork(p), addSizes(size, timesSizes(size, patternSlots(p)) / 8))
 }
 
 /** `formatNumber`: a JSON Pointer. */
@@ -439,10 +492,45 @@ const pointerFrom = (tokens: string[], from: i32): string => {
   return parts.join("")
 }
 
-/** Values and text units of `v` in `doc`, counted until they pass `most`. */
+/**
+ * Whether the exponent of the number `x` is past `JSON_NUMBER_MAX_EXPONENT`,
+ * which is a 1 and 15 zeros, as `nish/json-number` finds it: zero has no
+ * exponent. It reads the units, so that it allocates nothing.
+ */
+const isHuge = (doc: JsonDocument, x: i32): boolean => {
+  const text: string = doc.numberText(x)
+  const n: i32 = toI32(text.length)
+  let i: i32 = 0
+  let digits: boolean = false
+  while (i < n && (unitAt(text, i) | 32) !== 101) {
+    const c: i32 = unitAt(text, i)
+    digits = digits || (c >= 49 && c <= 57)
+    i += 1
+  }
+  i = addSizes(i, 1)
+  if (unitAt(text, i) === 43 || unitAt(text, i) === 45) {
+    i = addSizes(i, 1)
+  }
+  while (unitAt(text, i) === 48) {
+    i = addSizes(i, 1)
+  }
+  const places: i32 = i < n ? n - i : 0
+  let past: boolean = places > 16 || unitAt(text, i) !== 49
+  for (let k: i32 = addSizes(i, 1); k < n && !past; k++) {
+    past = unitAt(text, k) !== 48
+  }
+  return digits && places >= 16 && past
+}
+
+/**
+ * Values and text units of `v` in `doc`, counted until they pass `most`. The
+ * count is negative when one of them is a number whose exponent is too large to
+ * compare, which `nish/json-equal` would compare by its text.
+ */
 const measure = (doc: JsonDocument, v: JsonValue, most: i32): i32 => {
   const open: i32[] = [v]
   let size: i32 = 0
+  let huge: boolean = false
   while (open.length > 0 && size <= most) {
     const x: i32 = popCell(open)
     const kind: i32 = doc.kind(x)
@@ -451,6 +539,7 @@ const measure = (doc: JsonDocument, v: JsonValue, most: i32): i32 => {
       size = addSizes(size, toI32(doc.string(x).length))
     } else if (kind === JSON_VALUE_NUMBER) {
       size = addSizes(size, toI32(doc.numberText(x).length))
+      huge = huge || isHuge(doc, x)
     } else if (kind === JSON_VALUE_ARRAY || kind === JSON_VALUE_OBJECT) {
       const n: i32 = doc.length(x)
       for (let i: i32 = 0; i < n && size <= most; i++) {
@@ -462,12 +551,20 @@ const measure = (doc: JsonDocument, v: JsonValue, most: i32): i32 => {
       }
     }
   }
-  return size
+  return huge ? 0 - size : size
 }
+
+/** The count in what `measure` answered. */
+const measuredSize = (size: i32): i32 => (size < 0 ? 0 - size : size)
 
 /** One reason a value is invalid, with the fields ajv gives its errors. */
 export class SchemaError {
-  /** The keyword that failed: `"required"`, or `"false schema"` for a subschema that is `false`. */
+  /**
+   * The keyword that failed: `"required"`. A subschema that is `false` reports
+   * `"false schema"`, except where its keyword allows no more members or items
+   * at all: `additionalProperties`, `unevaluatedProperties`, `items` after
+   * `prefixItems` and `unevaluatedItems` report themselves, as in ajv.
+   */
   keyword: string
   /** The JSON Pointer, in the document checked, of the value that failed; `""` is the value passed in. */
   instancePath: string
@@ -653,6 +750,7 @@ class JsonSchemaBuilder {
   /** How many nodes have been read. */
   scanned: i32 = 0
   patternTotal: i32 = 0
+  slotTotal: i32 = 0
   assertFormats: boolean
 
   constructor(t: JsonSchemaTables, assertFormats: boolean) {
@@ -906,7 +1004,8 @@ class JsonSchemaBuilder {
     const t: JsonSchemaTables = this.t
     const size: i32 = patternSize(p)
     this.patternTotal = addSizes(this.patternTotal, size)
-    if (this.patternTotal > JSON_SCHEMA_MAX_PATTERNS) {
+    this.slotTotal = addSizes(this.slotTotal, timesSizes(size, patternSlots(p)))
+    if (this.patternTotal > JSON_SCHEMA_MAX_PATTERNS || this.slotTotal > JSON_SCHEMA_MAX_PATTERN_SLOTS) {
       this.fail(n, kind, "the schema's patterns are too large together")
       return 0
     }
@@ -1037,7 +1136,7 @@ class JsonSchemaBuilder {
       const option: i32 = kind === JSON_SCHEMA_ENUM ? this.doc.at(v, i) : v
       // A reference can lead into the value, where a `const` measures its part of it again.
       const size: i32 = measure(this.doc, option, JSON_SCHEMA_MOST)
-      this.charge(size)
+      this.charge(measuredSize(size))
       // A string is compared with each value, so its text is kept.
       const isText: boolean = this.doc.kind(option) === JSON_VALUE_STRING
       this.kid(option, isText ? this.t.label(this.doc.string(option)) : 0, size)
@@ -1057,8 +1156,22 @@ class JsonSchemaBuilder {
     this.op(kind, -1, -1, 0)
   }
 
-  /** The keywords of numbers and strings, and those any value has. */
+  /** The keywords any value has, then those of numbers and of strings. */
   scalars(n: i32, mask: i32, group: i32): void {
+    this.reference(n, JSON_SCHEMA_DYNAMIC_REF)
+    this.reference(n, JSON_SCHEMA_REF)
+    this.constant(n, JSON_SCHEMA_CONST)
+    this.constant(n, JSON_SCHEMA_ENUM)
+    this.single(n, JSON_SCHEMA_NOT)
+    this.list(n, JSON_SCHEMA_ANY_OF)
+    this.list(n, JSON_SCHEMA_ONE_OF)
+    this.list(n, JSON_SCHEMA_ALL_OF)
+    const branch: i32 = this.one(n, JSON_SCHEMA_IF)
+    const then: i32 = this.one(n, JSON_SCHEMA_THEN)
+    const otherwise: i32 = this.one(n, JSON_SCHEMA_ELSE)
+    if (branch >= 0) {
+      this.op(JSON_SCHEMA_IF, branch, then, otherwise)
+    }
     this.number(n, JSON_SCHEMA_MAXIMUM)
     this.number(n, JSON_SCHEMA_MINIMUM)
     this.number(n, JSON_SCHEMA_EXCLUSIVE_MAXIMUM)
@@ -1078,20 +1191,6 @@ class JsonSchemaBuilder {
       }
     }
     this.lateType(mask, group, JSON_VALUE_STRING)
-    this.reference(n, JSON_SCHEMA_DYNAMIC_REF)
-    this.reference(n, JSON_SCHEMA_REF)
-    this.constant(n, JSON_SCHEMA_CONST)
-    this.constant(n, JSON_SCHEMA_ENUM)
-    this.single(n, JSON_SCHEMA_NOT)
-    this.list(n, JSON_SCHEMA_ANY_OF)
-    this.list(n, JSON_SCHEMA_ONE_OF)
-    this.list(n, JSON_SCHEMA_ALL_OF)
-    const branch: i32 = this.one(n, JSON_SCHEMA_IF)
-    const then: i32 = this.one(n, JSON_SCHEMA_THEN)
-    const otherwise: i32 = this.one(n, JSON_SCHEMA_ELSE)
-    if (branch >= 0) {
-      this.op(JSON_SCHEMA_IF, branch, then, otherwise)
-    }
   }
 
   /** The keywords of arrays. */
@@ -1152,19 +1251,13 @@ class JsonSchemaBuilder {
     if (end > patterns) {
       this.op(JSON_SCHEMA_PATTERN_PROPERTIES, patterns, end, 0)
     }
-    // The draft has `unevaluatedProperties` see what `dependentSchemas`
-    // evaluated; ajv runs it before `dependentRequired`, which it cannot see.
-    const late: boolean = this.slot(JSON_SCHEMA_DEPENDENT_SCHEMAS) >= 0
-    if (!late) {
-      this.single(n, JSON_SCHEMA_UNEVALUATED_PROPERTIES)
-    }
     this.dependentRequired(n)
-    if (late) {
+    if (this.slot(JSON_SCHEMA_DEPENDENT_SCHEMAS) >= 0) {
       const from: i32 = this.kids()
       this.members(n, JSON_SCHEMA_DEPENDENT_SCHEMAS, true)
       this.op(JSON_SCHEMA_DEPENDENT_SCHEMAS, from, this.kids(), 0)
-      this.single(n, JSON_SCHEMA_UNEVALUATED_PROPERTIES)
     }
+    this.single(n, JSON_SCHEMA_UNEVALUATED_PROPERTIES)
     this.lateType(mask, group, JSON_VALUE_OBJECT)
   }
 
@@ -1288,7 +1381,7 @@ class JsonSchemaBuilder {
     let past: i32 = 0
     for (let i: i32 = 0; i < toI32(tokens.length); i++) {
       const token: string = textAt(tokens, i)
-      this.charge(readingCost(this.doc.length(at)))
+      this.charge(searchCost(this.doc.length(at), token))
       if (this.error !== "") {
         return -1
       }
@@ -1664,7 +1757,7 @@ class JsonSchemaRun {
     s.push(this.reach)
     const tracks: boolean =
       cell(this.t.nodeTracks, node) === 1 || (reach === JSON_SCHEMA_IN_PLACE && this.has(JSON_SCHEMA_TRACK))
-    this.flags = (this.flags & JSON_SCHEMA_QUIET) | extra | (tracks ? JSON_SCHEMA_TRACK : 0)
+    this.flags = (this.flags & (JSON_SCHEMA_QUIET | JSON_SCHEMA_CHOICE)) | extra | (tracks ? JSON_SCHEMA_TRACK : 0)
     this.reach = reach
     this.start = toI32(this.marks.length)
     this.begin(node, value)
@@ -1706,14 +1799,15 @@ class JsonSchemaRun {
     this.ret = passed ? 1 : 0
     // What a branch evaluated counts for this value only when the branch
     // passed. A failed conjunct keeps its marks: the value is invalid either
-    // way, and `unevaluated*` then reports only what nothing looked at.
+    // way, and `unevaluated*` then reports only what nothing looked at. Under
+    // `not`, a pass is the failure.
     const kind: i32 = cell(this.t.opKind, this.op)
     const conjunct: boolean =
       kind === JSON_SCHEMA_ALL_OF ||
       kind === JSON_SCHEMA_REF ||
       kind === JSON_SCHEMA_DYNAMIC_REF ||
       kind === JSON_SCHEMA_DEPENDENT_SCHEMAS
-    if (reached !== JSON_SCHEMA_IN_PLACE || !this.has(JSON_SCHEMA_TRACK) || !(passed || conjunct)) {
+    if (reached !== JSON_SCHEMA_IN_PLACE || !this.has(JSON_SCHEMA_TRACK) || !(passed ? kind !== JSON_SCHEMA_NOT : conjunct)) {
       cutTo(this.marks, start)
     }
   }
@@ -1753,7 +1847,7 @@ class JsonSchemaRun {
    */
   schemaText(v: JsonValue): string {
     const { doc } = this.t
-    const n: i32 = measure(doc, v, this.left())
+    const n: i32 = measuredSize(measure(doc, v, this.left()))
     this.charge(n)
     let size: i32 = addSizes(16, timesSizes(n, 2))
     while (size >= 0 && this.reason === "") {
@@ -1802,7 +1896,13 @@ class JsonSchemaRun {
     this.errors.push(
       new SchemaError(keyword, where, schemaPath, params, this.nameOf >= 0 ? this.nameOf : this.value)
     )
-    if (!t.allErrors) {
+    if (t.allErrors) {
+      return
+    }
+    // As in ajv, a choice that fails its `type` still reads the keywords for a value of any kind.
+    if (this.has(JSON_SCHEMA_CHOICE) && cell(t.opKind, this.op) === JSON_SCHEMA_TYPE) {
+      this.flags = this.flags | JSON_SCHEMA_ENDING
+    } else {
       this.finish()
     }
   }
@@ -1842,7 +1942,7 @@ class JsonSchemaRun {
   /** The member of the object at work that label `i` names, or a negative number. */
   member(i: i32): i32 {
     const name: string = this.name(i)
-    this.charge(readingCost(addSizes(this.doc.length(this.value), toI32(name.length))))
+    this.charge(searchCost(this.doc.length(this.value), name))
     return this.doc.get(this.value, name)
   }
 
@@ -1959,7 +2059,7 @@ class JsonSchemaRun {
       return true
     }
     // Every format reads its text once, but `regex`, which builds a program.
-    this.charge(id === JSON_FORMAT_REGEX ? addSizes(patternSize(s), propertyWork(s)) : toI32(s.length))
+    this.charge(id === JSON_FORMAT_REGEX ? regexWork(s) : toI32(s.length))
     if (this.reason !== "") {
       return true
     }
@@ -1969,6 +2069,14 @@ class JsonSchemaRun {
     return id === JSON_SCHEMA_FORMAT_RELATIVE
       ? isRelativeJsonPointer(s)
       : jsonFormatCheck(id, s) !== JSON_FORMAT_INVALID
+  }
+
+  /** Whether to go on and compare two values, one of which holds a number too large to compare when `huge`. */
+  comparable(huge: boolean): boolean {
+    if (huge && this.reason === "") {
+      this.stop("a number is too large to compare")
+    }
+    return this.reason === ""
   }
 
   /** Whether the value at work equals the schema's `option`, which measures `size` and, when a string, has label `text`. */
@@ -1985,8 +2093,9 @@ class JsonSchemaRun {
     if (from.length(option) !== this.doc.length(this.value)) {
       return false
     }
-    this.charge(addSizes(size, measure(this.doc, this.value, this.left())))
-    return this.reason === "" && jsonEqual(from, option, this.doc, this.value)
+    const own: i32 = measure(this.doc, this.value, this.left())
+    this.charge(addSizes(measuredSize(size), measuredSize(own)))
+    return this.comparable(size < 0 || own < 0) && jsonEqual(from, option, this.doc, this.value)
   }
 
   /** `const` and `enum`: kids `a` to `b` are the values allowed, `c` the keyword's value. */
@@ -2055,7 +2164,7 @@ class JsonSchemaRun {
     if (this.aux === 1 && (i >= b || !this.has(JSON_SCHEMA_TRACK))) {
       this.next()
     } else if (i < b) {
-      this.here(cell(this.t.kidNode, i), this.aux === 1 ? JSON_SCHEMA_QUIET : 0)
+      this.here(cell(this.t.kidNode, i), this.aux === 1 ? JSON_SCHEMA_QUIET : JSON_SCHEMA_CHOICE)
     } else {
       this.settle(false, "{}")
     }
@@ -2075,7 +2184,7 @@ class JsonSchemaRun {
     }
     const i: i32 = addSizes(a, at)
     if (i < b) {
-      this.here(cell(this.t.kidNode, i), 0)
+      this.here(cell(this.t.kidNode, i), JSON_SCHEMA_CHOICE)
     } else if (this.aux > 0) {
       cutTo(this.errors, this.before)
       this.next()
@@ -2111,6 +2220,8 @@ class JsonSchemaRun {
       } else {
         this.here(branch, 0)
       }
+    } else if (this.ret === 0 && !this.t.allErrors && !this.has(JSON_SCHEMA_CHOICE)) {
+      this.childFailed()
     } else if (this.explains(this.ret === 1)) {
       this.settle(false, `{"failingKeyword":"${this.aux === 1 ? "then" : "else"}"}`)
     }
@@ -2157,8 +2268,11 @@ class JsonSchemaRun {
     }
     const over: boolean = c >= 0 && this.aux > c
     const enough: boolean = c < 0 && this.aux >= b && !this.has(JSON_SCHEMA_TRACK)
-    if (i < this.doc.length(this.value) && !over && !enough) {
-      this.enter(a, this.doc.at(this.value, i), i, 0)
+    const never: boolean = c >= 0 && b > c
+    if (i < this.doc.length(this.value) && !over && !enough && !never) {
+      // As in ajv, the first error alone is `contains` itself, but not below a choice.
+      const shown: boolean = this.t.allErrors || this.has(JSON_SCHEMA_CHOICE)
+      this.enter(a, this.doc.at(this.value, i), i, shown ? JSON_SCHEMA_CHOICE : JSON_SCHEMA_QUIET)
       return
     }
     const passed: boolean = this.aux >= b && !over
@@ -2177,9 +2291,10 @@ class JsonSchemaRun {
       this.next()
       return
     }
-    const size: i32 = measure(this.doc, v, this.left())
+    const read: i32 = measure(this.doc, v, this.left())
+    const size: i32 = measuredSize(read)
     this.charge(addSizes(size, size))
-    if (this.reason !== "") {
+    if (!this.comparable(read < 0)) {
       return
     }
     const later: i32 = jsonEqualFirstDuplicate(this.doc, v)
@@ -2273,7 +2388,7 @@ class JsonSchemaRun {
       return
     }
     const object: i32 = this.value
-    this.enter(a, name, JSON_SCHEMA_BY_NAME, 0)
+    this.enter(a, name, JSON_SCHEMA_BY_NAME, JSON_SCHEMA_CHOICE)
     this.doc = this.scratch
     this.nameOf = object
   }
@@ -2498,6 +2613,10 @@ class JsonSchemaRun {
     const c: i32 = cell(t.opC, op)
     const is: i32 = this.doc.kind(this.value)
     this.charge(1)
+    if (this.has(JSON_SCHEMA_ENDING) && !isGeneral(kind)) {
+      this.op = this.end
+      return
+    }
     if (this.ret === 0 && eachPasses(kind)) {
       this.ret = -1
       this.childFailed()
@@ -2505,7 +2624,7 @@ class JsonSchemaRun {
         return
       }
     }
-    if (kind <= JSON_SCHEMA_TYPE || (kind >= JSON_SCHEMA_DYNAMIC_REF && kind <= JSON_SCHEMA_IF)) {
+    if (kind <= JSON_SCHEMA_TYPE || isGeneral(kind)) {
       this.any(kind, a, b, c)
     } else if (kind <= JSON_SCHEMA_FORMAT) {
       if (is === (kind <= JSON_SCHEMA_MULTIPLE_OF ? JSON_VALUE_NUMBER : JSON_VALUE_STRING)) {
