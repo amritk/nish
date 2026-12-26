@@ -5107,6 +5107,8 @@
     "generic_two_importers": 0.3,
     "gfx_mat4": 0.3,
     "gfx_mat4_wasm": 0.4,
+    "gfx_math": 0.4,
+    "gfx_math_wasm": 0.5,
     "httparena_entry": 115.7,
     "hygiene_fix_closure_read": 0,
     "hygiene_fix_only_read": 0,

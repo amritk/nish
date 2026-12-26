@@ -536,7 +536,7 @@ is queued once.
 
 | property | kind | marks |
 | --- | --- | --- |
-| gap, text, font size, child list, how the children are placed | layout, inside | the node, then its ancestors up to the nearest fixed box |
+| gap, text, font, font size, line limit, child list, how the children are placed | layout, inside | the node, then its ancestors up to the nearest fixed box |
 | width, height, their limits, padding, border, grow, shrink, basis, margin, position | layout, its own size | the node **and its parent**, then on up to the nearest fixed box |
 | colour, background, opacity, checked and pressed looks | paint | the node's rectangle, and nothing else |
 

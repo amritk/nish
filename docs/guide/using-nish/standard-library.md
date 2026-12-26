@@ -304,7 +304,7 @@ shown).
 | [`nish/host/fetch`](#nishhostfetch) | `fetchGet`, `fetchPost` and `fetchBody`: one small HTTP request at a time that a `wasm32` game's page makes for it, with no import to declare |
 | [`nish/gpu/*`](gpu.md) | `openGpu`, `openOffscreenGpu` and the handles opened on them — buffers, shaders, pipelines, textures, samplers, bind groups and frames — drawing through WebGPU into a window or an offscreen texture |
 | [`nish/sqlite`](#nishsqlite) | `openDatabase`, `Database` and `Statement`: a SQLite database, with statements prepared once and rows read without allocating |
-| [`nish/credential`](#nishcredential) | `CredentialStore`: a program's tokens and passwords, kept between runs in files only this user can read, or in the macOS Keychain |
+| [`nish/credential`](#nishcredential) | `CredentialStore`: a program's tokens and passwords, kept between runs in files only this user can read, in the macOS Keychain or in the Linux Secret Service |
 | [`nish/threads`](#nishthreads) | `parallelMapInto`, `parallelMap`, `parallelFrom`, `parallelReduce`, `scope`, `Mutex`, `Channel` |
 | [`nish:secret`](#nishsecret) | `Secret<T>`: key material the compiler keeps from leaking, and wipes |
 | [`nish/crypto/*`](#nishcrypto) | SHA-2, HMAC, HKDF, ChaCha20-Poly1305, AES-GCM, X25519, Ed25519, P-256 ECDSA, X.509, trust anchors, base64url, bcrypt |
@@ -3413,6 +3413,13 @@ signals as one step, and a `Scope` that frees everything made inside it. Only
 what a change reaches runs again. It has a page of its own,
 [Signals](signals.md).
 
+## `nish/font/ttf` and `nish/font/raster`
+
+A TrueType font, read from the bytes of its file: the glyph of a character, how
+far it moves the pen, how a pair is kerned, and its outline, which
+`coverGlyph` turns into a bitmap. `nish` ships no font, so a program loads its
+own. See [Text in your own font](ui-text.md#read-a-font-without-a-tree).
+
 ## `nish/ui/node` and `nish/ui/dirty`
 
 A tree of rows, columns and texts that you build once: each property is set to a
@@ -3434,6 +3441,13 @@ Where the boxes of that tree go, by the rules of CSS flexbox: `grow`, `shrink`,
 a node then answers `x()`, `y()`, `w()` and `h()`. The page is the same,
 [Native UI](ui.md#where-each-box-goes).
 
+## `nish/ui/text` and `nish/ui/atlas`
+
+Text in a font of your own. A `Face` shares a font between the texts of a tree, and
+a `TextLines` breaks a text into lines, with kerning, and measures it. A
+`GlyphAtlas` keeps the bitmaps of the glyphs that are drawn. See
+[Text in your own font](ui-text.md).
+
 ## `nish/ui/paint`, `nish/ui/paint-cpu` and `nish/ui/display-list`
 
 The picture of that tree, which is what a `UiApp` with no `painter` shows. A
@@ -3446,8 +3460,8 @@ own. See [Drawing a tree](ui.md#drawing-a-tree).
 
 A program's tokens and passwords, kept between runs: a `CredentialStore` with
 `get`, `set`, `delete` and `accounts`, each secret a `Secret` in a file only
-this user can read or in the macOS Keychain, and every failure a code. The files
-are not encrypted. It has a page of its own, [Stored credentials](credentials.md).
+this user can read, in the macOS Keychain or in the Linux Secret Service, and
+every failure a code. The files are not encrypted. It has a page of its own, [Stored credentials](credentials.md).
 
 ## `nish/threads`
 

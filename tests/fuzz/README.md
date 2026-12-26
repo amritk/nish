@@ -1,12 +1,12 @@
 # Fuzzing
 
-libFuzzer targets for the parsers in `std/` that take untrusted bytes:
-JSON, percent-decoding and query strings, and regular expressions. Each is
-built with the repository's own compiler and std and linked under
-`-fsanitize=fuzzer,address,undefined`. `scripts/fuzz.sh` marks every function
-in the compiled `.ll` `sanitize_address`, so ASan checks the Nish code too.
-UBSan instruments only C (the runtime and the harness); the Nish code's own
-bounds and division checks cover that ground.
+libFuzzer targets for the parsers in `std/` that take untrusted bytes: JSON,
+percent-decoding and query strings, regular expressions, and TrueType fonts
+among them. Each is built with the repository's own compiler and std and
+linked under `-fsanitize=fuzzer,address,undefined`. `scripts/fuzz.sh` marks
+every function in the compiled `.ll` `sanitize_address`, so ASan checks the
+Nish code too. UBSan instruments only C (the runtime and the harness); the
+Nish code's own bounds and division checks cover that ground.
 
 | Path | What it is |
 | --- | --- |
