@@ -1,0 +1,2 @@
+`r` refers to an element of `g.ps`, and `h.ps.push(...)` may move or reuse that storage
+index `g.ps` again afterwards rather than holding the element across it

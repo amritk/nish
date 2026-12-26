@@ -6,6 +6,12 @@ interface P {
 interface Box {
   ps: P[];
 }
+class Key {
+  ps: P[];
+  constructor(ps: P[]) {
+    this.ps = ps;
+  }
+}
 
 /** Two locals, each its own array. */
 const locals = (): i32 => {
@@ -67,11 +73,32 @@ const chosen = (): i32 => {
   return r.a + qs.length + sum;
 };
 
+/** The keys and the values of one map, and a set none of them is in. */
+const collected = (): i32 => {
+  const ps: P[] = [{ a: 11 }];
+  const next: P = { a: 12 };
+  const key = new Key(ps);
+  const value = new Key([next]);
+  const m = new Map<Key, Key>();
+  m.set(key, value);
+  const other = new Set<Key>();
+  other.add(new Key([next]));
+  const r = key.ps[0];
+  for (const box of m.values()) {
+    box.ps.push(next);
+  }
+  for (const box of other) {
+    box.ps.push(next);
+  }
+  return r.a + value.ps.length;
+};
+
 export const main = (): i32 => {
   console.log(`${locals()}`);
   console.log(`${shadowed()}`);
   console.log(`${collect([{ a: 6 }])}`);
   console.log(`${boxes()}`);
   console.log(`${chosen()}`);
+  console.log(`${collected()}`);
   return 0;
 };

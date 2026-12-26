@@ -4610,7 +4610,7 @@ function siteLocalName(program: CheckedProgram, expr: Node): string -> @siteLoca
   local +0:9 e: Node (const)
   callee +0:13 unwrapBoundsParens -> @unwrapBoundsParens
   local +4:9 local: Local | null (const)
-function calledName(program: CheckedProgram, call: Node): string -> @calledName
+function calledName(program: CheckedProgram, call: Node): string -> @src_analysis_panics$.calledName
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index unwrapBoundsParens
   pointer program: size=1120 writesThrough=false captured=false
@@ -4622,8 +4622,8 @@ function calledName(program: CheckedProgram, call: Node): string -> @calledName
 function siteAdvice(program: CheckedProgram, table: TypeTable, site: PanicSite): string -> @siteAdvice
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via indexAdvice
-  calls: arrayLengthAdvice calledName divideAdvice faultAdvice indexAdvice nish_panic_index nish_str_concat nish_str_eq overflowAdvice rangeAdvice siteLocalName sliceAdvice spawnSlotAdvice unwrapBoundsParens windowAdvice
-  pointer program: size=1120 writesThrough=true captured=false passedTo=indexAdvice#0 siteLocalName#0 sliceAdvice#0 divideAdvice#0 rangeAdvice#0 arrayLengthAdvice#0 overflowAdvice#0 calledName#0 spawnSlotAdvice#0 windowAdvice#0 faultAdvice#0
+  calls: arrayLengthAdvice divideAdvice faultAdvice indexAdvice nish_panic_index nish_str_concat nish_str_eq overflowAdvice rangeAdvice siteLocalName sliceAdvice spawnSlotAdvice src_analysis_panics$.calledName unwrapBoundsParens windowAdvice
+  pointer program: size=1120 writesThrough=true captured=false passedTo=indexAdvice#0 siteLocalName#0 sliceAdvice#0 divideAdvice#0 rangeAdvice#0 arrayLengthAdvice#0 overflowAdvice#0 src_analysis_panics$.calledName#0 spawnSlotAdvice#0 windowAdvice#0 faultAdvice#0
   pointer table: size=248 writesThrough=true captured=true passedTo=indexAdvice#1 divideAdvice#1 rangeAdvice#1 arrayLengthAdvice#1 overflowAdvice#1 spawnSlotAdvice#1 faultAdvice#1
   pointer site: size=56 writesThrough=false captured=false passedTo=rangeAdvice#2
   stackSites=0 stackLocals=0
@@ -4640,7 +4640,7 @@ function siteAdvice(program: CheckedProgram, table: TypeTable, site: PanicSite):
   callee +20:14 arrayLengthAdvice -> @arrayLengthAdvice
   callee +38:14 overflowAdvice -> @overflowAdvice
   local +46:13 reader: string (const)
-  callee +46:22 calledName -> @calledName
+  callee +46:22 calledName -> @src_analysis_panics$.calledName
   callee +68:14 spawnSlotAdvice -> @spawnSlotAdvice
   callee +70:14 windowAdvice -> @windowAdvice
   callee +72:14 faultAdvice -> @faultAdvice
@@ -4704,10 +4704,10 @@ function spawnSlotAdvice(program: CheckedProgram, table: TypeTable, call: Node):
   callee +9:63 indexGuardAdvice -> @indexGuardAdvice
 function faultAdvice(program: CheckedProgram, table: TypeTable, call: Node): string -> @faultAdvice
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: calledName constructorOf intrinsicType nish_panic_index nish_str_concat
-  pointer program: size=1120 writesThrough=false captured=false passedTo=constructorOf#0 intrinsicType#0 calledName#0
+  calls: constructorOf intrinsicType nish_panic_index nish_str_concat src_analysis_panics$.calledName
+  pointer program: size=1120 writesThrough=false captured=false passedTo=constructorOf#0 intrinsicType#0 src_analysis_panics$.calledName#0
   pointer table: size=248 writesThrough=false captured=false passedTo=constructorOf#1
-  pointer call: size=40 writesThrough=false captured=false passedTo=intrinsicType#1 calledName#1
+  pointer call: size=40 writesThrough=false captured=false passedTo=intrinsicType#1 src_analysis_panics$.calledName#1
   stackSites=0 stackLocals=0
   local +0:9 target: FunctionSig | null (const)
   callee +2:9 constructorOf -> @constructorOf
@@ -4715,22 +4715,22 @@ function faultAdvice(program: CheckedProgram, table: TypeTable, call: Node): str
   local +4:9 fault: FunctionSig | null (const)
   local +5:9 made: boolean (const)
   local +6:9 name: string (const)
-  callee +6:56 calledName -> @calledName
+  callee +6:56 calledName -> @src_analysis_panics$.calledName
   local +7:9 what: string (const)
   local +11:9 args: Node[] (const)
   local +12:9 at: i32 (const)
   local +13:9 arg: string (const)
 function windowAdvice(program: CheckedProgram, call: Node): string -> @windowAdvice
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: argumentName calledName literalValue nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32
-  pointer program: size=1120 writesThrough=false captured=false passedTo=calledName#0 argumentName#0 argumentName#0 argumentName#0
-  pointer call: size=40 writesThrough=false captured=false passedTo=calledName#1 argumentName#1 argumentName#1 argumentName#1
+  calls: argumentName literalValue nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 src_analysis_panics$.calledName
+  pointer program: size=1120 writesThrough=false captured=false passedTo=src_analysis_panics$.calledName#0 argumentName#0 argumentName#0 argumentName#0
+  pointer call: size=40 writesThrough=false captured=false passedTo=src_analysis_panics$.calledName#1 argumentName#1 argumentName#1 argumentName#1
   stackSites=1 stackLocals=1
   local +0:9 target: FunctionSig | null (const)
   local +1:9 none: i32[] (const)
   local +2:9 at: i32[] (const)
   local +3:9 name: string (const)
-  callee +3:16 calledName -> @calledName
+  callee +3:16 calledName -> @src_analysis_panics$.calledName
   local +4:9 what: string (const)
   local +8:9 buf: string (const)
   callee +8:15 argumentName -> @argumentName
@@ -4800,12 +4800,12 @@ function rangeGuard(start: string, end: string, xs: string): string -> @src_anal
   callee +13:32 isLiteralText -> @isLiteralText
 function sliceAdvice(program: CheckedProgram, node: Node): string -> @sliceAdvice
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: argumentName calledName netRangeBuffer nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq receiverName src_analysis_panics$.rangeGuard unwrapBoundsParens
-  pointer program: size=1120 writesThrough=false captured=false passedTo=calledName#0 argumentName#0 receiverName#0 argumentName#0 argumentName#0 argumentName#0 argumentName#0 argumentName#0 receiverName#0 argumentName#0 argumentName#0 argumentName#0 argumentName#0
-  pointer node: size=40 writesThrough=false captured=false passedTo=calledName#1 argumentName#1 receiverName#1 argumentName#1 argumentName#1 argumentName#1 argumentName#1 argumentName#1 receiverName#1 argumentName#1 argumentName#1 argumentName#1 argumentName#1
+  calls: argumentName netRangeBuffer nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq receiverName src_analysis_panics$.calledName src_analysis_panics$.rangeGuard unwrapBoundsParens
+  pointer program: size=1120 writesThrough=false captured=false passedTo=src_analysis_panics$.calledName#0 argumentName#0 receiverName#0 argumentName#0 argumentName#0 argumentName#0 argumentName#0 argumentName#0 receiverName#0 argumentName#0 argumentName#0 argumentName#0 argumentName#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=src_analysis_panics$.calledName#1 argumentName#1 receiverName#1 argumentName#1 argumentName#1 argumentName#1 argumentName#1 argumentName#1 receiverName#1 argumentName#1 argumentName#1 argumentName#1 argumentName#1
   stackSites=0 stackLocals=0
   local +0:9 name: string (const)
-  callee +0:16 calledName -> @calledName
+  callee +0:16 calledName -> @src_analysis_panics$.calledName
   local +2:9 routed: boolean (const)
   local +5:11 first: i32 (const)
   local +6:11 xs: string (const)

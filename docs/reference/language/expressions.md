@@ -789,18 +789,28 @@ into an element whose right side does, `ps[0].x = grow(ps)` (NL2848,
 A second name for the *array* counts as the array
 (`tests/cases/reject_arr_ref_alias_*`). After `const qs = ps`, a reference into
 `ps` may not be held across `qs.push(...)`, nor one into `qs` across
-`ps.push(...)`. The names followed are the ones a function's own body gives: a
+`ps.push(...)`.
+
+The names a function's own body gives an array are followed: a
 `const`, a `let` or an assignment (`qs = ps`, `o.ps = ps`), either side of
 `c ? ps : os` or `m ?? os`, a field (`const qs = this.ps`), a destructured
-field, the variable of a `for (const row of grid)`, and an array stored in an
-array of arrays (`grid[0] = ps`, `grid.push(ps)`).
+field, a store into a slot (`grid[0] = ps`), an object or array literal
+(`{ ps }`, `{ ...o }`, `[ps]`), and the variable of a `for ... of` over an
+array, a `Set` or a `Map`'s `keys()` or `values()`. A union, a `T | null` and a
+`Result` are followed as the arrays and objects inside them are.
 
-A built-in method's answer is followed too where it is, or holds, what its
-receiver does. `ps.sort(cmp)` is `ps`; `grid.pop()`, `grid.slice()` and
-`grid.filter(f)` give arrays `grid` holds; a `Map` gives back in `get` and
-`values` what `set` stored; and a `Result`'s `value`, `context`, `expect`, `orReturn`
-and `unwrapOr` give what it holds. A union, a `T | null` and a `Result` are
-followed as the arrays and objects inside them are.
+So is every built-in that keeps or answers what it is given:
+
+- an array's `push`, `pop`, `slice`, `sort`, `filter` and `map`;
+- a `Map`'s `set`, `get`, `keys` and `values`, and a `Set`'s `add`, `keys` and
+  `values`;
+- `Ok` and `Err`, and a `Result`'s `value`, `error`, `context`, `expect`,
+  `orReturn` and `unwrapOr`;
+- the cause of a `new Error`, `wrap`, `withContext` and `withTime`, and
+  `findCause`;
+- `lend` of `nish:async`;
+- the parameters of an arrow written as the argument of `forEach`, `map`,
+  `filter`, `some`, `every`, `findIndex` or `sort`.
 
 When the body shows that `a` and `b` may be one object, `a.ps` and `b.ps` are
 one array. All the slots of one array are taken to be one value, so two
@@ -827,12 +837,14 @@ store into the element is safe whichever way (`tests/cases/cg_sec_element_store_
 reference read afterwards is not yet refused
 ([codegen.md](../../security/codegen.md), CG-15).
 
-Nor is a second name the body does not show: an array that a function of the
-program, or a `nish/array` function called by its name, returns or hands to a
-callback; the values the callbacks of `map` and `forEach` answer and are given;
-an array stored by `Ok` or `Err`, a constructor, an object or array literal or
-a callee; and one that `this`, or a parameter that is an object, a union or a
-`Result`, holds and another parameter may also name (CG-18).
+Nothing else gives a second name (CG-18). These are not covered:
+
+- any other function or constructor called by its name, in the program, the
+  library or a `nish:` module: what it stores, returns or hands to a callback;
+- a method of any class but `Map` and `Set`, in the same way;
+- a function passed by its name as a callback;
+- an array that `this`, or a parameter that is an object, a union or a
+  `Result`, holds and another parameter may also name.
 
 ## Fixed-length array fields are stored inline
 

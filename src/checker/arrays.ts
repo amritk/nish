@@ -38,6 +38,7 @@ import {
   Node,
   NodeKind,
 } from "../syntax/nodes"
+import { isResultConstructor } from "./result"
 import { StringMap, StringSet } from "../support/map"
 import { crossesByCopy, parallelRole } from "../features/parallel/parallel"
 import {
@@ -55,10 +56,16 @@ import {
   arrayMethodTemplate,
   arrayMethodTemplateCount,
   collectionForEachLocal,
+  ERROR_NEW_LOCAL,
+  FAILURE_FIND_CAUSE_LOCAL,
+  FAILURE_WITH_CONTEXT_LOCAL,
+  FAILURE_WITH_TIME_LOCAL,
+  FAILURE_WRAP_LOCAL,
   FOR_EACH_ELEMENT,
   FOR_EACH_ENTRY,
   FOR_EACH_VALUE,
   isSortModule,
+  RESULT_CONTEXT_LOCAL,
   rewrittenArrayMethod,
   SORT_LOCAL,
 } from "./std-modules"
@@ -1284,26 +1291,61 @@ const SLOT_STEP: string = "[]"
 /** Before an element class, the place every parameter of that element type is joined with; no name has a space. */
 const PARAMETER_STEP: string = "a parameter of "
 
-/** Before a call's id, the place its new array is, for a `slice` or a `filter`; no name has a space. */
-const COPY_STEP: string = "a copy made at "
+/** Before a node's id, the place the new value it makes is; no name has a space. */
+const MADE_STEP: string = "a value made at "
 
-/** The `Map` method `call` calls, or `""` when it is no call on the global `Map`. */
-const mapMethodOf = (program: CheckedProgram, call: Node): string => {
+/** The keys of a `Map`, a place of its own beside `SLOT_STEP`, its values; no field has a space. */
+const KEYS_STEP: string = "its keys"
+
+/** The global `Map` or `Set` whose method `call` calls, or `null` when it calls neither's. */
+const collectionOf = (program: CheckedProgram, call: Node): StructInfo | null => {
   const callee = program.nodeCallees[call.id]
   const owner: StructInfo | null = callee?.owner ?? null
-  if (owner === null || !isMapOwner(owner) || !isCollectionStruct(owner)) {
-    return ""
+  if (owner === null || !isCollectionStruct(owner) || call.children[0].kind !== NodeKind.Member) {
+    return null
   }
-  return call.children[0].kind === NodeKind.Member ? call.children[0].text : ""
+  return owner
 }
 
-/** Whether `call` is an array's `slice` or `filter`, whose answer is a new array of the same elements. */
-const copiesArray = (call: Node): boolean => {
-  if (call.children[0].kind !== NodeKind.Ident) {
-    return false
+/**
+ * The template name the checker gave `call` when it rewrote a built-in method
+ * into a call of a `std/` function, its receiver then the first argument, or
+ * the name the call was written with. `""` for a call through a member.
+ */
+const calledName = (call: Node): string => {
+  const callee = call.children[0]
+  return callee.kind === NodeKind.Ident ? callee.text : ""
+}
+
+/** The array method `call` was rewritten from, or `""`. */
+const arrayMethodOf = (call: Node): string => {
+  const name = calledName(call)
+  return name === "" ? "" : rewrittenArrayMethod(name)
+}
+
+/** Whether `call` is an `r.context(...)`, whose six templates share the start of their names. */
+const addsContext = (call: Node): boolean => calledName(call).startsWith(RESULT_CONTEXT_LOCAL)
+
+/** Whether `call` is the built-in `Ok(...)` or `Err(...)`, not a program's function of the name. */
+const makesResult = (program: CheckedProgram, call: Node): boolean =>
+  isResultConstructor(calledName(call)) && program.nodeCallees[call.id] === null
+
+/** The argument of `call` that is the cause of the error it makes, or -1 when it makes none with one. */
+const causeArgument = (call: Node): i32 => {
+  const name = calledName(call)
+  if (name === FAILURE_WRAP_LOCAL) {
+    return 0
   }
-  const method = rewrittenArrayMethod(call.children[0].text)
-  return method === "slice" || method === "filter"
+  return name === ERROR_NEW_LOCAL ? 1 : -1
+}
+
+/** Whether `call` is a built-in one that answers a new value holding what it was given. */
+const makesHolder = (program: CheckedProgram, call: Node): boolean => {
+  const method = arrayMethodOf(call)
+  if (method === "slice" || method === "filter" || method === "map") {
+    return true
+  }
+  return addsContext(call) || causeArgument(call) >= 0 || makesResult(program, call)
 }
 
 /** The place that stands for `path`'s class. The way there is shortened, so a long chain of names is walked once. */
@@ -1363,9 +1405,10 @@ const placeIn = (first: ArrayPlace | null, local: Local | null, step: string): A
 /**
  * Which of a body's places may hold one array. A join counts for the whole
  * body, wherever it stands: a loop runs a later binding before an earlier use,
- * so the order is not asked. A built-in method whose answer is its receiver, or
- * something the receiver holds, is followed (`addCallPaths`); what any other
- * call answers, a literal's field and what a callee stores are not
+ * so the order is not asked. A literal and every built-in that keeps or answers
+ * what it was given are followed (`addCallPaths`, `joinCall`). A function or a
+ * constructor called by its name, and a method of any class but `Map` and
+ * `Set`, are not: what one stores or answers joins nothing
  * (docs/security/codegen.md).
  */
 class ArrayNames {
@@ -1420,7 +1463,7 @@ class ArrayNames {
 
   /**
    * The places `expr` may read: one for each arm of a `c ? a : b` or an
-   * `a ?? b`, and none for a literal or a call `addCallPaths` does not follow.
+   * `a ?? b`, and none for a constant or a call `addCallPaths` does not follow.
    * It joins nothing, so what a reference is refused for does not depend on
    * what was asked before it.
    */
@@ -1454,18 +1497,32 @@ class ArrayNames {
       }
     } else if (inner.kind === NodeKind.Call) {
       this.addCallPaths(inner, rest, out)
+    } else if (
+      inner.kind === NodeKind.New ||
+      inner.kind === NodeKind.Object ||
+      inner.kind === NodeKind.Array
+    ) {
+      out.push(this.readThrough(this.madePlace(inner), rest))
     }
   }
 
-  /** The places a built-in method's answer may be: its receiver, a part of it, or a copy with the same slots. */
+  /** The places a built-in's answer may be: what it was called on, a part of that, or a new value (`joinCall`). */
   addCallPaths(call: Node, rest: PathSteps | null, out: ArrayPlace[]): void {
     const callee = call.children[0]
     const args = call.children[1].children
-    if (copiesArray(call)) {
-      out.push(this.readThrough(this.copyPlace(call), rest))
+    if (makesHolder(this.program, call)) {
+      out.push(this.readThrough(this.madePlace(call), rest))
       return
     }
-    if (callee.kind === NodeKind.Ident && callee.text === SORT_LOCAL && args.length > 0) {
+    const name = calledName(call)
+    if (
+      args.length > 0 &&
+      (name === SORT_LOCAL ||
+        name === FAILURE_FIND_CAUSE_LOCAL ||
+        name === FAILURE_WITH_CONTEXT_LOCAL ||
+        name === FAILURE_WITH_TIME_LOCAL ||
+        this.program.nodeBuiltins[call.id] === "async.lend")
+    ) {
       this.addPaths(args[0], rest, out)
       return
     }
@@ -1480,9 +1537,7 @@ class ArrayNames {
     }
     const method = callee.text
     if (this.table.isResult(read)) {
-      if (method === "context") {
-        this.addPaths(receiver, rest, out)
-      } else if (method === "orReturn" || method === "expect" || method === "unwrapOr") {
+      if (method === "orReturn" || method === "expect" || method === "unwrapOr") {
         this.addPaths(receiver, new PathSteps("value", rest), out)
         if (method === "unwrapOr" && args.length > 0) {
           this.addPaths(args[0], rest, out)
@@ -1490,17 +1545,23 @@ class ArrayNames {
       }
       return
     }
-    const mapMethod = mapMethodOf(this.program, call)
-    if ((this.table.isArray(read) && method === "pop") || mapMethod === "get") {
+    const owner = collectionOf(this.program, call)
+    if (owner === null) {
+      if (method === "pop" && this.table.isArray(read)) {
+        this.addPaths(receiver, new PathSteps(SLOT_STEP, rest), out)
+      }
+    } else if (method === "get") {
       this.addPaths(receiver, new PathSteps(SLOT_STEP, rest), out)
-    } else if (mapMethod === "set" || mapMethod === "values") {
+    } else if (method === "keys" && isMapOwner(owner)) {
+      this.addPaths(receiver, new PathSteps(KEYS_STEP, rest), out)
+    } else if (method === "set" || method === "add" || method === "values" || method === "keys") {
       this.addPaths(receiver, rest, out)
     }
   }
 
-  /** The new array a `slice` or a `filter` call makes. */
-  copyPlace(call: Node): ArrayPlace {
-    return this.namePlace(null, `${COPY_STEP}${call.id}`)
+  /** The new value a literal, a `new` or a call `makesHolder` names makes. */
+  madePlace(node: Node): ArrayPlace {
+    return this.namePlace(null, `${MADE_STEP}${node.id}`)
   }
 
   readThrough(base: ArrayPlace, steps: PathSteps | null): ArrayPlace {
@@ -1550,13 +1611,6 @@ class ArrayNames {
     }
   }
 
-  /** Join a slot of each place `array` may read with `target`. */
-  giveSlot(target: ArrayPlace, array: Node): void {
-    for (const path of this.pathsOf(array)) {
-      this.join(target, this.partOf(path, SLOT_STEP))
-    }
-  }
-
   /**
    * Join a parameter with every other whose elements are its own: a caller may
    * pass one array for both. One that is an array of arrays is joined by its slots.
@@ -1581,34 +1635,172 @@ class ArrayNames {
     }
   }
 
-  /** Join the slots of `holder`, an array or a `Map`, with what `value` puts in one. */
-  store(holder: Node, value: Node): void {
+  /** Join what `steps` reads from each place `holder` may be with what `value` puts there. */
+  store(holder: Node, steps: PathSteps, value: Node): void {
     if (!this.mayHoldArray(this.program.nodeTypes[value.id])) {
       return
     }
     for (const base of this.pathsOf(holder)) {
-      this.give(this.partOf(base, SLOT_STEP), value)
+      this.give(this.readThrough(base, steps), value)
+    }
+  }
+
+  /** Join the part `step` of the new value `made` makes with what `value` puts there. */
+  storeMade(made: Node, step: string, value: Node): void {
+    if (this.mayHoldArray(this.program.nodeTypes[value.id])) {
+      this.give(this.partOf(this.madePlace(made), step), value)
+    }
+  }
+
+  /** Join `target` with what `steps` reads from each place `from` may be. */
+  giveRead(target: ArrayPlace, from: Node, steps: PathSteps): void {
+    const read: ArrayPlace[] = []
+    this.addPaths(from, steps, read)
+    for (const path of read) {
+      this.join(target, path)
+    }
+  }
+
+  /**
+   * Join parameter `at` of the callback `arrow` with what a built-in passes for
+   * it, `steps` read from `from`. A parameter has a local only where it is read,
+   * so its body is searched for the name; an inner arrow's parameter of the same
+   * name is joined too, which refuses more and never less.
+   */
+  passTo(arrow: Node, at: i32, from: Node, steps: PathSteps): void {
+    if (arrow.kind !== NodeKind.Arrow || at >= arrow.children[1].children.length) {
+      return
+    }
+    this.passName(arrow.children[3], arrow.children[1].children[at].children[0].text, from, steps)
+  }
+
+  passName(node: Node, name: string, from: Node, steps: PathSteps): void {
+    if (node.kind === NodeKind.Ident && node.text === name) {
+      const local = this.program.nodeLocals[node.id]
+      if (local !== null && this.mayHoldArray(local.type)) {
+        this.giveRead(this.localPlace(local), from, steps)
+      }
+    }
+    for (const child of node.children) {
+      this.passName(child, name, from, steps)
+    }
+  }
+
+  /** Join the slots of the array the `map` call `made` makes with what its callback answers. */
+  storeAnswers(made: Node, body: Node): void {
+    if (body.kind === NodeKind.Return) {
+      if (body.children.length > 0) {
+        this.storeMade(made, SLOT_STEP, body.children[0])
+      }
+    } else if (body.kind !== NodeKind.Arrow) {
+      for (const child of body.children) {
+        this.storeAnswers(made, child)
+      }
+    }
+  }
+
+  /** Join what an array's method, or a `forEach`, passes its callback and copies into its answer. */
+  joinArrayMethod(call: Node, method: string): void {
+    const args = call.children[1].children
+    const slot = new PathSteps(SLOT_STEP, null)
+    if (method === "slice" || method === "filter") {
+      this.giveRead(this.partOf(this.madePlace(call), SLOT_STEP), args[0], slot)
+    }
+    if (args.length < 2) {
+      return
+    }
+    const callback = unwrapParens(args[1])
+    if (callback.kind !== NodeKind.Arrow) {
+      return
+    }
+    this.passTo(callback, 0, args[0], slot)
+    if (method === "sort") {
+      this.passTo(callback, 1, args[0], slot)
+    } else if (calledName(call) === collectionForEachLocal(FOR_EACH_ENTRY)) {
+      this.passTo(callback, 1, args[0], new PathSteps(KEYS_STEP, slot))
+    } else if (method === "map") {
+      const body = callback.children[3]
+      if (body.kind === NodeKind.Block) {
+        this.storeAnswers(call, body)
+      } else {
+        this.storeMade(call, SLOT_STEP, body)
+      }
     }
   }
 
   /** Join what a built-in call stores in its receiver, or copies out of it. */
   joinCall(call: Node): void {
     const args = call.children[1].children
-    if (copiesArray(call) && args.length > 0) {
-      this.giveSlot(this.partOf(this.copyPlace(call), SLOT_STEP), args[0])
-      return
-    }
     if (call.children[0].kind !== NodeKind.Member) {
+      if (args.length > 0) {
+        this.joinNamedCall(call, args)
+      }
       return
     }
     const receiver = call.children[0].children[0]
+    const method = call.children[0].text
     const type = this.program.nodeTypes[receiver.id]
-    if (call.children[0].text === "push" && type >= 0 && this.table.isArray(this.table.stripAbsent(type))) {
-      for (const arg of args) {
-        this.store(receiver, arg)
+    const slot = new PathSteps(SLOT_STEP, null)
+    const owner = collectionOf(this.program, call)
+    if (owner !== null) {
+      if (method === "add" && args.length > 0) {
+        this.store(receiver, slot, args[0])
+      } else if (method === "set" && args.length > 1) {
+        this.store(receiver, new PathSteps(KEYS_STEP, slot), args[0])
+        this.store(receiver, slot, args[1])
       }
-    } else if (args.length > 1 && mapMethodOf(this.program, call) === "set") {
-      this.store(receiver, args[1])
+    } else if (method === "push" && type >= 0 && this.table.isArray(this.table.stripAbsent(type))) {
+      for (const arg of args) {
+        this.store(receiver, slot, arg)
+      }
+    }
+  }
+
+  /** The same for a call that is spelled, or that the checker rewrote, as one of a name. */
+  joinNamedCall(call: Node, args: Node[]): void {
+    const cause = causeArgument(call)
+    if (cause >= 0) {
+      if (cause < args.length) {
+        this.storeMade(call, "cause", args[cause])
+      }
+    } else if (makesResult(this.program, call)) {
+      this.storeMade(call, calledName(call) === "Ok" ? "value" : "error", args[0])
+    } else if (addsContext(call)) {
+      const made = this.madePlace(call)
+      this.giveRead(this.partOf(made, "value"), args[0], new PathSteps("value", null))
+      this.giveRead(this.partOf(this.partOf(made, "error"), "cause"), args[0], new PathSteps("error", null))
+    } else if (calledName(call) === FAILURE_FIND_CAUSE_LOCAL) {
+      // The answer is any link of the chain, so an error and its cause are one place.
+      for (const link of this.pathsOf(args[0])) {
+        this.join(link, this.partOf(link, "cause"))
+      }
+    } else {
+      const method = calledName(call) === SORT_LOCAL ? "sort" : arrayMethodOf(call)
+      if (method !== "") {
+        this.joinArrayMethod(call, method)
+      }
+    }
+  }
+
+  /** Join each field or element of a literal with what is written, or spread, there. */
+  joinLiteral(literal: Node): void {
+    for (const part of literal.children) {
+      if (literal.kind === NodeKind.Array) {
+        this.storeMade(literal, SLOT_STEP, part)
+      } else if (part.kind === NodeKind.Property) {
+        this.storeMade(literal, part.text, part.children[0])
+      } else if (part.kind === NodeKind.Spread) {
+        const copy = this.program.nodeSpreadCopies[part.id]
+        if (copy !== null) {
+          for (const field of copy.fields) {
+            this.giveRead(
+              this.partOf(this.madePlace(literal), field),
+              part.children[0],
+              new PathSteps(field, null)
+            )
+          }
+        }
+      }
     }
   }
 
@@ -1629,10 +1821,12 @@ class ArrayNames {
     } else if (node.kind === NodeKind.ForOf && node.children[0].kind === NodeKind.Var) {
       const local = this.program.nodeLocals[node.children[0].children[0].children[0].id]
       if (local !== null && this.mayHoldArray(local.type)) {
-        this.giveSlot(this.localPlace(local), node.children[1])
+        this.giveRead(this.localPlace(local), node.children[1], new PathSteps(SLOT_STEP, null))
       }
     } else if (node.kind === NodeKind.Call) {
       this.joinCall(node)
+    } else if (node.kind === NodeKind.Object || node.kind === NodeKind.Array) {
+      this.joinLiteral(node)
     } else if (node.kind === NodeKind.Ident) {
       this.joinParameter(node)
     }
