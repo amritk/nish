@@ -2246,10 +2246,16 @@ export const createGfxRenderer = ({
     groups.fill(null);
     groupCursor = 0;
   };
-  const imageView = (packed, slot) => {
-    const image = passImageAt(packed, slot);
-    return image === -1 ? imagePlaceholderView : passes.images.view(image);
-  };
+  // A draw's four image entries. Apart from groupFor: a callback there that
+  // read `packed` would make every call of it allocate, a hit included.
+  const imageEntries = (packed) =>
+    Array.from({ length: PASS_IMAGE_SLOTS }, (_, slot) => {
+      const image = passImageAt(packed, slot);
+      return {
+        binding: PASS_IMAGE_BINDING + slot,
+        resource: image === -1 ? imagePlaceholderView : passes.images.view(image),
+      };
+    });
   const groupFor = (st, b1, b2, b3, sb, db, packed) => {
     for (let g = 0; g < GROUPS; g++) {
       if (
@@ -2284,10 +2290,7 @@ export const createGfxRenderer = ({
         { binding: PASS_FRAME_BINDING, resource: { buffer: passes.frame } },
         { binding: PASS_DEPTH_BINDING, resource: db === -1 ? depthPlaceholderView : depthViews[db] },
         { binding: PASS_DEPTH_SAMPLER_BINDING, resource: passes.comparison },
-        ...Array.from({ length: PASS_IMAGE_SLOTS }, (_, slot) => ({
-          binding: PASS_IMAGE_BINDING + slot,
-          resource: imageView(packed, slot),
-        })),
+        ...imageEntries(packed),
         { binding: PASS_IMAGE_SAMPLER_BINDING, resource: passes.repeating },
       ],
     });

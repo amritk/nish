@@ -13,9 +13,11 @@
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import { passesDrawable } from "../../../runtime/page-gfx.mjs"
 import { createGfxImages } from "../../../runtime/page-gfx-image.mjs"
 import { answersOf, pageMutants, refusalRun } from "./meshes.js"
+import { writePage } from "./audio.js"
 import { browserGrid, draw, nativeRun, pageBuild, pass, storageOf, TOLERANCE } from "./passes.js"
 import { deterministicBuild } from "./present.js"
 import { matchGrid } from "../grid.js"
@@ -380,6 +382,55 @@ const REPLAY_MUTANTS = [
   [" || !Number.isInteger(packed)", "", "packs its images in a fraction"],
 ]
 
+// The page's groupFor with a callback that reads the draw's images inside it.
+const GARBAGE_EDIT = [
+  "...imageEntries(packed),",
+  `...Array.from({ length: PASS_IMAGE_SLOTS }, (_, slot) => ({
+          binding: PASS_IMAGE_BINDING + slot,
+          resource: passImageAt(packed, slot) === -1 ? imagePlaceholderView : null,
+        })),`,
+]
+
+/**
+ * What a draw whose bind group is in the cache allocates. The optimizer's
+ * escape analysis is off: in a page this small it removes what bench/realtime
+ * counts in a real scene.
+ */
+const garbageChecks = ({ check, shown }, dir) => {
+  const bytesOf = (name, edits) => {
+    const page = writePage(dir, name, edits, "page-gfx.mjs")
+    if (page.file === null) {
+      return { bytes: Number.NaN, why: page.why }
+    }
+    const ran = spawnSync(
+      process.execPath,
+      [
+        "--expose-gc",
+        "--single-threaded",
+        "--no-turbo-escape",
+        "--min-semi-space-size=64",
+        "--max-semi-space-size=64",
+        fileURLToPath(new URL("../image-garbage.mjs", import.meta.url)),
+        pathToFileURL(page.file).href,
+      ],
+      { encoding: "utf8", timeout: 120000 }
+    )
+    return { bytes: ran.status === 0 ? Number.parseFloat(ran.stdout) : Number.NaN, why: shown(ran) }
+  }
+  const kept = bytesOf("garbage-none", [])
+  check(
+    "gfx image: a draw whose bind group the page holds allocates under 8 bytes there",
+    kept.bytes < 8,
+    kept.why
+  )
+  const edited = bytesOf("garbage-0", [GARBAGE_EDIT])
+  check(
+    "gfx image: a page mutant whose groupFor reads a draw's images in a callback allocates 8 bytes a draw or more",
+    edited.bytes >= 8,
+    edited.why
+  )
+}
+
 const pageChecks = (helpers) => {
   const { check, buildDir } = helpers
   pageRun(createGfxImages, check)
@@ -405,6 +456,7 @@ const replayRun = ${replayRun.toString()}
 ${answersOf("  replayRun(passesDrawable, records, check)")}`
   )
   pageMutants(helpers, "gfx image", dir, replay, "page-gfx.mjs", REPLAY_CHECKS, REPLAY_MUTANTS)
+  garbageChecks(helpers, dir)
 }
 
 const nativeChecks = (helpers) => {
@@ -434,7 +486,7 @@ const nativeChecks = (helpers) => {
 }
 
 const browserChecks = (helpers) => {
-  const { has, check, skip } = helpers
+  const { has, skip } = helpers
   if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
     skip("gfx image: clang or wasm-ld not on PATH, so tests/gfx/image.ts is not built for the browser")
     return
