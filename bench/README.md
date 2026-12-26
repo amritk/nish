@@ -449,7 +449,7 @@ the seven AWFY ports, fourteen crypto kernels (the eleven of
 `bench/crypto/`'s families, `hash/`'s SHA3-256 and `kem/`'s ML-KEM-768
 decapsulation among them, with HMAC-SHA-256 and HKDF-SHA-256, and
 `bench/jwt-verify`'s HS256 `verify`), one `nish/gfx` program counted with nothing drawn
-(`gfx-raytrace`), `json-fields` (`bench/json-fields/`), `builder-loop` and seventy-four programs that drive the
+(`gfx-raytrace`), `json-fields` (`bench/json-fields/`), `builder-loop` and seventy-three programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
 `std-json-constraints` for `nish/json-constraints`' checks under a typed decode's `constraints`,
 `std-json-coerce` for `jsonDecodeCoerce` over clean, string-spelled and incomplete records,
