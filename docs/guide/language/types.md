@@ -18,7 +18,8 @@ Nish names the width of a number. The ones you reach for every day are:
 | `number` | `i32` by default, or `f64` when compiled with `--number-mode f64` |
 
 There are also `u8`, `u16`, `u32` and `u64` (unsigned, and they wrap on
-overflow — handy for bytes and hashes) and `f32`. Write the explicit width when
+overflow — handy for bytes and hashes), `f32`, and `i8` and `i16`, the small
+signed integers C calls `signed char` and `short`. Write the explicit width when
 you mean one: `i32` reads the same in either number mode, `number` does not.
 
 <!-- nish:ok -->
@@ -49,8 +50,8 @@ const total = (a: i32, b: u32): i64 => {
 };
 ```
 
-Convert explicitly with `toI32`, `toI64`, `toF64` (and `toU8`, `toU16`,
-`toU32`, `toU64`, `toF32`). Converting both operands to a type wide enough
+Convert explicitly with `toI32`, `toI64`, `toF64` (and `toI8`, `toI16`, `toU8`,
+`toU16`, `toU32`, `toU64`, `toF32`). Converting both operands to a type wide enough
 for the answer is also what proves it fits: two 32-bit values add up to less
 than an `i64` can hold.
 
@@ -92,6 +93,32 @@ Sixteen bytes of numbers held as one value — four `i32` lanes, sixteen `u8`
 lanes — are the `nish:simd` vector types, on the [Vectors (SIMD)](simd.md)
 page.
 
+### Small signed integers
+
+`i8` holds -128 to 127 and `i16` holds -32768 to 32767. Reach for them to store
+many small signed values, or to call C that takes them. They behave as `i32`
+does, one size down: arithmetic that overflows is an error, not a wrap. The
+compiler never proves that `i8` or `i16` arithmetic fits, so convert to a wider
+type, compute there, and convert back:
+
+<!-- nish:ok -->
+```ts
+const scale = (sample: i16, percent: i32): i16 =>
+  toI16(toF64(sample) * toF64(percent) / 100.0);
+
+export const main = (): i32 => {
+  const samples: i16[] = [-300, 120, 32000];
+  for (const s of samples) {
+    console.log(scale(s, 50));   // -150, 60, 16000
+  }
+  return 0;
+};
+```
+
+`toI8` and `toI16` keep the low bits of an integer that does not fit, so
+`toI8(200)` is `-56`; a float that does not fit gives the nearest end of the
+range instead.
+
 ### Constants of every width
 
 A top-level `const` of any number type is computed by the compiler, and every
@@ -116,6 +143,41 @@ export const main = (): i32 => {
 
 A constant that would panic at run time is refused instead: a signed
 overflow, a division by zero, or a literal that does not fit its type.
+
+A constant reads only constants declared above it. Node runs a file from the
+top, so an initializer that names a constant further down would throw as the
+module loads, and Nish refuses it:
+
+<!-- nish:err NL2657 -->
+```ts
+const COUNT: i32 = LAST + 1;   // `LAST` is declared below the module constant `COUNT`
+const LAST: i32 = 7;
+
+export const main = (): i32 => {
+  console.log(`${COUNT}`);
+  return 0;
+};
+```
+
+Move the constant that is read up:
+
+<!-- nish:ok -->
+```ts
+const LAST: i32 = 7;
+const COUNT: i32 = LAST + 1;
+
+export const main = (): i32 => {
+  console.log(`${COUNT}`);   // 8
+  return 0;
+};
+```
+
+The body of a function may read a constant declared further down the file. In a
+file with top-level code, declare constants above the first statement.
+
+A constant imported from another module is not checked for order: when modules
+import each other in a cycle, reading one too early still fails under Node. Keep
+shared constants in a module that imports nothing.
 
 An `i64` or `u64` literal inside a function is read exactly too, in any radix,
 so the extremes are written as they are:

@@ -1,0 +1,4 @@
+PASS  no frame differs from one drawn from nothing
+PASS  most frames drew less than the window
+PASS  the list stays about as long as the tree
+ui_paint_tree: 3 passed, 0 failed, 0 skipped

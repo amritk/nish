@@ -60,10 +60,10 @@ name in Nish always holds a value of its type.
 **A `for...of` head** destructures each element of an array
 (`destructure_for_of`). Over a `Set` or an iterator it is NL2785
 (`reject_destructure_for_of_set`). Over a `Map` it is NL2375, the
-refusal any `for...of` over a `Map` gets, before the pattern is read: a
-`Map`'s entries are `[key, value]` pairs of two types, a tuple, which this
-version does not have (`reject_destructure_for_of_map`,
-`reject_map_iter_entries`).
+refusal any `for...of` over a `Map` gets, before the pattern is read:
+`m.forEach((value, key) => ...)` visits each key with its value, and a walk
+of `m.keys()` with `m.get(k)` is the one that can stop early
+(`reject_destructure_for_of_map`, `reject_map_iter_entries`).
 
 A name is a fresh local: `let` names may be assigned, `const` names may
 not. A struct's fields are read through its pointer, so
@@ -200,7 +200,7 @@ switch (node.kind) {
 }
 ```
 
-The discriminant is an **integer** (`i32`, `i64`, `u8`, `u16`, `u32`, `u64`;
+The discriminant is an **integer** (`i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`;
 so a `number` in the default mode but not under `--number-mode f64`) or a
 **`enum`** of either kind ([Enums](declarations.md#enums)), which is an `i32` in the jump
 table: a string enum switches on its members' ordinals, never on their

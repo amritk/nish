@@ -650,7 +650,7 @@ already notice it. The rows, one code each in band NL8xxx:
 | NL8005 | `new Array<T>(n)` of numbers or booleans, unless `n` is zero | leaves holes, which read as `undefined` |
 | NL8006 | `/` on integers | keeps the fraction |
 | NL8007 | `+`, `-` or `*` on `u8`, `u16` or `u32` | keeps counting past the top |
-| NL8008 | `>>>` with an `i32` result | reads the result as unsigned |
+| NL8008 | `>>>` with an `i32`, `i16` or `i8` result | reads the result as unsigned, and shifts 32 bits |
 | NL8009 | an `i64` or `u64` | loses digits past 2^53 |
 | NL8012 | a generic nothing calls, whose body needs types to translate (`--emit-ts` only) | throws if it is called |
 
@@ -727,9 +727,9 @@ arrays are silent, `port_array_quiet`, `port_array_quiet_f64`).
 of its own type's conversion (`toI32(a / b)` does not warn)
 
 **Read as TypeScript, it** divides exactly and keeps the fraction. **`review`:**
-the division wrapped in its type's own conversion, `toI32(a / b)`, `toU8`,
-`toU16` or `toU32` (`q /= d` becomes `q = toI32(q / d)`), which emits no
-instruction here and truncates the quotient under Node; none in a generic body,
+the division wrapped in its type's own conversion, `toI32(a / b)`, `toI8`,
+`toI16`, `toU8`, `toU16` or `toU32` (`q /= d` becomes `q = toI32(q / d)`), which
+emits no instruction here and truncates the quotient under Node; none in a generic body,
 whose one rewrite would serve every instantiation, for `/=` on anything but a
 name (`p.x /= 2`), which the rewrite would evaluate twice, for a `/=` on a
 ranged target, whose type is the range and not the conversion's, for a `/=`
@@ -760,12 +760,12 @@ mask (`(a + b) & 0xff`) or `>>> 0` still warns and adds an `and` or `lshr` here,
 and `toU8` and its kin saturate under Node where the native value wraps
 (`tests/fix/port-nofix-wrap`).
 
-<a id="nl8008-i32-" style="scroll-margin-top: 65px"></a>
+<a id="nl8008-signed-" style="scroll-margin-top: 65px"></a>
 
-### NL8008: `i32 >>>`
+### NL8008: signed `>>>`
 
-**Reported at (3.1):** `>>>` or `>>>=` whose result is `i32`, unless the count
-is a constant `k` — a literal, or a `const` that folds to one — with `k & 31`
+**Reported at (3.1):** `>>>` or `>>>=` whose result is `i8` or `i16`, where
+TypeScript shifts 32 bits, or `i32`, unless the count is a constant `k` — a literal, or a `const` that folds to one — with `k & 31`
 not 0: such a shift is at most 2^31 − 1, so it reads back the same both ways
 (`-16 >>> 2` is `1073741820` in each), and `x >>> 0` or a count that is not a
 constant is reported.

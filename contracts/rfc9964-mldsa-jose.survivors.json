@@ -1,0 +1,14 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/jwt.ts",
+      "line": 130,
+      "reason": "JWT_ALG_ML_DSA_65 is this module's own number for the algorithm: RFC 9964 gives none, and any number no other JWT_ALG_* uses behaves the same."
+    },
+    {
+      "file": "std/crypto/jwt.ts",
+      "line": 169,
+      "reason": "Equivalent: 3309 is a multiple of 3, so + 1 and + 2 both round to 1103 groups, 4412 characters."
+    }
+  ]
+}

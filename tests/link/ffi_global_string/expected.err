@@ -1,0 +1,1 @@
+`declare const version` is string, and a `char *` variable is a `CPtr`: C may move or free the text between two reads
