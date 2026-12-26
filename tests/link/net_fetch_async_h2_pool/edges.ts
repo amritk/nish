@@ -216,7 +216,8 @@ async function overdue(t: Tally, single: string, pem: string): Promise<void> {
 async function unopened(t: Tally, pem: string): Promise<void> {
   const silent: i32 = tcpListen("127.0.0.1", 0, 16)
   const options: HttpOptions = trusting(pem)
-  options.connectTimeoutMs = 400
+  // Clear of `readTimeoutMs`, so what stops the one that tries comes first for all.
+  options.connectTimeoutMs = 4000
   options.readTimeoutMs = 400
   const b: Batch = new Batch(`https://127.0.0.1:${netLocalPort(silent)}/`, options, new FetchPool())
   await together(b, 4)
@@ -241,6 +242,36 @@ async function barred(t: Tally, wide: string, pem: string): Promise<void> {
   t.check(said(`${b.codes[0]} ${b.texts[0]}`, b.codes[0] === HTTP_E_READ_TIMEOUT), "with no stream allowed, readTimeoutMs ends the wait of a fetch in line though PINGs arrive")
 }
 
+/**
+ * The fetch that waits for room to write is stopped while the server reads
+ * nothing: what another has yet to send goes once the server reads again,
+ * though the server says nothing that would wake it. The first to start is the
+ * one waiting for room, and the server stops at the second's request.
+ */
+async function unsent(t: Tally, roomy: string, pem: string): Promise<void> {
+  const options: HttpOptions = trusting(pem)
+  options.readTimeoutMs = 8000
+  options.totalTimeoutMs = 60000
+  const hurried: HttpOptions = trusting(pem)
+  hurried.totalTimeoutMs = 1000
+  const pool: FetchPool = new FetchPool()
+  await together(new Batch(`${roomy}/echo/`, options, pool), 1)
+  const body: u8[] = new Array<u8>(16777216)
+  body.fill(1)
+  const a: Batch = new Batch(`${roomy}/echo/`, hurried, pool)
+  const b: Batch = new Batch(`${roomy}/pause-2000/`, options, pool)
+  for (const batch of [a, b]) {
+    batch.method = "POST"
+    batch.body = body
+    batch.clear(1)
+  }
+  const began: i64 = monotonicNanos()
+  const [_a, sent] = await awaitAll(one(a, 0), one(b, 0))
+  const ms: i32 = toI32((monotonicNanos() - began) / toI64(1000000))
+  t.check(said(`${a.codes[0]} ${a.texts[0]}`, a.codes[0] === HTTP_E_TOTAL_TIMEOUT), "a POST whose server stops reading ends at its totalTimeoutMs")
+  t.check(said(`${b.codes[0]} ${b.texts[0]} after ${ms} ms`, sent === 1 && b.links() === 1 && ms < 6000), "the POST beside it is sent whole once the server reads again")
+}
+
 /** What the environment cannot show, as a process has one `https_proxy`: the same proxy, other credentials. */
 const proxies = (t: Tally, options: HttpOptions): void => {
   const pool: FetchPool = new FetchPool()
@@ -255,7 +286,7 @@ const proxies = (t: Tally, options: HttpOptions): void => {
   t.check(apart, "a proxy's credentials are part of what a connection is shared under")
 }
 
-export async function edges(t: Tally, wide: string, narrow: string, single: string, pem: string): Promise<void> {
+export async function edges(t: Tally, wide: string, narrow: string, single: string, roomy: string, pem: string): Promise<void> {
   await lanes(t, single, pem)
   await replaced(t, narrow, pem)
   await closed(t, wide, trusting(pem))
@@ -264,5 +295,6 @@ export async function edges(t: Tally, wide: string, narrow: string, single: stri
   await overdue(t, single, pem)
   await barred(t, wide, pem)
   await unopened(t, pem)
+  await unsent(t, roomy, pem)
   proxies(t, trusting(pem))
 }

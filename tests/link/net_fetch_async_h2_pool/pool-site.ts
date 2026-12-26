@@ -24,7 +24,8 @@
 // `/stay/` is answered at once, until `/keep`. Those orders are carried out, and
 // answered, once as many `/stay/` wait as a connection may have streams, however
 // slow the machine is. After `/none/…` its connection
-// allows no stream at all and sends a PING every few milliseconds. Any other path
+// allows no stream at all and sends a PING every few milliseconds. The first `/pause-MS/…`
+// of a connection stops it reading its socket for MS. Any other path
 // answers its request line and what its body summed to.
 //
 // `/log` answers the requests written down since the last time it was asked,
@@ -105,6 +106,8 @@ class Link {
   /** Set by `/none`; `barred` once it has told the client. */
   none: boolean = false
   barred: boolean = false
+  /** Until when `/pause-MS` keeps it from reading, 0 before one and -1 after. */
+  pausedUntil: i64 = 0
 }
 
 export class PoolSite {
@@ -137,7 +140,7 @@ export class PoolSite {
   splitSlot: i32 = -1
   splitRest: u8[] = []
 
-  constructor(loop: i32, index: i32, streams: i32) {
+  constructor(loop: i32, index: i32, streams: i32, window: i32) {
     const none: u8[] = []
     const config: TlsServerConfig = {
       certificateChain: [goodLeaf()],
@@ -154,6 +157,10 @@ export class PoolSite {
     this.port = netLocalPort(this.listener)
     const settings: Http2Config = new Http2Config()
     settings.maxStreams = streams
+    if (window > 0) {
+      settings.initialWindowSize = window
+      settings.connectionWindowSize = window
+    }
     this.server = new Http2TlsServer(config, settings, this.listener, SLOTS)
     for (let i: i32 = 0; i < SLOTS; i += 1) {
       this.links.push(new Link())
@@ -178,7 +185,7 @@ export class PoolSite {
 
   /** A slot's socket is ready: takes what it read, then sends what every slot owes. */
   drive(slot: i32, events: i32): void {
-    if (!this.server.holds(slot)) {
+    if (!this.server.holds(slot) || this.links[slot].pausedUntil > toI64(0)) {
       return
     }
     const wants: i32 = (events & 5) !== 0 ? this.server.readable(slot) : this.server.writable(slot)
@@ -199,7 +206,11 @@ export class PoolSite {
       }
       idle = event === H2_NEED_MORE ? idle + 1 : 0
       if (event === H2_REQUEST) {
-        link.open.push(new Exchange(conn.stream, text(conn.fields.method), text(conn.fields.path)))
+        const path: string = text(conn.fields.path)
+        link.open.push(new Exchange(conn.stream, text(conn.fields.method), path))
+        if (link.pausedUntil === toI64(0) && path.startsWith("/pause-")) {
+          link.pausedUntil = monotonicNanos() + toI64(numberOf(path)) * toI64(1000000)
+        }
         if (conn.active > this.peak) {
           this.peak = conn.active
         }
@@ -267,7 +278,7 @@ export class PoolSite {
       this.server.close(slot)
       return
     }
-    pollModify(this.loop, this.server.fd(slot), wants & 3, this.token(slot))
+    pollModify(this.loop, this.server.fd(slot), wants & (link.pausedUntil > toI64(0) ? 2 : 3), this.token(slot))
   }
 
   reply(slot: i32, e: Exchange, out: u8[]): void {
@@ -308,7 +319,7 @@ export class PoolSite {
     return -1
   }
 
-  /** What a site does without being asked: `/free-MS`, and the PINGs of `/none`. */
+  /** What a site does without being asked: `/free-MS`, the end of `/pause-MS`, and the PINGs of `/none`. */
   tick(): void {
     const order: Exchange | null = this.order
     if (order !== null && this.waiting("/stay/") >= this.streams) {
@@ -327,6 +338,10 @@ export class PoolSite {
     }
     for (let i: i32 = 0; i < SLOTS; i += 1) {
       const link: Link = this.links[i]
+      if (link.pausedUntil > toI64(0) && monotonicNanos() >= link.pausedUntil) {
+        link.pausedUntil = -1
+        this.drive(i, 1)
+      }
       if (link.none && link.open.length === 0 && this.server.holds(i)) {
         if (!link.barred) {
           link.barred = true
@@ -520,7 +535,10 @@ export class PoolSite {
   }
 }
 
-/** Three sites, of 100 streams a connection, of 4 and of 1, and a proxy to the first that carries one tunnel. */
+/**
+ * Four sites, of 100 streams a connection, of 4, of 1, and of 8 with windows of
+ * 256 MiB, and a proxy to the first that carries one tunnel.
+ */
 export class PoolServers {
   loop: i32
   sites: PoolSite[] = []
@@ -533,9 +551,10 @@ export class PoolServers {
 
   constructor() {
     this.loop = pollCreate()
-    this.sites.push(new PoolSite(this.loop, 0, 100))
-    this.sites.push(new PoolSite(this.loop, 1, 4))
-    this.sites.push(new PoolSite(this.loop, 2, 1))
+    this.sites.push(new PoolSite(this.loop, 0, 100, 0))
+    this.sites.push(new PoolSite(this.loop, 1, 4, 0))
+    this.sites.push(new PoolSite(this.loop, 2, 1, 0))
+    this.sites.push(new PoolSite(this.loop, 3, 8, 268435456))
     this.listener = tcpListen("127.0.0.1", 0, 8)
     this.proxyPort = netLocalPort(this.listener)
     pollAdd(this.loop, this.listener, 1, PROXY_LISTEN)

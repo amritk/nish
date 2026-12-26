@@ -568,7 +568,8 @@ that finds the connection still being opened; `maxParked` bounds how many
 wait. When a fetch on it times out or is cancelled, and the server has left
 a request unanswered without a word for that fetch's `readTimeoutMs`, the
 connection takes no more fetches. With `readTimeoutMs` 0 that is half its
-`totalTimeoutMs`, or 30 seconds when that is 0 too.
+`totalTimeoutMs` or its outbound policy's, whichever is shorter, or 30
+seconds when neither sets one.
 
 Fetches share a connection only when their origin, proxy, trust roots,
 distrusted keys, outbound policy and response header limit are all the same.

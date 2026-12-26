@@ -224,11 +224,14 @@ opens a connection of its own.
 - A fetch that waits uses one file descriptor of its process until it is
   answered, and each shared connection uses five, so with `ulimit -n` at 1024
   fewer than 1,024 can wait: the rest fail with `HTTP_E_IO`.
+- A fetch that waits while another opens the connection has its own
+  `connectTimeoutMs` for that whole wait.
 - When a fetch on the connection times out or is cancelled and the server has
   been silent for that fetch's `readTimeoutMs` with a request to answer, the
   connection takes no more fetches. The next opens a new one. With
-  `readTimeoutMs` at 0 the silence is half of `totalTimeoutMs`, or 30 seconds
-  with neither set. A shorter `totalTimeoutMs` ends its own fetch and leaves the
+  `readTimeoutMs` at 0 the silence is half of `totalTimeoutMs` or of the
+  outbound policy's own `totalTimeoutMs` (30,000 by default), whichever is
+  shorter, and 30 seconds when neither sets one. A shorter `totalTimeoutMs` ends its own fetch and leaves the
   connection in use.
 
 An https server that picks HTTP/1.1 gets one connection for each fetch, closed

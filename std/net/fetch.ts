@@ -3864,6 +3864,12 @@ const HTTP_CLIENT_SHUT_BOTH: i32 = 2
 /** How long a server may be silent on a shared connection when the options set no limit at all. */
 const HTTP_CLIENT_SILENCE_MS: i32 = 30000
 
+/** The longest one wait on a shared connection's socket lasts while output waits for room. */
+const HTTP_CLIENT_BLOCKED_SLICE_MS: i32 = 50
+
+/** And the longest it lasts otherwise: another task's output may come to wait for room behind it. */
+const HTTP_CLIENT_IDLE_SLICE_MS: i32 = 1000
+
 /** How many may wait in line for a shared connection when `maxParked` does not count: any number. */
 const HTTP_CLIENT_ANY_PARKED: i32 = 2147483647
 
@@ -4188,7 +4194,11 @@ class HttpClientMux {
     return (this.blocked && !this.writing) || (!this.h2.pending() && !this.reading && !this.eof && !this.dead)
   }
 
-  /** Wakes the tasks that could take a role left open, or what was read and not looked at. */
+  /**
+   * Wakes the tasks that could take a role left open, or what was read and not
+   * looked at. One parked on the socket is out of reach: `httpClientMuxTurnAsync`
+   * keeps its wait short.
+   */
   pass(): void {
     if (!this.uncovered() && !this.h2.pending()) {
       return
@@ -4409,7 +4419,8 @@ class HttpClientOrigin {
  * wait. When a fetch on it times out or is cancelled, and the server has left
  * a request unanswered without a word for that fetch's `readTimeoutMs`, the
  * connection takes no more fetches. With `readTimeoutMs` 0 that is half its
- * `totalTimeoutMs`, or 30 seconds when that is 0 too.
+ * `totalTimeoutMs` or its outbound policy's, whichever is shorter, or 30
+ * seconds when neither sets one.
  *
  * Fetches share a connection only when their origin, proxy, trust roots,
  * distrusted keys, outbound policy and response header limit are all the same.
@@ -4713,8 +4724,8 @@ const httpClientAsyncWaitText = (code: i32, options: HttpOptions, text: string):
 /**
  * How long a server may leave a request on a shared connection unanswered
  * before a fetch that gives up takes the connection for dead: `readTimeoutMs`,
- * or, without one, half of `totalTimeoutMs`, as the fetch spent some of that
- * before it sent the request.
+ * or, without one, half of `httpClientTotalMs`, as the fetch spent some of
+ * that before it sent the request.
  */
 const httpClientSilenceMs = (options: HttpOptions): i32 => {
   if (options.readTimeoutMs > 0) {
@@ -5166,21 +5177,31 @@ const httpClientBellAsync = async (bell: HttpClientBell, until: i64, code: i32):
  * the one that waits until the socket takes more, the one that waits until it
  * has bytes, or else on the bell those two ring. Answers as
  * `httpClientWaitAsync` does.
+ *
+ * A task waits on the socket for one direction only, and nothing wakes it there
+ * when the task that had the other one leaves. So one wait on the socket is
+ * short: `HTTP_CLIENT_BLOCKED_SLICE_MS` while output waits for room, and
+ * `HTTP_CLIENT_IDLE_SLICE_MS` while none does, since some may by the time it
+ * ends. A wait that ends that way answers `HTTP_E_NONE`, and the caller tries
+ * both directions again.
  */
 const httpClientMuxTurnAsync = async (mux: HttpClientMux, until: i64, code: i32): Promise<i32> => {
   let waited: i32 = HTTP_E_NONE
+  const slice: i64 = httpClientAfter(
+    monotonicNanos(),
+    mux.blocked ? HTTP_CLIENT_BLOCKED_SLICE_MS : HTTP_CLIENT_IDLE_SLICE_MS
+  )
+  const end: i64 = slice < until ? slice : until
+  const why: i32 = slice < until ? HTTP_E_NONE : code
   if (mux.blocked && !mux.writing) {
     mux.writing = true
     mux.pass()
-    waited = await httpClientWaitAsync(mux.fd, true, until, code)
+    waited = await httpClientWaitAsync(mux.fd, true, end, why)
     mux.writing = false
-    if (waited === HTTP_E_NONE) {
-      mux.blocked = false
-    }
   } else if (!mux.h2.pending() && !mux.reading && !mux.eof) {
     mux.reading = true
     mux.pass()
-    waited = await httpClientWaitAsync(mux.fd, false, until, code)
+    waited = await httpClientWaitAsync(mux.fd, false, end, why)
     mux.reading = false
   } else {
     waited = await httpClientBellAsync(mux.bell, until, code)
@@ -5589,7 +5610,8 @@ const httpClientJoinAsync = async (
   request: HttpClientH2Request
 ): Promise<i32> => {
   const start: i64 = monotonicNanos()
-  // When it began to wait for a fetch that opens the connection; 0 while there is one.
+  // When it began to wait for a connection to be opened; 0 while there is one. Another
+  // fetch taking over the opening does not start it again.
   let opener: i64 = 0
   let ticket: i64 = 0
   let answer: i32 = 0
@@ -5652,8 +5674,8 @@ const httpClientJoinAsync = async (
       answer = HTTP_CLIENT_ALONE
       continue
     }
-    // An opener has the connect timeout to come up with the connection; an
-    // open one only has to go on answering somebody.
+    // The openers together have the connect timeout to come up with the
+    // connection; an open one only has to go on answering somebody.
     let ms: i32 = conn.options.connectTimeoutMs
     let code: i32 = HTTP_E_CONNECT_TIMEOUT
     if (mux !== null) {
@@ -5829,11 +5851,6 @@ const httpClientOpenAsync = async (
   if (!secure || !conn.options.http2) {
     const connected = await httpClientConnectAsync(conn, url, way)
     return connected
-  }
-  if (pool !== null) {
-    // The caller may change its options while the fetch waits. What the
-    // connection is opened under, and shared under, must not follow.
-    conn.options = httpClientOptionsCopy(conn.options)
   }
   // The same refusals as over HTTP/1.1, whose head this is.
   const head: u8[] | null = httpClientRequestHead(
@@ -6142,7 +6159,9 @@ const httpClientFetchAsync = async (
   init: RequestInit,
   fault: HttpClientFault
 ): Promise<FetchResponse | null> => {
-  const { options } = init
+  // The caller may change its options while the fetch waits. A connection must
+  // be checked, opened and shared under the same ones, on every hop.
+  const options: HttpOptions = init.pool !== null ? httpClientOptionsCopy(init.options) : init.options
   const conn: HttpClientConn = new HttpClientConn(options)
   conn.fault = fault
   let url: Url | null = httpClientTarget(text, options, fault)

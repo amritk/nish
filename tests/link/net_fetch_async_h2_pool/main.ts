@@ -341,7 +341,7 @@ async function bodies(t: Tally, wide: string, options: HttpOptions): Promise<voi
   t.check(echoed === 8 && right === 8 && up.links() === 1, "8 POST bodies of 300 kB arrive whole over one connection")
 }
 
-async function client(widePort: i32, narrowPort: i32, singlePort: i32, pem: string, otherPem: string): Promise<i32> {
+async function client(widePort: i32, narrowPort: i32, singlePort: i32, roomyPort: i32, pem: string, otherPem: string): Promise<i32> {
   const t: Tally = new Tally()
   const wide: string = `https://127.0.0.1:${widePort}`
   const narrow: string = `https://127.0.0.1:${narrowPort}`
@@ -362,7 +362,7 @@ async function client(widePort: i32, narrowPort: i32, singlePort: i32, pem: stri
   await stalling(t, wide, pem)
   await splitting(t, wide, pem)
   await abandoning(t, wide, pem)
-  await edges(t, wide, narrow, `https://127.0.0.1:${singlePort}`, pem)
+  await edges(t, wide, narrow, `https://127.0.0.1:${singlePort}`, `https://127.0.0.1:${roomyPort}`, pem)
   options.totalTimeoutMs = 60000
   await bodies(t, wide, options)
   console.log(`${t.passed} checks passed, ${t.failed} failed`)
@@ -370,8 +370,8 @@ async function client(widePort: i32, narrowPort: i32, singlePort: i32, pem: stri
 }
 
 export async function main(): Promise<i32> {
-  if (process.argv.length > 6 && process.argv[1] === "client") {
-    const code: i32 = await client(parsePort(process.argv[2]), parsePort(process.argv[3]), parsePort(process.argv[4]), process.argv[5], process.argv[6])
+  if (process.argv.length > 7 && process.argv[1] === "client") {
+    const code: i32 = await client(parsePort(process.argv[2]), parsePort(process.argv[3]), parsePort(process.argv[4]), parsePort(process.argv[5]), process.argv[6], process.argv[7])
     return code
   }
   const self: string = selfPath()
@@ -383,7 +383,7 @@ export async function main(): Promise<i32> {
   const proxy: string = `http://127.0.0.1:${servers.proxyPort}`
   const pid: i32 = spawnProcess([
     "/usr/bin/env", `https_proxy=${proxy}`, "no_proxy=127.0.0.1",
-    self, "client", `${servers.sites[0].port}`, `${servers.sites[1].port}`, `${servers.sites[2].port}`, pem, otherPem,
+    self, "client", `${servers.sites[0].port}`, `${servers.sites[1].port}`, `${servers.sites[2].port}`, `${servers.sites[3].port}`, pem, otherPem,
   ])
   return servers.serve(pid)
 }

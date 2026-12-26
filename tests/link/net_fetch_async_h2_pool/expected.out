@@ -69,7 +69,9 @@ PASS  options changed while a fetch waits do not reach the connection it opens
 PASS  a request whose turn comes after its totalTimeoutMs is not sent
 PASS  with no stream allowed, readTimeoutMs ends the wait of a fetch in line though PINGs arrive
 PASS  a fetch in line for a connection nobody could open says what stopped the one that tried
+PASS  a POST whose server stops reading ends at its totalTimeoutMs
+PASS  the POST beside it is sent whole once the server reads again
 PASS  a proxy's credentials are part of what a connection is shared under
 PASS  8 bodies of 1 MB, no two alike, arrive whole over one connection
 PASS  8 POST bodies of 300 kB arrive whole over one connection
-74 checks passed, 0 failed
+76 checks passed, 0 failed

@@ -325,6 +325,11 @@ The `dns` settings are not compared, so a fetch that names another resolver uses
 the connection already open. A policy is not asked about the address again for a
 fetch that joins: it accepted that address when the connection was opened.
 
+The options are copied once, when the fetch starts, so the settings a connection
+is shared under are the ones it was verified with, on every redirect hop
+(`roots changed while a pooled fetch is redirected do not open its connection to
+a fetch that trusts only them`, in `tests/link/net_fetch_async_https`).
+
 **What bounds it.** Open streams stay at the lower of the server's
 `SETTINGS_MAX_CONCURRENT_STREAMS` and the client's 100, and at one until the
 server's SETTINGS arrive (`the server never saw more than its 4 streams`). At most
@@ -367,6 +372,11 @@ and its control without the hand-off leaves 299 of 300 tasks waiting. A fetch th
 leaves hands on what it had read (`an answer read by the fetch that leaves wakes
 the one it is for`).
 
+A fetch parked on the socket cannot be woken by another, so it looks again
+within 50 ms while bytes wait for room to be written, and within a second
+otherwise: when the fetch that waited for room is stopped, the rest still goes
+out (`the POST beside it is sent whole once the server reads again`).
+
 A stalled fetch ends alone at its
 `readTimeoutMs`, which bytes for other streams do not start again (`a stalled
 fetch times out while others on its connection are answered`, `the others go on,
@@ -377,8 +387,8 @@ it out of the pool when the server has been silent for that fetch's
 `readTimeoutMs` with a request to answer (`a connection that went silent takes no
 further fetch`, `short deadlines give up a connection silent for readTimeoutMs`).
 
-With `readTimeoutMs` at 0 it is half of `totalTimeoutMs`, or 30 seconds with
-neither (`with only totalTimeoutMs, a connection that went silent takes no
+With `readTimeoutMs` at 0 it is half of the shorter of `totalTimeoutMs` and the
+policy's own `totalTimeoutMs`, or 30 seconds when neither sets one (`with only totalTimeoutMs, a connection that went silent takes no
 further fetch`), and a cancelled fetch asks the same (`nor when the fetch it left
 unanswered was cancelled`).
 

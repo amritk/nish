@@ -107,6 +107,33 @@ async function post(url: string, sent: u8[], options: HttpOptions): Promise<Outc
   return out
 }
 
+/** Points `options` at the roots in `pem` and lets them offer h2, as soon as it is started. */
+async function retarget(options: HttpOptions, pem: string): Promise<i32> {
+  options.rootsPemPath = pem
+  options.http2 = true
+  return 0
+}
+
+/**
+ * A pooled fetch that the caller gives other roots while it is on its way to a
+ * redirect. The connection the redirect leads to was not checked against
+ * those roots, so a fetch that trusts only them may not come to share it.
+ */
+async function retargeted(t: Tally, good: string, h2: string, trusted: string, stranger: string): Promise<i32> {
+  const pool: FetchPool = new FetchPool()
+  const first: RequestInit = initFor(trusting(trusted))
+  first.options.http2 = false
+  first.options.followRedirects = true
+  first.options.crossOriginRedirects = true
+  first.pool = pool
+  const [link, turned] = await awaitAll(linkOf(`${good}/to-h2`, first), retarget(first.options, stranger))
+  const second: RequestInit = initFor(trusting(stranger))
+  second.pool = pool
+  const answer = await fetch(`${h2}/a`, second)
+  t.check(answer.isErr() && answer.error.code === HTTP_E_CERTIFICATE, "roots changed while a pooled fetch is redirected do not open its connection to a fetch that trusts only them")
+  return 0
+}
+
 /** Every fetch here goes to the site of `../net_http_fetch_tls/h2-site.ts`, which speaks only HTTP/2. */
 async function h2Checks(t: Tally, port: i32, goodPort: i32, trusted: string): Promise<i32> {
   const site: string = `https://localhost:${port}`
@@ -268,6 +295,8 @@ async function checks(ports: i32[], proxy: i32, trusted: string, stranger: strin
   const q1: i32 = await linkOf(`${good}/one`, eager)
   const [q2, q3] = await awaitAll(linkOf(`${good}/two`, eager), linkOf(`${good}/three`, eager))
   t.check(q1 > 0 && q2 > 0 && q3 > 0, "once a server is known to have no h2, fetches of it do not wait for one another")
+
+  await retargeted(t, good, `https://localhost:${h2}`, trusted, stranger)
 
   // --- certificates that are refused, as fetchSync refuses them
   const expiredUrl: string = `https://localhost:${ports[1]}/`
