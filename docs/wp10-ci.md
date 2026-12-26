@@ -18,7 +18,7 @@ workflow's comments point at.
 | Run | What it runs |
 | --- | --- |
 | A pull request | `lint`, the suite or the part of it [its files need](#scoped-lanes), and the side jobs that read what it changes. Windows, macOS, ARM, graphics, live-postgres, `bootstrap` and `nish-cmp elision` jobs run only when it changes their own code. When the author ran the suite's part with [`npm run ci:local`](#a-receipt-for-checks-already-run), the `test` shards run nothing |
-| A pull request with the `ci:full` label | everything |
+| A pull request with the `ci:full` label | everything, the `runner` job included. The macOS `runtime-net` job is off on every run |
 | `main`, after a merge | no CI and no Interop. `release-pr.yml` still rebuilds the Release PR |
 | The Release PR (`release/next`), once approved | everything: every lane, every platform row, the `runner` job and Interop, with no link result replayed and the crypto benchmarks timed |
 | The release's tag | everything again, unless [the Release PR's run](#the-release-reuses-the-release-prs-run) tested the same tree |
@@ -60,7 +60,7 @@ rule.
 | `bootstrap (<asset>)` | the row's `runner` from `.github/seed-targets.json` | `NISH_BOOTSTRAP=<seed> scripts/bootstrap.sh --verify` — WP19's rolling freeze on each platform with a seed — then `tests/nish/cli.ts` against the stage2 it built. Not created on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
 | `nish-cmp (<asset>)` | the row's `runner` | WP19 G2.1: `tests/nish-cmp.js` compiles the corpus with the last release and with HEAD and requires every byte to match, then `tests/differential/fuzz.js --stage1` does the same for 200 random programs and `--emit-ts` holds them to the TypeScript round trip. Rows only for the Linux (`ubuntu-*`) seeds, and none until the newest release is at or after `cmpSince`. Not created on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
 | `nish-cmp elision (<asset>)` | the row's `runner` | `tests/differential/soundness.js`: the same candidate, linked by the same seed, builds the corpus and 600 generated programs with and without every proof-backed elision, and both must print and exit alike (the generated ones under ASan too). It ran after the byte compare in `nish-cmp` until that job was among the last to finish (330 s of compare and 221 s of elision); beside it, each is about half. Same rows and gating as `nish-cmp`. Not created on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
-| `runner (shard <i>/6)` | Ubuntu, LLVM 18 | **only on the release**: on the Release PR (`release/next`) and on the `v*` tag, where `release.yml`'s `ci` job calls this workflow and `release` needs it, unless the Release PR's dispatched run already tested the tag's tree ([The release reuses the Release PR's run](#the-release-reuses-the-release-prs-run)). It took about 36 runner-minutes a push ([run 44224030613](https://github.com/amritk/nish/actions/runs/44224030613)) for assertions the `test` job makes too; on a push the harness itself is held by the `nishRunner` section's `pop` and `host_import` runs. It builds the compiler from the seed and runs a sixth of the golden corpus through `tests/nish/run.ts`, the harness written in Nish, one process per core (`build/nish-runner --shard <i>/6`, whose `--jobs` defaults to the core count up to 8: four on a hosted runner), linking each `tests/link` program under the profile `tests/run.js` gives it (`tests/speed-link.txt`). A regression in the runner, or in `readdirSync` / `spawnSyncTo` / `monotonicNanos`, fails only here: on the Release PR's run, before the tag is cut (the run `release-lock.yml` dispatches at `release/next` once the Release PR is approved), and otherwise first at the tag |
+| `runner (shard <i>/6)` | Ubuntu, LLVM 18 | **only when a run asks for everything**: on a pull request with the `ci:full` label, on the Release PR (`release/next`) and on the `v*` tag, where `release.yml`'s `ci` job calls this workflow and `release` needs it, unless the Release PR's dispatched run already tested the tag's tree ([The release reuses the Release PR's run](#the-release-reuses-the-release-prs-run)). It took about 36 runner-minutes a push ([run 44224030613](https://github.com/amritk/nish/actions/runs/44224030613)) for assertions the `test` job makes too; on a push the harness itself is held by the `nishRunner` section's `pop` and `host_import` runs. It builds the compiler from the seed and runs a sixth of the golden corpus through `tests/nish/run.ts`, the harness written in Nish, one process per core (`build/nish-runner --shard <i>/6`, whose `--jobs` defaults to the core count up to 8: four on a hosted runner), linking each `tests/link` program under the profile `tests/run.js` gives it (`tests/speed-link.txt`). A regression in the runner, or in `readdirSync` / `spawnSyncTo` / `monotonicNanos`, fails only here: on a `ci:full` run, on the Release PR's run, before the tag is cut (the run `release-lock.yml` dispatches at `release/next` once the Release PR is approved), and otherwise first at the tag |
 | `runtime-net (macos-latest, shard <i>/3)` | macOS (AArch64), LLVM 18 from Homebrew (`llvm@18`) | #358: `runtime/runtime-net.c`'s Darwin branch (kqueue, `SO_NOSIGPIPE`, errno translated to Linux's numbers), run. In shard 1, `node tests/run.js runtime_test` compiles `tests/runtime-test.c` with every runtime source under `-std=c11 -Wall -Wextra -Werror -O2` and runs it, plain and with `-DNISH_THREADS=1 -pthread`; then, in every shard, `node tests/run.js net_ --shard <i>/3` ([shards](#shards-and-time-limits)), which links and runs each program. While `test` runs the whole suite, `scope` adds `--delegate-ir-checks` (`delegate_ir`), which delegates the checks of its compile (goldens, `llvm-as`, `opt`, declares, `--emit-panics`, rejections) to `test`, which makes them on Linux. Each run's summary line and every skip, with its reason, go to the job summary |
 | `scope` | Ubuntu | `node scripts/ci-scope.mjs`: decides which jobs this run needs ([scoped lanes](#scoped-lanes)) and writes one `<lane>=true\|false` output per lane, `examples`, `rows`, the `shards` list, the `plan` of what each shard runs, a receipt's `rest`, and the flags `delegate` and `delegate_ir` pass on |
 | `ci-gate` | Ubuntu | `if: always()`, needs every other job: `node scripts/ci-scope.mjs --gate` fails unless `scope` succeeded, each job it selected succeeded and every other one was skipped ([below](#scoped-lanes)) |
@@ -156,14 +156,15 @@ runs, ...), else `lanes off: <names>; ...` naming each lane that is off, else
 `every lane reads a changed path`. The same line is in that job's summary.
 
 **A job a run does not need is never created.** Every job but `lint`,
-`runner`, `runtime-net` and `ci-gate` has `needs: scope` and an `if:` on what
-`scope` wrote, so GitHub skips it before it takes a machine:
+`runtime-net` and `ci-gate` has `needs: scope` and an `if:` on what `scope`
+wrote, so GitHub skips it before it takes a machine:
 
 | Job | Its `if:` reads |
 | --- | --- |
 | a lane's job | `needs.scope.outputs.<lane> != 'false'` |
 | `test` | `shards != '[]'`, since GitHub refuses an empty matrix; its matrix is `fromJSON(needs.scope.outputs.shards)` |
 | `examples` | `examples != 'false'` |
+| `runner` | `runner != 'false'`; `scope` writes `false` on a pull request without `ci:full` |
 | `seeds` | that `bootstrap`, `nish_cmp` or `elision` is on |
 | `bootstrap`, `nish-cmp`, `nish-cmp-elision` | their lane, and that `seeds` found a row for them |
 | `windows-native` | the `windows` lane, which `scope` writes as `false` unless the whole suite runs: the job runs the programs one of its shards linked |
@@ -323,8 +324,8 @@ fails when:
 - a job that was not selected did anything but skip.
 
 A job whose `if:` reads something `scope` does not decide is listed in the
-step's `EXPECT_SKIP`: `runtime-net`, `runner` off the release, and `bootstrap`
-and the `nish-cmp` jobs when their matrix is empty. `release.yml`'s call and
+step's `EXPECT_SKIP`: `runtime-net`, and `bootstrap` and the `nish-cmp` jobs when their matrix is
+empty. `release.yml`'s call and
 `release-lock.yml`'s dispatch select every job, and `node tests/run.js
 ci-scope` pins that.
 
@@ -1335,10 +1336,9 @@ the offsets.
 ### The release reuses the Release PR's run
 
 `release-lock.yml` dispatches `ci.yml` at `release/next`, and that run selects
-the same jobs a tag's run does: every lane (it is not a `pull_request`), the
-`runner` job, and the gate's expectations, which read only whether the ref
-is the tag or `release/next`. Merging the Release PR then tags the commit that run
-tested, and `release.yml` used to run the whole of `ci.yml` again on it before building
+the same jobs a tag's run does: every lane and the `runner` job (it is not a
+`pull_request`), and so the gate's expectations. Merging the Release PR then
+tags the commit that run tested, and `release.yml` used to run the whole of `ci.yml` again on it before building
 anything. Its `verdict` job now runs `scripts/ci-verdict.mjs` first, with a
 token that adds `actions: read` to `contents: read`. The script takes the newest
 twenty green runs of `ci.yml` dispatched on `release/next` and names the

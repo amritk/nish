@@ -8,6 +8,7 @@
  */
 import type { DatagramOptions } from "./page-datagram.js";
 import type { FetchOptions } from "./page-fetch.js";
+import type { GfxImages } from "./page-gfx-image.js";
 import type { GfxMeshes } from "./page-gfx-mesh.js";
 import type { PageParts } from "./page-parts.js";
 import type { SocketOptions } from "./page-socket.js";
@@ -377,12 +378,14 @@ export declare function frameRuns(runs: ArrayLike<number>, from?: number, to?: n
  * @param storage - the storage views, with `GFX_PASS_STATE`, `GFX_PASS_COMMANDS`, `GFX_PASS_SHADERS`, `GFX_PASS_TARGETS`, `GFX_PASS_COMPUTES` and `GFX_PASS_STORAGES`
  * @param storages - how many storage buffers the page made (0 by default)
  * @param meshes - what `createGfxMeshes` made, which checks each mesh draw and says which shaders take meshes; without it no mesh can be drawn
+ * @param images - what `createGfxImages` made, which says which images a draw may bind; without it none
  * @returns true when the frame's passes can be drawn
  */
 export declare function passesDrawable(
   storage: Record<string, ArrayLike<number>>,
   storages?: number,
   meshes?: Pick<GfxMeshes, "drawable" | "strided"> | null,
+  images?: Pick<GfxImages, "made"> | null,
 ): boolean;
 
 /** What `createGfxPasses` takes. */
@@ -399,6 +402,8 @@ export interface GfxPassesOptions {
   readonly canvasFormat: string;
   /** The app's window options, as `readSettings` holds them: one sample, no depth and no sRGB view by default. */
   readonly window?: { readonly samples: 1 | 4; readonly depth: number; readonly srgb: boolean };
+  /** Where the images go, for the module's imports to call: `images` is set before `setup` runs, for a game that imports `nish/gfx/image`. */
+  readonly lending?: { images?: GfxImages | null };
 }
 
 /** The targets, pipelines and buffers a game's passes draw with, made before its first frame. */
@@ -414,7 +419,8 @@ export interface GfxPasses {
  * calls `setup`, then makes the scene, each declared target, each declared
  * shader's pipeline, the samplers, a 1 by 1 placeholder and the uniform
  * blocks. A game that imports `nish/gfx/mesh` has its meshes uploaded too, by
- * `page-gfx-mesh.mjs`, which is imported for it.
+ * `page-gfx-mesh.mjs`, and one that imports `nish/gfx/image` has its images
+ * made by `page-gfx-image.mjs`; each is imported for the game that needs it.
  *
  * @param options - the device, module, scene size and canvas format
  * @returns the resources `createGfxRenderer` takes as `passes`; a shader that does not compile is marked dead with its message, which `gfxShaderError` reads
