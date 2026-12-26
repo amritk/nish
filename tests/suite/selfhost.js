@@ -1771,6 +1771,9 @@ export const diagnosticsSections = async () => {
       // Not written for one number mode: an f64 prover gap. Under f64 fetch reaches std/crypto/sha3.ts:443 and
       // x25519.ts:544, which the prover discharges only under i32, so this drops the example's f64 gate until #3307.
       ["examples/http-get-json.ts f64", "NL2458"],
+      // The same gap: under f64 the relay reaches std/crypto/sha256.ts:773, sha512.ts:487, std/net/qpack.ts:1165 and
+      // quic.ts:5053. Its f64 warnings are still read, by the `relay` check after the loop below.
+      ["examples/relay/main.ts f64", "NL2458"],
     ])
     // The walker the gate reads `std/` through reaches a module in a subdirectory,
     // proven on a tree of its own so the claim does not wait for one to exist.
@@ -1895,6 +1898,22 @@ export const diagnosticsSections = async () => {
           ? `it does not compile:\n${diagnostics.map(diagnosticLine).join("\n")}${result.stderr}`
           : `${warnings.length} performance warning(s); prove each check away rather than silencing it ` +
               `(.claude/testing.md, "The performance gate"):\n${warnings.map(diagnosticLine).join("\n")}`
+      )
+    }
+
+    // The relay's f64 build is refused strict (PERF_GATE_REFUSED above), which
+    // would leave its performance warnings unread there, so they are read from a
+    // build that allows the panics.
+    {
+      const relay = "examples/relay/main.ts"
+      const out = path.join(buildDir, "perf_gate", "f64_allowed", "relay")
+      const args = [relay, ALLOW_PANICS, "-o", `${out}/`, "--number-mode", "f64", "--json"]
+      const result = await spawnAsync(NISH, withAllowPanics(NISH, args), { cwd: root, encoding: "utf8" })
+      const warnings = diagnosticsOf(result.stdout).filter((d) => d.severity === "performance")
+      check(
+        `performance gate: ${relay} compiles with no performance warning with its panics allowed (--number-mode f64)`,
+        result.status === 0 && warnings.length === 0,
+        `exit ${result.status}\n${warnings.map(diagnosticLine).join("\n")}${result.stderr}`
       )
     }
 
@@ -6312,30 +6331,46 @@ export const faultEvalSections = async () => {
               )
             })
           )
-        // No corpus program hands routerLimitsFault a literal in its own module,
-        // and a caller elsewhere answers unknown, so it is reached by a copy of
-        // its module with calls appended. handlerLimitsFault has no compile-time
-        // answer at all: its argument is a `new HandlerLimits()`, which the
-        // evaluator does not read (docs/wp96-fault-eval.md).
+        // No corpus program hands routerLimitsFault or quicWorkerFault a literal
+        // in its own module, and a caller elsewhere answers unknown, so each is
+        // reached by a copy of its module with calls appended. handlerLimitsFault
+        // has no compile-time answer at all: its argument is a
+        // `new HandlerLimits()`, which the evaluator does not read
+        // (docs/wp96-fault-eval.md).
         const seedDir = path.join(dir, "seed")
-        fs.mkdirSync(seedDir, { recursive: true })
+        // The evaluator reads the two i32 fields, and its record spells no
+        // argument, for the i64 and array fields have no literal it writes back.
+        // So each copy makes one call, and the native probe is given its argument.
+        const quicSeed = (index, count) => {
+          const argument =
+            "{ certificateChain: [new Array<u8>(0)], alpn: ['h3'], signatureScheme: 0, retry: false, congestion: 0, " +
+            "maxData: toI64(0), maxStreamData: toI64(0), maxStreamsBidi: toI64(0), maxStreamsUni: toI64(0), " +
+            "localStreams: toI64(0), maxDatagramFrameSize: toI64(0), maxIdleTimeout: toI64(0), " +
+            "activeConnectionIdLimit: toI64(0), retryTokenLifetime: toI64(0), statelessResetKey: new Array<u8>(0), " +
+            `retryTokenKey: new Array<u8>(0), workerIndex: ${index}, workerCount: ${count} }`
+          return { file: "std/net/quic.ts", calls: [`quicWorkerCheck(${argument})`], argument }
+        }
         const seeds = [
-          [
-            "std/net/router.ts",
-            [
+          quicSeed(1, 4),
+          quicSeed(4, 4),
+          {
+            file: "std/net/router.ts",
+            calls: [
               "routerCheckLimits({ maxPatternBytes: 1024, maxSegments: 32, maxParams: 16, maxRoutes: 4096, maxMethods: 16 })",
               "routerCheckLimits({ maxPatternBytes: 1024, maxSegments: 0, maxParams: 16, maxRoutes: 4096, maxMethods: 16 })",
             ],
-          ],
+            argument: "",
+          },
         ]
         const origin = new Map()
-        for (const [file, calls] of seeds) {
-          const copy = path.join(seedDir, path.basename(file))
+        for (const [i, planted] of seeds.entries()) {
+          const copy = path.join(seedDir, `s${i}`, path.basename(planted.file))
+          fs.mkdirSync(path.dirname(copy), { recursive: true })
           fs.writeFileSync(
             copy,
-            `${readText(file)}\nexport const faultEvalSeed = (): void => {\n${calls.map((c) => `  ${c}\n`).join("")}}\n`
+            `${readText(planted.file)}\nexport const faultEvalSeed = (): void => {\n${planted.calls.map((c) => `  ${c}\n`).join("")}}\n`
           )
-          origin.set(path.relative(root, copy), file)
+          origin.set(path.relative(root, copy), planted)
         }
         const jobs = [
           ...swept.map((name) => {
@@ -6367,7 +6402,9 @@ export const faultEvalSections = async () => {
           const lines = fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n").filter(Boolean) : []
           for (const line of lines) {
             const record = JSON.parse(line)
-            record.module = origin.get(record.module) ?? record.module
+            const planted = origin.get(record.module)
+            record.module = planted?.file ?? record.module
+            record.argument = record.argument || (planted?.argument ?? "")
             // The answer and known bit are part of the key: two compiles that answer
             // one call differently both stay, and at most one can match natively.
             records.set(
@@ -6502,7 +6539,7 @@ export const faultEvalSections = async () => {
           "routerLimitsFault",
           "atomicArrayLengthFault",
           "httpBodyDecoderFault",
-          "http3ServerSizeFault",
+          "quicWorkerFault",
         ]
         check(
           `fault-eval: each of ${known.length} known compile-time fault answers from ${jobs.length} compiles equals the compiled F run natively on the same argument`,

@@ -1,0 +1,9 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/json-format.ts",
+      "line": 130,
+      "reason": "Equivalent: every index asked for is inside `s`, whose length has been checked, so neither the lower bound nor the answer outside `s` is used."
+    }
+  ]
+}

@@ -13,6 +13,7 @@ import {
   RSA_MAX_BITS,
   RSA_MIN_BITS,
   RsaPublicKey,
+  rsaIsRoca,
   rsaParsePublicKey,
   rsaParsePublicKeyBits,
   rsaVerifyPkcs1v15,
@@ -49,6 +50,7 @@ import {
   D_N,
   D_PKCS,
   E_PSS_SHA512,
+  F_PKCS,
   KEY_1023,
   KEY_8192,
   KEY_8193,
@@ -62,8 +64,12 @@ import {
   KEY_E_ONE,
   KEY_E_THREE,
   KEY_EVEN_N,
+  KEY_F,
   MSG,
   N_A_INT,
+  ROCA_LAST,
+  ROCA_NEAR,
+  ROCA_ZERO,
 } from "./vectors";
 
 /** Whether the hex DER `hex` reads as a key. */
@@ -79,6 +85,15 @@ const pkcs = (key: RsaPublicKey | null, sig: string): boolean =>
 /** Whether `sig` verifies as PSS under the key `key`, `hash` and a `saltLen`-byte salt, over `MSG`. */
 const pss = (key: RsaPublicKey | null, hash: i32, saltLen: i32, sig: string): boolean =>
   key !== null && rsaVerifyPss(key, hash, saltLen, fromHex(MSG), fromHex(sig));
+
+/** Whether a key read from the hex DER `hex` has the ROCA fingerprint; a key that does not read fails either way. */
+const roca = (hex: string, expected: boolean): boolean => {
+  const key: RsaPublicKey | null = rsaParsePublicKeyBits(fromHex(hex), 1024);
+  return key !== null && rsaIsRoca(key) === expected;
+};
+
+/** Whether the bare modulus `hex`, too small for a parsed key, has the ROCA fingerprint. */
+const rocaModulus = (hex: string): boolean => rsaIsRoca(new RsaPublicKey(fromHex(hex), [1, 0, 1], RSA_MIN_BITS));
 
 export const runSuite = (): i32 => {
   const t = new Suite("rsa");
@@ -190,6 +205,25 @@ export const runSuite = (): i32 => {
   const keyE: RsaPublicKey | null = rsaParsePublicKeyBits(fromHex(KEY_E), 1024);
   t.ok("PSS SHA-512 verifies under a 1024-bit key", pss(keyE, RSA_HASH_SHA512, 0, E_PSS_SHA512));
   t.ok("a salt too long for a 1024-bit key and SHA-512 is refused", !pss(keyE, RSA_HASH_SHA512, 100, E_PSS_SHA512));
+
+  // --- The ROCA fingerprint -------------------------------------------------------
+  // A key with it is accepted: `rsaIsRoca` tells the caller, and nothing refuses.
+  t.ok("a ROCA key reads", parses(KEY_F));
+  t.ok("a ROCA key's signature verifies", pkcs(rsaParsePublicKey(fromHex(KEY_F)), F_PKCS));
+  t.ok("a ROCA key has the fingerprint", roca(KEY_F, true));
+  t.ok("key A has no ROCA fingerprint", roca(KEY_A, false));
+  t.ok("key B has no ROCA fingerprint", roca(KEY_B, false));
+  t.ok("key C has no ROCA fingerprint", roca(KEY_C, false));
+  t.ok("key E has no ROCA fingerprint", roca(KEY_E, false));
+  t.ok("a modulus that is the last power for every prime has the fingerprint", rocaModulus(ROCA_LAST));
+  const width: i32 = toI32(ROCA_LAST.length);
+  t.ok("there is one near miss for each of the 17 primes", toI32(ROCA_NEAR.length) === 17 * width);
+  for (let i: i32 = 0; i < 17; i++) {
+    const hex: string = ROCA_NEAR.slice(i * width, (i + 1) * width);
+    t.ok(`near miss ${i}, off the powers for one prime alone, has no fingerprint`, !rocaModulus(hex));
+  }
+  t.ok("a modulus that a prime divides has no fingerprint", !rocaModulus(ROCA_ZERO));
+  t.ok("an empty modulus has no fingerprint", !rocaModulus(""));
 
   return t.done();
 };
