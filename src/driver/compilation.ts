@@ -152,6 +152,7 @@ import {
   PACKAGE_ROOT_SEGMENT,
   packageDirOf,
   packageNameOf,
+  packageSymbolPrefix,
   parseBareSpecifier,
   ROOT_PACKAGE,
 } from "./packages"
@@ -191,6 +192,7 @@ import {
   VERSION,
 } from "./branding"
 import {
+  grantPlace,
   ENGINE_TOO_OLD,
   ENGINE_UNREADABLE,
   MANIFEST_FOUND,
@@ -232,6 +234,7 @@ import {
 import { STRING_STD_SPECIFIER } from "../features/builder/builder"
 import { BUILDER_WASM_MESSAGE, builderFindings, threadMakerMessage } from "../features/builder/check"
 import { BUILDER_TEXT } from "../features/builder/module"
+import { refuseCGlobals } from "../features/module-storage/c-global-rules"
 import { twinMismatch } from "../features/module-storage/twins"
 import {
   HOST_IMPORT_MODULE,
@@ -284,7 +287,7 @@ import {
 import { isChildMaker, regionRoleOf } from "../features/region/check"
 import { RuntimeTable } from "../codegen/runtime"
 import { exposeMessages, FreshResults, secretNeedMessage } from "../features/secret/secret"
-import { jsonQuote, splitByte, StringBuilder } from "../support/strings"
+import { compareStrings, jsonQuote, splitByte, StringBuilder } from "../support/strings"
 import { TypeTable } from "../checker/types"
 import { columnOf, lineOf } from "../syntax/lexer"
 import { validate } from "../checker/validator"
@@ -355,16 +358,24 @@ export class PackageCopy {
   name: string
   dir: string
   realDir: string
-  /** The directory its modules are named under: `dir`, or `realDir` spelled like it when a link is in the way. */
-  namedDir: string
   version: string
 
-  constructor(name: string, dir: string, realDir: string, namedDir: string, version: string) {
+  constructor(name: string, dir: string, realDir: string, version: string) {
     this.name = name
     this.dir = dir
     this.realDir = realDir
-    this.namedDir = namedDir
     this.version = version
+  }
+}
+
+/** The package a module is in: its name, and its real directory, which is `""` for the root package. */
+class PackageOwner {
+  name: string
+  dir: string
+
+  constructor(name: string, dir: string) {
+    this.name = name
+    this.dir = dir
   }
 }
 
@@ -407,13 +418,6 @@ export class ModuleUnit {
   name: string
   source: SourceFile
   file: Node
-  nodeCount: i32
-  /** The entry module; the only one allowed to declare `export function main`. */
-  isEntry: boolean
-  /** Phase 0 refused it: nothing after that ran on it, and nothing it imports was loaded. */
-  refused: boolean
-  /** Pass 1a or pass 1 reported something here, so what it imports goes unreported (`settleLoad`). */
-  signaturesFailed: boolean
   /**
    * The package this module belongs to (WP21 S1, `src/driver/packages.ts`); `""` for
    * the root package, which is where every module of a single-package program
@@ -423,6 +427,20 @@ export class ModuleUnit {
    * whose name is not its path.
    */
   packageName: string
+  /**
+   * The real directory of the package this module's file is in
+   * (`Compilation.settleOwner`), or `""` for a module of the root package
+   * or the standard library. A grant follows this and not `packageName`, which
+   * any directory under some `node_modules` can carry.
+   */
+  packageDir: string
+  /**
+   * Every absolute path an import or a root reached this module by, and every
+   * package name one stated for it, so who owns it does not depend on which of
+   * them loaded it.
+   */
+  spellings: string[]
+  stated: string[]
   checker: Checker
   parents: ParentTable
   /** Specifier text -> index into `Compilation.modules`, for this importer. */
@@ -438,6 +456,20 @@ export class ModuleUnit {
    * `check` reports the ones a Nish module imports, and only those.
    */
   hostRefusals: HostRefusal[]
+  nodeCount: i32
+  /** The entry module; the only one allowed to declare `export function main`. */
+  isEntry: boolean
+  /** Phase 0 refused it: nothing after that ran on it, and nothing it imports was loaded. */
+  refused: boolean
+  /** Pass 1a or pass 1 reported something here, so what it imports goes unreported (`settleLoad`). */
+  signaturesFailed: boolean
+  /**
+   * Whether the module is in no package's directory at all, neither the root's
+   * nor a dependency's (`Compilation.settleOwner`): it is compiled as the root
+   * package's, and a dependency that uses it is charged for what it uses
+   * (`OutsideReach`).
+   */
+  outside: boolean
 
   constructor(
     path: string,
@@ -456,6 +488,10 @@ export class ModuleUnit {
     this.nodeCount = nodeCount
     this.isEntry = isEntry
     this.packageName = packageName
+    this.packageDir = ""
+    this.outside = false
+    this.spellings = []
+    this.stated = []
     this.checker = checker
     this.parents = new ParentTable(file, nodeCount)
     this.resolved = new StringMap()
@@ -544,6 +580,8 @@ export class Compilation {
    */
   packageIndex: StringMap
   packageCopies: PackageCopy[]
+  /** The `node_modules/<name>` directories a path reached, imported by name or not (`noteReached`). */
+  packagePlaces: PackageOwner[]
   /**
    * The pairs of a module and its twin this build has met: its wasm32 twin
    * (WP89 S6) or its Windows one (WP79 S4). Entry `k` is the file this build
@@ -637,12 +675,12 @@ export class Compilation {
   /** The analysis units the fixpoint ran over, in `modules` order. */
   analysisUnits: AnalysisUnit[]
   /**
-   * The package directory the entry lives in, and so the one that *is* the
-   * root package (WP21 S1). A module sharing it is the program's own code and
-   * carries no symbol prefix; a module under some other `node_modules/<name>`
-   * is a dependency and carries that package's.
+   * The real directories that *are* the root package (WP21 S1): `siteRoot`,
+   * and the `node_modules/<name>` the entry lives in when it lives in one. A
+   * module whose nearest package directory is one of them is the program's own
+   * code and carries no symbol prefix (`settleOwner`).
    */
-  rootPackageDir: string
+  rootDirs: string[]
   /**
    * The directory a failure's `location` names a program module from: the
    * root package's, the `package.json` nearest above the entry, or the
@@ -678,6 +716,8 @@ export class Compilation {
    */
   grantNames: string[]
   grantMasks: i32[]
+  /** Beside `grantNames`: the one directory each grant is for (`rootPackageDirFor`), `""` when it is for none. */
+  grantDirs: string[]
   /**
    * WP40 §2a: the part of each grant (beside `grantNames`) given only with
    * arguments, and every argument, flat: its grant's place in `grantNames`,
@@ -716,6 +756,7 @@ export class Compilation {
     this.twinTargets = []
     this.twinsCompared = new StringSet()
     this.packageCopies = []
+    this.packagePlaces = []
     const cwd = realPath(".")
     this.workingDir = cwd ?? ""
     this.unreadableRoot = ""
@@ -730,7 +771,7 @@ export class Compilation {
     this.compactNames = new StringSet()
     this.facts = null
     this.analysisUnits = []
-    this.rootPackageDir = ""
+    this.rootDirs = []
     this.siteRoot = ""
     this.panicScope = []
     this.panicListed = []
@@ -739,6 +780,7 @@ export class Compilation {
     this.netRings = 1
     this.grantNames = []
     this.grantMasks = []
+    this.grantDirs = []
     this.grantScoped = []
     this.grantArgOwners = []
     this.grantArgCaps = []
@@ -775,37 +817,213 @@ export class Compilation {
   }
 
   /**
-   * Which package a module is in (WP21 S1). Everything that shares the entry's
-   * package directory is the root package — for an ordinary program that is
-   * "no package directory at all", so every module of it is — and everything
-   * under some other `node_modules/<name>` is that package.
+   * Whose file a module is as far as its own path says (WP21 S1): everything
+   * under some `node_modules/<name>` but the entry's own is that package's,
+   * and the rest is the root's. It is what a syntax error is reported with;
+   * `settleOwner` has the last word once every module is loaded.
    *
    * Comparing directories rather than names is what stops a compiler invoked
    * on a file that is itself inside `node_modules/<pkg>` from treating its own
    * entry as one of its dependencies.
-   *
-   * A path with no `node_modules/<name>` in it may still be inside a package:
-   * one reached through a link is named by its real directory, which a
-   * workspace keeps anywhere (`node_modules/foo -> ../packages/foo`). So such
-   * a path is first looked for under the real directory of every package the
-   * program has resolved, the deepest first, and only when none holds it is
-   * it the root package's. Without that, a linked package's own relative
-   * imports joined the root package and clashed with it.
    */
-  packageOf(modulePath: string): string {
-    const dir = packageDirOf(modulePath)
-    if (dir.length > 0) {
-      return dir === this.rootPackageDir ? ROOT_PACKAGE : packageNameOf(modulePath)
-    }
-    let found = ROOT_PACKAGE
-    let depth = 0
-    for (const copy of this.packageCopies) {
-      if (copy.namedDir.length > depth && modulePath.startsWith(`${copy.namedDir}/`)) {
-        found = copy.name
-        depth = copy.namedDir.length
+  packageOwner(modulePath: string): string {
+    const spelled = resolvePath(this.workingDir, modulePath)
+    const installed = packageDirOf(spelled)
+    return installed.length === 0 || this.rootDirs.indexOf(this.identityOf(installed)) >= 0
+      ? ROOT_PACKAGE
+      : packageNameOf(spelled)
+  }
+
+  /**
+   * Record one way module `unit` was reached: the path as spelled, the
+   * `node_modules/<name>` that path is under, which is a package of the
+   * program whether or not anything imports it by name, and the package name
+   * the specifier stated, if it did.
+   */
+  noteReached(unit: ModuleUnit, name: string, stated: string): void {
+    const spelled = resolvePath(this.workingDir, name)
+    if (unit.spellings.indexOf(spelled) < 0) {
+      unit.spellings.push(spelled)
+      const installed = packageDirOf(spelled)
+      if (installed.length > 0) {
+        this.packagePlaces.push(new PackageOwner(packageNameOf(spelled), this.identityOf(installed)))
       }
     }
-    return found
+    if (stated.length > 0 && unit.stated.indexOf(stated) < 0) {
+      unit.stated.push(stated)
+    }
+  }
+
+  /**
+   * The dependency whose real directory is `real`, or null. A directory linked
+   * under two names answers the first of them in name order, so the answer is
+   * the same whichever is imported first.
+   */
+  dependencyAt(real: string): PackageOwner | null {
+    let name = ""
+    for (const place of this.packagePlaces) {
+      if (place.dir === real && (name.length === 0 || compareStrings(place.name, name) < 0)) {
+        name = place.name
+      }
+    }
+    for (const copy of this.packageCopies) {
+      if (copy.realDir === real && (name.length === 0 || compareStrings(copy.name, name) < 0)) {
+        name = copy.name
+      }
+    }
+    return name.length === 0 ? null : new PackageOwner(name, real)
+  }
+
+  /**
+   * The dependency a file at the absolute path `path` is in: the nearest
+   * directory above it that is a dependency's, each taken by its real path.
+   * Null when there is none, or when the root package's directory is nearer.
+   */
+  dependencyAbove(path: string): PackageOwner | null {
+    let dir = dirname(path)
+    let above = dirname(dir)
+    while (dir !== above) {
+      const real = this.identityOf(dir)
+      if (this.rootDirs.indexOf(real) >= 0) {
+        return null
+      }
+      const owner = this.dependencyAt(real)
+      if (owner !== null) {
+        return owner
+      }
+      dir = above
+      above = dirname(dir)
+    }
+    return null
+  }
+
+  /**
+   * Whether the file at the real path `real`, in no dependency's directory, is
+   * the root package's: the nearest `package.json` above it is the root's, or
+   * there is none and it is below the root's directory.
+   */
+  underRoot(real: string): boolean {
+    const manifest = this.manifestDirAbove(real)
+    if (manifest !== null) {
+      return this.rootDirs.indexOf(this.identityOf(manifest)) >= 0
+    }
+    return this.rootDirs.some((dir) => real.startsWith(`${dir}/`))
+  }
+
+  /**
+   * Put every module in the package it belongs to, once the whole program is
+   * loaded and every package directory is known: the answer is read off where
+   * the files are, so it is the same for every order of the imports. A private
+   * struct's own symbol starts with its module's prefix, so this runs before
+   * `qualifyClashingStructs`.
+   */
+  settleOwners(): void {
+    if (this.packagePlaces.length === 0 && this.packageCopies.length === 0) {
+      return
+    }
+    for (const unit of this.modules) {
+      if (!isStdModule(this.libraryRoot(), unit.name, unit.path)) {
+        this.settleOwner(unit)
+        unit.checker.program.symbolPrefix = packageSymbolPrefix(unit.packageName)
+      }
+    }
+  }
+
+  /**
+   * `settleOwners` for one module. In order: the entry is the root package's;
+   * a file inside a dependency's real directory is that dependency's, whoever
+   * imports it; a file that is itself a link belongs to the dependency it is
+   * spelled under; and a file whose nearest `package.json` is the root's is
+   * the root's. A file in none of them is `outside`.
+   *
+   * What cannot be placed is given no grant: a file spelled under two
+   * dependencies, or named by a package specifier and in no package's
+   * directory, is a dependency's at a directory no grant is for, unless what
+   * the specifier names is a link to the root package itself.
+   */
+  settleOwner(unit: ModuleUnit): void {
+    const real = this.identityOf(unit.path)
+    let owner = unit.isEntry ? new PackageOwner(ROOT_PACKAGE, "") : this.dependencyAbove(real)
+    if (owner === null) {
+      for (const spelled of unit.spellings) {
+        const found = this.dependencyAbove(spelled)
+        if (found !== null && owner === null) {
+          owner = found
+        } else if (found !== null && owner !== null && found.dir !== owner.dir) {
+          const name: string = compareStrings(found.name, owner.name) < 0 ? found.name : owner.name
+          owner = new PackageOwner(name, dirname(real))
+        }
+      }
+    }
+    if (owner === null) {
+      for (const name of unit.stated) {
+        if (owner === null || compareStrings(name, owner.name) < 0) {
+          owner = new PackageOwner(name, this.linkedRootDir(real))
+        }
+      }
+    }
+    unit.outside = owner === null && !this.underRoot(real)
+    const settled = owner ?? new PackageOwner(ROOT_PACKAGE, "")
+    unit.packageName = settled.name
+    unit.packageDir = settled.dir
+    unit.checker.program.packageName = settled.name
+    unit.source.dependency = ""
+    unit.source.dependencyVersion = ""
+    this.markDependency(unit.source, settled.name, unit.path)
+  }
+
+  /** The root package's real directory when a bare import links to it and `real` is inside, else the file's own. */
+  linkedRootDir(real: string): string {
+    for (const copy of this.packageCopies) {
+      if (this.rootDirs.indexOf(copy.realDir) >= 0 && real.startsWith(`${copy.realDir}/`)) {
+        return copy.realDir
+      }
+    }
+    return dirname(real)
+  }
+
+  /**
+   * The real directory of the package `name` is to the root package: what a
+   * bare import of it beside the root's `package.json` reaches, or `""` when
+   * nothing does. A directory with no `package.json` is no package to a bare
+   * import, though a relative one can load it, so for that the root's own
+   * `node_modules/<name>` is taken as it is. A grant the root writes for `name`
+   * is for this directory alone, so a name the root cannot resolve is granted
+   * nothing.
+   */
+  rootPackageDirFor(name: string): string {
+    const dir = this.findPackageDir(this.siteRoot, name)
+    if (dir !== null) {
+      return this.identityOf(dir)
+    }
+    return realPath(joinPath([this.siteRoot, PACKAGE_ROOT_SEGMENT, name])) ?? ""
+  }
+
+  /** Whether the package at the real directory `dir` is the one the root's grants for `name` are for. */
+  isRootsPackage(name: string, dir: string): boolean {
+    return this.rootPackageDirFor(name) === dir
+  }
+
+  /**
+   * Dependency `name`, found at the real directory `dir`, as a refusal names
+   * it: the name alone when it is the root's own, and otherwise with the
+   * directory it is at and the one the root's grants are for.
+   */
+  dependencyLabel(name: string, dir: string): string {
+    const own = this.rootPackageDirFor(name)
+    if (own === dir) {
+      return `\`${name}\``
+    }
+    const at = `\`${name}\` at \`${this.shownDir(dir)}\``
+    return own.length === 0
+      ? `${at} (the root package resolves no \`${name}\`)`
+      : `${at} (the root package's \`${name}\` is \`${this.shownDir(own)}\`)`
+  }
+
+  /** A real directory as a message shows it: from the root package's, which is `.`, as the hops of a chain are. */
+  shownDir(dir: string): string {
+    const shown = relativePath(this.identityOf(this.siteRoot), dir)
+    return shown.length === 0 ? "." : shown
   }
 
   /**
@@ -891,10 +1109,11 @@ export class Compilation {
    * 0 and declares its names (pass 1a), for every root before any goes
    * further: which private classes need a symbol of their own (WP57 S3d) is a
    * question about the whole program, and a type id has to be settled before
-   * an annotation is resolved to it. Then, root by root, `collectRoot` binds
-   * the imported types and collects the signatures. What discovering a root
-   * reported is held aside until its turn, so the report is the one a load of
-   * the roots one after another makes.
+   * an annotation is resolved to it. `settleOwners` puts each module in its
+   * package first, since that symbol carries the package's. Then, root by
+   * root, `collectRoot` binds the imported types and collects the signatures.
+   * What discovering a root reported is held aside until its turn, so the
+   * report is the one a load of the roots one after another makes.
    */
   loadAll(roots: string[], keepGoing: boolean): boolean {
     if (roots.length > 0 && this.modules.length === 0) {
@@ -902,6 +1121,7 @@ export class Compilation {
     }
     const self = this
     const loads = roots.map((root) => self.discoverRoot(root))
+    this.settleOwners()
     this.qualifyClashingStructs()
     let loaded = true
     for (const load of loads) {
@@ -1115,7 +1335,8 @@ export class Compilation {
   discover(path: string, name: string, packageOverride: string): boolean {
     const identity = this.identityOf(path)
     const at = this.byPath.get(identity, -1)
-    if (at >= 0) {
+    if (at >= 0 && at < this.modules.length) {
+      this.noteReached(this.modules[at], name, packageOverride)
       return true
     }
     const own = identity === this.builderIdentity
@@ -1138,13 +1359,17 @@ export class Compilation {
     const source = new SourceFile(name, read === null ? this.tzdataText(name, path, text) : read.text)
     const isEntry = this.modules.length === 0
     if (isEntry) {
-      this.rootPackageDir = packageDirOf(name)
       const manifest = this.manifestDirAbove(path)
       this.siteRoot = manifest ?? dirname(normalizePath(path))
+      this.rootDirs.push(this.identityOf(this.siteRoot))
+      const installed = packageDirOf(resolvePath(this.workingDir, name))
+      if (installed.length > 0) {
+        this.rootDirs.push(this.identityOf(installed))
+      }
     }
     // Whose file this is, settled before anything can report against it, so a
     // dependency's syntax error says it is the dependency's too (WP21 S3).
-    const packageName = packageOverride.length > 0 ? packageOverride : this.packageOf(name)
+    const packageName = packageOverride.length > 0 ? packageOverride : this.packageOwner(name)
     this.markDependency(source, packageName, path)
     if (read !== null && read.problem.length > 0) {
       this.sink.report(source, read.start, read.end, read.problem)
@@ -1237,6 +1462,7 @@ export class Compilation {
     recordOverloads(checker.ctx, file)
     const unit = new ModuleUnit(path, name, source, file, parser.nodeCount, isEntry, checker, packageName)
     unit.hostRefusals = refusals
+    this.noteReached(unit, name, packageOverride)
     // WP29 P1 (wp20 §8c.3): a program that imports `nish/threads` is compiled
     // with `--threads`, because every worker a region starts bumps an arena of
     // its own. It is a soundness requirement rather than a default: the rules
@@ -1290,7 +1516,7 @@ export class Compilation {
     // anything pass 1 recorded.
     unit.signaturesFailed = this.sink.count() > beforeNames
     const signaturesFailed = unit.signaturesFailed && !this.dumpOnly
-    const dir = dirname(path)
+    const dir = isEntry ? dirname(path) : this.importDir(path)
     let ok = true
     // There is one binding per imported name, and `unit.resolved` only learns a
     // specifier that resolved, so `import { x, y } from "dep"` used to report a
@@ -1415,7 +1641,7 @@ export class Compilation {
    * `resolveSpecifier` answers, except that a relative import from a library
    * module that lands inside the library's `std/` is answered as its
    * `nish/` spelling (#3331). A relative specifier names no package, and a
-   * checkout's `std/` path has no `node_modules`, so `packageOf` put such a
+   * checkout's `std/` path has no `node_modules`, so `settleOwner` puts such a
    * module in the root package: its symbols lost their `nish.` prefix, so its
    * exports collided with the program's own, and the package rules a `nish`
    * module is held to did not hold it (std/ now spells frame.wasm32.ts's
@@ -1620,6 +1846,42 @@ export class Compilation {
   }
 
   /**
+   * `real`, the real directory of `dir`, when a link is in the way of `dir`,
+   * spelled as `dir` was: relative to the working directory when it was
+   * relative. Null when `dir` is reached through no link.
+   */
+  linkedDir(dir: string, real: string): string | null {
+    if (this.workingDir.length === 0 || real === resolvePath(this.workingDir, dir)) {
+      return null
+    }
+    return dir.startsWith("/") ? real : relativePath(this.workingDir, real)
+  }
+
+  /**
+   * The directory the imports of the module at `path` are resolved from: the
+   * one it is spelled in, except that a package reached through a link is its
+   * real directory, as `resolveBareSpecifier` has it. So one package's imports
+   * find the same files whether it was reached by name or by a path first. A
+   * link inside a package, to a file or to a directory that is no package,
+   * stays as it is spelled.
+   */
+  importDir(path: string): string {
+    const dir = dirname(normalizePath(path))
+    if (this.linkedDir(dir, this.identityOf(dir)) === null) {
+      return dirname(path)
+    }
+    for (const found of [this.manifestDirAbove(path) ?? "", packageDirOf(dir)]) {
+      if (found.length > 0 && found !== this.siteRoot && (dir === found || dir.startsWith(`${found}/`))) {
+        const real = this.linkedDir(found, this.identityOf(found))
+        if (real !== null) {
+          return normalizePath(`${real}${dir.substring(found.length)}`)
+        }
+      }
+    }
+    return dirname(path)
+  }
+
+  /**
    * The file one import specifier names, and the package it puts that file in.
    *
    * Four forms, in the order they are recognised: `nish:x` is a builtin and
@@ -1788,10 +2050,7 @@ export class Compilation {
     // is spelled the way the walk was, relative to the working directory when
     // that was relative, so a name never carries where the checkout sits.
     const identity = this.identityOf(foundDir)
-    let packageDir = foundDir
-    if (this.workingDir.length > 0 && identity !== resolvePath(this.workingDir, foundDir)) {
-      packageDir = foundDir.startsWith("/") ? identity : relativePath(this.workingDir, identity)
-    }
+    const packageDir = this.linkedDir(foundDir, identity) ?? foundDir
     const manifestPath = joinPath([packageDir, "package.json"])
     const mode = this.opts.numberMode === NUMBER_MODE_F64 ? "f64" : "i32"
     const otherMode = mode === "f64" ? "i32" : "f64"
@@ -1809,7 +2068,7 @@ export class Compilation {
     const seen = this.packageIndex.get(parsed.name, -1)
     if (seen < 0) {
       this.packageIndex.set(parsed.name, this.packageCopies.length)
-      this.packageCopies.push(new PackageCopy(parsed.name, foundDir, identity, packageDir, version))
+      this.packageCopies.push(new PackageCopy(parsed.name, foundDir, identity, version))
     } else if (this.packageCopies[seen].realDir !== identity) {
       const first = this.packageCopies[seen]
       failed.error = `Package \`${parsed.name}\` is at two places, ${first.dir} (${describeVersion(first.version)}) and ${foundDir} (${describeVersion(version)}): ${LANGUAGE} compiles one copy of a package per program, so every import of it has to reach the same directory`
@@ -2256,6 +2515,7 @@ export class Compilation {
     }
     spellCSymbolsApart(checked, this.opts.strictExports)
     this.rejectForeignShadows()
+    refuseCGlobals(checked, this.table, this.opts.strictExports, this.opts.threads, this.sink)
     if (this.sink.hasErrors()) {
       return false
     }
@@ -2681,7 +2941,8 @@ export class Compilation {
    * `grantNames` and `grantMasks`, refused the same way: the wrong shape
    * (NL3041), a name that is no capability (NL3033) and one that is not gated
    * (NL3042). A grant may name `unsafe`, and may name a package the program
-   * does not load.
+   * does not load. Each is for the one directory `rootPackageDirFor` answers,
+   * kept beside it in `grantDirs`.
    */
   readCapabilityPolicy(source: SourceFile | null, nish: NishManifest | null): void {
     if (source === null || nish === null) {
@@ -2728,6 +2989,7 @@ export class Compilation {
     let k = 0
     while (k < policy.grantees.length && k < policy.grants.length) {
       this.grantNames.push(policy.grantees[k])
+      this.grantDirs.push(this.rootPackageDirFor(policy.grantees[k]))
       this.grantMasks.push(this.grantMask(source, policy.grants[k], this.grantNames.length - 1))
       k = k + 1
     }
@@ -3030,6 +3292,17 @@ export class Compilation {
   }
 
   /**
+   * The place in `grantNames` of the grant that covers dependency `p` of
+   * `reach`, or -1: the grant for the directory the dependency is at (`grantPlace`).
+   */
+  grantOf(reach: DependencyReach, p: i32): i32 {
+    if (p < 0 || p >= reach.names.length || p >= reach.dirs.length) {
+      return -1
+    }
+    return grantPlace(this.grantNames, this.grantDirs, reach.names[p], reach.dirs[p])
+  }
+
+  /**
    * WP40: refuse a dependency's gated capabilities -- `ffi`, `net`,
    * `process.spawn` and `unsafe` -- that the root package's
    * `"nish".capabilities.dependencies` does not grant it
@@ -3041,7 +3314,8 @@ export class Compilation {
    * dependency's first function, in source order, that reaches it; the sink
    * prints them by position, like every diagnostic. No flag grants anything here, and a
    * grant never widens the root's own policy, which `refuseCapabilities` has
-   * already applied.
+   * already applied. A grant is for the directory the root resolves its name
+   * to (`grantOf`): another package of that name has none.
    */
   refuseDependencyCapabilities(): void {
     const reach = dependencyPackages(this)
@@ -3050,12 +3324,13 @@ export class Compilation {
     }
     const facts = this.analyze()
     const index = functionIndex(this, facts)
-    dependencyMasks(reach, index)
+    dependencyMasks(reach, index, facts)
     const gated = gatedCapabilities()
     let p = 0
-    while (p < reach.names.length && p < reach.masks.length) {
+    while (p < reach.names.length && p < reach.masks.length && p < reach.dirs.length) {
       const name = reach.names[p]
-      const g = this.grantNames.indexOf(name)
+      const dir = reach.dirs[p]
+      const g = this.grantOf(reach, p)
       const granted = g >= 0 && g < this.grantMasks.length ? this.grantMasks[g] : 0
       const refused = reach.masks[p] & gated & ~granted
       let c = 0
@@ -3069,7 +3344,7 @@ export class Compilation {
             for (const hop of chain) {
               hops.push(`${hop.at} calls ${hop.calls}`)
             }
-            this.reportDependencyRefusal(source, site, name, chain[0].caller, c, hops)
+            this.reportDependencyRefusal(source, site, name, dir, chain[0].caller, c, hops)
           }
         }
         c = c + 1
@@ -3343,21 +3618,30 @@ export class Compilation {
     return true
   }
 
-  /** The refusal of dependency `name`'s capability `c`, a method of its own for the reason `reportRefusal` is. */
+  /**
+   * The refusal of dependency `name`'s capability `c`, a method of its own for
+   * the reason `reportRefusal` is. The grant it suggests would change nothing
+   * for a package the root does not resolve `name` to, so there it says when
+   * one does.
+   */
   reportDependencyRefusal(
     source: SourceFile,
     site: Node,
     name: string,
+    dir: string,
     caller: string,
     c: i32,
     hops: string[]
   ): void {
     const cap = capabilityName(c)
+    const limit = this.isRootsPackage(name, dir)
+      ? ""
+      : `, which covers it only once the root package resolves \`${name}\` to that directory`
     this.sink.report(
       source,
       site.start,
       site.end,
-      `the dependency \`${name}\` reaches \`${cap}\` through \`${caller}\`, which the root package does not grant it; grant it with "${PACKAGE_CONDITION}": { "capabilities": { "dependencies": { ${jsonQuote(name)}: ["${cap}"] } } } — the chain that reaches it: ${hops.join(", ")}`
+      `the dependency ${this.dependencyLabel(name, dir)} reaches \`${cap}\` through \`${caller}\`, which the root package does not grant it; grant it with "${PACKAGE_CONDITION}": { "capabilities": { "dependencies": { ${jsonQuote(name)}: ["${cap}"] } } }${limit} — the chain that reaches it: ${hops.join(", ")}`
     )
   }
 
@@ -3392,9 +3676,9 @@ export class Compilation {
   refuseNarrowLiteral(reach: DependencyReach, literal: LiteralReach): void {
     const spawn = capabilityIndex("process.spawn")
     const net = capabilityIndex("net")
-    const p = literal.module < reach.packageOf.length ? reach.packageOf[literal.module] : -1
+    const p = literal.pkg
     const name = p >= 0 && p < reach.names.length ? reach.names[p] : ""
-    const g = this.grantNames.indexOf(name)
+    const g = this.grantOf(reach, p)
     const values = this.grantArguments(g, literal.cap, false)
     const texts = this.grantArguments(g, literal.cap, true)
     let covered = values.length === 0
@@ -3404,7 +3688,7 @@ export class Compilation {
       const relative = literal.value.indexOf("/") > 0
       let found: string | null = null
       if (!relative) {
-        found = findProgram(literal.value, this.rootPackageDir)
+        found = findProgram(literal.value, "")
       }
       covered =
         relative ||
@@ -3494,14 +3778,15 @@ export class Compilation {
     const reach = dependencyPackages(this)
     const facts = this.analyze()
     const index = functionIndex(this, facts)
-    dependencyMasks(reach, index)
+    dependencyMasks(reach, index, facts)
+    const rows = this.lockRows(reach)
     if (text === null) {
       const scoped: i32[] = []
       const argRows: i32[] = []
       const argTexts: string[] = []
       let q = 0
       while (q < reach.names.length) {
-        const g = this.grantNames.indexOf(reach.names[q])
+        const g = this.grantOf(reach, q)
         scoped.push(g >= 0 && g < this.grantScoped.length ? this.grantScoped[g] : 0)
         let j = 0
         while (j < this.grantArgOwners.length && j < this.grantArgTexts.length) {
@@ -3513,7 +3798,7 @@ export class Compilation {
         }
         q = q + 1
       }
-      this.capabilityLockText = capabilityLockText(reach.names, reach.masks, scoped, argRows, argTexts)
+      this.capabilityLockText = capabilityLockText(rows, reach.masks, scoped, argRows, argTexts)
       return
     }
     const source = new SourceFile(this.capabilityLockPath, text)
@@ -3528,12 +3813,13 @@ export class Compilation {
       return
     }
     let p = 0
-    while (p < reach.names.length && p < reach.masks.length) {
+    while (p < reach.names.length && p < reach.masks.length && p < reach.dirs.length && p < rows.length) {
       const name = reach.names[p]
-      const row = lock.names.indexOf(name)
+      const depDir = reach.dirs[p]
+      const row = lock.names.indexOf(rows[p])
       const recorded = row >= 0 && row < lock.masks.length ? lock.masks[row] : 0
       const grown = reach.masks[p] & ~recorded
-      const g = this.grantNames.indexOf(name)
+      const g = this.grantOf(reach, p)
       let c = 0
       while (c < CAPABILITY_COUNT) {
         const widened =
@@ -3553,9 +3839,9 @@ export class Compilation {
               hops.push(`${hop.at} calls ${hop.calls}`)
             }
             if (widened.length > 0) {
-              this.reportArgumentGrowth(at, site, name, c, widened, lock, row)
+              this.reportArgumentGrowth(at, site, name, depDir, c, widened, lock, row)
             } else {
-              this.reportLockGrowth(at, site, name, chain[0].caller, c, hops)
+              this.reportLockGrowth(at, site, name, depDir, chain[0].caller, c, hops)
             }
           }
         }
@@ -3563,6 +3849,36 @@ export class Compilation {
       }
       p = p + 1
     }
+  }
+
+  /**
+   * The key of each dependency's row in the capability lockfile, beside
+   * `reach.names`. The only package of a name the program loads is keyed by
+   * the name, wherever it is, so a lockfile written before rows had
+   * directories stays valid. When it loads more, the one the root resolves
+   * the name to keeps the name, and any other is keyed `name@./path`, its
+   * directory from the root package's, so two packages of one program never
+   * share a row.
+   */
+  lockRows(reach: DependencyReach): string[] {
+    const rows: string[] = []
+    let p = 0
+    while (p < reach.names.length && p < reach.dirs.length) {
+      rows.push(this.lockRow(reach, reach.names[p], reach.dirs[p]))
+      p = p + 1
+    }
+    return rows
+  }
+
+  /** `lockRows` for the package `name` at `dir`. */
+  lockRow(reach: DependencyReach, name: string, dir: string): string {
+    let copies = 0
+    for (const other of reach.names) {
+      if (other === name) {
+        copies = copies + 1
+      }
+    }
+    return copies === 1 || this.isRootsPackage(name, dir) ? name : `${name}@./${this.shownDir(dir)}`
   }
 
   /**
@@ -3589,6 +3905,7 @@ export class Compilation {
     source: SourceFile,
     site: Node,
     name: string,
+    dir: string,
     c: i32,
     widened: string,
     lock: CapabilityLock,
@@ -3601,7 +3918,7 @@ export class Compilation {
       source,
       site.start,
       site.end,
-      `the dependency \`${name}\` is granted ${now}, past the arguments \`${capabilityLockName()}\` records for its \`${cap}\` (${recorded.join(", ")}); review the grant, then record it with \`--update-capability-lock\``
+      `the dependency ${this.dependencyLabel(name, dir)} is granted ${now}, past the arguments \`${capabilityLockName()}\` records for its \`${cap}\` (${recorded.join(", ")}); review the grant, then record it with \`--update-capability-lock\``
     )
   }
 
@@ -3610,6 +3927,7 @@ export class Compilation {
     source: SourceFile,
     site: Node,
     name: string,
+    dir: string,
     caller: string,
     c: i32,
     hops: string[]
@@ -3618,7 +3936,7 @@ export class Compilation {
       source,
       site.start,
       site.end,
-      `the dependency \`${name}\` reaches \`${capabilityName(c)}\` through \`${caller}\`, which \`${capabilityLockName()}\` does not record for it; review the chain, then record it with \`--update-capability-lock\` — the chain that reaches it: ${hops.join(", ")}`
+      `the dependency ${this.dependencyLabel(name, dir)} reaches \`${capabilityName(c)}\` through \`${caller}\`, which \`${capabilityLockName()}\` does not record for it; review the chain, then record it with \`--update-capability-lock\` — the chain that reaches it: ${hops.join(", ")}`
     )
   }
 
@@ -5472,7 +5790,7 @@ export class Compilation {
       return
     }
     const index = functionIndex(this, facts)
-    dependencyMasks(reach, index)
+    dependencyMasks(reach, index, facts)
     const root = rootReach(this, facts, index, reach)
     for (const c of [
       capabilityIndex("fs.read"),
@@ -5499,7 +5817,7 @@ export class Compilation {
           reached = true
           // `grantArguments` inlined: the values go straight into `values`,
           // so the pass allocates nothing that dies with it.
-          const g = this.grantNames.indexOf(reach.names[p])
+          const g = this.grantOf(reach, p)
           let named = false
           if (g >= 0 && g < this.grantScoped.length && (this.grantScoped[g] & bit) !== 0) {
             let j = 0

@@ -92,20 +92,22 @@ test is **data, not code**: a source file next to the output it must produce.
   A discrepancy that is a deliberate semantic difference (documented in
   `docs/wp13-differential.md`) goes in `known-failures.txt`; anything else is a
   bug.
-- **An intended change to emitted IR is declared wherever HEAD is compared
-  with the released seed**, and there are two such places: `tests/nish-cmp.js`'s
-  `DECLARED` for the corpus, and `DECLARED` in `tests/differential/fuzz.js` for
-  generated programs, which names the function and its attribute group's text
-  on each side. Each entry carries a `why` and the `changelog` words the
-  release notes carry for the change, which both lists check against
-  `CHANGELOG.md` and the pending notes; a declared difference is reported, an
-  undeclared one fails, and nish-cmp's full run names each entry that matches
-  nothing, which the reseed after the release retires. A nish-cmp entry names a
-  program, a file or an `undo`: one naming none excuses every difference, and
-  the tool refuses it before compiling. The PR that moves the IR declares it
-  ([`CLAUDE.md`](../CLAUDE.md#definition-of-done)). Declare only what the
-  comparison reaches. CI's `nish-cmp` job runs both against the seed,
-  since the `test` job has none.
+- **An intended change to emitted IR is declared wherever HEAD is compared with
+  the released seed**, and there are two such places: a file of the change's
+  own under [`tests/nish-cmp/`](../tests/nish-cmp/README.md) for the corpus
+  (`tests/nish-cmp.js` reads it beside its older `DECLARED` list), and
+  `DECLARED` in `tests/differential/fuzz.js` for generated programs, which
+  names the function and its attribute group's text on each side. Each entry
+  carries a `why` and the `changelog` words the release notes carry for the
+  change, which both lists check against `CHANGELOG.md` and the pending notes;
+  a declared difference is reported, an undeclared one fails, and nish-cmp's
+  full run names each entry that matches nothing, which the reseed after the
+  release retires: delete the change's file. A nish-cmp entry names a program,
+  a file or an `undo`: one naming none excuses every difference, and the tool
+  refuses it before compiling. The PR that moves the IR declares it
+  ([`selfhost.md`](./selfhost.md#the-goldens)). Declare only what the
+  comparison reaches. CI's `nish-cmp` job runs both against the seed, since the
+  `test` job has none.
 - **Minimize mocking.** There is nothing to mock: the compiler is a pure
   function from source to IR, and the runtime is exercised by running real
   binaries. Prefer a smaller golden to a stub.
@@ -155,7 +157,7 @@ test is **data, not code**: a source file next to the output it must produce.
   records a check that another job of the same CI run proves with the same
   inputs on the same platform; the summary then ends `…, K delegated.` and
   names the job, and the run is only as green as that job is. CI's `test`
-  job passes two: `--delegate-fixed-point` leaves the bootstrap's fixed
+  job passes two, each only while the job it names runs: `--delegate-fixed-point` leaves the bootstrap's fixed
   point to the `bootstrap (x86_64-linux)` row, which asserts the same two
   equalities with the same seed, and `--delegate-sanitizers` leaves the
   `runtime_sanitize` rows and the fuzz replays to `fuzz-smoke`. A third,
@@ -172,7 +174,8 @@ test is **data, not code**: a source file next to the output it must produce.
 - **A delegated-to job is a scoped lane, so its read set is part of the
   claim.** `bootstrap` and `fuzz-smoke` skip their steps on a pull request
   that changes nothing `scripts/ci-scope.mjs` says they read
-  ([docs/wp10-ci.md](../docs/wp10-ci.md#scoped-lanes)). A check that opens a
+  ([docs/wp10-ci.md](../docs/wp10-ci.md#scoped-lanes)), and a shard delegates
+  to a job only while that job runs. A check that opens a
   new file or tree, and is delegated, needs that path in its lane's `reads`;
   `node tests/run.js ci.yml` fails when the `bootstrap` or `fuzz` lane would
   skip a change to a file its check reads. A new top-level tree a lane reads
@@ -201,9 +204,9 @@ PR adding a construct is not finished without all of them:
 6. One implementation, in `src/`. There is no second compiler to compare it
    with, so the golden and the native round trip are the proof, and
    `tests/nish-cmp.js` — the last release against this tree — reports every
-   corpus program whose output the change moves, and fails unless its `DECLARED`
-   list names the difference (the header of `tests/nish-cmp.js` says what an
-   entry carries). `src/` may not use the construct in its own source until the
+   corpus program whose output the change moves, and fails unless a
+   file under `tests/nish-cmp/` names the difference (its `README.md` says what
+   an entry carries). `src/` may not use the construct in its own source until the
    next release (the rolling freeze, `.claude/selfhost.md`).
 7. A case that *reaches* each new wording, not only a code for it.
    `tests/diagnostic-coverage.js` compiles the negatives, the `perf_*`
@@ -243,9 +246,10 @@ before pushing.
 
 **A shortened rule is compiled before it lands.** An edit that shortens or
 restates a language or library rule in `docs/AI.md`, `docs/guide/` or
-`skills/` compiles one program per sentence it changes, the accepted form and
-the refused one, and names the diagnostic the compiler prints. A cut
-exception is named in the PR body with the page that still states it.
+`skills/` compiles two programs for each sentence it changes, the accepted
+form and the refused one, and the PR body names the diagnostic the compiler
+prints for the refused one. A cut exception is named in the PR body with the
+page that still states it.
 
 **A new error path lands with the check that provokes it.** A `std/` change
 that adds an error code or a new failing return lands with a `tests/link`
@@ -444,11 +448,13 @@ build/nish-runner --shard 2/4     # the second of four slices, dealt by cost
 build/nish-runner --jobs 1        # one process, as `tests/run.js` runs it
 ```
 
-`npm test` builds it and runs it over the `pop` cases — goldens, native
-round trips and rejections — because it spawns a compiler per case and a
-second full pass would double the suite. The full pass runs only at a release,
+`npm test` builds it and runs it over the `pop` cases (goldens, native round
+trips and rejections) and the `host_import` ones (wasm32 goldens), because it
+spawns a compiler per case and a second full pass would double the suite. The full pass runs only at a release,
 in CI's `runner` job: its assertions are ones the `test` job makes on every
-push, and the `pop` run holds the harness in between. A check in `tests/run.js`
+push, and those two runs hold the harness in between. A change to how
+`tests/run.js` compiles a case (`caseCompileArgs`) is made in
+`tests/nish/run.ts` in the same PR. A check in `tests/run.js`
 pins that job's `if:`; the `runner` row of
 [docs/wp10-ci.md](../docs/wp10-ci.md) has its triggers and its cost.
 
@@ -518,6 +524,8 @@ against a compiler that has no hook.
 ```bash
 node tests/run.js locals            # only cases whose name contains "locals"
 node tests/run.js --shard 2/9       # one of CI's nine shards (docs/wp10-ci.md)
+node tests/run.js --sections ciScope,buildId  # these sections and nothing else
+node tests/run.js --links caps_lock_bad_json --cases add_plain  # this link program, this golden
 npm run test:update                 # write missing .ll goldens and tests/self/goldens/
 npm run test:diff                   # the full differential set
 node tests/differential/fuzz.js --stage1 --count 200
@@ -527,16 +535,48 @@ npm run test:cli                    # the CLI contract, through the Nish harness
 ```
 
 A filter is what a session runs before pushing: one for every section or
-program the change touches. The unfiltered suite is CI's nine `test` shards,
-read per [`CLAUDE.md`](../CLAUDE.md#definition-of-done); run it locally only for
-a change to the suite itself or a fork PR.
+program the change touches. CI's `test` shards run every check that reads a
+changed file, judged per
+[`CLAUDE.md`](../CLAUDE.md#definition-of-done); run it locally only for a change
+to the suite itself, a fork PR, or [a receipt](#a-receipt-from-cilocal).
+
+**`--sections`, `--links` and `--cases` take exact names**, comma-separated: a
+key of `tests/suite/sections.js`, a program of `tests/link/`, a case of
+`tests/cases/`. Together they run the union, and nothing they do not name.
+`--cases` limits the plain golden run only; a section that reads the same case
+is asked for by its key. An unknown name or an empty selection is an error, so
+a typo never passes as a run of nothing; a list that is just `'*'` is every name
+it could hold. With `--shard I/N` each shard runs its
+own part of the selection. The one-word filter is the loose form, for a person
+at a prompt, and the two do not combine.
+
+**`tests/section-reads.json` says which files each section reads**, one row to
+a key, and [CI picks a pull request's sections by it](../docs/wp10-ci.md#the-related-checks):
+a file missing from a row is a check that does not run. A new section, or one that starts to read something else, refreshes its
+row, and the `section-reads` section fails on a missing row, a leftover row and
+a row that names a file that is gone:
+
+```bash
+npm run section-reads -- ciScope    # this row; `startup` is what every run reads
+npm run section-reads               # every row: hours, and it resumes after a stop
+```
+
+It runs each section alone under `strace` (Linux, `apt-get install -y strace`),
+so use a machine with the suite's whole toolchain, `git add` new fixtures first
+(a row names tracked files alone), and read its `skipped here` lines: a check
+that did not run left no reads. A section whose answer changes
+under the trace, or that cannot run on the recording machine, gets a row by
+hand in `BY_HAND` in `scripts/section-reads.mjs`, with the reason, and is
+marked `"traced": false`. The script's header is the table's format.
+
 `scripts/smoke.sh`, `docs/cookbook/regen.sh --check` and the size report are
 not part of `npm test`: CI runs them in its `examples` job, beside the shards.
 A change to `examples/` or `docs/IR_COOKBOOK.md` runs the first two locally
 (`NISH=build/nish`); a changed example output is re-pinned with
 `SMOKE_UPDATE=1 scripts/smoke.sh` and the `tests/smoke/*.stdout` diff read. A
 step that reads the Test step's log stays in the `test` job, behind
-`if: matrix.shard == N`; one that only needs a compiler goes to `examples`, not
+a condition on the shard's `needs` (`NEEDS` in `scripts/ci-scope.mjs`), never on
+a shard number; one that only needs a compiler goes to `examples`, not
 onto a shard's critical path
 ([docs/wp10-ci.md](../docs/wp10-ci.md#shards-and-time-limits)).
 
@@ -624,10 +664,50 @@ node tests/diagnostic-coverage.js --update              # rewrite the .err pins
 Take the counts from the summary line the tool prints rather than from here —
 they move, and they have.
 
+### A receipt from `ci:local`
+
+`npm run ci:local` runs what the change selects of the suite and records it on
+the unpushed commit, so CI's `test` shards do not run it again
+([docs/wp10-ci.md](../docs/wp10-ci.md#a-receipt-for-checks-already-run) has every
+rule). See what the change selects first:
+
+```bash
+git diff --name-only origin/main...HEAD | node scripts/ci-scope.mjs --files /dev/stdin
+```
+
+`shards=[]` is nothing to run, and a `plan` whose `args` hold `--shard` is the
+whole suite; any other gives each shard's exact lists. The preview takes every
+file as modified, so it holds only when
+`git diff --name-status -M origin/main...HEAD` shows nothing but `M` lines. A
+deleted or renamed file selects the whole suite, and an added one can. Do not run `ci:local` when:
+
+- **The change selects the whole suite and this is a cloud session.** It can
+  take about three hours there, past the 2-hour limit of one background command.
+- **The account is not listed.** CI accepts a receipt only when the pull
+  request's author and the login that triggered the run are both in the
+  repository variable `NISH_RECEIPT_LOGINS`. For anyone else CI runs as before,
+  and the command does not check, so the time is lost. Unless you were told the
+  account is listed, or the `scope` summary of its earlier pull request says
+  `receipt accepted`, leave the suite to CI.
+- **The change voids a receipt anyway.** It touches `tests/run.js`, a path in
+  `RECEIPT_VOIDS` or a file of a `PLATFORM_LANES` job (both lists are in
+  `scripts/ci-scope.mjs`). The command exits 2.
+- **The machine lacks a tool it needs.** It exits 2 and names what is missing;
+  that is no failed check.
+
+With a receipt CI still runs `lint`, the compiler jobs a change selects
+(`nish-cmp` and `bootstrap` among them) and the sections the trailer names in
+`rest`. One tree in ten is run in full anyway. A commit made after the receipt
+has none until the command is run on it, before it is pushed.
+
 ## Fuzzing
 
-The parsers that take untrusted bytes have libFuzzer targets, one file each in
-`tests/fuzz/targets/`: list the directory for what is covered.
+Some of the parsers that take untrusted bytes have a libFuzzer target, one file
+each in `tests/fuzz/targets/`: JSON, regular expressions, collation, time zone
+files, URLs, HTTP/1, HPACK, WebSocket, QUIC packets and frames, TLS records and
+handshakes, X.509 and JWT. The others have none, among them YAML, DNS messages,
+HTTP/2 frames, QPACK, protobuf, multipart and the PostgreSQL protocol. The
+directory is the current list.
 `tests/fuzz/README.md` is the full guide. It covers the target interface,
 adding a target, regressions and the corpus, CI's jobs, and "Reading a crash".
 The rules a change has to keep:

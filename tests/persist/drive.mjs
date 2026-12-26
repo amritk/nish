@@ -9,6 +9,9 @@
 //   node tests/persist/drive.mjs shapes   <loader.mjs> <module.wasm> <steps>
 //   node tests/persist/drive.mjs forge    <loader.mjs> <module.wasm> 1
 //
+// forge drives a two-memory module (the wasm-host default) as a page that
+// cannot reach the arena, and a `--memories 1` module as one that forges it.
+//
 // The kept heap is the arena's offset after a call, which only the runtime's
 // `nish_arena_mark` answers; the loader keeps the instance to itself, so the
 // driver notes the instance as `WebAssembly.Instance` makes it.
@@ -38,17 +41,27 @@ WebAssembly.Instance = function Instance(module, imports) {
 const { loadSync } = await import(pathToFileURL(loaderPath).href);
 const { ringOver } = await import(new URL("../../runtime/page.mjs", import.meta.url).href);
 const wasmModule = new WebAssembly.Module(readFileSync(wasmPath));
-/** A fresh instance of the module, compacting or not, with its own `kept`. */
+/**
+ * A fresh instance of the module, compacting or not, with its own `kept` and
+ * `memBytes`. Over two memories (WP59) the page's `memory` is memory 1, the
+ * mirror and the exchange area, so the program's own memory 0 is read through
+ * the runtime's `nish_memory_bytes`.
+ */
 const load = (compacts) => {
   keeps = compacts;
   const loaded = loadSync(wasmModule);
   const own = instance;
   keeps = true;
-  return { mod: loaded, kept: () => Number(own.exports.nish_arena_mark()) };
+  const memBytes =
+    typeof own.exports.nish_memory_bytes === "function"
+      ? () => Number(own.exports.nish_memory_bytes())
+      : () => own.exports.memory.buffer.byteLength;
+  return { mod: loaded, own, kept: () => Number(own.exports.nish_arena_mark()), memBytes };
 };
 const main = load(true);
 const mod = main.mod;
 const kept = main.kept;
+const memBytes = main.memBytes;
 const fail = (message) => {
   console.error(`persist ${mode}: ${message}`);
   process.exit(1);
@@ -70,7 +83,7 @@ const watch = () => {
   let worst = 0;
   return {
     note(step) {
-      const mem = mod.memory.buffer.byteLength;
+      const mem = memBytes();
       const k = kept();
       if (!warm) {
         memMax = Math.max(memMax, mem);
@@ -280,7 +293,7 @@ const runChain = () => {
     mod.push(t % 100);
     sum += t % 100;
     const k = kept();
-    memMax = Math.max(memMax, mod.memory.buffer.byteLength);
+    memMax = Math.max(memMax, memBytes());
     if (k < before) {
       compactions++;
       // Everything below the list is the same at every compaction; the list
@@ -356,6 +369,7 @@ const runGraph = () => {
   mod.init();
   const w = watch();
   let compactions = 0;
+  const start = process.hrtime.bigint();
   for (let t = 1; t <= steps; t++) {
     const before = kept();
     mod.step();
@@ -375,7 +389,9 @@ const runGraph = () => {
   if (compactions < steps / 3) {
     fail(`only ${compactions} compactions in ${steps} steps`);
   }
-  console.log(`persist graph: ${steps} steps, ${compactions} compactions, every check and draw() right; ${w.report()}`);
+  // The steps' wall time, which bench/wasm-memories/run.mjs reads (WP59 S3's budget).
+  const ms = Number(process.hrtime.bigint() - start) / 1e6;
+  console.log(`persist graph: ${steps} steps, ${compactions} compactions, every check and draw() right; ${w.report()}; ${ms.toFixed(1)} ms`);
 };
 
 /**
@@ -421,9 +437,135 @@ const runShapes = () => {
   );
 };
 
+const FORGE_MAGIC = 1592594996;
 /**
- * tests/module-storage/persist/forge.ts under a page that forges the kept
- * graph (WH-10). Each case loads a fresh instance, runs `init`, finds the
+ * How many memories `bytes` declares, imported and defined: the memory
+ * section's count plus each import of kind memory. Throws on a module it
+ * cannot walk.
+ */
+const declaredMemories = (bytes) => {
+  let at = 8;
+  const leb = () => {
+    let n = 0;
+    let shift = 0;
+    for (;;) {
+      const b = bytes[at++];
+      n += (b & 0x7f) * 2 ** shift;
+      shift += 7;
+      if (b < 0x80) {
+        return n;
+      }
+    }
+  };
+  const limits = () => {
+    const flags = bytes[at++];
+    leb();
+    if (flags & 1) {
+      leb();
+    }
+  };
+  let count = 0;
+  while (at < bytes.length) {
+    const id = bytes[at++];
+    const size = leb();
+    const end = at + size;
+    if (id === 2) {
+      for (let n = leb(); n > 0; n--) {
+        for (let name = 0; name < 2; name++) {
+          const len = leb();
+          at += len;
+        }
+        const kind = bytes[at++];
+        if (kind === 0) {
+          leb();
+        } else if (kind === 1) {
+          at++;
+          limits();
+        } else if (kind === 2) {
+          count++;
+          limits();
+        } else if (kind === 3) {
+          at += 2;
+        } else if (kind === 4) {
+          at++;
+          leb();
+        } else {
+          throw new Error(`import kind ${kind} at byte ${at - 1}`);
+        }
+      }
+    } else if (id === 5) {
+      count += leb();
+    }
+    at = end;
+  }
+  return count;
+};
+
+/**
+ * tests/module-storage/persist/forge.ts over two memories (WP59, WH-10): the
+ * arena is in memory 0, which the module does not export, so the page that
+ * forged the kept graph over one memory has nothing of it to write. The
+ * instance exports exactly one `WebAssembly.Memory` while the module declares
+ * two; no word of the exported one holds the cell's magic; and between every
+ * pair of calls the page fills every byte of it with random bits (and once
+ * with the forgeries' own 2^40 lengths) while `churn` compacts and `names`
+ * answers 42 throughout.
+ */
+const runForgeTwo = () => {
+  const declared = declaredMemories(new Uint8Array(readFileSync(wasmPath)));
+  const own = main.own;
+  const memories = Object.values(own.exports).filter((v) => v instanceof WebAssembly.Memory);
+  if (declared !== 2 || memories.length !== 1 || memories[0] !== mod.memory) {
+    fail(`the module declares ${declared} memories and the instance exports ${memories.length}, expected 2 and 1, the loader's memory`);
+  }
+  let fills = 0;
+  const scribble = (huge) => {
+    if (huge) {
+      new BigUint64Array(mod.memory.buffer).fill(2n ** 40n);
+    } else {
+      const bytes = new Uint8Array(mod.memory.buffer);
+      for (let at = 0; at < bytes.length; at += 65536) {
+        crypto.getRandomValues(bytes.subarray(at, Math.min(at + 65536, bytes.length)));
+      }
+    }
+    fills++;
+  };
+  mod.init();
+  const at = new Uint32Array(mod.memory.buffer).indexOf(FORGE_MAGIC);
+  if (at >= 0) {
+    fail(`word ${at} of the exported memory holds the cell's magic: the page can reach the kept graph`);
+  }
+  const ROUNDS = 8;
+  let compactions = 0;
+  for (let round = 0; round < ROUNDS; round++) {
+    scribble(round === 3);
+    const got = mod.names();
+    if (got !== 42) {
+      fail(`names() is ${got} after ${fills} fills of the exported memory, expected 42`);
+    }
+    scribble(false);
+    const before = kept();
+    const churned = mod.churn();
+    if (churned !== 40000) {
+      fail(`churn() answered ${churned} after ${fills} fills, expected 40000`);
+    }
+    if (kept() < before + 4096) {
+      compactions++;
+    }
+  }
+  scribble(false);
+  const last = mod.names();
+  if (last !== 42 || compactions !== ROUNDS) {
+    fail(`after ${fills} fills names() is ${last} and ${compactions} of ${ROUNDS} churns compacted`);
+  }
+  console.log(
+    `persist forge: ${steps} steps, the module declares 2 memories and exports 1; ${fills} fills of all of it, random and forged lengths, between every pair of calls, ${compactions} compactions, every answer unchanged`
+  );
+};
+
+/**
+ * tests/module-storage/persist/forge.ts over one memory, the Safari fallback,
+ * under a page that forges the kept graph (WH-10). Each case loads a fresh instance, runs `init`, finds the
  * root's cell by its magic word (`%struct.Cell = { i32 magic, names, next }`,
  * `names` a `{ i64 len, i64 cap, data }` header), forges one thing and calls
  * `churn`, whose keep compacts. A fake cell sits at the end of a page the
@@ -434,8 +576,7 @@ const runShapes = () => {
  * and the fake's bytes must be as the page wrote them. An unforged instance
  * first shows `churn` does compact and the graph survives it.
  */
-const FORGE_MAGIC = 1592594996;
-const runForge = () => {
+const runForgeOne = () => {
   const setUp = () => {
     const m = load(true);
     m.mod.init();
@@ -514,7 +655,11 @@ const runForge = () => {
 };
 
 if (mode === "forge") {
-  runForge();
+  if (main.own.exports.nish_memory_bytes === undefined) {
+    runForgeOne();
+  } else {
+    runForgeTwo();
+  }
 } else if (mode === "world") {
   runWorld();
 } else if (mode === "director") {

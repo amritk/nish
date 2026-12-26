@@ -77,7 +77,7 @@ import { NUMBER_MODE_F64, NUMBER_MODE_I32 } from "./checker/context"
 import { checkedText } from "./dump/dump"
 import { acceptsSidecars, ExternalFunction, externalFunctions, refuseCompactSidecars } from "./interop/abi"
 import { generateDts } from "./interop/dts"
-import { generateHeader } from "./interop/header"
+import { generateHeader, headerSymbols } from "./interop/header"
 import { generateNapiShim, napiBridges } from "./interop/napi"
 import { generateWasmLoader, wasmLoaderPath } from "./interop/wasm"
 import { unsafeModule } from "./checker/nish-modules"
@@ -92,8 +92,8 @@ import {
   manifestNish,
 } from "./driver/manifest"
 import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG, Options } from "./driver/options"
-import { packageDirOf, packageNameOf } from "./driver/packages"
-import { basenameWithout, dirname, joinPath } from "./support/paths"
+import { packageDirOf } from "./driver/packages"
+import { basenameWithout, dirname, joinPath, relativePath } from "./support/paths"
 import { hexOfI64, jsonQuote, splitByte } from "./support/strings"
 import { codeFor, TOOLCHAIN } from "./diagnostics/codes"
 import { Diagnostic, docFor, formatList, SourceFile } from "./diagnostics/diagnostics"
@@ -647,6 +647,38 @@ const pgoProblem = (
   return ""
 }
 
+/**
+ * Why a `--lib` line is refused, without the `compile: ` prefix, or `""` (WP99
+ * S14). `--lib` says what `--link` writes, and a library is native code that a
+ * C program links, so what builds no native link, or shapes a process's own
+ * `main`, does not go with it. The header is required because the checks on
+ * what C can call (`acceptsSidecars`, `src/interop/abi.ts`) run for the file
+ * that declares it; the line that lacks only that is told so last.
+ */
+const libraryProblem = (link: string, profile: string, opts: Options, pgo: boolean): string => {
+  if (opts.emitTs.length > 0) {
+    return "`--lib` cannot be used with --emit-ts, which writes the program as TypeScript and links nothing"
+  }
+  if (link.length === 0) {
+    return "--lib needs --link <file>, the library it writes"
+  }
+  if (profile === "wasi" || opts.target.startsWith("wasm")) {
+    return "--lib writes a native library; a wasm module already is one a host loads"
+  }
+  if (opts.target === WINDOWS_TRIPLE) {
+    return `--lib does not write a library for ${WINDOWS_TRIPLE} yet`
+  }
+  if (opts.sandbox !== 0) {
+    return "`--sandbox` cannot be used with --lib: a library has no `main`, and the process that loads it is not the compiler's to confine"
+  }
+  if (pgo) {
+    return "`--lib` cannot be used with --pgo-generate or --pgo-use, which train a program"
+  }
+  return opts.emitHeader.length === 0
+    ? "--lib needs --emit-header <file.h>, which declares the functions the library exports"
+    : ""
+}
+
 /** The byte that separates the names of one `--allow` or `--deny` value. */
 const COMMA: i32 = 44
 
@@ -949,6 +981,18 @@ const commandMain = (): number => {
         return 2
       }
       link = process.argv[arg]
+    } else if (value === "--lib") {
+      productFlag = productFlag.length === 0 ? value : productFlag
+      arg = arg + 1
+      if (arg >= process.argv.length) {
+        console.error("compile: --lib needs `static` or `shared`")
+        return 2
+      }
+      opts.lib = process.argv[arg]
+      if (opts.lib !== "static" && opts.lib !== "shared") {
+        console.error(`compile: unknown library kind \`${opts.lib}\` (static or shared)`)
+        return 2
+      }
     } else if (value === "--profile") {
       arg = arg + 1
       if (arg >= process.argv.length) {
@@ -1217,6 +1261,17 @@ const commandMain = (): number => {
     } else if (value === "--threads") {
       irFlag = irFlag.length === 0 ? value : irFlag
       opts.threads = true
+    } else if (value === "--memories") {
+      // WP59 S3: the wasm memories a page module links with, NISH_WASM_MEMORIES
+      // as a flag; scripts/build.sh takes the same --memories, and refuses IR
+      // marked `; nish.memories 2` linked with one.
+      arg = arg + 1
+      const count: string = arg < process.argv.length ? process.argv[arg] : ""
+      if (count !== "1" && count !== "2") {
+        console.error("compile: --memories takes 1 (one memory, the Safari fallback) or 2")
+        return 2
+      }
+      opts.memories = count === "2" ? 2 : 1
     } else if (value === "--no-warn-performance") {
       warnPerformance = false
     } else if (value === "--warn-portability") {
@@ -1432,6 +1487,14 @@ const commandMain = (): number => {
     )
     return 2
   }
+  // WP99 S14. After the `run` and `--fix` refusals, which cover `--lib` too.
+  if (opts.lib.length > 0) {
+    const problem = libraryProblem(link, profile, opts, pgoFlags.length > 0)
+    if (problem.length > 0) {
+      console.error(`compile: ${problem}`)
+      return 2
+    }
+  }
   // WP37 §2: the sandbox is installed by the entry wrapper, so a line that
   // writes no wrapper, or a module whose `main` is not the one that runs,
   // would drop it without a word.
@@ -1568,7 +1631,10 @@ const commandMain = (): number => {
   // is only ever started by the run, so it is a closed build too. The path is
   // not known until the IR is, because the IR is what names the cache entry,
   // and the checker only asks whether there is one.
-  opts.link = runMode ? `${CLI} run` : link
+  // A library is linked here and called from a host this build never sees, so
+  // it is an open build (WP99 S14).
+  const linkText = runMode ? `${CLI} run` : link
+  opts.link = opts.lib.length > 0 ? "" : linkText
   opts.profile = profile
   // WP24 A1: an asynchronous export allocates on a libuv worker while the JS
   // thread keeps going, so the arena has to be thread-local on both sides --
@@ -1748,7 +1814,7 @@ const commandMain = (): number => {
   // and needs no entry, as it never has.
   if (
     !emitChecked &&
-    (link.length > 0 || runMode || opts.emitTs.length > 0) &&
+    (opts.link.length > 0 || opts.emitTs.length > 0) &&
     compilation.entry().checker.program.entryMain === null
   ) {
     let asker = "--link"
@@ -1993,7 +2059,22 @@ const commandMain = (): number => {
   for (const module of emitted) {
     irs.push(module.ir)
   }
-  return linkProgram(
+  // build.sh cannot tell an export from a dependency module's function, which
+  // is external in the IR too, so it is handed the names the header declares.
+  let libExports = ""
+  if (opts.lib.length > 0) {
+    const symbols = headerSymbols(compilation, fns)
+    if (symbols.length === 0) {
+      console.error("compile: --lib: the program exports no function a C host can call")
+      return 1
+    }
+    if (!makeDirectoryFor(link)) {
+      return 1
+    }
+    libExports = `${link}.exports`
+    writeTextFile(libExports, `${symbols.join("\n")}\n`)
+  }
+  const status = linkProgram(
     outputs,
     irs,
     pkg,
@@ -2008,9 +2089,17 @@ const commandMain = (): number => {
     links,
     "",
     pgoFlags,
+    opts.memories,
+    opts.lib,
+    libExports,
     json,
     false
   )
+  if (libExports.length > 0) {
+    const clean: string[] = ["rm", "-f", "--", libExports]
+    spawnSync(clean)
+  }
+  return status
 }
 
 /** `:`, the byte `$PATH` is cut on. */
@@ -2367,9 +2456,12 @@ class LinkPackage {
  * The root package's link is its own to ask for. A dependency's takes effect
  * only where the root's `nish.link.dependencies` grants that package that
  * library or source (WP40's rule), and anything else it asks for is NL3061.
- * A dependency is every package the program loaded a module of, by the
- * resolver's record (`packageCopies`) and by path for one reached by a
- * relative import, so none is missed by the way it was reached.
+ * That package is a directory, the one the root resolves the name to
+ * (`rootPackageDirFor`), under whichever name the root has for it: another
+ * package of the name is granted nothing. A dependency is every package the
+ * program loaded a module of, by the resolver's record (`packageCopies`) and
+ * by each module's own (`ModuleUnit.packageDir`) for one reached by a relative
+ * import, so none is missed by the way it was reached.
  */
 const readLinkSet = (compilation: Compilation, links: LinkSet): boolean => {
   const root = compilation.rootManifest()
@@ -2390,6 +2482,7 @@ const readLinkSet = (compilation: Compilation, links: LinkSet): boolean => {
     const nish = manifestNish(root.text, PACKAGE_CONDITION)
     if (nish.problem.length === 0) {
       granted = manifestLink(root.text, nish.linkAt, nish.linkEnd, true)
+      granted.granteeDirs = granted.grantees.map((grantee) => compilation.rootPackageDirFor(grantee))
       reportLinkProblems(compilation, root, granted)
       addLinkRequest(compilation, root, rootDir, realRoot, granted.own, granted.own, links)
     }
@@ -2432,48 +2525,69 @@ const readDependencyLinks = (
     } else if (nish.linkAt >= 0) {
       const asked = manifestLink(text, nish.linkAt, nish.linkEnd, false)
       reportLinkProblems(compilation, source, asked)
-      const grant = granted.grantFor(dependency.name)
-      refuseUngranted(
-        compilation,
-        source,
-        dependency.name,
-        "links the C library",
-        asked.own.libraries,
-        grant.libraries
-      )
-      refuseUngranted(
-        compilation,
-        source,
-        dependency.name,
-        "compiles the C source",
-        asked.own.sources,
-        grant.sources
-      )
+      const grant = granted.grantFor(dependency.name, real)
+      const label = compilation.dependencyLabel(dependency.name, real)
+      refuseUngranted(compilation, source, label, "links the C library", asked.own.libraries, grant.libraries)
+      refuseUngranted(compilation, source, label, "compiles the C source", asked.own.sources, grant.sources)
       addLinkRequest(compilation, source, dependency.dir, real, asked.own, grant, links)
     }
   }
   readDependencyLinks(compilation, packages, at + 1, granted, skip, links)
 }
 
-/** The packages other than the root that the program loaded a module of. */
+/**
+ * The packages other than the root that the program loaded a module of, and
+ * those a module was reached under, each directory once. A manifest is read at
+ * the package's own directory: a file linked into it is spelled under another
+ * package, by whichever import came first.
+ */
 const linkPackages = (compilation: Compilation): LinkPackage[] => {
   const out: LinkPackage[] = []
-  const names: string[] = []
+  const dirs: string[] = []
   for (const copy of compilation.packageCopies) {
-    if (names.indexOf(copy.name) < 0) {
-      names.push(copy.name)
-      out.push(new LinkPackage(copy.name, copy.dir))
-    }
+    addLinkPackage(compilation, copy.name, copy.dir, copy.realDir, dirs, out)
   }
   for (const unit of compilation.modules) {
-    const dir = packageDirOf(unit.path)
-    const name = packageNameOf(unit.path)
-    if (dir.length > 0 && dir !== compilation.rootPackageDir && names.indexOf(name) < 0) {
-      names.push(name)
-      out.push(new LinkPackage(name, dir))
+    if (unit.packageDir.length > 0 && dirs.indexOf(unit.packageDir) < 0) {
+      const spelled = packageDirOf(unit.path)
+      const own = spelled.length > 0 && compilation.identityOf(spelled) === unit.packageDir
+      addLinkPackage(
+        compilation,
+        unit.packageName,
+        own ? spelled : spellDir(compilation, unit.packageDir),
+        unit.packageDir,
+        dirs,
+        out
+      )
     }
   }
+  for (const place of compilation.packagePlaces) {
+    addLinkPackage(compilation, place.name, spellDir(compilation, place.dir), place.dir, dirs, out)
+  }
   return out
+}
+
+/** The real directory `dir` as a message spells it: relative when the entry is. */
+const spellDir = (compilation: Compilation, dir: string): string =>
+  compilation.entry().path.startsWith("/") ? dir : relativePath(compilation.workingDir, dir)
+
+/**
+ * Add the package at the real directory `real`, spelled `dir`, unless `dirs`
+ * has it: under the one name the program knows the directory by, or `name`.
+ */
+const addLinkPackage = (
+  compilation: Compilation,
+  name: string,
+  dir: string,
+  real: string,
+  dirs: string[],
+  out: LinkPackage[]
+): void => {
+  if (dirs.indexOf(real) < 0) {
+    dirs.push(real)
+    const known = compilation.dependencyAt(real)
+    out.push(new LinkPackage(known === null ? name : known.name, dir))
+  }
 }
 
 /** Each refusal `manifestLink` made of `source`'s `nish.link`, reported where it is written. */
@@ -2483,11 +2597,11 @@ const reportLinkProblems = (compilation: Compilation, source: SourceFile, link: 
   }
 }
 
-/** NL3061 for each of `asked` (a dependency's `nish.link` list) that `grant` does not name. */
+/** NL3061 for each of `asked` (the `nish.link` list of the dependency `label` names) that `grant` does not name. */
 const refuseUngranted = (
   compilation: Compilation,
   source: SourceFile,
-  name: string,
+  label: string,
   verb: string,
   asked: ManifestList,
   grant: ManifestList
@@ -2500,7 +2614,7 @@ const refuseUngranted = (
         source,
         asked.offsets[i],
         asked.ends[i],
-        `the dependency \`${name}\` ${verb} \`${entry}\`${LINK_UNGRANTED}`
+        `the dependency ${label} ${verb} \`${entry}\`${LINK_UNGRANTED}`
       )
     }
     i = i + 1
@@ -3046,6 +3160,9 @@ const buildIntoCache = (
     links,
     sqliteLines,
     [],
+    0,
+    "",
+    "",
     json,
     true
   )
@@ -3081,6 +3198,10 @@ const buildIntoCache = (
  * see `stageModules`.
  * `pgo` is `--pgo-generate`, or `--pgo-use` and the profile's real path, for
  * build.sh, or empty; `nish run` refuses both flags, so it passes none.
+ * `memories` is the compile's `--memories` (1 or 2), or 0 for none: build.sh
+ * then picks the profile's default.
+ * `lib` is the `--lib` kind and `libExports` the file naming what it exports,
+ * or both empty for an executable.
  */
 const linkProgram = (
   outputs: string[],
@@ -3097,6 +3218,9 @@ const linkProgram = (
   links: LinkSet,
   sqliteLines: string,
   pgo: string[],
+  memories: i32,
+  lib: string,
+  libExports: string,
   json: boolean,
   quiet: boolean
 ): number => {
@@ -3117,9 +3241,11 @@ const linkProgram = (
   // keyed without the profile, so an instrumented object would be handed to
   // a plain link, and build.sh refuses `--pgo-*` beside cached objects. Every
   // unit is compiled for this link alone, profile and all. The module cache
-  // is the debug recipe's, which takes no profile.
+  // is the debug recipe's, which takes no profile. A library's units are
+  // position-independent and joined into one object, so none of them is a
+  // cached one either.
   const cached =
-    pgo.length > 0
+    pgo.length > 0 || lib.length > 0
       ? new CachedObjects("", "", "")
       : cachedRuntime(
           root,
@@ -3186,8 +3312,20 @@ const linkProgram = (
   argv.push("-o")
   argv.push(link)
   pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange, cross)
+  // WP59 S3: a `--memories` the compile took goes to the link too, so a
+  // one-shot `--link` lays the module out as its IR was emitted for.
+  if (memories > 0) {
+    argv.push("--memories")
+    argv.push(`${memories}`)
+  }
   for (const flag of pgo) {
     argv.push(flag)
+  }
+  if (lib.length > 0) {
+    argv.push("--lib")
+    argv.push(lib)
+    argv.push("--lib-exports")
+    argv.push(libExports)
   }
   const status = spawnSync(argv)
   // The objects build.sh compiled go into their entries, and the staging
@@ -3283,7 +3421,7 @@ const crossLinkFor = (link: string, profile: string, target: string): CrossLink 
     return new CrossLink(
       "",
       "",
-      `--link --target ${target}: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR`
+      `--link --target ${target}: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR. A GitHub Actions macOS runner can build it: https://nishlang.com/using-nish/releasing-binaries`
     )
   }
   const windows = target === WINDOWS_TRIPLE

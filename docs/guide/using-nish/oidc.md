@@ -122,7 +122,8 @@ A token whose header names any other algorithm is refused: `none`, any
 and `RS256` on a key published for `RS384`.
 
 **The key set is read strictly.** Keys with any `use` other than `"sig"`
-(encryption keys, `"use":"enc"`, among them), and keys
+(encryption keys, `"use":"enc"`, among them), keys whose `key_ops` is there
+but does not list `"verify"` (`"key_ops":["encrypt"]`), and keys
 with an algorithm this module does not have at all (`"alg":"PS256"`), are
 skipped, and so is a key type or curve it does not know (X25519) when the
 key has no `alg`. A set is refused whole when any key carries private
@@ -132,7 +133,8 @@ longer than `OIDC_MAX_KID` (256) bytes or not printable ASCII, even an
 encryption key's; when a key of an unknown type names any algorithm the
 JWT module knows, `HS*` included; when a key's `alg` disagrees with its type, `HS256` on an RSA key
 included; when two keys
-share a `kid`; or when a key's material does not make a key, such as an RSA
+share a `kid`; when a key's `key_ops` is not an array of strings or lists a
+value twice; or when a key's material does not make a key, such as an RSA
 modulus under 2048 bits. A provider that publishes such a set is
 misconfigured, and no key from it is trusted. Two keys without a `kid` also
 refuse the set: a key with no `kid` is usable only when it is the only key.

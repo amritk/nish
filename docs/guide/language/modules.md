@@ -73,33 +73,81 @@ import * as geometry from "./geometry";
 export const main = (): i32 => 0;
 ```
 
-Four more rules come from compiling the whole program at once:
+## Renaming an import
 
-- **An exported function's name is unique across the program.** A private
-  one need not be: two files may each keep their own private `helper`, as
-  [the next section](#private-functions-of-one-name) shows. (Packages are kept
-  apart for you too, so a dependency's `helper` does not clash with yours.)
-- **An exported class or interface name is unique across the program too**,
-  your dependencies' included. A private one need not be: see
-  [private classes of one name](#private-classes-of-one-name).
-- **Classes and interfaces cannot be renamed on import.** `import { Point as P }`
-  is refused, because the type's name is part of the compiled program; anything
-else, generic classes and interfaces included, can be renamed with `as`.
-- **An exported function cannot be named after a C library function** such as
-  `write`, `read`, `free`, `exit`, `strlen`, `sin` or `abs`, nor take a name that
-  begins with `_`, `napi_` or `node_api_`. That includes every function C's
-  `<math.h>` and `<complex.h>` declare, in each precision: `hypot`, `nan`,
-  `tgamma`, `erff`, `conj` and the like. An exported function keeps its name in the
-  compiled program, and the runtime and your own `Math` calls reach the C
-  library's function of that name to print, read files, allocate memory and
-  compute, so they would reach yours instead.
+`as` gives an import another name in the file that imports it. It works for
+everything a module can export: functions, constants, enums, type aliases,
+classes and interfaces.
 
-  The same holds when you build for wasm or for Node through N-API, where the
-  exported name is the one JavaScript calls. A private function can have any of
-  these names, and so can a method: the compiler gives a private one a symbol
-  the C library cannot clash with. Importing the built-in `write` from
-  `nish:io` or `exit` from `nish:process` is fine too: those are not functions
-  of your program.
+<!-- nish:ok -->
+```ts geometry.ts
+// geometry.ts
+export class Point {
+  x: f64;
+  y: f64;
+
+  constructor(x: f64, y: f64) {
+    this.x = x;
+    this.y = y;
+  }
+}
+
+export const width = (from: Point, to: Point): f64 => to.x - from.x;
+```
+
+<!-- nish:ok -->
+```ts main.ts
+// main.ts
+import { Point as Corner, width } from "./geometry";
+
+class Point {
+  label: string;
+
+  constructor(label: string) {
+    this.label = label;
+  }
+}
+
+export const main = (): i32 => {
+  const own = new Point("wide");
+  console.log(`${own.label} ${width(new Corner(1, 2), new Corner(4, 6))}`);
+  return 0;
+};
+```
+
+This prints `wide 3`. `Corner` is `geometry.ts`'s `Point`, so it can be passed
+to `width`. The import binds only `Corner`, so `Point` here is `main.ts`'s own
+class. A generated C header still calls the imported class `Point`. An error
+message may use either name.
+
+## Names across the program
+
+Three more rules come from compiling the whole program at once:
+
+**An exported function's name is unique across the program.** A private
+one need not be: two files may each keep their own private `helper`, as
+[the next section](#private-functions-of-one-name) shows. (Packages are kept
+apart for you too, so a dependency's `helper` does not clash with yours.)
+
+**An exported class or interface name is unique across the program too**, your
+dependencies' included. A private one need not be: see
+[private classes of one name](#private-classes-of-one-name).
+
+**An exported function cannot be named after a C library function** such as
+`write`, `read`, `free`, `exit`, `strlen`, `sin` or `abs`, nor take a name that
+begins with `_`, `napi_` or `node_api_`. That includes every function C's
+`<math.h>` and `<complex.h>` declare, in each precision: `hypot`, `nan`,
+`tgamma`, `erff`, `conj` and the like. An exported function keeps its name in the
+compiled program, and the runtime and your own `Math` calls reach the C
+library's function of that name to print, read files, allocate memory and
+compute, so they would reach yours instead.
+
+The same holds when you build for wasm or for Node through N-API, where the
+exported name is the one JavaScript calls. A private function can have any of
+these names, and so can a method: the compiler gives a private one a symbol
+the C library cannot clash with. Importing the built-in `write` from
+`nish:io` or `exit` from `nish:process` is fine too: those are not functions
+of your program.
 
 <!-- nish:err NL3037 -->
 ```ts

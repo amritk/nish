@@ -424,6 +424,61 @@ imports the file.
 Test vectors from Project Wycheproof (https://github.com/C2SP/wycheproof). Copyright 2016-2026 The Wycheproof Authors. Used under the Apache License, Version 2.0; see tests/link/crypto_wycheproof_p384/LICENSE-wycheproof.
 ```
 
+### `tests/link/crypto_jwt_wycheproof/LICENSE-wycheproof`
+
+More of [Project Wycheproof](https://github.com/C2SP/wycheproof)'s test
+vectors, under the same Apache License, Version 2.0, with its own copy of the
+licence text beside them. `vectors.ts` in
+[`tests/link/crypto_jwt_wycheproof/`](tests/link/crypto_jwt_wycheproof/) holds
+the JSON Web Signature, JSON Web Key and JSON Web Crypto cases, rewritten from
+upstream's JSON as Nish source by `generate.mjs` beside it; it names the
+upstream files and commit it was taken from and says what was changed, as the
+licence's section 4 asks of a modified file.
+
+```notice
+Test vectors from Project Wycheproof (https://github.com/C2SP/wycheproof). Copyright 2016-2026 The Wycheproof Authors. Used under the Apache License, Version 2.0; see tests/link/crypto_jwt_wycheproof/LICENSE-wycheproof.
+```
+
+### `tests/link/crypto_mldsa/LICENSE-wycheproof`
+
+More of [Project Wycheproof](https://github.com/C2SP/wycheproof)'s test
+vectors, under the same Apache License, Version 2.0, with its own copy of the
+licence text beside them. `wycheproof.ts` in
+[`tests/link/crypto_mldsa/`](tests/link/crypto_mldsa/) holds the ML-DSA-65
+verification cases, and `sample.ts` the first of them, rewritten from upstream's
+JSON as Nish source by `generate.mjs` beside them; each names the upstream file
+and commit it was taken from and says what was changed, as the licence's section
+4 asks of a modified file. `specs/fips204-mldsa.md` carries some of the same
+cases as rows, which `specs/fips204-mldsa.xml`, `contracts/fips204-mldsa.json`
+and `test/spec/fips204-mldsa.ts` repeat.
+
+```notice
+Test vectors from Project Wycheproof (https://github.com/C2SP/wycheproof). Copyright 2016-2026 The Wycheproof Authors. Used under the Apache License, Version 2.0; see tests/link/crypto_mldsa/LICENSE-wycheproof.
+```
+
+### `tests/link/crypto_mldsa/LICENSE-acvp`
+
+Test vectors from the [ACVP server](https://github.com/usnistgov/ACVP-Server)
+of the National Institute of Standards and Technology, at commit
+`3adf0837732eab0f801b387692b2db2166687208`. That repository has no licence
+file: its terms are the License section of its `README.md`, and they are NIST's
+own, not a named licence. They ask for the notice below to be kept whole, for
+NIST to be named as the source, and for a changed copy to say when and how it
+was changed. `acvp.ts` in
+[`tests/link/crypto_mldsa/`](tests/link/crypto_mldsa/) does all three: it holds
+one test group of ML-DSA-65 verification cases, rewritten from NIST's JSON as
+Nish source by `generate.mjs` beside it. `specs/fips204-mldsa.md` carries two
+of the same cases as rows, which `specs/fips204-mldsa.xml`,
+`contracts/fips204-mldsa.json` and `test/spec/fips204-mldsa.ts` repeat.
+
+```notice
+NIST-developed software is provided by NIST as a public service. You may use, copy, and distribute copies of the software in any medium, provided that you keep intact this entire notice. You may improve, modify, and create derivative works of the software or any portion of the software, and you may copy and distribute such modifications or works. Modified works should carry a notice stating that you changed the software and should note the date and nature of any such change. Please explicitly acknowledge the National Institute of Standards and Technology as the source of the software.
+
+NIST-developed software is expressly provided "AS IS." NIST MAKES NO WARRANTY OF ANY KIND, EXPRESS, IMPLIED, IN FACT, OR ARISING BY OPERATION OF LAW, INCLUDING, WITHOUT LIMITATION, THE IMPLIED WARRANTY OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, NON-INFRINGEMENT, AND DATA ACCURACY. NIST NEITHER REPRESENTS NOR WARRANTS THAT THE OPERATION OF THE SOFTWARE WILL BE UNINTERRUPTED OR ERROR-FREE, OR THAT ANY DEFECTS WILL BE CORRECTED. NIST DOES NOT WARRANT OR MAKE ANY REPRESENTATIONS REGARDING THE USE OF THE SOFTWARE OR THE RESULTS THEREOF, INCLUDING BUT NOT LIMITED TO THE CORRECTNESS, ACCURACY, RELIABILITY, OR USEFULNESS OF THE SOFTWARE.
+
+You are solely responsible for determining the appropriateness of using and distributing the software and you assume all risks associated with its use, including but not limited to the risks and costs of program errors, compliance with applicable laws, damage to or loss of data, programs or equipment, and the unavailability or interruption of operation. This software is not intended to be used in any situation where a failure could cause risk of injury or damage to property. The software developed by NIST employees is not subject to copyright protection within the United States.
+```
+
 ### `std/crypto/LICENSE-crypt_blowfish`
 
 [crypt_blowfish](https://www.openwall.com/crypt/) 1.3, written by Solar
@@ -496,6 +551,21 @@ tests.
 Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals). Copyright (c) 2024-present Johnson Chu. Used under the MIT License; see std/LICENSE-alien-signals.
 ```
 
+### `tests/cases/LICENSE-taffy`
+
+[Taffy](https://github.com/DioxusLabs/taffy), Copyright (c) 2018 Visly Inc. and
+(c) 2026 Taffy Authors, under the MIT License. The licence text is upstream's
+`LICENSE`, verbatim. 514 of its flexbox fixtures at commit
+`6552ae5054ca75803adb724dccb2df611c01de94` are ported to the
+`tests/cases/ui_layout_*` programs listed under [Files](#files), with the boxes
+upstream measured in Chrome. `std/ui/layout.ts` is written from the CSS
+specifications and derives from no code of Taffy's; the programs ship in no
+package.
+
+```notice
+Fixtures from Taffy at 6552ae5 (https://github.com/DioxusLabs/taffy). Copyright (c) 2018 Visly Inc., (c) 2026 Taffy Authors. Used under the MIT License; see tests/cases/LICENSE-taffy.
+```
+
 ### `tests/json-suite/LICENSE-jsontestsuite`
 
 [JSONTestSuite](https://github.com/nst/JSONTestSuite)'s parsing corpus,
@@ -558,6 +628,41 @@ each `{"format": "<name>"}`, are not kept. The pack ships in no package:
 
 ```notice
 Test cases from JSON-Schema-Test-Suite (https://github.com/json-schema-org/JSON-Schema-Test-Suite). Copyright (c) 2012 Julian Berman. Used under the MIT licence; see tests/json-schema-suite-format/LICENSE-json-schema-test-suite.
+```
+
+### `tests/schema-corpus/documents/changesets/LICENSE`
+
+[`@changesets/config`](https://github.com/changesets/changesets), Copyright (c)
+2019 Ben Conolly, under the MIT licence. The licence text is the `LICENSE` of
+the npm package `@changesets/config` 4.1.0, verbatim, and
+[`schema.json`](tests/schema-corpus/documents/changesets/schema.json) is that
+package's `schema.json` (sha256
+`d36a21e24843cb2cb8e13eeca47e4ae3c664b99b1ba1eace4de2684a500a497b`) with a
+root `$comment` holding the notice below. The package's integrity is
+`sha512-uS45o0lR2ZcfTIIzFkYJbcYnftXgBuGMcqAf7oQhw+6MUvKh2BkP/Ohqjm01ewmxuCPAtaPjO1w8blyGqVPeEw==`.
+`schema.ts.expected` beside it is what `nish schema` writes for it, with its
+descriptions. They ship in no package: `tests/schema-corpus/corpus.js` reads
+them.
+
+```notice
+schema.json of @changesets/config 4.1.0 (https://github.com/changesets/changesets). Copyright (c) 2019 Ben Conolly. Used under the MIT licence; see tests/schema-corpus/documents/changesets/LICENSE.
+```
+
+### `tests/schema-corpus/documents/metadata-types/LICENSE`
+
+[datamodel-code-generator](https://github.com/koxudaxi/datamodel-code-generator),
+Copyright (c) 2019 Koudai Aono, under the MIT licence. The licence text is the
+`LICENSE` of the PyPI source distribution of `datamodel-code-generator` 0.116.0
+(sha256 `8a4110c78f5d6e6952699121b2ecec7954c32062460cbc51a51ff4d3d9e6cf1f`),
+verbatim, and
+[`schema.json`](tests/schema-corpus/documents/metadata-types/schema.json) is its
+test fixture `tests/data/generation_platform/binding/metadata-types.json`
+(sha256 `c4550095ff56357eabda98c5044b2ebd9c7838a6338937ece42f246ccd3850f8`)
+with a root `$comment` holding the notice below. It ships in no package:
+`tests/schema-corpus/corpus.js` reads it.
+
+```notice
+tests/data/generation_platform/binding/metadata-types.json of datamodel-code-generator 0.116.0 (https://github.com/koxudaxi/datamodel-code-generator). Copyright (c) 2019 Koudai Aono. Used under the MIT licence; see tests/schema-corpus/documents/metadata-types/LICENSE.
 ```
 
 ### `tests/json-conformance/LICENSE-test262`
@@ -774,12 +879,16 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `std/collate.ts` | CLDR 48's root collation (`allkeys_CLDR.txt`, `FractionalUCA.txt`) and the Unicode Character Database 17.0.0 (`UnicodeData.txt`: canonical decompositions and combining classes), packed as the tables `collateCompare` reads; the tables are regenerated by `scripts/gen-collate.mjs` | Unicode-3.0 | `std/collate.ts` |
 | `scripts/gen-json-pow5.mjs` | fast_float `script/table_generation.py`, written again with BigInt | BSL-1.0 | `std/LICENSE-fast-float` |
 | `tests/link/crypto_wycheproof/aes_gcm.ts` | Wycheproof `testvectors_v1/aes_gcm_test.json` at `3fa63dd`: the 213 cases with a 128- or 256-bit key and a 128-bit tag, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
+| `tests/link/crypto_wycheproof/chacha20_counter.ts` | Wycheproof `testvectors_v1/chacha20_counter_test.json` at `cb2308f`: all 42 cases, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof/ecdh_secp256r1.ts` | Wycheproof `testvectors_v1/ecdh_secp256r1_ecpoint_test.json` at `3fa63dd`: all 355 cases, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof/ecdsa_secp256r1_sha256.ts` | Wycheproof `testvectors_v1/` at `3fa63dd`: all 484 cases and the 113 group keys of `ecdsa_secp256r1_sha256_test.json`, all 262 cases of `ecdsa_secp256r1_sha256_p1363_test.json`, all 554 cases and the 111 group keys of `ecdsa_secp256r1_sha512_test.json` and all 332 cases of `ecdsa_secp256r1_sha512_p1363_test.json`, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
+| `tests/link/crypto_wycheproof/ed25519_verify.ts` | Wycheproof `testvectors_v1/ed25519_test.json` at `cb2308f`: all 210 cases, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof/hkdf.ts` | Wycheproof `testvectors_v1/` at `3fa63dd`: all 86 cases of `hkdf_sha256_test.json` and all 83 of `hkdf_sha384_test.json`, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof/hmac.ts` | Wycheproof `testvectors_v1/` at `3fa63dd`: all 174 cases each of `hmac_sha256_test.json`, `hmac_sha384_test.json` and `hmac_sha512_test.json`, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
+| `tests/link/crypto_wycheproof/pbkdf2.ts` | Wycheproof `testvectors_v1/pbkdf2_hmacsha256_test.json` at `3fa63dd`: all 60 cases, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof/x25519.ts` | Wycheproof `testvectors_v1/x25519_test.json` at `3fa63dd`: all 518 cases, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof_p384/ecdsa_secp384r1.ts` | Wycheproof `testvectors_v1/` at `3fa63dd`: all 504 cases of `ecdsa_secp384r1_sha384_test.json`, all 280 of `ecdsa_secp384r1_sha384_p1363_test.json`, all 472 of `ecdsa_secp384r1_sha256_test.json`, all 542 of `ecdsa_secp384r1_sha512_test.json` and all 318 of `ecdsa_secp384r1_sha512_p1363_test.json`, with each file's group keys, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof_p384/LICENSE-wycheproof` |
+| `tests/link/crypto_jwt_wycheproof/vectors.ts` | Wycheproof `testvectors_v1/` at `3fa63dd`: all 401 cases of `json_web_signature_test.json`, all 26 of `json_web_key_test.json` and the 49 signed cases of `json_web_crypto_test.json`, with each group's keys and the ids of its 34 encrypted cases, as Nish source | Apache-2.0 | `tests/link/crypto_jwt_wycheproof/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof_aead/chacha20_poly1305.ts` | Wycheproof `testvectors_v1/chacha20_poly1305_test.json` at `3fa63dd`: all 325 cases, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof_aead/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof_aead/aes_gcm_192.ts` | Wycheproof `testvectors_v1/aes_gcm_test.json` at `3fa63dd`: the 103 cases with a 192-bit key, which `tests/link/crypto_wycheproof/aes_gcm.ts` leaves out, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof_aead/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof_rsa/pkcs1v15_2048.ts` | Wycheproof `testvectors_v1/` at `3fa63dd`: all the cases of `rsa_signature_2048_sha256_test.json`, `_sha384_test.json` and `_sha512_test.json`, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof_rsa/LICENSE-wycheproof` |
@@ -788,12 +897,18 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/link/crypto_wycheproof_rsa/pkcs1v15_8192.ts` | Wycheproof `testvectors_v1/` at `3fa63dd`: all the cases of `rsa_signature_8192_sha256_test.json`, `_sha384_test.json` and `_sha512_test.json`, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof_rsa/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof_rsa/pss.ts` | Wycheproof `testvectors_v1/` at `3fa63dd`: all the cases of the eight `rsa_pss_<bits>_<hash>_mgf1_<salt>_test.json` files and 18 of the 150 of `rsa_pss_misc_test.json`, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof_rsa/LICENSE-wycheproof` |
 | `tests/link/crypto_rsa_sign/vectors.ts` | Wycheproof `testvectors_v1/` at `3fa63dd`: the keys and some valid cases of the first two groups of `rsa_pkcs1_2048_test.json`, `_3072_test.json` and `_4096_test.json`, as Nish source, with RSA-PSS signatures computed under those keys | Apache-2.0 | `tests/link/crypto_rsa_sign/LICENSE-wycheproof` |
+| `tests/link/crypto_mldsa/acvp.ts` | ACVP-Server `gen-val/json-files/ML-DSA-sigVer-FIPS204/internalProjection.json` at `3adf083`: the 15 cases of test group 3, as Nish source | NIST's own terms | `tests/link/crypto_mldsa/LICENSE-acvp` |
+| `tests/link/crypto_mldsa/sample.ts` | Wycheproof `testvectors_v1/mldsa_65_verify_test.json` at `cb2308f`: the key, message and signature of tcId 1, as Nish source | Apache-2.0 | `tests/link/crypto_mldsa/LICENSE-wycheproof` |
+| `tests/link/crypto_mldsa/wycheproof.ts` | Wycheproof `testvectors_v1/mldsa_65_verify_test.json` at `cb2308f`: all 210 cases, as Nish source | Apache-2.0 | `tests/link/crypto_mldsa/LICENSE-wycheproof` |
 | `tests/link/crypto_pki_limbo/cases.ts` | x509-limbo `limbo.json` at `1080e565`: the 670 server-authentication cases `generate.mjs` keeps, without their descriptions, keys and metadata, as Nish source | Apache-2.0 | `tests/link/crypto_pki_limbo/LICENSE-x509-limbo` |
 | `tests/link/crypto_pki_limbo/certs.ts` | x509-limbo `limbo.json` at `1080e565`: every certificate those cases name, once each, as base64 DER | Apache-2.0 | `tests/link/crypto_pki_limbo/LICENSE-x509-limbo` |
 | `tests/json-suite/test-parsing.txt` | JSONTestSuite `test_parsing/` at `1ef36fa`: all 318 files (95 `y_`, 188 `n_`, 35 `i_`), packed one per line by `tests/json-suite/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/json-suite/LICENSE-jsontestsuite` |
 | `tests/yaml-suite/cases.txt` | yaml-test-suite (npm `yaml-test-suite@0.1.0`): all 402 cases (350 files), packed one per line by `tests/yaml-suite/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/yaml-suite/LICENSE-yaml-test-suite` |
 | `tests/json-schema-suite/cases.txt` | JSON-Schema-Test-Suite `tests/draft2020-12/` at `89e83a7`: all 76 groups (348 tests) of `const`, `enum`, `uniqueItems`, `multipleOf`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minLength`, `maxLength`, `pattern`, `minItems`, `maxItems`, `minProperties`, `maxProperties`, `optional/bignum`, `optional/float-overflow` and `optional/format/json-pointer` and `relative-json-pointer`, packed one group per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
 | `tests/json-schema-suite-format/cases.txt` | JSON-Schema-Test-Suite (tag `23.2.0`): all 478 cases of `tests/draft2020-12/optional/format/` (20 files), packed one per line by `tests/json-schema-suite-format/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/json-schema-suite-format/LICENSE-json-schema-test-suite` |
+| `tests/schema-corpus/documents/changesets/schema.json` | `@changesets/config` 4.1.0, `schema.json`, unchanged but for the root `$comment` | MIT | `tests/schema-corpus/documents/changesets/LICENSE` |
+| `tests/schema-corpus/documents/changesets/schema.ts.expected` | the same, through `nish schema`: its names and descriptions | MIT | `tests/schema-corpus/documents/changesets/LICENSE` |
+| `tests/schema-corpus/documents/metadata-types/schema.json` | `datamodel-code-generator` 0.116.0, `tests/data/generation_platform/binding/metadata-types.json`, unchanged but for the root `$comment` | MIT | `tests/schema-corpus/documents/metadata-types/LICENSE` |
 | `tests/json-conformance/test262.txt` | test262 `test/built-ins/JSON/parse` and `test/built-ins/JSON/stringify` at `2e0a567`: the 772 `JSON.parse` and `JSON.stringify` calls of 64 files that are about JSON text, each with the answer the file's assertions require, extracted by `tests/json-conformance/extract.js` | BSD-3-Clause | `tests/json-conformance/LICENSE-test262` |
 | `tests/json-conformance/v8.txt` | V8 `test/mjsunit/json*.js` at `a74948b`: the 684 `JSON.parse` and `JSON.stringify` calls of 9 files that are about JSON text, extracted the same way; the 65,536 of `json.js`'s loop over every UTF-16 code unit are generated by `tests/run.js` instead | BSD-3-Clause | `tests/json-conformance/LICENSE-v8` |
 | `scripts/build-spec.sh` | vector v0.2.1 `scripts/build-spec.sh`, verbatim under the notice | MIT | `scripts/build-spec.sh` |
@@ -802,6 +917,20 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `docs/wp92-signals/lib/graph.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and its flags, ported to flat columns; the owner tree, the free lists and the queue are not derived from it | MIT | `docs/wp92-signals/lib/LICENSE-alien-signals` |
 | `std/signals.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and the flags they read, ported to flat columns; and its `esm/index.mjs`: `purgeDeps` (here `purge`), `notify`, `unwatched`, `run` (here `runEffect`), `flush`, `startBatch` and `endBatch` (here `begin` and `end`), `updateSignal` (here a branch of `refresh`) and `updateComputed` (here `Store.update`); the free lists, the owner tree, the scopes, the handles and the text buffers are not derived from it | MIT | `std/LICENSE-alien-signals` |
 | `tests/cases/signals_upstream/main.ts` | alien-signals 3.2.1 `tests/effect.spec.ts`, `tests/effectScope.spec.ts` and `tests/trigger.spec.ts`, ported to `std/signals.ts`; its header lists the tests it leaves out | MIT | `std/LICENSE-alien-signals` |
+| `tests/cases/ui_layout_absolute/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 49 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_align/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 35 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_aspect/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 20 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_baseline/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 22 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_box/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 27 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_content/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 57 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_flex/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 44 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_gap/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 29 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_justify/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 40 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_lines/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 44 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_margin/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 36 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_measure/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 27 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_mixed/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 35 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_sizes/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 49 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `playground/llvm/build.sh` | YoWASP/clang `build.sh` at `944dd7c`, with the changes its header lists | Apache-2.0 | `playground/llvm/LICENSE-yowasp-clang.txt` |
 
 ## IETF RFCs
@@ -841,6 +970,12 @@ against, so a modified copy is caught.
 `rfcs/rfc3986.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc3986.txt>, notices intact.
 
+`rfcs/rfc6901.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc6901.txt>, notices intact.
+
+`rfcs/rfc9964.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc9964.txt>, notices intact.
+
 | RFC | Title | Stream | Copyright |
 | --- | --- | --- | --- |
 | 2046 | Multipurpose Internet Mail Extensions (MIME) Part Two: Media Types | IETF | none printed; published in 1996, before the IETF Trust |
@@ -862,6 +997,8 @@ against, so a modified copy is caught.
 | 9001 | Using TLS to Secure QUIC | IETF | © 2021 IETF Trust and the persons identified as the document authors |
 | 9636 | The Time Zone Information Format (TZif) | IETF | © 2024 IETF Trust and the persons identified as the document authors |
 | 3986 | Uniform Resource Identifier (URI): Generic Syntax | IETF | © The Internet Society (2005) |
+| 6901 | JavaScript Object Notation (JSON) Pointer | IETF | © 2013 IETF Trust and the persons identified as the document authors |
+| 9964 | ML-DSA for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE) | IETF | © 2026 IETF Trust and the persons identified as the document authors |
 
 They are redistributed under BCP 78 and the IETF Trust's Legal Provisions
 Relating to IETF Documents (<https://trustee.ietf.org/license-info>), §3.c.i:
@@ -896,11 +1033,11 @@ grant may not apply (§8); their excerpts rely on §3.c.iii alone, as do those o
 RFC 3986, 4231 and 4648, which were published before the IETF Trust's Legal
 Provisions and carry The Internet Society's notice, and of RFC 2046, published
 before them with no copyright notice. These portions are derived from IETF
-RFC 2046, 3986, 4231, 4648, 5802, 5869, 6234, 6455, 6979, 7578, 7677, 7748,
-7914, 8017, 8032, 8439, 8446, 9001 and 9636; please reproduce this note if
-possible.
+RFC 2046, 3986, 4231, 4648, 5802, 5869, 6234, 6455, 6901, 6979, 7578, 7677,
+7748, 7914, 8017, 8032, 8439, 8446, 9001, 9636 and 9964; please reproduce this
+note if possible.
 
-`.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9636}.xml` are the `<reference>`
+`.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6901,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9636,9964}.xml` are the `<reference>`
 elements kramdown-rfc fetched from the IETF BibXML Service
 (<https://bib.ietf.org/>), kept unedited so `scripts/build-spec.sh` builds
 offline; `specs/*.xml` embeds them in its back matter. Each is bibliographic

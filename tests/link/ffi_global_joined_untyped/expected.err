@@ -1,0 +1,1 @@
+`declare const origin` needs a type annotation: nothing here says what C declared it as

@@ -41,15 +41,27 @@
  *   subtraction needs no bias and a carry is a floor division that works the
  *   same on a negative limb.
  *
+ * **A second field, where the machine multiplies wide.** That layout exists to
+ * avoid a 128-bit product, which wasm32 and Node do not have. x86-64 and
+ * AArch64 do, so there (`mulHighIsNative()`, a constant of the build) the
+ * ladder runs on five unsigned limbs of 51 bits in `u64` instead: 25 products
+ * a multiplication and 15 a square, each a `mulHigh` and a low product.
+ * `f25519Mul51` says how those split at bit 51 without a 128-bit sum. The two
+ * fields answer the same bytes. wasm32 and Node never run the five-limb one, whose
+ * names end in `51` and are private; Ed25519 uses the ten-limb one everywhere.
+ *
  * Signed `i64` overflow is undefined behaviour in this language (only
  * `wrappingAdd`, `wrappingSub` and `wrappingMul` from `nish:unsafe` define a
- * wrap, at the site that calls one), so the limb bounds below are not a nicety: each function states what it accepts and what it answers, and
- * `f25519Mul` says why its sums fit.
+ * wrap, at the site that calls one), so the limb bounds below are not a nicety:
+ * each function states what it accepts and what it answers, and `f25519Mul`
+ * says why its sums fit. The five-limb field is `u64` throughout, where a wrap
+ * is defined: the low products and `f25519Swap51`'s mask wrap, and no sum does.
  *
  * **Constant time, by construction, and in part by disassembly.** Nothing
  * branches on, or indexes by, a secret: the ladder swaps with a mask and runs
  * all 255 steps whatever the scalar, and the final reduction subtracts p by
- * adding a carry bit times 19 rather than by comparing. Every `if` and every
+ * adding a carry bit times 19 rather than by comparing. The five-limb carries
+ * are shifts, never a comparison of a sum with its operand. Every `if` and every
  * loop bound here is on a public quantity — a limb number, a bit position or
  * an input length.
  *
@@ -64,19 +76,20 @@
  * They are copies because a case compiles to one module. `tests/run.js` holds
  * each to this module's text, with the early `return`s dropped (each guards a
  * public length, but is a branch) and every index unchecked, so a change here
- * that the copies miss fails that check. What stays outside the check is
- * the allocation and wiping around the work in `x25519Ladder`, `f25519Decode`
- * and `f25519Encode`, whose branches are all on public positions. Weekly,
- * `tests/ct-timing.js` times the fixture's functions on real x86-64 and
- * aarch64 hardware as well.
+ * that the copies miss fails that check. What stays outside the check is the
+ * allocation and wiping around the work in `x25519Ladder`, `f25519Ladder51`,
+ * `f25519Decode` and `f25519Encode`, whose branches are all on public
+ * positions. Weekly, `tests/ct-timing.js` times the fixture's functions on real
+ * x86-64 and aarch64 hardware as well.
  *
- * **Loop bounds are literals.** A field element is always ten limbs and an
- * encoding always 32 bytes, and each function that indexes one opens with an
- * early `return` for a shorter array. That cannot happen — every element is
- * made here, and `x25519` checks its arguments' lengths before anything else
- * — but it is what lets the compiler prove the loops after it, which count to
- * the literal `10` or `32`, in range and drop their bounds checks. (A named
- * constant as the bound, or a `panic` as the guard, does not prove them.)
+ * **Loop bounds are literals.** A field element is always ten limbs, or five,
+ * and an encoding always 32 bytes, and each function that indexes one opens
+ * with an early `return` for a shorter array. That cannot happen — every
+ * element is made here, and `x25519` checks its arguments' lengths before
+ * anything else — but it is what lets the compiler prove the loops after it,
+ * which count to the literal `10`, `5` or `32`, in range and drop their bounds
+ * checks. (A named constant as the bound, or a `panic` as the guard, does not
+ * prove them.)
  *
  * **Keys are `Secret`s** (`nish:secret`, docs/LANGUAGE.md "Secrets"). `x25519`
  * takes the scalar as a `Secret<u8[]>` and answers the shared secret as one;
@@ -90,6 +103,7 @@
  * one states, not an API for programs. Ed25519's square root needs
  * `z^(2^252 - 3)`, which shares its first 250 bits with the inversion's
  * exponent, so that part of the chain is `f25519Pow250`, which both call.
+ * Ed25519 uses the ten-limb field on every target.
  *
  * Names carry the `f25519` / `x25519` prefix because a `std/` module's
  * private functions share the importing program's flat symbol namespace
@@ -748,6 +762,446 @@ const x25519Ladder = (k: u8[], u: i64[]): u8[] => {
 }
 
 /**
+ * A limb of the five-limb field below: 51 bits, 5 * 51 = 255, held in a `u64`.
+ */
+const F25519_MASK51: u64 = 0x7ffffffffffff
+
+/**
+ * `out` = the five limbs `r0` to `r4`, each at most 2^62, with every limb's
+ * bits above 51 carried into the next and those above limb 4 folded into limb
+ * 0 times 19. A carry is a shift and a mask, on whatever the limbs hold.
+ *
+ * What it answers is what the five-limb functions call *reduced*: every limb
+ * below 2^51, except limb 1, which the last carry may bring to 2^51 exactly.
+ */
+const f25519Fold51 = (out: u64[], r0: u64, r1: u64, r2: u64, r3: u64, r4: u64): void => {
+  if (toI32(out.length) < 5) {
+    return
+  }
+  const s1: u64 = r1 + (r0 >> 51)
+  const s2: u64 = r2 + (s1 >> 51)
+  const s3: u64 = r3 + (s2 >> 51)
+  const s4: u64 = r4 + (s3 >> 51)
+  const s0: u64 = (r0 & F25519_MASK51) + (s4 >> 51) * 19
+  out[0] = s0 & F25519_MASK51
+  out[1] = (s1 & F25519_MASK51) + (s0 >> 51)
+  out[2] = s2 & F25519_MASK51
+  out[3] = s3 & F25519_MASK51
+  out[4] = s4 & F25519_MASK51
+}
+
+/**
+ * `out = f * g` on five limbs. Each limb of `f` and `g` is below 2^53, so
+ * either may be a sum of two reduced elements or an `f25519Sub51`; `out` is
+ * reduced, and may be `f` or `g`.
+ *
+ * The product of two limbs is up to 106 bits, and belongs to two columns: its
+ * low 51 bits to its own, the rest to the next. Taking `f` seven bits up and
+ * `g` six moves that split from bit 51 to bit 64, where the machine already
+ * makes it: `mulHigh` answers the next column's part, and the wrapping
+ * product, shifted back down by 13, this column's. So no sum of 128 bits is
+ * ever formed, and no carry is read back from a comparison.
+ *
+ * A product past limb 4 wraps to limb `i + j - 5` times 19, taken on `g`'s
+ * limb before the multiplication: 19 * 2^53 * 2^6 is below 2^64. A column is
+ * then at most 5 low parts below 2^51, and high parts of at most 95 * 2^55,
+ * which is what `f25519Fold51` accepts.
+ */
+const f25519Mul51 = (out: u64[], f: u64[], g: u64[]): void => {
+  if (toI32(out.length) < 5 || toI32(f.length) < 5 || toI32(g.length) < 5) {
+    return
+  }
+  const a0: u64 = f[0] << 7
+  const a1: u64 = f[1] << 7
+  const a2: u64 = f[2] << 7
+  const a3: u64 = f[3] << 7
+  const a4: u64 = f[4] << 7
+  const b0: u64 = g[0] << 6
+  const b1: u64 = g[1] << 6
+  const b2: u64 = g[2] << 6
+  const b3: u64 = g[3] << 6
+  const b4: u64 = g[4] << 6
+  const w1: u64 = b1 * 19
+  const w2: u64 = b2 * 19
+  const w3: u64 = b3 * 19
+  const w4: u64 = b4 * 19
+  const h0: u64 = mulHigh(a0, b0) + mulHigh(a1, w4) + mulHigh(a2, w3) + mulHigh(a3, w2) + mulHigh(a4, w1)
+  const l0: u64 =
+    ((a0 * b0) >> 13) + ((a1 * w4) >> 13) + ((a2 * w3) >> 13) + ((a3 * w2) >> 13) + ((a4 * w1) >> 13)
+  const h1: u64 = mulHigh(a0, b1) + mulHigh(a1, b0) + mulHigh(a2, w4) + mulHigh(a3, w3) + mulHigh(a4, w2)
+  const l1: u64 =
+    ((a0 * b1) >> 13) + ((a1 * b0) >> 13) + ((a2 * w4) >> 13) + ((a3 * w3) >> 13) + ((a4 * w2) >> 13)
+  const h2: u64 = mulHigh(a0, b2) + mulHigh(a1, b1) + mulHigh(a2, b0) + mulHigh(a3, w4) + mulHigh(a4, w3)
+  const l2: u64 =
+    ((a0 * b2) >> 13) + ((a1 * b1) >> 13) + ((a2 * b0) >> 13) + ((a3 * w4) >> 13) + ((a4 * w3) >> 13)
+  const h3: u64 = mulHigh(a0, b3) + mulHigh(a1, b2) + mulHigh(a2, b1) + mulHigh(a3, b0) + mulHigh(a4, w4)
+  const l3: u64 =
+    ((a0 * b3) >> 13) + ((a1 * b2) >> 13) + ((a2 * b1) >> 13) + ((a3 * b0) >> 13) + ((a4 * w4) >> 13)
+  const h4: u64 = mulHigh(a0, b4) + mulHigh(a1, b3) + mulHigh(a2, b2) + mulHigh(a3, b1) + mulHigh(a4, b0)
+  const l4: u64 =
+    ((a0 * b4) >> 13) + ((a1 * b3) >> 13) + ((a2 * b2) >> 13) + ((a3 * b1) >> 13) + ((a4 * b0) >> 13)
+  f25519Fold51(out, l0 + h4 * 19, l1 + h0, l2 + h1, l3 + h2, l4 + h3)
+}
+
+/**
+ * `f25519Mul51(out, f, f)` in 15 products instead of 25: each pair of two
+ * different limbs is multiplied once, with one side doubled. The bounds are
+ * `f25519Mul51`'s, and the doubled limb still fits: 2^54 * 2^7 is 2^61.
+ */
+const f25519Square51 = (out: u64[], f: u64[]): void => {
+  if (toI32(out.length) < 5 || toI32(f.length) < 5) {
+    return
+  }
+  const a0: u64 = f[0] << 7
+  const a1: u64 = f[1] << 7
+  const a2: u64 = f[2] << 7
+  const a3: u64 = f[3] << 7
+  const a4: u64 = f[4] << 7
+  const d0: u64 = a0 << 1
+  const d1: u64 = a1 << 1
+  const d2: u64 = a2 << 1
+  const d3: u64 = a3 << 1
+  const b0: u64 = f[0] << 6
+  const b1: u64 = f[1] << 6
+  const b2: u64 = f[2] << 6
+  const b3: u64 = f[3] << 6
+  const b4: u64 = f[4] << 6
+  const w3: u64 = b3 * 19
+  const w4: u64 = b4 * 19
+  const h0: u64 = mulHigh(a0, b0) + mulHigh(d1, w4) + mulHigh(d2, w3)
+  const l0: u64 = ((a0 * b0) >> 13) + ((d1 * w4) >> 13) + ((d2 * w3) >> 13)
+  const h1: u64 = mulHigh(d0, b1) + mulHigh(d2, w4) + mulHigh(a3, w3)
+  const l1: u64 = ((d0 * b1) >> 13) + ((d2 * w4) >> 13) + ((a3 * w3) >> 13)
+  const h2: u64 = mulHigh(d0, b2) + mulHigh(a1, b1) + mulHigh(d3, w4)
+  const l2: u64 = ((d0 * b2) >> 13) + ((a1 * b1) >> 13) + ((d3 * w4) >> 13)
+  const h3: u64 = mulHigh(d0, b3) + mulHigh(d1, b2) + mulHigh(a4, w4)
+  const l3: u64 = ((d0 * b3) >> 13) + ((d1 * b2) >> 13) + ((a4 * w4) >> 13)
+  const h4: u64 = mulHigh(d0, b4) + mulHigh(d1, b3) + mulHigh(a2, b2)
+  const l4: u64 = ((d0 * b4) >> 13) + ((d1 * b3) >> 13) + ((a2 * b2) >> 13)
+  f25519Fold51(out, l0 + h4 * 19, l1 + h0, l2 + h1, l3 + h2, l4 + h3)
+}
+
+/** `out = f^(2^n)`, for a public `n` of at least 1. */
+const f25519SquareTimes51 = (out: u64[], f: u64[], n: i32): void => {
+  f25519Square51(out, f)
+  for (let i: i32 = 1; i < n; i++) {
+    f25519Square51(out, out)
+  }
+}
+
+/**
+ * `out = f * X25519_A24`, reduced, for `f` with limbs below 2^53. Split as
+ * `f25519Mul51` splits a product, with 11 of the 13 bits on `f` and 2 on the
+ * constant.
+ */
+const f25519MulSmall51 = (out: u64[], f: u64[]): void => {
+  if (toI32(out.length) < 5 || toI32(f.length) < 5) {
+    return
+  }
+  const by: u64 = 486660
+  const a0: u64 = f[0] << 11
+  const a1: u64 = f[1] << 11
+  const a2: u64 = f[2] << 11
+  const a3: u64 = f[3] << 11
+  const a4: u64 = f[4] << 11
+  const h0: u64 = mulHigh(a0, by)
+  const l0: u64 = (a0 * by) >> 13
+  const h1: u64 = mulHigh(a1, by)
+  const l1: u64 = (a1 * by) >> 13
+  const h2: u64 = mulHigh(a2, by)
+  const l2: u64 = (a2 * by) >> 13
+  const h3: u64 = mulHigh(a3, by)
+  const l3: u64 = (a3 * by) >> 13
+  const h4: u64 = mulHigh(a4, by)
+  const l4: u64 = (a4 * by) >> 13
+  f25519Fold51(out, l0 + h4 * 19, l1 + h0, l2 + h1, l3 + h2, l4 + h3)
+}
+
+/** `out = f + g`, not carried: two reduced elements give limbs up to 2^52. */
+const f25519Add51 = (out: u64[], f: u64[], g: u64[]): void => {
+  if (toI32(out.length) < 5 || toI32(f.length) < 5 || toI32(g.length) < 5) {
+    return
+  }
+  for (let i: i32 = 0; i < 5; i++) {
+    out[i] = f[i] + g[i]
+  }
+}
+
+/**
+ * `out = f - g`, not carried, for a reduced `f` and `g`. The limbs are
+ * unsigned, so it adds 2p first, whose limbs (2^52 - 38, then 2^52 - 2) are
+ * each more than a reduced limb: nothing goes below zero, and the answer's
+ * limbs are below 2^53.
+ */
+const f25519Sub51 = (out: u64[], f: u64[], g: u64[]): void => {
+  if (toI32(out.length) < 5 || toI32(f.length) < 5 || toI32(g.length) < 5) {
+    return
+  }
+  out[0] = f[0] + 0xfffffffffffda - g[0]
+  for (let i: i32 = 1; i < 5; i++) {
+    out[i] = f[i] + 0xffffffffffffe - g[i]
+  }
+}
+
+/** `f25519Swap` on five limbs: exchanges `f` and `g` when `bit` is 1, by a mask. */
+const f25519Swap51 = (f: u64[], g: u64[], bit: u64): void => {
+  if (toI32(f.length) < 5 || toI32(g.length) < 5) {
+    return
+  }
+  const zero: u64 = 0
+  const mask: u64 = zero - bit
+  for (let i: i32 = 0; i < 5; i++) {
+    const x: u64 = mask & (f[i] ^ g[i])
+    f[i] = f[i] ^ x
+    g[i] = g[i] ^ x
+  }
+}
+
+/** The little-endian `u64` at `bytes[at]`, or 0 where fewer than eight are left. */
+const f25519Load64 = (bytes: u8[], at: i32): u64 => {
+  if (toI32(bytes.length) < 32 || at < 0 || at > 24) {
+    return 0
+  }
+  let word: u64 = 0
+  for (let i: i32 = 0; i < 8; i++) {
+    word = word | (toU64(bytes[at + i]) << toU64(8 * i))
+  }
+  return word
+}
+
+/** `f25519DecodeInto` for five limbs: 32 little-endian bytes, the top bit ignored. */
+const f25519Decode51 = (f: u64[], bytes: u8[]): void => {
+  if (toI32(f.length) < 5) {
+    return
+  }
+  const w0: u64 = f25519Load64(bytes, 0)
+  const w1: u64 = f25519Load64(bytes, 8)
+  const w2: u64 = f25519Load64(bytes, 16)
+  const w3: u64 = f25519Load64(bytes, 24)
+  f[0] = w0 & F25519_MASK51
+  f[1] = ((w0 >> 51) | (w1 << 13)) & F25519_MASK51
+  f[2] = ((w1 >> 38) | (w2 << 26)) & F25519_MASK51
+  f[3] = ((w2 >> 25) | (w3 << 39)) & F25519_MASK51
+  f[4] = (w3 >> 12) & F25519_MASK51
+}
+
+/** Writes `word` at `out[at]`, eight little-endian bytes. */
+const f25519Store64 = (out: u8[], at: i32, word: u64): void => {
+  if (toI32(out.length) < 32 || at < 0 || at > 24) {
+    return
+  }
+  for (let i: i32 = 0; i < 8; i++) {
+    out[at + i] = toU8((word >> toU64(8 * i)) & 0xff)
+  }
+}
+
+/**
+ * The canonical 32 bytes of a reduced `f`. A reduced element is below
+ * 2^255 + 2^51, so below 2p, and one conditional subtraction of p makes it
+ * canonical: the carry out of bit 255 of `f + 19` is 1 exactly when `f` is at
+ * least p, and `f + 19 * carry` with bit 255 dropped is `f - p * carry`, as in
+ * `f25519EncodeInto`.
+ */
+const f25519Encode51 = (out: u8[], f: u64[]): void => {
+  if (toI32(f.length) < 5) {
+    return
+  }
+  let q: u64 = (f[0] + 19) >> 51
+  q = (f[1] + q) >> 51
+  q = (f[2] + q) >> 51
+  q = (f[3] + q) >> 51
+  q = (f[4] + q) >> 51
+  const s0: u64 = f[0] + q * 19
+  const s1: u64 = f[1] + (s0 >> 51)
+  const s2: u64 = f[2] + (s1 >> 51)
+  const s3: u64 = f[3] + (s2 >> 51)
+  const s4: u64 = f[4] + (s3 >> 51)
+  const h0: u64 = s0 & F25519_MASK51
+  const h1: u64 = s1 & F25519_MASK51
+  const h2: u64 = s2 & F25519_MASK51
+  const h3: u64 = s3 & F25519_MASK51
+  const h4: u64 = s4 & F25519_MASK51
+  f25519Store64(out, 0, h0 | (h1 << 51))
+  f25519Store64(out, 8, (h1 >> 13) | (h2 << 38))
+  f25519Store64(out, 16, (h2 >> 26) | (h3 << 25))
+  f25519Store64(out, 24, (h3 >> 39) | (h4 << 12))
+}
+
+/**
+ * `f25519Invert` on five limbs, by the same chain as `f25519Pow250` and
+ * `f25519Invert`. Its scratch, `z11` to `t`, is the caller's, so that nothing
+ * is allocated here and the ladder wipes it with the rest. Those six and
+ * `out` are different arrays, and none is `z`.
+ */
+const f25519Invert51 = (
+  out: u64[],
+  z: u64[],
+  z11: u64[],
+  e2: u64[],
+  e5: u64[],
+  e10: u64[],
+  e50: u64[],
+  t: u64[]
+): void => {
+  f25519Square51(out, z) // z^2
+  f25519Mul51(e2, out, z) // z^3 = z^(2^2 - 1)
+  f25519SquareTimes51(t, out, 2) // z^8
+  f25519Mul51(z11, t, e2)
+
+  f25519SquareTimes51(t, e2, 2)
+  f25519Mul51(t, t, e2) // 2^4 - 1
+  f25519Square51(t, t)
+  f25519Mul51(e5, t, z) // 2^5 - 1
+  f25519SquareTimes51(t, e5, 5)
+  f25519Mul51(e10, t, e5) // 2^10 - 1
+  f25519SquareTimes51(t, e10, 10)
+  f25519Mul51(out, t, e10) // 2^20 - 1
+  f25519SquareTimes51(t, out, 20)
+  f25519Mul51(out, t, out) // 2^40 - 1
+  f25519SquareTimes51(t, out, 10)
+  f25519Mul51(e50, t, e10) // 2^50 - 1
+  f25519SquareTimes51(t, e50, 50)
+  f25519Mul51(out, t, e50) // 2^100 - 1
+  f25519SquareTimes51(t, out, 100)
+  f25519Mul51(out, t, out) // 2^200 - 1
+  f25519SquareTimes51(t, out, 50)
+  f25519Mul51(out, t, e50) // 2^250 - 1
+  f25519SquareTimes51(t, out, 5)
+  f25519Mul51(out, t, z11) // 2^255 - 21
+}
+
+/** `x25519LadderStep` on five limbs: the same steps in the same order. */
+const f25519LadderStep51 = (
+  x2: u64[],
+  z2: u64[],
+  x3: u64[],
+  z3: u64[],
+  u: u64[],
+  swap: u64,
+  a: u64[],
+  aa: u64[],
+  b: u64[],
+  bb: u64[],
+  e: u64[],
+  c: u64[],
+  d: u64[],
+  da: u64[],
+  cb: u64[],
+  t: u64[]
+): void => {
+  f25519Swap51(x2, x3, swap)
+  f25519Swap51(z2, z3, swap)
+  f25519Add51(a, x2, z2)
+  f25519Square51(aa, a)
+  f25519Sub51(b, x2, z2)
+  f25519Square51(bb, b)
+  f25519Sub51(e, aa, bb)
+  f25519Add51(c, x3, z3)
+  f25519Sub51(d, x3, z3)
+  f25519Mul51(da, d, a)
+  f25519Mul51(cb, c, b)
+  f25519Add51(t, da, cb)
+  f25519Square51(x3, t)
+  f25519Sub51(t, da, cb)
+  f25519Square51(t, t)
+  f25519Mul51(z3, u, t)
+  f25519Mul51(x2, aa, bb)
+  f25519MulSmall51(t, e)
+  f25519Add51(t, aa, t)
+  f25519Mul51(z2, e, t)
+}
+
+/** `x25519LadderLoop` on five limbs. */
+const f25519LadderLoop51 = (
+  x2: u64[],
+  z2: u64[],
+  x3: u64[],
+  z3: u64[],
+  u: u64[],
+  k: u8[],
+  a: u64[],
+  aa: u64[],
+  b: u64[],
+  bb: u64[],
+  e: u64[],
+  c: u64[],
+  d: u64[],
+  da: u64[],
+  cb: u64[],
+  t: u64[]
+): void => {
+  let swap: u64 = 0
+  // Bit 254 down to bit 0: the position is public and picks the byte and the
+  // shift; the bit itself is secret and only ever feeds a mask.
+  for (let byte: i32 = 31; byte >= 0; byte--) {
+    for (let shift: i32 = 7; shift >= 0; shift--) {
+      if (byte === 31 && shift === 7) {
+        continue
+      }
+      const bit: u64 = toU64(k[byte] >> toU8(shift)) & 1
+      swap = swap ^ bit
+      f25519LadderStep51(x2, z2, x3, z3, u, swap, a, aa, b, bb, e, c, d, da, cb, t)
+      swap = bit
+    }
+  }
+  f25519Swap51(x2, x3, swap)
+  f25519Swap51(z2, z3, swap)
+}
+
+/**
+ * `x25519Ladder` on five limbs, for a target where `mulHigh` is one
+ * instruction. Every array is allocated here, once: no field operation
+ * allocates, and each array is wiped before the answer leaves (ECC-2).
+ */
+const f25519Ladder51 = (k: u8[], u: u8[]): u8[] => {
+  const out: u8[] = new Array<u8>(32)
+  if (toI32(k.length) < 32) {
+    return out
+  }
+  const x1: u64[] = new Array<u64>(5)
+  const x2: u64[] = new Array<u64>(5)
+  const z2: u64[] = new Array<u64>(5)
+  const x3: u64[] = new Array<u64>(5)
+  const z3: u64[] = new Array<u64>(5)
+  const a: u64[] = new Array<u64>(5)
+  const aa: u64[] = new Array<u64>(5)
+  const b: u64[] = new Array<u64>(5)
+  const bb: u64[] = new Array<u64>(5)
+  const e: u64[] = new Array<u64>(5)
+  const c: u64[] = new Array<u64>(5)
+  const d: u64[] = new Array<u64>(5)
+  const da: u64[] = new Array<u64>(5)
+  const cb: u64[] = new Array<u64>(5)
+  const t: u64[] = new Array<u64>(5)
+  f25519Decode51(x1, u)
+  f25519Decode51(x3, u)
+  x2[0] = 1
+  z3[0] = 1
+
+  f25519LadderLoop51(x2, z2, x3, z3, x1, k, a, aa, b, bb, e, c, d, da, cb, t)
+
+  f25519Invert51(a, z2, aa, b, bb, e, c, t)
+  f25519Mul51(x2, x2, a)
+  f25519Encode51(out, x2)
+  wipe(x1)
+  wipe(x2)
+  wipe(z2)
+  wipe(x3)
+  wipe(z3)
+  wipe(a)
+  wipe(aa)
+  wipe(b)
+  wipe(bb)
+  wipe(e)
+  wipe(c)
+  wipe(d)
+  wipe(da)
+  wipe(cb)
+  wipe(t)
+  return out
+}
+
+/**
  * X25519 on the plain scalar `scalar`, for `exposeWith` to run: the clamped
  * copy is wiped once the ladder has used it, and the answer is the shared
  * secret's plain bytes, which `x25519` wraps again at once.
@@ -762,7 +1216,7 @@ const x25519Exposed = (scalar: u8[], u: u8[]): u8[] | null => {
   }
   k[0] = k[0] & toU8(248)
   k[31] = (k[31] & toU8(127)) | toU8(64)
-  const out: u8[] = x25519Ladder(k, f25519Decode(u))
+  const out: u8[] = mulHighIsNative() ? f25519Ladder51(k, u) : x25519Ladder(k, f25519Decode(u))
   wipe(k)
   return out
 }

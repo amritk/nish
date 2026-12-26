@@ -237,7 +237,7 @@ const writtenReceiver = (text: string, name: string): string =>
   text.substring(0, text.length - name.length - 1)
 
 /** Whether `node` reads as one operand where an operator's right side goes. */
-const atomic = (node: Node): boolean =>
+export const atomic = (node: Node): boolean =>
   node.kind === NodeKind.Ident ||
   node.kind === NodeKind.Number ||
   node.kind === NodeKind.Bigint ||
@@ -474,6 +474,8 @@ const fillZero = (walk: Walk, type: Node): string => {
     name === "number" ||
     name === "integer" ||
     name === "i32" ||
+    name === "i8" ||
+    name === "i16" ||
     name === "u8" ||
     name === "u16" ||
     name === "u32" ||

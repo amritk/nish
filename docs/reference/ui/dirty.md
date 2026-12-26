@@ -48,24 +48,29 @@ export const main = (): i32 => {
 
 | property | marks |
 | --- | --- |
-| gap, padding, text, font size, children | the node, then its ancestors up to the nearest fixed box |
-| width, height, flex | the node and its parent, then on up to the nearest fixed box |
+| gap, text, font size, children, and how the children are placed | the node, then its ancestors up to the nearest fixed box |
+| width, height, their limits, padding, border, grow, shrink, basis, margin, and where the node is placed | the node and its parent, then on up to the nearest fixed box |
 | colour, background, opacity, checked, pressed | the node, for paint only |
 
-A **fixed box** has a width and a height and no flex. What is inside it cannot
-move what is around it, so a walk marks the box and stops there.
+A **fixed box** has a width and a height in pixels, each at least its padding and
+border, no `grow` and no `basis`, and nothing above it had to look inside it. What
+is inside it cannot move what is around it, so a walk marks the box and stops there.
+A parent looks inside to find how far a child without a least size can shrink when
+the room runs out. Any row above that lines up by baseline, not only the parent,
+looks inside when the baseline it takes comes through the box.
 
 <scalar-detail title="The order of one change">
 
 **The order of one change** is: the graph runs every effect and binding that is
 due, in one queue, and bindings mark nodes. The first mark since the last frame
 calls `requestRedraw`. The frame then lays out, and then paints, so any number
-of writes between two frames is one layout.
+of writes between two frames is one layout. What is marked during a frame, by a
+measure function, waits for the next one and asks for it.
 
 </scalar-detail>
 
-Layout and paint are stubs: a frame records which nodes each was asked for,
-and computes no position and draws nothing.
+`nish/ui/layout` computes the positions. A frame records which nodes it laid out
+and which only look different, and `nish/ui/paint` draws from those two lists.
 
 ## Classes
 
@@ -79,14 +84,14 @@ class Dirty
 
 | Member | |
 | --- | --- |
-| `readonly laidOut: UiNode[]` | The nodes the last frame laid out, each after its parent when that is one of them. |
+| `readonly laidOut: UiNode[]` | The nodes the last frame laid out. Below each one it started from, a parent comes before its children. |
 | `readonly layoutDirty: UiNode[]` | Where each walk stopped: a fixed box, or the top of a tree. A frame starts its layout from the ones whose parent is not marked. |
 | `readonly paintDirty: UiNode[]` | The nodes marked for paint. One marked for layout since then is still here, and a frame skips it. |
-| `readonly painted: UiNode[]` | The nodes the last frame painted without laying them out. |
+| `readonly painted: UiNode[]` | The nodes the last frame painted without laying them out. One that only moved is here. |
 | `requestRedraw: Redraw` | Called at the first mark after a frame. It does nothing until a runner sets it. Set it before the first node is made, or draw a frame after: a mark that was made before is not told to it. |
 | `waiting: boolean` | Whether something was marked since the last frame, and so a redraw was asked for. |
 | `content(n: UiNode): boolean` | Marks a node whose content changed, and its ancestors up to the nearest fixed box. |
-| `frame(): void` | Lays out and paints what is marked, and clears the marks. The runner calls it once for each frame it draws. |
+| `frame(): void` | Lays out and paints what is marked, and clears the marks. The runner calls it once for each frame it draws. A call from inside a frame does nothing. |
 | `paint(n: UiNode): boolean` | Marks a node that looks different and is the same size. |
 | `size(n: UiNode): boolean` | Marks a node whose own size changed. That moves its siblings, so its parent is marked too, even when the node is a fixed box. |
 

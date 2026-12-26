@@ -65,6 +65,10 @@
       "types": "./runtime/page-gfx-audio.d.ts",
       "default": "./runtime/page-gfx-audio.mjs"
     },
+    "./page/gfx-stream": {
+      "types": "./runtime/page-gfx-stream.d.ts",
+      "default": "./runtime/page-gfx-stream.mjs"
+    },
     "./page/parts": {
       "types": "./runtime/page-parts.d.ts",
       "default": "./runtime/page-parts.mjs"
@@ -98,6 +102,7 @@
     "compile": "build/nish",
     "example": "build/nish examples/add.ts -o build/add.ll && cat build/add.ll",
     "test": "node tests/run.js",
+    "ci:local": "node scripts/ci-local.mjs",
     "size-report": "build/nish examples/add.ts -o build/add.ll && bash scripts/size-report.sh build/add.ll examples/main.c",
     "smoke": "bash scripts/smoke.sh",
     "check": "tsc -p tsconfig.json && tsc -p tsconfig.wasm32.json",
@@ -112,7 +117,8 @@
     "format": "biome format --write .",
     "prepublishOnly": "npm run check && npm test",
     "changelog": "node scripts/changelog-gen.mjs",
-    "sync-main": "node scripts/sync-main.mjs"
+    "sync-main": "node scripts/sync-main.mjs",
+    "section-reads": "node scripts/section-reads.mjs"
   },
   "engines": {
     "node": ">=22.18.0"

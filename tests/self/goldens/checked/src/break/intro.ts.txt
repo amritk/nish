@@ -32,15 +32,17 @@ const SIXEL_NEXT_LINE: i32 = 45
 const PIXELS_BAYER: string = "082ac4e63b19f7d5"
 const PIXELS_RAMP: string = " .:-=+*#%@"
 const PIXELS_ANSI16: string = "000000cd000000cd00cdcd000000eecd00cd00cdcde5e5e57f7f7fff000000ff00ffff005c5cffff00ff00ffffffffff"
-struct Framebuffer (class) size=16 align=8 exported
+struct Framebuffer (class) size=24 align=8 exported
   field width: i32 index=0 offset=0
   field height: i32 index=1 offset=4
   field pixels: i32[] index=2 offset=8
+  field room: i32 index=3 offset=16
   constructor -> @nish.Framebuffer.constructor
   method pixelWidth -> @nish.Framebuffer.pixelWidth
   method pixelHeight -> @nish.Framebuffer.pixelHeight
   method pixelData -> @nish.Framebuffer.pixelData
   method tryResize -> @nish.Framebuffer.tryResize
+  method hold -> @nish.Framebuffer.hold
   method set -> @nish.Framebuffer.set
   method get -> @nish.Framebuffer.get
   method fill -> @nish.Framebuffer.fill
@@ -92,38 +94,49 @@ function pixelsIndex(x: i32, y: i32, width: i32, length: i32): i32 -> @nish.pixe
   local +0:9 wide: i64 (const)
 function Framebuffer.constructor(this: Framebuffer): void -> @nish.Framebuffer.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  pointer this: size=16 writesThrough=true captured=false
+  pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Framebuffer.pixelWidth(this: Framebuffer): i32 -> @nish.Framebuffer.pixelWidth [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Framebuffer.pixelHeight(this: Framebuffer): i32 -> @nish.Framebuffer.pixelHeight [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Framebuffer.pixelData(this: Framebuffer): i32[] -> @nish.Framebuffer.pixelData [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Framebuffer.tryResize(this: Framebuffer, width: i32, height: i32): Result<void, string> -> @nish.Framebuffer.tryResize [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: +0:7
   escaping: height width
-  calls: nish.pixelsSizeProblem nish_alloc_struct
-  pointer this: size=16 writesThrough=true captured=false
+  calls: nish.Framebuffer.hold nish.pixelsSizeProblem nish_alloc_struct
+  pointer this: size=24 writesThrough=true captured=false passedTo=nish.Framebuffer.hold#0
   stackSites=0 stackLocals=0
-  local -14:11 area: i64 (const)
-  callee -10:18 pixelsSizeProblem -> @nish.pixelsSizeProblem
-  local -8:11 count: i32 (const)
-  callee -4:18 pixelsSizeProblem -> @nish.pixelsSizeProblem
-  local -1:13 length: integer<0, 2147483647> (const)
+  local -13:11 area: i64 (const)
+  callee -9:18 pixelsSizeProblem -> @nish.pixelsSizeProblem
+  local -7:11 count: i32 (const)
+  callee -3:18 pixelsSizeProblem -> @nish.pixelsSizeProblem
+  callee +2:7 Framebuffer.hold -> @nish.Framebuffer.hold
+function Framebuffer.hold(this: Framebuffer, count: i32): void -> @nish.Framebuffer.hold [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: count
+  calls: nish_array_grow
+  pointer this: size=24 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -10:11 room: i32 (const)
+  local -8:11 length: integer<0, 2147483647> (let)
+  local -5:15 spare: i32 (const)
+  local +3:11 pixels: i32[] (const)
 function Framebuffer.set(this: Framebuffer, x: i32, y: i32, colour: i32): void -> @nish.Framebuffer.set [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: x y
   calls: nish.pixelsIndex
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -9:11 pixels: i32[] (const)
   local -8:11 at: i32 (const)
@@ -132,7 +145,7 @@ function Framebuffer.get(this: Framebuffer, x: i32, y: i32): i32 -> @nish.Frameb
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: x y
   calls: nish.pixelsIndex
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 pixels: i32[] (const)
   local +1:11 at: i32 (const)
@@ -140,12 +153,12 @@ function Framebuffer.get(this: Framebuffer, x: i32, y: i32): i32 -> @nish.Frameb
 function Framebuffer.fill(this: Framebuffer, colour: i32): void -> @nish.Framebuffer.fill [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Framebuffer.clear(this: Framebuffer): void -> @nish.Framebuffer.clear [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function tryFramebuffer(width: i32, height: i32): Result<Framebuffer, string> -> @nish.tryFramebuffer [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
@@ -164,8 +177,8 @@ function scaleFramebuffer(src: Framebuffer, divisor: i32, dst: Framebuffer): voi
   sharedWrite: +0:9
   escaping: divisor
   calls: nish.Framebuffer.pixelData nish.Framebuffer.pixelHeight nish.Framebuffer.pixelWidth nish.Framebuffer.tryResize nish.pixelsCeilDiv nish.pixelsIndex nish_panic
-  pointer src: size=16 writesThrough=false captured=false passedTo=nish.Framebuffer.pixelWidth#0 nish.Framebuffer.pixelHeight#0 nish.Framebuffer.pixelData#0
-  pointer dst: size=16 writesThrough=true captured=false passedTo=nish.Framebuffer.tryResize#0 nish.Framebuffer.pixelData#0
+  pointer src: size=24 writesThrough=false captured=false passedTo=nish.Framebuffer.pixelWidth#0 nish.Framebuffer.pixelHeight#0 nish.Framebuffer.pixelData#0
+  pointer dst: size=24 writesThrough=true captured=false passedTo=nish.Framebuffer.tryResize#0 nish.Framebuffer.pixelData#0
   stackSites=0 stackLocals=0
   local -21:9 srcW: i32 (const)
   callee -21:21 Framebuffer.pixelWidth -> @nish.Framebuffer.pixelWidth
@@ -348,7 +361,7 @@ function kittyFrame(fb: Framebuffer, rect: PixelRect, imageId: i32, out: PixelBy
   sharedWrite: +0:7
   escaping: imageId
   calls: nish.Framebuffer.pixelData nish.Framebuffer.pixelHeight nish.Framebuffer.pixelWidth nish.PixelBytes.putDecimal nish.PixelBytes.putText nish.PixelBytes.reserve nish.base64EncodeIfFits nish.pixelsCheckImageId nish.pixelsKittyOpen nish.pixelsMoveTo nish.pixelsStringEnd
-  pointer fb: size=16 writesThrough=false captured=false passedTo=nish.Framebuffer.pixelData#0 nish.Framebuffer.pixelWidth#0 nish.Framebuffer.pixelHeight#0
+  pointer fb: size=24 writesThrough=false captured=false passedTo=nish.Framebuffer.pixelData#0 nish.Framebuffer.pixelWidth#0 nish.Framebuffer.pixelHeight#0
   pointer rect: size=32 writesThrough=false captured=false
   pointer out: size=80 writesThrough=true captured=false passedTo=nish.pixelsMoveTo#0 nish.pixelsKittyOpen#0 nish.PixelBytes.putText#0 nish.PixelBytes.putDecimal#0 nish.PixelBytes.putText#0 nish.PixelBytes.putDecimal#0 nish.PixelBytes.putText#0 nish.PixelBytes.putDecimal#0 nish.PixelBytes.putText#0 nish.PixelBytes.putDecimal#0 nish.PixelBytes.putText#0 nish.PixelBytes.putDecimal#0 nish.PixelBytes.putText#0 nish.PixelBytes.putText#0 nish.PixelBytes.putText#0 nish.PixelBytes.reserve#0 nish.pixelsStringEnd#0
   stackSites=0 stackLocals=0
@@ -421,7 +434,7 @@ function sixelFrame(fb: Framebuffer, rect: PixelRect, dither: boolean, out: Pixe
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: llvm.fptosi.sat.i32.f64 nish.Framebuffer.get nish.Framebuffer.pixelHeight nish.Framebuffer.pixelWidth nish.PixelBytes.put nish.PixelBytes.putDecimal nish.PixelBytes.putText nish.pixelsAtLeast nish.pixelsDitherBias nish.pixelsHex nish.pixelsIndex nish.pixelsLevel nish.pixelsMoveTo nish.pixelsSampleMapInto nish.pixelsSixelRegister nish.pixelsSixelRun nish.pixelsStringEnd nish_floor
-  pointer fb: size=16 writesThrough=false captured=false passedTo=nish.Framebuffer.pixelWidth#0 nish.Framebuffer.pixelHeight#0 nish.Framebuffer.pixelWidth#0 nish.Framebuffer.pixelHeight#0 nish.Framebuffer.get#0
+  pointer fb: size=24 writesThrough=false captured=false passedTo=nish.Framebuffer.pixelWidth#0 nish.Framebuffer.pixelHeight#0 nish.Framebuffer.pixelWidth#0 nish.Framebuffer.pixelHeight#0 nish.Framebuffer.get#0
   pointer rect: size=32 writesThrough=false captured=false
   pointer out: size=80 writesThrough=true captured=false passedTo=nish.pixelsMoveTo#0 nish.PixelBytes.put#0 nish.PixelBytes.putText#0 nish.PixelBytes.putDecimal#0 nish.PixelBytes.put#0 nish.PixelBytes.putDecimal#0 nish.PixelBytes.put#0 nish.PixelBytes.putDecimal#0 nish.PixelBytes.putText#0 nish.PixelBytes.putDecimal#0 nish.PixelBytes.put#0 nish.PixelBytes.putDecimal#0 nish.PixelBytes.put#0 nish.PixelBytes.putDecimal#0 nish.PixelBytes.put#0 nish.PixelBytes.put#0 nish.PixelBytes.put#0 nish.PixelBytes.putDecimal#0 nish.pixelsSixelRun#0 nish.pixelsSixelRun#0 nish.pixelsSixelRun#0 nish.pixelsStringEnd#0
   stackSites=0 stackLocals=0
@@ -520,7 +533,7 @@ function drawHalfBlocks(fb: Framebuffer, canvas: Canvas, rect: PixelRect): void 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: llvm.fptosi.sat.i32.f64 nish.Canvas.paintCell nish.Framebuffer.get nish.Framebuffer.pixelHeight nish.Framebuffer.pixelWidth nish.pixelsIndex nish.pixelsSampleMap nish_arena_mark nish_arena_release
-  pointer fb: size=16 writesThrough=false captured=false passedTo=nish.Framebuffer.pixelWidth#0 nish.Framebuffer.pixelHeight#0 nish.Framebuffer.pixelWidth#0 nish.Framebuffer.pixelHeight#0 nish.Framebuffer.get#0
+  pointer fb: size=24 writesThrough=false captured=false passedTo=nish.Framebuffer.pixelWidth#0 nish.Framebuffer.pixelHeight#0 nish.Framebuffer.pixelWidth#0 nish.Framebuffer.pixelHeight#0 nish.Framebuffer.get#0
   pointer canvas: size=24 writesThrough=false captured=false passedTo=nish.Canvas.paintCell#0
   pointer rect: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -574,7 +587,7 @@ function drawAscii(fb: Framebuffer, screen: Screen, rect: PixelRect, colors: i32
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.Screen.set
   calls: llvm.fptosi.sat.i32.f64 nish.Framebuffer.get nish.Framebuffer.pixelHeight nish.Framebuffer.pixelWidth nish.Screen.set nish.pixelsNearestAnsi16 nish.pixelsSampleMap nish_arena_mark nish_arena_release nish_floor
-  pointer fb: size=16 writesThrough=false captured=false passedTo=nish.Framebuffer.pixelWidth#0 nish.Framebuffer.pixelHeight#0 nish.Framebuffer.pixelWidth#0 nish.Framebuffer.pixelHeight#0 nish.Framebuffer.get#0
+  pointer fb: size=24 writesThrough=false captured=false passedTo=nish.Framebuffer.pixelWidth#0 nish.Framebuffer.pixelHeight#0 nish.Framebuffer.pixelWidth#0 nish.Framebuffer.pixelHeight#0 nish.Framebuffer.get#0
   pointer screen: size=88 writesThrough=false captured=false passedTo=nish.Screen.set#0
   pointer rect: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -1425,7 +1438,7 @@ function KeyDecoder.feed(this: KeyDecoder, bytes: u8[], count: i32, nowMs: f64):
   escaping: count nowMs
   calls: nish.KeyDecoder.keep nish.KeyDecoder.merged nish.KeyDecoder.poll nish.termDecodeKeys
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.KeyDecoder.poll#0 nish.KeyDecoder.merged#0 nish.KeyDecoder.keep#0
-  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.KeyDecoder.merged#1
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.KeyDecoder.merged#1 nish.termDecodeKeys#0 nish.KeyDecoder.keep#1
   stackSites=0 stackLocals=0
   local +0:11 events: KeyEvent[] (const)
   callee +0:32 KeyDecoder.poll -> @nish.KeyDecoder.poll
@@ -1450,7 +1463,7 @@ function KeyDecoder.feedEvents(this: KeyDecoder, bytes: u8[], count: i32, nowMs:
   escaping: count nowMs
   calls: nish.KeyDecoder.keep nish.KeyDecoder.merged nish.KeyDecoder.pollEvents nish.termDecodeEvents
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.KeyDecoder.pollEvents#0 nish.KeyDecoder.merged#0 nish.termDecodeEvents#0 nish.KeyDecoder.keep#0
-  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.KeyDecoder.merged#1
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.KeyDecoder.merged#1 nish.termDecodeEvents#1 nish.KeyDecoder.keep#1
   stackSites=0 stackLocals=0
   local +0:11 events: TermEvent[] (const)
   callee +0:33 KeyDecoder.pollEvents -> @nish.KeyDecoder.pollEvents
@@ -1508,7 +1521,7 @@ function KeyState.apply(this: KeyState, events: TermEvent[], nowMs: f64): TermEv
   escaping: nowMs
   calls: nish.KeyState.press nish.KeyState.release nish.KeyState.releaseDue nish.TermEvent.constructor nish.termIsCtrlC nish_alloc_struct nish_array_grow
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.KeyState.releaseDue#0 nish.KeyState.release#0 nish.KeyState.press#0
-  pointer events: size=0 writesThrough=false captured=false passedTo=nish.KeyState.releaseDue#2
+  pointer events: size=0 writesThrough=false captured=false passedTo=nish.KeyState.releaseDue#2 nish.KeyState.release#2
   stackSites=0 stackLocals=0
   local -9:11 out: TermEvent[] (const)
   callee -9:30 KeyState.releaseDue -> @nish.KeyState.releaseDue
@@ -2404,7 +2417,7 @@ function drawBreakIntro(intro: BreakIntro, fb: Framebuffer, alpha: f64): void ->
   escaping: alpha
   calls: clamp drawParticles fillLetterbox gradient introDrawBalls introDrawBricks introDrawChips introDrawFlashes introDrawRing lerp llvm.maximum.f64 rasterMix viewFor
   pointer intro: size=112 writesThrough=false captured=false passedTo=introDrawBricks#0 introDrawBricks#0 introDrawFlashes#0 introDrawBalls#0
-  pointer fb: size=16 writesThrough=false captured=false passedTo=viewFor#1 viewFor#1
+  pointer fb: size=24 writesThrough=false captured=false passedTo=viewFor#1 viewFor#1
   stackSites=0 stackLocals=0
   local +0:9 view: View (const)
   local +1:9 a: f64 (const)

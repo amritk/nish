@@ -809,20 +809,20 @@ const HDR_MUTANTS = [
   },
   {
     guard: "the depth clear of a GFX_LOAD_CLEAR pass",
-    was: 'depthLoadOp: keep ? "load" : "clear",',
-    to: 'depthLoadOp: "load",',
+    was: "depthAttachment.depthLoadOp = load;",
+    to: 'depthAttachment.depthLoadOp = "load";',
     kills: [6],
   },
   {
     guard: "the depth kept by a GFX_LOAD_KEEP pass",
-    was: 'depthLoadOp: keep ? "load" : "clear",',
-    to: 'depthLoadOp: "clear",',
+    was: "depthAttachment.depthLoadOp = load;",
+    to: 'depthAttachment.depthLoadOp = "clear";',
     kills: [7],
   },
   {
     guard: "the depth clear value of 1",
-    was: "depthClearValue: far >= 0 && far <= 1 ? far : 1,",
-    to: "depthClearValue: 0.5,",
+    was: "depthAttachment.depthClearValue = far >= 0 && far <= 1 ? far : 1;",
+    to: "depthAttachment.depthClearValue = 0.5;",
     kills: [6],
   },
 ]

@@ -221,6 +221,8 @@ export interface GfxLoopOptions {
   readonly ready?: (storage: Record<string, ArrayLike<number>>) => Promise<unknown> | null;
   /** Runs at the top of every frame callback, due or not. */
   readonly poll?: () => void;
+  /** Called once a frame is presented, before `after`: plays the sound the frame pushed. */
+  readonly sound?: () => void;
   /** Called once a frame is presented. */
   readonly after?: () => void;
   /** True keeps callbacks coming while the loop waits, as a connected gamepad does. */
@@ -441,6 +443,12 @@ export interface GfxOptions {
   readonly imports?: object;
   /** The WebGPU entry point, a `GPU`: `navigator.gpu` by default. */
   readonly gpu?: unknown;
+  /**
+   * Which GPU of a machine with two the game asks for, WebGPU's
+   * `powerPreference`: `"high-performance"` by default, `"low-power"` to
+   * spare a battery. The browser may answer with either.
+   */
+  readonly powerPreference?: "high-performance" | "low-power";
   /** Above 0, every frame's time in milliseconds for dynamic resolution, in place of the GPU's: for tests. */
   readonly frameMs?: number;
   /**
@@ -593,10 +601,15 @@ export declare function gfxBrowserOf(userAgent: string): GfxBrowser;
  * fetched: it requests an adapter and a device as `startGfx` does, then
  * destroys the device.
  *
- * @param options - `gpu` for `navigator.gpu`, `userAgent` for `navigator.userAgent`, `secure` for `isSecureContext`
+ * @param options - `gpu` for `navigator.gpu`, `userAgent` for `navigator.userAgent`, `secure` for `isSecureContext`, `powerPreference` as `startGfx` takes it
  * @returns whether it can, why not, the adapter's name, and the viewer's advice, "" when its file did not load
  */
-export declare function gfxSupport(options?: { gpu?: unknown; userAgent?: string; secure?: boolean }): Promise<GfxSupport>;
+export declare function gfxSupport(options?: {
+  gpu?: unknown;
+  userAgent?: string;
+  secure?: boolean;
+  powerPreference?: "high-performance" | "low-power";
+}): Promise<GfxSupport>;
 
 /** A game `startGfx` started. */
 export interface GfxGame {

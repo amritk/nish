@@ -1,6 +1,6 @@
 # WP61: Typed JSON, constraints and coercion in one pass
 
-**Status: S1 and S2 built, S3 proposed.** Each built stage ends in an
+**Status: S1, S2 and S3 built.** Each stage ends in an
 "As built" list of how it departs from this design. This note proposes
 three stages:
 
@@ -158,7 +158,7 @@ same fact, and the same per-field `seen` flags and after-the-loop block that
 | Module | What it gives | Where |
 | --- | --- | --- |
 | `nish/json-format` | draft 2020-12 §7.3 formats. `jsonFormatId(name)` resolves a name once; `jsonFormatCheck(id, s)` checks each instance. | `std/json-format.ts:1046`, `:1151` |
-| `nish/json-number` | exact decimal comparison and `multipleOf`, never through `f64` | `jsonNumberCompare`, `std/json-number.ts:443`; `jsonNumberMultipleOf`, `:714` |
+| `nish/json-number` | exact decimal comparison and `multipleOf`, never through `f64` | `jsonNumberCompare`, `std/json-number.ts:496`; `jsonNumberMultipleOf`, `:768` |
 | `nish/regex` | a compiled regex that never backtracks | `regexCompile`, `std/regex.ts:4940`; `test`, `:4626` |
 
 `JsonNumber` (`std/json-typed.ts:775`) already keeps a number's text exactly.
@@ -660,8 +660,9 @@ class's IR is byte-identical (§6). As built, these fields live on
 After the `OK`, three new fields on the decoder say what happened. `reset`
 clears them, and none costs anything on the path where nothing goes wrong:
 
-- `reason: i32` is the first problem's code: the code the strict decode would
-  have failed with. That is `JSON_DECODE_TYPE`, `RANGE`, `CONSTRAINT`,
+- `reason: i32` is the first problem's code. It is not always the code the
+  strict decode fails with: as built, `"7.5"` for an `i32` is `RANGE` here and
+  `TYPE` there. It is `JSON_DECODE_TYPE`, `RANGE`, `CONSTRAINT`,
   `MISSING`, `DUPLICATE` or `TAG` for a value-level problem, and a
   `JSON_TOK_ERR_*` code or `JSON_DECODE_MAP_LIMIT` for a stop. It is
   `JSON_DECODE_OK` when the body needed no conversion and no default.
@@ -899,8 +900,8 @@ the class's mode, both of which are empty for such a class.
   corpus program whose IR moves in nish-cmp's `DECLARED` entries. The
   conversion tokenizer is made only when a coerce class is decoded.
 
-**Today's figures** (citm, 4-core Xeon, 7 interleaved rounds, ms per document,
-minimum):
+**The figures the bar was set from** (citm, 4-core Xeon, 7 interleaved rounds,
+ms per document, minimum; S3's own are [below](#the-figures-s3-measured)):
 
 | | Decode | Serialize |
 | --- | --- | --- |
@@ -921,8 +922,8 @@ minimum):
   strict twin; the repair log writes nothing on clean input (§5.6). Conversions and defaults are
   paid only on the values that need them.
 
-**The bench.** S3 adds to `bench/json-compare/run.mjs`, whose rows today are
-simdjson, yyjson, RapidJSON, serde and Go over twitter, citm and canada:
+**The bench.** S3 adds to `bench/json-compare/run.mjs`, whose rows before it
+were simdjson, yyjson, RapidJSON, serde and Go over twitter, citm and canada:
 
 - `bun` and `node` rows: `JSON.parse` alone, `JSON.parse` plus a hand-written
   type check, and `JSON.stringify`. Each is skipped with a line when the
@@ -934,8 +935,81 @@ simdjson, yyjson, RapidJSON, serde and Go over twitter, citm and canada:
   hand-written coercion;
 - an `Ir/doc` gate: valgrind's instruction count, which is stable where wall
   time is not. It covers the unconstrained, constrained and coerced decodes
-  and is checked into the bench's expected file, so a change that slows the
-  unconstrained decode fails without timing noise.
+  and is checked into `bench/instructions.json`, so a change that slows the
+  unconstrained decode past the row's baseline fails without timing noise. Today
+  that baseline is loose: see
+  [what the gate misses](#what-the-unconstrained-gate-misses-today).
+
+### The figures S3 measured
+
+`node bench/json-compare/run.mjs` (9 rounds or more, 128 MB of input per run),
+2026-12-25, with the `std/` of `6ddecf12` and the workloads S3 adds. Intel(R)
+Xeon(R) Processor @ 2.30GHz, 4 logical cores, Linux 6.18; Bun 1.4.5, Node
+v22.24.0, clang 18.1.3. Rounds are interleaved. Each cell is the median in ms
+per document, with the spread, (max - min) / median, in brackets. The spreads
+are wide, up to 65%, so the medians carry a ratio of 2 and not one of 1.05.
+
+| | typed, citm | constrained, citm | coerce, `coerce.json` (6,864 bytes) | serialize, citm |
+| --- | ---: | ---: | ---: | ---: |
+| Nish | 1.472 (56.5%) | 1.510 (59.0%) | 0.0211 (52.3%) | 0.350 (33.2%) |
+| Nish, byte-identical copy | 1.489 (35.3%) | 1.493 (50.4%) | 0.0213 (37.8%) | 0.351 (64.9%) |
+| Bun, `JSON.parse` alone | 3.507 (43.5%) | | | |
+| Bun, with the hand-written checks or coercion | 3.836 (25.7%) | 3.942 (33.5%) | 0.0544 (24.6%) | |
+| Bun, `JSON.stringify` | | | | 0.629 (38.9%) |
+| Node, `JSON.parse` alone | 5.053 (28.0%) | | | |
+| Node, with the hand-written checks or coercion | 5.407 (33.2%) | 5.389 (30.3%) | 0.0476 (38.0%) | |
+| Node, `JSON.stringify` | | | | 1.664 (31.8%) |
+| Rounds | 22 | 16 | 16 | 16 |
+| A-vs-A band | ±1.1% | ±1.2% | ±1.0% | ±0.3% |
+
+A Bun or Node row starts from bytes and ends in bytes, as the Nish row does, so
+it includes the conversion between bytes and a string that a server pays. The
+older table does not say whether its Bun figures did, so the two are not
+compared. `coerce.json` is the json-api-shaped document with 50 values spelled
+as another type and 10 keys missing.
+
+**Against the bar:**
+
+- **Unused options: held by the goldens, not by this table.** 1.47 is a median
+  and 1.81 was a minimum of another run, so "within noise of 1.81" cannot be
+  judged from the two. What pins it is `tests/link/json_zero_cost`, whose
+  decode body does not move. The instruction gate on `std-json-typed` adds
+  little until its baseline is recorded again
+  ([below](#what-the-unconstrained-gate-misses-today)).
+- **Constraints: met.** Nish with every constraint takes 1.51 ms against 3.94
+  for Bun's `JSON.parse` and the same checks by hand, 2.6 times less. It is
+  2.6% above the unconstrained row, but the two are separate cases: they shared
+  the first 16 rounds, in a fixed order that was never rotated between them, and
+  the unconstrained case ran 6 more. So that is not a measured cost of the checks.
+- **Clean input: missed, by 1.24% in `Ir/doc`.** The bar is "no more than its
+  strict twin". The table below has both twins over the clean
+  `bench/json-api/expected.json`.
+- **Conversions and defaults** have no bar. Nish takes 0.39 of Bun's time and
+  0.44 of Node's.
+
+| Clean json-api document | ns/doc, median | spread | byte-identical copy, median (spread) | `Ir/doc` |
+| --- | ---: | ---: | ---: | ---: |
+| Strict twin | 17,818 | 31.1% | 17,805 (42.0%) | 265,288 |
+| Coerce twin | 17,953 | 34.1% | 18,101 (52.7%) | 268,590 |
+
+The same machine and compiler, 16 interleaved rounds of 20,000 documents. The
+A-vs-A bands are ±0.1% (strict) and ±0.8% (coerce), and the coerce median is
+0.8% above the strict one. `Ir/doc` is the difference between callgrind runs of
+300 and 100 documents, divided by 200. The program was the coerce classes of
+`bench/json-compare/main.ts` beside copies without `coerce`; it is not in the
+tree. Of the 3,302 extra instructions, 2,070 are 10 more in each of the 207
+string reads. The other 1,232 are in the generated decode bodies and the
+integer and boolean reads. The repair log writes nothing here, so no part of
+the miss is a repair.
+
+#### What the unconstrained gate misses today
+
+`bench/instructions.json` holds 158,431,891 instructions for `std-json-typed`,
+and CI on `main` counts 151,237,045, which is 4.5% fewer. The gate fails a row
+only when it goes more than 0.1% above its baseline. So the unconstrained decode
+can get about 4.9% slower with CI green, and the row does not yet do what
+the plan wants of it. S3 leaves the baseline alone, because its plan moves no
+existing row. Recording it again is a separate change.
 
 ## 7. Semantics at the edges
 
@@ -1062,10 +1136,24 @@ the array's, which the caller's limits bound.
    refuse unions in coerce classes for this WP and leave them to a later
    one.
 
+**The answers, as built:**
+
+1. One `constraints` map.
+2. `failedKeyword` is recorded, as one `i32`.
+3. Encode checks nothing, in a `-g` build or any other.
+4. A decode that reaches both a coerce class and a strict one is refused
+   (NL2903).
+5. Only `true`, `false`, `1` and `0`, and those four as strings (#3514).
+6. A union only as a `| null` field (NL2902). `jsonDecodeUnion` over a coerce
+   class is refused too (NL2903).
+
 The repair log's default (§5.6) is not a question: the measurement decided it.
 The log is always on.
 
 ## 10. Docs gaps to close
+
+S3 closed the first three, and S1 and S2 the last. §11's "As built" under S3 says
+where each landed.
 
 - **A guide page.** A dedicated page, `docs/guide/using-nish/typed-json.md`,
   with a `scalar.config.json` route. It is lifted from the long typed-JSON
@@ -1358,6 +1446,29 @@ above, each the smaller change:
 
 **Exit:** the figures stand against the bar of §6, and the owner's answers to
 §9's questions are recorded here.
+
+**As built (#1976).** S3 landed with these departures from the sections above:
+
+- **The guide page** is `docs/guide/using-nish/typed-json.md`. In
+  `standard-library.md` four headings stay (the module's, tagged unions,
+  `constraints` and `coerce`), each over a short summary and a link, so links
+  to them still work.
+- **The error-code table and the encode-helper note are in that page**, not in
+  the generated reference. `guide_typed_json` in `tests/suite/docs.js` fails
+  when the module exports a `JSON_DECODE_*` code the table lacks.
+- **The `Ir/doc` gate is `node bench/run.mjs --instructions --check`**, over
+  three rows of `bench/instructions.json`: `std-json-typed` (unconstrained),
+  `std-json-constraints` and `std-json-coerce`. The last is new. The first is
+  [looser than its 0.1% tolerance](#what-the-unconstrained-gate-misses-today).
+- **The constrained and coerce cases have no gate column**, so
+  `bench/json-compare/run.mjs` prints their verdicts and never fails on them.
+  The checksum every side must agree on does fail the run.
+- **citm passes every constraint as specified**, so no limit was raised.
+- **One of §6's bars was missed**: a coerce class decoding clean input runs
+  1.24% more instructions than its strict twin
+  ([the figures](#the-figures-s3-measured)).
+- **A repeated `Map` key stops a coerce read.** S2's "a duplicate key is logged
+  `DUPLICATE`, `DROPPED`" holds for a class's keys only, and the guide says so.
 
 ## 12. Not planned
 

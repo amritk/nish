@@ -331,8 +331,8 @@ function DbError.constructor(this: DbError, message: string): void -> @DbError.c
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: DbError.constructor chain$en$AppCode nish.failureWrap$en$AppCode nish_arena_mark nish_arena_release nish_print nish_str_concat
-  stackSites=1 stackLocals=0
+  calls: DbError.constructor chain$en$AppCode nish.failureWrap$en$AppCode nish_alloc_struct nish_arena_mark nish_arena_release nish_print nish_str_concat
+  stackSites=0 stackLocals=0
   local +0:9 w: Failure<AppCode> (const)
   callee +0:13 failureWrap<AppCode> -> @nish.failureWrap$en$AppCode
   callee +0:13 new DbError -> @DbError.constructor

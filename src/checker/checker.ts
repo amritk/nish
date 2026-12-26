@@ -29,6 +29,7 @@ import { checkDefiniteAssignment } from "./assignment"
 import {
   enumMemberValue,
   foldConstant,
+  reportLateConstants,
   isConstantType,
   isTableElement,
   parseIntegerLiteral,
@@ -44,6 +45,7 @@ import {
 } from "./nish-modules"
 import { DiagnosticSink, Edit, SourceFile } from "../diagnostics/diagnostics"
 import {
+  checkCGlobal,
   collectFunctionSignature,
   collectImports,
   isExported,
@@ -106,7 +108,7 @@ import {
   recheckStorage,
   storageNewNode,
 } from "../features/module-storage/storage"
-import { declarationName, lateUses, scriptMain } from "./script"
+import { lateUses, scriptMain } from "./script"
 import {
   ARRAY_SPECIFIER,
   arrayMethodLocal,
@@ -160,6 +162,7 @@ import {
 } from "./std-modules"
 import {
   AliasInfo,
+  CGlobalInfo,
   CheckedProgram,
   ConstInfo,
   DeferredInstance,
@@ -416,6 +419,7 @@ export class Checker {
         stmt.kind === NodeKind.Class ||
         stmt.kind === NodeKind.Interface ||
         stmt.kind === NodeKind.ModuleConst ||
+        stmt.kind === NodeKind.DeclareVar ||
         stmt.kind === NodeKind.FunctionDecl
       ) {
         refuseUnsupportedForms(this.ctx, stmt)
@@ -451,6 +455,8 @@ export class Checker {
         }
       } else if (stmt.kind === NodeKind.ModuleConst) {
         this.collectConstants(stmt)
+      } else if (stmt.kind === NodeKind.DeclareVar) {
+        this.collectCGlobals(stmt)
       } else if (stmt.kind === NodeKind.FunctionDecl) {
         this.collectFunction(stmt)
       } else if (
@@ -980,7 +986,8 @@ export class Checker {
       this.program.structTemplates.has(name) ||
       this.program.templates.has(name) ||
       this.ctx.sigs.has(name) ||
-      this.program.constants.has(name)
+      this.program.constants.has(name) ||
+      this.program.cGlobals.has(name)
     )
   }
 
@@ -1427,6 +1434,23 @@ export class Checker {
     }
   }
 
+  /** `declare const environ: CPtr` or `declare let optind: i32`: C extern variables (WP99 S8). */
+  collectCGlobals(stmt: Node): void {
+    for (const decl of stmt.children[0].children) {
+      const name = decl.children[0].text
+      const info = checkCGlobal(this.ctx, stmt, decl)
+      if (info === null) {
+        continue
+      }
+      if (this.nameTaken(name)) {
+        this.ctx.error(decl.children[0], `\`${name}\` is already declared in this module`)
+        continue
+      }
+      info.exported = isExported(stmt)
+      this.program.addCGlobal(name, info)
+    }
+  }
+
   /**
    * `const TAB: readonly u8[] = [0, 1, 2]` at the top level: a constant
    * table (`docs/LANGUAGE.md`, "Constant tables"). Its elements are folded
@@ -1438,7 +1462,7 @@ export class Checker {
     if (!isTableElement(elem)) {
       this.ctx.error(
         decl.children[1],
-        `Constant table \`${name}\` cannot hold ${table.typeName(elem)}: a table holds u8, u16, u32, i32, i64 or f64, the numbers whose bytes are their value`
+        `Constant table \`${name}\` cannot hold ${table.typeName(elem)}: a table holds i8, i16, u8, u16, u32, i32, i64 or f64, the numbers whose bytes are their value`
       )
       return
     }
@@ -1533,6 +1557,7 @@ export class Checker {
    */
   checkBodies(): void {
     this.checkScript()
+    reportLateConstants(this.ctx)
     for (const sig of this.program.functions) {
       // WP18 G5: a method of an instantiated class is already in this list —
       // `collectStructMembers` put it where a declared class's method goes —
@@ -1564,8 +1589,17 @@ export class Checker {
       return
     }
     for (const late of lateUses(this.program.file, main)) {
-      const name = declarationName(late.decl)
+      const name = late.name
+      const constant = this.program.constant(name.text)
+      if (constant !== null) {
+        const reader = constant.lateReader
+        if (reader !== null && reader.decl.start < late.stmt.start) {
+          continue // `reportLateConstants` names the higher line, and reports it
+        }
+        constant.lateReader = null
+      }
       const line = this.program.source.lineOf(late.stmt.start)
+      this.ctx.errored = false // each declaration has to move, so each is reported
       this.ctx.error(
         name,
         `\`${name.text}\` is declared below the top-level code on line ${line} that reaches it: under Node a top-level statement runs where it stands, before the declarations after it exist, so declare it above that line`
@@ -1838,10 +1872,9 @@ export class Checker {
    * imported enum is the exporter's enum: the same record and the same type
    * id under the importer's local name, so `Kind.If` folds to the exporter's
    * integer here and a `Kind` value crosses the boundary as itself; an
-   * imported alias is the exporter's alias, and so the type it names. Unlike
-   * a class either may be renamed, because neither has a symbol for a name to
-   * be part of. `earlier` holds the imports written above this one that pass
-   * 1b will bind.
+   * imported alias is the exporter's alias, and so the type it names. Either
+   * may be renamed, as a class may. `earlier` holds the imports written above
+   * this one that pass 1b will bind.
    */
   claimTypeImport(imp: ImportBinding, exported: boolean, earlier: ImportBinding[]): boolean {
     // Reported, and bound all the same, as an unexported class is: the name
@@ -1921,7 +1954,11 @@ export class Checker {
         `\`${imp.localName}\` is a builtin imported from \`${imp.specifier}\`, not a type`
       )
     }
-    if (this.ctx.sigs.get(imp.localName, -1) >= 0 || this.program.constant(imp.localName) !== null) {
+    if (
+      this.ctx.sigs.get(imp.localName, -1) >= 0 ||
+      this.program.constant(imp.localName) !== null ||
+      this.program.cGlobals.has(imp.localName)
+    ) {
       this.ctx.error(imp.node, `\`${imp.localName}\` is already declared in this module`)
       return
     }
@@ -1961,6 +1998,11 @@ export class Checker {
     const constant = target.constant(imp.importedName)
     if (constant !== null && constant.exported) {
       this.bindConstantImport(index, constant)
+      return
+    }
+    const cGlobal = target.cGlobal(imp.importedName)
+    if (cGlobal !== null && cGlobal.exported && cGlobal.origin === target.source) {
+      this.bindCGlobalImport(index, cGlobal)
       return
     }
     const struct = target.struct(imp.importedName)
@@ -2030,9 +2072,10 @@ export class Checker {
   }
 
   /**
-   * An imported class or interface joins this module's registry under its own
-   * name: the LLVM type `%struct.<name>` and the method symbols are fixed by
-   * the exporter, so `import { P as Q }` cannot be honoured.
+   * An imported class or interface joins this module's registry under the name
+   * the import gives it, and only that one: after `import { P as Q }` the module
+   * can write `Q` and not `P`. The LLVM type `%struct.<name>` and the method
+   * symbols are the exporter's either way, because the type carries its symbol.
    */
   bindStructImport(index: i32, struct: StructInfo): void {
     const imp = this.program.imports[index]
@@ -2044,14 +2087,6 @@ export class Checker {
       this.ctx.error(
         imp.node,
         `\`${imp.importedName}\` is declared in \`${imp.specifier}\` but not exported (add \`export\`)`
-      )
-    }
-    // A class the global `Temporal` binds keeps its dotted spelling (WP64 S2).
-    if (imp.localName !== imp.importedName && imp.localName !== `${TEMPORAL_GLOBAL}.${imp.importedName}`) {
-      const what = struct.kind === STRUCT_CLASS ? "Classes" : "Interfaces"
-      this.ctx.error(
-        imp.node,
-        `${what} cannot be renamed on import (\`${imp.importedName} as ${imp.localName}\`): the type name is part of the ABI`
       )
     }
     if (this.program.structs.has(imp.localName) || this.ctx.sigs.has(imp.localName)) {
@@ -2120,11 +2155,10 @@ export class Checker {
    * no layout — `Box` is not a type here any more than it is in the module that
    * wrote it, and `Box<i32>` is.
    *
-   * Unlike a declared class it *may* be renamed on import. The ABI a declared
-   * class pins is its own name; a template has no symbol at all, and the
-   * instantiation that does is named after the template's source name wherever
-   * the request came from, so `import { Box as B }` and `B<i32>` still name
-   * `%struct.Box$i32`.
+   * It may be renamed on import, as a declared class may. A template has no
+   * symbol at all, and the instantiation that does is named after the
+   * template's source name wherever the request came from, so
+   * `import { Box as B }` and `B<i32>` still name `%struct.Box$i32`.
    */
   bindStructTemplateImport(index: i32, template: StructTemplateInfo): void {
     const imp = this.program.imports[index]
@@ -2199,6 +2233,7 @@ export class Checker {
         imp.sig === null &&
         imp.struct === null &&
         imp.constant === null &&
+        imp.cGlobal === null &&
         imp.builtin === null &&
         imp.template === null
       ) {
@@ -2239,6 +2274,7 @@ export class Checker {
     const localName = imp.localName
     if (
       this.program.constants.has(localName) ||
+      this.program.cGlobals.has(localName) ||
       this.ctx.sigs.has(localName) ||
       this.program.structs.has(localName)
     ) {
@@ -2254,6 +2290,28 @@ export class Checker {
     imp.constant = constant
     this.program.constants.set(localName, this.program.constantList.length)
     this.program.constantList.push(constant)
+  }
+
+  /**
+   * An imported `export declare const` or `export declare let` (WP99 S8): the
+   * importer names C's own symbol, as an imported `declare function` does, so
+   * the exporting module links nothing for it.
+   */
+  bindCGlobalImport(index: i32, info: CGlobalInfo): void {
+    const imp = this.program.imports[index]
+    const localName = imp.localName
+    if (this.nameTaken(localName)) {
+      this.ctx.error(imp.node, `\`${localName}\` is already declared in this module`)
+      return
+    }
+    if (this.program.importsUsedAsTypes.has(localName)) {
+      this.ctx.error(
+        imp.node,
+        `\`${localName}\` is a C variable imported from \`${imp.specifier}\`, not a type`
+      )
+    }
+    imp.cGlobal = info
+    this.program.addCGlobal(localName, info)
   }
 }
 

@@ -1,0 +1,1 @@
+schema: refused/external-docs-description.json: #/properties/a/externalDocs/description: `description` is not a string
