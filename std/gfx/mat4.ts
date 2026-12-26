@@ -296,7 +296,7 @@ export const mat4Rotate = (out: Float32Array, x: f32, y: f32, z: f32, radians: f
   // In 64 bits: an f32 squared there neither overflows nor falls to zero.
   const length = Math.sqrt(toF64(x) * toF64(x) + toF64(y) * toF64(y) + toF64(z) * toF64(z))
   if (!(length > 0.0)) {
-    mat4Scale(out, 1.0, 1.0, 1.0)
+    mat4Identity(out)
     return
   }
   const ax = toF32(toF64(x) / length)

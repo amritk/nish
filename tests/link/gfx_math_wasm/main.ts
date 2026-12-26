@@ -65,6 +65,9 @@ const checkValue = (name: string, got: f64, want: f64): void => {
   verdict(ok ? name : `${name}: ${got}, want ${want}`, ok)
 }
 
+// How far along a ray a thing is met.
+const checkHit = (name: string, got: f32, want: f64): void => checkValue(name, toF64(got), want)
+
 const checkArray = (name: string, got: Float32Array, want: f64[]): void => {
   let ok = got.length === want.length
   for (let i = 0; i < got.length && i < want.length; i++) {
@@ -99,6 +102,14 @@ const all = (m: Float32Array, v: f32): boolean => {
     }
   }
   return true
+}
+
+const widened = (m: Float32Array): f64[] => {
+  const wide: f64[] = []
+  for (let i = 0; i < m.length; i++) {
+    wide.push(toF64(m[i]))
+  }
+  return wide
 }
 
 const four = (x: f32, y: f32, z: f32, w: f32): Float32Array => {
@@ -145,12 +156,7 @@ const turns = (): void => {
   quatMultiply(roll, 0, pitch, 0, roll, 0)
   quatMultiply(roll, 0, yaw, 0, roll, 0)
   quatFromAngles(q, 0, 0.5, -0.3, 1.1)
-  checkArray("quat: yaw * pitch * roll", q, [
-    toF64(roll[0]),
-    toF64(roll[1]),
-    toF64(roll[2]),
-    toF64(roll[3]),
-  ])
+  checkArray("quat: yaw * pitch * roll", q, widened(roll))
 
   // i * j = k, and j * i = -k.
   const i = four(1.0, 0.0, 0.0, 0.0)
@@ -199,11 +205,7 @@ const turns = (): void => {
   checkArray("quat: rotate agrees with mat4Rotate", v, moved)
   const composed = new Float32Array(16)
   mat4Compose(composed, 0.0, 0.0, 0.0, q, 0, 1.0, 1.0, 1.0)
-  const wanted: f64[] = []
-  for (let e = 0; e < m.length; e++) {
-    wanted.push(toF64(m[e]))
-  }
-  checkArray("quat: mat4Compose agrees with mat4Rotate", composed, wanted)
+  checkArray("quat: mat4Compose agrees with mat4Rotate", composed, widened(m))
 }
 
 // A place, a yaw and a size as one matrix, and as the three it stands for.
@@ -222,11 +224,7 @@ const placed = (): void => {
   mat4Scale(size, 2.0, 3.0, 4.0)
   mat4Multiply(sized, turn, size)
   mat4Multiply(product, move, sized)
-  const wanted: f64[] = []
-  for (let e = 0; e < product.length; e++) {
-    wanted.push(toF64(product[e]))
-  }
-  checkArray("quat: mat4Compose is a move, a yaw and a size", whole, wanted)
+  checkArray("quat: mat4Compose is a move, a yaw and a size", whole, widened(product))
 }
 
 const blends = (): void => {
@@ -384,6 +382,13 @@ const cullEdges = (name: string, planes: Float32Array): void => {
   )
 }
 
+// The far plane is at 100.
+const cullFar = (name: string, planes: Float32Array): void =>
+  verdict(
+    `${name}: far`,
+    frustumSphere(planes, 0.0, 0.0, -100.9, 1.0) && !frustumSphere(planes, 0.0, 0.0, -101.1, 1.0)
+  )
+
 // Whether `frustumSpheres4` answers what `frustumSphere` does for 400 spheres
 // in and around the view, and sees some of them and not others.
 const cullsAgree = (planes: Float32Array): boolean => {
@@ -433,19 +438,13 @@ const culls = (): void => {
   fill(ones, 1.0)
   verdict("cull: a sphere that only touches", frustumSphere(planes, 0.0, 0.0, 0.0, 1.0))
   verdict("cull: four that only touch", frustumSpheres4(planes, zeros, zeros, zeros, ones, 0) === 15)
-  verdict(
-    "cull: far",
-    frustumSphere(planes, 0.0, 0.0, -100.9, 1.0) && !frustumSphere(planes, 0.0, 0.0, -101.1, 1.0)
-  )
+  cullFar("cull", planes)
   verdict("cull: four agree with one", cullsAgree(planes))
 
   const reversed = new Float32Array(24)
   cullPlanes(reversed, 100.0, 1.0)
   cullEdges("cull reversed", reversed)
-  verdict(
-    "cull reversed: far",
-    frustumSphere(reversed, 0.0, 0.0, -100.9, 1.0) && !frustumSphere(reversed, 0.0, 0.0, -101.1, 1.0)
-  )
+  cullFar("cull reversed", reversed)
   verdict("cull reversed: four agree with one", cullsAgree(reversed))
 
   // Reversed depth with no far plane: depth is near / distance. The plane that
@@ -543,12 +542,12 @@ const clicks = (name: string, projection: Float32Array, reversed: boolean): void
   verdict(`${name}: there is a ray`, could && met)
   checkArray(`${name}: the ray of a pixel`, r, [0.4, 0.4, 4.0, 0.4 / root, 0.4 / root, -1.0 / root])
   const far = 4.0 * root
-  checkValue(`${name}: plane`, toF64(rayPlane(r, 0.0, 0.0, 1.0, 0.0)), far)
-  checkValue(`${name}: box`, toF64(rayBox(r, 1.5, 1.5, -1.0, 2.5, 2.5, 0.0)), far)
-  checkValue(`${name}: sphere`, toF64(raySphere(r, 2.0, 2.0, 0.0, 1.0)), far - 1.0)
-  checkValue(
+  checkHit(`${name}: plane`, rayPlane(r, 0.0, 0.0, 1.0, 0.0), far)
+  checkHit(`${name}: box`, rayBox(r, 1.5, 1.5, -1.0, 2.5, 2.5, 0.0), far)
+  checkHit(`${name}: sphere`, raySphere(r, 2.0, 2.0, 0.0, 1.0), far - 1.0)
+  checkHit(
     `${name}: triangle`,
-    toF64(rayTriangle(r, 1.0, 1.0, 0.0, 4.0, 1.0, 0.0, 1.0, 4.0, 0.0)),
+    rayTriangle(r, 1.0, 1.0, 0.0, 4.0, 1.0, 0.0, 1.0, 4.0, 0.0),
     far
   )
   // The pixel across the middle from it meets none of them but the plane.
@@ -606,121 +605,121 @@ const hits = (): void => {
   const back = ray(0.0, 0.0, 10.0, 0.0, 0.0, 1.0)
   const middle = ray(0.0, 0.0, 0.0, 1.0, 0.0, 0.0)
 
-  checkValue("sphere: ahead", toF64(raySphere(r, 0.0, 0.0, 0.0, 2.0)), 8.0)
+  checkHit("sphere: ahead", raySphere(r, 0.0, 0.0, 0.0, 2.0), 8.0)
   // 0.6 off the middle of a sphere of 1 is 0.8 before the nearest point.
-  checkValue("sphere: off the middle", toF64(raySphere(r, 0.6, 0.0, 0.0, 1.0)), 9.2)
-  checkValue("sphere: its edge", toF64(raySphere(r, 2.0, 0.0, 0.0, 2.0)), 10.0)
-  checkValue("sphere: past its edge", toF64(raySphere(r, 2.001, 0.0, 0.0, 2.0)), -1.0)
-  checkValue("sphere: from inside", toF64(raySphere(r, 0.0, 0.0, 9.0, 2.0)), 3.0)
-  checkValue("sphere: from its surface, inwards", toF64(raySphere(r, 0.0, 0.0, 8.0, 2.0)), 0.0)
-  checkValue("sphere: from its surface, outwards", toF64(raySphere(r, 0.0, 0.0, 12.0, 2.0)), 0.0)
-  checkValue("sphere: a radius of 0", toF64(raySphere(r, 0.0, 0.0, 0.0, 0.0)), 10.0)
-  checkValue("sphere: behind", toF64(raySphere(back, 0.0, 0.0, 0.0, 2.0)), -1.0)
-  checkValue("sphere: a radius below 0", toF64(raySphere(r, 0.0, 0.0, 0.0, -2.0)), -1.0)
-  checkValue("sphere: not a number", toF64(raySphere(r, 0.0, 0.0, 0.0, NOT_A_NUMBER)), -1.0)
+  checkHit("sphere: off the middle", raySphere(r, 0.6, 0.0, 0.0, 1.0), 9.2)
+  checkHit("sphere: its edge", raySphere(r, 2.0, 0.0, 0.0, 2.0), 10.0)
+  checkHit("sphere: past its edge", raySphere(r, 2.001, 0.0, 0.0, 2.0), -1.0)
+  checkHit("sphere: from inside", raySphere(r, 0.0, 0.0, 9.0, 2.0), 3.0)
+  checkHit("sphere: from its surface, inwards", raySphere(r, 0.0, 0.0, 8.0, 2.0), 0.0)
+  checkHit("sphere: from its surface, outwards", raySphere(r, 0.0, 0.0, 12.0, 2.0), 0.0)
+  checkHit("sphere: a radius of 0", raySphere(r, 0.0, 0.0, 0.0, 0.0), 10.0)
+  checkHit("sphere: behind", raySphere(back, 0.0, 0.0, 0.0, 2.0), -1.0)
+  checkHit("sphere: a radius below 0", raySphere(r, 0.0, 0.0, 0.0, -2.0), -1.0)
+  checkHit("sphere: not a number", raySphere(r, 0.0, 0.0, 0.0, NOT_A_NUMBER), -1.0)
 
-  checkValue("box: ahead", toF64(rayBox(r, -1.0, -1.0, -1.0, 1.0, 1.0, 1.0)), 9.0)
-  checkValue("box: its edge", toF64(rayBox(r, 0.0, -1.0, -1.0, 1.0, 1.0, 1.0)), 9.0)
-  checkValue("box: beside, along x", toF64(rayBox(r, 0.5, -1.0, -1.0, 1.0, 1.0, 1.0)), -1.0)
-  checkValue("box: beside, along y", toF64(rayBox(r, -1.0, -1.0, -1.0, 1.0, -0.5, 1.0)), -1.0)
-  checkValue("box: beside, along z", toF64(rayBox(middle, 1.0, -1.0, 1.0, 2.0, 1.0, 2.0)), -1.0)
-  checkValue("box: along +x", toF64(rayBox(middle, 3.0, -1.0, -1.0, 4.0, 1.0, 1.0)), 3.0)
-  checkValue("box: from inside", toF64(rayBox(middle, -1.0, -1.0, -1.0, 4.0, 1.0, 1.0)), 4.0)
-  checkValue("box: from a face, inwards", toF64(rayBox(middle, 0.0, -1.0, -1.0, 4.0, 1.0, 1.0)), 0.0)
-  checkValue("box: from a face, outwards", toF64(rayBox(middle, -4.0, -1.0, -1.0, 0.0, 1.0, 1.0)), 0.0)
-  checkValue("box: behind", toF64(rayBox(back, -1.0, -1.0, -1.0, 1.0, 1.0, 1.0)), -1.0)
+  checkHit("box: ahead", rayBox(r, -1.0, -1.0, -1.0, 1.0, 1.0, 1.0), 9.0)
+  checkHit("box: its edge", rayBox(r, 0.0, -1.0, -1.0, 1.0, 1.0, 1.0), 9.0)
+  checkHit("box: beside, along x", rayBox(r, 0.5, -1.0, -1.0, 1.0, 1.0, 1.0), -1.0)
+  checkHit("box: beside, along y", rayBox(r, -1.0, -1.0, -1.0, 1.0, -0.5, 1.0), -1.0)
+  checkHit("box: beside, along z", rayBox(middle, 1.0, -1.0, 1.0, 2.0, 1.0, 2.0), -1.0)
+  checkHit("box: along +x", rayBox(middle, 3.0, -1.0, -1.0, 4.0, 1.0, 1.0), 3.0)
+  checkHit("box: from inside", rayBox(middle, -1.0, -1.0, -1.0, 4.0, 1.0, 1.0), 4.0)
+  checkHit("box: from a face, inwards", rayBox(middle, 0.0, -1.0, -1.0, 4.0, 1.0, 1.0), 0.0)
+  checkHit("box: from a face, outwards", rayBox(middle, -4.0, -1.0, -1.0, 0.0, 1.0, 1.0), 0.0)
+  checkHit("box: behind", rayBox(back, -1.0, -1.0, -1.0, 1.0, 1.0, 1.0), -1.0)
   // A slope of 3 up for 4 along: it is at x = 4 after 5, where y is 3.
   const slope = ray(0.0, 0.0, 0.0, 0.8, 0.6, 0.0)
-  checkValue("box: along its greatest y", toF64(rayBox(middle, 3.0, -1.0, -1.0, 4.0, 0.0, 1.0)), 3.0)
+  checkHit("box: along its greatest y", rayBox(middle, 3.0, -1.0, -1.0, 4.0, 0.0, 1.0), 3.0)
   // At 45 degrees it is at x = 1, where the box starts, just as y reaches 1,
   // where it ends: one point of the box, sqrt(2) away.
   const edge = ray(0.0, 0.0, 0.0, 0.70710678, 0.70710678, 0.0)
-  checkValue("box: one edge of it", toF64(rayBox(edge, 1.0, -1.0, -1.0, 2.0, 1.0, 1.0)), 1.4142135623730951)
-  checkValue("box: on a slope", toF64(rayBox(slope, 4.0, 2.0, -1.0, 5.0, 4.0, 1.0)), 5.0)
-  checkValue("box: over a slope", toF64(rayBox(slope, 4.0, 4.0, -1.0, 5.0, 5.0, 1.0)), -1.0)
-  checkValue("box: not a number", toF64(rayBox(r, -1.0, -1.0, NOT_A_NUMBER, 1.0, 1.0, 1.0)), -1.0)
+  checkHit("box: one edge of it", rayBox(edge, 1.0, -1.0, -1.0, 2.0, 1.0, 1.0), 1.4142135623730951)
+  checkHit("box: on a slope", rayBox(slope, 4.0, 2.0, -1.0, 5.0, 4.0, 1.0), 5.0)
+  checkHit("box: over a slope", rayBox(slope, 4.0, 4.0, -1.0, 5.0, 5.0, 1.0), -1.0)
+  checkHit("box: not a number", rayBox(r, -1.0, -1.0, NOT_A_NUMBER, 1.0, 1.0, 1.0), -1.0)
 
   // The ground at a height of 3, from 10 above it on a slope and from below.
   const down = ray(0.0, 13.0, 0.0, 0.6, -0.8, 0.0)
-  checkValue("plane: on a slope", toF64(rayPlane(down, 0.0, 1.0, 0.0, -3.0)), 12.5)
-  checkValue("plane: a normal of any length", toF64(rayPlane(down, 0.0, 4.0, 0.0, -12.0)), 12.5)
+  checkHit("plane: on a slope", rayPlane(down, 0.0, 1.0, 0.0, -3.0), 12.5)
+  checkHit("plane: a normal of any length", rayPlane(down, 0.0, 4.0, 0.0, -12.0), 12.5)
   const up = ray(0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
-  checkValue("plane: from below", toF64(rayPlane(up, 0.0, 1.0, 0.0, -3.0)), 3.0)
-  checkValue("plane: behind", toF64(rayPlane(up, 0.0, 1.0, 0.0, 3.0)), -1.0)
-  checkValue("plane: from on it", toF64(rayPlane(up, 0.0, 1.0, 0.0, 0.0)), 0.0)
-  checkValue("plane: along it", toF64(rayPlane(middle, 0.0, 1.0, 0.0, -3.0)), -1.0)
+  checkHit("plane: from below", rayPlane(up, 0.0, 1.0, 0.0, -3.0), 3.0)
+  checkHit("plane: behind", rayPlane(up, 0.0, 1.0, 0.0, 3.0), -1.0)
+  checkHit("plane: from on it", rayPlane(up, 0.0, 1.0, 0.0, 0.0), 0.0)
+  checkHit("plane: along it", rayPlane(middle, 0.0, 1.0, 0.0, -3.0), -1.0)
 
-  checkValue(
+  checkHit(
     "triangle: ahead",
-    toF64(rayTriangle(r, -1.0, -1.0, 2.0, 1.0, -1.0, 2.0, 0.0, 2.0, 2.0)),
+    rayTriangle(r, -1.0, -1.0, 2.0, 1.0, -1.0, 2.0, 0.0, 2.0, 2.0),
     8.0
   )
-  checkValue(
+  checkHit(
     "triangle: from its other side",
-    toF64(rayTriangle(r, 1.0, -1.0, 2.0, -1.0, -1.0, 2.0, 0.0, 2.0, 2.0)),
+    rayTriangle(r, 1.0, -1.0, 2.0, -1.0, -1.0, 2.0, 0.0, 2.0, 2.0),
     8.0
   )
   // A slanted one: x from 0 to 4 as z goes from 4 to 0, so z is 3 at x = 1.
   const slant = ray(1.0, 0.0, 10.0, 0.0, 0.0, -1.0)
-  checkValue(
+  checkHit(
     "triangle: slanted",
-    toF64(rayTriangle(slant, 0.0, -9.0, 4.0, 4.0, 0.0, 0.0, 0.0, 9.0, 4.0)),
+    rayTriangle(slant, 0.0, -9.0, 4.0, 4.0, 0.0, 0.0, 0.0, 9.0, 4.0),
     7.0
   )
-  checkValue(
+  checkHit(
     "triangle: past the first edge",
-    toF64(rayTriangle(r, -1.0, 0.5, 2.0, 1.0, 0.5, 2.0, 0.0, 2.0, 2.0)),
+    rayTriangle(r, -1.0, 0.5, 2.0, 1.0, 0.5, 2.0, 0.0, 2.0, 2.0),
     -1.0
   )
-  checkValue(
+  checkHit(
     "triangle: past the second edge",
-    toF64(rayTriangle(r, -3.0, -1.0, 2.0, -0.5, -1.0, 2.0, -0.5, 2.0, 2.0)),
+    rayTriangle(r, -3.0, -1.0, 2.0, -0.5, -1.0, 2.0, -0.5, 2.0, 2.0),
     -1.0
   )
-  checkValue(
+  checkHit(
     "triangle: past the third edge",
-    toF64(rayTriangle(r, 0.5, -1.0, 2.0, 3.0, -1.0, 2.0, 0.5, 2.0, 2.0)),
+    rayTriangle(r, 0.5, -1.0, 2.0, 3.0, -1.0, 2.0, 0.5, 2.0, 2.0),
     -1.0
   )
-  checkValue(
+  checkHit(
     "triangle: past a corner",
-    toF64(rayTriangle(r, -3.0, -1.0, 2.0, -1.0, -1.0, 2.0, -2.0, 2.0, 2.0)),
+    rayTriangle(r, -3.0, -1.0, 2.0, -1.0, -1.0, 2.0, -2.0, 2.0, 2.0),
     -1.0
   )
-  checkValue(
+  checkHit(
     "triangle: its corner",
-    toF64(rayTriangle(r, 0.0, 0.0, 2.0, 1.0, 0.0, 2.0, 0.0, 1.0, 2.0)),
+    rayTriangle(r, 0.0, 0.0, 2.0, 1.0, 0.0, 2.0, 0.0, 1.0, 2.0),
     8.0
   )
-  checkValue(
+  checkHit(
     "triangle: its second corner",
-    toF64(rayTriangle(r, -1.0, 0.0, 2.0, 0.0, 0.0, 2.0, -1.0, 1.0, 2.0)),
+    rayTriangle(r, -1.0, 0.0, 2.0, 0.0, 0.0, 2.0, -1.0, 1.0, 2.0),
     8.0
   )
-  checkValue(
+  checkHit(
     "triangle: from on it",
-    toF64(rayTriangle(r, -1.0, -1.0, 10.0, 1.0, -1.0, 10.0, 0.0, 2.0, 10.0)),
+    rayTriangle(r, -1.0, -1.0, 10.0, 1.0, -1.0, 10.0, 0.0, 2.0, 10.0),
     0.0
   )
   // The middle of the side between the second corner and the third.
-  checkValue(
+  checkHit(
     "triangle: its far side",
-    toF64(rayTriangle(r, -1.0, -1.0, 2.0, 1.0, -1.0, 2.0, -1.0, 1.0, 2.0)),
+    rayTriangle(r, -1.0, -1.0, 2.0, 1.0, -1.0, 2.0, -1.0, 1.0, 2.0),
     8.0
   )
-  checkValue(
+  checkHit(
     "triangle: behind",
-    toF64(rayTriangle(back, -1.0, -1.0, 2.0, 1.0, -1.0, 2.0, 0.0, 2.0, 2.0)),
+    rayTriangle(back, -1.0, -1.0, 2.0, 1.0, -1.0, 2.0, 0.0, 2.0, 2.0),
     -1.0
   )
-  checkValue(
+  checkHit(
     "triangle: along it",
-    toF64(rayTriangle(middle, 1.0, 0.0, -1.0, 2.0, 0.0, -1.0, 1.0, 0.0, 2.0)),
+    rayTriangle(middle, 1.0, 0.0, -1.0, 2.0, 0.0, -1.0, 1.0, 0.0, 2.0),
     -1.0
   )
-  checkValue(
+  checkHit(
     "triangle: no area",
-    toF64(rayTriangle(r, 0.0, 0.0, 2.0, 0.0, 0.0, 2.0, 0.0, 0.0, 2.0)),
+    rayTriangle(r, 0.0, 0.0, 2.0, 0.0, 0.0, 2.0, 0.0, 0.0, 2.0),
     -1.0
   )
 
@@ -793,10 +792,10 @@ const held = (): void => {
   verdict("held: an inverse", mat4Invert(HELD_A, HELD_C))
   verdict("held: a ray", rayFromScreen(HELD_RAY, HELD_A, 0.0, 0.0, false))
   // The eye is at 5 and the near plane 1 ahead of it, so rays start at 4.
-  checkValue("held: a sphere", toF64(raySphere(HELD_RAY, 0.0, 0.0, 0.0, 1.0)), 3.0)
-  checkValue("held: a box", toF64(rayBox(HELD_RAY, -1.0, -1.0, -1.0, 1.0, 1.0, 1.0)), 3.0)
-  checkValue("held: a plane", toF64(rayPlane(HELD_RAY, 0.0, 0.0, 1.0, 0.0)), 4.0)
-  checkValue("held: a triangle", toF64(rayTriangle(HELD_RAY, -1.0, -1.0, 0.0, 1.0, -1.0, 0.0, 0.0, 2.0, 0.0)), 4.0)
+  checkHit("held: a sphere", raySphere(HELD_RAY, 0.0, 0.0, 0.0, 1.0), 3.0)
+  checkHit("held: a box", rayBox(HELD_RAY, -1.0, -1.0, -1.0, 1.0, 1.0, 1.0), 3.0)
+  checkHit("held: a plane", rayPlane(HELD_RAY, 0.0, 0.0, 1.0, 0.0), 4.0)
+  checkHit("held: a triangle", rayTriangle(HELD_RAY, -1.0, -1.0, 0.0, 1.0, -1.0, 0.0, 0.0, 2.0, 0.0), 4.0)
 
   quatIdentity(HELD_A, 0)
   quatFromAxis(HELD_A, 0, 0.0, 1.0, 0.0, HALF_PI)

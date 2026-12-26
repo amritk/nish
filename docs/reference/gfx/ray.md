@@ -304,8 +304,7 @@ the distance, or -1 when the ray does not meet it
 ### rayTriangle
 
 The distance along a ray to a triangle, from either side of it. An edge counts
-as part of the triangle, and one with no area is never met. The method is
-Moeller and Trumbore's.
+as part of the triangle. The method is Moeller and Trumbore's.
 
 ```ts
 const rayTriangle: (

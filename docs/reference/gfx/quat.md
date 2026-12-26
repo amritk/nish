@@ -140,8 +140,8 @@ Write the turn by an angle about an axis: counter-clockwise for a positive
 angle, seen from the axis's tip looking back at the origin, as `mat4Rotate`
 turns.
 
-The axis may have any length. One of no length names no direction, and gets
-the turn that turns nothing rather than NaN.
+The axis may have any length. One of no length, or with a NaN in it, names no
+direction, and gets the turn that turns nothing rather than NaN.
 
 ```ts
 const quatFromAxis: (
@@ -264,8 +264,8 @@ the index of its x
 
 ### quatNormalize
 
-Put a quaternion back to length 1, where it is. One of no length is no turn,
-and becomes the one that turns nothing rather than NaN.
+Put a quaternion back to length 1, where it is. One of no length, or with a
+NaN in it, is no turn, and becomes the one that turns nothing rather than NaN.
 
 ```ts
 const quatNormalize: (q: Float32Array, at: i32) => void

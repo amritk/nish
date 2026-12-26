@@ -299,9 +299,9 @@ export const gfxMat4AllocSections = () => {
   // --- nish/gfx/mat4, quat, cull, ray and ease: no function allocates ---
   // Each of the five says no function of it allocates on any path. This reads
   // each module's IR as tests/link/gfx_math compiles it: every `call` there must
-  // be an LLVM intrinsic, a function the module itself defines, or the runtime's
-  // rounding below, so a call into the rest of the runtime (an allocation is one)
-  // fails it, by name.
+  // be an LLVM intrinsic, a function the module itself defines, or one of the
+  // runtime's named for it below, so a call into the rest of the runtime (an
+  // allocation is one) fails it, by name.
   if (!only || "gfx_mat4_alloc".includes(only) || only === "gfx_math") {
     const dir = path.join(buildDir, "gfx_mat4_alloc") + path.sep
     fs.rmSync(dir, { recursive: true, force: true })
@@ -312,16 +312,17 @@ export const gfxMat4AllocSections = () => {
         encoding: "utf8",
       }
     )
-    // `Math.floor` and the constructor that hands it libm's: a rounding
-    // instruction, and three stores into static storage (runtime/runtime-simd.c).
-    const rounding = new Set(["nish_floor", "nish_round_init"])
-    for (const module of ["mat4", "quat", "cull", "ray", "ease"]) {
+    // What of the runtime each module may call. ease's are `Math.floor` and the
+    // constructor that hands it libm's: a rounding instruction, and three stores
+    // into static storage (runtime/runtime-simd.c).
+    const allowed = { mat4: [], quat: [], cull: [], ray: [], ease: ["nish_floor", "nish_round_init"] }
+    for (const [module, runtime] of Object.entries(allowed)) {
       const ll = path.join(dir, `${module}.ll`)
       const ir = built.status === 0 && fs.existsSync(ll) ? fs.readFileSync(ll, "utf8") : ""
       const defined = new Set([...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\(/gm)].map((m) => m[1]))
       const called = [...new Set([...ir.matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)].map((m) => m[1]))]
       const outside = called.filter(
-        (name) => !name.startsWith("llvm.") && !defined.has(name) && !rounding.has(name)
+        (name) => !name.startsWith("llvm.") && !defined.has(name) && !runtime.includes(name)
       )
       // The source's own exports, so a function added to the module is named here.
       const source = fs.readFileSync(path.join(root, "std", "gfx", `${module}.ts`), "utf8")

@@ -200,7 +200,6 @@ export const main = (): number => {
   ]) && ok
 
   // The inverse of a scale and a move: 1 / scale, and the move undone first.
-  mat4Compose(a, 1.0, 2.0, 3.0, poses, 4, 5.0, 6.0, 7.0)
   mat4Scale(b, 2.0, 4.0, 8.0)
   b[12] = 2.0
   b[13] = 4.0
