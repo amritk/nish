@@ -5124,7 +5124,10 @@ class HttpClientConn {
     const ms: i32 = this.options.readTimeoutMs
     const silent: boolean =
       (code === HTTP_E_READ_TIMEOUT && mux.heard <= this.heard) ||
-      (code === HTTP_E_TOTAL_TIMEOUT && ms > 0 && mux.asked !== 0 && monotonicNanos() >= httpClientAfter(mux.asked, ms))
+      (code === HTTP_E_TOTAL_TIMEOUT &&
+        ms > 0 &&
+        mux.asked !== 0 &&
+        monotonicNanos() >= httpClientAfter(mux.asked, ms))
     if (refused || silent || !mux.usable() || (last && !origin.keeps)) {
       origin.retire(mux)
     }
@@ -6048,10 +6051,7 @@ const httpClientConnectAsync = async (
  * chose h2: null when it did not. `origin` shares it unless it has one, or
  * another fetch is opening the one it will have.
  */
-const httpClientAdoptMux = (
-  conn: HttpClientConn,
-  origin: HttpClientOrigin | null
-): HttpClientMux | null => {
+const httpClientAdoptMux = (conn: HttpClientConn, origin: HttpClientOrigin | null): HttpClientMux | null => {
   const tls: TlsRecordClient | null = conn.tls
   if (tls === null || tls.tls.alpn() !== "h2") {
     if (origin !== null) {

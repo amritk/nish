@@ -563,8 +563,9 @@ An https connection on which the server chose HTTP/2 is shared: fetches to
 one origin run on it at the same time, as many as the server allows and no
 more than 100. A fetch past that waits until another ends, and so does one
 that finds the connection still being opened; `maxParked` bounds how many
-wait. Once a fetch times out and the server has sent nothing since that fetch
-last made progress, the connection takes no more fetches.
+wait. When a fetch on it times out and the server has been silent for that
+fetch's `readTimeoutMs` with a request to answer, the connection takes no
+more fetches.
 
 Fetches share a connection only when their origin, proxy, trust roots,
 distrusted keys, outbound policy and response header limit are all the same.

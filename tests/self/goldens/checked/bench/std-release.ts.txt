@@ -692,7 +692,7 @@ struct HttpClientH2Stream (class) size=96 align=8
   method head -> @nish.HttpClientH2Stream.head
   method event -> @nish.HttpClientH2Stream.event
   method closed -> @nish.HttpClientH2Stream.closed
-struct HttpClientH2 (class) size=56 align=8
+struct HttpClientH2 (class) size=64 align=8
   field conn: Http2ClientConnection index=0 offset=0
   field only: HttpClientH2Stream index=1 offset=8
   field streams: HttpClientH2Stream[] index=2 offset=16 initialized
@@ -701,10 +701,11 @@ struct HttpClientH2 (class) size=56 align=8
   field inOff: i32 index=5 offset=40 initialized
   field inLen: i32 index=6 offset=44 initialized
   field turn: i32 index=7 offset=48 initialized
-  field finished: boolean index=8 offset=52 initialized
-  field going: boolean index=9 offset=53 initialized
-  field failed: boolean index=10 offset=54 initialized
-  field routed: boolean index=11 offset=55 initialized
+  field bodies: boolean index=8 offset=52 initialized
+  field finished: boolean index=9 offset=53 initialized
+  field going: boolean index=10 offset=54 initialized
+  field failed: boolean index=11 offset=55 initialized
+  field routed: boolean index=12 offset=56 initialized
   constructor -> @nish.HttpClientH2.constructor
   method feed -> @nish.HttpClientH2.feed
   method finish -> @nish.HttpClientH2.finish
@@ -761,29 +762,32 @@ struct HttpClientBell (class) size=32 align=8
   method enter -> @nish.HttpClientBell.enter
   method left -> @nish.HttpClientBell.left
   method close -> @nish.HttpClientBell.close
-struct HttpClientMux (class) size=80 align=8
+struct HttpClientMux (class) size=88 align=8
   field heard: i64 index=0 offset=0
-  field tls: TlsRecordClient index=1 offset=8
-  field h2: HttpClientH2 index=2 offset=16
-  field bell: HttpClientBell index=3 offset=24
-  field fault: HttpClientFault index=4 offset=32
-  field origin: HttpClientOrigin | null index=5 offset=40 initialized
-  field rbuf: u8[] index=6 offset=48
-  field plain: u8[] index=7 offset=56
-  field fd: i32 index=8 offset=64
-  field reading: boolean index=9 offset=68 initialized
-  field writing: boolean index=10 offset=69 initialized
-  field blocked: boolean index=11 offset=70 initialized
-  field deaf: boolean index=12 offset=71 initialized
-  field eof: boolean index=13 offset=72 initialized
-  field dead: boolean index=14 offset=73 initialized
-  field retired: boolean index=15 offset=74 initialized
+  field asked: i64 index=1 offset=8 initialized
+  field tls: TlsRecordClient index=2 offset=16
+  field h2: HttpClientH2 index=3 offset=24
+  field bell: HttpClientBell index=4 offset=32
+  field fault: HttpClientFault index=5 offset=40
+  field origin: HttpClientOrigin | null index=6 offset=48 initialized
+  field rbuf: u8[] index=7 offset=56
+  field plain: u8[] index=8 offset=64
+  field fd: i32 index=9 offset=72
+  field reading: boolean index=10 offset=76 initialized
+  field writing: boolean index=11 offset=77 initialized
+  field blocked: boolean index=12 offset=78 initialized
+  field deaf: boolean index=13 offset=79 initialized
+  field eof: boolean index=14 offset=80 initialized
+  field dead: boolean index=15 offset=81 initialized
+  field retired: boolean index=16 offset=82 initialized
   constructor -> @nish.HttpClientMux.constructor
   method flush -> @nish.HttpClientMux.flush
   method refill -> @nish.HttpClientMux.refill
   method die -> @nish.HttpClientMux.die
   method dieOfTls -> @nish.HttpClientMux.dieOfTls
   method end -> @nish.HttpClientMux.end
+  method wake -> @nish.HttpClientMux.wake
+  method begin -> @nish.HttpClientMux.begin
   method usable -> @nish.HttpClientMux.usable
   method check -> @nish.HttpClientMux.check
   method uncovered -> @nish.HttpClientMux.uncovered
@@ -812,6 +816,7 @@ struct HttpClientOrigin (class) size=88 align=8
   method idle -> @nish.HttpClientOrigin.idle
   method enqueue -> @nish.HttpClientOrigin.enqueue
   method place -> @nish.HttpClientOrigin.place
+  method among -> @nish.HttpClientOrigin.among
   method leave -> @nish.HttpClientOrigin.leave
   method retire -> @nish.HttpClientOrigin.retire
 struct FetchPool (class) size=40 align=8 exported
@@ -1134,7 +1139,7 @@ function FetchSyncClient.sendH2(this: FetchSyncClient, h2: HttpClientH2, url: Ur
   escaping: method
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.fill nish.FetchSyncClient.flushH2 nish.Http2ClientConnection.wantsWrite nish.HttpClientH2.begin nish.HttpClientH2.settle nish.httpClientH2Request nish.httpClientH2Unsent
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.FetchSyncClient.flushH2#0 nish.FetchSyncClient.fill#0 nish.FetchSyncClient.fail#0
-  pointer h2: size=56 writesThrough=true captured=false passedTo=nish.HttpClientH2.begin#0 nish.FetchSyncClient.flushH2#1 nish.HttpClientH2.settle#0 nish.HttpClientH2.begin#0
+  pointer h2: size=64 writesThrough=true captured=false passedTo=nish.HttpClientH2.begin#0 nish.FetchSyncClient.flushH2#1 nish.HttpClientH2.settle#0 nish.HttpClientH2.begin#0
   pointer url: size=64 writesThrough=false captured=false passedTo=nish.httpClientH2Request#0 nish.httpClientH2Unsent#1
   pointer names: size=0 writesThrough=true captured=false passedTo=nish.httpClientH2Request#2
   pointer values: size=0 writesThrough=false captured=false passedTo=nish.httpClientH2Request#3
@@ -1157,7 +1162,7 @@ function FetchSyncClient.flushH2(this: FetchSyncClient, h2: HttpClientH2): boole
   sharedWrite: via nish.FetchSyncClient.writeAll
   calls: nish.FetchSyncClient.writeAll nish.Http2ClientConnection.consume nish.Http2ClientConnection.wantsWrite nish.httpClientH2Pending
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.FetchSyncClient.writeAll#0
-  pointer h2: size=56 writesThrough=false captured=false
+  pointer h2: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 conn: Http2ClientConnection (const)
   callee +1:12 Http2ClientConnection.wantsWrite -> @nish.Http2ClientConnection.wantsWrite
@@ -1170,7 +1175,7 @@ function FetchSyncClient.pumpH2(this: FetchSyncClient, h2: HttpClientH2): i32 ->
   sharedWrite: +0:5
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.fill nish.FetchSyncClient.flushH2 nish.Http2ClientConnection.wantsWrite nish.HttpClientH2.next nish.httpClientH2Fault
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.FetchSyncClient.flushH2#0 nish.FetchSyncClient.fill#0 nish.FetchSyncClient.fail#0
-  pointer h2: size=56 writesThrough=true captured=false passedTo=nish.HttpClientH2.next#0 nish.FetchSyncClient.flushH2#1 nish.HttpClientH2.next#0
+  pointer h2: size=64 writesThrough=true captured=false passedTo=nish.HttpClientH2.next#0 nish.FetchSyncClient.flushH2#1 nish.HttpClientH2.next#0
   stackSites=1 stackLocals=1
   local -1:9 event: i32 (let)
   callee -1:22 HttpClientH2.next -> @nish.HttpClientH2.next
@@ -1396,7 +1401,7 @@ function FetchSyncClient.quietH2(this: FetchSyncClient, h2: HttpClientH2, conn: 
   sharedWrite: +0:18
   calls: nish.FetchSyncClient.flushH2 nish.FetchSyncClient.flushTls nish.FetchSyncClient.receiveTls nish.FetchSyncClient.watch nish.HttpClientH2.feed nish.HttpClientH2.settle nish.TlsRecordClient.read nish_poll_wait
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.FetchSyncClient.flushH2#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.watch#0 nish.FetchSyncClient.receiveTls#0
-  pointer h2: size=56 writesThrough=true captured=false passedTo=nish.HttpClientH2.settle#0 nish.FetchSyncClient.flushH2#1 nish.HttpClientH2.feed#0
+  pointer h2: size=64 writesThrough=true captured=false passedTo=nish.HttpClientH2.settle#0 nish.FetchSyncClient.flushH2#1 nish.HttpClientH2.feed#0
   pointer conn: size=192 writesThrough=true captured=false passedTo=nish.TlsRecordClient.read#0 nish.FetchSyncClient.flushTls#1 nish.FetchSyncClient.receiveTls#1
   stackSites=0 stackLocals=0
   local -13:14 turn: i32 (let)
@@ -2192,7 +2197,7 @@ function httpClientH2Close(h2: HttpClientH2, conn: TlsRecordClient): void -> @ni
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http2ClientConnection.goaway
   calls: nish.Http2ClientConnection.goaway nish.Http2ClientConnection.wantsWrite nish.TlsRecordClient.write nish.httpClientH2Pending
-  pointer h2: size=56 writesThrough=false captured=false
+  pointer h2: size=64 writesThrough=false captured=false
   pointer conn: size=192 writesThrough=true captured=false passedTo=nish.TlsRecordClient.write#0
   stackSites=0 stackLocals=0
   local +0:9 http2: Http2ClientConnection (const)
@@ -2530,7 +2535,7 @@ function HttpClientH2.constructor(this: HttpClientH2, options: HttpOptions, pool
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: pooled
   calls: nish.Http2ClientConnection.constructor nish.Http2ClientConnection.start nish.HttpClientH2Stream.constructor nish.httpClientH2Config nish_alloc_struct
-  pointer this: size=56 writesThrough=true captured=false
+  pointer this: size=64 writesThrough=true captured=false
   pointer options: size=72 writesThrough=false captured=false passedTo=nish.httpClientH2Config#0 nish.HttpClientH2Stream.constructor#1
   stackSites=0 stackLocals=0
   callee +0:17 new Http2ClientConnection -> @nish.Http2ClientConnection.constructor
@@ -2541,31 +2546,31 @@ function HttpClientH2.feed(this: HttpClientH2, buf: u8[], len: i32): void -> @ni
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: buf len
-  pointer this: size=56 writesThrough=true captured=false
+  pointer this: size=64 writesThrough=true captured=false
   pointer buf: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function HttpClientH2.finish(this: HttpClientH2): void -> @nish.HttpClientH2.finish [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=56 writesThrough=true captured=false
+  pointer this: size=64 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function HttpClientH2.reusable(this: HttpClientH2): boolean -> @nish.HttpClientH2.reusable [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=56 writesThrough=false captured=false
+  pointer this: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function HttpClientH2.pending(this: HttpClientH2): boolean -> @nish.HttpClientH2.pending [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=56 writesThrough=false captured=false
+  pointer this: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function HttpClientH2.count(this: HttpClientH2): i32 -> @nish.HttpClientH2.count [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=56 writesThrough=false captured=false
+  pointer this: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function HttpClientH2.take(this: HttpClientH2): boolean -> @nish.HttpClientH2.take [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http2ClientConnection.feed
-  pointer this: size=56 writesThrough=true captured=false
+  pointer this: size=64 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -4:11 taken: i32 (const)
   callee -4:24 Http2ClientConnection.feed -> @nish.Http2ClientConnection.feed
@@ -2573,21 +2578,22 @@ function HttpClientH2.push(this: HttpClientH2): void -> @nish.HttpClientH2.push 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.Http2ClientConnection.reset nish.HttpClientH2.pushOne
-  pointer this: size=56 writesThrough=true captured=false passedTo=nish.HttpClientH2.pushOne#0
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.HttpClientH2.pushOne#0
   stackSites=0 stackLocals=0
   local -6:14 i: i32 (let)
   local -5:13 id: i32 (const)
   callee -4:21 Http2ClientConnection.reset -> @nish.Http2ClientConnection.reset
-  local +6:11 count: i32 (const)
-  local +7:11 first: i32 (const)
-  local +8:14 round: i32 (let)
-  local +9:16 i: i32 (let)
-  callee +11:11 HttpClientH2.pushOne -> @nish.HttpClientH2.pushOne
+  local +10:11 count: i32 (const)
+  local +11:11 first: i32 (const)
+  local +12:14 round: i32 (let)
+  local +13:16 i: i32 (let)
+  local +15:17 s: HttpClientH2Stream (const)
+  callee +16:11 HttpClientH2.pushOne -> @nish.HttpClientH2.pushOne
 function HttpClientH2.pushOne(this: HttpClientH2, s: HttpClientH2Stream): void -> @nish.HttpClientH2.pushOne [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.Http2ClientConnection.writeData
-  pointer this: size=56 writesThrough=false captured=false
+  pointer this: size=64 writesThrough=false captured=false
   pointer s: size=96 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -12:11 body: u8[] | null (const)
@@ -2598,7 +2604,7 @@ function HttpClientH2.wrote(this: HttpClientH2, sealed: boolean): void -> @nish.
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Http2ClientConnection.wantsWrite
-  pointer this: size=56 writesThrough=false captured=false
+  pointer this: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 more: boolean (const)
   callee -2:37 Http2ClientConnection.wantsWrite -> @nish.Http2ClientConnection.wantsWrite
@@ -2607,7 +2613,7 @@ function HttpClientH2.settle(this: HttpClientH2): boolean -> @nish.HttpClientH2.
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.Http2ClientConnection.next nish.HttpClientH2.broken nish.HttpClientH2.reusable nish.HttpClientH2.route nish.HttpClientH2.take
-  pointer this: size=56 writesThrough=true captured=false passedTo=nish.HttpClientH2.take#0 nish.HttpClientH2.reusable#0 nish.HttpClientH2.broken#0 nish.HttpClientH2.route#0
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.HttpClientH2.take#0 nish.HttpClientH2.reusable#0 nish.HttpClientH2.broken#0 nish.HttpClientH2.route#0
   stackSites=0 stackLocals=0
   local -6:13 event: i32 (const)
   callee -6:26 Http2ClientConnection.next -> @nish.Http2ClientConnection.next
@@ -2620,7 +2626,7 @@ function HttpClientH2.begin(this: HttpClientH2, s: HttpClientH2Stream, request: 
   sharedWrite: +0:7
   escaping: s
   calls: nish.Http2ClientConnection.request nish.Http2ClientConnection.reserveHead nish.HttpClientH2.leave nish.HttpClientH2Stream.begin nish_array_grow
-  pointer this: size=56 writesThrough=false captured=false passedTo=nish.HttpClientH2.leave#0
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.HttpClientH2.leave#0
   pointer s: size=96 writesThrough=true captured=true passedTo=nish.HttpClientH2.leave#1 nish.HttpClientH2Stream.begin#0
   pointer request: size=32 writesThrough=false captured=false passedTo=nish.HttpClientH2Stream.begin#2
   stackSites=0 stackLocals=0
@@ -2634,7 +2640,7 @@ function HttpClientH2.leave(this: HttpClientH2, s: HttpClientH2Stream): void -> 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Http2ClientConnection.reset nish_array_grow
-  pointer this: size=56 writesThrough=false captured=false
+  pointer this: size=64 writesThrough=false captured=false
   pointer s: size=96 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee -1:9 Http2ClientConnection.reset -> @nish.Http2ClientConnection.reset
@@ -2646,7 +2652,7 @@ function HttpClientH2.route(this: HttpClientH2, kind: i32, ask: i32): i32 -> @ni
   sharedWrite: +0:11
   escaping: kind
   calls: nish.HttpClientH2Stream.event nish.HttpClientH2Stream.keep
-  pointer this: size=56 writesThrough=true captured=false
+  pointer this: size=64 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -9:11 conn: Http2ClientConnection (const)
   local -8:16 s: HttpClientH2Stream (const)
@@ -2658,7 +2664,7 @@ function HttpClientH2.broken(this: HttpClientH2, text: string): void -> @nish.Ht
   sharedWrite: +0:5
   escaping: text
   calls: nish.HttpClientH2Stream.breakOff nish.HttpClientH2Stream.headersText nish_str_concat nish_str_eq nish_str_from_i64
-  pointer this: size=56 writesThrough=true captured=false
+  pointer this: size=64 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -1:11 conn: Http2ClientConnection (const)
   local +1:16 s: HttpClientH2Stream (const)
@@ -2670,7 +2676,7 @@ function HttpClientH2.next(this: HttpClientH2, s: HttpClientH2Stream): i32 -> @n
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: nish.Http2ClientConnection.consume nish.Http2ClientConnection.next nish.Http2ClientConnection.wantsWrite nish.HttpClientH2.broken nish.HttpClientH2.push nish.HttpClientH2.route nish.HttpClientH2.take nish.HttpClientH2Stream.closed nish.HttpClientH2Stream.stored nish.httpClientH2Pending
-  pointer this: size=56 writesThrough=true captured=false passedTo=nish.HttpClientH2.push#0 nish.HttpClientH2.broken#0 nish.HttpClientH2.take#0 nish.HttpClientH2.broken#0 nish.HttpClientH2.route#0
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.HttpClientH2.push#0 nish.HttpClientH2.broken#0 nish.HttpClientH2.take#0 nish.HttpClientH2.broken#0 nish.HttpClientH2.route#0
   pointer s: size=96 writesThrough=true captured=false passedTo=nish.HttpClientH2Stream.stored#0 nish.HttpClientH2Stream.stored#0 nish.HttpClientH2Stream.stored#0 nish.HttpClientH2Stream.closed#0
   stackSites=0 stackLocals=0
   local -28:11 kept: i32 (const)
@@ -2907,9 +2913,9 @@ function HttpClientMux.constructor(this: HttpClientMux, tls: TlsRecordClient, h2
   sharedWrite: via nish_monotonic_nanos
   escaping: fd h2 plain rbuf tls
   calls: nish.HttpClientBell.constructor nish_alloc_struct nish_monotonic_nanos
-  pointer this: size=80 writesThrough=true captured=false
+  pointer this: size=88 writesThrough=true captured=false
   pointer tls: size=192 writesThrough=true captured=true
-  pointer h2: size=56 writesThrough=true captured=true
+  pointer h2: size=64 writesThrough=true captured=true
   pointer rbuf: size=0 writesThrough=true captured=true
   pointer plain: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -2918,7 +2924,7 @@ function HttpClientMux.flush(this: HttpClientMux): boolean -> @nish.HttpClientMu
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: nish.Http2ClientConnection.consume nish.HttpClientH2.wrote nish.HttpClientMux.die nish.HttpClientMux.dieOfTls nish.TlsRecordClient.consume nish.TlsRecordClient.write nish.httpClientH2Pending nish.httpClientTlsPending nish_net_write nish_panic_slice
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.HttpClientMux.die#0 nish.HttpClientMux.dieOfTls#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.HttpClientMux.die#0 nish.HttpClientMux.dieOfTls#0
   stackSites=0 stackLocals=0
   local -19:9 any: boolean (let)
   local -17:13 sealed: i32 (const)
@@ -2939,7 +2945,7 @@ function HttpClientMux.refill(this: HttpClientMux): boolean -> @nish.HttpClientM
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.HttpClientBell.ring nish.HttpClientH2.feed nish.HttpClientH2.finish nish.HttpClientH2.pending nish.HttpClientMux.die nish.HttpClientMux.dieOfTls nish.TlsRecordClient.end nish.TlsRecordClient.read nish.TlsRecordClient.receive nish.TlsRecordClient.space nish_monotonic_nanos nish_net_read nish_panic_slice nish_str_concat nish_str_from_i64
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.HttpClientMux.dieOfTls#0 nish.HttpClientMux.die#0 nish.HttpClientMux.die#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.HttpClientMux.dieOfTls#0 nish.HttpClientMux.die#0 nish.HttpClientMux.die#0
   stackSites=0 stackLocals=0
   callee -11:25 HttpClientH2.pending -> @nish.HttpClientH2.pending
   local -8:14 round: i32 (let)
@@ -2957,13 +2963,13 @@ function HttpClientMux.refill(this: HttpClientMux): boolean -> @nish.HttpClientM
   local +15:13 n: i32 (const)
   callee +20:9 HttpClientMux.die -> @nish.HttpClientMux.die
   callee +24:9 TlsRecordClient.end -> @nish.TlsRecordClient.end
-  callee +27:9 TlsRecordClient.receive -> @nish.TlsRecordClient.receive
+  callee +28:9 TlsRecordClient.receive -> @nish.TlsRecordClient.receive
 function HttpClientMux.die(this: HttpClientMux, code: i32, text: string): void -> @nish.HttpClientMux.die [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpClientFault.fail
   escaping: code text
   calls: nish.HttpClientFault.fail nish.HttpClientMux.end
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.HttpClientMux.end#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.HttpClientMux.end#0
   stackSites=0 stackLocals=0
   callee +0:5 HttpClientFault.fail -> @nish.HttpClientFault.fail
   callee +1:5 HttpClientMux.end -> @nish.HttpClientMux.end
@@ -2971,7 +2977,7 @@ function HttpClientMux.dieOfTls(this: HttpClientMux): void -> @nish.HttpClientMu
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.httpClientTlsFault
   calls: nish.HttpClientMux.end nish.httpClientTlsFault
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.HttpClientMux.end#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.HttpClientMux.end#0
   stackSites=0 stackLocals=0
   callee +0:5 httpClientTlsFault -> @nish.httpClientTlsFault
   callee +1:5 HttpClientMux.end -> @nish.HttpClientMux.end
@@ -2979,20 +2985,37 @@ function HttpClientMux.end(this: HttpClientMux): void -> @nish.HttpClientMux.end
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.HttpClientBell.ring nish_net_shutdown
-  pointer this: size=80 writesThrough=true captured=false
+  pointer this: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +4:5 HttpClientBell.ring -> @nish.HttpClientBell.ring
+function HttpClientMux.wake(this: HttpClientMux): void -> @nish.HttpClientMux.wake [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.HttpClientBell.ring
+  pointer this: size=88 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +1:7 HttpClientBell.ring -> @nish.HttpClientBell.ring
+function HttpClientMux.begin(this: HttpClientMux, s: HttpClientH2Stream, request: HttpClientH2Request): i32 -> @nish.HttpClientMux.begin [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.HttpClientH2.begin nish_monotonic_nanos
+  pointer this: size=88 writesThrough=true captured=false
+  pointer s: size=96 writesThrough=true captured=true passedTo=nish.HttpClientH2.begin#1
+  pointer request: size=32 writesThrough=false captured=false passedTo=nish.HttpClientH2.begin#2
+  stackSites=0 stackLocals=0
+  local -2:11 id: i32 (const)
+  callee -2:21 HttpClientH2.begin -> @nish.HttpClientH2.begin
 function HttpClientMux.usable(this: HttpClientMux): boolean -> @nish.HttpClientMux.usable [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.HttpClientH2.reusable
-  pointer this: size=80 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:70 HttpClientH2.reusable -> @nish.HttpClientH2.reusable
 function HttpClientMux.check(this: HttpClientMux): boolean -> @nish.HttpClientMux.check [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpClientMux.refill
   calls: nish.HttpClientH2.count nish.HttpClientH2.settle nish.HttpClientMux.flush nish.HttpClientMux.refill nish.HttpClientMux.usable
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.HttpClientMux.usable#0 nish.HttpClientMux.refill#0 nish.HttpClientMux.flush#0 nish.HttpClientMux.usable#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.HttpClientMux.usable#0 nish.HttpClientMux.refill#0 nish.HttpClientMux.flush#0 nish.HttpClientMux.usable#0
   stackSites=0 stackLocals=0
   callee +0:9 HttpClientH2.count -> @nish.HttpClientH2.count
   local +1:16 round: i32 (let)
@@ -3006,14 +3029,14 @@ function HttpClientMux.check(this: HttpClientMux): boolean -> @nish.HttpClientMu
 function HttpClientMux.uncovered(this: HttpClientMux): boolean -> @nish.HttpClientMux.uncovered [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.HttpClientH2.pending
-  pointer this: size=80 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:49 HttpClientH2.pending -> @nish.HttpClientH2.pending
 function HttpClientMux.pass(this: HttpClientMux): void -> @nish.HttpClientMux.pass [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpClientBell.ring
   calls: nish.HttpClientBell.ring nish.HttpClientH2.count nish.HttpClientH2.pending nish.HttpClientMux.uncovered
-  pointer this: size=80 writesThrough=false captured=false passedTo=nish.HttpClientMux.uncovered#0
+  pointer this: size=88 writesThrough=false captured=false passedTo=nish.HttpClientMux.uncovered#0
   stackSites=0 stackLocals=0
   callee +0:10 HttpClientMux.uncovered -> @nish.HttpClientMux.uncovered
   callee +0:31 HttpClientH2.pending -> @nish.HttpClientH2.pending
@@ -3025,7 +3048,7 @@ function HttpClientMux.announce(this: HttpClientMux): void -> @nish.HttpClientMu
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpClientBell.ring
   calls: nish.Http2ClientConnection.openable nish.HttpClientBell.ring nish.HttpClientMux.usable
-  pointer this: size=80 writesThrough=false captured=false passedTo=nish.HttpClientMux.usable#0
+  pointer this: size=88 writesThrough=false captured=false passedTo=nish.HttpClientMux.usable#0
   stackSites=0 stackLocals=0
   local +0:11 origin: HttpClientOrigin | null (const)
   callee +1:57 HttpClientMux.usable -> @nish.HttpClientMux.usable
@@ -3035,14 +3058,14 @@ function HttpClientMux.retire(this: HttpClientMux): void -> @nish.HttpClientMux.
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.HttpClientMux.tidy
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.HttpClientMux.tidy#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.HttpClientMux.tidy#0
   stackSites=0 stackLocals=0
   callee +1:5 HttpClientMux.tidy -> @nish.HttpClientMux.tidy
 function HttpClientMux.tidy(this: HttpClientMux): void -> @nish.HttpClientMux.tidy [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.HttpClientBell.close nish.HttpClientH2.count nish.HttpClientMux.usable nish.httpClientH2Close nish.httpClientTlsClose nish_net_close nish_net_shutdown
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.HttpClientMux.usable#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.HttpClientMux.usable#0
   stackSites=0 stackLocals=0
   callee -13:24 HttpClientH2.count -> @nish.HttpClientH2.count
   callee -13:72 HttpClientMux.usable -> @nish.HttpClientMux.usable
@@ -3097,6 +3120,11 @@ function HttpClientOrigin.place(this: HttpClientOrigin, ticket: i64): i32 -> @ni
   pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 i: i32 (let)
+function HttpClientOrigin.among(this: HttpClientOrigin, ticket: i64, count: i32): boolean -> @nish.HttpClientOrigin.among [method]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=88 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:14 i: i32 (let)
 function HttpClientOrigin.leave(this: HttpClientOrigin, ticket: i64): void -> @nish.HttpClientOrigin.leave [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -3114,7 +3142,7 @@ function HttpClientOrigin.retire(this: HttpClientOrigin, mux: HttpClientMux): vo
   sharedWrite: +0:7
   calls: nish.HttpClientBell.ring nish.HttpClientMux.retire
   pointer this: size=88 writesThrough=true captured=false
-  pointer mux: size=80 writesThrough=true captured=false passedTo=nish.HttpClientMux.retire#0
+  pointer mux: size=88 writesThrough=true captured=false passedTo=nish.HttpClientMux.retire#0
   stackSites=0 stackLocals=0
   local -2:11 held: HttpClientMux | null (const)
   callee +2:5 HttpClientBell.ring -> @nish.HttpClientBell.ring
@@ -3270,7 +3298,7 @@ function HttpClientConn.ready(this: HttpClientConn): void -> @nish.HttpClientCon
 function HttpClientConn.leave(this: HttpClientConn): void -> @nish.HttpClientConn.leave [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.HttpClientBell.ring nish.HttpClientH2.count nish.HttpClientH2.leave nish.HttpClientH2.settle nish.HttpClientMux.announce nish.HttpClientMux.flush nish.HttpClientMux.pass nish.HttpClientMux.tidy nish.HttpClientMux.usable nish.HttpClientOrigin.retire
+  calls: nish.HttpClientH2.count nish.HttpClientH2.leave nish.HttpClientH2.settle nish.HttpClientMux.announce nish.HttpClientMux.flush nish.HttpClientMux.pass nish.HttpClientMux.tidy nish.HttpClientMux.usable nish.HttpClientMux.wake nish.HttpClientOrigin.retire nish.httpClientAfter nish_monotonic_nanos
   pointer this: size=128 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -1:11 mux: HttpClientMux | null (const)
@@ -3279,17 +3307,19 @@ function HttpClientConn.leave(this: HttpClientConn): void -> @nish.HttpClientCon
   callee +8:7 HttpClientH2.leave -> @nish.HttpClientH2.leave
   callee +12:7 HttpClientH2.settle -> @nish.HttpClientH2.settle
   callee +14:5 HttpClientMux.flush -> @nish.HttpClientMux.flush
-  callee +17:7 HttpClientBell.ring -> @nish.HttpClientBell.ring
-  callee +19:5 HttpClientMux.pass -> @nish.HttpClientMux.pass
-  callee +20:5 HttpClientMux.announce -> @nish.HttpClientMux.announce
-  local +21:11 origin: HttpClientOrigin | null (const)
-  callee +23:7 HttpClientMux.tidy -> @nish.HttpClientMux.tidy
-  local +26:11 last: boolean (const)
-  callee +26:50 HttpClientH2.count -> @nish.HttpClientH2.count
-  local +28:11 code: i32 (const)
-  local +29:11 silent: boolean (const)
-  callee +31:31 HttpClientMux.usable -> @nish.HttpClientMux.usable
-  callee +32:7 HttpClientOrigin.retire -> @nish.HttpClientOrigin.retire
+  callee +15:5 HttpClientMux.wake -> @nish.HttpClientMux.wake
+  callee +16:5 HttpClientMux.pass -> @nish.HttpClientMux.pass
+  callee +17:5 HttpClientMux.announce -> @nish.HttpClientMux.announce
+  local +18:11 origin: HttpClientOrigin | null (const)
+  callee +20:7 HttpClientMux.tidy -> @nish.HttpClientMux.tidy
+  local +23:11 last: boolean (const)
+  callee +23:50 HttpClientH2.count -> @nish.HttpClientH2.count
+  local +26:11 code: i32 (const)
+  local +27:11 ms: i32 (const)
+  local +28:11 silent: boolean (const)
+  callee +33:29 httpClientAfter -> @nish.httpClientAfter
+  callee +34:31 HttpClientMux.usable -> @nish.HttpClientMux.usable
+  callee +35:7 HttpClientOrigin.retire -> @nish.HttpClientOrigin.retire
 function HttpClientConn.close(this: HttpClientConn): void -> @nish.HttpClientConn.close [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -3473,7 +3503,7 @@ function httpClientMuxTurnAsync(mux: HttpClientMux, until: i64, code: i32): i32 
   sharedWrite: +0:5
   escaping: code until
   calls: nish.HttpClientH2.pending nish.HttpClientMux.pass nish.httpClientBellAsync nish.httpClientWaitAsync
-  pointer mux: size=80 writesThrough=true captured=false passedTo=nish.HttpClientMux.pass#0 nish.HttpClientMux.pass#0
+  pointer mux: size=88 writesThrough=true captured=false passedTo=nish.HttpClientMux.pass#0 nish.HttpClientMux.pass#0
   stackSites=0 stackLocals=0
   local -2:7 waited: i32 (let)
   callee +1:5 HttpClientMux.pass -> @nish.HttpClientMux.pass
@@ -3487,7 +3517,7 @@ function httpClientOwnTurnAsync(conn: HttpClientConn, mux: HttpClientMux): i32 -
   sharedWrite: via nish.httpClientMuxTurnAsync
   calls: nish.httpClientAfter nish.httpClientMuxTurnAsync
   pointer conn: size=128 writesThrough=false captured=false
-  pointer mux: size=80 writesThrough=true captured=false passedTo=nish.httpClientMuxTurnAsync#0
+  pointer mux: size=88 writesThrough=true captured=false passedTo=nish.httpClientMuxTurnAsync#0
   stackSites=0 stackLocals=0
   local +0:9 ms: i32 (const)
   local +1:7 until: i64 (let)
@@ -3506,28 +3536,28 @@ function httpClientMuxLate(conn: HttpClientConn, code: i32): void -> @nish.httpC
   callee +2:5 httpClientAsyncWaitText -> @nish.httpClientAsyncWaitText
 function httpClientPumpMuxAsync(conn: HttpClientConn, mux: HttpClientMux, s: HttpClientH2Stream): i32 -> @nish.httpClientPumpMuxAsync
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  calls: nish.HttpClientBell.ring nish.HttpClientConn.overdue nish.HttpClientFault.fail nish.HttpClientH2.count nish.HttpClientH2.next nish.HttpClientMux.announce nish.HttpClientMux.flush nish.HttpClientMux.refill nish.httpClientMuxLate nish.httpClientOwnTurnAsync nish_monotonic_nanos
+  sharedWrite: +0:5
+  calls: nish.HttpClientConn.overdue nish.HttpClientFault.fail nish.HttpClientH2.count nish.HttpClientH2.next nish.HttpClientMux.announce nish.HttpClientMux.flush nish.HttpClientMux.refill nish.HttpClientMux.wake nish.httpClientMuxLate nish.httpClientOwnTurnAsync nish_monotonic_nanos
   pointer conn: size=128 writesThrough=true captured=false passedTo=nish.HttpClientConn.overdue#0 nish.httpClientMuxLate#0 nish.httpClientOwnTurnAsync#0
-  pointer mux: size=80 writesThrough=true captured=false passedTo=nish.HttpClientMux.refill#0 nish.HttpClientMux.flush#0 nish.HttpClientMux.announce#0 nish.httpClientOwnTurnAsync#1
+  pointer mux: size=88 writesThrough=true captured=false passedTo=nish.HttpClientMux.refill#0 nish.HttpClientMux.flush#0 nish.HttpClientMux.wake#0 nish.HttpClientMux.announce#0 nish.httpClientOwnTurnAsync#1
   pointer s: size=96 writesThrough=true captured=false passedTo=nish.HttpClientH2.next#1
   stackSites=0 stackLocals=0
-  local -8:7 rounds: i32 (let)
-  local -7:7 late: i32 (let)
-  local -6:7 again: boolean (let)
-  local -4:11 event: i32 (const)
-  callee -4:24 HttpClientH2.next -> @nish.HttpClientH2.next
-  local -3:11 read: boolean (const)
-  callee -3:56 HttpClientMux.refill -> @nish.HttpClientMux.refill
-  local -2:11 sent: boolean (const)
-  callee -2:27 HttpClientMux.flush -> @nish.HttpClientMux.flush
-  callee +1:7 HttpClientBell.ring -> @nish.HttpClientBell.ring
-  callee +3:5 HttpClientMux.announce -> @nish.HttpClientMux.announce
-  callee +8:47 HttpClientH2.count -> @nish.HttpClientH2.count
-  callee +17:9 HttpClientConn.overdue -> @nish.HttpClientConn.overdue
-  callee +21:7 httpClientMuxLate -> @nish.httpClientMuxLate
-  callee +25:7 HttpClientFault.fail -> @nish.HttpClientFault.fail
-  callee +42:18 httpClientOwnTurnAsync -> @nish.httpClientOwnTurnAsync
+  local -10:7 rounds: i32 (let)
+  local -9:7 late: i32 (let)
+  local -8:7 again: boolean (let)
+  local -6:11 event: i32 (const)
+  callee -6:24 HttpClientH2.next -> @nish.HttpClientH2.next
+  local -5:11 read: boolean (const)
+  callee -5:56 HttpClientMux.refill -> @nish.HttpClientMux.refill
+  local -4:11 sent: boolean (const)
+  callee -4:27 HttpClientMux.flush -> @nish.HttpClientMux.flush
+  callee -3:5 HttpClientMux.wake -> @nish.HttpClientMux.wake
+  callee -2:5 HttpClientMux.announce -> @nish.HttpClientMux.announce
+  callee +3:47 HttpClientH2.count -> @nish.HttpClientH2.count
+  callee +12:9 HttpClientConn.overdue -> @nish.HttpClientConn.overdue
+  callee +16:7 httpClientMuxLate -> @nish.httpClientMuxLate
+  callee +20:7 HttpClientFault.fail -> @nish.HttpClientFault.fail
+  callee +37:18 httpClientOwnTurnAsync -> @nish.httpClientOwnTurnAsync
 function httpClientPumpAsync(conn: HttpClientConn): i32 -> @nish.httpClientPumpAsync
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -3652,41 +3682,41 @@ function httpClientDialAsync(conn: HttpClientConn, host: string, port: i32): i32
 function httpClientBeginAsync(conn: HttpClientConn, mux: HttpClientMux, s: HttpClientH2Stream, url: Url, hop: HttpClientHop, request: HttpClientH2Request): boolean -> @nish.httpClientBeginAsync
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish.HttpClientBell.ring nish.HttpClientConn.overdue nish.HttpClientH2.begin nish.HttpClientH2.settle nish.HttpClientMux.flush nish.HttpClientMux.refill nish.HttpClientMux.usable nish.httpClientH2Unsent nish.httpClientMuxLate nish.httpClientOwnTurnAsync nish_monotonic_nanos
+  calls: nish.HttpClientConn.overdue nish.HttpClientH2.settle nish.HttpClientMux.begin nish.HttpClientMux.flush nish.HttpClientMux.refill nish.HttpClientMux.usable nish.HttpClientMux.wake nish.httpClientH2Unsent nish.httpClientMuxLate nish.httpClientOwnTurnAsync nish_monotonic_nanos
   pointer conn: size=128 writesThrough=true captured=false passedTo=nish.HttpClientConn.overdue#0 nish.httpClientOwnTurnAsync#0 nish.httpClientMuxLate#0
-  pointer mux: size=80 writesThrough=true captured=false passedTo=nish.HttpClientMux.refill#0 nish.HttpClientMux.flush#0 nish.httpClientOwnTurnAsync#1 nish.HttpClientMux.usable#0 nish.HttpClientMux.flush#0
-  pointer s: size=96 writesThrough=true captured=true passedTo=nish.HttpClientH2.begin#1 nish.HttpClientH2.begin#1
+  pointer mux: size=88 writesThrough=true captured=false passedTo=nish.HttpClientMux.begin#0 nish.HttpClientMux.refill#0 nish.HttpClientMux.flush#0 nish.HttpClientMux.wake#0 nish.httpClientOwnTurnAsync#1 nish.HttpClientMux.usable#0 nish.HttpClientMux.begin#0 nish.HttpClientMux.flush#0
+  pointer s: size=96 writesThrough=true captured=true passedTo=nish.HttpClientMux.begin#1 nish.HttpClientMux.begin#1
   pointer url: size=64 writesThrough=false captured=false passedTo=nish.httpClientH2Unsent#1
   pointer hop: size=40 writesThrough=false captured=false
-  pointer request: size=32 writesThrough=false captured=false passedTo=nish.HttpClientH2.begin#2 nish.HttpClientH2.begin#2
+  pointer request: size=32 writesThrough=false captured=false passedTo=nish.HttpClientMux.begin#2 nish.HttpClientMux.begin#2
   stackSites=0 stackLocals=0
   local +1:7 id: i32 (let)
-  callee +1:17 HttpClientH2.begin -> @nish.HttpClientH2.begin
+  callee +1:17 HttpClientMux.begin -> @nish.HttpClientMux.begin
   local +3:11 read: boolean (const)
   callee +3:27 HttpClientMux.refill -> @nish.HttpClientMux.refill
   callee +4:5 HttpClientH2.settle -> @nish.HttpClientH2.settle
   local +5:11 sent: boolean (const)
   callee +5:27 HttpClientMux.flush -> @nish.HttpClientMux.flush
-  callee +8:7 HttpClientBell.ring -> @nish.HttpClientBell.ring
-  callee +10:9 HttpClientConn.overdue -> @nish.HttpClientConn.overdue
-  local +14:13 late: i32 (const)
-  callee +14:31 httpClientOwnTurnAsync -> @nish.httpClientOwnTurnAsync
-  callee +16:9 httpClientMuxLate -> @nish.httpClientMuxLate
-  callee +20:10 HttpClientMux.usable -> @nish.HttpClientMux.usable
-  callee +20:25 HttpClientH2.begin -> @nish.HttpClientH2.begin
-  callee +23:5 HttpClientMux.flush -> @nish.HttpClientMux.flush
-  callee +26:22 httpClientH2Unsent -> @nish.httpClientH2Unsent
+  callee +6:5 HttpClientMux.wake -> @nish.HttpClientMux.wake
+  callee +7:9 HttpClientConn.overdue -> @nish.HttpClientConn.overdue
+  local +11:13 late: i32 (const)
+  callee +11:31 httpClientOwnTurnAsync -> @nish.httpClientOwnTurnAsync
+  callee +13:9 httpClientMuxLate -> @nish.httpClientMuxLate
+  callee +17:10 HttpClientMux.usable -> @nish.HttpClientMux.usable
+  callee +17:25 HttpClientMux.begin -> @nish.HttpClientMux.begin
+  callee +20:5 HttpClientMux.flush -> @nish.HttpClientMux.flush
+  callee +23:22 httpClientH2Unsent -> @nish.httpClientH2Unsent
 function httpClientJoinAsync(conn: HttpClientConn, url: Url, hop: HttpClientHop, origin: HttpClientOrigin, maxParked: i32, s: HttpClientH2Stream, request: HttpClientH2Request): i32 -> @nish.httpClientJoinAsync
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: maxParked s
-  calls: nish.Http2ClientConnection.openable nish.HttpClientBell.open nish.HttpClientBell.ring nish.HttpClientFault.fail nish.HttpClientH2.begin nish.HttpClientH2.count nish.HttpClientMux.check nish.HttpClientMux.flush nish.HttpClientMux.pass nish.HttpClientMux.tidy nish.HttpClientMux.uncovered nish.HttpClientOrigin.enqueue nish.HttpClientOrigin.leave nish.HttpClientOrigin.place nish.HttpClientOrigin.retire nish.httpClientAfter nish.httpClientAsyncWaitText nish.httpClientBellAsync nish.httpClientH2Unsent nish.httpClientMuxTurnAsync nish_monotonic_nanos nish_str_concat nish_str_from_i32
+  calls: nish.Http2ClientConnection.openable nish.HttpClientBell.open nish.HttpClientBell.ring nish.HttpClientFault.fail nish.HttpClientH2.count nish.HttpClientMux.begin nish.HttpClientMux.check nish.HttpClientMux.flush nish.HttpClientMux.pass nish.HttpClientMux.tidy nish.HttpClientMux.uncovered nish.HttpClientOrigin.among nish.HttpClientOrigin.enqueue nish.HttpClientOrigin.leave nish.HttpClientOrigin.retire nish.httpClientAfter nish.httpClientAsyncWaitText nish.httpClientBellAsync nish.httpClientH2Unsent nish.httpClientMuxTurnAsync nish_monotonic_nanos nish_str_concat nish_str_from_i32
   pointer conn: size=128 writesThrough=true captured=false
   pointer url: size=64 writesThrough=false captured=false passedTo=nish.httpClientH2Unsent#1
   pointer hop: size=40 writesThrough=false captured=false
-  pointer origin: size=88 writesThrough=true captured=false passedTo=nish.HttpClientOrigin.retire#0 nish.HttpClientOrigin.place#0 nish.HttpClientOrigin.retire#0 nish.HttpClientOrigin.enqueue#0 nish.HttpClientOrigin.leave#0
-  pointer s: size=96 writesThrough=true captured=true passedTo=nish.HttpClientH2.begin#1
-  pointer request: size=32 writesThrough=false captured=false passedTo=nish.HttpClientH2.begin#2
+  pointer origin: size=88 writesThrough=true captured=false passedTo=nish.HttpClientOrigin.retire#0 nish.HttpClientOrigin.among#0 nish.HttpClientOrigin.retire#0 nish.HttpClientOrigin.enqueue#0 nish.HttpClientOrigin.leave#0
+  pointer s: size=96 writesThrough=true captured=true passedTo=nish.HttpClientMux.begin#1
+  pointer request: size=32 writesThrough=false captured=false passedTo=nish.HttpClientMux.begin#2
   stackSites=0 stackLocals=0
   local -10:9 start: i64 (const)
   local -9:7 ticket: i64 (let)
@@ -3694,10 +3724,10 @@ function httpClientJoinAsync(conn: HttpClientConn, url: Url, hop: HttpClientHop,
   local -6:11 mux: HttpClientMux | null (const)
   callee +5:12 HttpClientMux.check -> @nish.HttpClientMux.check
   callee +6:9 HttpClientOrigin.retire -> @nish.HttpClientOrigin.retire
-  callee +9:11 HttpClientOrigin.place -> @nish.HttpClientOrigin.place
-  callee +9:34 Http2ClientConnection.openable -> @nish.Http2ClientConnection.openable
+  callee +9:11 HttpClientOrigin.among -> @nish.HttpClientOrigin.among
+  callee +9:32 Http2ClientConnection.openable -> @nish.Http2ClientConnection.openable
   local +10:15 id: i32 (const)
-  callee +10:25 HttpClientH2.begin -> @nish.HttpClientH2.begin
+  callee +10:25 HttpClientMux.begin -> @nish.HttpClientMux.begin
   callee +15:11 HttpClientMux.flush -> @nish.HttpClientMux.flush
   callee +20:11 HttpClientOrigin.retire -> @nish.HttpClientOrigin.retire
   callee +24:11 httpClientH2Unsent -> @nish.httpClientH2Unsent
@@ -3746,7 +3776,7 @@ function httpClientConnectAsync(conn: HttpClientConn, url: Url, way: HttpClientR
   local +25:9 secured: boolean (const)
   callee +25:25 httpClientSecureAsync -> @nish.httpClientSecureAsync
   callee +27:5 HttpClientConn.close -> @nish.HttpClientConn.close
-function httpClientAdoptMux(conn: HttpClientConn, origin: HttpClientOrigin | null, mine: boolean): HttpClientMux | null -> @nish.httpClientAdoptMux
+function httpClientAdoptMux(conn: HttpClientConn, origin: HttpClientOrigin | null): HttpClientMux | null -> @nish.httpClientAdoptMux
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: origin
@@ -3760,7 +3790,7 @@ function httpClientAdoptMux(conn: HttpClientConn, origin: HttpClientOrigin | nul
   callee +4:28 new HttpClientH2 -> @nish.HttpClientH2.constructor
   local +5:9 mux: HttpClientMux (const)
   callee +5:30 new HttpClientMux -> @nish.HttpClientMux.constructor
-  callee +10:78 HttpClientBell.open -> @nish.HttpClientBell.open
+  callee +10:68 HttpClientBell.open -> @nish.HttpClientBell.open
 function httpClientOpenAsync(conn: HttpClientConn, url: Url, hop: HttpClientHop, pool: FetchPool | null, fresh: boolean): boolean -> @nish.httpClientOpenAsync
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -3792,9 +3822,9 @@ function httpClientOpenAsync(conn: HttpClientConn, url: Url, hop: HttpClientHop,
   callee +60:31 httpClientJoinAsync -> @nish.httpClientJoinAsync
   local +66:9 opened: boolean (const)
   callee +66:24 httpClientConnectAsync -> @nish.httpClientConnectAsync
-  local +67:9 mux: HttpClientMux | null (const)
-  callee +67:46 httpClientAdoptMux -> @nish.httpClientAdoptMux
-  callee +71:5 HttpClientBell.ring -> @nish.HttpClientBell.ring
+  callee +70:5 HttpClientBell.ring -> @nish.HttpClientBell.ring
+  local +72:9 mux: HttpClientMux | null (const)
+  callee +72:46 httpClientAdoptMux -> @nish.httpClientAdoptMux
   local +81:9 begun: boolean (const)
   callee +81:23 httpClientBeginAsync -> @nish.httpClientBeginAsync
 function httpClientSendAsync(conn: HttpClientConn, url: Url, hop: HttpClientHop): boolean -> @nish.httpClientSendAsync
