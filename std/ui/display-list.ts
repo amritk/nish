@@ -30,9 +30,11 @@
  *
  * **The arrays are what a painter reads.** Op `i` is `kinds[i]`, the `OP_NUMS`
  * numbers from `nums[i * OP_NUMS]`, the `OP_COLOURS` colours from
- * `colours[i * OP_COLOURS]`, and `pictures[i]`. `clear` keeps their room, so a
+ * `colours[i * OP_COLOURS]`, `pictures[i]` and `faces[i]`. `clear` keeps their room, so a
  * list that is filled again allocates only when it grows past its longest.
  */
+
+import { Face, TextLines } from "./text"
 
 /** What one op draws. The numbers of each are named beside it, in order. */
 export enum Op {
@@ -48,7 +50,15 @@ export enum Op {
   Shadow,
   /** A part of a ring: the centre's x and y, the outer and inner radius, then the start and the sweep in degrees. */
   Arc,
-  /** A line of text in `nish/raster`'s font: x, y, the size of a font pixel, then the first byte and the number of bytes in `bytes`. */
+  /**
+   * A line of text. In `nish/raster`'s font, when `faces[i]` is `null`: x, y, the size of
+   * a font pixel, then the first byte and the number of bytes in `bytes`, which are the
+   * text. In the font `faces[i]`: x, the y of the baseline, the size, the first byte and
+   * the number of bytes, then the x, y, w and h of the box that nothing is drawn outside
+   * of. Its bytes are `GLYPH_BYTES` for each glyph, the lowest byte first: two for the
+   * number the font has for it, and four, as an `i32`, for how far right of x it is, in
+   * 64ths of a pixel.
+   */
   Glyphs,
   /** `pictures[i]`, stretched over a box: as `Rounded`. */
   Image,
@@ -68,6 +78,8 @@ export const OP_NUMS: i32 = 14
 export const OP_COLOURS: i32 = 4
 /** The most stops a gradient has. */
 export const STOPS: i32 = 4
+/** The bytes of one glyph in `DisplayList.bytes`, in a run that has a `Face`. */
+export const GLYPH_BYTES: i32 = 6
 
 // Where the numbers after the box and its four radii start.
 /** @internal */
@@ -85,6 +97,7 @@ export const OPS: i32 = 100000000
 
 const NONE: f64 = 0
 const FULL: f64 = 1
+const PARTS: f64 = 64
 const FAR: f64 = 1000000000
 const BLANK: u32 = 0
 
@@ -208,6 +221,8 @@ export class DisplayList {
   readonly colours: u32[] = []
   /** The image of each op, or `null` for one that is not an `Op.Image`. */
   readonly pictures: (Picture | null)[] = []
+  /** The font of each op, or `null` for one that is not an `Op.Glyphs`, or is in `nish/raster`'s font. */
+  readonly faces: (Face | null)[] = []
   /** The text of the glyph runs. Only the first `byteLength` count. */
   readonly bytes: u8[] = []
   /** The number of ops. */
@@ -273,6 +288,17 @@ export class DisplayList {
   picture(op: i32): Picture | null {
     const { pictures } = this
     return op >= 0 && op < this.length && op < toI32(pictures.length) ? pictures[op] : null
+  }
+
+  /**
+   * The font of an op.
+   *
+   * @param op - the op, from 0.
+   * @returns the font, or `null` when the op has none.
+   */
+  face(op: i32): Face | null {
+    const { faces } = this
+    return op >= 0 && op < this.length && op < toI32(faces.length) ? faces[op] : null
   }
 
   /**
@@ -410,6 +436,49 @@ export class DisplayList {
     }
   }
 
+  /**
+   * Draws a text in a font of its own, with an op for each of its lines. What a glyph
+   * has further than half the size of the font outside of its line is not drawn.
+   *
+   * @param x - the left edge of the text.
+   * @param y - the top of the first line.
+   * @param scale - the device pixels for each pixel of the text.
+   * @param colour - the colour.
+   * @param text - the text, broken into lines.
+   */
+  typeset(x: f64, y: f64, scale: f64, colour: u32, text: TextLines): void {
+    const { face, lineHeight } = text
+    const size = length(text.size * scale)
+    if (face === null || size <= 0) {
+      return
+    }
+    const past = text.overhang() * scale
+    for (let line: i32 = 0; line < text.count() && line < OPS; line++) {
+      const top = y + toF64(line) * lineHeight * scale
+      const op = this.length
+      this.run(x, top + text.baseline * scale, size, colour)
+      const { faces } = this
+      if (op >= 0 && op < toI32(faces.length)) {
+        faces[op] = face
+      }
+      this.put(op, 5, nearer(x - past))
+      this.put(op, 6, nearer(top - past))
+      this.put(op, 7, length(text.width * scale + past * 2))
+      this.put(op, 8, length(lineHeight * scale + past * 2))
+      const end = text.start(line + 1)
+      for (let i = text.start(line); i < end; i++) {
+        const glyph = text.glyph(i)
+        this.glyph(toU8(glyph & 255))
+        this.glyph(toU8((glyph >> 8) & 255))
+        const at = toI32(nearer(Math.round(text.x(i) * scale * PARTS)))
+        this.glyph(toU8(at & 255))
+        this.glyph(toU8((at >> 8) & 255))
+        this.glyph(toU8((at >> 16) & 255))
+        this.glyph(toU8((at >> 24) & 255))
+      }
+    }
+  }
+
   // Starts a glyph run, which `glyph` then fills.
   /** @internal */
   run(x: f64, y: f64, size: f64, colour: u32): void {
@@ -511,6 +580,10 @@ export class DisplayList {
       if (at < toI32(pictures.length)) {
         pictures[at] = source.picture(from + k)
       }
+      const { faces } = this
+      if (at < toI32(faces.length)) {
+        faces[at] = source.face(from + k)
+      }
       if (kind === Op.Glyphs) {
         this.put(to + k, FIRST_BYTE, this.num(to + k, FIRST_BYTE) - toF64(fromByte) + toF64(toByte))
       }
@@ -550,7 +623,8 @@ export class DisplayList {
   }
 
   /**
-   * Whether two ranges of `count` ops draw the same. An image is only the same as one of its own `Picture`.
+   * Whether two ranges of `count` ops draw the same. An image is only the
+   * same as one of its own `Picture`, and a text as one of its own `Face`.
    *
    * @internal
    */
@@ -561,6 +635,9 @@ export class DisplayList {
     for (let k: i32 = 0; k < count && k < OPS; k++) {
       const kind = this.kind(a + k)
       if (kind !== this.kind(b + k) || !isOne(this.picture(a + k), this.picture(b + k))) {
+        return false
+      }
+      if (!isOneFace(this.face(a + k), this.face(b + k))) {
         return false
       }
       for (let i: i32 = 0; i < OP_NUMS; i++) {
@@ -641,6 +718,8 @@ export class DisplayList {
       this.kinds.push(kind)
       const nothing: Picture | null = null
       this.pictures.push(nothing)
+      const plain: Face | null = null
+      this.faces.push(plain)
       for (let i: i32 = 0; i < OP_NUMS; i++) {
         this.nums.push(NONE)
       }
@@ -652,6 +731,9 @@ export class DisplayList {
     this.retype(op, kind)
     if (op < toI32(this.pictures.length)) {
       this.pictures[op] = null
+    }
+    if (op < toI32(this.faces.length)) {
+      this.faces[op] = null
     }
     for (let i: i32 = 0; i < OP_NUMS; i++) {
       this.put(op, i, NONE)
@@ -689,6 +771,9 @@ export class DisplayList {
 }
 
 const isOne = (a: Picture | null, b: Picture | null): boolean =>
+  a === null || b === null ? a === null && b === null : a === b
+
+const isOneFace = (a: Face | null, b: Face | null): boolean =>
   a === null || b === null ? a === null && b === null : a === b
 
 const fitting = (fit: f64, side: f64, radii: f64): f64 => (radii > side ? smaller(fit, side / radii) : fit)
