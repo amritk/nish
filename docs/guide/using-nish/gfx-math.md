@@ -11,6 +11,10 @@ rules: `nish/gfx/quat` for turns that blend, `nish/gfx/cull` for what the camera
 can see, `nish/gfx/ray` for what a click points at, and `nish/gfx/ease` for
 movement that looks the same at any frame rate.
 
+`nish/gfx/shapes` builds the simple things to put in that scene: a box, a plane,
+a sphere, a cylinder, a cone and a torus. A shape is made of new arrays, so
+these calls do allocate, and belong in `App.setup`.
+
 | You need | Reach for |
 | --- | --- |
 | the projection of a camera's lens | [`mat4Perspective`](#the-camera) |
@@ -26,11 +30,13 @@ movement that looks the same at any frame rate.
 | only the things the camera sees | [`frustumPlanes`, `frustumSpheres4`](#what-the-camera-sees) |
 | the thing under the pointer | [`rayFromScreen`, `raySphere`](#what-a-click-points-at) |
 | a camera that glides to its target | [`dampTo`, `dampAngle`](#movement-at-any-frame-rate) |
+| a box, a ball or a floor to draw | [`boxShape`, `sphereShape`, `planeShape`](#basic-shapes) |
 
 Every function is listed, with its parameters, in the reference of its module:
 [`mat4`](../../reference/gfx/mat4.md), [`quat`](../../reference/gfx/quat.md),
-[`cull`](../../reference/gfx/cull.md), [`ray`](../../reference/gfx/ray.md) and
-[`ease`](../../reference/gfx/ease.md). A `Float32Array`
+[`cull`](../../reference/gfx/cull.md), [`ray`](../../reference/gfx/ray.md),
+[`ease`](../../reference/gfx/ease.md) and
+[`shapes`](../../reference/gfx/shapes.md). A `Float32Array`
 is the language's `f32[]`
 ([Types](../../reference/language/types.md)).
 
@@ -310,10 +316,88 @@ export function main(): i32 {
 This holds for a target that stands still. One that moves is read once a frame,
 so there the paths differ a little.
 
+## Basic shapes
+
+Each function of `nish/gfx/shapes` answers a `GfxShape`: `vertices` and
+`indices`, the two arrays `gfxMesh` takes. A shape is centred on the origin, and
+a plane faces `+Y`.
+
+| Call | Vertices | Indices |
+| --- | --- | --- |
+| `boxShape(width, height, depth)` | 24 | 36 |
+| `planeShape(width, depth, columns, rows)` | `(columns + 1) * (rows + 1)` | `6 * columns * rows` |
+| `sphereShape(radius, around, down)` | `(around + 1) * (down - 1) + 2 * around` | `6 * around * (down - 1)` |
+| `cylinderShape(top, bottom, height, around)` | `4 * around + 4` | `12 * around` |
+| the same with a `top` of 0, a cone | `3 * around + 2` | `6 * around` |
+| `torusShape(radius, tube, around, along)` | `(around + 1) * (along + 1)` | `6 * around * along` |
+
+A vertex is eight floats: its place, its normal, and its picture coordinates
+from 0 to 1. `shapeAttributes(desc)` tells a shader so, as locations 0, 1 and 2,
+which leaves the attributes of an instance to start at 3. Every triangle is
+counter-clockwise from outside, so a closed shape can be drawn with
+`GFX_CULL_BACK`. A plane has one side, and is not there from below.
+
+<!-- nish:ok -->
+```ts
+import { GFX_CULL_BACK, GfxShaderDesc, gfxMesh } from "nish/gfx/mesh"
+import { shapeAttributes, sphereShape } from "nish/gfx/shapes"
+
+const WGSL: string = `
+struct Out { @builtin(position) at: vec4<f32>, @location(0) normal: vec3<f32> };
+@vertex fn vs(@location(0) place: vec3<f32>, @location(1) normal: vec3<f32>,
+              @location(2) picture: vec2<f32>) -> Out {
+  return Out(vec4<f32>(place.xy, 0.5 - place.z * 0.5, 1.0), normal);
+}
+@fragment fn fs(in: Out) -> @location(0) vec4<f32> {
+  return vec4<f32>(in.normal * 0.5 + 0.5, 1.0);
+}
+`
+
+export function main(): i32 {
+  const ball = sphereShape(0.5, 32, 16)
+  console.log(ball.vertices.length / 8)
+  console.log(ball.indices.length)
+
+  // In a game, these lines are in `App.setup`.
+  const desc = new GfxShaderDesc(WGSL)
+  shapeAttributes(desc)
+  desc.cull = GFX_CULL_BACK
+  console.log(desc.vertexStride)
+  console.log(gfxMesh(ball.vertices, ball.indices) >= 0)
+
+  // Too many triangles for the meshes of one program.
+  const fine = sphereShape(0.5, 256, 256)
+  console.log(gfxMesh(fine.vertices, fine.indices))
+  return 0
+}
+```
+
+```
+559
+2880
+32
+true
+-1
+```
+
+All the meshes of a program share room for 49,152 floats, which is 6,144 of
+these vertices, and for 32,768 indices. The sphere above takes 559 vertices and
+2,880 indices of that, so ten of them fit. With no other mesh declared, the
+largest sphere that fits with twice as many steps around as down is 104 by 52:
+106 by 53 has too many indices. Draw one mesh many times, sized and placed by
+its instances, instead of declaring a shape again.
+
+`around` and `along` are held to 3 to 256, `down` to 2 to 256, and `columns` and
+`rows` to 1 to 256: a count outside its range is moved to the nearer end. A size
+that is not a positive finite number answers a shape with empty arrays, which
+`gfxMesh` refuses with -1. So does a torus whose `tube` is not less than its
+`radius`, since it would pass through itself. The `top` of a cylinder may be 0,
+and its `bottom` may not.
+
 ## An array that is too short
 
 A matrix needs 16 elements, a set of planes 24, a ray 6, a quaternion 4 from its
 offset on, and the point `quatRotate` writes 3 from its own. A shorter array is
 not an error and not a panic: the call returns with `out` as it was, a cull sees
 nothing and a ray meets nothing. A program built with `--deny-panics` can call
-all five modules, since no call can panic.
+all six modules, since no call can panic.

@@ -807,6 +807,8 @@
     "gfx_mat4_wasm": 0,
     "gfx_math": 0.1,
     "gfx_math_wasm": 0,
+    "gfx_shapes": 0.1,
+    "gfx_shapes_wasm": 0,
     "httparena_entry": 108.2,
     "hygiene_fix_closure_read": 0,
     "hygiene_fix_only_read": 0,

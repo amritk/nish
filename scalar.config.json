@@ -2318,6 +2318,21 @@
                               ]
                             }
                           },
+                          "/shapes": {
+                            "type": "page",
+                            "title": "shapes",
+                            "filepath": "docs/reference/gfx/shapes.md",
+                            "head": {
+                              "title": "shapes · Nish",
+                              "meta": [{ "property": "og:title", "content": "shapes" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/shapes"
+                                }
+                              ]
+                            }
+                          },
                           "/sprite": {
                             "type": "page",
                             "title": "sprite",
