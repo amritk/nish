@@ -640,15 +640,15 @@ const live = (t: Suite): void => {
   const sound = marked(SOUND_LIVE_FRAMES)
   const voice = world.playLive(1.0, 0.0, 0.0, 1.0)
   t.ok("a live voice takes what it is given", world.pushLive(voice, sound, 1000) === 1000 && world.liveHeld(voice) === 1000)
-  take.until(world, 1536)
+  take.until(world, 2048)
   let same = true
   for (let i: i32 = 0; i < 1000; i++) {
     same = same && sample(take.right, plus(512, i)) === sample(sound, i)
   }
   t.ok("and plays it as it is", same)
-  t.ok("then silence", loudnessDb(take.right, 1512, 1536) < -200.0 && world.liveHeld(voice) === 0)
+  t.ok("then silence", loudnessDb(take.right, 1792, 2048) < -200.0 && world.liveHeld(voice) === 0)
   t.ok("it holds 4,096", world.pushLive(voice, sound, 9999) === SOUND_LIVE_FRAMES && world.pushLive(voice, sound, 1) === 0)
-  take.until(world, 1664)
+  take.until(world, 2176)
   t.ok("and has room for what was played", world.pushLive(voice, sound, 9999) === BLOCK)
   let count: i32 = 1
   while (count < 100 && world.playLive(1.0, 0.0, 0.0, 1.0) !== SOUND_NO_VOICE) {
@@ -656,10 +656,58 @@ const live = (t: Suite): void => {
   }
   t.ok("16 play at once", count === SOUND_LIVE)
   world.stop(voice)
-  take.until(world, 2304)
+  take.until(world, 2816)
   t.ok("a stopped one makes room", world.pushLive(voice, sound, 10) === 0 && world.playLive(1.0, 0.0, 0.0, 1.0) !== SOUND_NO_VOICE)
   const note = world.playNote(world.add(sound), 0, SOUND_NOW, 1.0, 1.0, 0.0)
   t.ok("only a live voice takes blocks", world.pushLive(note, sound, 10) === 0 && world.liveHeld(note) === 0)
+}
+
+/** The furthest a signal moves from one sample to the next. */
+const leap = (xs: readonly f32[], from: i32, to: i32): f64 => {
+  let most: f64 = 0.0
+  for (let i: i32 = from; i < to; i++) {
+    most = Math.max(most, Math.abs(sample(xs, i) - sample(xs, plus(i, -1))))
+  }
+  return most
+}
+
+/** A live voice's level is held at a half, so that any jump is one of the mixer's own. */
+const liveEdges = (t: Suite): void => {
+  const flat = quiet(1024)
+  flat.fill(0.5)
+  const world = small()
+  const take = new Take(4096)
+  world.headphones(false)
+  // The change to speakers is over before the voice starts.
+  new Take(512).until(world, 512)
+  const voice = world.playLive(1.0, 0.0, 0.0, 1.0)
+  world.pushLive(voice, flat, 1000)
+  take.until(world, 1152)
+  // It is on its way out, and gives its slot back in the block that comes next.
+  world.pushLive(voice, flat, 1024)
+  take.until(world, 1280)
+  t.ok("a live voice that is given more in time loses only the block", world.liveHeld(voice) === 896)
+  take.until(world, 2048)
+  t.ok("it runs out and comes back without a click", leap(take.right, 1, 2048) < 0.02 && loudnessDb(take.right, 1920, 2048) > -10.0)
+  world.setVolume(voice, 0.0)
+  take.until(world, 2560)
+  world.pushLive(voice, flat, 1024)
+  world.setVolume(voice, 1.0)
+  take.until(world, 3072)
+  t.ok("and so does one that was too quiet", leap(take.right, 2048, 3072) < 0.02 && loudnessDb(take.right, 2944, 3072) > -10.0)
+  // Pushed and mixed in step, the voice has nothing waiting when it is stopped.
+  take.until(world, 3584)
+  t.ok("a live voice has nothing waiting", world.liveHeld(voice) === 0)
+  world.stop(voice)
+  take.until(world, 4096)
+  t.ok("and dies away when it is stopped", leap(take.right, 3072, 4096) < 0.02 && loudnessDb(take.right, 3968, 4096) < -200.0)
+  const hushed = world.playLive(1.0, 0.0, 0.0, 1.0)
+  const after = new Take(1280)
+  world.pushLive(hushed, flat, 100)
+  after.until(world, 128)
+  world.pushLive(hushed, quiet(1024), 1024)
+  after.until(world, 1280)
+  t.ok("silence that follows a gap is silence", leap(after.right, 1, 1280) < 0.02 && loudnessDb(after.right, 1024, 1152) < -200.0)
 }
 
 const loudest = (t: Suite): void => {
@@ -811,6 +859,19 @@ const ranks = (t: Suite): void => {
   crowd.playNote(rest, 0, SOUND_NOW, 1.0, 0.02, -1.0)
   last.until(crowd, 8192)
   t.ok("a voice that is put out dies away", beside(last.right, 1000.0, 200, 8192) < 0.005 && loudnessDb(last.right, 4096, 8192) < -200.0)
+  // One that waits and is not loud enough holds up no other.
+  const line = small()
+  const heard = new Take(12288)
+  const drone = line.addLoop(tone(48000, 500.0, 0.5), 0)
+  for (let i: i32 = 0; i < SOUND_HEARD; i++) {
+    line.playNote(drone, 0, SOUND_NOW, 1.0, 0.02, -1.0)
+  }
+  const waiter = line.playNote(drone, 0, SOUND_NOW, 1.0, 0.0, -1.0)
+  heard.until(line, 1920)
+  line.setVolume(waiter, 0.026)
+  line.playNote(drone, 0, SOUND_NOW, 1.0, 0.024, 1.0)
+  heard.until(line, 12288)
+  t.ok("a voice that waits does not keep out one that starts", loudnessDb(heard.right, 8192, 12288) > -45.0)
   // Of two that wait, the one of the higher priority is taken first.
   const queue = small()
   const taken = new Take(12288)
@@ -938,6 +999,7 @@ export const main = (): i32 => {
   giving(t)
   unheard(t)
   live(t)
+  liveEdges(t)
   loudest(t)
   smooth(t)
   ranks(t)

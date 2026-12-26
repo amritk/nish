@@ -80,6 +80,12 @@ PASS  and has room for what was played
 PASS  16 play at once
 PASS  a stopped one makes room
 PASS  only a live voice takes blocks
+PASS  a live voice that is given more in time loses only the block
+PASS  it runs out and comes back without a click
+PASS  and so does one that was too quiet
+PASS  a live voice has nothing waiting
+PASS  and dies away when it is stopped
+PASS  silence that follows a gap is silence
 PASS  a mix up to 0.79 is not touched
 PASS  one of eighty times full scale stays within it
 PASS  so does one of a hundred million times
@@ -98,6 +104,7 @@ PASS  or of a higher priority
 PASS  a louder voice takes the slot of one with no priority
 PASS  and not of a quieter one that has it
 PASS  a voice that is put out dies away
+PASS  a voice that waits does not keep out one that starts
 PASS  of two that wait, priority goes before loudness
 PASS  a bad sample harms no other voice
 PASS  a live voice too quiet to hear still plays through its blocks
@@ -113,4 +120,4 @@ PASS  a sound that is not there is refused
 PASS  no handle is no voice
 PASS  and nothing played
 PASS  the names are as they were
-nish/sound/mixer: 115 passed, 0 failed, 0 skipped
+nish/sound/mixer: 122 passed, 0 failed, 0 skipped

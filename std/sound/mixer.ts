@@ -2,7 +2,7 @@
  * `nish/sound/mixer` — sounds placed in a world, and heard by two ears in it.
  *
  * A `SoundWorld` owns every sound of a game and plays up to 256 of them at a
- * time. The 64 loudest are heard. Each has a place, and what reaches the ears
+ * time, and up to 64 are heard, by how loud they are. Each has a place, and what reaches the ears
  * follows from it: how loud and how dull it is from the distance, how late it
  * arrives and how its pitch bends from the time the sound takes to travel, and
  * where it seems to be from what `nish/sound/ears` knows of a head.
@@ -147,6 +147,12 @@ const LARGEST_BANK: i32 = 268435456
 
 /** How long a voice takes to give way: 5 ms. */
 const GIVE_WAY: f32 = 240.0
+
+/** What is left of a gap in a live voice a sample later: gone in 5 ms. */
+const GAP_LEFT: f32 = 0.98
+
+/** The largest gap that is nothing. */
+const GAP_LEAST: f32 = 0.000001
 
 /** The frames a sound keeps its slot after its end, for its filters to run out. */
 const RUN_OUT: f64 = 256.0
@@ -403,6 +409,11 @@ class Ring {
   readonly samples: f32[] = silence(SOUND_LIVE_FRAMES)
   first: i32 = 0
   count: i32 = 0
+  /** The last sample played, and what is left of the jump that was made up for. */
+  last: f32 = 0.0
+  gap: f32 = 0.0
+  /** Whether it has run out. One that has not started has not. */
+  dry: boolean = false
   taken: boolean = false
 }
 
@@ -643,28 +654,41 @@ const readSound = (bank: f32[], sound: Sound, from: f64, step: f64, out: f32[], 
 }
 
 /**
- * The next `frames` samples of a ring into `out` at `LINE_AT`, and silence for
- * the ones it does not have.
+ * The next `frames` samples of a ring into `out` at `LINE_AT`. Where it runs
+ * out, and where it goes on after that, the jump is made up for by a gap that
+ * dies away, because a jump is a click.
  */
 const readRing = (ring: Ring, out: f32[], frames: i32): void => {
   const samples = ring.samples
   let at: i32 = ring.first
   let count: i32 = ring.count
+  let { last, gap, dry } = ring
   for (let i: i32 = 0; i < frames && i < BLOCK; i++) {
     const to: i32 = LINE_AT + i
     if (to >= toI32(out.length)) {
       return
     }
+    let next: f32 = 0.0
+    const none = count < 1
     if (count > 0 && at >= 0 && at < toI32(samples.length)) {
-      out[to] = samples[at]
+      next = samples[at]
       count -= 1
       at = at + 1 < SOUND_LIVE_FRAMES ? at + 1 : 0
-    } else {
-      out[to] = 0.0
     }
+    if (none !== dry) {
+      dry = none
+      gap = last - next
+    }
+    // Down to nothing, so that the samples after it are the ones that were given.
+    gap = Math.abs(gap) > GAP_LEAST ? gap * GAP_LEFT : 0.0
+    last = next + gap
+    out[to] = last
   }
   ring.first = at
   ring.count = count
+  ring.last = last
+  ring.gap = gap
+  ring.dry = dry
 }
 
 /**
@@ -970,13 +994,14 @@ export class SoundWorld {
   /**
    * Put the listener somewhere, looking some way. Call it once a step of the
    * game. The first call takes hold at once, and later ones over about the
-   * time since the call before, so the world does not turn in jerks. A call
-   * with a place or a direction that is not one is ignored.
+   * time since the call before, so the world does not turn in jerks. After a
+   * gap of more than a tenth of a second it takes about 20 ms. A call with a place or a direction that is not one is ignored.
    *
    * @param x how far right, in metres, to a million either way
    * @param y how far up
    * @param z how far back
-   * @param fx the way the listener looks, of any length but 0
+   * @param fx the way the listener looks, of any length but 0, each part to
+   *   a million either way
    * @param fy its part up
    * @param fz its part back
    * @param ux the way that is up for the listener, which need not be at right
@@ -1061,7 +1086,9 @@ export class SoundWorld {
    *
    * What is heard starts when it arrives: the distance over 343 metres a
    * second, less the lead that `setLead` sets. The start is exact to the
-   * frame, though the ears add up to 34 frames, 0.7 ms, of their own.
+   * frame while fewer than 64 voices are heard, with those still dying away
+   * counted, though the ears add up to 34 frames, 0.7 ms, of their own. A voice that has to wait for another to give
+   * way comes in a few milliseconds late.
    *
    * @param sound what `add` or `addLoop` answered
    * @param x how far right, in metres, to a million either way
@@ -1090,7 +1117,8 @@ export class SoundWorld {
    * @param layer the layer of the music it is in, 0 to 15; any other number is
    *   none
    * @param startFrame the frame it starts on, as `playAt` takes it. The first
-   *   sample is on that frame exactly
+   *   sample is on that frame, unless the note has to wait for another voice to
+   *   give way
    * @param rate how fast it is played, which is its pitch: 2 is an octave up.
    *   It is held to 1/16 to 16
    * @param gain its gain, 0 to 1,000
@@ -1144,6 +1172,9 @@ export class SoundWorld {
       ring.taken = true
       ring.first = 0
       ring.count = 0
+      ring.last = 0.0
+      ring.gap = 0.0
+      ring.dry = false
       v.ring = free
       v.bus = SOUND_AMBIENCE
     }
@@ -1231,7 +1262,8 @@ export class SoundWorld {
   }
 
   /**
-   * How many voices play, heard or not.
+   * How many voices play, heard or not. One that was stopped counts, and keeps
+   * its place, until it has died away.
    *
    * @returns 0 to 256
    */
@@ -1260,7 +1292,8 @@ export class SoundWorld {
 
   /**
    * Move a voice. Call it once a step of the game for each that moves, and it
-   * glides there over about the time since the call before. Its pitch bends as
+   * glides there over about the time since the call before, or about 20 ms after
+   * a gap of more than a tenth of a second. Its pitch bends as
    * its speed asks. A move at half the speed of sound or more is taken for a
    * jump from one place to another, and does not bend it.
    *
@@ -1310,7 +1343,8 @@ export class SoundWorld {
   /**
    * Say how much a voice matters when more than 64 could be heard. A voice
    * gives way to one of a higher priority however loud it is, and to a louder
-   * one of its own.
+   * one of its own. One that has been playing unheard has to be half as loud
+   * again, so that two of much the same loudness do not take turns.
    *
    * @param voice what a play answered
    * @param priority a voice starts with 0, and more matters more
@@ -1352,7 +1386,7 @@ export class SoundWorld {
   /**
    * Give a live voice more to play.
    *
-   * A voice that runs out is silent until it is given more, so keep it ahead:
+   * A voice that runs out dies away until it is given more, so keep it ahead:
    * push what the next `mix` takes, before it.
    *
    * @param voice what `playLive` answered
@@ -1444,8 +1478,8 @@ export class SoundWorld {
 
   /**
    * Turn a bus down while another is loud, as music goes down under a fight.
-   * It is all the way down when the other peaks at a tenth of full scale, gets
-   * there in about 10 ms and comes back in about 300.
+   * It is all the way down when the other peaks at a tenth of full scale. Most
+   * of the way down takes about 30 ms, and most of the way back about a second.
    *
    * @param bus the bus that is turned down
    * @param under the bus it goes down under; `bus` itself, or a number that is
@@ -1565,7 +1599,10 @@ export class SoundWorld {
     let peak: f64 = 1.0
     let over = false
     if (v.kind === LIVE) {
-      v.wanted = ring >= 0 && ring < toI32(this.rings.length) && this.rings[ring].count > 0
+      if (ring >= 0 && ring < toI32(this.rings.length)) {
+        v.to = v.from + Math.min(frames, toF64(this.rings[ring].count))
+      }
+      v.wanted = v.to > v.from
     } else if (sound >= 0 && sound < toI32(this.sounds.length)) {
       const s = this.sounds[sound]
       const natural = frames * v.rate
@@ -1625,14 +1662,18 @@ export class SoundWorld {
     }
   }
 
+  /**
+   * How loud a voice that is not heard counts as. One that is under way has to
+   * be a good deal louder than the one it replaces, or two that are much the
+   * same would take turns.
+   */
+  private claim(v: Voice): f64 {
+    return v.from <= 0.0 ? v.loud : v.loud / 1.5
+  }
+
   /** Whether voice `a`, which is not heard, is to be heard in place of `b`. */
   private beats(a: Voice, b: Voice): boolean {
-    if (a.priority !== b.priority) {
-      return a.priority > b.priority
-    }
-    // One that is under way has to be a good deal louder, or two that are much
-    // the same would take turns.
-    return a.loud > b.loud * (a.from <= 0.0 ? 1.0 : 1.5)
+    return a.priority > b.priority || (a.priority === b.priority && this.claim(a) > b.loud)
   }
 
   /** Give the slots to the voices that matter most. */
@@ -1686,11 +1727,13 @@ export class SoundWorld {
       const at: i32 = this.live[i]
       if (at >= 0 && at < toI32(this.voices.length)) {
         const v = this.voices[at]
-        const more = best < 0 || v.priority > priority || (v.priority === priority && v.loud > loud)
+        // By what `beats` goes by, so that when this one takes no place none does.
+        const claim = this.claim(v)
+        const more = best < 0 || v.priority > priority || (v.priority === priority && claim > loud)
         if (v.wanted && v.slot < 0 && more) {
           best = at
           priority = v.priority
-          loud = v.loud
+          loud = claim
         }
       }
     }
@@ -1737,7 +1780,7 @@ export class SoundWorld {
     s.held = 0.0
     // One that starts now starts as loud as it is. One that is under way
     // comes in across the block.
-    s.gain = v.kind !== LIVE && v.from > 0.0 ? 0.0 : toF32(v.gain)
+    s.gain = v.from > 0.0 ? 0.0 : toF32(v.gain)
     hush(s.tail)
     s.leftEar.reset()
     s.rightEar.reset()
@@ -1751,14 +1794,12 @@ export class SoundWorld {
       return
     }
     const v = this.voices[index]
-    const { sound, ring } = v
+    const sound: i32 = v.sound
     for (let i: i32 = 0; i <= toI32(tail.length) - 4 && i <= toI32(line.length) - 4; i += 4) {
       store(loadF32x4(tail, i), line, i)
     }
     if (v.kind === LIVE) {
-      if (ring >= 0 && ring < toI32(this.rings.length)) {
-        readRing(this.rings[ring], line, n)
-      }
+      this.drain(v, n)
     } else if (sound >= 0 && sound < toI32(this.sounds.length)) {
       const back = readSound(this.bank, this.sounds[sound], v.from, (v.to - v.from) / toF64(n), line, n)
       v.back += back
@@ -1814,13 +1855,19 @@ export class SoundWorld {
     const v = this.voices[index]
     if (v.kind !== LIVE) {
       v.from = v.to
-      return
+    } else if (v.from < v.to) {
+      // One that is not heard loses its samples all the same: they were for now.
+      this.drain(v, n)
     }
-    // One that is not heard loses its samples all the same: they were for now.
+  }
+
+  /** Take a live voice's block out of its ring, into the line. */
+  private drain(v: Voice, n: i32): void {
     const ring: i32 = v.ring
-    if (v.slot < 0 && ring >= 0 && ring < toI32(this.rings.length)) {
+    if (ring >= 0 && ring < toI32(this.rings.length)) {
       readRing(this.rings[ring], this.line, n)
     }
+    v.from = v.to
   }
 
   /** Put the buses together, and hold the mix below full scale. */

@@ -280,7 +280,7 @@ if (frames > 0) {
 
 Both work at 48,000 frames a second. Making the world sets aside its memory: 60
 seconds of sounds in all, or the number of samples you pass to `SoundWorld`.
-`add` copies a sound in. After that, playing, moving and mixing allocate
+`add` copies a sound in, and each takes 12 samples more than it has. After that, playing, moving and mixing allocate
 nothing.
 
 ### Distance and speed
@@ -316,7 +316,9 @@ your settings menu.
 
 A world plays up to 256 voices, and up to 64 of them are heard. When more could
 be, the quietest give way, over 5 milliseconds. A voice that is not heard keeps
-its place in its sound, so it comes back where it should be. When a voice
+its place in its sound, so it comes back where it should be, once it is half as
+loud again as one that is heard. A sound that starts while all 64 are busy comes
+in a few milliseconds late, when another has given way. When a voice
 matters more than its loudness says, as a line of speech does, call
 `setPriority(voice, 1)`: it goes ahead of every voice with a lower number.
 
