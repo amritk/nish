@@ -336,6 +336,7 @@ cases/dyn_async added after R6: no rewriter to freeze it with
 cases/dyn_debug_info added after R6: no rewriter to freeze it with
 cases/dyn_declared_order added after R6: no rewriter to freeze it with
 cases/dyn_eq added after R6: no rewriter to freeze it with
+cases/dyn_eq_no_fields added after R6: no rewriter to freeze it with
 cases/dyn_eq_one added after R6: no rewriter to freeze it with
 cases/dyn_member_direct added after R6: no rewriter to freeze it with
 cases/dyn_no_conversion added after R6: no rewriter to freeze it with

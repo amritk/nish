@@ -3902,16 +3902,16 @@ function emitDynTag(emitter: Emitter, value: string, type: i32): string -> @emit
 function emitDynEquality(emitter: Emitter, type: i32, lhs: string, rhs: string, negate: boolean): string -> @emitDynEquality [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
-  escaping: type
-  calls: Emitter.llvm IRFunction.emitValue TypeTable.dynInterface TypeTable.dynSole nish_str_concat
-  pointer emitter: size=480 writesThrough=false captured=false passedTo=Emitter.llvm#0 Emitter.llvm#0 Emitter.llvm#0 Emitter.llvm#0
+  escaping: lhs rhs type
+  calls: Emitter.llvm IRFunction.emitValue TypeTable.dynInterface TypeTable.dynSole emitDynTag nish_str_concat
+  pointer emitter: size=480 writesThrough=false captured=false passedTo=Emitter.llvm#0 Emitter.llvm#0 Emitter.llvm#0 Emitter.llvm#0 emitDynTag#0 emitDynTag#0
   stackSites=0 stackLocals=0
-  local +0:9 cmp: string (const)
+  local +0:9 op: string (const)
   local +1:9 iface: i32 (const)
   callee +1:17 TypeTable.dynInterface -> @TypeTable.dynInterface
   callee +2:7 TypeTable.dynSole -> @TypeTable.dynSole
   callee +3:12 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +3:43 Emitter.llvm -> @Emitter.llvm
+  callee +3:47 Emitter.llvm -> @Emitter.llvm
   local +5:9 left: string (const)
   callee +5:16 IRFunction.emitValue -> @IRFunction.emitValue
   callee +5:53 Emitter.llvm -> @Emitter.llvm
@@ -3920,7 +3920,14 @@ function emitDynEquality(emitter: Emitter, type: i32, lhs: string, rhs: string, 
   callee +6:54 Emitter.llvm -> @Emitter.llvm
   local +7:9 ptr: string (const)
   callee +7:15 Emitter.llvm -> @Emitter.llvm
-  callee +8:10 IRFunction.emitValue -> @IRFunction.emitValue
+  local +8:9 object: string (const)
+  callee +8:18 IRFunction.emitValue -> @IRFunction.emitValue
+  local +9:9 leftTag: string (const)
+  callee +9:19 emitDynTag -> @emitDynTag
+  local +10:9 tag: string (const)
+  callee +10:15 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +10:66 emitDynTag -> @emitDynTag
+  callee +11:10 IRFunction.emitValue -> @IRFunction.emitValue
 function emitDynTagCheck(emitter: Emitter, sig: FunctionSig): void -> @emitDynTagCheck [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitDynTag
