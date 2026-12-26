@@ -20,7 +20,7 @@ const SCENARIOS = {
   passes: { passes: true },
   mesh: { passes: true, mesh: true },
   image: { passes: true, image: true },
-  hookless: { image: true },
+  hookless: { passes: true, image: true, hookless: true },
   broken: { passes: true, broken: true },
   refused: { gpu: false },
 }
@@ -100,6 +100,10 @@ const game = {
     steps++
   },
   draw: () => {
+    if (wanted.hookless) {
+      // The page calls no `setup` for it, so its frame asks for the image: its first answer is kept.
+      answer.imageMade ??= imports["nish/page/gfx"].nishPageGfxImageNew(0, 1, 1, 1, 0x16, 0)
+    }
     if (drawing) {
       // One run: texture 0, two sprites from the first.
       module.storage.GFX_RUNS.set([1, 0, 0, 2])
@@ -123,7 +127,7 @@ const game = {
       }
     : {}),
   // A hook that records nothing: with the pass storage, a game's own passes.
-  ...(wanted.passes ? { scene: () => undefined } : {}),
+  ...(wanted.passes && !wanted.hookless ? { scene: () => undefined } : {}),
   ...module,
 }
 const errors = []

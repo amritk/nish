@@ -153,7 +153,7 @@ const CHECKS = [
   {
     what: "a game with neither a scene nor a post hook is refused an image, and fetches no image file",
     scenario: "hookless",
-    want: { atSetup: [], files: [], imageMade: 0, errors: [] },
+    want: { files: [], imageMade: 0, errors: [] },
   },
   {
     what: "an image file that did not load is named, and the device goes",
@@ -216,6 +216,13 @@ const MUTANTS = [
     to: "",
     scenario: "image",
     moves: "imageDestroyed",
+  },
+  {
+    guard: "makes images for a game with no hook to draw them",
+    was: '(typeof game.scene === "function" || typeof game.post === "function");',
+    to: "true;",
+    scenario: "hookless",
+    moves: "imageMade",
   },
   {
     guard: "asks for the sprite file at the first frame",
