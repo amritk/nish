@@ -990,8 +990,14 @@ against, so a modified copy is caught.
 `rfcs/rfc9000.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc9000.txt>, notices intact.
 
+`rfcs/rfc9110.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc9110.txt>, notices intact.
+
 `rfcs/rfc9964.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc9964.txt>, notices intact.
+
+`rfcs/rfc3629.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc3629.txt>, notices intact.
 
 | RFC | Title | Stream | Copyright |
 | --- | --- | --- | --- |
@@ -1016,7 +1022,9 @@ against, so a modified copy is caught.
 | 3986 | Uniform Resource Identifier (URI): Generic Syntax | IETF | © The Internet Society (2005) |
 | 6901 | JavaScript Object Notation (JSON) Pointer | IETF | © 2013 IETF Trust and the persons identified as the document authors |
 | 9000 | QUIC: A UDP-Based Multiplexed and Secure Transport | IETF | © 2021 IETF Trust and the persons identified as the document authors |
+| 9110 | HTTP Semantics | IETF | © 2022 IETF Trust and the persons identified as the document authors |
 | 9964 | ML-DSA for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE) | IETF | © 2026 IETF Trust and the persons identified as the document authors |
+| 3629 | UTF-8, a transformation format of ISO 10646 | IETF | © The Internet Society (2003) |
 
 They are redistributed under BCP 78 and the IETF Trust's Legal Provisions
 Relating to IETF Documents (<https://trustee.ietf.org/license-info>), §3.c.i:
@@ -1052,13 +1060,18 @@ RFC 3986, 4231 and 4648, which were published before the IETF Trust's Legal
 Provisions and carry The Internet Society's notice, and of RFC 2046, published
 before them with no copyright notice. These portions are derived from IETF
 RFC 2046, 3986, 4231, 4648, 5802, 5869, 6234, 6455, 6901, 6979, 7578, 7677,
-7748, 7914, 8017, 8032, 8439, 8446, 9001, 9636 and 9964; please reproduce this
-note if possible.
+7748, 7914, 8017, 8032, 8439, 8446, 9001, 9110, 9636 and 9964; please reproduce
+this note if possible.
 
 Portions of the QUIC varint contract, spec and test are likewise derived from
 IETF RFC 9000; please reproduce this note if possible.
 
-`.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6901,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9636,9964}.xml` are the `<reference>`
+Portions of the WebSocket UTF-8 contract, spec and test are likewise derived
+from IETF RFC 3629; please reproduce this note if possible. Like RFC 3986, 4231
+and 4648, it was published before the IETF Trust's Legal Provisions and carries
+The Internet Society's notice, so its excerpts rely on §3.c.iii alone.
+
+`.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6901,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9110,9636,9964}.xml` are the `<reference>`
 elements kramdown-rfc fetched from the IETF BibXML Service
 (<https://bib.ietf.org/>), kept unedited so `scripts/build-spec.sh` builds
 offline; `specs/*.xml` embeds them in its back matter. Each is bibliographic
@@ -1067,6 +1080,9 @@ excerpt under the Legal Provisions above.
 
 `.refcache/reference.RFC.9000.xml` is the same: the `<reference>` element for
 RFC 9000 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.3629.xml` is the same: the `<reference>` element for
+RFC 3629 from the IETF BibXML Service, kept unedited.
 
 ## Public-domain algorithms
 
