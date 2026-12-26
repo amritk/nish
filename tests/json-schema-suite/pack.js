@@ -84,8 +84,9 @@ const FILES = [
   ["optional/non-bmp-regex", "b01f24ba860f74baad227988571d44edd6461f51dc5319e418802f2f789721f1"],
   ["optional/refOfUnknownKeyword", "deb7915d8926158fbc5b4a6c12383486c31adedbe025620af8b466bcb09b743c"],
   ["optional/unknownKeyword", "dc66418e962824759cbf5eb6c5a655de320ffeecbb77fd42d50b6e95f9bccecb"],
+  ["optional/format/ecmascript-regex", "7604353236f9873e84ae854cc0782be39878dff6f1e93c520ef37c86dbbe8841"],
 ]
-const GROUP_COUNT = 436
+const GROUP_COUNT = 442
 
 // The notice the packed file carries, split in two so that this script, which
 // copies nothing, does not carry it itself (`third-party-licence` in tests/run.js).

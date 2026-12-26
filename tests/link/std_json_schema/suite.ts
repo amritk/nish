@@ -1,9 +1,9 @@
 // Every group of tests/json-schema-suite/cases.txt compiled and every test's
 // instance validated by nish/json-schema, and the format corpus of
-// tests/json-schema-suite-format/cases.txt with formats asserted. The two lists
-// below are the groups no answer is expected of yet, and tests/json-schema-suite/README.md
-// gives the reason for each. A listed group that starts to agree fails the run,
-// so neither list can go stale.
+// tests/json-schema-suite-format/cases.txt with formats asserted. The three
+// lists below are what no answer is expected of yet, and tests/json-schema-suite/README.md
+// gives the reason for each. A listed group or test that starts to agree
+// fails the run, so no list can go stale.
 import { SCHEMA_INVALID, SCHEMA_UNUSABLE, SCHEMA_VALID, SchemaCompiler } from "nish/json-schema";
 import { JsonLimits } from "nish/json-tokenizer";
 import { JsonDocument } from "nish/json-value";
@@ -76,6 +76,7 @@ const jsuFiles = (): string[] => [
   "optional/non-bmp-regex 12",
   "optional/refOfUnknownKeyword 10",
   "optional/unknownKeyword 3",
+  "optional/format/ecmascript-regex 12",
 ];
 
 /** The groups whose schema refers to a document outside itself: `compile` refuses each, naming the reference. */
@@ -105,15 +106,24 @@ const jsuNeedsDocument = (): string[] => [
   "optional/cross-draft: refs to historic drafts are processed as historic drafts",
 ];
 
-/** The groups that need `$schema` read, or the older draft's `dependencies`: each has a wrong answer, and `jsuSuite` counts them. */
-const jsuNeedsDialect = (): string[] => [
-  "vocabulary: schema that uses custom metaschema with with no validation vocabulary",
-  "optional/dependencies-compatibility: single dependency",
-  "optional/dependencies-compatibility: multiple dependents required",
-  "optional/dependencies-compatibility: dependencies with escaped characters",
-  "optional/dependencies-compatibility: single schema dependency",
-  "optional/dependencies-compatibility: boolean subschemas",
-  "optional/dependencies-compatibility: schema dependencies with escaped characters",
+/**
+ * The groups that need `$schema`'s vocabularies read, or the older drafts' `dependencies`, which a
+ * draft 2020-12 validator may still enforce. After each is how many of its answers are not upstream's.
+ */
+const jsuNeedsKeyword = (): string[] => [
+  "vocabulary: schema that uses custom metaschema with with no validation vocabulary: 1",
+  "optional/dependencies-compatibility: single dependency: 1",
+  "optional/dependencies-compatibility: multiple dependents required: 3",
+  "optional/dependencies-compatibility: dependencies with escaped characters: 2",
+  "optional/dependencies-compatibility: single schema dependency: 3",
+  "optional/dependencies-compatibility: boolean subschemas: 2",
+  "optional/dependencies-compatibility: schema dependencies with escaped characters: 3",
+];
+
+/** The tests whose regular expression ECMA-262 has and `nish/regex`, which matches in linear time, does not: `format` refuses each. */
+const jsuNeedsRegex = (): string[] => [
+  "optional/format/ecmascript-regex: ECMA 262 named groups and backreferences are valid: an ECMA 262 named backreference \\k<name>",
+  "optional/format/ecmascript-regex: ECMA 262 lookbehind is valid, including variable width: a variable-width lookbehind (ES2018)",
 ];
 
 /** What one file's groups came to. */
@@ -122,8 +132,8 @@ class JsuTally {
   ran: i32;
   tests: i32;
   waiting: i32;
-  /** The answers of the waiting groups that are not upstream's. */
-  differ: i32;
+  /** The tests `jsuNeedsRegex` lists that were refused. */
+  refused: i32;
   wrong: string[];
 
   constructor(file: string) {
@@ -131,13 +141,13 @@ class JsuTally {
     this.ran = 0;
     this.tests = 0;
     this.waiting = 0;
-    this.differ = 0;
+    this.refused = 0;
     this.wrong = [];
   }
 }
 
 /** Run one group, a line's JSON, into `tally`. */
-const jsuGroup = (tally: JsuTally, text: string, needsDocument: string[], needsDialect: string[]): void => {
+const jsuGroup = (tally: JsuTally, text: string, needsDocument: string[], needsKeyword: string[], needsRegex: string[]): void => {
   const doc = new JsonDocument(new JsonLimits());
   const group: i32 = doc.parseText(text);
   const tests: i32 = doc.get(group, "tests");
@@ -157,26 +167,41 @@ const jsuGroup = (tally: JsuTally, text: string, needsDocument: string[], needsD
     return;
   }
   const wrong: string[] = [];
+  let refused: i32 = 0;
   let answered: boolean = true;
   for (let i: i32 = 0; i < count; i++) {
     const test: i32 = doc.at(tests, i);
     const want: i32 = doc.boolean(doc.get(test, "valid")) ? SCHEMA_VALID : SCHEMA_INVALID;
     const got = compiled.value.validate(doc, doc.get(test, "data"));
     answered = answered && got.state !== SCHEMA_UNUSABLE;
-    if (got.state !== want) {
-      wrong.push(`${name}: ${doc.string(doc.get(test, "description"))}: ${got.state}`);
+    const label: string = `${name}: ${doc.string(doc.get(test, "description"))}`;
+    if (needsRegex.indexOf(label) >= 0) {
+      refused += 1;
+      if (want !== SCHEMA_VALID || got.state !== SCHEMA_INVALID) {
+        wrong.push(`${label}: agrees now, so take it off the list`);
+      }
+    } else if (got.state !== want) {
+      wrong.push(`${label}: ${got.state}`);
     }
   }
-  if (needsDocument.indexOf(name) >= 0 || (needsDialect.indexOf(name) >= 0 && wrong.length === 0)) {
+  if (needsDocument.indexOf(name) >= 0) {
     tally.wrong.push(`${name}: agrees now, so take it off the list`);
-  } else if (needsDialect.indexOf(name) >= 0 && answered) {
+    return;
+  }
+  if (answered && needsKeyword.indexOf(`${name}: ${wrong.length}`) >= 0) {
     tally.waiting += count;
-    tally.differ += toI32(wrong.length);
-  } else {
-    tally.ran += count;
-    for (const line of wrong) {
-      tally.wrong.push(line);
+    return;
+  }
+  for (const entry of needsKeyword) {
+    if (entry.startsWith(`${name}: `)) {
+      tally.wrong.push(`${name}: ${wrong.length} answers differ, so correct the list`);
+      return;
     }
+  }
+  tally.ran += count - refused;
+  tally.refused += refused;
+  for (const line of wrong) {
+    tally.wrong.push(line);
   }
 };
 
@@ -190,10 +215,11 @@ export const jsuSuite = (t: Suite): void => {
   }
   const lines: string[] = splitLines(text);
   const needsDocument: string[] = jsuNeedsDocument();
-  const needsDialect: string[] = jsuNeedsDialect();
+  const needsKeyword: string[] = jsuNeedsKeyword();
+  const needsRegex: string[] = jsuNeedsRegex();
   let ran: i32 = 0;
   let waiting: i32 = 0;
-  let differ: i32 = 0;
+  let refused: i32 = 0;
   let groups: i32 = 0;
   for (const entry of jsuFiles()) {
     const file: string = entry.slice(0, entry.indexOf(" "));
@@ -204,12 +230,12 @@ export const jsuSuite = (t: Suite): void => {
         continue;
       }
       groups += 1;
-      jsuGroup(tally, line.slice(space + 1), needsDocument, needsDialect);
+      jsuGroup(tally, line.slice(space + 1), needsDocument, needsKeyword, needsRegex);
     }
     ran += tally.ran;
     waiting += tally.waiting;
-    differ += tally.differ;
-    const held: string = tally.waiting === 0 ? "" : `, ${tally.waiting} waiting`;
+    refused += tally.refused;
+    const held: string = tally.waiting + tally.refused === 0 ? "" : `, ${tally.waiting + tally.refused} waiting`;
     const name: string = `suite: ${file}, ${tally.ran} tests${held}`;
     if (`${file} ${tally.tests}` !== entry) {
       t.fail(name, `the pack holds ${tally.tests}, not ${entry}`);
@@ -220,9 +246,9 @@ export const jsuSuite = (t: Suite): void => {
     }
   }
   t.eqI32("suite: the list above names every group's file", groups, jsuRecords(lines));
-  t.eqI32("suite: the tests that ran", ran, 1445);
+  t.eqI32("suite: the tests that ran", ran, 1455);
   t.eqI32("suite: the tests that wait", waiting, 85);
-  t.eqI32("suite: the answers that differ in a group of another dialect", differ, 15);
+  t.eqI32("suite: the regular expressions nish/regex does not have", refused, 2);
 };
 
 /** How many records the pack holds, whatever their file. */

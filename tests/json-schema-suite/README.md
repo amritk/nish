@@ -1,6 +1,6 @@
 # JSON-Schema-Test-Suite, packed
 
-Sixty-one files of the
+Sixty-two files of the
 [JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite)'s
 draft 2020-12 tests, in [`cases.txt`](cases.txt), for the validator
 `std/json-schema.ts`, for the keyword helpers `std/json-equal.ts`,
@@ -77,11 +77,13 @@ the sha256 of each file it packs, all under `tests/draft2020-12/`:
 | `optional/non-bmp-regex.json` | 2 | 12 | `tests/link/std_json_schema` |
 | `optional/refOfUnknownKeyword.json` | 5 | 10 | `tests/link/std_json_schema` |
 | `optional/unknownKeyword.json` | 1 | 3 | `tests/link/std_json_schema` |
+| `optional/format/ecmascript-regex.json` | 6 | 12 | `tests/link/std_json_schema` |
 
-That is 436 groups and 1,530 tests: every file of the draft but its
-`optional/format/` ones, which are two here and otherwise in
-[`tests/json-schema-suite-format/`](../json-schema-suite-format/). The link
-tests run every test of the files they read, except for the groups
+That is 442 groups and 1,542 tests: every file of the draft but its
+`optional/format/` ones, which are three here and otherwise in
+[`tests/json-schema-suite-format/`](../json-schema-suite-format/). Between them
+the two packs hold every file of `tests/draft2020-12/`. The link
+tests run every test of the files they read, except for the groups and tests
 [the validator does not answer yet](#what-the-validator-does-not-answer-yet).
 
 ## The format
@@ -118,9 +120,9 @@ ran and the number that wait.
 
 ### What the validator does not answer yet
 
-The runner lists 30 groups, 85 tests, by name. A listed group must still fail
-the way it is listed, so one that starts to agree fails the run until it is
-taken off the list.
+The runner lists 30 groups, 85 tests, by name, and two more tests one by one. A
+listed group or test must still fail the way it is listed, so one that starts to
+agree fails the run until it is taken off the list.
 
 **A document the schema does not hold** (23 groups, 49 tests). The schema refers
 to another document: a file the suite expects at `http://localhost:1234/`, or a
@@ -140,21 +142,32 @@ other documents to the compiler (stage S3 of #3908).
 | `refRemote` | all 15 groups |
 | `optional/cross-draft` | refs to historic drafts are processed as historic drafts |
 
-**Another dialect** (7 groups, 36 tests). These need `$schema` read, or a keyword
-that draft 2020-12 dropped. The schema compiles, every test gets a valid or an invalid,
-and at least one of the group's answers is not upstream's: 15 answers in all,
-which the runner counts. They wait for the stage that adds the other drafts
-(stage S2 of #3908).
+**A vocabulary or a keyword that is not read** (7 groups, 36 tests). The schema
+compiles, every test gets a valid or an invalid, and the runner holds each group
+to the number of answers that are not upstream's. They wait for stage S2 of #3908,
+which reads `$schema` and adds the drafts that have `dependencies`. All six
+`dependencies` groups declare draft 2020-12, which lets a validator go on
+enforcing the older keyword, so S2 has to do that under 2020-12 too for them to pass.
 
-| File | Group | Needs |
+| File | Group | Needs | Wrong answers |
+| --- | --- | --- | --- |
+| `vocabulary` | schema that uses custom metaschema with with no validation vocabulary | `$schema`, whose metaschema turns the assertions off | 1 of 3 |
+| `optional/dependencies-compatibility` | single dependency | `dependencies` | 1 of 7 |
+| `optional/dependencies-compatibility` | multiple dependents required | `dependencies` | 3 of 6 |
+| `optional/dependencies-compatibility` | dependencies with escaped characters | `dependencies` | 2 of 4 |
+| `optional/dependencies-compatibility` | single schema dependency | `dependencies` | 3 of 8 |
+| `optional/dependencies-compatibility` | boolean subschemas | `dependencies` | 2 of 4 |
+| `optional/dependencies-compatibility` | schema dependencies with escaped characters | `dependencies` | 3 of 4 |
+
+**A regular expression `nish/regex` does not have** (2 tests of
+`optional/format/ecmascript-regex`). ECMA-262 has backreferences and lookbehind.
+`nish/regex` matches in linear time and refuses both, so `format: "regex"`, which
+asks it, answers invalid where upstream says valid. No stage changes that.
+
+| Group | Test | Instance |
 | --- | --- | --- |
-| `vocabulary` | schema that uses custom metaschema with with no validation vocabulary | `$schema`, whose metaschema turns the assertions off |
-| `optional/dependencies-compatibility` | single dependency | `dependencies` |
-| `optional/dependencies-compatibility` | multiple dependents required | `dependencies` |
-| `optional/dependencies-compatibility` | dependencies with escaped characters | `dependencies` |
-| `optional/dependencies-compatibility` | single schema dependency | `dependencies` |
-| `optional/dependencies-compatibility` | boolean subschemas | `dependencies` |
-| `optional/dependencies-compatibility` | schema dependencies with escaped characters | `dependencies` |
+| ECMA 262 named groups and backreferences are valid | an ECMA 262 named backreference `\k<name>` | `(?<n>a)\k<n>` |
+| ECMA 262 lookbehind is valid, including variable width | a variable-width lookbehind (ES2018) | `(?<=a+)b` |
 
 ## The helpers' driver
 

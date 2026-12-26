@@ -64,6 +64,35 @@ PASS  all: {"allOf":[{"type":"null"},{"const":2}]} on 1
 PASS  all: {"propertyNames":{"maxLength":1,"pattern":"^x"}} on {"ab":1,"xy":1,"x":1}
 PASS  all: {"dependentRequired":{"a":["b","c"]},"unevaluatedProperties":false} on {"a":1}
 PASS  all: {"dependentSchemas":{"a":{"properties":{"a":{"type":"null"}}}},"unevaluatedProperties":false} on {"a":1,"b":1}
+PASS  all: {"maximum":1,"not":{}} on 2
+PASS  all: {"type":"number","maximum":1,"enum":[0]} on "s"
+PASS  all: {"type":"object","maximum":1,"enum":[0]} on "s"
+PASS  all: {"multipleOf":2,"exclusiveMinimum":9,"exclusiveMaximum":1,"minimum":9,"maximum":1} on 5
+PASS  all: {"pattern":"^b","minLength":9,"maxLength":0} on "a"
+PASS  all: {"if":true,"then":false,"allOf":[false],"oneOf":[false],"anyOf":[false],"not":{},"enum":[0],"const":0,"$ref":"#/$defs/x","$defs":{"x":false}} on 1
+PASS  all: {"unevaluatedItems":false,"uniqueItems":true,"contains":{"type":"null"},"items":{"maximum":0},"prefixItems":[{"type":"null"}],"minItems":9,"maxItems":0} on [1,1]
+PASS  all: {"unevaluatedItems":false,"uniqueItems":true,"minItems":9} on [1,1]
+PASS  all: {"unevaluatedProperties":false,"dependentSchemas":{"a":false},"dependentRequired":{"a":["z"]},"patternProperties":{"a":{"type":"null"}},"properties":{"b":{"type":"null"}},"additionalProperties":false,"propertyNames":{"maxLength":0},"required":["q"],"minProperties":9,"maxProperties":0} on {"a":1,"b":1,"c":1}
+PASS  all: {"properties":{"a":true},"unevaluatedProperties":false,"dependentRequired":{"x":["y"]}} on {"x":1}
+PASS  all: {"not":{"properties":{"a":true}},"unevaluatedProperties":false} on {"a":1}
+PASS  first: {"contains":{"type":"null"}} on [1]
+PASS  first: {"anyOf":[{"contains":{"type":"null"}}]} on [1]
+PASS  first: {"if":true,"then":{"type":"null"}} on 1
+PASS  first: {"anyOf":[{"if":true,"then":{"type":"null"}}]} on 1
+PASS  first: {"oneOf":[{"if":true,"then":{"type":"null"}}]} on 1
+PASS  first: {"anyOf":[{"type":"string","const":0,"maximum":0}]} on 1
+PASS  first: {"anyOf":[{"type":"string","maxLength":0,"const":0}]} on 1
+PASS  first: {"anyOf":[{"contains":{"type":"null"},"minContains":2,"maxContains":1}]} on [1]
+PASS  first: {"anyOf":[{"allOf":[{"type":"null"},{"const":0}]}]} on 1
+PASS  first: {"propertyNames":{"if":true,"then":{"maxLength":0}}} on {"a":1}
+PASS  first: {"not":{"const":1e2000000000000000}} on 10e1999999999999999
+PASS  first: {"enum":[1e2000000000000000]} on 10e1999999999999999
+PASS  first: {"uniqueItems":true} on [1e2000000000000000,10e1999999999999999]
+PASS  first: {"const":[1e2000000000000000]} on [10e1999999999999999]
+PASS  first: {"enum":[3]} on 1E+0001000000000000001
+PASS  first: {"const":1e1000000000000000} on 10e999999999999999
+PASS  first: {"const":0} on 0e2000000000000000
+PASS  first: {"const":"a"} on 1e2000000000000000
 PASS  refused: 1
 PASS  refused: {"properties":{"a":[]}}
 PASS  refused: {"$ref":1}
@@ -77,11 +106,18 @@ PASS  refused: {"$id":"http://a.example/","$defs":{"b":{"$id":"/"}}}
 PASS  refused: {"allOf":[]}
 PASS  refused: {"anyOf":{}}
 PASS  refused: {"properties":[]}
+PASS  refused: {"$defs":[]}
+PASS  refused: {"$defs":{"a":1}}
+PASS  refused: {"prefixItems":{}}
+PASS  refused: {"prefixItems":[]}
+PASS  refused: {"dependentSchemas":[]}
+PASS  refused: {"dependentRequired":[]}
 PASS  refused: {"pattern":"("}
 PASS  refused: {"pattern":"a(?=b)"}
 PASS  refused: {"patternProperties":{"[":true}}
 PASS  refused: {"maxLength":-1}
 PASS  refused: {"minItems":1.5}
+PASS  refused: {"contains":true,"minContains":-1}
 PASS  refused: {"maximum":"1"}
 PASS  refused: {"maximum":1e9999999999999999}
 PASS  refused: {"multipleOf":0}
@@ -135,6 +171,8 @@ PASS  compile: 1024 references in a chain
 PASS  compile: 1025 references in a chain
 PASS  compile: patterns of a fair size
 PASS  compile: patterns too large together
+PASS  compile: patterns of many groups
+PASS  compile: patterns of many groups, too large together
 PASS  compile: references among many members
 PASS  compile: more references than the work allows
 PASS  compile work: 4000 $ids on a short base
@@ -143,6 +181,8 @@ PASS  compile work: 4000 $refs on a short base
 PASS  compile work: 4000 $refs on a long base
 PASS  compile work: 60 consts, each in the last, around a short string
 PASS  compile work: 60 consts, each in the last, around a long string
+PASS  compile work: 100 $refs among 100 long names
+PASS  compile work: 1200 $refs among 1200 long names
 PASS  compile work: 16000 property classes
 PASS  compile work: 16500 property classes
 PASS  cycle: $ref to itself
@@ -165,6 +205,7 @@ PASS  depth: past the cap
 PASS  work: a schema that doubles
 PASS  work: a $dynamicRef to itself, on a smaller budget
 PASS  work: a budget below zero is zero
+PASS  work: 40 strings against a long class
 PASS  work: the default budget
 PASS  charge: exclusiveMinimum reads the number
 PASS  charge: multipleOf divides
@@ -182,6 +223,8 @@ PASS  charge: enum reads a value it compares
 PASS  charge: propertyNames reads the names
 PASS  charge: properties looks among the members
 PASS  charge: required looks among the members
+PASS  charge: required compares the names it looks among
+PASS  charge: format regex by its groups
 PASS  charge: additionalProperties reads each member
 PASS  charge: unevaluatedProperties reads each member
 PASS  charge: items goes to each item
@@ -193,9 +236,15 @@ PASS  unseen: a divisor of 250 digits, under not
 PASS  unseen: a limit of 250 digits, under not
 PASS  unseen: a long name in required, under not
 PASS  unseen: a long name in dependentRequired, under not
+PASS  unseen: a long const, under not
+PASS  unseen: a long value in enum, under not
+PASS  unseen: a long pattern, under not
+PASS  unseen: a long format name, under not
 PASS  unseen: a long name in propertyNames, under not
 PASS  unseen: a long name in additionalProperties, under not
 PASS  unseen: a long name in unevaluatedProperties, under not
+PASS  stopped: a pattern the budget does not cover is not run
+PASS  stopped: a regex the budget does not cover is not compiled
 PASS  text: type, beside a long unused member
 PASS  text: const, beside a long unused member
 PASS  text: enum, beside a long unused member
@@ -276,11 +325,12 @@ PASS  suite: optional/no-schema, 3 tests
 PASS  suite: optional/non-bmp-regex, 12 tests
 PASS  suite: optional/refOfUnknownKeyword, 10 tests
 PASS  suite: optional/unknownKeyword, 3 tests
+PASS  suite: optional/format/ecmascript-regex, 10 tests, 2 waiting
 PASS  suite: the list above names every group's file
 PASS  suite: the tests that ran
 PASS  suite: the tests that wait
-PASS  suite: the answers that differ in a group of another dialect
+PASS  suite: the regular expressions nish/regex does not have
 PASS  formats: every case agrees with upstream
 PASS  formats: the cases that ran
 PASS  formats: the cases of an unknown format, which pass
-std/json-schema: 285 passed, 0 failed, 0 skipped
+std/json-schema: 335 passed, 0 failed, 0 skipped

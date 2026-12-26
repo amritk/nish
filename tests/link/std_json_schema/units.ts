@@ -169,11 +169,18 @@ const jsuMalformed = (t: Suite): void => {
   jsuRefused(t, '{"allOf":[]}', "#/allOf: must be an array of at least one schema");
   jsuRefused(t, '{"anyOf":{}}', "#/anyOf: must be an array of at least one schema");
   jsuRefused(t, '{"properties":[]}', "#/properties: must be an object");
+  jsuRefused(t, '{"$defs":[]}', "#/$defs: must be an object");
+  jsuRefused(t, '{"$defs":{"a":1}}', "#/$defs/a: a schema must be an object, true or false");
+  jsuRefused(t, '{"prefixItems":{}}', "#/prefixItems: must be an array of at least one schema");
+  jsuRefused(t, '{"prefixItems":[]}', "#/prefixItems: must be an array of at least one schema");
+  jsuRefused(t, '{"dependentSchemas":[]}', "#/dependentSchemas: must be an object");
+  jsuRefused(t, '{"dependentRequired":[]}', "#/dependentRequired: must be an object");
   jsuRefused(t, '{"pattern":"("}', '#/pattern: "(": regex: missing ) at byte 0');
   jsuRefused(t, '{"pattern":"a(?=b)"}', '#/pattern: "a(?=b)": regex: lookahead is not supported at byte 1');
   jsuRefused(t, '{"patternProperties":{"[":true}}', '#/patternProperties: "[": regex: missing ] at byte 0');
   jsuRefused(t, '{"maxLength":-1}', "#/maxLength: must be a non-negative integer");
   jsuRefused(t, '{"minItems":1.5}', "#/minItems: must be a non-negative integer");
+  jsuRefused(t, '{"contains":true,"minContains":-1}', "#/minContains: must be a non-negative integer");
   jsuRefused(t, '{"maximum":"1"}', "#/maximum: must be a number");
   jsuRefused(t, '{"maximum":1e9999999999999999}', "#/maximum: is a number too large to compare");
   jsuRefused(t, '{"multipleOf":0}', "#/multipleOf: must be greater than 0");
