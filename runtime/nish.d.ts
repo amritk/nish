@@ -4601,6 +4601,38 @@ declare module "nish:compact" {
 }
 
 /**
+ * `Dyn<I>`: an instance of any class that declares `implements I`, held in a
+ * local, a parameter or a return, whose method calls dispatch on its class.
+ *
+ *     import { Dyn } from "nish:dyn";
+ *
+ *     export const areaOf = (s: Dyn<Shape>): i32 => s.area();
+ *
+ * A plain `I` value is a `T extends I` bound or a single class; `Dyn<I>`
+ * is the choice made at run time. The value is two words, a tag naming its
+ * class and the object, and a call is a switch on the tag with a direct call
+ * per class that converts to it. When the program converts only one class to
+ * it, the value is the object alone and the call is direct.
+ *
+ * `===` compares the objects. A `Dyn<I>` is made from a class instance, never
+ * from a plain `I` (NL2934); it is not stored in a field, an array or a map
+ * (NL2935), does not cross the C or host boundary (NL2936), and has no fields
+ * to read (NL2937).
+ *
+ * **Under Node.** `Dyn<I>` is `I`, and `--emit-ts` writes its import as a
+ * local `type Dyn<I> = I`, which type stripping erases.
+ *
+ * Rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#dynamic-dispatch-dyni
+ */
+declare module "nish:dyn" {
+  /**
+   * An instance of any class that implements `I`, whose method calls
+   * dispatch on its class. To TypeScript it is `I` itself.
+   */
+  export type Dyn<I> = I;
+}
+
+/**
  * Sixteen-byte vectors of one lane type, and the lane-wise operations on them,
  * each lowered to target-independent LLVM vector IR.
  *

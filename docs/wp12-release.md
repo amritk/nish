@@ -211,10 +211,19 @@ Releases ride a train; nothing is published from a developer machine.
      commits the notes do not name. The lock compares the branch's base with the
      commit the notes were written at and refuses it, so no check starts and it
      cannot merge until it is unlocked and rebuilt.
-   - A merge that changes `docs/site/break/` or the version files conflicts
-     with a locked Release pull request. Unlock it. GitHub starts no `pull_request` workflow on a
-     conflicted pull request, so the rebuild then waits for the next merge to
-     `main`, or for `release-pr.yml` run by hand.
+   - **What merges during a lock does not conflict with it.** The Release pull
+     request writes only the changelog, the version in `package.json`,
+     `package-lock.json` and `src/driver/branding.ts`, and
+     `docs/site/break/version.mjs`, and no other pull request writes those
+     lines. The job stages them by name and fails if anything else changed.
+     It used to rebuild `docs/site/break/` too, with the version inside, so any
+     merge that moved `nish --help` or the game's sources conflicted (0.76.0
+     did, twice). A generated file that has to name the version keeps it in a
+     file of its own.
+   - Were it to conflict all the same (a hand edit of a version line), unlock
+     it and run `release-pr.yml` by hand: GitHub starts no `pull_request`
+     workflow on a conflicted pull request, so removing the label alone does
+     not rebuild it until the next merge to `main`.
    - A lock that lands while the job is pushing a new commit is taken off
      again, with a comment, because nobody approved that commit.
 

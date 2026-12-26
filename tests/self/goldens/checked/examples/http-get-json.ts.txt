@@ -649,7 +649,7 @@ function copyText(buf: u8[], at: i32, text: string): i32 -> @nish.copyText
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at text
-  calls: nish.trySetU32LE nish.wordAt
+  calls: nish.___std_json$.wordAt nish.trySetU32LE
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.trySetU32LE#0
   stackSites=0 stackLocals=0
   local -9:9 n: i32 (const)
@@ -657,15 +657,15 @@ function copyText(buf: u8[], at: i32, text: string): i32 -> @nish.copyText
   local -7:7 j: i32 (let)
   local -6:7 k: i32 (let)
   callee -5:38 trySetU32LE -> @nish.trySetU32LE
-  callee -5:58 wordAt -> @nish.wordAt
-function wordAt(s: string, k: i32): u32 -> @nish.wordAt
+  callee -5:58 wordAt -> @nish.___std_json$.wordAt
+function wordAt(s: string, k: i32): u32 -> @nish.___std_json$.wordAt
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
   local +0:9 b0: u32 (const)
   local +1:9 b1: u32 (const)
   local +2:9 b2: u32 (const)
   local +3:9 b3: u32 (const)
-function byteAt(s: string, k: i32): u32 -> @nish.byteAt
+function byteAt(s: string, k: i32): u32 -> @nish.___std_json$.byteAt
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function wordEscapes(x: u32): u32 -> @nish.wordEscapes
@@ -677,7 +677,7 @@ function putPlain(w: JsonWriter, s: string, lead: i32, tail: i32): boolean -> @n
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: s
-  calls: nish.byteAt nish.trySetU32LE nish.wordAt nish.wordEscapes
+  calls: nish.___std_json$.byteAt nish.___std_json$.wordAt nish.trySetU32LE nish.wordEscapes
   pointer w: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -22:9 buf: u8[] (const)
@@ -688,23 +688,23 @@ function putPlain(w: JsonWriter, s: string, lead: i32, tail: i32): boolean -> @n
   local -8:9 rest: i32 (const)
   local -2:9 stop: i32 (const)
   local +11:11 first: u32 (const)
-  callee +11:24 wordAt -> @nish.wordAt
+  callee +11:24 wordAt -> @nish.___std_json$.wordAt
   local +12:11 last: u32 (const)
-  callee +12:23 wordAt -> @nish.wordAt
+  callee +12:23 wordAt -> @nish.___std_json$.wordAt
   callee +13:10 wordEscapes -> @nish.wordEscapes
   callee +13:31 wordEscapes -> @nish.wordEscapes
   callee +13:60 trySetU32LE -> @nish.trySetU32LE
   local +16:14 k: i32 (let)
   local +18:13 x: u32 (const)
-  callee +18:22 wordAt -> @nish.wordAt
+  callee +18:22 wordAt -> @nish.___std_json$.wordAt
   callee +19:11 wordEscapes -> @nish.wordEscapes
   callee +19:36 trySetU32LE -> @nish.trySetU32LE
   callee +23:22 trySetU32LE -> @nish.trySetU32LE
   local +29:11 half: i32 (const)
   local +30:11 x: u32 (const)
-  callee +30:20 byteAt -> @nish.byteAt
-  callee +30:36 byteAt -> @nish.byteAt
-  callee +30:61 byteAt -> @nish.byteAt
+  callee +30:20 byteAt -> @nish.___std_json$.byteAt
+  callee +30:36 byteAt -> @nish.___std_json$.byteAt
+  callee +30:61 byteAt -> @nish.___std_json$.byteAt
   callee +31:9 wordEscapes -> @nish.wordEscapes
   local +34:11 mask: u32 (const)
 function jsonWriterPutString(w: JsonWriter, s: string): boolean -> @nish.jsonWriterPutString
@@ -720,7 +720,7 @@ function putEscaped(w: JsonWriter, s: string): boolean -> @nish.putEscaped
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: s
-  calls: nish.jsonHexByte nish.jsonIsPlainByte nish.jsonShortEscape nish.trySetU32LE nish.wordAt nish.wordEscapes
+  calls: nish.___std_json$.wordAt nish.jsonHexByte nish.jsonIsPlainByte nish.jsonShortEscape nish.trySetU32LE nish.wordEscapes
   pointer w: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:9 buf: u8[] (const)
@@ -730,7 +730,7 @@ function putEscaped(w: JsonWriter, s: string): boolean -> @nish.putEscaped
   local +5:7 i: i32 (let)
   local +6:7 next: i32 (let)
   local +13:13 x: u32 (const)
-  callee +13:22 wordAt -> @nish.wordAt
+  callee +13:22 wordAt -> @nish.___std_json$.wordAt
   callee +14:11 wordEscapes -> @nish.wordEscapes
   callee +14:35 trySetU32LE -> @nish.trySetU32LE
   local +21:11 code: i32 (const)
@@ -1429,23 +1429,10 @@ module std/net/fetch.ts [package nish]
 import base64EncodeIfFits from "nish/base64" -> function @nish.base64EncodeIfFits
 import equalBytes from "nish/bytes" -> function @nish.equalBytes
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
-import adler32Range from "nish/compress/checksum" -> function @nish.adler32Range
-import Crc32 from "nish/compress/checksum" -> struct Crc32
 import DEFLATE_ERR_OUTPUT_LIMIT from "nish/compress/deflate" -> const DEFLATE_ERR_OUTPUT_LIMIT
-import DEFLATE_ERR_TRAILING from "nish/compress/deflate" -> const DEFLATE_ERR_TRAILING
-import DEFLATE_ERR_TRUNCATED from "nish/compress/deflate" -> const DEFLATE_ERR_TRUNCATED
-import DEFLATE_ERR_WINDOW from "nish/compress/deflate" -> const DEFLATE_ERR_WINDOW
-import INFLATE_DONE from "nish/compress/deflate" -> const INFLATE_DONE
-import INFLATE_NEED_INPUT from "nish/compress/deflate" -> const INFLATE_NEED_INPUT
-import INFLATE_NEED_OUTPUT from "nish/compress/deflate" -> const INFLATE_NEED_OUTPUT
-import Inflater from "nish/compress/deflate" -> struct Inflater
 import GZIP_END from "nish/compress/gzip" -> const GZIP_END
-import GZIP_ERR_CRC from "nish/compress/gzip" -> const GZIP_ERR_CRC
-import GZIP_ERR_HEADER from "nish/compress/gzip" -> const GZIP_ERR_HEADER
-import GZIP_ERR_SIZE from "nish/compress/gzip" -> const GZIP_ERR_SIZE
 import GZIP_NEED_INPUT from "nish/compress/gzip" -> const GZIP_NEED_INPUT
-import ZLIB_ERR_ADLER from "nish/compress/zlib" -> const ZLIB_ERR_ADLER
-import ZLIB_ERR_DICTIONARY from "nish/compress/zlib" -> const ZLIB_ERR_DICTIONARY
+import InflateReader from "nish/compress/inflate-reader" -> struct InflateReader
 import HTTP1_BODY from "nish/net/http1-codec" -> const HTTP1_BODY
 import HTTP1_CLOSED from "nish/net/http1-codec" -> const HTTP1_CLOSED
 import HTTP1_END from "nish/net/http1-codec" -> const HTTP1_END
@@ -1575,8 +1562,8 @@ import Failure.errorTextEnum from "nish/failure" -> generic function failureErro
 import Failure.toLogJson from "nish/failure" -> generic function failureToLogJson
 import Failure.toPublic from "nish/failure" -> generic function failureToPublic
 import Failure.toPublicJson from "nish/failure" -> generic function failureToPublicJson
-unsafe import 205:10 wrappingAdd from "nish:unsafe"
-unsafe call 684:23 wrappingAdd (node 1573)
+unsafe import 195:10 wrappingAdd from "nish:unsafe"
+unsafe call 674:23 wrappingAdd (node 1545)
 const HTTP_E_NONE: i32 = 0 [exported]
 const HTTP_E_URL: i32 = 1 [exported]
 const HTTP_E_DNS: i32 = 2 [exported]
@@ -1751,43 +1738,9 @@ struct FetchSyncClient (class) size=216 align=8 exported
   method failWait -> @nish.FetchSyncClient.failWait
   method refuse -> @nish.FetchSyncClient.refuse
   method fail -> @nish.FetchSyncClient.fail
-struct HttpClientGzipScan (class) size=8 align=4
-  field field: i32 index=0 offset=0 initialized
-  field at: i32 index=1 offset=4 initialized
-  method reset -> @nish.HttpClientGzipScan.reset
-struct HttpClientInflater (class) size=96 align=8
-  field inflater: Inflater index=0 offset=0 readonly
-  field scan: HttpClientGzipScan index=1 offset=8 readonly
-  field input: u8[] index=2 offset=16 readonly
-  field output: u8[] index=3 offset=24 readonly
-  field crc: Crc32 | null index=4 offset=32 initialized
-  field limit: i64 index=5 offset=40 readonly
-  field left: i64 index=6 offset=48
-  field inStart: i32 index=7 offset=56 initialized
-  field inEnd: i32 index=8 offset=60 initialized
-  field readPos: i32 index=9 offset=64 initialized
-  field writePos: i32 index=10 offset=68 initialized
-  field histStart: i32 index=11 offset=72 initialized
-  field phase: i32 index=12 offset=76 initialized
-  field sum: u32 index=13 offset=80 initialized
-  field size: u32 index=14 offset=84 initialized
-  field more: boolean index=15 offset=88 initialized
-  field gzip: boolean index=16 offset=89 initialized
-  field member: boolean index=17 offset=90 initialized
-  field zlib: boolean index=18 offset=91 initialized
-  constructor -> @nish.HttpClientInflater.constructor
-  method start -> @nish.HttpClientInflater.start
-  method room -> @nish.HttpClientInflater.room
-  method feed -> @nish.HttpClientInflater.feed
-  method endInput -> @nish.HttpClientInflater.endInput
-  method read -> @nish.HttpClientInflater.read
-  method advance -> @nish.HttpClientInflater.advance
-  method gzipHeader -> @nish.HttpClientInflater.gzipHeader
-  method zlibHeader -> @nish.HttpClientInflater.zlibHeader
-  method stream -> @nish.HttpClientInflater.stream
 struct HttpClientDecoder (class) size=24 align=8
   field limit: i64 index=0 offset=0 initialized
-  field reader: HttpClientInflater | null index=1 offset=8 initialized
+  field reader: InflateReader | null index=1 offset=8 initialized
   field coding: i32 index=2 offset=16 initialized
   field fed: boolean index=3 offset=20 initialized
   field ended: boolean index=4 offset=21 initialized
@@ -2914,195 +2867,6 @@ function httpClientDecodeText(code: i32, limit: i64): string -> @nish.httpClient
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_from_i32 nish_str_from_i64
   stackSites=0 stackLocals=0
-function httpClientByteAt(buf: u8[], at: i64): i32 -> @nish.httpClientByteAt
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer buf: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 i: i32 (const)
-function httpClientWord(buf: u8[], at: i32, little: boolean): i64 -> @nish.httpClientWord
-  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.httpClientByteAt
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.httpClientByteAt#0
-  stackSites=0 stackLocals=0
-  local +0:7 value: i64 (let)
-  local +1:12 i: i32 (let)
-  local +2:11 step: i64 (const)
-  local +3:11 byte: i32 (const)
-  callee +3:23 httpClientByteAt -> @nish.httpClientByteAt
-function httpClientShort(buf: u8[], at: i32): i32 -> @nish.httpClientShort
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.httpClientByteAt
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.httpClientByteAt#0 nish.httpClientByteAt#0
-  stackSites=0 stackLocals=0
-  local +0:9 low: i32 (const)
-  callee +0:20 httpClientByteAt -> @nish.httpClientByteAt
-  local +1:9 high: i32 (const)
-  callee +1:21 httpClientByteAt -> @nish.httpClientByteAt
-function httpClientMix(buf: u8[], off: i32, end: i32, word: u32): void -> @nish.httpClientMix
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: off word
-  pointer buf: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local -2:7 w: u32 (let)
-  local -1:12 p: i32 (let)
-function httpClientCrc(crc: Crc32, sum: u32, buf: u8[], off: i32, end: i32): u32 -> @nish.httpClientCrc
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.httpClientMix
-  escaping: end off sum
-  calls: nish.Crc32.ofRange nish.httpClientMix
-  pointer crc: size=16 writesThrough=false captured=false passedTo=nish.Crc32.ofRange#0
-  pointer buf: size=0 writesThrough=true captured=false passedTo=nish.httpClientMix#0 nish.Crc32.ofRange#1 nish.httpClientMix#0
-  stackSites=0 stackLocals=0
-  callee +0:3 httpClientMix -> @nish.httpClientMix
-  local +1:9 fresh: u32 (const)
-  callee +1:28 Crc32.ofRange -> @nish.Crc32.ofRange
-  callee +2:3 httpClientMix -> @nish.httpClientMix
-  local +3:9 len: i64 (const)
-function httpClientAdler(sum: u32, buf: u8[], off: i32, end: i32): u32 -> @nish.httpClientAdler
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: end off
-  calls: nish.adler32Range
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.adler32Range#0
-  stackSites=0 stackLocals=0
-  local +0:9 fresh: u32 (const)
-  callee +0:28 adler32Range -> @nish.adler32Range
-  local +1:9 len: u32 (const)
-  local +2:9 before: u32 (const)
-  local +3:9 low: u32 (const)
-  local +4:9 high: u32 (const)
-function HttpClientGzipScan.reset(this: HttpClientGzipScan): void -> @nish.HttpClientGzipScan.reset [method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  pointer this: size=8 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-function httpClientGzipHeader(crc: Crc32, buf: u8[], from: i32, end: i32, scan: HttpClientGzipScan): i32 -> @nish.httpClientGzipHeader
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
-  escaping: from
-  calls: nish.Crc32.ofRange nish.httpClientByteAt nish.httpClientShort
-  pointer crc: size=16 writesThrough=false captured=false passedTo=nish.Crc32.ofRange#0
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.httpClientShort#0 nish.httpClientByteAt#0 nish.httpClientByteAt#0 nish.httpClientShort#0 nish.httpClientByteAt#0 nish.Crc32.ofRange#1 nish.httpClientShort#0
-  pointer scan: size=8 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local -34:9 have: i64 (const)
-  callee -31:20 httpClientShort -> @nish.httpClientShort
-  local -25:9 flags: i32 (const)
-  callee -25:22 httpClientByteAt -> @nish.httpClientByteAt
-  callee -24:7 httpClientByteAt -> @nish.httpClientByteAt
-  local -21:7 at: i32 (let)
-  callee -16:38 httpClientShort -> @nish.httpClientShort
-  local -10:12 field: i32 (let)
-  callee -4:26 httpClientByteAt -> @nish.httpClientByteAt
-  callee +12:10 Crc32.ofRange -> @nish.Crc32.ofRange
-  callee +12:57 httpClientShort -> @nish.httpClientShort
-function HttpClientInflater.constructor(this: HttpClientInflater, limit: i64): void -> @nish.HttpClientInflater.constructor [constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  escaping: limit
-  calls: nish.Inflater.constructor nish_alloc_struct
-  pointer this: size=96 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  callee +0:21 new Inflater -> @nish.Inflater.constructor
-function HttpClientInflater.start(this: HttpClientInflater, gzip: boolean): void -> @nish.HttpClientInflater.start [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  escaping: gzip
-  calls: nish.Crc32.constructor nish.HttpClientGzipScan.reset nish.Inflater.reset nish_alloc_struct
-  pointer this: size=96 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  callee +0:18 new Crc32 -> @nish.Crc32.constructor
-  callee +2:5 Inflater.reset -> @nish.Inflater.reset
-  callee +3:5 HttpClientGzipScan.reset -> @nish.HttpClientGzipScan.reset
-function HttpClientInflater.room(this: HttpClientInflater): i32 -> @nish.HttpClientInflater.room [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  calls: nish.tryCopyBytes
-  pointer this: size=96 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local -4:13 n: i32 (const)
-  callee -3:12 tryCopyBytes -> @nish.tryCopyBytes
-function HttpClientInflater.feed(this: HttpClientInflater, src: u8[], off: i32, len: i32): i32 -> @nish.HttpClientInflater.feed [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: len off
-  calls: nish.HttpClientInflater.room nish.tryCopyBytes
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.HttpClientInflater.room#0
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2
-  stackSites=0 stackLocals=0
-  local -5:11 room: i32 (const)
-  callee -5:23 HttpClientInflater.room -> @nish.HttpClientInflater.room
-  local -4:11 take: i32 (const)
-  callee -3:10 tryCopyBytes -> @nish.tryCopyBytes
-function HttpClientInflater.endInput(this: HttpClientInflater): void -> @nish.HttpClientInflater.endInput [method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  pointer this: size=96 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-function HttpClientInflater.read(this: HttpClientInflater, out: u8[], at: i32, max: i32): i32 -> @nish.HttpClientInflater.read [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
-  escaping: at max
-  calls: nish.HttpClientInflater.advance nish.tryCopyBytes
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.HttpClientInflater.advance#0
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.tryCopyBytes#0
-  stackSites=0 stackLocals=0
-  local -2:13 code: i32 (const)
-  callee -2:25 HttpClientInflater.advance -> @nish.HttpClientInflater.advance
-  local +6:11 ready: i32 (const)
-  local +10:11 take: i32 (const)
-  callee +11:10 tryCopyBytes -> @nish.tryCopyBytes
-function HttpClientInflater.advance(this: HttpClientInflater): i32 -> @nish.HttpClientInflater.advance [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:11
-  calls: nish.HttpClientInflater.gzipHeader nish.HttpClientInflater.stream nish.HttpClientInflater.zlibHeader nish.httpClientWord
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.HttpClientInflater.gzipHeader#0 nish.HttpClientInflater.zlibHeader#0 nish.HttpClientInflater.stream#0
-  stackSites=0 stackLocals=0
-  local -7:13 avail: i64 (const)
-  local +3:15 code: i32 (const)
-  callee +3:39 HttpClientInflater.gzipHeader -> @nish.HttpClientInflater.gzipHeader
-  callee +3:59 HttpClientInflater.zlibHeader -> @nish.HttpClientInflater.zlibHeader
-  local +9:15 code: i32 (const)
-  callee +9:27 HttpClientInflater.stream -> @nish.HttpClientInflater.stream
-  callee +18:13 httpClientWord -> @nish.httpClientWord
-  callee +24:15 httpClientWord -> @nish.httpClientWord
-function HttpClientInflater.gzipHeader(this: HttpClientInflater): i32 -> @nish.HttpClientInflater.gzipHeader [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  calls: nish.HttpClientGzipScan.reset nish.Inflater.reset nish.httpClientGzipHeader
-  pointer this: size=96 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local -12:11 crc: Crc32 | null (const)
-  local -11:11 next: i32 (const)
-  callee -8:11 httpClientGzipHeader -> @nish.httpClientGzipHeader
-  callee +1:5 HttpClientGzipScan.reset -> @nish.HttpClientGzipScan.reset
-  callee +2:5 Inflater.reset -> @nish.Inflater.reset
-function HttpClientInflater.zlibHeader(this: HttpClientInflater): i32 -> @nish.HttpClientInflater.zlibHeader [method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  calls: nish.httpClientByteAt
-  pointer this: size=96 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local -2:11 cmf: i32 (const)
-  callee -2:22 httpClientByteAt -> @nish.httpClientByteAt
-  local -1:11 flg: i32 (const)
-  callee -1:22 httpClientByteAt -> @nish.httpClientByteAt
-function HttpClientInflater.stream(this: HttpClientInflater): i32 -> @nish.HttpClientInflater.stream [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  calls: nish.Inflater.inflate nish.httpClientAdler nish.httpClientCrc nish.tryCopyBytes
-  pointer this: size=96 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local -7:9 from: i32 (let)
-  local -4:13 shift: i32 (const)
-  callee -3:12 tryCopyBytes -> @nish.tryCopyBytes
-  local +5:11 inf: Inflater (const)
-  local +6:11 code: i32 (const)
-  callee +6:23 Inflater.inflate -> @nish.Inflater.inflate
-  local +20:11 made: i64 (const)
-  local +21:11 left: i64 (const)
-  local +26:11 crc: Crc32 | null (const)
-  callee +28:18 httpClientCrc -> @nish.httpClientCrc
-  callee +31:18 httpClientAdler -> @nish.httpClientAdler
 function HttpClientDecoder.begin(this: HttpClientDecoder, coding: i32, cap: i64): void -> @nish.HttpClientDecoder.begin [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -3112,46 +2876,47 @@ function HttpClientDecoder.begin(this: HttpClientDecoder, coding: i32, cap: i64)
   local -3:11 limit: i64 (const)
 function HttpClientDecoder.room(this: HttpClientDecoder): i32 -> @nish.HttpClientDecoder.room [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.HttpClientInflater.room
-  calls: nish.HttpClientDecoder.decodes nish.HttpClientInflater.room
+  sharedWrite: via nish.InflateReader.room
+  calls: nish.HttpClientDecoder.decodes nish.InflateReader.room
   pointer this: size=24 writesThrough=false captured=false passedTo=nish.HttpClientDecoder.decodes#0
   stackSites=0 stackLocals=0
-  local +0:11 reader: HttpClientInflater | null (const)
+  local +0:11 reader: InflateReader | null (const)
   callee +1:24 HttpClientDecoder.decodes -> @nish.HttpClientDecoder.decodes
-  callee +1:60 HttpClientInflater.room -> @nish.HttpClientInflater.room
+  callee +1:60 InflateReader.room -> @nish.InflateReader.room
 function HttpClientDecoder.feed(this: HttpClientDecoder, src: u8[], off: i32, len: i32): i32 -> @nish.HttpClientDecoder.feed [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: len off
-  calls: nish.HttpClientDecoder.decodes nish.HttpClientInflater.constructor nish.HttpClientInflater.feed nish.HttpClientInflater.start nish_alloc_struct
+  calls: nish.HttpClientDecoder.decodes nish.InflateReader.constructor nish.InflateReader.feed nish.InflateReader.startGzip nish.InflateReader.startZlib nish_alloc_struct
   pointer this: size=24 writesThrough=true captured=false passedTo=nish.HttpClientDecoder.decodes#0
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.HttpClientInflater.feed#1
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.InflateReader.feed#1
   stackSites=0 stackLocals=0
   local -1:11 first: boolean (const)
   callee +1:10 HttpClientDecoder.decodes -> @nish.HttpClientDecoder.decodes
-  local +4:11 reader: HttpClientInflater (const)
-  callee +4:55 new HttpClientInflater -> @nish.HttpClientInflater.constructor
-  callee +7:7 HttpClientInflater.start -> @nish.HttpClientInflater.start
-  callee +9:12 HttpClientInflater.feed -> @nish.HttpClientInflater.feed
+  local +4:11 reader: InflateReader (const)
+  callee +4:50 new InflateReader -> @nish.InflateReader.constructor
+  callee +8:9 InflateReader.startGzip -> @nish.InflateReader.startGzip
+  callee +10:9 InflateReader.startZlib -> @nish.InflateReader.startZlib
+  callee +13:12 InflateReader.feed -> @nish.InflateReader.feed
 function HttpClientDecoder.endInput(this: HttpClientDecoder): void -> @nish.HttpClientDecoder.endInput [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.HttpClientInflater.endInput
+  calls: nish.InflateReader.endInput
   pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local +1:11 reader: HttpClientInflater | null (const)
-  callee +3:7 HttpClientInflater.endInput -> @nish.HttpClientInflater.endInput
+  local +1:11 reader: InflateReader | null (const)
+  callee +3:7 InflateReader.endInput -> @nish.InflateReader.endInput
 function HttpClientDecoder.read(this: HttpClientDecoder, out: u8[], at: i32, max: i32): i32 -> @nish.HttpClientDecoder.read [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.HttpClientInflater.read
+  sharedWrite: via nish.InflateReader.read
   escaping: at max
-  calls: nish.HttpClientDecoder.decodes nish.HttpClientInflater.read
+  calls: nish.HttpClientDecoder.decodes nish.InflateReader.read
   pointer this: size=24 writesThrough=false captured=false passedTo=nish.HttpClientDecoder.decodes#0
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.HttpClientInflater.read#1
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.InflateReader.read#1
   stackSites=0 stackLocals=0
-  local +0:11 reader: HttpClientInflater | null (const)
+  local +0:11 reader: InflateReader | null (const)
   callee +1:12 HttpClientDecoder.decodes -> @nish.HttpClientDecoder.decodes
-  callee +1:48 HttpClientInflater.read -> @nish.HttpClientInflater.read
+  callee +1:48 InflateReader.read -> @nish.InflateReader.read
 function HttpClientDecoder.decodes(this: HttpClientDecoder): boolean -> @nish.HttpClientDecoder.decodes [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=24 writesThrough=false captured=false
@@ -5307,190 +5072,6 @@ function base64Encode(bytes: u8[]): string | null -> @nish.base64Encode [exporte
   callee +5:23 base64EncodedLength -> @nish.base64EncodedLength
   local +6:9 out: u8[] (const)
   callee +9:3 base64EncodeInto -> @nish.base64EncodeInto
-module std/compress/checksum.ts [package nish]
-import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
-import uncheckedSet from "nish:unsafe" -> builtin uncheckedSet
-unsafe import 36:10 uncheckedGet from "nish:unsafe"
-unsafe import 36:24 uncheckedSet from "nish:unsafe"
-unsafe call 60:9 uncheckedGet (node 64)
-unsafe call 61:10 uncheckedGet (node 75)
-unsafe call 62:10 uncheckedGet (node 95)
-unsafe call 63:10 uncheckedGet (node 115)
-unsafe call 64:10 uncheckedGet (node 135)
-unsafe call 65:10 uncheckedGet (node 155)
-unsafe call 66:10 uncheckedGet (node 175)
-unsafe call 67:10 uncheckedGet (node 195)
-unsafe call 77:5 uncheckedGet (node 262)
-unsafe call 78:5 uncheckedGet (node 276)
-unsafe call 79:5 uncheckedGet (node 294)
-unsafe call 80:5 uncheckedGet (node 312)
-unsafe call 81:5 uncheckedGet (node 327)
-unsafe call 82:5 uncheckedGet (node 342)
-unsafe call 83:5 uncheckedGet (node 360)
-unsafe call 84:5 uncheckedGet (node 378)
-unsafe call 117:7 uncheckedSet (node 546)
-unsafe call 120:25 uncheckedGet (node 574)
-unsafe call 121:7 uncheckedSet (node 583)
-unsafe call 121:41 uncheckedGet (node 593)
-unsafe call 130:22 uncheckedGet (node 677)
-unsafe call 132:27 uncheckedGet (node 724)
-unsafe call 136:7 uncheckedSet (node 744)
-unsafe call 140:11 uncheckedSet (node 807)
-unsafe call 140:44 uncheckedGet (node 817)
-unsafe call 277:9 uncheckedGet (node 1492)
-unsafe call 277:42 uncheckedGet (node 1507)
-unsafe call 341:19 uncheckedGet (node 1771)
-unsafe call 343:19 uncheckedGet (node 1788)
-unsafe call 345:19 uncheckedGet (node 1807)
-unsafe call 347:19 uncheckedGet (node 1826)
-unsafe call 352:19 uncheckedGet (node 1854)
-const CRC32_POLY: i64 = 3988292384
-const CRC32_TABLE_SIZE: i32 = 2048
-const CRC32_BRAIDS: i32 = 5
-const CRC32_BLOCK: i32 = 40
-const ADLER32_NMAX: i32 = 5552
-struct Crc32 (class) size=16 align=8 exported
-  field table: u32[] index=0 offset=0 readonly
-  field braid: u32[] index=1 offset=8 readonly
-  constructor -> @nish.Crc32.constructor
-  method update -> @nish.Crc32.update
-  method ofRange -> @nish.Crc32.ofRange
-function checksumLoad64(buf: u8[], p: integer<0, 2147483639>): u64 -> @nish.checksumLoad64
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer buf: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-function crc32Step(t: u32[], c: u32, w: u64): u32 -> @nish.crc32Step
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer t: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 lo: u32 (const)
-  local +1:9 hi: u32 (const)
-function checksumWindow(what: string, buf: u8[], off: i32, len: i32): void -> @nish.checksumWindow
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat
-  pointer buf: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-function Crc32.constructor(this: Crc32): void -> @nish.Crc32.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  calls: llvm.ctlz.i32
-  pointer this: size=16 writesThrough=true captured=false
-  stackSites=1 stackLocals=1
-  local +0:11 t: u32[] (const)
-  local +1:14 i: i32 (let)
-  local +2:11 c: u32 (let)
-  local +3:16 k: i32 (let)
-  local +8:14 i: i32 (let)
-  local +9:13 prev: u32 (const)
-  local +15:11 braid: u32[] (const)
-  local +16:11 bits: u32[] (const)
-  local +17:14 k: i32 (let)
-  local +18:16 i: i32 (let)
-  local +19:13 c: u32 (let)
-  local +20:18 z: i32 (let)
-  local +26:16 b: i32 (let)
-  local +27:15 low: i32 (const)
-function Crc32.update(this: Crc32, crc: u32, buf: u8[], off: i32, len: i32): u32 -> @nish.Crc32.update [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: crc len off
-  calls: nish.checksumWindow nish.crc32Walk
-  pointer this: size=16 writesThrough=false captured=false
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.checksumWindow#1 nish.crc32Walk#3
-  stackSites=0 stackLocals=0
-  callee +0:5 checksumWindow -> @nish.checksumWindow
-  callee +1:12 crc32Walk -> @nish.crc32Walk
-function Crc32.ofRange(this: Crc32, buf: u8[], off: i32, end: i32): i64 -> @nish.Crc32.ofRange [exported method]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  calls: nish.crc32Walk
-  pointer this: size=16 writesThrough=false captured=false
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.crc32Walk#3
-  stackSites=0 stackLocals=0
-  callee +0:18 crc32Walk -> @nish.crc32Walk
-function crc32Walk(t: u32[], bt: u32[], crc: u32, buf: u8[], off: i32, len: i32): u32 -> @nish.crc32Walk
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  calls: nish.checksumLoad64 nish.crc32Step
-  pointer t: size=0 writesThrough=false captured=false passedTo=nish.crc32Step#0 nish.crc32Step#0 nish.crc32Step#0 nish.crc32Step#0 nish.crc32Step#0 nish.crc32Step#0
-  pointer bt: size=0 writesThrough=false captured=false passedTo=nish.crc32Step#0 nish.crc32Step#0 nish.crc32Step#0 nish.crc32Step#0 nish.crc32Step#0
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.checksumLoad64#0 nish.checksumLoad64#0 nish.checksumLoad64#0 nish.checksumLoad64#0 nish.checksumLoad64#0 nish.checksumLoad64#0 nish.checksumLoad64#0 nish.checksumLoad64#0 nish.checksumLoad64#0 nish.checksumLoad64#0 nish.checksumLoad64#0
-  stackSites=0 stackLocals=0
-  local +0:7 c: u32 (let)
-  local +1:7 p: i32 (let)
-  local +4:9 end: i32 (const)
-  local +17:11 blocks: i32 (const)
-  local +18:11 lastBlock: i32 (const)
-  local +19:9 c1: u32 (let)
-  local +20:9 c2: u32 (let)
-  local +21:9 c3: u32 (let)
-  local +22:9 c4: u32 (let)
-  local +25:9 p1: i32 (let)
-  local +26:9 p2: i32 (let)
-  local +27:9 p3: i32 (let)
-  local +28:9 p4: i32 (let)
-  callee +42:11 crc32Step -> @nish.crc32Step
-  callee +42:28 checksumLoad64 -> @nish.checksumLoad64
-  callee +43:12 crc32Step -> @nish.crc32Step
-  callee +43:30 checksumLoad64 -> @nish.checksumLoad64
-  callee +44:12 crc32Step -> @nish.crc32Step
-  callee +44:30 checksumLoad64 -> @nish.checksumLoad64
-  callee +45:12 crc32Step -> @nish.crc32Step
-  callee +45:30 checksumLoad64 -> @nish.checksumLoad64
-  callee +46:12 crc32Step -> @nish.crc32Step
-  callee +46:30 checksumLoad64 -> @nish.checksumLoad64
-  callee +65:11 crc32Step -> @nish.crc32Step
-  callee +65:27 checksumLoad64 -> @nish.checksumLoad64
-  callee +66:11 crc32Step -> @nish.crc32Step
-  callee +66:32 checksumLoad64 -> @nish.checksumLoad64
-  callee +67:11 crc32Step -> @nish.crc32Step
-  callee +67:32 checksumLoad64 -> @nish.checksumLoad64
-  callee +68:11 crc32Step -> @nish.crc32Step
-  callee +68:32 checksumLoad64 -> @nish.checksumLoad64
-  callee +69:11 crc32Step -> @nish.crc32Step
-  callee +69:32 checksumLoad64 -> @nish.checksumLoad64
-  local +73:9 whole: i32 (const)
-  callee +75:9 crc32Step -> @nish.crc32Step
-  callee +75:25 checksumLoad64 -> @nish.checksumLoad64
-function crc32(buf: u8[], off: i32, len: i32): i64 -> @nish.crc32 [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  calls: nish.Crc32.constructor nish.Crc32.ofRange
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.Crc32.ofRange#1
-  stackSites=1 stackLocals=0
-  callee +0:10 Crc32.ofRange -> @nish.Crc32.ofRange
-  callee +0:10 new Crc32 -> @nish.Crc32.constructor
-function adler32Update(adler: u32, buf: u8[], off: i32, len: i32): u32 -> @nish.adler32Update [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: adler len off
-  calls: nish.adler32Walk nish.checksumWindow
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.checksumWindow#1 nish.adler32Walk#1
-  stackSites=0 stackLocals=0
-  callee +0:3 checksumWindow -> @nish.checksumWindow
-  callee +1:10 adler32Walk -> @nish.adler32Walk
-function adler32Walk(adler: u32, buf: u8[], off: i32, len: i32): u32 -> @nish.adler32Walk
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  pointer buf: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:7 s1: u32 (let)
-  local +1:7 s2: u32 (let)
-  local +2:7 p: i32 (let)
-  local +4:9 end: i32 (const)
-  local +6:11 reach: i64 (const)
-  local +7:11 stop: i32 (const)
-function adler32(buf: u8[], off: i32, len: i32): i64 -> @nish.adler32 [exported]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: len off
-  calls: nish.adler32Walk
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.adler32Walk#1
-  stackSites=0 stackLocals=0
-  callee +0:16 adler32Walk -> @nish.adler32Walk
-function adler32Range(buf: u8[], off: i32, end: i32): i64 -> @nish.adler32Range [exported]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  calls: nish.adler32Walk
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.adler32Walk#1
-  stackSites=0 stackLocals=0
-  callee +0:16 adler32Walk -> @nish.adler32Walk
 module std/compress/deflate.ts [package nish]
 import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
 import uncheckedSet from "nish:unsafe" -> builtin uncheckedSet
@@ -7434,11 +7015,11 @@ import fixedDeflateTables from "nish/compress/deflate" -> function @nish.fixedDe
 import copyBytes from "nish/bytes" -> function @nish.copyBytes
 import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
 unsafe import 71:10 uncheckedGet from "nish:unsafe"
-unsafe call 533:9 uncheckedGet (node 2165)
-unsafe call 534:10 uncheckedGet (node 2176)
-unsafe call 535:10 uncheckedGet (node 2192)
-unsafe call 536:10 uncheckedGet (node 2208)
-unsafe call 570:31 uncheckedGet (node 2546)
+unsafe call 547:9 uncheckedGet (node 2165)
+unsafe call 548:10 uncheckedGet (node 2176)
+unsafe call 549:10 uncheckedGet (node 2192)
+unsafe call 550:10 uncheckedGet (node 2208)
+unsafe call 584:31 uncheckedGet (node 2546)
 const GZIP_ERR_HEADER: i32 = -9 [exported]
 const GZIP_ERR_CRC: i32 = -10 [exported]
 const GZIP_ERR_SIZE: i32 = -11 [exported]
@@ -7456,7 +7037,7 @@ const GZIP_INTO_WORK: i32[] = new Array<i32>(9249)
 const GZIP_CRC_POLY: i32 = -306674912
 const GZIP_CRC_WORDS: i32 = 2048
 const GZIP_INTO_CRC: i32[] = new Array<i32>(2048)
-struct GzipHeaderScan (class) size=8 align=4
+struct GzipHeaderScan (class) size=8 align=4 exported
   field field: i32 index=0 offset=0 initialized
   field at: i32 index=1 offset=4 initialized
   method reset -> @nish.GzipHeaderScan.reset
@@ -7568,12 +7149,12 @@ function gzipWriteHeader(out: u8[], at: i32, level: i32): i32 -> @nish.gzipWrite
   local -17:12 k: i32 (let)
   local -16:11 i: i32 (const)
   local -12:9 b: i32 (let)
-function GzipHeaderScan.reset(this: GzipHeaderScan): void -> @nish.GzipHeaderScan.reset [method]
+function GzipHeaderScan.reset(this: GzipHeaderScan): void -> @nish.GzipHeaderScan.reset [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   pointer this: size=8 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function gzipReadHeader(crc: Crc32, src: u8[], p: i32, end: i32, scan: GzipHeaderScan): i32 -> @nish.gzipReadHeader
+function gzipReadHeader(crc: Crc32, src: u8[], p: i32, end: i32, scan: GzipHeaderScan): i32 -> @nish.gzipReadHeader [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: p
@@ -8061,6 +7642,439 @@ function GzipReader.read(this: GzipReader, out: u8[], at: i32, max: i32): i32 ->
   local +4:11 n0: i32 (const)
   local +11:11 n: i32 (const)
   callee +12:5 copyBytes -> @nish.copyBytes
+module std/compress/checksum.ts [package nish]
+import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
+import uncheckedSet from "nish:unsafe" -> builtin uncheckedSet
+unsafe import 36:10 uncheckedGet from "nish:unsafe"
+unsafe import 36:24 uncheckedSet from "nish:unsafe"
+unsafe call 60:9 uncheckedGet (node 64)
+unsafe call 61:10 uncheckedGet (node 75)
+unsafe call 62:10 uncheckedGet (node 95)
+unsafe call 63:10 uncheckedGet (node 115)
+unsafe call 64:10 uncheckedGet (node 135)
+unsafe call 65:10 uncheckedGet (node 155)
+unsafe call 66:10 uncheckedGet (node 175)
+unsafe call 67:10 uncheckedGet (node 195)
+unsafe call 77:5 uncheckedGet (node 262)
+unsafe call 78:5 uncheckedGet (node 276)
+unsafe call 79:5 uncheckedGet (node 294)
+unsafe call 80:5 uncheckedGet (node 312)
+unsafe call 81:5 uncheckedGet (node 327)
+unsafe call 82:5 uncheckedGet (node 342)
+unsafe call 83:5 uncheckedGet (node 360)
+unsafe call 84:5 uncheckedGet (node 378)
+unsafe call 117:7 uncheckedSet (node 546)
+unsafe call 120:25 uncheckedGet (node 574)
+unsafe call 121:7 uncheckedSet (node 583)
+unsafe call 121:41 uncheckedGet (node 593)
+unsafe call 130:22 uncheckedGet (node 677)
+unsafe call 132:27 uncheckedGet (node 724)
+unsafe call 136:7 uncheckedSet (node 744)
+unsafe call 140:11 uncheckedSet (node 807)
+unsafe call 140:44 uncheckedGet (node 817)
+unsafe call 277:9 uncheckedGet (node 1492)
+unsafe call 277:42 uncheckedGet (node 1507)
+unsafe call 341:19 uncheckedGet (node 1771)
+unsafe call 343:19 uncheckedGet (node 1788)
+unsafe call 345:19 uncheckedGet (node 1807)
+unsafe call 347:19 uncheckedGet (node 1826)
+unsafe call 352:19 uncheckedGet (node 1854)
+const CRC32_POLY: i64 = 3988292384
+const CRC32_TABLE_SIZE: i32 = 2048
+const CRC32_BRAIDS: i32 = 5
+const CRC32_BLOCK: i32 = 40
+const ADLER32_NMAX: i32 = 5552
+struct Crc32 (class) size=16 align=8 exported
+  field table: u32[] index=0 offset=0 readonly
+  field braid: u32[] index=1 offset=8 readonly
+  constructor -> @nish.Crc32.constructor
+  method update -> @nish.Crc32.update
+  method ofRange -> @nish.Crc32.ofRange
+function checksumLoad64(buf: u8[], p: integer<0, 2147483639>): u64 -> @nish.checksumLoad64
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer buf: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function crc32Step(t: u32[], c: u32, w: u64): u32 -> @nish.crc32Step
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer t: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 lo: u32 (const)
+  local +1:9 hi: u32 (const)
+function checksumWindow(what: string, buf: u8[], off: i32, len: i32): void -> @nish.checksumWindow
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat
+  pointer buf: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Crc32.constructor(this: Crc32): void -> @nish.Crc32.constructor [exported constructor]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  calls: llvm.ctlz.i32
+  pointer this: size=16 writesThrough=true captured=false
+  stackSites=1 stackLocals=1
+  local +0:11 t: u32[] (const)
+  local +1:14 i: i32 (let)
+  local +2:11 c: u32 (let)
+  local +3:16 k: i32 (let)
+  local +8:14 i: i32 (let)
+  local +9:13 prev: u32 (const)
+  local +15:11 braid: u32[] (const)
+  local +16:11 bits: u32[] (const)
+  local +17:14 k: i32 (let)
+  local +18:16 i: i32 (let)
+  local +19:13 c: u32 (let)
+  local +20:18 z: i32 (let)
+  local +26:16 b: i32 (let)
+  local +27:15 low: i32 (const)
+function Crc32.update(this: Crc32, crc: u32, buf: u8[], off: i32, len: i32): u32 -> @nish.Crc32.update [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: crc len off
+  calls: nish.checksumWindow nish.crc32Walk
+  pointer this: size=16 writesThrough=false captured=false
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.checksumWindow#1 nish.crc32Walk#3
+  stackSites=0 stackLocals=0
+  callee +0:5 checksumWindow -> @nish.checksumWindow
+  callee +1:12 crc32Walk -> @nish.crc32Walk
+function Crc32.ofRange(this: Crc32, buf: u8[], off: i32, end: i32): i64 -> @nish.Crc32.ofRange [exported method]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.crc32Walk
+  pointer this: size=16 writesThrough=false captured=false
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.crc32Walk#3
+  stackSites=0 stackLocals=0
+  callee +0:18 crc32Walk -> @nish.crc32Walk
+function crc32Walk(t: u32[], bt: u32[], crc: u32, buf: u8[], off: i32, len: i32): u32 -> @nish.crc32Walk
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.checksumLoad64 nish.crc32Step
+  pointer t: size=0 writesThrough=false captured=false passedTo=nish.crc32Step#0 nish.crc32Step#0 nish.crc32Step#0 nish.crc32Step#0 nish.crc32Step#0 nish.crc32Step#0
+  pointer bt: size=0 writesThrough=false captured=false passedTo=nish.crc32Step#0 nish.crc32Step#0 nish.crc32Step#0 nish.crc32Step#0 nish.crc32Step#0
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.checksumLoad64#0 nish.checksumLoad64#0 nish.checksumLoad64#0 nish.checksumLoad64#0 nish.checksumLoad64#0 nish.checksumLoad64#0 nish.checksumLoad64#0 nish.checksumLoad64#0 nish.checksumLoad64#0 nish.checksumLoad64#0 nish.checksumLoad64#0
+  stackSites=0 stackLocals=0
+  local +0:7 c: u32 (let)
+  local +1:7 p: i32 (let)
+  local +4:9 end: i32 (const)
+  local +17:11 blocks: i32 (const)
+  local +18:11 lastBlock: i32 (const)
+  local +19:9 c1: u32 (let)
+  local +20:9 c2: u32 (let)
+  local +21:9 c3: u32 (let)
+  local +22:9 c4: u32 (let)
+  local +25:9 p1: i32 (let)
+  local +26:9 p2: i32 (let)
+  local +27:9 p3: i32 (let)
+  local +28:9 p4: i32 (let)
+  callee +42:11 crc32Step -> @nish.crc32Step
+  callee +42:28 checksumLoad64 -> @nish.checksumLoad64
+  callee +43:12 crc32Step -> @nish.crc32Step
+  callee +43:30 checksumLoad64 -> @nish.checksumLoad64
+  callee +44:12 crc32Step -> @nish.crc32Step
+  callee +44:30 checksumLoad64 -> @nish.checksumLoad64
+  callee +45:12 crc32Step -> @nish.crc32Step
+  callee +45:30 checksumLoad64 -> @nish.checksumLoad64
+  callee +46:12 crc32Step -> @nish.crc32Step
+  callee +46:30 checksumLoad64 -> @nish.checksumLoad64
+  callee +65:11 crc32Step -> @nish.crc32Step
+  callee +65:27 checksumLoad64 -> @nish.checksumLoad64
+  callee +66:11 crc32Step -> @nish.crc32Step
+  callee +66:32 checksumLoad64 -> @nish.checksumLoad64
+  callee +67:11 crc32Step -> @nish.crc32Step
+  callee +67:32 checksumLoad64 -> @nish.checksumLoad64
+  callee +68:11 crc32Step -> @nish.crc32Step
+  callee +68:32 checksumLoad64 -> @nish.checksumLoad64
+  callee +69:11 crc32Step -> @nish.crc32Step
+  callee +69:32 checksumLoad64 -> @nish.checksumLoad64
+  local +73:9 whole: i32 (const)
+  callee +75:9 crc32Step -> @nish.crc32Step
+  callee +75:25 checksumLoad64 -> @nish.checksumLoad64
+function crc32(buf: u8[], off: i32, len: i32): i64 -> @nish.crc32 [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.Crc32.constructor nish.Crc32.ofRange
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.Crc32.ofRange#1
+  stackSites=1 stackLocals=0
+  callee +0:10 Crc32.ofRange -> @nish.Crc32.ofRange
+  callee +0:10 new Crc32 -> @nish.Crc32.constructor
+function adler32Update(adler: u32, buf: u8[], off: i32, len: i32): u32 -> @nish.adler32Update [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: adler len off
+  calls: nish.adler32Walk nish.checksumWindow
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.checksumWindow#1 nish.adler32Walk#1
+  stackSites=0 stackLocals=0
+  callee +0:3 checksumWindow -> @nish.checksumWindow
+  callee +1:10 adler32Walk -> @nish.adler32Walk
+function adler32Walk(adler: u32, buf: u8[], off: i32, len: i32): u32 -> @nish.adler32Walk
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  pointer buf: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 s1: u32 (let)
+  local +1:7 s2: u32 (let)
+  local +2:7 p: i32 (let)
+  local +4:9 end: i32 (const)
+  local +6:11 reach: i64 (const)
+  local +7:11 stop: i32 (const)
+function adler32(buf: u8[], off: i32, len: i32): i64 -> @nish.adler32 [exported]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: len off
+  calls: nish.adler32Walk
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.adler32Walk#1
+  stackSites=0 stackLocals=0
+  callee +0:16 adler32Walk -> @nish.adler32Walk
+function adler32Range(buf: u8[], off: i32, end: i32): i64 -> @nish.adler32Range [exported]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.adler32Walk
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.adler32Walk#1
+  stackSites=0 stackLocals=0
+  callee +0:16 adler32Walk -> @nish.adler32Walk
+module std/compress/inflate-reader.ts [package nish]
+import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
+import Crc32 from "nish/compress/checksum" -> struct Crc32
+import adler32Range from "nish/compress/checksum" -> function @nish.adler32Range
+import DEFLATE_ERR_OUTPUT_LIMIT from "nish/compress/deflate" -> const DEFLATE_ERR_OUTPUT_LIMIT
+import DEFLATE_ERR_TRAILING from "nish/compress/deflate" -> const DEFLATE_ERR_TRAILING
+import DEFLATE_ERR_TRUNCATED from "nish/compress/deflate" -> const DEFLATE_ERR_TRUNCATED
+import DEFLATE_ERR_WINDOW from "nish/compress/deflate" -> const DEFLATE_ERR_WINDOW
+import INFLATE_DONE from "nish/compress/deflate" -> const INFLATE_DONE
+import INFLATE_NEED_INPUT from "nish/compress/deflate" -> const INFLATE_NEED_INPUT
+import INFLATE_NEED_OUTPUT from "nish/compress/deflate" -> const INFLATE_NEED_OUTPUT
+import Inflater from "nish/compress/deflate" -> struct Inflater
+import GZIP_END from "nish/compress/gzip" -> const GZIP_END
+import GZIP_ERR_CRC from "nish/compress/gzip" -> const GZIP_ERR_CRC
+import GZIP_ERR_FINISHED from "nish/compress/gzip" -> const GZIP_ERR_FINISHED
+import GZIP_ERR_HEADER from "nish/compress/gzip" -> const GZIP_ERR_HEADER
+import GZIP_ERR_SIZE from "nish/compress/gzip" -> const GZIP_ERR_SIZE
+import GZIP_ERR_WINDOW from "nish/compress/gzip" -> const GZIP_ERR_WINDOW
+import GZIP_NEED_INPUT from "nish/compress/gzip" -> const GZIP_NEED_INPUT
+import GzipHeaderScan from "nish/compress/gzip" -> struct GzipHeaderScan
+import gzipReadHeader from "nish/compress/gzip" -> function @nish.gzipReadHeader
+import ZLIB_ERR_ADLER from "nish/compress/zlib" -> const ZLIB_ERR_ADLER
+import ZLIB_ERR_HEADER from "nish/compress/zlib" -> const ZLIB_ERR_HEADER
+import zlibCheckHeader from "nish/compress/zlib" -> function @nish.zlibCheckHeader
+struct InflateReader (class) size=96 align=8 exported
+  field inflater: Inflater index=0 offset=0 readonly
+  field scan: GzipHeaderScan index=1 offset=8 readonly
+  field input: u8[] index=2 offset=16 readonly
+  field output: u8[] index=3 offset=24 readonly
+  field crc: Crc32 | null index=4 offset=32 initialized
+  field limit: i64 index=5 offset=40 readonly
+  field left: i64 index=6 offset=48
+  field inStart: i32 index=7 offset=56 initialized
+  field inEnd: i32 index=8 offset=60 initialized
+  field readPos: i32 index=9 offset=64 initialized
+  field writePos: i32 index=10 offset=68 initialized
+  field histStart: i32 index=11 offset=72 initialized
+  field phase: i32 index=12 offset=76
+  field sum: u32 index=13 offset=80 initialized
+  field size: u32 index=14 offset=84 initialized
+  field more: boolean index=15 offset=88 initialized
+  field gzip: boolean index=16 offset=89 initialized
+  field member: boolean index=17 offset=90 initialized
+  field zlib: boolean index=18 offset=91 initialized
+  constructor -> @nish.InflateReader.constructor
+  method startGzip -> @nish.InflateReader.startGzip
+  method startZlib -> @nish.InflateReader.startZlib
+  method begin -> @nish.InflateReader.begin
+  method room -> @nish.InflateReader.room
+  method feed -> @nish.InflateReader.feed
+  method endInput -> @nish.InflateReader.endInput
+  method read -> @nish.InflateReader.read
+  method advance -> @nish.InflateReader.advance
+  method gzipHeader -> @nish.InflateReader.gzipHeader
+  method zlibHeader -> @nish.InflateReader.zlibHeader
+  method gzipStream -> @nish.InflateReader.gzipStream
+  method zlibStream -> @nish.InflateReader.zlibStream
+  method decode -> @nish.InflateReader.decode
+function inside(buf: u8[], off: i32, len: i32): boolean -> @nish.inside
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer buf: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function byteAt(buf: u8[], at: i64): i32 -> @nish.___std_compress_inflate_reader$.byteAt
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer buf: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 i: i32 (const)
+function wordAt(buf: u8[], at: i32, little: boolean): i64 -> @nish.___std_compress_inflate_reader$.wordAt
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.___std_compress_inflate_reader$.byteAt
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.___std_compress_inflate_reader$.byteAt#0
+  stackSites=0 stackLocals=0
+  local +0:7 value: i64 (let)
+  local +1:12 i: i32 (let)
+  local +2:11 step: i64 (const)
+  callee +4:34 byteAt -> @nish.___std_compress_inflate_reader$.byteAt
+function mixWord(buf: u8[], off: i32, word: u32): void -> @nish.mixWord
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: off word
+  pointer buf: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:7 w: u32 (let)
+  local -1:12 p: i32 (let)
+function carryCrc(crc: Crc32, sum: u32, buf: u8[], off: i32, end: i32): u32 -> @nish.carryCrc
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.mixWord
+  escaping: end off sum
+  calls: nish.Crc32.ofRange nish.mixWord
+  pointer crc: size=16 writesThrough=false captured=false passedTo=nish.Crc32.ofRange#0
+  pointer buf: size=0 writesThrough=true captured=false passedTo=nish.mixWord#0 nish.Crc32.ofRange#1 nish.mixWord#0
+  stackSites=0 stackLocals=0
+  callee +0:3 mixWord -> @nish.mixWord
+  local +1:9 fresh: u32 (const)
+  callee +1:28 Crc32.ofRange -> @nish.Crc32.ofRange
+  callee +2:3 mixWord -> @nish.mixWord
+  local +3:9 len: i64 (const)
+function carryAdler(sum: u32, buf: u8[], off: i32, end: i32): u32 -> @nish.carryAdler
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: end off
+  calls: nish.adler32Range
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.adler32Range#0
+  stackSites=0 stackLocals=0
+  local +0:9 fresh: u32 (const)
+  callee +0:28 adler32Range -> @nish.adler32Range
+  local +1:9 len: u32 (const)
+  local +2:9 before: u32 (const)
+  local +3:9 low: u32 (const)
+  local +4:9 high: u32 (const)
+function InflateReader.constructor(this: InflateReader, limit: i64): void -> @nish.InflateReader.constructor [exported constructor]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: limit
+  calls: nish.Inflater.constructor nish_alloc_struct
+  pointer this: size=96 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee +0:21 new Inflater -> @nish.Inflater.constructor
+function InflateReader.startGzip(this: InflateReader): void -> @nish.InflateReader.startGzip [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.Crc32.constructor nish.InflateReader.begin nish_alloc_struct
+  pointer this: size=96 writesThrough=true captured=false passedTo=nish.InflateReader.begin#0
+  stackSites=0 stackLocals=0
+  callee +0:18 new Crc32 -> @nish.Crc32.constructor
+  callee +2:5 InflateReader.begin -> @nish.InflateReader.begin
+function InflateReader.startZlib(this: InflateReader): void -> @nish.InflateReader.startZlib [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.InflateReader.begin
+  calls: nish.InflateReader.begin
+  pointer this: size=96 writesThrough=true captured=false passedTo=nish.InflateReader.begin#0
+  stackSites=0 stackLocals=0
+  callee +0:5 InflateReader.begin -> @nish.InflateReader.begin
+function InflateReader.begin(this: InflateReader, gzip: boolean): void -> @nish.InflateReader.begin [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: gzip
+  calls: nish.GzipHeaderScan.reset nish.Inflater.reset
+  pointer this: size=96 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee -2:5 Inflater.reset -> @nish.Inflater.reset
+  callee -1:5 GzipHeaderScan.reset -> @nish.GzipHeaderScan.reset
+function InflateReader.room(this: InflateReader): i32 -> @nish.InflateReader.room [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.tryCopyBytes
+  pointer this: size=96 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -4:13 n: i32 (const)
+  callee -3:12 tryCopyBytes -> @nish.tryCopyBytes
+function InflateReader.feed(this: InflateReader, src: u8[], off: i32, len: i32): i32 -> @nish.InflateReader.feed [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: len off
+  calls: nish.InflateReader.room nish.inside nish.tryCopyBytes
+  pointer this: size=96 writesThrough=true captured=false passedTo=nish.InflateReader.room#0
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.inside#0 nish.tryCopyBytes#2
+  stackSites=0 stackLocals=0
+  callee -14:10 inside -> @nish.inside
+  local -5:11 room: i32 (const)
+  callee -5:23 InflateReader.room -> @nish.InflateReader.room
+  local -4:11 take: i32 (const)
+  callee -3:10 tryCopyBytes -> @nish.tryCopyBytes
+function InflateReader.endInput(this: InflateReader): void -> @nish.InflateReader.endInput [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=96 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function InflateReader.read(this: InflateReader, out: u8[], at: i32, max: i32): i32 -> @nish.InflateReader.read [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: at max
+  calls: nish.InflateReader.advance nish.inside nish.tryCopyBytes
+  pointer this: size=96 writesThrough=true captured=false passedTo=nish.InflateReader.advance#0
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.inside#0 nish.tryCopyBytes#0
+  stackSites=0 stackLocals=0
+  callee -6:21 inside -> @nish.inside
+  local -2:13 code: i32 (const)
+  callee -2:25 InflateReader.advance -> @nish.InflateReader.advance
+  local +6:11 ready: i32 (const)
+  local +10:11 take: i32 (const)
+  callee +11:10 tryCopyBytes -> @nish.tryCopyBytes
+function InflateReader.advance(this: InflateReader): i32 -> @nish.InflateReader.advance [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:11
+  calls: nish.InflateReader.gzipHeader nish.InflateReader.gzipStream nish.InflateReader.zlibHeader nish.InflateReader.zlibStream nish.___std_compress_inflate_reader$.wordAt
+  pointer this: size=96 writesThrough=true captured=false passedTo=nish.InflateReader.gzipHeader#0 nish.InflateReader.zlibHeader#0 nish.InflateReader.gzipStream#0 nish.InflateReader.zlibStream#0
+  stackSites=0 stackLocals=0
+  local -7:13 avail: i64 (const)
+  local +3:15 code: i32 (const)
+  callee +3:39 InflateReader.gzipHeader -> @nish.InflateReader.gzipHeader
+  callee +3:59 InflateReader.zlibHeader -> @nish.InflateReader.zlibHeader
+  local +9:15 code: i32 (const)
+  callee +9:39 InflateReader.gzipStream -> @nish.InflateReader.gzipStream
+  callee +9:59 InflateReader.zlibStream -> @nish.InflateReader.zlibStream
+  callee +18:13 wordAt -> @nish.___std_compress_inflate_reader$.wordAt
+  callee +23:15 wordAt -> @nish.___std_compress_inflate_reader$.wordAt
+function InflateReader.gzipHeader(this: InflateReader): i32 -> @nish.InflateReader.gzipHeader [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.GzipHeaderScan.reset nish.Inflater.reset nish.gzipReadHeader
+  pointer this: size=96 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -10:11 crc: Crc32 | null (const)
+  local -9:11 next: i32 (const)
+  callee -8:40 gzipReadHeader -> @nish.gzipReadHeader
+  callee +1:5 GzipHeaderScan.reset -> @nish.GzipHeaderScan.reset
+  callee +2:5 Inflater.reset -> @nish.Inflater.reset
+function InflateReader.zlibHeader(this: InflateReader): i32 -> @nish.InflateReader.zlibHeader [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.___std_compress_inflate_reader$.byteAt nish.zlibCheckHeader
+  pointer this: size=96 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -8:11 code: i32 (const)
+  callee -7:42 zlibCheckHeader -> @nish.zlibCheckHeader
+  callee -7:58 byteAt -> @nish.___std_compress_inflate_reader$.byteAt
+  callee -7:81 byteAt -> @nish.___std_compress_inflate_reader$.byteAt
+function InflateReader.gzipStream(this: InflateReader): i32 -> @nish.InflateReader.gzipStream [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.InflateReader.decode nish.carryCrc
+  pointer this: size=96 writesThrough=true captured=false passedTo=nish.InflateReader.decode#0
+  stackSites=0 stackLocals=0
+  local -3:11 code: i32 (const)
+  callee -3:23 InflateReader.decode -> @nish.InflateReader.decode
+  local -2:11 crc: Crc32 | null (const)
+  callee +0:18 carryCrc -> @nish.carryCrc
+function InflateReader.zlibStream(this: InflateReader): i32 -> @nish.InflateReader.zlibStream [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.InflateReader.decode nish.carryAdler
+  pointer this: size=96 writesThrough=true captured=false passedTo=nish.InflateReader.decode#0
+  stackSites=0 stackLocals=0
+  local -2:11 code: i32 (const)
+  callee -2:23 InflateReader.decode -> @nish.InflateReader.decode
+  callee +0:18 carryAdler -> @nish.carryAdler
+function InflateReader.decode(this: InflateReader): i32 -> @nish.InflateReader.decode [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.Inflater.inflate nish.tryCopyBytes
+  pointer this: size=96 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -7:9 from: i32 (let)
+  local -4:13 shift: i32 (const)
+  callee -3:12 tryCopyBytes -> @nish.tryCopyBytes
+  local +5:11 inf: Inflater (const)
+  local +6:11 code: i32 (const)
+  callee +6:23 Inflater.inflate -> @nish.Inflater.inflate
+  local +20:11 made: i64 (const)
+  local +21:11 left: i64 (const)
 module std/compress/zlib.ts [package nish]
 import getU32BE from "nish/bytes" -> function @nish.getU32BE
 import adler32 from "nish/compress/checksum" -> function @nish.adler32
@@ -8090,6 +8104,9 @@ function zlibWindow(what: string, buf: u8[], off: i32, len: i32): void -> @nish.
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
   pointer buf: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function zlibCheckHeader(cmf: i32, flg: i32): i32 -> @nish.zlibCheckHeader [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function ZlibCompressor.constructor(this: ZlibCompressor, level: i32): void -> @nish.ZlibCompressor.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
@@ -8144,7 +8161,7 @@ function ZlibDecompressor.decompressRange(this: ZlibDecompressor, src: u8[], off
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Inflater.reset
   escaping: at end off
-  calls: nish.Inflater.inflateAll nish.Inflater.reset nish.adler32Range nish.getU32BE
+  calls: nish.Inflater.inflateAll nish.Inflater.reset nish.adler32Range nish.getU32BE nish.zlibCheckHeader
   pointer this: size=8 writesThrough=false captured=false
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.Inflater.inflateAll#1 nish.getU32BE#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.Inflater.inflateAll#4 nish.adler32Range#0
@@ -8152,19 +8169,19 @@ function ZlibDecompressor.decompressRange(this: ZlibDecompressor, src: u8[], off
   local +0:11 n: i32 (const)
   local +3:11 second: i32 (const)
   local +4:11 start: i32 (const)
-  local +8:11 cmf: i32 (const)
-  local +9:11 flg: i32 (const)
-  local +16:9 outEnd: i32 (let)
-  local +20:11 inf: Inflater (const)
-  callee +21:5 Inflater.reset -> @nish.Inflater.reset
-  local +22:11 r: i32 (const)
-  callee +22:20 Inflater.inflateAll -> @nish.Inflater.inflateAll
-  local +29:11 q: i32 (const)
-  local +33:11 want: u32 (const)
-  callee +33:23 getU32BE -> @nish.getU32BE
-  local +34:11 outPos: i32 (const)
-  local +36:11 got: i64 (const)
-  callee +36:22 adler32Range -> @nish.adler32Range
+  local +8:11 code: i32 (const)
+  callee +8:23 zlibCheckHeader -> @nish.zlibCheckHeader
+  local +12:9 outEnd: i32 (let)
+  local +16:11 inf: Inflater (const)
+  callee +17:5 Inflater.reset -> @nish.Inflater.reset
+  local +18:11 r: i32 (const)
+  callee +18:20 Inflater.inflateAll -> @nish.Inflater.inflateAll
+  local +25:11 q: i32 (const)
+  local +29:11 want: u32 (const)
+  callee +29:23 getU32BE -> @nish.getU32BE
+  local +30:11 outPos: i32 (const)
+  local +32:11 got: i64 (const)
+  callee +32:22 adler32Range -> @nish.adler32Range
 function zlibCompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, level: i32): i32 -> @nish.zlibCompress [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.ZlibCompressor.compress
@@ -17902,6 +17919,7 @@ import secret from "nish:secret" -> generic function secret
 import wipe from "nish:secret" -> generic function wipe
 import base64StdPadDecode from "nish/crypto/base64url" -> function @nish.base64StdPadDecode
 import base64StdPadEncode from "nish/crypto/base64url" -> function @nish.base64StdPadEncode
+import mldsa65Verify from "nish/crypto/mldsa" -> function @nish.mldsa65Verify
 import p256PublicKey from "nish/crypto/p256" -> function @nish.p256PublicKey
 import p256SignSha256 from "nish/crypto/p256" -> function @nish.p256SignSha256
 import p256VerifySha256 from "nish/crypto/p256" -> function @nish.p256VerifySha256
@@ -17918,11 +17936,13 @@ const X509_SIG_RSA_PKCS1_SHA512: i32 = 5 [exported]
 const X509_SIG_RSA_PSS: i32 = 6 [exported]
 const X509_SIG_ED25519: i32 = 7 [exported]
 const X509_SIG_RSA_PKCS1_SHA1: i32 = 8 [exported]
+const X509_SIG_ML_DSA_65: i32 = 9 [exported]
 const X509_KEY_UNKNOWN: i32 = 0 [exported]
 const X509_KEY_P256: i32 = 1 [exported]
 const X509_KEY_P384: i32 = 2 [exported]
 const X509_KEY_RSA: i32 = 3 [exported]
 const X509_KEY_ED25519: i32 = 4 [exported]
+const X509_KEY_ML_DSA_65: i32 = 5 [exported]
 const X509_HASH_SHA256: i32 = 1 [exported]
 const X509_HASH_SHA384: i32 = 2 [exported]
 const X509_HASH_SHA512: i32 = 3 [exported]
@@ -17933,6 +17953,8 @@ const X509_GN_OTHER: i32 = 4 [exported]
 const X509_KU_DIGITAL_SIGNATURE: i32 = 1 [exported]
 const X509_KU_KEY_CERT_SIGN: i32 = 32 [exported]
 const X509_KU_CRL_SIGN: i32 = 64 [exported]
+const X509_KU_ML_DSA_SIGNS: i32 = 99
+const X509_KU_ML_DSA_FORBIDS: i32 = 412
 const X509_MAX_COMMON_NAME: i32 = 64
 const X509_MAX_EXTENSIONS: i32 = 64
 const X509_NO_TIME: i64 = -1000000000000
@@ -18280,6 +18302,11 @@ function x509OidEd25519(): u8[] -> @nish.x509OidEd25519
   calls: nish.x509DerOidContents
   stackSites=1 stackLocals=0
   callee +0:36 x509DerOidContents -> @nish.x509DerOidContents
+function oidMlDsa65(): u8[] -> @nish.oidMlDsa65
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.x509DerOidContents
+  stackSites=1 stackLocals=0
+  callee +0:32 x509DerOidContents -> @nish.x509DerOidContents
 function x509OidNistHash(n: i32): u8[] -> @nish.x509OidNistHash
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: n
@@ -18391,10 +18418,10 @@ function x509PssParams(der: u8[], start: i32, end: i32): X509SigAlg -> @nish.x50
   callee +35:12 x509DerSmallInteger -> @nish.x509DerSmallInteger
 function x509SignatureAlgorithm(der: u8[], alg: X509DerElement): X509SigAlg -> @nish.x509SignatureAlgorithm
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=12
-  calls: nish.x509DerContentsAre nish.x509DerExpect nish.x509DerIsAlgorithm nish.x509DerIsAlgorithmNull nish.x509OidEcdsaSha256 nish.x509OidEcdsaSha384 nish.x509OidEd25519 nish.x509OidPkcs1 nish.x509PssParams nish_alloc_struct
-  pointer der: size=0 writesThrough=false captured=false passedTo=nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithm#0 nish.x509DerExpect#0 nish.x509DerContentsAre#0 nish.x509DerExpect#0 nish.x509PssParams#0
-  pointer alg: size=16 writesThrough=false captured=false passedTo=nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithm#1
-  stackSites=3 stackLocals=0
+  calls: nish.oidMlDsa65 nish.x509DerContentsAre nish.x509DerExpect nish.x509DerIsAlgorithm nish.x509DerIsAlgorithmNull nish.x509OidEcdsaSha256 nish.x509OidEcdsaSha384 nish.x509OidEd25519 nish.x509OidPkcs1 nish.x509PssParams nish_alloc_struct
+  pointer der: size=0 writesThrough=false captured=false passedTo=nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithm#0 nish.x509DerExpect#0 nish.x509DerContentsAre#0 nish.x509DerExpect#0 nish.x509PssParams#0
+  pointer alg: size=16 writesThrough=false captured=false passedTo=nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithm#1
+  stackSites=4 stackLocals=0
   local +0:9 out: X509SigAlg (const)
   callee +1:7 x509DerIsAlgorithm -> @nish.x509DerIsAlgorithm
   callee +1:36 x509OidEcdsaSha256 -> @nish.x509OidEcdsaSha256
@@ -18410,19 +18437,21 @@ function x509SignatureAlgorithm(der: u8[], alg: X509DerElement): X509SigAlg -> @
   callee +11:47 x509OidPkcs1 -> @nish.x509OidPkcs1
   callee +13:14 x509DerIsAlgorithm -> @nish.x509DerIsAlgorithm
   callee +13:43 x509OidEd25519 -> @nish.x509OidEd25519
-  local +16:11 id: X509DerElement | null (const)
-  callee +16:39 x509DerExpect -> @nish.x509DerExpect
-  callee +17:24 x509DerContentsAre -> @nish.x509DerContentsAre
-  callee +17:52 x509OidPkcs1 -> @nish.x509OidPkcs1
-  local +19:13 params: X509DerElement | null (const)
-  callee +19:45 x509DerExpect -> @nish.x509DerExpect
-  callee +21:16 x509PssParams -> @nish.x509PssParams
+  callee +15:14 x509DerIsAlgorithm -> @nish.x509DerIsAlgorithm
+  callee +15:43 oidMlDsa65 -> @nish.oidMlDsa65
+  local +18:11 id: X509DerElement | null (const)
+  callee +18:39 x509DerExpect -> @nish.x509DerExpect
+  callee +19:24 x509DerContentsAre -> @nish.x509DerContentsAre
+  callee +19:52 x509OidPkcs1 -> @nish.x509OidPkcs1
+  local +21:13 params: X509DerElement | null (const)
+  callee +21:45 x509DerExpect -> @nish.x509DerExpect
+  callee +23:16 x509PssParams -> @nish.x509PssParams
 function x509KeyType(der: u8[], alg: X509DerElement): i32 -> @nish.x509KeyType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish.x509DerIsAlgorithm nish.x509DerIsAlgorithmNull nish.x509OidEcPublicKey nish.x509OidEd25519 nish.x509OidPkcs1 nish.x509OidPrime256v1 nish.x509OidSecp384r1 nish_arena_mark nish_arena_release
-  pointer der: size=0 writesThrough=false captured=false passedTo=nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithm#0
-  pointer alg: size=16 writesThrough=false captured=false passedTo=nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithm#1
-  stackSites=1 stackLocals=0
+  calls: nish.oidMlDsa65 nish.x509DerIsAlgorithm nish.x509DerIsAlgorithmNull nish.x509OidEcPublicKey nish.x509OidEd25519 nish.x509OidPkcs1 nish.x509OidPrime256v1 nish.x509OidSecp384r1 nish_arena_mark nish_arena_release
+  pointer der: size=0 writesThrough=false captured=false passedTo=nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithmNull#0 nish.x509DerIsAlgorithm#0 nish.x509DerIsAlgorithm#0
+  pointer alg: size=16 writesThrough=false captured=false passedTo=nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithmNull#1 nish.x509DerIsAlgorithm#1 nish.x509DerIsAlgorithm#1
+  stackSites=2 stackLocals=0
   callee +0:7 x509DerIsAlgorithm -> @nish.x509DerIsAlgorithm
   callee +0:36 x509OidEcPublicKey -> @nish.x509OidEcPublicKey
   callee +0:58 x509OidPrime256v1 -> @nish.x509OidPrime256v1
@@ -18433,6 +18462,8 @@ function x509KeyType(der: u8[], alg: X509DerElement): i32 -> @nish.x509KeyType
   callee +6:40 x509OidPkcs1 -> @nish.x509OidPkcs1
   callee +9:7 x509DerIsAlgorithm -> @nish.x509DerIsAlgorithm
   callee +9:36 x509OidEd25519 -> @nish.x509OidEd25519
+  callee +12:7 x509DerIsAlgorithm -> @nish.x509DerIsAlgorithm
+  callee +12:36 oidMlDsa65 -> @nish.oidMlDsa65
 function x509DerUnsignedPadded(der: u8[], e: X509DerElement, width: i32): u8[] | null -> @nish.x509DerUnsignedPadded
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.x509DerIntegerMinimal nish.x509DerOctet nish.x509DerSize nish_array_grow
@@ -19244,6 +19275,18 @@ function x509VerifySignature(cert: X509Certificate, issuer: X509Certificate): bo
   local +0:9 rs: u8[] | null (const)
   callee +0:27 x509DerSignatureRS -> @nish.x509DerSignatureRS
   callee +4:10 p256VerifySha256 -> @nish.p256VerifySha256
+function x509VerifyMlDsa65(cert: X509Certificate, issuer: X509Certificate): boolean -> @nish.x509VerifyMlDsa65 [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.mldsa65Verify
+  calls: nish.mldsa65Verify
+  pointer cert: size=184 writesThrough=false captured=false
+  pointer issuer: size=184 writesThrough=false captured=false
+  stackSites=1 stackLocals=0
+  callee +0:3 mldsa65Verify -> @nish.mldsa65Verify
+function x509MlDsaKeyUsageSound(cert: X509Certificate): boolean -> @nish.x509MlDsaKeyUsageSound [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer cert: size=184 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function x509MintExtensions(): u8[] -> @nish.x509MintExtensions
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -19530,6 +19573,224 @@ function base64StdPadDecodeRange(text: u8[], start: i32, length: i32, out: u8[],
   local +27:11 v: i32 (const)
   callee +27:20 base64StdPadSextetOf -> @nish.base64StdPadSextetOf
   callee +34:11 base64Put -> @nish.base64Put
+module std/crypto/mldsa.ts [package nish]
+import Shake128 from "nish/crypto/sha3" -> struct Shake128
+import Shake256 from "nish/crypto/sha3" -> struct Shake256
+const MLDSA65_PUBLIC_KEY_SIZE: i32 = 1952 [exported]
+const MLDSA65_SIGNATURE_SIZE: i32 = 3309 [exported]
+const MLDSA_Q: u32 = 8380417
+const MLDSA_K: i32 = 6
+const MLDSA_L: i32 = 5
+const MLDSA_OMEGA: i32 = 55
+const MLDSA_BETA: u32 = 196
+const MLDSA_GAMMA1: u32 = 524288
+const MLDSA_GAMMA2: u32 = 261888
+const MLDSA_STEP: u32 = 523776
+const MLDSA_C_BYTES: i32 = 48
+const MLDSA_HINT_AT: i32 = 3248
+function zetaTable(): u32[] -> @nish.zetaTable
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function csub(r: u32): u32 -> @nish.csub
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: r
+  stackSites=0 stackLocals=0
+function reduce(p: u64): u32 -> @nish.reduce
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.csub
+  stackSites=0 stackLocals=0
+  local +0:9 m: u32 (const)
+  callee +1:10 csub -> @nish.csub
+function mul(a: u32, b: u32): u32 -> @nish.mul
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.reduce
+  stackSites=0 stackLocals=0
+  callee +0:38 reduce -> @nish.reduce
+function ntt(zetas: u32[], f: u32[], o: u32): void -> @nish.ntt
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:11
+  calls: nish.csub nish.mul
+  pointer zetas: size=0 writesThrough=false captured=false
+  pointer f: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -11:7 i: u32 (let)
+  local -10:12 layer: u32 (let)
+  local -9:11 len: u32 (const)
+  local -8:14 start: u32 (let)
+  local -7:13 zeta: u32 (const)
+  local -5:16 j: u32 (let)
+  local -4:15 lo: u32 (const)
+  local -3:15 hi: u32 (const)
+  local -1:17 t: u32 (const)
+  callee -1:26 mul -> @nish.mul
+  callee +0:19 csub -> @nish.csub
+  callee +1:19 csub -> @nish.csub
+function invNtt(zetas: u32[], f: u32[]): void -> @nish.invNtt
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:11
+  calls: nish.csub nish.mul
+  pointer zetas: size=0 writesThrough=false captured=false
+  pointer f: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -10:7 i: u32 (let)
+  local -9:12 layer: u32 (let)
+  local -8:11 len: u32 (const)
+  local -7:14 start: u32 (let)
+  local -6:13 zeta: u32 (const)
+  local -4:16 lo: u32 (let)
+  local -3:15 hi: u32 (const)
+  local -1:17 t: u32 (const)
+  callee +0:19 csub -> @nish.csub
+  callee +2:19 mul -> @nish.mul
+  local +7:12 j: i32 (let)
+  callee +8:12 mul -> @nish.mul
+function expandA(xof: Shake128, block: u8[], rho: u8[], row: i32, column: i32, out: u32[]): void -> @nish.expandA
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  calls: nish.Shake128.absorb nish.Shake128.reset nish.Shake128.squeezeInto
+  pointer xof: size=8 writesThrough=false captured=false passedTo=nish.Shake128.reset#0 nish.Shake128.absorb#0 nish.Shake128.absorb#0 nish.Shake128.squeezeInto#0
+  pointer block: size=0 writesThrough=true captured=false passedTo=nish.Shake128.squeezeInto#1
+  pointer rho: size=0 writesThrough=false captured=false passedTo=nish.Shake128.absorb#1
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=1 stackLocals=0
+  callee -9:3 Shake128.reset -> @nish.Shake128.reset
+  callee -8:3 Shake128.absorb -> @nish.Shake128.absorb
+  callee -7:3 Shake128.absorb -> @nish.Shake128.absorb
+  local -6:7 n: i32 (let)
+  callee -4:5 Shake128.squeezeInto -> @nish.Shake128.squeezeInto
+  local -3:14 p: i32 (let)
+  local -2:13 v: u32 (const)
+function sampleInBall(xof: Shake256, cTilde: u8[]): u32[] -> @nish.sampleInBall
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Shake256.reset
+  calls: nish.Shake256.absorb nish.Shake256.reset nish.Shake256.squeezeInto
+  pointer xof: size=8 writesThrough=false captured=false passedTo=nish.Shake256.reset#0 nish.Shake256.absorb#0 nish.Shake256.squeezeInto#0 nish.Shake256.squeezeInto#0
+  pointer cTilde: size=0 writesThrough=false captured=false passedTo=nish.Shake256.absorb#1
+  stackSites=1 stackLocals=1
+  local +0:9 c: u32[] (const)
+  local +1:9 bytes: u8[] (const)
+  callee +2:3 Shake256.reset -> @nish.Shake256.reset
+  callee +3:3 Shake256.absorb -> @nish.Shake256.absorb
+  callee +4:3 Shake256.squeezeInto -> @nish.Shake256.squeezeInto
+  local +5:7 signs: u64 (let)
+  local +6:7 shift: u64 (let)
+  local +7:14 byte: u8 (const)
+  local +11:7 i: u32 (let)
+  callee +13:5 Shake256.squeezeInto -> @nish.Shake256.squeezeInto
+  local +14:16 byte: u8 (const)
+  local +15:13 j: u32 (const)
+function readHints(sig: u8[], hints: u8[]): boolean -> @nish.readHints
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  pointer sig: size=0 writesThrough=false captured=false
+  pointer hints: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -16:7 index: i32 (let)
+  local -15:12 row: i32 (let)
+  local -14:11 at: i32 (const)
+  local -13:11 limit: i32 (const)
+  local -9:9 last: i32 (let)
+  local -7:13 position: i32 (const)
+  local -2:13 flag: i32 (const)
+function readZ(sig: u8[], z: u32[]): boolean -> @nish.readZ
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.csub nish.zTooLarge
+  pointer sig: size=0 writesThrough=false captured=false
+  pointer z: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -8:7 p: i32 (let)
+  local -7:12 i: i32 (let)
+  local -6:11 mid: u32 (const)
+  local -5:11 a: u32 (const)
+  local -4:11 b: u32 (const)
+  callee -3:9 zTooLarge -> @nish.zTooLarge
+  callee -3:25 zTooLarge -> @nish.zTooLarge
+  callee +0:12 csub -> @nish.csub
+  callee +1:16 csub -> @nish.csub
+function zTooLarge(bits: u32): boolean -> @nish.zTooLarge
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function readT1(pub: u8[], row: i32, out: u32[]): void -> @nish.readT1
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer pub: size=0 writesThrough=false captured=false
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -5:7 p: i32 (let)
+  local -4:12 i: i32 (let)
+  local -3:11 b1: u32 (const)
+  local -2:11 b2: u32 (const)
+  local -1:11 b3: u32 (const)
+function useHint(hint: u8, r: u32): u32 -> @nish.useHint
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 r1: u32 (const)
+function mldsa65Verify(pub: u8[], msg: u8[], ctx: u8[], sig: u8[]): boolean -> @nish.mldsa65Verify [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.sampleInBall
+  calls: nish.Shake128.constructor nish.Shake256.absorb nish.Shake256.constructor nish.Shake256.reset nish.Shake256.squeezeInto nish.expandA nish.invNtt nish.ntt nish.readHints nish.readT1 nish.readZ nish.reduce nish.sampleInBall nish.useHint nish.zetaTable
+  pointer pub: size=0 writesThrough=false captured=false passedTo=nish.Shake256.absorb#1 nish.readT1#0
+  pointer msg: size=0 writesThrough=false captured=false passedTo=nish.Shake256.absorb#1
+  pointer ctx: size=0 writesThrough=false captured=false passedTo=nish.Shake256.absorb#1
+  pointer sig: size=0 writesThrough=false captured=false passedTo=nish.readHints#0 nish.readZ#0
+  stackSites=13 stackLocals=12
+  local +0:9 hints: u8[] (const)
+  local +1:9 z: u32[] (const)
+  callee +2:8 readHints -> @nish.readHints
+  callee +2:34 readZ -> @nish.readZ
+  local +5:9 cTilde: u8[] (const)
+  local +6:12 i: i32 (let)
+  local +9:9 zetas: u32[] (const)
+  callee +9:24 zetaTable -> @nish.zetaTable
+  local +10:9 hash: Shake256 (const)
+  callee +10:26 new Shake256 -> @nish.Shake256.constructor
+  local +11:9 c: u32[] (const)
+  callee +11:20 sampleInBall -> @nish.sampleInBall
+  callee +12:3 ntt -> @nish.ntt
+  local +13:12 s: i32 (let)
+  callee +14:5 ntt -> @nish.ntt
+  local +18:9 mu: u8[] (const)
+  callee +19:3 Shake256.reset -> @nish.Shake256.reset
+  callee +20:3 Shake256.absorb -> @nish.Shake256.absorb
+  callee +21:3 Shake256.squeezeInto -> @nish.Shake256.squeezeInto
+  callee +22:3 Shake256.reset -> @nish.Shake256.reset
+  callee +23:3 Shake256.absorb -> @nish.Shake256.absorb
+  callee +24:3 Shake256.absorb -> @nish.Shake256.absorb
+  callee +25:3 Shake256.absorb -> @nish.Shake256.absorb
+  callee +26:3 Shake256.absorb -> @nish.Shake256.absorb
+  callee +27:3 Shake256.squeezeInto -> @nish.Shake256.squeezeInto
+  callee +30:3 Shake256.reset -> @nish.Shake256.reset
+  callee +31:3 Shake256.absorb -> @nish.Shake256.absorb
+  local +32:9 xof: Shake128 (const)
+  callee +32:25 new Shake128 -> @nish.Shake128.constructor
+  local +33:9 block: u8[] (const)
+  local +34:9 rho: u8[] (const)
+  local +35:12 i: i32 (let)
+  local +38:9 a: u32[] (const)
+  local +39:9 w: u32[] (const)
+  local +40:9 packed: u8[] (const)
+  local +41:9 sums: u64[] (const)
+  local +42:12 r: i32 (let)
+  callee +43:5 readT1 -> @nish.readT1
+  callee +44:5 ntt -> @nish.ntt
+  local +47:14 j: i32 (let)
+  local +50:14 s: i32 (let)
+  callee +51:7 expandA -> @nish.expandA
+  local +52:11 at: u32 (let)
+  local +53:16 j: i32 (let)
+  local +58:14 j: i32 (let)
+  callee +59:14 reduce -> @nish.reduce
+  callee +61:5 invNtt -> @nish.invNtt
+  local +62:9 at: u32 (let)
+  local +63:14 j: i32 (let)
+  callee +64:14 useHint -> @nish.useHint
+  local +67:9 j: i32 (let)
+  local +68:14 b: i32 (let)
+  callee +72:5 Shake256.absorb -> @nish.Shake256.absorb
+  local +74:9 expected: u8[] (const)
+  callee +75:3 Shake256.squeezeInto -> @nish.Shake256.squeezeInto
+  local +76:12 i: i32 (let)
 module std/crypto/p256.ts [package nish]
 import Secret from "nish:secret" -> generic class Secret
 import expose from "nish:secret" -> generic function expose
@@ -44787,6 +45048,7 @@ function p384VerifySha384(pub: u8[], msg: u8[], sig: u8[]): boolean -> @nish.p38
 module std/crypto/pki.ts [package nish]
 import ed25519Verify from "nish/crypto/ed25519" -> function @nish.ed25519Verify
 import ED25519_PUBLIC_KEY_SIZE from "nish/crypto/ed25519" -> const ED25519_PUBLIC_KEY_SIZE
+import MLDSA65_PUBLIC_KEY_SIZE from "nish/crypto/mldsa" -> const MLDSA65_PUBLIC_KEY_SIZE
 import p256Verify from "nish/crypto/p256" -> function @nish.p256Verify
 import P256_POINT_SIZE from "nish/crypto/p256" -> const P256_POINT_SIZE
 import p384Verify from "nish/crypto/p384" -> function @nish.p384Verify
@@ -44807,6 +45069,7 @@ import X509_GN_DIR from "nish/crypto/x509" -> const X509_GN_DIR
 import X509_GN_DNS from "nish/crypto/x509" -> const X509_GN_DNS
 import X509_GN_IP from "nish/crypto/x509" -> const X509_GN_IP
 import X509_KEY_ED25519 from "nish/crypto/x509" -> const X509_KEY_ED25519
+import X509_KEY_ML_DSA_65 from "nish/crypto/x509" -> const X509_KEY_ML_DSA_65
 import X509_KEY_P256 from "nish/crypto/x509" -> const X509_KEY_P256
 import X509_KEY_P384 from "nish/crypto/x509" -> const X509_KEY_P384
 import X509_KEY_RSA from "nish/crypto/x509" -> const X509_KEY_RSA
@@ -44816,14 +45079,17 @@ import X509_MAX_SERIAL from "nish/crypto/x509" -> const X509_MAX_SERIAL
 import X509_SIG_ECDSA_SHA256 from "nish/crypto/x509" -> const X509_SIG_ECDSA_SHA256
 import X509_SIG_ECDSA_SHA384 from "nish/crypto/x509" -> const X509_SIG_ECDSA_SHA384
 import X509_SIG_ED25519 from "nish/crypto/x509" -> const X509_SIG_ED25519
+import X509_SIG_ML_DSA_65 from "nish/crypto/x509" -> const X509_SIG_ML_DSA_65
 import X509_SIG_RSA_PKCS1_SHA256 from "nish/crypto/x509" -> const X509_SIG_RSA_PKCS1_SHA256
 import X509_SIG_RSA_PKCS1_SHA384 from "nish/crypto/x509" -> const X509_SIG_RSA_PKCS1_SHA384
 import X509_SIG_RSA_PKCS1_SHA512 from "nish/crypto/x509" -> const X509_SIG_RSA_PKCS1_SHA512
 import X509_SIG_RSA_PSS from "nish/crypto/x509" -> const X509_SIG_RSA_PSS
 import x509DerSignatureRSWidth from "nish/crypto/x509" -> function @nish.x509DerSignatureRSWidth
+import x509MlDsaKeyUsageSound from "nish/crypto/x509" -> function @nish.x509MlDsaKeyUsageSound
 import x509NameEqual from "nish/crypto/x509" -> function @nish.x509NameEqual
 import x509NameIsPrefix from "nish/crypto/x509" -> function @nish.x509NameIsPrefix
 import x509ParseCertificate from "nish/crypto/x509" -> function @nish.x509ParseCertificate
+import x509VerifyMlDsa65 from "nish/crypto/x509" -> function @nish.x509VerifyMlDsa65
 import Map from "nish/collections" -> generic class Map
 const PKI_OK: i32 = 0 [exported]
 const PKI_ERR_MALFORMED: i32 = 1 [exported]
@@ -45081,15 +45347,16 @@ function pkiEcdsaCode(cert: X509Certificate, issuer: X509Certificate): i32 -> @n
 function pkiSignatureCode(cert: X509Certificate, issuer: X509Certificate): i32 -> @nish.pkiSignatureCode
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.pkiEcdsaCode
-  calls: nish.ed25519Verify nish.pkiEcdsaCode nish.pkiRsaCode
-  pointer cert: size=184 writesThrough=false captured=false passedTo=nish.pkiEcdsaCode#0 nish.pkiRsaCode#0
-  pointer issuer: size=184 writesThrough=false captured=false passedTo=nish.pkiEcdsaCode#1 nish.pkiRsaCode#1
+  calls: nish.ed25519Verify nish.pkiEcdsaCode nish.pkiRsaCode nish.x509VerifyMlDsa65
+  pointer cert: size=184 writesThrough=false captured=false passedTo=nish.pkiEcdsaCode#0 nish.x509VerifyMlDsa65#0 nish.pkiRsaCode#0
+  pointer issuer: size=184 writesThrough=false captured=false passedTo=nish.pkiEcdsaCode#1 nish.x509VerifyMlDsa65#1 nish.pkiRsaCode#1
   stackSites=0 stackLocals=0
   local +0:9 alg: i32 (const)
   local +1:9 key: i32 (const)
   callee +4:9 pkiEcdsaCode -> @nish.pkiEcdsaCode
   callee +12:7 ed25519Verify -> @nish.ed25519Verify
-  callee +22:35 pkiRsaCode -> @nish.pkiRsaCode
+  callee +20:12 x509VerifyMlDsa65 -> @nish.x509VerifyMlDsa65
+  callee +28:35 pkiRsaCode -> @nish.pkiRsaCode
 function pkiVerifySignature(cert: X509Certificate, issuer: X509Certificate): boolean -> @nish.pkiVerifySignature [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.pkiSignatureCode
@@ -45271,23 +45538,24 @@ function pkiIssuerCode(s: PkiSearch, child: X509Certificate, cand: X509Certifica
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.pkiIsDistrusted
   escaping: root
-  calls: nish.pkiCheckSignature nish.pkiConstraintsCode nish.pkiCriticalitySound nish.pkiIsDistrusted nish.pkiKeyIdsCode nish.pkiSelfIssued nish.pkiTimeCode
+  calls: nish.pkiCheckSignature nish.pkiConstraintsCode nish.pkiCriticalitySound nish.pkiIsDistrusted nish.pkiKeyIdsCode nish.pkiSelfIssued nish.pkiTimeCode nish.x509MlDsaKeyUsageSound
   pointer s: size=64 writesThrough=true captured=false passedTo=nish.pkiConstraintsCode#0 nish.pkiCheckSignature#0
   pointer child: size=184 writesThrough=false captured=false passedTo=nish.pkiCheckSignature#1
-  pointer cand: size=184 writesThrough=false captured=false passedTo=nish.pkiIsDistrusted#1 nish.pkiTimeCode#0 nish.pkiCriticalitySound#0 nish.pkiConstraintsCode#1 nish.pkiCheckSignature#2 nish.pkiKeyIdsCode#0
+  pointer cand: size=184 writesThrough=false captured=false passedTo=nish.pkiIsDistrusted#1 nish.pkiTimeCode#0 nish.pkiCriticalitySound#0 nish.x509MlDsaKeyUsageSound#0 nish.pkiConstraintsCode#1 nish.pkiCheckSignature#2 nish.pkiKeyIdsCode#0
   stackSites=0 stackLocals=0
   callee +0:7 pkiIsDistrusted -> @nish.pkiIsDistrusted
   local +3:9 time: i32 (const)
   callee +3:21 pkiTimeCode -> @nish.pkiTimeCode
   callee +16:28 pkiCriticalitySound -> @nish.pkiCriticalitySound
-  local +28:9 below: u32 (let)
-  local +29:14 i: i32 (let)
-  callee +30:12 pkiSelfIssued -> @nish.pkiSelfIssued
-  local +38:9 names: i32 (const)
-  callee +38:22 pkiConstraintsCode -> @nish.pkiConstraintsCode
-  local +42:9 signature: i32 (const)
-  callee +42:26 pkiCheckSignature -> @nish.pkiCheckSignature
-  callee +43:45 pkiKeyIdsCode -> @nish.pkiKeyIdsCode
+  callee +22:17 x509MlDsaKeyUsageSound -> @nish.x509MlDsaKeyUsageSound
+  local +31:9 below: u32 (let)
+  local +32:14 i: i32 (let)
+  callee +33:12 pkiSelfIssued -> @nish.pkiSelfIssued
+  local +41:9 names: i32 (const)
+  callee +41:22 pkiConstraintsCode -> @nish.pkiConstraintsCode
+  local +45:9 signature: i32 (const)
+  callee +45:26 pkiCheckSignature -> @nish.pkiCheckSignature
+  callee +46:45 pkiKeyIdsCode -> @nish.pkiKeyIdsCode
 function pkiIsDistrusted(store: PkiTrustStore, cert: X509Certificate): boolean -> @nish.pkiIsDistrusted
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sha256
@@ -45368,16 +45636,17 @@ function pkiSubscriberKeyCode(leaf: X509Certificate): i32 -> @nish.pkiSubscriber
   callee +2:26 rsaParsePublicKeyBits -> @nish.rsaParsePublicKeyBits
 function pkiLeafProfileCode(leaf: X509Certificate): i32 -> @nish.pkiLeafProfileCode
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.pkiCriticalitySound nish.pkiSanDnsSound nish.pkiSelfIssued nish.pkiSerialSound nish.pkiSubscriberKeyCode
-  pointer leaf: size=184 writesThrough=false captured=false passedTo=nish.pkiSubscriberKeyCode#0 nish.pkiSerialSound#0 nish.pkiSelfIssued#0 nish.pkiCriticalitySound#0
+  calls: nish.pkiCriticalitySound nish.pkiSanDnsSound nish.pkiSelfIssued nish.pkiSerialSound nish.pkiSubscriberKeyCode nish.x509MlDsaKeyUsageSound
+  pointer leaf: size=184 writesThrough=false captured=false passedTo=nish.x509MlDsaKeyUsageSound#0 nish.pkiSubscriberKeyCode#0 nish.pkiSerialSound#0 nish.pkiSelfIssued#0 nish.pkiCriticalitySound#0
   stackSites=0 stackLocals=0
-  local +0:9 key: i32 (const)
-  callee +0:20 pkiSubscriberKeyCode -> @nish.pkiSubscriberKeyCode
-  callee +4:8 pkiSerialSound -> @nish.pkiSerialSound
-  callee +4:56 pkiSelfIssued -> @nish.pkiSelfIssued
-  callee +4:81 pkiCriticalitySound -> @nish.pkiCriticalitySound
-  local +11:14 d: string (const)
-  callee +12:10 pkiSanDnsSound -> @nish.pkiSanDnsSound
+  callee +0:8 x509MlDsaKeyUsageSound -> @nish.x509MlDsaKeyUsageSound
+  local +9:9 key: i32 (const)
+  callee +9:20 pkiSubscriberKeyCode -> @nish.pkiSubscriberKeyCode
+  callee +13:8 pkiSerialSound -> @nish.pkiSerialSound
+  callee +13:56 pkiSelfIssued -> @nish.pkiSelfIssued
+  callee +13:81 pkiCriticalitySound -> @nish.pkiCriticalitySound
+  local +20:14 d: string (const)
+  callee +21:10 pkiSanDnsSound -> @nish.pkiSanDnsSound
 function pkiLeafCode(leaf: X509Certificate, hostname: string, nowMs: i64): i32 -> @nish.pkiLeafCode
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: hostname nowMs

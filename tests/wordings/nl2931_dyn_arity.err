@@ -1,0 +1,1 @@
+`Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>`

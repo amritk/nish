@@ -6900,6 +6900,7 @@ export const gatheredGuardSections = () => {
       "features/compat/defaults.ts markOptional": parsed,
       "features/compat/overloads.ts recordOverloads":
         "drops signatures that have no body, and every statement kept stays under the same parent",
+      "features/dyn/dispatch.ts recordDynSite": fresh,
       "features/failure/failure.ts checkNewError": { via: "callTemplate" },
       "features/failure/failure.ts query": { via: "callTemplate" },
       "features/failure/failure.ts rewrite": { via: "callTemplate" },

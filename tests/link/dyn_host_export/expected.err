@@ -1,0 +1,1 @@
+main.ts:5:24: error: Parameter `s` of `areaOf` is a `Dyn<Shape>`: C cannot hold it, because its tag is an index this program's dispatchers read, not a type C can name

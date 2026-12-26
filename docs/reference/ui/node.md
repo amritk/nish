@@ -124,6 +124,7 @@ class Ui
 | `readonly layout: Layout` | Where each node is, and what measures a node without children. |
 | `readonly rt: Rt` | The graph its bindings are on. |
 | `column(): UiNode` | Makes a node whose children are one below the other. |
+| `font(face: Face): void` | Sets the font of each text that `text` makes from here on. The nodes there are keep theirs. |
 | `image(w: i32, h: i32): UiNode` | Makes a node that shows an image. Unless its size is set, it is as large as the image. With only one of the two set, or limited, the other follows, so it keeps its shape. |
 | `row(): UiNode` | Makes a node whose children are side by side. |
 | `text(s: string): UiNode` | Makes a node that shows a text. |
@@ -146,6 +147,7 @@ class UiNode
 | `readonly children: UiNode[]` | The nodes in this one, in order. |
 | `click: Handler \| null` | The handler `onClick` set. |
 | `error: UiError` | Why the first setter that was refused was. |
+| `face: Face \| null` | The font of the text. With `null`, which is how a node of a `Ui` without a font starts, the text is on one line in `nish/raster`'s font. |
 | `fill: i32` | The colour behind the content. Below 0, what is under the node shows there. |
 | `fontPx: i32` | The font size. |
 | `gapPx: i32` | What `gap` was last given. |
@@ -154,6 +156,7 @@ class UiNode
 | `isChecked: boolean` | Whether the node looks checked. |
 | `isPressed: boolean` | Whether the node looks pressed. |
 | `isRow: boolean` | Whether the children are side by side. Otherwise they are one below the other. |
+| `lineLimit: i32` | What `maxLines` was last given: 0 for as many lines as the text takes. |
 | `mark: Mark` | What the node waits for. A frame clears it. |
 | `paddingPx: i32` | What `padding` was last given. |
 | `parent: UiNode \| null` | The node that holds this one. |
@@ -242,6 +245,7 @@ class UiNode
 | `flexRowReverse(): UiNode` | Puts the children side by side, from right to left. |
 | `flexWrap(): UiNode` | Starts a new line of children where the next one does not fit. |
 | `flexWrapReverse(): UiNode` | As `flexWrap`, with each new line before the last one. |
+| `font(face: Face): UiNode` | Sets the font of the text, which then breaks into lines where the node ends. Each node of a tree can have its own. |
 | `fontSize(v: i32): UiNode` | Sets the font size. |
 | `gap(v: i32): UiNode` | Sets the space between two children, along the line and across it. |
 | `gapX(v: i32): UiNode` | Sets the space between two children that are side by side. |
@@ -278,6 +282,7 @@ class UiNode
 | `maxHeight(v: i32): UiNode` | Sets the most height. |
 | `maxHeightNone(): UiNode` | Sets no limit to the height. This is how a node starts. |
 | `maxHeightPct(p: f64): UiNode` | Sets the most height as a share of the parent's content. |
+| `maxLines(v: i32): UiNode` | Limits how many lines a text has. One that needs more ends in an ellipsis. It changes nothing for a node without a font, whose text is on one line. |
 | `maxWidth(v: i32): UiNode` | Sets the most width. |
 | `maxWidthNone(): UiNode` | Sets no limit to the width. This is how a node starts. |
 | `maxWidthPct(p: f64): UiNode` | Sets the most width as a share of the parent's content. |

@@ -241,7 +241,12 @@ const examplesOf = (generate, name, document, reduced, refused) => {
   const rows = left.flatMap(({ value }, i) =>
     value.map((example) => ({ name: root, text: JSON.stringify({ [`example${i}`]: example }) }))
   )
-  return { module: { name: root, text: run.text }, rows, total, error: run.status === 0 ? null : run.stderr }
+  return {
+    module: { name: root, text: run.text, flags: [] },
+    rows,
+    total,
+    error: run.status === 0 ? null : run.stderr,
+  }
 }
 
 /**
@@ -333,7 +338,7 @@ export const readDocuments = ({ nish, here, work, update, fail, instance }) => {
     if (!accepted) {
       continue
     }
-    modules.push({ name: `document-${name}`, text: first.text, classes })
+    modules.push({ name: `document-${name}`, text: first.text, classes, flags })
     let decodes = classes[0]
     const rows = []
     for (const line of fs.readFileSync(path.join(dir, "instances.txt"), "utf8").split("\n")) {

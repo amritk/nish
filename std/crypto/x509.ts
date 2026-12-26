@@ -23,7 +23,8 @@
  * profile and its extensions), RFC 7468 (PEM's textual encoding), RFC 5915 and
  * RFC 5208/5958 (the SEC1 and PKCS#8 private-key structures), RFC 5480 (the
  * elliptic-curve key identifiers), RFC 5758 (ECDSA with SHA-2), RFC 4055 (RSA
- * PKCS#1 v1.5 and RSASSA-PSS identifiers) and RFC 8410 (Ed25519).
+ * PKCS#1 v1.5 and RSASSA-PSS identifiers), RFC 8410 (Ed25519) and RFC 9881
+ * (ML-DSA, of which only the ML-DSA-65 parameter set is named here).
  *
  * **DER is read strictly.** X.690 §10 leaves one encoding per value, and a
  * reader that accepts a second spelling gives a certificate two identities
@@ -112,6 +113,7 @@
  */
 import { Secret, secret, wipe } from "nish:secret"
 import { base64StdPadDecode, base64StdPadEncode } from "nish/crypto/base64url"
+import { mldsa65Verify } from "nish/crypto/mldsa"
 import { p256PublicKey, p256SignSha256, p256VerifySha256 } from "nish/crypto/p256"
 import { rsaParsePrivateKey } from "nish/crypto/rsa-sign"
 import { sha256 } from "nish/crypto/sha256"
@@ -143,6 +145,8 @@ export const X509_SIG_RSA_PSS: i32 = 6
 export const X509_SIG_ED25519: i32 = 7
 /** sha1WithRSAEncryption, parameters NULL: recognised so that a verifier can refuse it by name. */
 export const X509_SIG_RSA_PKCS1_SHA1: i32 = 8
+/** id-ml-dsa-65, parameters absent (RFC 9881 §3): pure ML-DSA-65, not HashML-DSA. */
+export const X509_SIG_ML_DSA_65: i32 = 9
 
 /** `X509Certificate.keyType`: a key algorithm this module does not name. */
 export const X509_KEY_UNKNOWN: i32 = 0
@@ -154,6 +158,8 @@ export const X509_KEY_P384: i32 = 2
 export const X509_KEY_RSA: i32 = 3
 /** id-Ed25519 with parameters absent (RFC 8410 §3). */
 export const X509_KEY_ED25519: i32 = 4
+/** id-ml-dsa-65 with parameters absent (RFC 9881 §4); `publicKey` is the raw key, of whatever length the certificate carries. */
+export const X509_KEY_ML_DSA_65: i32 = 5
 
 /** `X509Certificate.pssHash`: SHA-256. */
 export const X509_HASH_SHA256: i32 = 1
@@ -177,6 +183,11 @@ export const X509_KU_DIGITAL_SIGNATURE: i32 = 1
 export const X509_KU_KEY_CERT_SIGN: i32 = 32
 /** cRLSign, bit 6. */
 export const X509_KU_CRL_SIGN: i32 = 64
+
+/** The keyUsage bits an ML-DSA key needs one of (RFC 9881 §5): digitalSignature, nonRepudiation, keyCertSign and cRLSign. */
+const X509_KU_ML_DSA_SIGNS: i32 = 99
+/** The keyUsage bits an ML-DSA key may not have (RFC 9881 §5): keyEncipherment, dataEncipherment, keyAgreement, encipherOnly and decipherOnly. */
+const X509_KU_ML_DSA_FORBIDS: i32 = 412
 
 /** The longest common name minted, in bytes (RFC 5280 Appendix A's `ub-common-name`). */
 const X509_MAX_COMMON_NAME: i32 = 64
@@ -788,6 +799,9 @@ const x509OidPkcs1 = (n: i32): u8[] => x509DerOidContents([42, 840, 113549, 1, 1
 /** id-Ed25519, 1.3.101.112 (RFC 8410 §3). */
 const x509OidEd25519 = (): u8[] => x509DerOidContents([43, 101, 112])
 
+/** id-ml-dsa-65, 2.16.840.1.101.3.4.3.18 (RFC 9881 §2). */
+const oidMlDsa65 = (): u8[] => x509DerOidContents([96, 840, 1, 101, 3, 4, 3, 18])
+
 /** The NIST hash arc 2.16.840.1.101.3.4.2.`n` (RFC 4055 §2.1): 1 SHA-256, 2 SHA-384, 3 SHA-512. */
 const x509OidNistHash = (n: i32): u8[] => x509DerOidContents([96, 840, 1, 101, 3, 4, 2, n])
 
@@ -971,7 +985,7 @@ const x509PssParams = (der: u8[], start: i32, end: i32): X509SigAlg => {
   return out
 }
 
-/** The signature algorithm an AlgorithmIdentifier names, with the parameters RFC 5758, RFC 4055 and RFC 8410 give each. */
+/** The signature algorithm an AlgorithmIdentifier names, with the parameters RFC 5758, RFC 4055, RFC 8410 and RFC 9881 give each. */
 const x509SignatureAlgorithm = (der: u8[], alg: X509DerElement): X509SigAlg => {
   const out = new X509SigAlg()
   if (x509DerIsAlgorithm(der, alg, x509OidEcdsaSha256(), [])) {
@@ -988,6 +1002,8 @@ const x509SignatureAlgorithm = (der: u8[], alg: X509DerElement): X509SigAlg => {
     out.alg = X509_SIG_RSA_PKCS1_SHA1
   } else if (x509DerIsAlgorithm(der, alg, x509OidEd25519(), [])) {
     out.alg = X509_SIG_ED25519
+  } else if (x509DerIsAlgorithm(der, alg, oidMlDsa65(), [])) {
+    out.alg = X509_SIG_ML_DSA_65
   } else {
     const id: X509DerElement | null = x509DerExpect(der, alg.start, alg.end, X509_TAG_OID)
     if (id !== null && x509DerContentsAre(der, id, x509OidPkcs1(10))) {
@@ -1014,6 +1030,9 @@ const x509KeyType = (der: u8[], alg: X509DerElement): i32 => {
   }
   if (x509DerIsAlgorithm(der, alg, x509OidEd25519(), [])) {
     return X509_KEY_ED25519
+  }
+  if (x509DerIsAlgorithm(der, alg, oidMlDsa65(), [])) {
+    return X509_KEY_ML_DSA_65
   }
   return X509_KEY_UNKNOWN
 }
@@ -2622,6 +2641,38 @@ export const x509VerifySignature = (cert: X509Certificate, issuer: X509Certifica
   }
   return p256VerifySha256(issuer.publicKey, cert.tbs, rs)
 }
+
+/**
+ * Whether `cert`'s signature is a valid ML-DSA-65 signature of its TBS bytes,
+ * under the empty context string, by `issuer`'s ML-DSA-65 key (RFC 9881 §3) —
+ * a self-signed certificate passes itself as both. `false` for any other
+ * algorithm or key, HashML-DSA and the other ML-DSA parameter sets included,
+ * and for a key or a signature of the wrong length. Only the signature, as in
+ * `x509VerifySignature`: a `true` here is not path validation.
+ *
+ * @param cert The certificate whose signature is checked.
+ * @param issuer The certificate whose key is meant to have made it; `cert` itself for a self-signed one.
+ * @returns Whether the signature verifies.
+ */
+export const x509VerifyMlDsa65 = (cert: X509Certificate, issuer: X509Certificate): boolean =>
+  cert.sigAlg === X509_SIG_ML_DSA_65 &&
+  issuer.keyType === X509_KEY_ML_DSA_65 &&
+  mldsa65Verify(issuer.publicKey, cert.tbs, [], cert.signature)
+
+/**
+ * Whether `cert`'s keyUsage is one RFC 9881 §5 allows an ML-DSA-65 key: at
+ * least one of digitalSignature, nonRepudiation, keyCertSign and cRLSign, and
+ * none of keyEncipherment, dataEncipherment, keyAgreement, encipherOnly and
+ * decipherOnly, because the key can only sign. `true` when the certificate has
+ * no keyUsage, and for a key of any other type, which this rule does not cover.
+ *
+ * @param cert The certificate whose own key and keyUsage are compared.
+ * @returns Whether the two agree.
+ */
+export const x509MlDsaKeyUsageSound = (cert: X509Certificate): boolean =>
+  cert.keyType !== X509_KEY_ML_DSA_65 ||
+  cert.keyUsage < 0 ||
+  ((cert.keyUsage & X509_KU_ML_DSA_SIGNS) !== 0 && (cert.keyUsage & X509_KU_ML_DSA_FORBIDS) === 0)
 
 /**
  * The minted certificate's `[3] extensions`, whole, in DER. They do not depend

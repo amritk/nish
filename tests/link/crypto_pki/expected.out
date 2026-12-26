@@ -85,6 +85,22 @@ PASS  the first of two as near
 PASS  the nearer of two
 PASS  a root's reason before a longer path's
 pki refusals: 42 passed, 0 failed, 0 skipped
+PASS  an ML-DSA-65 leaf, intermediate and root
+PASS  a P-256 leaf under ML-DSA-65 issuers
+PASS  a root's keyUsage is not read
+PASS  a tampered leaf signature
+PASS  a signature algorithm with NULL parameters
+PASS  a leaf key one byte short
+PASS  an intermediate key one byte short
+PASS  an ML-DSA-65 signature under a P-256 key
+PASS  an ECDSA signature under an ML-DSA-65 key
+PASS  the same ECDSA leaf under its P-256 issuer
+PASS  a leaf with keyEncipherment
+PASS  a leaf with keyAgreement
+PASS  an intermediate with keyEncipherment
+PASS  pkiVerifySignature: ML-DSA-65
+PASS  pkiVerifySignature: not another ML-DSA-65 key's
+pki ML-DSA-65: 15 passed, 0 failed, 0 skipped
 PASS  an excluded dNSName
 PASS  a dNSName not permitted
 PASS  an rfc822Name subtree

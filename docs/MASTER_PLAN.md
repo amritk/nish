@@ -290,7 +290,7 @@ work is its parent issue under the [Roadmap issue](https://github.com/amritk/nis
 | 59 | The wasm arena in a second, unexported memory: the page holds only module storage and an exchange area | [wp59](wp59-wasm-arena-memory.md) |
 | 60 | Dynamic dispatch over interfaces: `Dyn<I>`, a tag and a pointer, a call lowered to a `switch` of direct calls | [wp60](wp60-dyn-dispatch.md) |
 | 61 | Typed JSON, constraints and coercion in one pass: `constraints` checked and opt-in `coerce` applied inside `jsonDecode`'s one walk; the schema-to-class generator is WP62 | [wp61](wp61-json-typed-checks.md) |
-| 62 | Nish classes from a JSON Schema: `nish schema` writes typed JSON classes keeping every keyword as a type, a WP61 constraint or JSDoc, or refusing it | [wp62](wp62-json-schema-classes.md) |
+| 62 | Nish classes from a JSON Schema: `nish schema` writes typed JSON classes keeping every keyword as a type, a WP61 constraint or JSDoc, or refusing it; `--emit-schema` writes the schema back from such a module | [wp62](wp62-json-schema-classes.md) |
 | 65 | The surface a lexer port asked for: byte search through `memchr` and `memcmp`, allocation without the zero fill and a standard `grow`, non-literal field initializers, and whether a number gets `toString` | [wp65](wp65-lexer-surface.md) |
 | 66 | C libraries from their headers: `nish c-import` writes a header's functions, structs and constants as Nish declarations through clang, with the language stages that would bind the rest | [wp66](wp66-c-headers.md) |
 | 67 | Error as the base and every error keeps its cause: TypeScript's `Error` reached by `implements`, a built-in `Failure<C>` for applications, `r.context` and `wrap` that keep the original, `expect` printing the chain, and a guard that refuses a conversion dropping it | [wp67](wp67-error-causes.md) |
@@ -342,7 +342,7 @@ two packages that edit the checker do not run in parallel.
 2a. There is one compiler, so a construct is implemented once, in `src/`
    ([ARCHITECTURE.md](ARCHITECTURE.md), "How to add a construct"). Under the
    rolling freeze `src/` may not *use* it in its own source until the seed
-   compiles it, which is the next release; CI's `bootstrap` job, which builds
+   compiles it, which is the next release; CI's `test` job, which builds
    stage1 from the released seed, is what checks that. A new diagnostic is an
    entry added by hand to `src/diagnostics/codes.ts` with the next free number in its
    band, never a renumbered or reused one, and it needs a case that *reaches

@@ -1,0 +1,1 @@
+main.ts:20:25: error: a `Circle` cannot be a `Dyn<Shape>`: it does not declare `implements Shape`

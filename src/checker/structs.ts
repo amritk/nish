@@ -35,6 +35,7 @@ import { CheckContext } from "./context"
 import { COMPACT_SPECIFIER, isCompactExport } from "./nish-modules"
 import { JSON_OPTIONS, checkJsonOptions, noteJsonOptions } from "../features/json/typed"
 import { rejectStoredMask } from "../features/simd/simd"
+import { rejectStored } from "../features/dyn/refuse"
 import { deferExportedLayout, rejectForeignPointer, resolveType } from "./annotations"
 import { annotationSpelling } from "./arrays"
 import {
@@ -941,7 +942,7 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
     return
   } else if (rejectOpaque(ctx, type, "a field", decl.children[1])) {
     return
-  } else if (rejectStoredMask(ctx, type, "a field", decl.children[1])) {
+  } else if (rejectStored(ctx, type, "a field", decl.children[1])) {
     return
   } else if (owner.exported) {
     deferExportedLayout(ctx, type, "a field of an exported class or interface", decl.children[1])
@@ -2416,6 +2417,11 @@ export const signatureStructTypes = (table: TypeTable, sig: FunctionSig, out: i3
  * The struct types `info` mentions through its fields and its members, its
  * inherited ones included. Its own type is among them only through a
  * self-referential field.
+ *
+ * An interface's method signatures count when the program imports `nish:dyn`
+ * (WP60): a call through `Dyn<I>` hands this module what `I`'s method returns,
+ * with no class of `I`'s in sight. Without the import they are never called,
+ * and noting them would add layouts to a program that has no use for them.
  */
 export const referencedStructTypes = (table: TypeTable, info: StructInfo, out: i32[]): void => {
   for (const field of info.fields) {
@@ -2424,10 +2430,31 @@ export const referencedStructTypes = (table: TypeTable, info: StructInfo, out: i
   for (const method of info.methodSigs) {
     signatureStructTypes(table, method, out)
   }
+  if (table.hasDyn) {
+    for (const sig of info.signatures) {
+      signatureStructTypes(table, sig, out)
+    }
+  }
   const ctor = info.ctor
   if (ctor !== null) {
     signatureStructTypes(table, ctor, out)
   }
+}
+
+/**
+ * Whether `from` may become the `Dyn<I>` `want`: it is a class, not an
+ * interface, that declares `implements I`.
+ */
+const becomesDyn = (ctx: CheckContext, from: i32, want: i32): boolean => {
+  if (!ctx.table.isStruct(from)) {
+    return false
+  }
+  const source = ctx.program.structByType(from)
+  const wanted = ctx.program.structByType(ctx.table.dynInterface(want))
+  if (source === null || wanted === null || source.kind !== STRUCT_CLASS) {
+    return false
+  }
+  return implementsDeclaration(source, wanted)
 }
 
 /**
@@ -2445,6 +2472,23 @@ export const referencedStructTypes = (table: TypeTable, info: StructInfo, out: i
 export const coercesTo = (ctx: CheckContext, from: i32, want: i32): boolean => {
   if (want < 0) {
     return false
+  }
+  // WP60 S2: a class to `Dyn<I>` when it declares `implements I`, and a
+  // `Dyn<I>` back to `I`, which drops the tag.
+  if (ctx.table.hasDyn) {
+    if (ctx.table.isDyn(want)) {
+      return becomesDyn(ctx, from, want)
+    }
+    if (ctx.table.isDyn(from)) {
+      // Only a `$dyn.` dispatcher's arm narrows to a member class: the tag it
+      // switched on says which class the value holds.
+      const current = ctx.current
+      const narrows =
+        current !== null &&
+        current.dynDispatcher &&
+        ctx.table.dynMembersOf(ctx.table.dynInterface(from)).indexOf(want) >= 0
+      return narrows || ctx.table.dynInterface(from) === want
+    }
   }
   const target = ctx.table.stripNull(want) // a class converts to `I | null` as it does to `I`
   // A variant converts to its union, and a nullable one to the nullable

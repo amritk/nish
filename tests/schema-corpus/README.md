@@ -36,6 +36,10 @@ valid <json> => <encoded json>
   `failedKeyword` names `<keyword>`, and `errorAt` is the byte `<offset>` of the
   document.
 
+Each module is also turned back into a schema with `nish schema --emit-schema`,
+and generated again: the second module is the first below its header, and its
+classes give every instance the same verdict.
+
 A family needs at least one of each, each keyword needs an invalid instance in
 some family, and `FAMILIES` in `corpus.js` names every directory.
 
