@@ -53,14 +53,18 @@ export const tlsClientCertificateFromPem = (
   keyPem: string
 ): TlsClientCertificate | null => {
   const parsed: X509Certificate[] = x509ParseChain(chainPem) ?? []
-  if (parsed.length === 0 || !parsed[0].p256) {
+  if (parsed.length === 0) {
+    return null
+  }
+  const first: X509Certificate = parsed[0]
+  if (!first.p256) {
     return null
   }
   const key: Secret<u8[]> | null = x509ParseP256PrivateKey(keyPem)
   if (key === null) {
     return null
   }
-  const own: TlsClientCertificate | null = keyIsFor(key, parsed[0].publicKey)
+  const own: TlsClientCertificate | null = keyIsFor(key, first.publicKey)
     ? new TlsClientCertificate(
         parsed.map((certificate: X509Certificate): u8[] => certificate.der),
         key
