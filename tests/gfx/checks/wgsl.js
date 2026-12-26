@@ -247,33 +247,46 @@ const ROWS = [
   },
   { name: "all six strings joined", want: (x) => toSrgb(aces((x - 8) / 16)) },
 ]
-const FURNACE = 14
-const FLAT_BUMP = 30
-const SHADOW = 44
+const rowOf = (name) => ROWS.findIndex((row) => row.name.startsWith(name))
+const FURNACE = rowOf("gfxLight over the half sphere")
+const FLAT_BUMP = rowOf("gfxBump use 0")
+const SHADOW = rowOf("gfxShadowSoft of radius 0")
+/** What each pixel of each row must hold. */
+const WANTED = ROWS.map(({ want }) => Array.from({ length: WIDTH }, (_, x) => want(x)))
+
+/** What `overshoot` has worked out, by pixel. */
+const OVERSHOOTS = new Map()
 
 /**
  * How much of what a furnace row holds is the coarseness of its sum. A polished
  * metal gives back all it receives and 1152 directions put that at up to 1.006,
- * so where they pass 1 the sum is done again over 200 times as many.
+ * so where they pass 1 the sum is done again over 69 times as many. That takes
+ * seconds, so both halves share the answers.
  */
 const overshoot = (row, x) => {
+  const known = OVERSHOOTS.get(row * WIDTH + x)
+  if (known !== undefined) {
+    return known
+  }
   const at = [
     (x + 1) / 128,
     FURNACE_ROUGHS[row % FURNACE_ROUGHS.length],
     Math.floor(row / FURNACE_ROUGHS.length),
   ]
   const coarse = furnace(...at)
-  return coarse > 1 ? coarse - furnace(...at, 340) : 0
+  const over = coarse > 1 ? coarse - furnace(...at, 200) : 0
+  OVERSHOOTS.set(row * WIDTH + x, over)
+  return over
 }
 
 /** The first pixel of each row that is not its reference, as text, or "" when every row matches. */
 const misses = (rows) =>
-  ROWS.flatMap(({ name, want, near = NEAR }, y) => {
+  ROWS.flatMap(({ name, near = NEAR }, y) => {
     const row = rows[y] ?? []
     for (let x = 0; x < WIDTH; x++) {
       const got = (row[x] ?? Number.NaN) / FULL
-      if (!(Math.abs(got - want(x)) <= near)) {
-        return [`row ${y}, ${name}: ${got} at x ${x}, not ${want(x)}`]
+      if (!(Math.abs(got - WANTED[y][x]) <= near)) {
+        return [`row ${y}, ${name}: ${got} at x ${x}, not ${WANTED[y][x]}`]
       }
     }
     return []
@@ -299,11 +312,11 @@ const rowChecks = (check, half, rows) => {
   )
 
   const flat = rows.slice(FLAT_BUMP, FLAT_BUMP + 2).flat()
-  const bent = flat.map((n, i) => Math.abs((n / FULL) * 2 - 1 - SLANTED.normal[(i % WIDTH) % 3]))
+  const bent = Math.max(...flat.map((n, i) => Math.abs((n / FULL) * 2 - 1 - SLANTED.normal[(i % WIDTH) % 3])))
   check(
     `gfx: ${half}, a flat texel leaves the normal as it is under gfxBump`,
-    flat.length === 2 * WIDTH && Math.max(...bent) < 0.0005,
-    `off by ${Math.max(...bent)}`
+    flat.length === 2 * WIDTH && bent < 0.0005,
+    `off by ${bent}`
   )
 
   const shadows = rows.slice(SHADOW, SHADOW + 4)
@@ -333,36 +346,53 @@ const nativeChecks = (helpers) => {
   rowChecks(helpers.check, "natively", rows)
 }
 
-/** Draws tests/gfx/wgsl.ts in headless Chromium and checks its rows. */
-const browserChecks = (helpers) => {
-  const { check, has, skip } = helpers
+/**
+ * Builds a program for the browser and draws it in headless Chromium.
+ *
+ * @param helpers the suite's helpers
+ * @param file the program, from tests/gfx
+ * @param name the build directory's name
+ * @param what the program, as a skip line names it
+ * @returns what the page answered, whether it ran with no device error and its
+ * bytes, or null when it was not drawn
+ */
+const drawnInPage = (helpers, file, name, what) => {
+  const { has, skip } = helpers
   if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
-    skip("gfx: clang or wasm-ld not on PATH, so tests/gfx/wgsl.ts is not built for the browser")
-    return
+    skip(`gfx: clang or wasm-ld not on PATH, so ${what} is not built for the browser`)
+    return null
   }
-  const dir = pageBuild(helpers, "wgsl.ts", "gfx-wgsl-web")
+  const dir = pageBuild(helpers, file, name)
   if (dir === null) {
-    return
+    return null
   }
   const answer = chromiumRead(helpers, dir)
   if (answer.skip !== undefined || answer.adapter === false) {
-    skip(
-      `gfx: ${answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"}, so tests/gfx/wgsl.ts is not drawn in the browser`
-    )
+    const why = answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"
+    skip(`gfx: ${why}, so ${what} is not drawn in the browser`)
+    return null
+  }
+  const clean =
+    answer.error === undefined &&
+    answer.running === true &&
+    answer.errors?.length === 0 &&
+    answer.failures?.length === 0
+  return { answer, clean, pixels: answer.pixels ?? [] }
+}
+
+/** Draws tests/gfx/wgsl.ts in headless Chromium and checks its rows. */
+const browserChecks = (helpers) => {
+  const { check } = helpers
+  const drawn = drawnInPage(helpers, "wgsl.ts", "gfx-wgsl-web", "tests/gfx/wgsl.ts")
+  if (drawn === null) {
     return
   }
-  const pixels = answer.pixels ?? []
+  const { answer, clean, pixels } = drawn
   const lines = String(answer.answered ?? "").split("\n")
   const frames = /^frames (\d+) unready 0$/.exec(lines[1] ?? "")
   check(
     "gfx: in the browser, each string of nish/gfx/wgsl compiles joined alone, and all six together",
-    answer.error === undefined &&
-      answer.running === true &&
-      answer.errors?.length === 0 &&
-      answer.failures?.length === 0 &&
-      lines[0] === 'error ""' &&
-      frames !== null &&
-      Number(frames[1]) >= 5,
+    clean && lines[0] === 'error ""' && frames !== null && Number(frames[1]) >= 5,
     JSON.stringify({ ...answer, pixels: pixels.length })
   )
   const rows = ROWS.map((_, y) =>
@@ -372,6 +402,14 @@ const browserChecks = (helpers) => {
     )
   )
   rowChecks(check, "in the browser", rows)
+}
+
+/** Makes the empty directory `name` in the build directory and answers its path. */
+const freshDir = (buildDir, name) => {
+  const dir = path.join(buildDir, name)
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  return dir
 }
 
 /** A function of each string, by the string's name. */
@@ -390,9 +428,7 @@ const carriedChecks = ({ check, has, nish, root, buildDir, shown, skip }) => {
     skip("gfx: clang not on PATH, so what a program carries of nish/gfx/wgsl is not read")
     return
   }
-  const dir = path.join(buildDir, "wgsl-carried")
-  fs.rmSync(dir, { recursive: true, force: true })
-  fs.mkdirSync(dir, { recursive: true })
+  const dir = freshDir(buildDir, "wgsl-carried")
   const wrong = Object.keys(NAMES).flatMap((name) => {
     const file = path.join(dir, `${name}.ts`)
     fs.writeFileSync(
@@ -443,7 +479,7 @@ const pictureChecks = (check, half, pixels) => {
     const got = pixels.slice(at(x, y), at(x, y) + 3)
     return got.length === 3 && got.every((v, i) => Math.abs(v - want[i]) <= 12)
       ? []
-      : [`${what} is ${got}, not ${want}`]
+      : [`${what} is ${[...got]}, not ${want}`]
   })
   check(
     `gfx: ${half}, the program of ${PAGE} draws two lit boxes and their shadows`,
@@ -464,7 +500,7 @@ const pictureChecks = (check, half, pixels) => {
 
 /** Takes the program out of the guide page and draws it natively and in the browser. */
 const guideChecks = (helpers) => {
-  const { check, has, skip, root, buildDir } = helpers
+  const { check, root, buildDir } = helpers
   const program = /<!-- nish:ok -->\n```ts\n([\s\S]*?)```/.exec(
     fs.readFileSync(path.join(root, PAGE), "utf8")
   )?.[1]
@@ -473,9 +509,7 @@ const guideChecks = (helpers) => {
   if (cut <= 0) {
     return
   }
-  const dir = path.join(buildDir, "wgsl-guide")
-  fs.rmSync(dir, { recursive: true, force: true })
-  fs.mkdirSync(dir, { recursive: true })
+  const dir = freshDir(buildDir, "wgsl-guide")
   const named = (file, text) => {
     fs.writeFileSync(path.join(dir, file), text)
     return path.relative(path.join(root, "tests", "gfx"), path.join(dir, file))
@@ -507,36 +541,19 @@ export const main = (): i32 => {
   )
   const ran = nativeRun(helpers, native, "wgsl-guide-native")
   if (ran !== null) {
-    pictureChecks(check, "natively", [...fs.readFileSync(picture)])
+    pictureChecks(check, "natively", fs.readFileSync(picture))
   }
 
-  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
-    skip(`gfx: clang or wasm-ld not on PATH, so the program of ${PAGE} is not built for the browser`)
-    return
-  }
   // The page's program as it is, and the `counts` chromiumRead calls.
-  const web = pageBuild(
-    helpers,
-    named("page.ts", `${program}\nexport const counts = (): i32 => 0\n`),
-    "wgsl-guide-web"
-  )
-  if (web === null) {
+  const page = named("page.ts", `${program}\nexport const counts = (): i32 => 0\n`)
+  const drawn = drawnInPage(helpers, page, "wgsl-guide-web", `the program of ${PAGE}`)
+  if (drawn === null) {
     return
   }
-  const answer = chromiumRead(helpers, web)
-  if (answer.skip !== undefined || answer.adapter === false) {
-    skip(
-      `gfx: ${answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"}, so the program of ${PAGE} is not drawn in the browser`
-    )
-    return
-  }
-  const pixels = answer.pixels ?? []
+  const { answer, clean, pixels } = drawn
   check(
     `gfx: the program of ${PAGE} runs in the browser with no device error`,
-    answer.error === undefined &&
-      answer.running === true &&
-      answer.errors?.length === 0 &&
-      answer.failures?.length === 0,
+    clean,
     JSON.stringify({ ...answer, pixels: pixels.length })
   )
   pictureChecks(check, "in the browser", pixels)

@@ -220,19 +220,22 @@ const SHADOW_ROWS: string = `
 @fragment fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
   let along = at.x / 128.0;
   let past = (at.x - 32.0) / 64.0;
+  var place = vec3<f32>(along, 0.25, 0.5);
+  var radius = 4.0;
   switch (u32(at.y)) {
-    case 44u: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(along, 0.25, 0.5), 0.0)); }
-    case 45u: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(along, 0.25, 0.5), 2.0)); }
-    case 46u: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(along, 0.25, 0.5), 4.0)); }
-    case 47u: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(along, 0.25, 0.5), 8.0)); }
-    case 48u: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(0.25, along, 0.5), 4.0)); }
-    case 49u: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(past, 0.25, 0.5), 4.0)); }
-    case 50u: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(0.25, past, 0.5), 4.0)); }
-    case 51u: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(0.25, 0.25, past), 4.0)); }
-    case 52u: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(past, 0.875, 0.5), 4.0)); }
-    case 53u: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(0.875, past, 0.5), 4.0)); }
-    default: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(vec2<f32>(0.25 + 0.375 * along), 0.5), 4.0)); }
+    case 44u: { radius = 0.0; }
+    case 45u: { radius = 2.0; }
+    case 46u: {}
+    case 47u: { radius = 8.0; }
+    case 48u: { place = vec3<f32>(0.25, along, 0.5); }
+    case 49u: { place = vec3<f32>(past, 0.25, 0.5); }
+    case 50u: { place = vec3<f32>(0.25, past, 0.5); }
+    case 51u: { place = vec3<f32>(0.25, 0.25, past); }
+    case 52u: { place = vec3<f32>(past, 0.875, 0.5); }
+    case 53u: { place = vec3<f32>(0.875, past, 0.5); }
+    default: { place = vec3<f32>(vec2<f32>(0.25 + 0.375 * along), 0.5); }
   }
+  return pack(gfxShadowSoft(map, nearer, place, radius));
 }
 `
 
@@ -254,7 +257,7 @@ const CASTER_WGSL: string = `
 `
 
 /** The ids setup declares, at the slots named above. */
-const IDS = new Int32Array(10)
+const IDS = new Int32Array(SHADERS_END)
 /** [0] what `report`'s runApp answered. */
 const STATUS = new Int32Array(1)
 /** [0] the frames drawn, [1] the frames not ready. */
@@ -314,10 +317,8 @@ export const post = (alpha: f64): void => {
   gfxPass(IDS[MAP], GFX_LOAD_CLEAR, NONE, NONE, NONE, FULL)
   gfxDraw(IDS[CASTER], 12)
   gfxPass(IDS[FRAME], GFX_LOAD_CLEAR, NONE, NONE, NONE, FULL)
+  gfxBindDepth(IDS[MAP])
   for (let s: i32 = FIRST; s < SHADERS_END; s++) {
-    if (s === SHADOW) {
-      gfxBindDepth(IDS[MAP])
-    }
     gfxDraw(IDS[s], 6)
   }
   gfxPassPresent(IDS[FRAME])
