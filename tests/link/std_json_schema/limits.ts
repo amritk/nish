@@ -1,0 +1,267 @@
+// The bounds of `nish/json-schema`: every cap of `compile`, the depth cap, and
+// each check that is charged by its own size. The charge cases ask one schema
+// about a small value and a large one under one budget, so a charge that went
+// missing would answer the large one too.
+import { JSON_SCHEMA_MAX_WORK, SCHEMA_VALID, SchemaCompiler } from "nish/json-schema";
+import { Suite } from "nish/testing";
+import { jsuAsk, jsuCompile, JsuText, jsuRefusal, jsuShow } from "./ask";
+
+/** `n` copies of `one`, with `between` between them. */
+const jsuTimes = (n: i32, one: string, between: string): string => {
+  const parts: string[] = [];
+  for (let i: i32 = 0; i < n; i++) {
+    parts.push(one);
+  }
+  return parts.join(between);
+};
+
+/** `0` to `n - 1`, each between `before` and `after`, with commas between them. */
+const jsuEach = (n: i32, before: string, after: string): string => {
+  const parts: string[] = [];
+  for (let i: i32 = 0; i < n; i++) {
+    parts.push(`${before}${i}${after}`);
+  }
+  return parts.join(",");
+};
+
+/** `got` held to `want`. */
+const jsuSame = (t: Suite, name: string, got: string, want: string): void => {
+  if (got === want) {
+    t.pass(name);
+  } else {
+    t.fail(name, got.length > 300 ? `${got.substring(0, 300)}...` : got);
+  }
+};
+
+/** A schema of `n` references, each found only through the one before. */
+const jsuRounds = (n: i32): string => {
+  const parts: string[] = ['{"$ref":"#/r0"'];
+  for (let i: i32 = 1; i < n; i++) {
+    parts.push(`,"r${i - 1}":{"$ref":"#/r${i}"}`);
+  }
+  parts.push(`,"r${n - 1}":true}`);
+  return parts.join("");
+};
+
+/** What `compile` refuses for its size, with the largest schema it takes beside each. */
+const jsuCompileCaps = (t: Suite): void => {
+  const nodes: string = "#: more than 100000 subschemas";
+  jsuSame(t, "compile: 100000 subschemas", jsuRefusal(`{"allOf":[${jsuTimes(99999, "true", ",")}]}`), "compiles");
+  jsuSame(t, "compile: 100001 subschemas", jsuRefusal(`{"allOf":[${jsuTimes(100000, "true", ",")}]}`), nodes);
+  const resources: string = "#/allOf/4095/$id: more than 4096 schema resources";
+  jsuSame(t, "compile: 4096 resources", jsuRefusal(`{"allOf":[${jsuEach(4095, '{"$id":"r', '"}')}]}`), "compiles");
+  jsuSame(t, "compile: 4097 resources", jsuRefusal(`{"allOf":[${jsuEach(4096, '{"$id":"r', '"}')}]}`), resources);
+  const rounds: string = "#: more than 1024 references each found only through the one before";
+  jsuSame(t, "compile: 1024 references in a chain", jsuRefusal(jsuRounds(1024)), "compiles");
+  jsuSame(t, "compile: 1025 references in a chain", jsuRefusal(jsuRounds(1025)), rounds);
+  const one: string = '{"pattern":"a{900}';
+  jsuSame(t, "compile: patterns of a fair size", jsuRefusal(`{"allOf":[${jsuEach(100, one, '"}')}]}`), "compiles");
+  jsuSame(
+    t,
+    "compile: patterns too large together",
+    jsuRefusal(`{"allOf":[${jsuEach(3000, one, '"}')}]}`),
+    "#/allOf/553/pattern: the schema's patterns are too large together",
+  );
+  const places: string = jsuEach(20000, '"d', '":true');
+  const work: string = "#: the schema takes too much work to compile";
+  jsuSame(
+    t,
+    "compile: references among many members",
+    jsuRefusal(`{"$defs":{${places}},"allOf":[${jsuEach(1000, '{"$ref":"#/$defs/d', '"}')}]}`),
+    "compiles",
+  );
+  jsuSame(
+    t,
+    "compile: more references than the work allows",
+    jsuRefusal(`{"$defs":{${places}},"allOf":[${jsuEach(8000, '{"$ref":"#/$defs/d', '"}')}]}`),
+    work,
+  );
+};
+
+/** What `$id`s and references cost `compile`: many on a short base URI are taken, and as many on a long one pass the limit. */
+const jsuCompileWork = (t: Suite): void => {
+  const work: string = "#: the schema takes too much work to compile";
+  const long: string = `"$id":"http://a.example/${jsuTimes(50000, "b", "")}/"`;
+  const ids: string = `"allOf":[${jsuEach(4000, '{"$id":"r', '"}')}]`;
+  jsuSame(t, "compile work: 4000 $ids on a short base", jsuRefusal(`{"$id":"http://a.example/",${ids}}`), "compiles");
+  jsuSame(t, "compile work: 4000 $ids on a long base", jsuRefusal(`{${long},${ids}}`), work);
+  const refs: string = `"$defs":{${jsuEach(4000, '"d', '":true')}},"allOf":[${jsuEach(4000, '{"$ref":"#/$defs/d', '"}')}]`;
+  jsuSame(t, "compile work: 4000 $refs on a short base", jsuRefusal(`{"$id":"http://a.example/",${refs}}`), "compiles");
+  jsuSame(t, "compile work: 4000 $refs on a long base", jsuRefusal(`{${long},${refs}}`), work);
+};
+
+/** A reference that comes back with the same value is refused, and one that goes into the value is not. */
+const jsuCycles = (t: Suite): void => {
+  const why: string = "the schema refers back to itself without reaching a smaller value";
+  jsuSame(t, "cycle: $ref to itself", jsuRefusal('{"$ref":"#"}'), `#: ${why}`);
+  jsuSame(t, "cycle: through allOf", jsuRefusal('{"allOf":[{"$ref":"#"}]}'), `#: ${why}`);
+  jsuSame(t, "cycle: through anyOf", jsuRefusal('{"anyOf":[true,{"$ref":"#"}]}'), `#: ${why}`);
+  jsuSame(t, "cycle: through oneOf", jsuRefusal('{"oneOf":[true,{"$ref":"#"}]}'), `#: ${why}`);
+  jsuSame(t, "cycle: through not", jsuRefusal('{"not":{"$ref":"#"}}'), `#: ${why}`);
+  jsuSame(t, "cycle: through if", jsuRefusal('{"if":{"$ref":"#"},"then":true}'), `#: ${why}`);
+  jsuSame(t, "cycle: through then", jsuRefusal('{"if":true,"then":{"$ref":"#"}}'), `#: ${why}`);
+  jsuSame(t, "cycle: through else", jsuRefusal('{"if":true,"else":{"$ref":"#"}}'), `#: ${why}`);
+  jsuSame(t, "cycle: through dependentSchemas", jsuRefusal('{"dependentSchemas":{"a":{"$ref":"#"}}}'), `#: ${why}`);
+  jsuSame(t, "cycle: a $dynamicRef with no $dynamicAnchor", jsuRefusal('{"$anchor":"a","$dynamicRef":"#a"}'), `#: ${why}`);
+  jsuSame(
+    t,
+    "cycle: two definitions",
+    jsuRefusal('{"$defs":{"a":{"$ref":"#/$defs/b"},"b":{"$ref":"#/$defs/a"}}}'),
+    `#/$defs/a: ${why}`,
+  );
+  const list: string = '{"properties":{"next":{"$ref":"#"}},"required":["v"]}';
+  const compiler = new SchemaCompiler();
+  jsuSame(t, "cycle: into a member is no cycle", jsuAsk(compiler, list, '{"v":1,"next":{"v":2}}'), "valid");
+  jsuSame(
+    t,
+    "cycle: and it is followed",
+    jsuAsk(compiler, list, '{"v":1,"next":{"v":2,"next":{}}}'),
+    'required "/next/next" #/required {"missingProperty":"v"}',
+  );
+  jsuSame(t, "cycle: into an item is no cycle", jsuAsk(compiler, '{"items":{"$ref":"#"},"type":"array"}', "[[],[[]]]"), "valid");
+};
+
+/** A schema `n` subschemas deep on one value: `$ref`s between runs of nested `allOf`. */
+const jsuDeep = (n: i32): string => {
+  const parts: string[] = [];
+  let left: i32 = n;
+  let at: i32 = 0;
+  while (left > 0) {
+    // The place itself is one, and each `allOf` in it one more.
+    const nested: i32 = left > 20 ? 19 : left - 1;
+    left -= nested + 1;
+    const end: string = left > 0 ? `{"$ref":"#/$defs/d${at + 1}"}` : "true";
+    const inner: string = nested === 0 ? end : `${jsuTimes(nested - 1, '{"allOf":[', "")}{"allOf":[${end}]}${jsuTimes(nested - 1, "]}", "")}`;
+    parts.push(`"d${at}":${nested === 0 ? `{"allOf":[${end}]}` : inner}`);
+    at += 1;
+  }
+  return `{"$ref":"#/$defs/d0","$defs":{${parts.join(",")}}}`;
+};
+
+/** What stops a validation: the depth of the schema, and the steps. */
+const jsuRunCaps = (t: Suite): void => {
+  const deeper: string = "unusable: the schema nests deeper than 4096 subschemas on this value";
+  const compiler = new SchemaCompiler();
+  jsuSame(t, "depth: a $dynamicRef to itself", jsuAsk(compiler, '{"$dynamicAnchor":"a","$dynamicRef":"#a"}', "1"), deeper);
+  jsuSame(t, "depth: well below the cap", jsuAsk(compiler, jsuDeep(3000), "1"), "valid");
+  jsuSame(t, "depth: past the cap", jsuAsk(compiler, jsuDeep(5000), "1"), deeper);
+  // Each definition asks the next one twice, so the steps double at each.
+  const twice: string[] = ['"d40":true'];
+  for (let i: i32 = 0; i < 40; i++) {
+    const to: string = `{"$ref":"#/$defs/d${i + 1}"}`;
+    twice.push(`"d${i}":{"allOf":[${to},${to}]}`);
+  }
+  const doubling: string = `{"$ref":"#/$defs/d0","$defs":{${twice.join(",")}}}`;
+  jsuSame(t, "work: a schema that doubles", jsuAsk(compiler, doubling, "1"), "unusable: the work passes the limit of 16777216 steps");
+  const branching: string = '{"$dynamicAnchor":"a","anyOf":[{"$dynamicRef":"#a"},{"$dynamicRef":"#a"}]}';
+  compiler.setMaxWork(1000);
+  jsuSame(t, "work: a $dynamicRef to itself, on a smaller budget", jsuAsk(compiler, branching, "1"), "unusable: the work passes the limit of 1000 steps");
+  compiler.setMaxWork(-5);
+  jsuSame(t, "work: a budget below zero is zero", jsuAsk(compiler, '{"type":"integer"}', "1"), "unusable: the work passes the limit of 0 steps");
+  t.ok("work: the default budget", JSON_SCHEMA_MAX_WORK === 16777216);
+};
+
+/** Under one budget `schema` answers `small` and gives up on `large`, a check of one value. */
+const jsuCharged = (t: Suite, name: string, budget: i64, schema: string, small: string, large: string): void => {
+  const compiler = new SchemaCompiler();
+  compiler.setAssertFormats(true);
+  compiler.setMaxWork(budget);
+  const compiled = jsuCompile(compiler, schema);
+  if (compiled.isErr()) {
+    t.fail(`charge: ${name}`, compiled.error);
+    return;
+  }
+  const first = new JsuText(small);
+  const second = new JsuText(large);
+  const some = compiled.value.validate(first.doc, first.root);
+  const more = compiled.value.validate(second.doc, second.root);
+  if (some.state === SCHEMA_VALID && jsuShow(more) === `unusable: the work passes the limit of ${budget} steps`) {
+    t.pass(`charge: ${name}`);
+  } else {
+    t.fail(`charge: ${name}`, `${jsuShow(some)}, ${some.work} steps; then ${jsuShow(more).substring(0, 200)}, ${more.work} steps`);
+  }
+};
+
+/** The checks whose time grows with the value, each past a budget that a few subschemas never reach. */
+const jsuCharges = (t: Suite): void => {
+  const long: string = jsuTimes(20000, "a", "");
+  const digits: string = jsuTimes(250, "7", "");
+  jsuCharged(t, "exclusiveMinimum reads the number", 20, '{"exclusiveMinimum":1}', "7", digits);
+  jsuCharged(t, "multipleOf divides", 500, '{"multipleOf":7}', "14", "7e100000");
+  jsuCharged(t, "type reads an integer's digits", 20, '{"type":"integer"}', "7", digits);
+  jsuCharged(t, "maxLength counts a string", 500, '{"maxLength":100000}', '"a"', `"${long}"`);
+  jsuCharged(t, "pattern by the text and the pattern", 5000, '{"pattern":"^(a|b|c|d)*$"}', '"abcd"', `"${jsuTimes(2000, "a", "")}"`);
+  jsuCharged(t, "format reads a string", 500, '{"format":"uri-reference"}', '"a"', `"${long}"`);
+  jsuCharged(t, "format regex by the pattern it names", 500, '{"format":"regex"}', '"a{2}"', '"a{900}"');
+  jsuCharged(t, "uniqueItems reads the items", 500, '{"uniqueItems":true}', "[1,2]", `[${jsuEach(1000, "", "")}]`);
+  jsuCharged(t, "uniqueItems reads inside the items", 500, '{"uniqueItems":true}', "[[1],[2]]", `[[${jsuEach(1000, "", "")}],1]`);
+  jsuCharged(t, "enum reads a string it compares", 500, `{"enum":["a","${long}"]}`, '"a"', `"${long}"`);
+  jsuCharged(t, "enum reads a value it compares", 500, `{"enum":[1,[${jsuEach(1000, "", "")}]]}`, "1", `[${jsuEach(1000, "", "")}]`);
+  jsuCharged(t, "propertyNames reads the names", 500, '{"propertyNames":true}', '{"a":1}', `{"${long}":1}`);
+  jsuCharged(t, "properties looks among the members", 500, '{"properties":{"d1":true}}', '{"d1":1}', `{${jsuEach(5000, '"d', '":1')}}`);
+  jsuCharged(t, "required looks among the members", 500, '{"required":["d1"]}', '{"d1":1}', `{${jsuEach(5000, '"d', '":1')}}`);
+  jsuCharged(t, "additionalProperties reads each member", 500, '{"additionalProperties":true}', '{"d1":1}', `{${jsuEach(5000, '"d', '":1')}}`);
+  jsuCharged(t, "unevaluatedProperties reads each member", 500, '{"properties":{"x":true},"unevaluatedProperties":true}', '{"d1":1}', `{${jsuEach(5000, '"d', '":1')}}`);
+  jsuCharged(t, "items goes to each item", 500, '{"items":true}', "[1]", `[${jsuEach(1000, "", "")}]`);
+  jsuCharged(t, "unevaluatedItems goes to each item", 500, '{"unevaluatedItems":true}', "[1]", `[${jsuEach(1000, "", "")}]`);
+  // An error is charged for the text it holds, or a deep value would write its path once for each error.
+  const compiler = new SchemaCompiler();
+  compiler.setAllErrors(true);
+  compiler.setMaxWork(2000);
+  const small: string = jsuAsk(compiler, '{"items":{"items":false}}', "[[1]]");
+  jsuSame(t, "charge: one error is within the budget", small, 'false schema "/0/0" #/items/items/false schema {}');
+  jsuSame(
+    t,
+    "charge: an error by the text it holds",
+    jsuAsk(compiler, '{"patternProperties":{"^a":false}}', `{"${long}":1}`),
+    "unusable: the work passes the limit of 2000 steps",
+  );
+};
+
+/** `value` against `schema` takes exactly `want` steps, all errors kept. */
+const jsuSteps = (t: Suite, name: string, schema: string, value: string, want: i64): void => {
+  const compiler = new SchemaCompiler();
+  compiler.setAllErrors(true);
+  const compiled = jsuCompile(compiler, schema);
+  if (compiled.isErr()) {
+    t.fail(`steps: ${name}`, compiled.error);
+    return;
+  }
+  const text = new JsuText(value);
+  const got: i64 = compiled.value.validate(text.doc, text.root).work;
+  if (got === want) {
+    t.pass(`steps: ${name}`);
+  } else {
+    t.fail(`steps: ${name}`, `${got} steps`);
+  }
+};
+
+/** The charges too small for a budget to show one at a time: the exact count of a few short validations. */
+const jsuCounts = (t: Suite): void => {
+  jsuSteps(t, "true", "true", "1", 0);
+  jsuSteps(t, "one subschema of allOf", '{"allOf":[true]}', "1", 3);
+  jsuSteps(t, "two subschemas of allOf", '{"allOf":[true,true]}', "1", 5);
+  jsuSteps(t, "an error", '{"type":"string"}', "1", 40);
+  jsuSteps(t, "an error one level down", '{"items":{"type":"string"}}', "[1]", 52);
+  jsuSteps(t, "an error of longer params", '{"type":["string","null"]}', "1", 49);
+  jsuSteps(t, "multipleOf", '{"multipleOf":2}', "4", 3);
+  jsuSteps(t, "multipleOf of a longer number", '{"multipleOf":2}', "4.0000000000000", 4);
+  jsuSteps(t, "const that fails", '{"const":1}', "2", 49);
+  jsuSteps(t, "const that fails, of a longer value", '{"const":[1,2,3,4]}', "2", 64);
+  jsuSteps(t, "uniqueItems", '{"uniqueItems":true}', "[1,2]", 15);
+  jsuSteps(t, "uniqueItems that fails", '{"uniqueItems":true}', "[1,1]", 64);
+  jsuSteps(t, "$dynamicRef", '{"$dynamicAnchor":"a","properties":{"a":{"$dynamicRef":"#a"}}}', '{"a":1}', 9);
+  jsuSteps(t, "$dynamicRef under more schemas", '{"$defs":{"b":{"$id":"b","$dynamicAnchor":"a","properties":{"a":{"$dynamicRef":"#a"}}}},"allOf":[{"$ref":"b"}]}', '{"a":1}', 17);
+  jsuSteps(t, "unevaluatedItems of two items", '{"unevaluatedItems":true}', "[1,2]", 7);
+  jsuSteps(t, "unevaluatedItems after two marks", '{"prefixItems":[true,true],"unevaluatedItems":true}', "[1,2]", 10);
+};
+
+/** Every check of this file. */
+export const jsuLimits = (t: Suite): void => {
+  jsuCompileCaps(t);
+  jsuCompileWork(t);
+  jsuCycles(t);
+  jsuRunCaps(t);
+  jsuCharges(t);
+  jsuCounts(t);
+};

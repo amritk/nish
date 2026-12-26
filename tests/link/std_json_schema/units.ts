@@ -1,0 +1,243 @@
+// What the suite does not say: the fields and parameters of every keyword's
+// error, the order and number of them, the schemas `compile` refuses, and what
+// `validate` cannot answer.
+import { SCHEMA_INVALID, SCHEMA_UNUSABLE, SCHEMA_VALID, SchemaCompiler } from "nish/json-schema";
+import { Suite } from "nish/testing";
+import { jsuAsk, jsuCompile, JsuText, jsuRefusal, jsuShow } from "./ask";
+
+/** `jsuAsk` held to `want`, stopping at the first failure. */
+const jsuFirst = (t: Suite, schema: string, value: string, want: string): void => {
+  const got: string = jsuAsk(new SchemaCompiler(), schema, value);
+  if (got === want) {
+    t.pass(`first: ${schema} on ${value}`);
+  } else {
+    t.fail(`first: ${schema} on ${value}`, got);
+  }
+};
+
+/** `jsuAsk` held to `want`, collecting every error. */
+const jsuAll = (t: Suite, schema: string, value: string, want: string): void => {
+  const compiler = new SchemaCompiler();
+  compiler.setAllErrors(true);
+  const got: string = jsuAsk(compiler, schema, value);
+  if (got === want) {
+    t.pass(`all: ${schema} on ${value}`);
+  } else {
+    t.fail(`all: ${schema} on ${value}`, got);
+  }
+};
+
+/** `schema` is refused with `want`. */
+const jsuRefused = (t: Suite, schema: string, want: string): void => {
+  const got: string = jsuRefusal(schema);
+  if (got === want) {
+    t.pass(`refused: ${schema}`);
+  } else {
+    t.fail(`refused: ${schema}`, got);
+  }
+};
+
+/** The error of each keyword on its own. */
+const jsuKeywords = (t: Suite): void => {
+  jsuFirst(t, "false", "1", 'false schema "" #/false schema {}');
+  jsuFirst(t, '{"type":"string"}', "1", 'type "" #/type {"type":"string"}');
+  jsuFirst(t, '{"type":["string","null"]}', "1", 'type "" #/type {"type":["string","null"]}');
+  jsuFirst(t, '{"maximum":5}', "6", 'maximum "" #/maximum {"comparison":"<=","limit":5}');
+  jsuFirst(t, '{"minimum":5}', "4", 'minimum "" #/minimum {"comparison":">=","limit":5}');
+  jsuFirst(t, '{"exclusiveMaximum":5}', "5", 'exclusiveMaximum "" #/exclusiveMaximum {"comparison":"<","limit":5}');
+  jsuFirst(t, '{"exclusiveMinimum":5}', "5", 'exclusiveMinimum "" #/exclusiveMinimum {"comparison":">","limit":5}');
+  jsuFirst(t, '{"multipleOf":0.1}', "0.25", 'multipleOf "" #/multipleOf {"multipleOf":0.1}');
+  jsuFirst(t, '{"maxLength":1}', '"ab"', 'maxLength "" #/maxLength {"limit":1}');
+  jsuFirst(t, '{"minLength":2}', '"\\ud83d\\ude00"', 'minLength "" #/minLength {"limit":2}');
+  jsuFirst(t, '{"pattern":"^a"}', '"b"', 'pattern "" #/pattern {"pattern":"^a"}');
+  jsuFirst(t, '{"$ref":"#/$defs/a","$defs":{"a":{"type":"null"}}}', "1", 'type "" #/$defs/a/type {"type":"null"}');
+  jsuFirst(t, '{"$dynamicRef":"#a","$defs":{"a":{"$dynamicAnchor":"a","type":"null"}}}', "1", 'type "" #/$defs/a/type {"type":"null"}');
+  jsuFirst(t, '{"const":{"a":1}}', "1", 'const "" #/const {"allowedValue":{"a":1}}');
+  jsuFirst(t, '{"enum":[1,"a"]}', "2", 'enum "" #/enum {"allowedValues":[1,"a"]}');
+  jsuFirst(t, '{"not":{"type":"number"}}', "1", 'not "" #/not {}');
+  jsuFirst(t, '{"oneOf":[{"type":"number"},{"type":"null"},{"minimum":0}]}', "1", 'type "" #/oneOf/1/type {"type":"null"}; oneOf "" #/oneOf {"passingSchemas":[0,2]}');
+  jsuFirst(t, '{"oneOf":[{"type":"null"},false]}', "1", 'type "" #/oneOf/0/type {"type":"null"}; false schema "" #/oneOf/1/false schema {}; oneOf "" #/oneOf {"passingSchemas":null}');
+  jsuFirst(t, '{"anyOf":[{"type":"null"},false]}', "1", 'type "" #/anyOf/0/type {"type":"null"}; false schema "" #/anyOf/1/false schema {}; anyOf "" #/anyOf {}');
+  jsuFirst(t, '{"allOf":[true,{"type":"null"}]}', "1", 'type "" #/allOf/1/type {"type":"null"}');
+  jsuFirst(t, '{"if":{"minimum":0},"then":{"maximum":5},"else":{"maximum":-5}}', "6", 'maximum "" #/then/maximum {"comparison":"<=","limit":5}; if "" #/if {"failingKeyword":"then"}');
+  jsuFirst(t, '{"if":{"minimum":0},"then":{"maximum":5},"else":{"maximum":-5}}', "-1", 'maximum "" #/else/maximum {"comparison":"<=","limit":-5}; if "" #/if {"failingKeyword":"else"}');
+  jsuFirst(t, '{"maxItems":1}', "[1,2]", 'maxItems "" #/maxItems {"limit":1}');
+  jsuFirst(t, '{"minItems":1}', "[]", 'minItems "" #/minItems {"limit":1}');
+  jsuFirst(t, '{"prefixItems":[{"type":"null"}]}', "[1]", 'type "/0" #/prefixItems/0/type {"type":"null"}');
+  jsuFirst(t, '{"items":{"type":"null"}}', "[null,1]", 'type "/1" #/items/type {"type":"null"}');
+  jsuFirst(t, '{"items":false}', "[1]", 'false schema "/0" #/items/false schema {}');
+  jsuFirst(t, '{"prefixItems":[true],"items":false}', "[1,2,3]", 'items "" #/items {"limit":1}');
+  jsuFirst(t, '{"contains":{"type":"null"}}', "[]", 'contains "" #/contains {"minContains":1}');
+  jsuFirst(t, '{"contains":true,"minContains":2,"maxContains":3}', "[1]", 'contains "" #/contains {"minContains":2,"maxContains":3}');
+  jsuFirst(t, '{"uniqueItems":true}', "[1,2,1.0]", 'uniqueItems "" #/uniqueItems {"i":2,"j":0}');
+  jsuFirst(t, '{"prefixItems":[true],"unevaluatedItems":false}', "[1,2,3]", 'unevaluatedItems "" #/unevaluatedItems {"limit":1}');
+  jsuFirst(t, '{"unevaluatedItems":{"type":"null"}}', "[1]", 'type "/0" #/unevaluatedItems/type {"type":"null"}');
+  jsuFirst(t, '{"maxProperties":0}', '{"a":1}', 'maxProperties "" #/maxProperties {"limit":0}');
+  jsuFirst(t, '{"minProperties":1}', "{}", 'minProperties "" #/minProperties {"limit":1}');
+  jsuFirst(t, '{"required":["a","b"]}', '{"a":1}', 'required "" #/required {"missingProperty":"b"}');
+  jsuFirst(t, '{"propertyNames":{"maxLength":1}}', '{"ab":1}', 'maxLength "" #/propertyNames/maxLength {"limit":1}; propertyNames "" #/propertyNames {"propertyName":"ab"}');
+  jsuFirst(t, '{"properties":{"a":true},"additionalProperties":false}', '{"a":1,"b":2}', 'additionalProperties "" #/additionalProperties {"additionalProperty":"b"}');
+  jsuFirst(t, '{"additionalProperties":{"type":"null"}}', '{"b":2}', 'type "/b" #/additionalProperties/type {"type":"null"}');
+  jsuFirst(t, '{"properties":{"a":{"type":"null"}}}', '{"a":1}', 'type "/a" #/properties/a/type {"type":"null"}');
+  jsuFirst(t, '{"patternProperties":{"^a":{"type":"null"}}}', '{"ab":1}', 'type "/ab" #/patternProperties/^a/type {"type":"null"}');
+  jsuFirst(t, '{"dependentRequired":{"a":["b","c"]}}', '{"a":1,"b":1}', 'dependentRequired "" #/dependentRequired {"property":"a","missingProperty":"c","depsCount":2,"deps":"b, c"}');
+  jsuFirst(t, '{"dependentSchemas":{"a":{"maxProperties":1}}}', '{"a":1,"b":1}', 'maxProperties "" #/dependentSchemas/a/maxProperties {"limit":1}');
+  jsuFirst(t, '{"properties":{"a":true},"unevaluatedProperties":false}', '{"a":1,"b":2}', 'unevaluatedProperties "" #/unevaluatedProperties {"unevaluatedProperty":"b"}');
+  jsuFirst(t, '{"unevaluatedProperties":{"type":"null"}}', '{"b":2}', 'type "/b" #/unevaluatedProperties/type {"type":"null"}');
+};
+
+/** Paths: both kinds of escape, a name's own place, and a `$ref`'s target. */
+const jsuPaths = (t: Suite): void => {
+  jsuFirst(t, '{"properties":{"a/b":{"items":{"properties":{"c~d":false}}}}}', '{"a/b":[{},{"c~d":1}]}', 'false schema "/a~1b/1/c~0d" #/properties/a~1b/items/properties/c~0d/false schema {}');
+  jsuFirst(t, '{"$defs":{"a":{"items":{"$ref":"#/$defs/b"}},"b":{"type":"null"}},"$ref":"#/$defs/a"}', "[null,1]", 'type "/1" #/$defs/b/type {"type":"null"}');
+};
+
+/** Every error, in ajv's order, and the errors a passing branch takes back. */
+const jsuOrder = (t: Suite): void => {
+  jsuAll(
+    t,
+    '{"required":["z"],"maxProperties":0,"enum":[1],"properties":{"b":{"type":"null"},"a":{"type":"null"}},"additionalProperties":false}',
+    '{"a":1,"b":2,"c":3,"d":4}',
+    'enum "" #/enum {"allowedValues":[1]}; maxProperties "" #/maxProperties {"limit":0}; required "" #/required {"missingProperty":"z"}; additionalProperties "" #/additionalProperties {"additionalProperty":"c"}; additionalProperties "" #/additionalProperties {"additionalProperty":"d"}; type "/b" #/properties/b/type {"type":"null"}; type "/a" #/properties/a/type {"type":"null"}',
+  );
+  jsuAll(t, '{"type":"number","minimum":5,"maximum":3}', "4", 'maximum "" #/maximum {"comparison":"<=","limit":3}; minimum "" #/minimum {"comparison":">=","limit":5}');
+  jsuAll(t, '{"type":"number","minimum":5}', '"a"', 'type "" #/type {"type":"number"}');
+  jsuAll(t, '{"type":["number"],"enum":[1]}', '"a"', 'type "" #/type {"type":["number"]}; enum "" #/enum {"allowedValues":[1]}');
+  jsuAll(t, '{"type":"object","required":["a","b"]}', "{}", 'required "" #/required {"missingProperty":"a"}; required "" #/required {"missingProperty":"b"}');
+  jsuAll(t, '{"anyOf":[{"type":"null"},{"minimum":5}]}', "1", 'type "" #/anyOf/0/type {"type":"null"}; minimum "" #/anyOf/1/minimum {"comparison":">=","limit":5}; anyOf "" #/anyOf {}');
+  jsuAll(t, '{"anyOf":[{"type":"null"},{"minimum":0}],"maximum":0}', "1", 'maximum "" #/maximum {"comparison":"<=","limit":0}');
+  jsuAll(t, '{"oneOf":[{"type":"null"},true],"const":2}', "1", 'const "" #/const {"allowedValue":2}');
+  jsuAll(t, '{"not":{"not":{"type":"null"}}}', "1", 'not "" #/not {}');
+  jsuAll(t, '{"contains":{"type":"null"}}', "[1,2]", 'type "/0" #/contains/type {"type":"null"}; type "/1" #/contains/type {"type":"null"}; contains "" #/contains {"minContains":1}');
+  jsuAll(t, '{"contains":{"type":"null"},"maxItems":1}', "[1,null]", 'maxItems "" #/maxItems {"limit":1}');
+  jsuAll(t, '{"if":{"type":"null"},"else":{"minimum":5,"maximum":0}}', "1", 'maximum "" #/else/maximum {"comparison":"<=","limit":0}; minimum "" #/else/minimum {"comparison":">=","limit":5}; if "" #/if {"failingKeyword":"else"}');
+  jsuAll(t, '{"items":{"type":"null"}}', "[1,null,2]", 'type "/0" #/items/type {"type":"null"}; type "/2" #/items/type {"type":"null"}');
+  jsuAll(t, '{"allOf":[{"type":"null"},{"const":2}]}', "1", 'type "" #/allOf/0/type {"type":"null"}; const "" #/allOf/1/const {"allowedValue":2}');
+  jsuAll(t, '{"propertyNames":{"maxLength":1,"pattern":"^x"}}', '{"ab":1,"xy":1,"x":1}', 'maxLength "" #/propertyNames/maxLength {"limit":1}; pattern "" #/propertyNames/pattern {"pattern":"^x"}; propertyNames "" #/propertyNames {"propertyName":"ab"}; maxLength "" #/propertyNames/maxLength {"limit":1}; propertyNames "" #/propertyNames {"propertyName":"xy"}');
+  jsuAll(t, '{"dependentRequired":{"a":["b","c"]},"unevaluatedProperties":false}', '{"a":1}', 'unevaluatedProperties "" #/unevaluatedProperties {"unevaluatedProperty":"a"}; dependentRequired "" #/dependentRequired {"property":"a","missingProperty":"b","depsCount":2,"deps":"b, c"}; dependentRequired "" #/dependentRequired {"property":"a","missingProperty":"c","depsCount":2,"deps":"b, c"}');
+  jsuAll(
+    t,
+    '{"dependentSchemas":{"a":{"properties":{"a":{"type":"null"}}}},"unevaluatedProperties":false}',
+    '{"a":1,"b":1}',
+    'type "/a" #/dependentSchemas/a/properties/a/type {"type":"null"}; unevaluatedProperties "" #/unevaluatedProperties {"unevaluatedProperty":"b"}',
+  );
+};
+
+/** The schemas that are not schemas, and where `compile` says so. */
+const jsuMalformed = (t: Suite): void => {
+  jsuRefused(t, "1", "#: a schema must be an object, true or false");
+  jsuRefused(t, '{"properties":{"a":[]}}', "#/properties/a: a schema must be an object, true or false");
+  jsuRefused(t, '{"$ref":1}', "#/$ref: must be a string");
+  jsuRefused(t, '{"$anchor":"1a"}', "#/$anchor: must be a letter or _, then letters, digits, -, _ and .");
+  jsuRefused(t, '{"$anchor":"a b"}', "#/$anchor: must be a letter or _, then letters, digits, -, _ and .");
+  jsuRefused(t, '{"$anchor":""}', "#/$anchor: must be a letter or _, then letters, digits, -, _ and .");
+  jsuRefused(t, '{"$defs":{"x":{"$anchor":"a"},"y":{"$dynamicAnchor":"a"}}}', '#/$defs/y/$dynamicAnchor: "a" is already an anchor of this schema');
+  jsuRefused(t, '{"$id":"http://a.example/#b"}', "#/$id: must not have a fragment");
+  jsuRefused(t, '{"$id":"http://[a"}', "#/$id: must be a URI reference");
+  jsuRefused(t, '{"$id":"http://a.example/","$defs":{"b":{"$id":"/"}}}', '#/$defs/b/$id: "/" is already the $id of #');
+  jsuRefused(t, '{"allOf":[]}', "#/allOf: must be an array of at least one schema");
+  jsuRefused(t, '{"anyOf":{}}', "#/anyOf: must be an array of at least one schema");
+  jsuRefused(t, '{"properties":[]}', "#/properties: must be an object");
+  jsuRefused(t, '{"pattern":"("}', '#/pattern: "(": regex: missing ) at byte 0');
+  jsuRefused(t, '{"pattern":"a(?=b)"}', '#/pattern: "a(?=b)": regex: lookahead is not supported at byte 1');
+  jsuRefused(t, '{"patternProperties":{"[":true}}', '#/patternProperties: "[": regex: missing ] at byte 0');
+  jsuRefused(t, '{"maxLength":-1}', "#/maxLength: must be a non-negative integer");
+  jsuRefused(t, '{"minItems":1.5}', "#/minItems: must be a non-negative integer");
+  jsuRefused(t, '{"maximum":"1"}', "#/maximum: must be a number");
+  jsuRefused(t, '{"maximum":1e9999999999999999}', "#/maximum: is a number too large to compare");
+  jsuRefused(t, '{"multipleOf":0}', "#/multipleOf: must be greater than 0");
+  jsuRefused(t, '{"multipleOf":-1}', "#/multipleOf: must be greater than 0");
+  jsuRefused(t, '{"type":"text"}', "#/type: must be the name of a type, or an array of them");
+  jsuRefused(t, '{"type":1}', "#/type: must be the name of a type, or an array of them");
+  jsuRefused(t, '{"type":[]}', "#/type: must name at least one type");
+  jsuRefused(t, '{"type":["null",1]}', "#/type: must be the name of a type, or an array of them");
+  jsuRefused(t, '{"required":"a"}', "#/required: must be an array of names");
+  jsuRefused(t, '{"required":[1]}', "#/required: must be an array of names");
+  jsuRefused(t, '{"dependentRequired":{"a":"b"}}', "#/dependentRequired: must be an array of names");
+  jsuRefused(t, '{"enum":1}', "#/enum: must be an array");
+  jsuRefused(t, '{"uniqueItems":1}', "#/uniqueItems: must be true or false");
+  jsuRefused(t, '{"format":1}', "#/format: must be a string");
+  jsuRefused(t, '{"$ref":"#/a"}', '#/$ref: "#/a" leads nowhere in this document');
+  jsuRefused(t, '{"$ref":"#a"}', '#/$ref: "#a" leads nowhere in this document');
+  jsuRefused(t, '{"$ref":"other.json"}', '#/$ref: "other.json" leads nowhere in this document');
+  jsuRefused(t, '{"$ref":"http://[a"}', '#/$ref: "http://[a" leads nowhere in this document');
+  jsuRefused(t, '{"$ref":"#/minimum","minimum":1}', "#/minimum: a schema must be an object, true or false");
+  jsuRefused(t, '{"maxLength":2.0,"maxItems":1e1}', "compiles");
+  jsuRefused(t, '{"unknown":{"type":1},"enum":[],"required":[]}', "compiles");
+};
+
+/** What the options change, and what a schema keeps from them. */
+const jsuOptions = (t: Suite): void => {
+  const schema: string = '{"format":"ipv4"}';
+  const compiler = new SchemaCompiler();
+  t.ok("options: a format is an annotation", jsuAsk(compiler, schema, '"x"') === "valid");
+  compiler.setAssertFormats(true);
+  t.ok(
+    "options: a format is asserted when asked",
+    jsuAsk(compiler, schema, '"x"') === 'format "" #/format {"format":"ipv4"}',
+  );
+  t.ok("options: an asserted format passes a number", jsuAsk(compiler, schema, "1") === "valid");
+  t.ok("options: an unknown format is ignored", jsuAsk(compiler, '{"format":"nope"}', '"x"') === "valid");
+  const compiled = jsuCompile(compiler, '{"format":"ipv4","minLength":9}');
+  compiler.setAllErrors(true);
+  compiler.setAssertFormats(false);
+  compiler.setMaxWork(0);
+  const value = new JsuText('"x"');
+  t.ok(
+    "options: a compiled schema keeps the ones it was compiled with",
+    compiled.isOk() && compiled.value.validate(value.doc, value.root).errors.length === 1,
+  );
+};
+
+/** The result's own fields, `describe`, and the questions with no answer. */
+const jsuResults = (t: Suite): void => {
+  const schema = new JsuText('{"properties":{"a":{"maximum":5}},"required":["a"]}');
+  const compiled = new SchemaCompiler().compile(schema.doc, schema.root);
+  if (compiled.isErr()) {
+    t.fail("results: the schema compiles", compiled.error);
+    return;
+  }
+  const value = new JsuText('{"a":6,"b":{"a":1},"c":{}}');
+  const { doc, root } = value;
+  const bad = compiled.value.validate(doc, root);
+  t.eqI32("results: invalid", bad.state, SCHEMA_INVALID);
+  t.ok("results: the work is counted", bad.work > 0);
+  if (bad.errors.length === 1) {
+    t.eqI32("results: the error holds the value that failed", bad.errors[0].value, doc.get(root, "a"));
+    t.ok(
+      "results: describe names the place",
+      bad.errors[0].describe() === '/a fails maximum {"comparison":"<=","limit":5} (#/properties/a/maximum)',
+    );
+  } else {
+    t.fail("results: one error", `${bad.errors.length}`);
+  }
+  t.eqI32("results: a value inside a document", compiled.value.validate(doc, doc.get(root, "b")).state, SCHEMA_VALID);
+  const inner = compiled.value.validate(doc, doc.get(root, "c"));
+  t.ok("results: its paths start at it", jsuShow(inner) === 'required "" #/required {"missingProperty":"a"}');
+  t.ok("results: describe names the root", inner.errors.length === 1 && inner.errors[0].describe().startsWith("the value fails "));
+  t.eqI32("results: the schema's own document can be the value's", compiled.value.validate(schema.doc, schema.root).state, SCHEMA_INVALID);
+  t.ok(
+    "results: a handle that names nothing",
+    jsuShow(compiled.value.validate(doc, -1)) === "unusable: the handle names no value in this document",
+  );
+  const none = new SchemaCompiler().compile(schema.doc, -1);
+  t.ok("results: a schema handle that names nothing", none.isErr() && none.error === "#: the handle names no value in this document");
+  const within = new SchemaCompiler().compile(schema.doc, schema.doc.get(schema.doc.get(schema.root, "properties"), "a"));
+  t.ok("results: a schema inside a document", within.isOk() && jsuShow(within.value.validate(doc, doc.get(root, "a"))) === 'maximum "" #/maximum {"comparison":"<=","limit":5}');
+  const again = schema.doc.parseText("{}");
+  const stale = compiled.value.validate(doc, root);
+  t.ok("results: the schema's document parsed again", again !== 0 && jsuShow(stale) === "unusable: the schema's document has changed since it was compiled");
+  t.eqI32("results: which is neither a pass nor a fail", stale.state, SCHEMA_UNUSABLE);
+  t.ok("results: a number too large to compare", jsuAsk(new SchemaCompiler(), '{"maximum":1}', "1e9999999999999999") === "unusable: a number is too large to compare with 1");
+  t.ok("results: a number too large to divide", jsuAsk(new SchemaCompiler(), '{"multipleOf":3}', "1e9999999999999999") === "unusable: a number is too large to divide by 3");
+};
+
+/** Every check of this file. */
+export const jsuUnits = (t: Suite): void => {
+  jsuKeywords(t);
+  jsuPaths(t);
+  jsuOrder(t);
+  jsuMalformed(t);
+  jsuOptions(t);
+  jsuResults(t);
+};

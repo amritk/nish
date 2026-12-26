@@ -94,7 +94,11 @@ export const JSON_SCHEMA_MAX_RESOURCES: i32 = 4096
 export const JSON_SCHEMA_MAX_PATTERNS: i32 = 1000000
 /** The longest chain of references each found only through the one before, outside the places a keyword puts a subschema. */
 export const JSON_SCHEMA_MAX_ROUNDS: i32 = 1024
-/** The steps one `compile` may take over references, identifiers and constants. */
+/**
+ * The steps one `compile` may take over `$id`s and references, whose cost can
+ * be the number of them times the length of a base URI or of an object. The
+ * rest of a compile reads each value of the schema once.
+ */
 export const JSON_SCHEMA_COMPILE_WORK: i64 = 16777216
 
 /**
@@ -253,7 +257,10 @@ const timesSizes = (a: i32, b: i32): i32 => {
 }
 
 /** What reading `n` units of text, or looking through `n` members, is charged. */
-const readingCost = (n: i32): i32 => (n > 0 ? 1 + n / 8 : 1)
+const readingCost = (n: i32): i32 => (n > 0 ? n / 8 + 1 : 1)
+
+/** The bit of kind `kind` of `nish/json-value`, from `1` up, in a `type` mask. */
+const kindBit = (kind: i32): i32 => (kind > 0 ? toI32(1) << (kind - 1) : 0)
 
 /** Two numbers as one key: `hi` above, `lo` in the low half. */
 const pairKey = (hi: i32, lo: i32): i64 => (toI64(hi) << 32) | toI64(lo)
@@ -397,6 +404,19 @@ const formatNumber = (name: string): i32 => {
     return JSON_SCHEMA_FORMAT_POINTER
   }
   return name === "relative-json-pointer" ? JSON_SCHEMA_FORMAT_RELATIVE : jsonFormatId(name)
+}
+
+/** The JSON Pointer from a schema to the subschema `key` of its keyword `name`. */
+const memberToken = (name: string, key: string): string => `/${name}/${jsonPointerEscape(key)}`
+
+/** The JSON Pointer of `tokens` from index `from` on. */
+const pointerFrom = (tokens: string[], from: i32): string => {
+  const parts: string[] = []
+  for (let i: i32 = from; i < toI32(tokens.length); i++) {
+    parts.push("/")
+    parts.push(jsonPointerEscape(textAt(tokens, i)))
+  }
+  return parts.join("")
 }
 
 /** Values and text units of `v` in `doc`, counted until they pass `most`. */
@@ -622,7 +642,7 @@ class JsonSchemaBuilder {
     const names: string[] = t.keywords
     for (let i: i32 = 0; i < toI32(names.length); i++) {
       this.keywordOf.set(names[i], i)
-      this.slots.push(-1)
+      this.slots.push(toI32(-1))
     }
     const types: string[] = split(JSON_SCHEMA_TYPES, ",")
     let bit: i32 = 1
@@ -632,7 +652,7 @@ class JsonSchemaBuilder {
     }
   }
 
-  /** Take `n` steps of the compile's work. */
+  /** Take `n` steps of the compile's work, for what can cost more than one reading of the schema. */
   charge(n: i32): void {
     this.work = spend(this.work, n)
     if (this.work > toU64(JSON_SCHEMA_COMPILE_WORK) && this.error === "") {
@@ -665,10 +685,10 @@ class JsonSchemaBuilder {
     t.nodeParent.push(parent)
     t.nodeToken.push(token)
     t.nodeResource.push(resource)
-    t.nodeFirst.push(0)
-    t.nodeEnd.push(0)
-    t.nodeTracks.push(0)
-    t.nodeFalse.push(0)
+    t.nodeFirst.push(toI32(0))
+    t.nodeEnd.push(toI32(0))
+    t.nodeTracks.push(toI32(0))
+    t.nodeFalse.push(toI32(0))
     this.nodeOf.set(v, id)
     return id
   }
@@ -721,9 +741,7 @@ class JsonSchemaBuilder {
       this.fail(n, kind, "must be a string")
       return ""
     }
-    const text: string = this.doc.string(v)
-    this.charge(readingCost(toI32(text.length)))
-    return text
+    return this.doc.string(v)
   }
 
   /** Name node `n` by the anchor of keyword `kind`; the label, or `-1`. */
@@ -848,7 +866,7 @@ class JsonSchemaBuilder {
     const name: string = textAt(this.t.keywords, kind)
     for (let i: i32 = 0; i < this.doc.length(v) && this.error === ""; i++) {
       const key: string = this.doc.keyAt(v, i)
-      const node: i32 = this.child(n, `/${name}/${jsonPointerEscape(key)}`, this.doc.at(v, i))
+      const node: i32 = this.child(n, memberToken(name, key), this.doc.at(v, i))
       if (keep) {
         this.kid(
           node,
@@ -923,7 +941,6 @@ class JsonSchemaBuilder {
       return
     }
     const text: string = this.doc.numberText(v)
-    this.charge(toI32(text.length))
     const sign: i32 = jsonNumberCompare(text, "0")
     if (sign < -1) {
       this.fail(n, kind, "is a number too large to compare")
@@ -994,9 +1011,7 @@ class JsonSchemaBuilder {
     const count: i32 = kind === JSON_SCHEMA_ENUM ? this.doc.length(v) : 1
     for (let i: i32 = 0; i < count && this.error === ""; i++) {
       const option: i32 = kind === JSON_SCHEMA_ENUM ? this.doc.at(v, i) : v
-      const size: i32 = measure(this.doc, option, toI32(JSON_SCHEMA_COMPILE_WORK))
-      this.charge(size)
-      this.kid(option, 0, size)
+      this.kid(option, 0, measure(this.doc, option, JSON_SCHEMA_MOST))
     }
     this.op(kind, from, this.kids(), v)
   }
@@ -1154,20 +1169,20 @@ class JsonSchemaBuilder {
 
   /** The kind whose keywords `type` is put off behind, or `0`: it names that one kind, and the node has such a keyword. */
   typeGroup(mask: i32): i32 {
-    if (mask === 1 << (JSON_VALUE_NUMBER - 1) && this.hasAny(JSON_SCHEMA_MAXIMUM, JSON_SCHEMA_MULTIPLE_OF)) {
+    if (mask === kindBit(JSON_VALUE_NUMBER) && this.hasAny(JSON_SCHEMA_MAXIMUM, JSON_SCHEMA_MULTIPLE_OF)) {
       return JSON_VALUE_NUMBER
     }
-    if (mask === 1 << (JSON_VALUE_STRING - 1) && this.hasAny(JSON_SCHEMA_MAX_LENGTH, JSON_SCHEMA_FORMAT)) {
+    if (mask === kindBit(JSON_VALUE_STRING) && this.hasAny(JSON_SCHEMA_MAX_LENGTH, JSON_SCHEMA_FORMAT)) {
       return JSON_VALUE_STRING
     }
     if (
-      mask === 1 << (JSON_VALUE_ARRAY - 1) &&
+      mask === kindBit(JSON_VALUE_ARRAY) &&
       (this.hasAny(JSON_SCHEMA_MAX_ITEMS, JSON_SCHEMA_UNEVALUATED_ITEMS) ||
         this.hasAny(JSON_SCHEMA_MIN_CONTAINS, JSON_SCHEMA_MAX_CONTAINS))
     ) {
       return JSON_VALUE_ARRAY
     }
-    return mask === 1 << (JSON_VALUE_OBJECT - 1) &&
+    return mask === kindBit(JSON_VALUE_OBJECT) &&
       this.hasAny(JSON_SCHEMA_MAX_PROPERTIES, JSON_SCHEMA_UNEVALUATED_PROPERTIES)
       ? JSON_VALUE_OBJECT
       : 0
@@ -1187,7 +1202,6 @@ class JsonSchemaBuilder {
     } else if (kind === JSON_VALUE_OBJECT) {
       this.slots.fill(-1)
       const members: i32 = this.doc.length(v)
-      this.charge(members)
       for (let i: i32 = 0; i < members; i++) {
         const id: i32 = this.keywordOf.get(this.doc.keyAt(v, i)) ?? -1
         // "false schema" is a name for errors and no keyword.
@@ -1224,7 +1238,6 @@ class JsonSchemaBuilder {
     while (this.scanned < toI32(this.t.nodeValue.length) && this.error === "") {
       const n: i32 = this.scanned
       this.scanned = addSizes(n, 1)
-      this.charge(1)
       this.read(n)
     }
   }
@@ -1242,7 +1255,8 @@ class JsonSchemaBuilder {
     const t: JsonSchemaTables = this.t
     let near: i32 = cell(this.resourceNode, r)
     let at: i32 = cell(t.nodeValue, near)
-    let path: string[] = []
+    // The first token past `near`.
+    let past: i32 = 0
     for (let i: i32 = 0; i < toI32(tokens.length); i++) {
       const token: string = textAt(tokens, i)
       this.charge(readingCost(this.doc.length(at)))
@@ -1257,16 +1271,14 @@ class JsonSchemaBuilder {
       const known: i32 = this.nodeOf.get(at) ?? -1
       if (known >= 0) {
         near = known
-        path = []
-      } else {
-        path.push(`/${jsonPointerEscape(token)}`)
+        past = addSizes(i, 1)
       }
     }
-    if (path.length === 0) {
+    if (past === toI32(tokens.length)) {
       return near
     }
     // A node not read yet may still name a resource of its own.
-    return near < this.scanned ? this.child(near, path.join(""), at) : -1
+    return near < this.scanned ? this.child(near, pointerFrom(tokens, past), at) : -1
   }
 
   /** The node reference `i` leads to, `-1` while there is none. */
@@ -1327,6 +1339,15 @@ class JsonSchemaBuilder {
     }
   }
 
+  /** Record that reference `i` has no target. */
+  lost(i: i32): void {
+    this.fail(
+      cell(this.refNode, i),
+      cell(this.t.opKind, cell(this.refOp, i)),
+      `${jsonStringifyString(textAt(this.t.labels, cell(this.refText, i)))} leads nowhere in this document`
+    )
+  }
+
   /** Read the schema and resolve its references, which may give more to read. */
   resolve(): void {
     let waiting: i32[] = []
@@ -1344,11 +1365,7 @@ class JsonSchemaBuilder {
       }
       const first: i32 = waiting[0]
       if (this.scanned === nodes) {
-        this.fail(
-          cell(this.refNode, first),
-          cell(this.t.opKind, cell(this.refOp, first)),
-          `${jsonStringifyString(textAt(this.t.labels, cell(this.refText, first)))} leads nowhere in this document`
-        )
+        this.lost(first)
         return
       }
       if (round >= JSON_SCHEMA_MAX_ROUNDS) {
@@ -1405,10 +1422,10 @@ class JsonSchemaBuilder {
   }
 
   /**
-   * Refuse a schema that comes back to a subschema with the same value still
-   * in hand, which would never end. Every node is looked at, reachable or not.
+   * A subschema the schema comes back to with the same value still in hand,
+   * which would never end, or `-1`. Every node is looked at, reachable or not.
    */
-  cycles(): void {
+  cycle(): i32 {
     const start: i32[] = []
     const edges: i32[] = []
     this.inPlace(start, edges)
@@ -1416,7 +1433,7 @@ class JsonSchemaBuilder {
     // 0 not seen, 1 open, 2 done.
     const state: i32[] = []
     for (let i: i32 = 0; i < count; i++) {
-      state.push(0)
+      state.push(toI32(0))
     }
     const open: i32[] = []
     const next: i32[] = []
@@ -1437,8 +1454,7 @@ class JsonSchemaBuilder {
           const to: i32 = cell(edges, e)
           const seen: i32 = to < 0 ? 2 : cell(state, to)
           if (seen === 1) {
-            this.error = `${this.t.nodePath(to)}: the schema refers back to itself without reaching a smaller value`
-            return
+            return to
           }
           if (seen === 0) {
             putCell(state, to, 1)
@@ -1448,17 +1464,21 @@ class JsonSchemaBuilder {
         }
       }
     }
+    return -1
   }
 
   /** Compile the whole schema; `error` says how it went. */
   build(): void {
     this.resourceBase.push(JSON_SCHEMA_BASE)
-    this.resourceNode.push(0)
+    this.resourceNode.push(toI32(0))
     this.resourceOf.set(JSON_SCHEMA_BASE, 0)
     this.node(-1, "", 0, this.t.root)
     this.resolve()
     if (this.error === "") {
-      this.cycles()
+      const back: i32 = this.cycle()
+      if (back >= 0) {
+        this.error = `${this.t.nodePath(back)}: the schema refers back to itself without reaching a smaller value`
+      }
     }
   }
 }
@@ -1667,9 +1687,11 @@ class JsonSchemaRun {
       const reach: i32 = k === depth ? this.reach : cell(s, addSizes(at, JSON_SCHEMA_FRAME - 1))
       if (reach >= 0) {
         const named: boolean = this.outer.kind(parent) === JSON_VALUE_OBJECT
-        parts.push(named ? `/${jsonPointerEscape(this.outer.keyAt(parent, reach))}` : `/${reach}`)
+        parts.push("/")
+        parts.push(named ? jsonPointerEscape(this.outer.keyAt(parent, reach)) : `${reach}`)
       } else if (reach < JSON_SCHEMA_BY_NAME) {
-        parts.push(`/${jsonPointerEscape(this.name(reachLabel(reach)))}`)
+        parts.push("/")
+        parts.push(jsonPointerEscape(this.name(reachLabel(reach))))
       }
       parent = cell(s, addSizes(at, 1))
     }
@@ -1745,7 +1767,7 @@ class JsonSchemaRun {
   /** `type`: `a` is the mask of the kinds allowed. */
   type(a: i32, b: i32): void {
     const kind: i32 = this.doc.kind(this.value)
-    let passed: boolean = kind > 0 && kind < 7 && (a & (1 << (kind - 1))) !== 0
+    let passed: boolean = kind > 0 && kind < 7 && (a & kindBit(kind)) !== 0
     if (!passed && kind === JSON_VALUE_NUMBER && (a & JSON_SCHEMA_INTEGER) !== 0) {
       this.charge(readingCost(toI32(this.doc.numberText(this.value).length)))
       passed = this.doc.isIntegral(this.value)

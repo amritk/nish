@@ -1507,6 +1507,7 @@ done
         "std_json_conformance",
         "std_json_equal",
         "std_json_format",
+        "std_json_schema",
         "std_json_tokenizer",
         "std_json_typed",
         "std_json_value",
