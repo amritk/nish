@@ -7185,7 +7185,7 @@ function InflateReader.advance(this: InflateReader): i32 -> @nish.InflateReader.
   callee +9:39 InflateReader.gzipStream -> @nish.InflateReader.gzipStream
   callee +9:59 InflateReader.zlibStream -> @nish.InflateReader.zlibStream
   callee +18:13 wordAt -> @nish.___std_compress_inflate_reader$.wordAt
-  callee +24:15 wordAt -> @nish.___std_compress_inflate_reader$.wordAt
+  callee +23:15 wordAt -> @nish.___std_compress_inflate_reader$.wordAt
 function InflateReader.gzipHeader(this: InflateReader): i32 -> @nish.InflateReader.gzipHeader [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
