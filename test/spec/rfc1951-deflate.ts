@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 3dd7fba8130d1643021db550ec552f2cc39b81e546e4ac61cb6424b2b21db9bb
+// vector-contract-sha256: b808bc2f9d05efa87fd3cd169691204f075ffad17175f64460752075ea4f158f
 
 import { Suite } from "nish/testing";
 import { deflateCompress, deflateDecompress } from "nish/compress/deflate";
@@ -1482,6 +1482,22 @@ const clause_CUT_STORED_DATA = (t: Suite): boolean => {
 };
 
 /**
+ * a stream that ends one byte before the end of a stored block: DEFLATE_ERR_TRUNCATED
+ *
+ * R-INFLATE-TRUNCATED — rfc1951-deflate §7, MUST:
+ *   deflateDecompress MUST return null for a stream that ends before its
+ *   final block does.
+ */
+const clause_CUT_STORED_LAST = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("010500faff68656c6c"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[CUT-STORED-LAST] a stream that ends one byte before the end of a stored block: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", `${of.why}`);
+  }
+  return t.eqStr("[CUT-STORED-LAST] a stream that ends one byte before the end of a stored block: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", hexOrNull(o_r), "null");
+};
+
+/**
  * a stream that ends before the end of block: DEFLATE_ERR_TRUNCATED
  *
  * R-INFLATE-TRUNCATED — rfc1951-deflate §7, MUST:
@@ -1495,6 +1511,38 @@ const clause_CUT_FIXED = (t: Suite): boolean => {
     return t.fail("[CUT-FIXED] a stream that ends before the end of block: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", `${of.why}`);
   }
   return t.eqStr("[CUT-FIXED] a stream that ends before the end of block: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", hexOrNull(o_r), "null");
+};
+
+/**
+ * a stream that ends one bit before the end of the end of block code: DEFLATE_ERR_TRUNCATED
+ *
+ * R-INFLATE-TRUNCATED — rfc1951-deflate §7, MUST:
+ *   deflateDecompress MUST return null for a stream that ends before its
+ *   final block does.
+ */
+const clause_CUT_END = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("3b71e2c48913274e00"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[CUT-END] a stream that ends one bit before the end of the end of block code: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", `${of.why}`);
+  }
+  return t.eqStr("[CUT-END] a stream that ends one bit before the end of the end of block code: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", hexOrNull(o_r), "null");
+};
+
+/**
+ * a stream that ends inside the extra bits of a length: DEFLATE_ERR_TRUNCATED
+ *
+ * R-INFLATE-TRUNCATED — rfc1951-deflate §7, MUST:
+ *   deflateDecompress MUST return null for a stream that ends before its
+ *   final block does.
+ */
+const clause_CUT_LENGTH_BITS = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("3b3102"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[CUT-LENGTH-BITS] a stream that ends inside the extra bits of a length: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", `${of.why}`);
+  }
+  return t.eqStr("[CUT-LENGTH-BITS] a stream that ends inside the extra bits of a length: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", hexOrNull(o_r), "null");
 };
 
 /**
@@ -1712,7 +1760,7 @@ const clause_SYMBOL_287_EARLY = (t: Suite): boolean => {
  */
 const clause_DISTANCE_30 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e013e00"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e013e0000"), 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-30] fixed distance symbol 30: DEFLATE_ERR_SYMBOL (R-DISTANCE-30)", `${of.why}`);
   }
@@ -1728,7 +1776,7 @@ const clause_DISTANCE_30 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_31 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e017e00"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e017e0000"), 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-31] fixed distance symbol 31: DEFLATE_ERR_SYMBOL (R-DISTANCE-30)", `${of.why}`);
   }
@@ -1744,7 +1792,7 @@ const clause_DISTANCE_31 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_30_EARLY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e013e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e013e484c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c0400"), 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-30-EARLY] fixed distance symbol 30 with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-DISTANCE-30)", `${of.why}`);
   }
@@ -1760,7 +1808,7 @@ const clause_DISTANCE_30_EARLY = (t: Suite): boolean => {
  */
 const clause_DISTANCE_31_EARLY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e017e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e017e484c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c0400"), 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-31-EARLY] fixed distance symbol 31 with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-DISTANCE-30)", `${of.why}`);
   }
@@ -1894,6 +1942,21 @@ const clause_DISTANCE_FAR = (t: Suite): boolean => {
     return t.fail("[DISTANCE-FAR] distance 2 after one byte: DEFLATE_ERR_DISTANCE (R-DISTANCE)", `${of.why}`);
   }
   return t.eqStr("[DISTANCE-FAR] distance 2 after one byte: DEFLATE_ERR_DISTANCE (R-DISTANCE)", hexOrNull(o_r), "null");
+};
+
+/**
+ * the same with 64 bytes after it: DEFLATE_ERR_DISTANCE
+ *
+ * R-DISTANCE — RFC 1951 §3, DEFINITION:
+ *   However a distance cannot refer past the beginning of the output stream.
+ */
+const clause_DISTANCE_FAR_EARLY = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("4b04c2c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c44400"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[DISTANCE-FAR-EARLY] the same with 64 bytes after it: DEFLATE_ERR_DISTANCE (R-DISTANCE)", `${of.why}`);
+  }
+  return t.eqStr("[DISTANCE-FAR-EARLY] the same with 64 bytes after it: DEFLATE_ERR_DISTANCE (R-DISTANCE)", hexOrNull(o_r), "null");
 };
 
 /**
@@ -5135,7 +5198,10 @@ export const main = (): i32 => {
   ran = `${ran}${clause_CUT_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_CUT_STORED_LEN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_CUT_STORED_DATA(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_CUT_STORED_LAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_CUT_FIXED(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_CUT_END(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_CUT_LENGTH_BITS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_CUT_LENGTH_EXTRA(t) ? "1" : "0"}`;
   ran = `${ran}${clause_CUT_DISTANCE_EXTRA(t) ? "1" : "0"}`;
   ran = `${ran}${clause_CUT_NO_FINAL(t) ? "1" : "0"}`;
@@ -5161,6 +5227,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_NO_DISTANCE_EARLY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DISTANCE_FAR_0(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DISTANCE_FAR(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DISTANCE_FAR_EARLY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LITERAL_OVER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LITERAL_UNDER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DISTANCE_OVER(t) ? "1" : "0"}`;

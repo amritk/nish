@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/deflate — raw DEFLATE",
     "main": "rfc1951-deflate",
-    "sha256": "63f8ac4beecbc180e13a20de5eba863039fe6358960aa817ed69aeb81a0addac"
+    "sha256": "1e28e0dc224ae37a134a3192836e14061d40a97d09537dc59d0ca68d5ab732cf"
   },
   "sources": [
     {
@@ -1884,6 +1884,28 @@
     },
     {
       "kind": "vector",
+      "id": "CUT-STORED-LAST",
+      "title": "a stream that ends one byte before the end of a stored block: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-INFLATE-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"010500faff68656c6c\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "010500faff68656c6c"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
       "id": "CUT-FIXED",
       "title": "a stream that ends before the end of block: DEFLATE_ERR_TRUNCATED",
       "covers": ["R-INFLATE-TRUNCATED"],
@@ -1895,6 +1917,50 @@
       "args": [
         {
           "hex": "cb00"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-END",
+      "title": "a stream that ends one bit before the end of the end of block code: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-INFLATE-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"3b71e2c48913274e00\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "3b71e2c48913274e00"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CUT-LENGTH-BITS",
+      "title": "a stream that ends inside the extra bits of a length: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-INFLATE-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"3b3102\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "3b3102"
         },
         {
           "int": 70000
@@ -2196,13 +2262,13 @@
       "title": "fixed distance symbol 30: DEFLATE_ERR_SYMBOL",
       "covers": ["R-DISTANCE-30"],
       "source": {
-        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b4c4a4e013e00\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b4c4a4e013e0000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
       },
       "section": "12",
       "call": "deflateDecompress",
       "args": [
         {
-          "hex": "4b4c4a4e013e00"
+          "hex": "4b4c4a4e013e0000"
         },
         {
           "int": 70000
@@ -2218,13 +2284,13 @@
       "title": "fixed distance symbol 31: DEFLATE_ERR_SYMBOL",
       "covers": ["R-DISTANCE-30"],
       "source": {
-        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b4c4a4e017e00\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b4c4a4e017e0000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
       },
       "section": "12",
       "call": "deflateDecompress",
       "args": [
         {
-          "hex": "4b4c4a4e017e00"
+          "hex": "4b4c4a4e017e0000"
         },
         {
           "int": 70000
@@ -2240,13 +2306,13 @@
       "title": "fixed distance symbol 30 with 64 bytes after it: DEFLATE_ERR_SYMBOL",
       "covers": ["R-DISTANCE-30"],
       "source": {
-        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b4c4a4e013e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b4c4a4e013e484c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c0400\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
       },
       "section": "12",
       "call": "deflateDecompress",
       "args": [
         {
-          "hex": "4b4c4a4e013e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          "hex": "4b4c4a4e013e484c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c0400"
         },
         {
           "int": 70000
@@ -2262,13 +2328,13 @@
       "title": "fixed distance symbol 31 with 64 bytes after it: DEFLATE_ERR_SYMBOL",
       "covers": ["R-DISTANCE-30"],
       "source": {
-        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b4c4a4e017e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b4c4a4e017e484c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c0400\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
       },
       "section": "12",
       "call": "deflateDecompress",
       "args": [
         {
-          "hex": "4b4c4a4e017e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          "hex": "4b4c4a4e017e484c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c0400"
         },
         {
           "int": 70000
@@ -2445,6 +2511,28 @@
       "args": [
         {
           "hex": "4b044200"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-FAR-EARLY",
+      "title": "the same with 64 bytes after it: DEFLATE_ERR_DISTANCE",
+      "covers": ["R-DISTANCE"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b04c2c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c44400\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance too far back\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b04c2c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c44400"
         },
         {
           "int": 70000
