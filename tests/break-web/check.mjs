@@ -1413,13 +1413,32 @@ const hashFrame = (game) => {
   fs.writeFileSync(loaderFile, loader)
   const shellCopy = path.join(copy, "shell.mjs")
   const shellText = fs.readFileSync(shellCopy, "utf8")
-  fs.writeFileSync(shellCopy, shellText.replace(/export const VERSION = "[^"]*"/, 'export const VERSION = "nish 0.0.0"'))
+  fs.writeFileSync(shellCopy, shellText.replace("usage: nish", "usage: other"))
   edited((m) => (m.outputs["shell.mjs"] = createHash("sha256").update(fs.readFileSync(shellCopy)).digest("hex")))
   const answers = verify()
-  check("--check fails on a shell whose --version is not the compiler's, even with its hash recorded",
-    answers.status === 1 && /shell\.mjs \(its --help or --version is not the compiler's\)/.test(answers.stderr), answers.stderr)
+  check("--check fails on a shell whose --help is not the compiler's, even with its hash recorded",
+    answers.status === 1 && /shell\.mjs \(its --help is not the compiler's\)/.test(answers.stderr), answers.stderr)
   fs.writeFileSync(shellCopy, shellText)
   fs.writeFileSync(manifestFile, committed)
+  // A release: version.mjs alone moves, by the Release PR's own edit, so the
+  // rest of the build must hold no version. The next release's compiler is this
+  // one under another version of the same length, which keeps the help's wall.
+  const versionCopy = path.join(copy, "version.mjs")
+  const versionText = fs.readFileSync(versionCopy, "utf8")
+  const now = /export const version = "([^"]+)"/.exec(versionText)?.[1] ?? ""
+  const next = now.replace(/^\d/, (digit) => String((Number(digit) + 1) % 10))
+  const released = path.join(copy, "..", `${path.basename(copy)}-nish`)
+  fs.writeFileSync(released, `#!/bin/sh\n'${nish}' "$@" | sed 's/${now.replaceAll(".", "\\.")}/${next}/g'\n`, { mode: 0o755 })
+  const release = () => spawnSync(process.execPath, [build, "--check", "--out", copy, "--nish", released], { encoding: "utf8" })
+  const unbumped = release()
+  check("--check fails on a page left at the last release's version, and names only version.mjs",
+    unbumped.status === 1 && /version\.mjs \(its --version is not the compiler's\)\s*$/.test(unbumped.stderr) &&
+      unbumped.stderr.trim().split("\n").length === 2, unbumped.stderr)
+  fs.writeFileSync(versionCopy, versionText.replace(`"${now}"`, `"${next}"`))
+  const bumped = release()
+  check("a release changes version.mjs and no other file of the build", now !== "" && bumped.status === 0, bumped.stderr)
+  fs.writeFileSync(versionCopy, versionText)
+  fs.rmSync(released)
   const memory = verify("--memory", "64")
   check("--check fails on another --memory", memory.status === 1 && /--memory \(32 → 64\)/.test(memory.stderr), memory.stderr)
   const extra = path.join(copy, "nish", "stray.mjs")
