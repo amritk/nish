@@ -1142,6 +1142,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "runtime/page-gfx.mjs",
       "runtime/page-gfx-advice.mjs",
       "runtime/page-gfx-audio.mjs",
+      "runtime/page-gfx-image.mjs",
       "runtime/page-gfx-input.mjs",
       "runtime/page-gfx-mesh.mjs",
       "runtime/page-gfx-sprite.mjs",
@@ -1528,7 +1529,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       return { cond, needs: needsText.match(/[a-z0-9-]+/g) ?? [] }
     }
     // The jobs that do not wait for `scope`, and `scope` itself.
-    const unscoped = ["scope", "lint", "runner", "runtime-net", "ci-gate"]
+    const unscoped = ["scope", "lint", "runtime-net", "ci-gate"]
     const scopedJobs = allJobIds.filter((j) => !unscoped.includes(j))
     const skippedBy = (given) => {
       const off = []
@@ -1545,7 +1546,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       }
       return off.sort().join(" ")
     }
-    const everyOutput = Object.fromEntries([...lanes, "examples"].map((l) => [l, "true"]))
+    const everyOutput = Object.fromEntries([...lanes, "examples", "runner"].map((l) => [l, "true"]))
     everyOutput.shards = "[1,2,3,4,5,6,7,8,9]"
     const offValue = (name) => (name === "shards" ? "[]" : "false")
     const outputSets = {
@@ -1564,11 +1565,11 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       .map(([name, out]) => [name, skippedBy(out), [...new Set(ciScope.unselected(out))].sort().join(" ")])
       .filter(([, got, want]) => got !== want)
     check(
-      "ci.yml: every job but lint, runner, runtime-net and the gate skips by its own if: exactly when scope did not select it, and a missing output runs it",
+      "ci.yml: every job but lint, runtime-net and the gate skips by its own if: exactly when scope did not select it, and a missing output runs it",
       ifMisses.length === 0 &&
         skippedBy(outputSets["everything off"]) === [...scopedJobs].sort().join(" ") &&
         scopedJobs.every((j) => jobHead(j).needs.includes("scope")) &&
-        ["lint", "runner"].every((j) => !ciJob(ciYmlText, j).includes("needs.scope")),
+        !ciJob(ciYmlText, "lint").includes("needs.scope"),
       ifMisses
         .map(
           ([name, got, want]) => `${name}: ci.yml skips ${got || "none"}; unselected says ${want || "none"}`
@@ -1765,11 +1766,12 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       JSON.stringify(written)
     )
     // `--files` names no ci.yml job, so every lane is selected and the suite is
-    // still the FOCUS filters: no shard builds what windows-native runs.
+    // still the FOCUS filters: no shard builds what windows-native runs, and
+    // `runner` waits for a run of everything.
     const ciYmlRun = suiteOf([".github/workflows/ci.yml"], "pull_request").off.sort().join(" ")
     check(
-      "ci-scope: a change that selects the windows lane but only the FOCUS filters does not select windows-native",
-      ciYmlRun === "windows-native",
+      "ci-scope: a change that selects the windows lane but only the FOCUS filters does not select windows-native or runner",
+      ciYmlRun === "runner windows-native",
       ciYmlRun
     )
     check(
@@ -1853,11 +1855,11 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     ].map((m) => m[1])
     const ungated = jobIds.filter((j) => !gateNeeds.includes(j))
     check(
-      "ci-scope: the scope job outputs every lane, rows, shards, plan, delegate, delegate_ir, rest and examples, ci.yml reads no other, and ci-gate needs every job",
-      [...lanes, "rows", "shards", "plan", "delegate", "delegate_ir", "rest", "examples"].every((l) =>
-        outputs.includes(l)
+      "ci-scope: the scope job outputs every lane, rows, shards, plan, delegate, delegate_ir, rest, examples and runner, ci.yml reads no other, and ci-gate needs every job",
+      [...lanes, "rows", "shards", "plan", "delegate", "delegate_ir", "rest", "examples", "runner"].every(
+        (l) => outputs.includes(l)
       ) &&
-        outputs.length === lanes.length + 7 &&
+        outputs.length === lanes.length + 8 &&
         read.every((u) => outputs.includes(u)) &&
         jobIds.length > 0 &&
         ungated.length === 0 &&
@@ -1946,7 +1948,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const goodLabels = runScope(["docs/x.md"], { PR_LABELS: "[]" })
     const carriage = runScope([".github/a\rb.yml"], { PR_LABELS: "[]" })
     const laneLines = (lines) =>
-      lines.filter((l) => !/^(why|rows|shards|plan|delegate|delegate_ir|rest|examples)=/.test(l))
+      lines.filter((l) => !/^(why|rows|shards|plan|delegate|delegate_ir|rest|examples|runner)=/.test(l))
     const rowsOf = (run) => run.lines.find((l) => l.startsWith("rows="))
     check(
       "ci-scope: unparseable PR_LABELS runs every lane and row, and the why= output is one line even for a path with a carriage return",
@@ -1958,7 +1960,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         laneLines(goodLabels.lines).every((l) => l.endsWith("=false")) &&
         rowsOf(goodLabels) === "rows=native" &&
         carriage.ran.status === 0 &&
-        carriage.lines.length === lanes.length + 8 &&
+        carriage.lines.length === lanes.length + 9 &&
         carriage.lines.every((l) => !l.includes("\r")) &&
         carriage.lines.every(
           (l) =>
@@ -1973,6 +1975,27 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         carriage: carriage.lines,
         err: carriage.ran.stderr,
       })
+    )
+    // The `runner` job is the suite's corpus again, so only a run of everything
+    // takes it: not a pull request's, even one whose every lane is on.
+    const runnerRuns = {
+      "ci:full": ["docs/x.md", { PR_LABELS: '["ci:full"]' }],
+      "NISH_CI_SCOPE=full": ["docs/x.md", { PR_LABELS: "[]", NISH_CI_SCOPE: "full" }],
+      "the Release PR": ["docs/x.md", { PR_LABELS: "[]", GITHUB_HEAD_REF: "release/next" }],
+      "a dispatched run": ["docs/x.md", { PR_LABELS: "[]", GITHUB_EVENT_NAME: "workflow_dispatch" }],
+      "the tag's run": ["docs/x.md", { PR_LABELS: "[]", GITHUB_EVENT_NAME: "push" }],
+      "no label": ["docs/x.md", { PR_LABELS: "[]" }],
+      "another label": ["src/main.ts", { PR_LABELS: '["ci:interop"]' }],
+      "the runner itself": ["tests/nish/run.ts", { PR_LABELS: "[]" }],
+      "every lane on": ["somewhere/new.txt", { PR_LABELS: "[]" }],
+    }
+    const runnerOn = Object.entries(runnerRuns)
+      .filter(([, [file, env]]) => runScope([file], env).lines.includes("runner=true"))
+      .map(([name]) => name)
+    check(
+      "ci-scope: ci:full, NISH_CI_SCOPE=full, the Release PR, a dispatched run and the tag's run select the `runner` job, and no other pull request does",
+      runnerOn.join("; ") === Object.keys(runnerRuns).slice(0, 5).join("; "),
+      `selected by: ${runnerOn.join("; ") || "none"}`
     )
     // WP48 S4b: the one job that decodes a based ref32 link runs on a pull
     // request that changes the formatters, the case it walks or the code that
@@ -4490,6 +4513,7 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-gfx.mjs",
           "runtime/page-gfx-advice.mjs",
           "runtime/page-gfx-audio.mjs",
+          "runtime/page-gfx-image.mjs",
           "runtime/page-gfx-input.mjs",
           "runtime/page-gfx-mesh.mjs",
           "runtime/page-gfx-sprite.mjs",
@@ -4566,6 +4590,7 @@ export const workflowPermissionsSections = async () => {
           "runtime/page-gfx.mjs",
           "runtime/page-gfx-advice.mjs",
           "runtime/page-gfx-audio.mjs",
+          "runtime/page-gfx-image.mjs",
           "runtime/page-gfx-input.mjs",
           "runtime/page-gfx-mesh.mjs",
           "runtime/page-gfx-sprite.mjs",
@@ -5320,17 +5345,16 @@ export const workflowPermissionsSections = async () => {
     )
 
     // The `runner` job, the whole corpus through the golden runner written in
-    // Nish, runs per release rather than per push: on the Release PR, and in
-    // the run release.yml makes of this workflow at the tag, which its
-    // `release` job needs. On the Release PR that is the run release-lock.yml
-    // dispatches at `release/next` once it is approved.
+    // Nish, runs when a run asks for everything rather than per push: on the
+    // Release PR, in the run release.yml makes of this workflow at the tag,
+    // which its `release` job needs, and under `ci:full`. The ci-scope checks
+    // hold which runs those are; this holds the job to `scope`'s answer.
     // The per-push proof of the runner is the `nishRunner` section above.
     const runnerIf = /^ {4}if: (.*)$/m.exec(ciJob(ciYmlText, "runner"))?.[1] ?? ""
     const releaseYml = fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8")
     check(
-      "ci.yml: the `runner` job runs on the release tag and the Release PR, and release.yml still calls ci.yml",
-      runnerIf ===
-        "github.ref_type == 'tag' || github.head_ref == 'release/next' || github.ref == 'refs/heads/release/next'" &&
+      "ci.yml: the `runner` job runs unless scope left it out, and release.yml still calls ci.yml",
+      runnerIf === "needs.scope.outputs.runner != 'false'" &&
         /^ {4}uses: \.\/\.github\/workflows\/ci\.yml$/m.test(ciJob(releaseYml, "ci")),
       `runner job's if: ${runnerIf || "(none)"}`
     )
@@ -5575,9 +5599,8 @@ export const workflowPermissionsSections = async () => {
   // to publishing only behind a `ci` that passed or a verdict that named a run.
   if (selects("ci.yml", "ci-verdict", "release.yml")) {
     // The verdict trusts a dispatched `release/next` run to have run what the
-    // tag's run would: every lane (the ci-scope checks) and `runner` (its `if:`,
-    // pinned above). That holds only while nothing else in ci.yml reads the ref
-    // or the event, so a new read has to be weighed here before it lands.
+    // tag's run would: every lane and `runner` (the ci-scope checks). That holds
+    // only while nothing else in ci.yml reads the ref or the event, so a new read has to be weighed here before it lands.
     const refReadRe = /github\.(?:ref|head_ref|ref_type|ref_name|base_ref|event_name|event\.)/
     const refReads = fs
       .readFileSync(path.join(root, ".github", "workflows", "ci.yml"), "utf8")
@@ -5589,10 +5612,6 @@ export const workflowPermissionsSections = async () => {
       (l) =>
         l ===
         "cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/release/next' }}",
-      (l) =>
-        l ===
-        "if: github.ref_type == 'tag' || github.head_ref == 'release/next' || github.ref == 'refs/heads/release/next'",
-      (l) => l.startsWith("[\"runtime-net\"${{ !(github.ref_type == 'tag'"), // the gate's expected skips
       // the gate's name, which a pull request's run on release/next does not get
       (l) =>
         l ===
@@ -5624,7 +5643,7 @@ export const workflowPermissionsSections = async () => {
     ]
     const unknownRefReads = refReads.filter((l) => !knownRefReads.some((known) => known(l)))
     check(
-      "ci.yml: only the concurrency group, the `runner` job, the gate, the dispatch status, the scope job, the link results' restore and the instruction-count base read the ref or event",
+      "ci.yml: only the concurrency group, the gate's name, the dispatch status, the scope job, the link results' restore and the instruction-count base read the ref or event",
       unknownRefReads.length === 0 && refReads.length === knownRefReads.length,
       `reads: ${refReads.length} of ${knownRefReads.length} expected\nunknown: ${unknownRefReads.join("\n") || "none"}`
     )

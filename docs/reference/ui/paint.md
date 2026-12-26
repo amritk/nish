@@ -50,10 +50,10 @@ tree without a window or with a painter of its own.
 <scalar-detail title="What a node draws">
 
 **What a node draws**, in this order: its background, its border in the colour
-of its text, and its text in `nish/raster`'s font. Its children are drawn over
-it, in order, and may be outside its box. A tree is drawn over the ones whose
-top was made before its own. An image, and the look of a node that is checked
-or pressed, are not drawn yet.
+of its text, and its text, in the font of the node or else in `nish/raster`'s. Its
+children are drawn over it, in order, and may be outside its box. A tree is drawn
+over the ones whose top was made before its own. An image, and the look of a node
+that is checked or pressed, are not drawn yet.
 
 </scalar-detail>
 
