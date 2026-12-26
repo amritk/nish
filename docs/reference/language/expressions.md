@@ -819,8 +819,11 @@ separate objects pushed into one array make their array fields one array
 and `ys` one. Two parameters with one element type are taken to be one array as
 well, since a caller may pass the same one twice
 (`reject_arr_ref_alias_params`), and so is a slot of a parameter that is an
-array of arrays (`reject_arr_ref_alias_grid_params`). Arrays that nothing in
-the function joins stay apart (`arr_ref_unrelated`).
+array of arrays (`reject_arr_ref_alias_grid_params`).
+
+The parameter of a built-in's callback is not one of those: it is what the
+built-in passes it, unless the body does not show what that is. Arrays that
+nothing in the function joins stay apart (`arr_ref_unrelated`).
 
 The rule rejects some programs that would have been safe — a call is taken to
 mutate every mutable array it is handed, because whether the callee pushes is a

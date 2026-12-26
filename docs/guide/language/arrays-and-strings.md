@@ -366,12 +366,16 @@ refused.
 
 A second name for the array counts too: after `const qs = ps`, an
 element of `ps` cannot be held across `qs.push(...)`, and two parameters of
-one element type are treated as the same array. So are `xs` and `ys` after
-`const pick = c ? xs : ys`, and the array fields of two objects pushed into one
-array. A literal, a `Map`, a `Set` or a `Result` that holds the array gives it a
-second name too. A function or constructor you call by its name does not, so
-what one returns or keeps is not checked. Index the array again after the
-`push`, or copy the fields you need out first.
+one element type are treated as the same array. The parameter of a callback
+given to a method such as `forEach` is not, when the function shows which arrays
+the method passes it.
+
+`xs` and `ys` are one array after `const pick = c ? xs : ys`, and so are the
+array fields of two objects pushed into one array. A literal, a `Map`, a `Set`
+or a `Result` that holds the array gives it a second name too. A function or
+constructor you call by its name does not, so what one returns or keeps is not
+checked. Index the array again after the `push`, or copy the fields you need out
+first.
 
 An array of class instances, of an interface some class implements,
 or of a `T | null` holds a pointer to each element instead

@@ -1417,12 +1417,21 @@ class ArrayNames {
   /** A name's entry in `named`, the list of the places so spelled. */
   byName: StringMap
   named: ArrayPlace[]
+  /** The callback parameters a built-in passes something known (`passTo`). */
+  passed: Local[]
+  /** Set by `addPaths` when it meets a value it finds no place for. */
+  missed: boolean
+  /** Whether `collect` is inside an arrow the body holds. */
+  inArrow: boolean
 
   constructor(program: CheckedProgram, table: TypeTable) {
     this.program = program
     this.table = table
     this.byName = new StringMap()
     this.named = []
+    this.passed = []
+    this.missed = false
+    this.inArrow = false
   }
 
   /** The class of `local`, or of the name `name` when no local stands for it. */
@@ -1496,13 +1505,19 @@ class ArrayNames {
         this.addPaths(inner.children[1], rest, out)
       }
     } else if (inner.kind === NodeKind.Call) {
+      const before = out.length
       this.addCallPaths(inner, rest, out)
+      if (out.length === before) {
+        this.missed = true
+      }
     } else if (
       inner.kind === NodeKind.New ||
       inner.kind === NodeKind.Object ||
       inner.kind === NodeKind.Array
     ) {
       out.push(this.readThrough(this.madePlace(inner), rest))
+    } else {
+      this.missed = true
     }
   }
 
@@ -1614,11 +1629,21 @@ class ArrayNames {
   /**
    * Join a parameter with every other whose elements are its own: a caller may
    * pass one array for both. One that is an array of arrays is joined by its slots.
+   * A callback's is not when `passTo` knows all it may be: no caller chooses it.
+   * Nor is a captured name when the body is the arrow's own: the walk over the
+   * function around it reads this body too, and knows what each name may be.
    */
   joinParameter(name: Node): void {
-    const local = sourceLocal(this.program.nodeLocals[name.id])
+    const bound = this.program.nodeLocals[name.id]
+    if (bound !== null && bound.captureOf !== null && !this.inArrow) {
+      return
+    }
+    const local = sourceLocal(bound)
     const read = this.program.nodeTypes[name.id]
     if (local === null || local.storage !== STORAGE_PARAM || read < 0) {
+      return
+    }
+    if (this.passed.some((known) => known === local)) {
       return
     }
     let type = this.table.stripNull(read)
@@ -1664,26 +1689,41 @@ class ArrayNames {
   /**
    * Join parameter `at` of the callback `arrow` with what a built-in passes for
    * it, `steps` read from `from`. A parameter has a local only where it is read,
-   * so its body is searched for the name; an inner arrow's parameter of the same
-   * name is joined too, which refuses more and never less.
+   * so its body is searched for the name.
    */
   passTo(arrow: Node, at: i32, from: Node, steps: PathSteps): void {
     if (arrow.kind !== NodeKind.Arrow || at >= arrow.children[1].children.length) {
       return
     }
-    this.passName(arrow.children[3], arrow.children[1].children[at].children[0].text, from, steps)
+    const local = this.parameterRead(arrow.children[3], arrow.children[1].children[at].children[0].text)
+    if (local === null || !this.mayHoldArray(local.type)) {
+      return
+    }
+    this.missed = false
+    this.giveRead(this.localPlace(local), from, steps)
+    if (!this.missed) {
+      this.passed.push(local)
+    }
   }
 
-  passName(node: Node, name: string, from: Node, steps: PathSteps): void {
+  /** The arrow's parameter `name`, from where `node` reads it, or `null` when nothing does. */
+  parameterRead(node: Node, name: string): Local | null {
     if (node.kind === NodeKind.Ident && node.text === name) {
-      const local = this.program.nodeLocals[node.id]
-      if (local !== null && this.mayHoldArray(local.type)) {
-        this.giveRead(this.localPlace(local), from, steps)
+      const local = sourceLocal(this.program.nodeLocals[node.id])
+      if (local !== null && local.storage === STORAGE_PARAM) {
+        return local
       }
     }
-    for (const child of node.children) {
-      this.passName(child, name, from, steps)
+    if (node.kind === NodeKind.Arrow && node.children[1].children.some((p) => p.children[0].text === name)) {
+      return null
     }
+    for (const child of node.children) {
+      const found = this.parameterRead(child, name)
+      if (found !== null) {
+        return found
+      }
+    }
+    return null
   }
 
   /** Join the slots of the array the `map` call `made` makes with what its callback answers. */
@@ -1830,9 +1870,12 @@ class ArrayNames {
     } else if (node.kind === NodeKind.Ident) {
       this.joinParameter(node)
     }
+    const around = this.inArrow
+    this.inArrow = around || node.kind === NodeKind.Arrow
     for (const child of node.children) {
       this.collect(child)
     }
+    this.inArrow = around
   }
 }
 
