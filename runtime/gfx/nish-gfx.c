@@ -2503,13 +2503,19 @@ int32_t nishPageGfxImageWrite(const uint8_t *pixels, uint32_t at, uint32_t n, in
 #define IMAGE_SLOTS 4u
 #define IMAGE_BINDING 10u
 
+/* What an image's format decides, a row for each format an image may have. */
+typedef struct NishGfxImageFormat {
+  WGPUTextureFormat format;
+  uint32_t texel;            /* bytes a pixel */
+  WGPURenderPipeline shrink; /* what draws a level, NULL until an image with levels needs it */
+} NishGfxImageFormat;
+
 typedef struct NishGfxImage {
   WGPUTexture texture; /* NULL for one not made */
   WGPUTextureView view;
   int32_t width, height, layers;
-  uint32_t texel;  /* bytes a pixel */
+  const NishGfxImageFormat *kind; /* its row of image_formats */
   uint32_t levels; /* 1 for an image that is only its full size */
-  WGPURenderPipeline shrink; /* image_shrink's, borrowed; NULL with one level */
   uint8_t stale[IMAGE_LAYERS_MAX]; /* 1 for a layer written since its levels were made */
 } NishGfxImage;
 
@@ -2521,11 +2527,16 @@ static uint64_t image_bytes = 0;
  * neither. */
 static NishGfxImage image_blank;
 static WGPUSampler image_sampler = NULL;
-/* What makes an image's smaller levels: the sampler, and a pipeline for each
- * format, made by the first image that has levels, so in App.setup and not in
- * the frame that uses them. */
+/* Each format's pipeline and the sampler they share are made by the first
+ * image that has levels, so in App.setup and not in the frame that uses
+ * them. */
+static NishGfxImageFormat image_formats[] = {
+    {WGPUTextureFormat_R8Unorm, 1, NULL},
+    {WGPUTextureFormat_RGBA8Unorm, 4, NULL},
+    {WGPUTextureFormat_RGBA8UnormSrgb, 4, NULL},
+};
+#define IMAGE_FORMATS (sizeof image_formats / sizeof image_formats[0])
 static WGPUSampler image_shrink_sampler = NULL;
-static WGPURenderPipeline image_shrink[3];
 /* 1 while some image has a stale layer: a frame with no write reads this and
  * nothing else. */
 static int image_stale = 0;
@@ -2552,17 +2563,12 @@ static void image_release(NishGfxImage *im) {
   memset(im, 0, sizeof *im);
 }
 
-/* The bytes a pixel of `format` takes, or 0 for a format no image has. */
-static uint32_t image_texel(uint32_t format) {
-  switch (format) {
-  case WGPUTextureFormat_R8Unorm:
-    return 1;
-  case WGPUTextureFormat_RGBA8Unorm:
-  case WGPUTextureFormat_RGBA8UnormSrgb:
-    return 4;
-  default:
-    return 0;
+/* The row of `format`, or NULL for a format no image has. */
+static NishGfxImageFormat *image_format(uint32_t format) {
+  for (size_t i = 0; i < IMAGE_FORMATS; i++) {
+    if ((uint32_t)image_formats[i].format == format) return &image_formats[i];
   }
+  return NULL;
 }
 
 /* A side of level `level` of an image whose full size is `side`. */
@@ -2578,23 +2584,20 @@ static uint32_t image_levels(int32_t width, int32_t height) {
   return levels;
 }
 
-/* The pipeline that makes a level of `format`, borrowed, or NULL when the
- * device gave none. */
-static WGPURenderPipeline image_shrinker(WGPUTextureFormat format) {
-  int at = format == WGPUTextureFormat_R8Unorm ? 0 : format == WGPUTextureFormat_RGBA8Unorm ? 1 : 2;
-  WGPURenderPipeline *made = &image_shrink[at];
+/* Makes what draws a level of `kind`, once. 0 when the device gave none. */
+static int image_shrinker(NishGfxImageFormat *kind) {
   if (image_shrink_sampler == NULL) {
     WGPUSamplerDescriptor smoothed = WGPU_SAMPLER_DESCRIPTOR_INIT;
     smoothed.magFilter = WGPUFilterMode_Linear;
     smoothed.minFilter = WGPUFilterMode_Linear;
     image_shrink_sampler = wgpuDeviceCreateSampler(image_device->device, &smoothed);
-    if (image_shrink_sampler == NULL) return NULL;
+    if (image_shrink_sampler == NULL) return 0;
   }
-  if (*made != NULL) return *made;
+  if (kind->shrink != NULL) return 1;
   WGPUShaderModule module = compile_module(image_device, image_shrink_wgsl);
-  if (module == NULL) return NULL;
+  if (module == NULL) return 0;
   WGPUColorTargetState target = WGPU_COLOR_TARGET_STATE_INIT;
-  target.format = format;
+  target.format = kind->format;
   WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
   fragment.module = module;
   fragment.targetCount = 1;
@@ -2602,16 +2605,16 @@ static WGPURenderPipeline image_shrinker(WGPUTextureFormat format) {
   WGPURenderPipelineDescriptor desc = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
   desc.vertex.module = module;
   desc.fragment = &fragment;
-  *made = wgpuDeviceCreateRenderPipeline(image_device->device, &desc);
+  kind->shrink = wgpuDeviceCreateRenderPipeline(image_device->device, &desc);
   wgpuShaderModuleRelease(module);
-  return *made;
+  return kind->shrink != NULL;
 }
 
 /* Makes `im` on the lent device, with `levels` levels. 0, with `im` left
  * empty, when it is refused. */
-static int image_make(NishGfxImage *im, int32_t width, int32_t height, int32_t layers, WGPUTextureFormat format,
+static int image_make(NishGfxImage *im, int32_t width, int32_t height, int32_t layers, NishGfxImageFormat *kind,
                       uint32_t levels) {
-  if (levels > 1 && (im->shrink = image_shrinker(format)) == NULL) return 0;
+  if (levels > 1 && !image_shrinker(kind)) return 0;
   WGPUTextureDescriptor desc = WGPU_TEXTURE_DESCRIPTOR_INIT;
   desc.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst;
   if (levels > 1) desc.usage |= WGPUTextureUsage_RenderAttachment;
@@ -2620,7 +2623,7 @@ static int image_make(NishGfxImage *im, int32_t width, int32_t height, int32_t l
   desc.size.width = (uint32_t)width;
   desc.size.height = (uint32_t)height;
   desc.size.depthOrArrayLayers = (uint32_t)layers;
-  desc.format = format;
+  desc.format = kind->format;
   im->texture = wgpuDeviceCreateTexture(image_device->device, &desc);
   created(image_device, NISHGFX_CREATED_TEXTURES, im->texture);
   if (im->texture != NULL) {
@@ -2636,7 +2639,7 @@ static int image_make(NishGfxImage *im, int32_t width, int32_t height, int32_t l
   im->width = width;
   im->height = height;
   im->layers = layers;
-  im->texel = image_texel(format);
+  im->kind = kind;
   im->levels = levels;
   return 1;
 }
@@ -2650,7 +2653,7 @@ static void image_upload(const NishGfxImage *im, const uint8_t *from, int32_t la
   dst.origin.y = (uint32_t)y;
   dst.origin.z = (uint32_t)layer;
   WGPUTexelCopyBufferLayout layout = WGPU_TEXEL_COPY_BUFFER_LAYOUT_INIT;
-  layout.bytesPerRow = (uint32_t)width * im->texel;
+  layout.bytesPerRow = (uint32_t)width * im->kind->texel;
   layout.rowsPerImage = (uint32_t)height;
   WGPUExtent3D size = {(uint32_t)width, (uint32_t)height, 1};
   wgpuQueueWriteTexture(image_device->queue, &dst, from, (size_t)layout.bytesPerRow * (uint32_t)height, &layout,
@@ -2673,9 +2676,9 @@ void nishgfx_images_unbind(void *lend) {
   image_sampler = NULL;
   if (image_shrink_sampler != NULL) wgpuSamplerRelease(image_shrink_sampler);
   image_shrink_sampler = NULL;
-  for (int i = 0; i < 3; i++) {
-    if (image_shrink[i] != NULL) wgpuRenderPipelineRelease(image_shrink[i]);
-    image_shrink[i] = NULL;
+  for (size_t i = 0; i < IMAGE_FORMATS; i++) {
+    if (image_formats[i].shrink != NULL) wgpuRenderPipelineRelease(image_formats[i].shrink);
+    image_formats[i].shrink = NULL;
   }
   image_stale = 0;
   image_bytes = 0;
@@ -2692,13 +2695,14 @@ int32_t nishPageGfxImageNew(int32_t image, int32_t width, int32_t height, int32_
   if (image_device == NULL || image < 0 || image >= IMAGES_MAX || images[image].texture != NULL) return 0;
   if (width < 1 || height < 1 || width > IMAGE_SIDE_MAX || height > IMAGE_SIDE_MAX) return 0;
   if (layers < 1 || layers > IMAGE_LAYERS_MAX || (flags & ~IMAGE_LEVELS) != 0) return 0;
+  NishGfxImageFormat *kind = image_format((uint32_t)format);
+  if (kind == NULL) return 0;
   uint32_t levels = flags != 0 ? image_levels(width, height) : 1;
-  uint64_t bytes = 0;
-  for (uint32_t k = 0; k < levels; k++) {
-    bytes += (uint64_t)image_side(width, k) * image_side(height, k) * (uint64_t)layers * image_texel(format);
-  }
-  if (bytes == 0 || bytes > IMAGE_BYTES_MAX - image_bytes) return 0;
-  if (!image_make(&images[image], width, height, layers, (WGPUTextureFormat)format, levels)) return 0;
+  uint64_t texels = 0;
+  for (uint32_t k = 0; k < levels; k++) texels += (uint64_t)image_side(width, k) * image_side(height, k);
+  uint64_t bytes = texels * (uint64_t)layers * kind->texel;
+  if (bytes > IMAGE_BYTES_MAX - image_bytes) return 0;
+  if (!image_make(&images[image], width, height, layers, kind, levels)) return 0;
   image_bytes += bytes;
   return 1;
 }
@@ -2714,7 +2718,7 @@ int32_t nishPageGfxImageWrite(const uint8_t *pixels, uint32_t at, uint32_t n, in
   if (im->texture == NULL || layer < 0 || layer >= im->layers) return 0;
   if (x < 0 || y < 0 || width < 1 || height < 1) return 0;
   if (x > im->width - width || y > im->height - height) return 0;
-  if ((uint64_t)width * (uint64_t)height * im->texel != n) return 0;
+  if ((uint64_t)width * (uint64_t)height * im->kind->texel != n) return 0;
   image_upload(im, pixels + at, layer, x, y, width, height);
   if (im->levels > 1) {
     im->stale[layer] = 1;
@@ -2735,8 +2739,9 @@ static WGPUTextureView image_level_view(const NishGfxImage *im, uint32_t layer, 
 }
 
 /* Draws every level of one layer from the one above it. The passes it drew. */
-static int32_t image_layer_levels(WGPUCommandEncoder encoder, const NishGfxImage *im, WGPUBindGroupLayout layout,
-                                  uint32_t layer) {
+static int32_t image_layer_levels(WGPUCommandEncoder encoder, const NishGfxImage *im, uint32_t layer) {
+  WGPUBindGroupLayout layout = wgpuRenderPipelineGetBindGroupLayout(im->kind->shrink, 0);
+  if (layout == NULL) return 0;
   int32_t drawn = 0;
   WGPUTextureView above = image_level_view(im, layer, 0);
   for (uint32_t k = 1; k < im->levels && above != NULL; k++) {
@@ -2761,7 +2766,7 @@ static int32_t image_layer_levels(WGPUCommandEncoder encoder, const NishGfxImage
       passes.colorAttachments = &color;
       WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &passes);
       if (pass != NULL) {
-        wgpuRenderPassEncoderSetPipeline(pass, im->shrink);
+        wgpuRenderPassEncoderSetPipeline(pass, im->kind->shrink);
         wgpuRenderPassEncoderSetBindGroup(pass, 0, group, 0, NULL);
         wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
         wgpuRenderPassEncoderEnd(pass);
@@ -2774,28 +2779,27 @@ static int32_t image_layer_levels(WGPUCommandEncoder encoder, const NishGfxImage
     above = level;
   }
   if (above != NULL) wgpuTextureViewRelease(above);
+  wgpuBindGroupLayoutRelease(layout);
   return drawn;
 }
 
 /* Makes the smaller levels of every layer written since the last call, and
  * submits them. std/gfx calls it once a frame, after the frame's writes and
  * before its first pass, so any number of writes to a layer makes its levels
- * once. Answers how many levels it drew, which no pixel shows. */
+ * once. Nothing is stale with no device lent. Answers how many levels it drew,
+ * which no pixel shows. */
 int32_t nishgfx_images_levels(void) {
-  if (image_device == NULL || !image_stale) return 0;
+  if (!image_stale) return 0;
   WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(image_device->device, NULL);
   if (encoder == NULL) return 0;
   int32_t drawn = 0;
   image_stale = 0;
   for (int i = 0; i < IMAGES_MAX; i++) {
     NishGfxImage *im = &images[i];
-    if (im->levels < 2) continue;
-    WGPUBindGroupLayout layout = wgpuRenderPipelineGetBindGroupLayout(im->shrink, 0);
-    for (int32_t layer = 0; layout != NULL && layer < im->layers; layer++) {
-      if (im->stale[layer]) drawn += image_layer_levels(encoder, im, layout, (uint32_t)layer);
+    for (int32_t layer = 0; layer < im->layers; layer++) {
+      if (im->stale[layer]) drawn += image_layer_levels(encoder, im, (uint32_t)layer);
       im->stale[layer] = 0;
     }
-    if (layout != NULL) wgpuBindGroupLayoutRelease(layout);
   }
   WGPUCommandBuffer commands = wgpuCommandEncoderFinish(encoder, NULL);
   if (commands != NULL) {
@@ -2810,7 +2814,7 @@ int32_t nishgfx_images_levels(void) {
 static int image_defaults(void) {
   if (image_blank.texture == NULL) {
     static const uint8_t white[4] = {255, 255, 255, 255};
-    if (!image_make(&image_blank, 1, 1, 1, WGPUTextureFormat_RGBA8Unorm, 1)) return 0;
+    if (!image_make(&image_blank, 1, 1, 1, image_format(WGPUTextureFormat_RGBA8Unorm), 1)) return 0;
     image_upload(&image_blank, white, 0, 0, 0, 1, 1);
   }
   if (image_sampler == NULL) {

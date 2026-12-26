@@ -171,7 +171,7 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 /* Filters nishgfx_sampler_create() takes. */
 /** The nearest texel. */
 #define NISHGFX_FILTER_NEAREST 0
-/** The four nearest texels, weighted. */
+/** The four nearest texels, weighted, of the two nearest levels where a texture has levels. */
 #define NISHGFX_FILTER_LINEAR 1
 /**
  * A comparison sampler: how much of the four nearest depths the reference is

@@ -85,10 +85,11 @@ export const createGfxImages = ({ device, memory }) => {
         return 0;
       }
       const levels = flags === IMAGE_LEVELS ? 32 - Math.clz32(Math.max(width, height)) : 1;
-      let bytes = 0;
+      let texels = 0;
       for (let k = 0; k < levels; k++) {
-        bytes += Math.max(1, width >> k) * Math.max(1, height >> k) * layers * kind.bytes;
+        texels += Math.max(1, width >> k) * Math.max(1, height >> k);
       }
+      const bytes = texels * layers * kind.bytes;
       if (held + bytes > MAX_BYTES) {
         return 0;
       }
@@ -157,23 +158,27 @@ export const createGfxImages = ({ device, memory }) => {
         const { texture, levels, shrink } = images[Math.floor(key / MAX_LAYERS)];
         const level = (baseMipLevel) =>
           texture.createView({ dimension: "2d", baseMipLevel, mipLevelCount: 1, baseArrayLayer: key % MAX_LAYERS, arrayLayerCount: 1 });
+        const layout = shrink.getBindGroupLayout(0);
+        let above = level(0);
         for (let k = 1; k < levels; k++) {
+          const below = level(k);
           const pass = encoder.beginRenderPass({
-            colorAttachments: [{ view: level(k), loadOp: "clear", storeOp: "store" }],
+            colorAttachments: [{ view: below, loadOp: "clear", storeOp: "store" }],
           });
           pass.setPipeline(shrink);
           pass.setBindGroup(
             0,
             device.createBindGroup({
-              layout: shrink.getBindGroupLayout(0),
+              layout,
               entries: [
-                { binding: 0, resource: level(k - 1) },
+                { binding: 0, resource: above },
                 { binding: 1, resource: smoothed },
               ],
             }),
           );
           pass.draw(3);
           pass.end();
+          above = below;
         }
       }
       stale.clear();

@@ -1537,6 +1537,7 @@ check in `tests/gfx/triangle.c`.
 | The page draws a frame only if each draw's packed images are a whole number of 28 bits that names images it made | `passImagesMade` (`runtime/page-gfx.mjs`) | the checks that open "the page does not draw a frame that": "samples an image in a game with none", "samples an image the page did not make", "packs its images in a negative number", "packs its images in more than 28 bits", "packs its images in a fraction" |
 | Every texture is destroyed with its game | `destroy` (`runtime/page-gfx-image.mjs`) | "the page destroys every texture it made, and forgets its images"; that `startGfx` calls it when the game stops is held by "an image a game's `setup` made is destroyed when the game stops, and not before" (`tests/gfx/checks/page-files.js`), and its mutant |
 | Natively the shim makes and writes an image inside the same limits, on the device lent to it alone, and a bind group takes only images it made on its own device | `nishPageGfxImageNew`, `nishPageGfxImageWrite`, `nishgfx_bind_group_images` (`runtime/gfx/nish-gfx.c`) | "gfx: the shim's image calls refuse an id, a side, a layer count, a format, a flag, a total, a rectangle and a length past their limits, a group an image that was not made, a group on another device, and all of them with no device lent" (`tests/gfx/triangle.c`) |
+| Natively the shim draws the levels of a layer once however many writes it had, of no layer that was not written, and of none once the lent device is taken back | `nishPageGfxImageWrite`, `nishgfx_images_levels`, `nishgfx_images_unbind` (`runtime/gfx/nish-gfx.c`) | the counts `nishgfx_images_levels` answers in `tests/gfx/triangle.c`, whose run is the check in the row above |
 
 A write names a pointer into the program's memory and a length. Natively the
 shim takes both from the compiled call, whose array holds that many bytes, and
@@ -1552,10 +1553,9 @@ These have no mutant that fails a check:
 - Three tests in the shim that another makes redundant: that a device is lent
   and that the image has a texture, in a write, and that a bind group has a
   device. An image has a texture only while a device is lent.
-- The shim's early return when no layer was written. Without it a frame submits
-  an empty command buffer and draws no level. That levels are drawn once, and
-  only for the layers written, is held by the count `nishgfx_images_levels`
-  answers (`tests/gfx/triangle.c`).
+- The shim's clearing of its one mark that some layer was written. Each layer's
+  own mark keeps its levels from being drawn again, so a frame with no write
+  would only submit an empty command buffer.
 - The shader's own floor of 1 on a level's side, in both runtimes. A side one
   texel long reads the same at any coordinate, so no picture shows it gone.
 - The bounds in `std/gfx/image.ts` on an index into its own table, which the

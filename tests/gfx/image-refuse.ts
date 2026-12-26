@@ -57,22 +57,23 @@ const fresh = (): void => {
   imageStubAnswer(1)
 }
 
-/** The id of a new image of this kind with no smaller copies, or -1. */
-const image = (width: i32, height: i32, layers: i32, format: i32): i32 => {
-  const desc = new GfxImageDesc(width, height)
-  desc.mips = false
+/** The id of a new image described by `desc` and these two, or -1. */
+const described = (desc: GfxImageDesc, layers: i32, format: i32): i32 => {
   desc.layers = layers
   desc.format = format
   return gfxImage(desc)
 }
 
-/** The id of a new image of this kind with its smaller copies, or -1. */
-const mipped = (width: i32, height: i32, layers: i32, format: i32): i32 => {
+/** The id of a new image of this kind with no smaller copies, or -1. */
+const image = (width: i32, height: i32, layers: i32, format: i32): i32 => {
   const desc = new GfxImageDesc(width, height)
-  desc.layers = layers
-  desc.format = format
-  return gfxImage(desc)
+  desc.mips = false
+  return described(desc, layers, format)
 }
+
+/** The id of a new image of this kind with its smaller copies, or -1. */
+const mipped = (width: i32, height: i32, layers: i32, format: i32): i32 =>
+  described(new GfxImageDesc(width, height), layers, format)
 
 /** 1 when a fresh run makes such an image with its smaller copies. */
 const makesMipped = (width: i32, height: i32, layers: i32): i32 => {

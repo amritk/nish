@@ -62,10 +62,17 @@ const FULL: f64 = 1.0
 // the level it asks for.
 const INSTANCE_FLOATS: i32 = 8
 
+// The byte an sRGB image stores for a brightness, for both shaders.
+const STORED_WGSL: string = `
+fn stored(c: vec4<f32>) -> vec4<f32> {
+  return select(1.055 * pow(c, vec4<f32>(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec4<f32>(0.0031308));
+}
+`
+
 // A cell reads one point of its image, so the grid holds no blend of two
 // cells. The slot is an instance's, and a switch picks its binding.
 // The fourth image is an sRGB one: its cells read the bytes it stores.
-const MESH_WGSL: string = `
+const MESH_WGSL: string = STORED_WGSL + `
 @group(0) @binding(10) var image0: texture_2d_array<f32>;
 @group(0) @binding(11) var image1: texture_2d_array<f32>;
 @group(0) @binding(12) var image2: texture_2d_array<f32>;
@@ -81,10 +88,6 @@ struct Out {
   let x = box.x + corner.x * box.z;
   let y = box.y - corner.y * box.z;
   return Out(vec4<f32>(x / 64.0 - 1.0, 1.0 - y / 36.0, 0.0, 1.0), i32(box.w), uv);
-}
-// The byte an sRGB image stores for a brightness.
-fn stored(c: vec4<f32>) -> vec4<f32> {
-  return select(1.055 * pow(c, vec4<f32>(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec4<f32>(0.0031308));
 }
 @fragment fn fs(in: Out) -> @location(0) vec4<f32> {
   let layer = i32(in.uv.z);
@@ -102,7 +105,7 @@ fn stored(c: vec4<f32>) -> vec4<f32> {
 // Two triangles over the last two rows. A cell's 8 pixels start on an even
 // one, so no 2 by 2 block of pixels, which is what the GPU takes a level from,
 // straddles the cells whose u jumps.
-const PLAIN_WGSL: string = `
+const PLAIN_WGSL: string = STORED_WGSL + `
 @group(0) @binding(0) var edged: sampler;
 @group(0) @binding(10) var checks: texture_2d_array<f32>;
 @group(0) @binding(11) var stripes: texture_2d_array<f32>;
@@ -112,10 +115,6 @@ const PLAIN_WGSL: string = `
   let x = f32((0x32u >> i) & 1u);
   let y = f32((0x2cu >> i) & 1u);
   return vec4<f32>(x * 2.0 - 1.0, 1.0 - (56.0 + y * 16.0) / 36.0, 0.0, 1.0);
-}
-// The byte an sRGB image stores for a brightness.
-fn stored(c: vec4<f32>) -> vec4<f32> {
-  return select(1.055 * pow(c, vec4<f32>(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec4<f32>(0.0031308));
 }
 @fragment fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
   let column = floor(at.x / 8.0);

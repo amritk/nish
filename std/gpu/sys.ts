@@ -169,7 +169,7 @@ export const NISHGFX_STEP_VERTEX: i32 = 1
 export const NISHGFX_STEP_INSTANCE: i32 = 2
 /** The nearest texel. */
 export const NISHGFX_FILTER_NEAREST: i32 = 0
-/** The four nearest texels, weighted. */
+/** The four nearest texels, weighted, of the two nearest levels where a texture has levels. */
 export const NISHGFX_FILTER_LINEAR: i32 = 1
 /**
  * A comparison sampler: how much of the four nearest depths the reference is

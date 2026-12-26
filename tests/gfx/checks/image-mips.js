@@ -187,7 +187,7 @@ const PAGE_MUTANTS = [
     "for (let i = 0; i < made.layers; i++) stale.add(image * MAX_LAYERS + i);",
     "each from the one above it",
   ],
-  ["resource: level(k - 1)", "resource: level(0)", "each from the one above it"],
+  ["above = below;", "", "each from the one above it"],
   ["if (made.levels > 1) {", "if (made.levels > 1 && width === made.width) {", "draw its levels once"],
   [
     "const stale = new Set();",
