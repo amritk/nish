@@ -7878,7 +7878,9 @@ areaOf(s);
   program should reach it; the speed profile emits no check (`tests/run.js`,
   "dyn_debug").
 - **`===` is identity**: two `Dyn<Shape>` values are equal when they hold
-  the same object; the tag follows from the object (`dyn_eq`).
+  the same object (`dyn_eq`). The objects and their classes are both compared,
+  so two values of different classes are never equal, even when neither class
+  has a field and the two objects share an address (`dyn_eq_no_fields`).
 - **The arena sees every member.** An argument the dispatcher hands on is
   kept wherever one member keeps it, so a loop that passes a fresh object to
   a `Dyn` call stays on the stack only when no member of the set keeps it

@@ -42,14 +42,16 @@ export const emitDynConversion = (emitter: Emitter, value: string, from: i32, to
   return fn.emitValue(`bitcast ${emitter.llvm(iface)} ${object} to ${emitter.llvm(to)}`)
 }
 
-/** The tag of the `Dyn<I>` value `value` of type `type`, which only a dispatcher reads. */
+/** The tag of the `Dyn<I>` value `value` of type `type`, which a dispatcher and `===` read. */
 export const emitDynTag = (emitter: Emitter, value: string, type: i32): string =>
   emitter.fn.emitValue(`extractvalue ${emitter.llvm(type)} ${value}, 0`)
 
 /**
- * `a === b` on two `Dyn<I>`: identity, so the pointers decide. Tags are dealt
- * per interface, so equal pointers always carry equal tags (WP60 §2.2). With
- * one member the value is already that member's pointer.
+ * `a === b` on two `Dyn<I>`: one object, so the pointers and the tags must
+ * both agree. The tag is not implied by the pointer: two instances of classes
+ * without fields may share an address, and `a` and `b` would then call
+ * different classes' methods. With one member the value is already that
+ * member's pointer.
  */
 export const emitDynEquality = (
   emitter: Emitter,
@@ -58,15 +60,18 @@ export const emitDynEquality = (
   rhs: string,
   negate: boolean
 ): string => {
-  const cmp = negate ? "icmp ne" : "icmp eq"
+  const op = negate ? "ne" : "eq"
   const iface = emitter.table.dynInterface(type)
   if (emitter.table.dynSole(iface) >= 0) {
-    return emitter.fn.emitValue(`${cmp} ${emitter.llvm(type)} ${lhs}, ${rhs}`)
+    return emitter.fn.emitValue(`icmp ${op} ${emitter.llvm(type)} ${lhs}, ${rhs}`)
   }
   const left = emitter.fn.emitValue(`extractvalue ${emitter.llvm(type)} ${lhs}, 1`)
   const right = emitter.fn.emitValue(`extractvalue ${emitter.llvm(type)} ${rhs}, 1`)
   const ptr = emitter.llvm(iface)
-  return emitter.fn.emitValue(`${cmp} ${ptr} ${left}, ${right}`)
+  const object = emitter.fn.emitValue(`icmp ${op} ${ptr} ${left}, ${right}`)
+  const leftTag = emitDynTag(emitter, lhs, type)
+  const tag = emitter.fn.emitValue(`icmp ${op} i32 ${leftTag}, ${emitDynTag(emitter, rhs, type)}`)
+  return emitter.fn.emitValue(`${negate ? "or" : "and"} i1 ${object}, ${tag}`)
 }
 
 /**

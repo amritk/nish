@@ -286,7 +286,6 @@ attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !3 = !{i32 8, !"sign-return-address", i32 1}
 !4 = !{i32 4, !"probe-stack", !"inline-asm"}
 
-; the loop over the executor in runtime-async.c
 declare i8* @nish_async_next()
 declare i8* @nish_async_enter(i8* nonnull)
 declare void @nish_async_leave(i8* nonnull, i8*)

@@ -1,6 +1,6 @@
 // WP60 S2: `===` and `!==` on two `Dyn<Shape>` compare the objects by
-// identity. Tags are dealt per interface, so the pointers decide: two
-// `Square`s with the same side are still two objects.
+// identity, pointer and tag together: two `Square`s with the same side are
+// still two objects. `dyn_eq_no_fields` is where the tag decides.
 import { Dyn } from "nish:dyn";
 
 interface Shape {

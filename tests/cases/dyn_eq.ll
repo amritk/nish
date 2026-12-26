@@ -153,36 +153,56 @@ entry:
   %20 = extractvalue { i32, %struct.Shape* } %18, 1
   %21 = extractvalue { i32, %struct.Shape* } %19, 1
   %22 = icmp eq %struct.Shape* %20, %21
-  %23 = select i1 %22, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
-  call void @nish_print(i8* %23)
-  %24 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %a.addr, align 8
-  %25 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %c.addr, align 8
-  %26 = extractvalue { i32, %struct.Shape* } %24, 1
-  %27 = extractvalue { i32, %struct.Shape* } %25, 1
-  %28 = icmp eq %struct.Shape* %26, %27
-  %29 = select i1 %28, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
-  call void @nish_print(i8* %29)
-  %30 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %a.addr, align 8
-  %31 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %c.addr, align 8
-  %32 = extractvalue { i32, %struct.Shape* } %30, 1
-  %33 = extractvalue { i32, %struct.Shape* } %31, 1
-  %34 = icmp ne %struct.Shape* %32, %33
-  %35 = select i1 %34, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
-  call void @nish_print(i8* %35)
-  %36 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %a.addr, align 8
-  %37 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %d.addr, align 8
-  %38 = extractvalue { i32, %struct.Shape* } %36, 1
-  %39 = extractvalue { i32, %struct.Shape* } %37, 1
-  %40 = icmp eq %struct.Shape* %38, %39
-  %41 = select i1 %40, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
-  call void @nish_print(i8* %41)
-  %42 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %a.addr, align 8
-  %43 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %b.addr, align 8
-  %44 = extractvalue { i32, %struct.Shape* } %42, 1
-  %45 = extractvalue { i32, %struct.Shape* } %43, 1
-  %46 = icmp ne %struct.Shape* %44, %45
+  %23 = extractvalue { i32, %struct.Shape* } %18, 0
+  %24 = extractvalue { i32, %struct.Shape* } %19, 0
+  %25 = icmp eq i32 %23, %24
+  %26 = and i1 %22, %25
+  %27 = select i1 %26, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
+  call void @nish_print(i8* %27)
+  %28 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %a.addr, align 8
+  %29 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %c.addr, align 8
+  %30 = extractvalue { i32, %struct.Shape* } %28, 1
+  %31 = extractvalue { i32, %struct.Shape* } %29, 1
+  %32 = icmp eq %struct.Shape* %30, %31
+  %33 = extractvalue { i32, %struct.Shape* } %28, 0
+  %34 = extractvalue { i32, %struct.Shape* } %29, 0
+  %35 = icmp eq i32 %33, %34
+  %36 = and i1 %32, %35
+  %37 = select i1 %36, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
+  call void @nish_print(i8* %37)
+  %38 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %a.addr, align 8
+  %39 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %c.addr, align 8
+  %40 = extractvalue { i32, %struct.Shape* } %38, 1
+  %41 = extractvalue { i32, %struct.Shape* } %39, 1
+  %42 = icmp ne %struct.Shape* %40, %41
+  %43 = extractvalue { i32, %struct.Shape* } %38, 0
+  %44 = extractvalue { i32, %struct.Shape* } %39, 0
+  %45 = icmp ne i32 %43, %44
+  %46 = or i1 %42, %45
   %47 = select i1 %46, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
   call void @nish_print(i8* %47)
+  %48 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %a.addr, align 8
+  %49 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %d.addr, align 8
+  %50 = extractvalue { i32, %struct.Shape* } %48, 1
+  %51 = extractvalue { i32, %struct.Shape* } %49, 1
+  %52 = icmp eq %struct.Shape* %50, %51
+  %53 = extractvalue { i32, %struct.Shape* } %48, 0
+  %54 = extractvalue { i32, %struct.Shape* } %49, 0
+  %55 = icmp eq i32 %53, %54
+  %56 = and i1 %52, %55
+  %57 = select i1 %56, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
+  call void @nish_print(i8* %57)
+  %58 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %a.addr, align 8
+  %59 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %b.addr, align 8
+  %60 = extractvalue { i32, %struct.Shape* } %58, 1
+  %61 = extractvalue { i32, %struct.Shape* } %59, 1
+  %62 = icmp ne %struct.Shape* %60, %61
+  %63 = extractvalue { i32, %struct.Shape* } %58, 0
+  %64 = extractvalue { i32, %struct.Shape* } %59, 0
+  %65 = icmp ne i32 %63, %64
+  %66 = or i1 %62, %65
+  %67 = select i1 %66, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
+  call void @nish_print(i8* %67)
   call void @nish_arena_release(i64 %arena.mark)
   ret void
 }

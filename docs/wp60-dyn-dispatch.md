@@ -235,10 +235,10 @@ compiles of it is a `Dyn<Shape>` local, parameter or return, for example
   implicitly, as a `C` converts to `I` today.
 - **A method call on a `Dyn<I>` runs the method of the class it holds.**
 - **`===` and `!==`** compare the objects, by identity: two `Dyn<I>` holding
-  the same object are equal. Tags are dealt per interface, so one object always
-  carries the same tag in a `Dyn<I>`; comparing the tagged words (§2.3) is
-  therefore comparing the pointers, and `=== null` is a compare with the
-  all-zero word.
+  the same object are equal. Both halves of the tagged word (§2.3) are
+  compared: the pointer alone does not decide, because two objects of classes
+  without fields may share an address and only the tag tells them apart.
+  `=== null` is a compare with the all-zero word.
 - **The conversions**, each decided:
 
   | From → to | Rule | Lowering |
