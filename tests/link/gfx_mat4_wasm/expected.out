@@ -1,6 +1,10 @@
 PASS identity
 PASS perspective
 perspective depth: near 0, far 1
+PASS perspective: reversed
+reversed depth: near 1, far 0
+PASS orthographic
+PASS orthographic: reversed
 PASS lookAt: down -Z
 PASS lookAt: tilted
 PASS lookAt: turned
@@ -11,6 +15,20 @@ PASS scale
 PASS rotateY: 0
 PASS rotateY: quarter turn
 PASS rotateY: 30 degrees
+PASS rotate: third of a turn
+PASS rotate: tilted axis
+PASS rotate: about +Y
+PASS rotate: tiny axis
+PASS rotate: no axis
+PASS compose
+PASS compose: tilted
+PASS invert: scale and move, true
+PASS invert: every element, true
+PASS invert: in place, true
+PASS invert: perspective, true
+PASS invert: flat, false
+PASS invert: not a number, false
+PASS invert: infinite, false
 PASS multiply: translate * scale
 PASS multiply: scale * translate
 PASS multiply: every element
@@ -20,7 +38,15 @@ PASS short: lookAt
 PASS short: translate
 PASS short: scale
 PASS short: rotateY
+PASS short: orthographic
+PASS short: rotate
+PASS short: compose
+PASS short: invert out, false
 PASS short: multiply out
 PASS short: multiply a
 PASS short: multiply b
+PASS short: invert m, false
+PASS short: compose past the end
+PASS short: compose before the start
+PASS short: compose at the ends of i32
 all passed
