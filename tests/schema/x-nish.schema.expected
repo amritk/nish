@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Titled",
+  "type": "object",
+  "properties": {
+    "small": {
+      "type": "integer",
+      "x-nish": {
+        "type": "i32"
+      }
+    },
+    "id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "wider": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10,
+      "x-nish": {
+        "type": "i64"
+      }
+    },
+    "level": {
+      "type": "integer",
+      "enum": [
+        1,
+        2
+      ],
+      "x-nish": {
+        "type": "i64"
+      }
+    },
+    "big": {
+      "type": "integer",
+      "x-nish": {
+        "type": "JsonNumber"
+      }
+    },
+    "price": {
+      "type": "number",
+      "x-nish": {
+        "type": "JsonNumber"
+      }
+    },
+    "maybe": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "counts": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "x-nish": {
+          "type": "i32"
+        }
+      }
+    },
+    "sizes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0,
+        "x-nish": {
+          "type": "u32"
+        }
+      }
+    },
+    "first-name": {
+      "x-mjst": {
+        "a": 1
+      },
+      "type": "string",
+      "x-nish": {
+        "name": "given"
+      }
+    },
+    "home": {
+      "$ref": "#/$defs/Place"
+    },
+    "work": {
+      "$ref": "#/$defs/Desk",
+      "x-nish": {
+        "name": "office"
+      }
+    },
+    "off": {
+      "$ref": "#/$defs/Strict"
+    }
+  },
+  "required": [
+    "small",
+    "id",
+    "wider",
+    "level",
+    "big",
+    "price",
+    "maybe",
+    "counts",
+    "sizes",
+    "first-name",
+    "home",
+    "work",
+    "off"
+  ],
+  "x-nish": {
+    "name": "Hinted"
+  },
+  "$defs": {
+    "Place": {
+      "description": "Address",
+      "type": "object",
+      "properties": {
+        "street": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "street"
+      ]
+    },
+    "Desk": {
+      "type": "object",
+      "properties": {
+        "floor": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "floor"
+      ]
+    },
+    "Strict": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "n"
+      ]
+    }
+  }
+}

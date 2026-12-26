@@ -14,7 +14,7 @@ The normative rules: what the compiler accepts and what it means.
 
 <scalar-card title="Builtins" icon="phosphor/regular/cube" href="builtins.md">
 
-The globals and the 13 `nish:` modules that come with the compiler.
+The globals and the 14 `nish:` modules that come with the compiler.
 
 </scalar-card>
 
@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 38 modules.
+Drawing into a frame of pixels and making short sounds: 39 modules.
 
 </scalar-card>
 
@@ -99,6 +99,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [Globals](builtins.md) | Ambient declarations for the Nish global surface. |
 | [`nish:async`](nish-async.md) | Tasks for `async` functions: start one and go on, or await two to eight at once. |
 | [`nish:compact`](nish-compact.md) | The marker interfaces that pick a class's layout (WP48). |
+| [`nish:dyn`](nish-dyn.md) | `Dyn<I>`: an instance of any class that declares `implements I`, held in a local, a parameter or a return, whose method calls dispatch on its class. |
 | [`nish:fs`](nish-fs.md) | Files and directories: read, write, rename, remove and list paths on the host's file system. |
 | [`nish:io`](nish-io.md) | Text and bytes to stdout and stderr with nothing added, and the panic that ends a program on an unmet invariant. |
 | [`nish:net`](nish-net.md) | Non-blocking sockets for a program that owns its loop: TCP, UDP, Unix-domain sockets, and a level-triggered readiness loop to wait on them. |
@@ -198,6 +199,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/stream.wasm32`](gfx/stream.wasm32.md) |  |
 | [`nish/gfx/texture`](gfx/texture.md) | The textures a `nish/gfx` game's sprites sample: RGBA pixels it hands over once, by number afterwards. |
 | [`nish/gfx/touch`](gfx/touch.md) | Touch controls a `nish/gfx` game reads from `GfxInput.touches` each step: a floating stick, a two-finger pinch, and a one-finger drag with its tap and long press. |
+| [`nish/gfx/wgsl`](gfx/wgsl.md) | WGSL functions a program joins in front of its own shader. |
 | [`nish/gpu/buffer`](gpu/buffer.md) |  |
 | [`nish/gpu/buffer.wasm32`](gpu/buffer.wasm32.md) |  |
 | [`nish/gpu/context`](gpu/context.md) |  |
