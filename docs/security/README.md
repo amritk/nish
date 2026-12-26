@@ -74,7 +74,7 @@ the record that found it. The notes below the table name each such finding.
 | PKI trust anchors | [crypto-pki.md](crypto-pki.md) | `std/crypto/pki-roots.ts`, `std/crypto/pki-roots-host.ts`, `std/crypto/pki-roots-host.windows.ts`; `nishpki_store_read` in `runtime/runtime-os.c` | 0 / 1 / 0 / 1 | 0 / 0 / 0 / 1 ²¹ |
 | PKI path validation and hostnames | [crypto-pki.md](crypto-pki.md) | `std/crypto/pki.ts`, `std/crypto/public-suffix.ts` | 0 / 0 / 1 / 9 | 0 / 0 / 1 / 6 ²⁴ |
 | DNS stub resolver, its codec, `resolv.conf` and `hosts` | [dns.md](dns.md) | `std/net/dns.ts`, `std/net/dns-resolver.ts`, `std/net/dns-message.ts`, `std/net/dns-config.ts`, `std/net/dns-host.ts`, `std/net/dns-host.windows.ts`, `nishdns_config_read` in `runtime/runtime-net.c` | 0 / 0 / 2 / 2 | 0 / 0 / 0 / 1 ²² |
-| JSON Web Tokens, and HMAC's keyed state | [crypto-jwt.md](crypto-jwt.md) | `std/crypto/jwt.ts`; `std/crypto/hmac.ts`'s `HmacKey` section | 0 / 0 / 1 / 3 | 0 / 0 / 0 / 0 ²⁵ |
+| JSON Web Tokens, and HMAC's keyed state | [crypto-jwt.md](crypto-jwt.md) | `std/crypto/jwt.ts`; `std/crypto/hmac.ts`'s `HmacKey` section | 0 / 0 / 1 / 3 | 0 / 0 / 0 / 2 ²⁵ |
 | OpenID Connect discovery and the JWK Set | [oidc.md](oidc.md) | `std/net/oidc.ts` | 0 / 0 / 1 / 5 | 0 / 0 / 0 / 0 ²⁹ |
 | HTTP request handler | [handler.md](handler.md) | `std/net/handler.ts` | 0 / 0 / 6 / 3 | 0 / 0 / 0 / 0 |
 | Async server | [serve.md](serve.md) | `std/net/serve.ts` | 0 / 1 / 1 / 1 | 0 / 0 / 0 / 2 |
@@ -99,7 +99,7 @@ the record that found it. The notes below the table name each such finding.
 | std/crypto under Valgrind | [ct-memcheck.md](https://github.com/amritk/nish/blob/main/docs/security/ct-memcheck.md) | `tests/ct-memcheck.js`, `tests/ct-memcheck/`, the `ct_memcheck` section of `tests/run.js` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | Server-sent events | [sse.md](https://github.com/amritk/nish/blob/main/docs/security/sse.md) | `std/net/sse.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 ⁴¹ |
 | `nish schema`: the text of the module and the messages it writes | [schema.md](https://github.com/amritk/nish/blob/main/docs/security/schema.md) | `src/tools/schema/emit.ts`, `src/tools/schema/cli.ts` | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 1 |
-| **Total** ⁸ | | | **3 / 25 / 136 / 297** | **0 / 1 / 7 / 134** |
+| **Total** ⁸ | | | **3 / 25 / 136 / 297** | **0 / 1 / 7 / 136** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -537,17 +537,19 @@ the record that found it. The notes below the table name each such finding.
     without a subjectKeyIdentifier accepted, as one Mozilla ships is.
     PKI-29 (Informational), a common name not checked against the SANs, is
     not counted. PKI-1 to PKI-16 are properties checked and found to hold.
-25. JWT-1 to JWT-5 (Low) are accepted, with the reason in their record, and
-    are not counted: public-key verifies allocate, the public token is read
-    in variable time, unregistered members may repeat, `peekKid`'s `kid` is
-    unauthenticated by design, and what the wipes cannot reach. JWT-6
-    (Medium, a wiped key still MACed under zeroed pads) and JWT-7 (Low, a
-    hand-built key could pair an RS name with an HMAC check) were found in
-    review and fixed with a before/after test, as was JWT-8 (Low, the JSON
-    read went through `nish/bytes`' variable-time scan kernels, which
-    BYTES-2 refuses in `std/crypto`), and JWT-11 (Low), a refused token
-    leaving no claims, is fixed and counted. JWT-P1 to JWT-P9 are properties
-    checked and found to hold.
+25. JWT-1 (Low), the memory of a public-key verify, which a caller that keeps
+    its key or its verifier cannot free (NL2424, NL2610, NL2615), and JWT-14 (Low), an application can call `verifyOnce`, are open.
+    JWT-2 to JWT-5 (Low) are accepted, with the reason in their record, and are
+    not counted: the public token is read in variable time, unregistered
+    members may repeat, `peekKid`'s `kid` is unauthenticated by design, and
+    what the wipes cannot reach. JWT-6 (Medium, a wiped key still MACed under
+    zeroed pads) and JWT-7 (Low, a hand-built key could pair an RS name with an
+    HMAC check) were found in review and fixed with a before/after test, as was
+    JWT-8 (Low, the JSON read went through `nish/bytes`' variable-time scan
+    kernels, which BYTES-2 refuses in `std/crypto`), and JWT-11 (Low), a
+    refused token leaving no claims, is fixed and counted. JWT-12, JWT-13 and
+    JWT-15 record what ML-DSA-65 costs, and are not counted. JWT-P1 to JWT-P10
+    are properties checked and found to hold. The Total moves open +2 Low.
 26. UPSTREAM-9 to UPSTREAM-11 (Low) are accepted, with the reason in their
     record, and are not counted: a deadline is checked only when the program
     reads the pool, the origin's one lookup blocks at start-up and is never
