@@ -146,6 +146,11 @@ const CHECKS = [
     want: { atSetup: [IMAGE], started: [IMAGE], files: [IMAGE], errors: [] },
   },
   {
+    what: "an image a game's `setup` made is destroyed when the game stops, and not before",
+    scenario: "image",
+    want: { imageMade: 1, imageHeld: true, imageDestroyed: true, errors: [] },
+  },
+  {
     what: "an image file that did not load is named, and the device goes",
     scenario: "image",
     missing: true,
@@ -188,17 +193,24 @@ const MUTANTS = [
   },
   {
     guard: "fetches the mesh file for every game that draws its own passes",
-    was: "if (game.layout?.GFX_MESH_INSTANCES !== undefined) {",
-    to: "if (true) {",
+    was: "game.layout?.GFX_MESH_INSTANCES !== undefined &&",
+    to: "",
     scenario: "passes",
     moves: "files",
   },
   {
     guard: "fetches the image file for every game that draws its own passes",
-    was: "if (game.layout?.GFX_IMAGE_TABLE !== undefined) {",
-    to: "if (true) {",
+    was: "game.layout?.GFX_IMAGE_TABLE !== undefined &&",
+    to: "",
     scenario: "passes",
     moves: "files",
+  },
+  {
+    guard: "leaves a game's images behind when it stops",
+    was: "      made.push(images);\n",
+    to: "",
+    scenario: "image",
+    moves: "imageDestroyed",
   },
   {
     guard: "asks for the sprite file at the first frame",

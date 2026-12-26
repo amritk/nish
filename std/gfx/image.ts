@@ -32,7 +32,7 @@
  *
  * A write may be made in `App.setup` or in any later hook. One made in a
  * frame reaches every draw of that frame, those recorded before it included.
- * An image lives as long as the program: nothing here unloads one.
+ * An image lives until `runApp` returns: nothing here unloads one.
  */
 import {
   GFX_FORMAT_R8,

@@ -98,6 +98,9 @@ until you write them.
 An image is a stack of `layers` pictures of one size. There is one unless you
 set `layers`. Give things that are drawn together one image with a layer each:
 a draw then picks the layer in its shader, and needs no second draw or bind.
+It also keeps a frame cheap: one whose draws bind more than
+[16 different sets](gfx-games.md#your-own-shaders) of images and targets makes
+some of them again every frame.
 
 `format` says what a pixel is:
 
@@ -123,7 +126,7 @@ The other two formats reach the shader as they were written, 0 to 255 as 0.0 to
 - images that hold more than 512 MiB together
 - a program that found no GPU
 
-An image lives as long as the program. `gfxImageWidth`, `gfxImageHeight` and
+An image lives until `runApp` returns. `gfxImageWidth`, `gfxImageHeight` and
 `gfxImageFormat` answer what it was made with.
 
 ## Write its pixels

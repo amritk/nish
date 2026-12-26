@@ -296,7 +296,7 @@ For nish/gfx/mesh, and what `gfxDraw` and `gfxDrawInstanced` record: a draw into
 
 <scalar-card title="gfx​Pass​Groups​Rebuilt" icon="phosphor/regular/function" href="#gfxpassgroupsrebuilt">
 
-The bind groups the runner made for the last frame's draws: one each time a draw samples a set of targets none of its kept groups holds.
+The bind groups the runner made for the last frame's draws: one each time a draw binds a set of targets, storage, depth and images none of its 16 kept groups holds.
 
 </scalar-card>
 
@@ -1176,9 +1176,9 @@ false, and the frame is not ready, for each refusal of `gfxDraw`
 ### gfxPassGroupsRebuilt
 
 The bind groups the runner made for the last frame's draws: one each
-time a draw samples a set of targets none of its kept groups holds. A
-chain that samples the same sets every frame answers 0 after its first.
-Read it in `draw`, for the frame before.
+time a draw binds a set of targets, storage, depth and images none of its
+16 kept groups holds. A chain that binds the same sets every frame, 16 or
+fewer, answers 0 after its first. Read it in `draw`, for the frame before.
 
 ```ts
 const gfxPassGroupsRebuilt: () => i32

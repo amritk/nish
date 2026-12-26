@@ -460,6 +460,8 @@ bindings are fixed, in group 0:
 | 7 | the frame's block that [`gfxFrameUniform`](#meshes) fills, `var<uniform> f: array<vec4<f32>, 64>` |
 | 8 | the depth `gfxBindDepth` names, `texture_depth_2d` |
 | 9 | the linear `sampler_comparison` that reads binding 8 |
+| 10, 11, 12, 13 | the [images](gfx-images.md) `gfxBindImage` names, `texture_2d_array<f32>` |
+| 14 | a linear sampler that repeats |
 
 Its entries are `vs` and `fs`, and it writes the format it was declared
 with. A full-target triangle needs no vertex buffer:
@@ -519,8 +521,9 @@ shader that compiled, and `GFX_SHADER_UNDECLARED` (`"no such shader"`) for
 an id below 0, past the last shader, or never declared.
 
 A target or shader past the caps answers -1 from `gfxTarget` or
-`gfxShader`. The runner keeps 16 bind groups, one for each set of targets
-bound to 1, 2 and 3, made the first frame a draw binds them;
+`gfxShader`. The runner keeps 16 bind groups, one for each set of targets,
+storage, depth and [images](gfx-images.md) that a draw binds, made the first
+frame a draw binds them;
 `gfxPassGroupsRebuilt()` counts the groups the last frame made, so a
 steady chain reads 0 after its first frame, and a frame that binds more
 than 16 sets makes some again every frame.
@@ -581,9 +584,9 @@ A draw of a depth-testing shader into a target with no depth, the scene
 among them, is refused: `gfxDraw` answers false and the frame is not ready.
 `gfxShaderDepth` answers -1 for a depth mode it does not know.
 
-A frame's records go into fixed tables, and the targets, pipelines and bind
-groups are made before the first frame, so the passes allocate nothing. In a
-browser, `nish/page/gfx` draws the same records on WebGPU and refuses the
+A frame's records go into fixed tables, the targets and pipelines are made
+before the first frame, and a bind group is made the first frame a draw binds
+it, so the passes allocate nothing in your program. In a browser, `nish/page/gfx` draws the same records on WebGPU and refuses the
 same frames.
 
 ### Meshes

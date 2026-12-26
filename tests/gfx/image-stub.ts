@@ -5,8 +5,8 @@
 /** What the next calls answer, how many images were asked for, how many writes. */
 const STUB = new Float64Array(3)
 
-/** The last call's numbers: an image's 6, or a write's 9 with its byte count for `pixels`. */
-export const IMAGE_STUB_LAST = new Float64Array(9)
+/** The last call's numbers: an image's 6, or a write's 8, the first being `pixels.length + at`. */
+export const IMAGE_STUB_LAST = new Float64Array(8)
 
 /**
  * Sets what the calls answer.

@@ -90,6 +90,9 @@ if (wanted.image) {
 }
 // biome-ignore-end lint/style/useNamingConvention: the module's storage names
 const answer = {}
+/** What the page gave the module to import, and the texture `setup` made through it. */
+let imports = null
+let texture = null
 const game = {
   start: () => {},
   step: () => {
@@ -101,11 +104,20 @@ const game = {
       module.storage.GFX_RUNS.set([1, 0, 0, 2])
     }
   },
-  // Only an image scenario reports what the page had fetched by `setup`.
+  // Only an image scenario reports what the page had fetched by `setup`, and
+  // makes an image there as its module would.
   ...(wanted.image
     ? {
         setup: () => {
           answer.atSetup = [...files]
+          const make = device.createTexture
+          device.createTexture = (desc) => {
+            texture = make(desc)
+            return texture
+          }
+          // One RGBA8 pixel.
+          answer.imageMade = imports["nish/page/gfx"].nishPageGfxImageNew(0, 1, 1, 1, 0x16, 0)
+          device.createTexture = make
         },
       }
     : {}),
@@ -117,7 +129,12 @@ const errors = []
 let running = null
 try {
   running = await startGfx(canvas, "http://page.test/main.wasm", {
-    loader: { load: async () => game },
+    loader: {
+      load: async (_, given) => {
+        imports = given
+        return game
+      },
+    },
     gpu: wanted.gpu === false ? { requestAdapter: async () => null } : gpu,
     onError: (e) => errors.push(String(e?.message ?? e)),
   })
@@ -154,6 +171,11 @@ if (running !== null) {
     await settle()
   }
   answer.drew = drew
+  if (wanted.image) {
+    answer.imageHeld = texture?.destroyed === false
+    running.stop()
+    answer.imageDestroyed = texture?.destroyed === true
+  }
 }
 answer.files = files
 // A pipeline with a 64-byte vertex buffer is a sprite's: no other draw has one.

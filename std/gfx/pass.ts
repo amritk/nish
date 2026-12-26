@@ -1883,9 +1883,9 @@ export const gfxPassesReady = (): boolean => GFX_PASS_STATE[GFX_PASS_READY_AT] !
 
 /**
  * The bind groups the runner made for the last frame's draws: one each
- * time a draw samples a set of targets none of its kept groups holds. A
- * chain that samples the same sets every frame answers 0 after its first.
- * Read it in `draw`, for the frame before.
+ * time a draw binds a set of targets, storage, depth and images none of its
+ * 16 kept groups holds. A chain that binds the same sets every frame, 16 or
+ * fewer, answers 0 after its first. Read it in `draw`, for the frame before.
  *
  * @returns how many groups the last frame rebuilt
  */

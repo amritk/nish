@@ -2482,7 +2482,7 @@ class GfxScene {
   }
 }
 
-/** The pass groups cached, each one set of targets bound at 1, 2 and 3. */
+/** The pass groups cached, each for one set of what a draw binds. */
 const GFX_PASS_GROUPS: i32 = 16
 
 /**
@@ -4543,11 +4543,11 @@ class GfxPassGroup {
 }
 
 /**
- * The cache of groups a frame's draws sample their targets through, made
- * once before the first frame: one group for each set of three bound
+ * The cache of groups a frame's draws bind: one for each set of three
  * targets, one storage, one depth and four images, `GFX_PASS_GROUPS` at
- * most, taken round robin on a miss, with its keys in `GFX_PASS_GROUP_KEYS`. Each miss counts in
- * `GFX_PASS_GROUPS_BUILT_AT`, which `gfxPassGroupsRebuilt` reads.
+ * most, made on a miss in the place of the oldest, with its keys in
+ * `GFX_PASS_GROUP_KEYS`. Each miss counts in `GFX_PASS_GROUPS_BUILT_AT`,
+ * which `gfxPassGroupsRebuilt` reads.
  */
 class GfxPassGroups {
   /** Cached group 0. */
@@ -4725,115 +4725,59 @@ class GfxPassGroups {
   }
 
   /**
-   * Binds target `t`'s depth at 8 in cached group `k`.
-   *
-   * @returns whether it was bound
-   */
-  bindDepthAt(k: i32, t: i32, targets: GfxPassTargets, kit: GfxPassKit): boolean {
-    if (k === 0) {
-      return this.g0.bindDepth(t, targets, kit)
-    }
-    if (k === 1) {
-      return this.g1.bindDepth(t, targets, kit)
-    }
-    if (k === 2) {
-      return this.g2.bindDepth(t, targets, kit)
-    }
-    if (k === 3) {
-      return this.g3.bindDepth(t, targets, kit)
-    }
-    if (k === 4) {
-      return this.g4.bindDepth(t, targets, kit)
-    }
-    if (k === 5) {
-      return this.g5.bindDepth(t, targets, kit)
-    }
-    if (k === 6) {
-      return this.g6.bindDepth(t, targets, kit)
-    }
-    if (k === 7) {
-      return this.g7.bindDepth(t, targets, kit)
-    }
-    if (k === 8) {
-      return this.g8.bindDepth(t, targets, kit)
-    }
-    if (k === 9) {
-      return this.g9.bindDepth(t, targets, kit)
-    }
-    if (k === 10) {
-      return this.g10.bindDepth(t, targets, kit)
-    }
-    if (k === 11) {
-      return this.g11.bindDepth(t, targets, kit)
-    }
-    if (k === 12) {
-      return this.g12.bindDepth(t, targets, kit)
-    }
-    if (k === 13) {
-      return this.g13.bindDepth(t, targets, kit)
-    }
-    if (k === 14) {
-      return this.g14.bindDepth(t, targets, kit)
-    }
-    if (k === 15) {
-      return this.g15.bindDepth(t, targets, kit)
-    }
-    return false
-  }
-
-  /**
-   * Binds the images `packed` names at 10 to 13 in cached group `k`.
+   * Binds target `t`'s depth at 8, and the images `packed` names at 10 to 13,
+   * in cached group `k`.
    *
    * @returns whether they were bound
    */
-  bindImagesAt(k: i32, packed: i32): boolean {
+  bindDepthAndImagesAt(k: i32, t: i32, packed: i32, targets: GfxPassTargets, kit: GfxPassKit): boolean {
     if (k === 0) {
-      return this.g0.bindImages(packed)
+      return this.g0.bindDepth(t, targets, kit) && this.g0.bindImages(packed)
     }
     if (k === 1) {
-      return this.g1.bindImages(packed)
+      return this.g1.bindDepth(t, targets, kit) && this.g1.bindImages(packed)
     }
     if (k === 2) {
-      return this.g2.bindImages(packed)
+      return this.g2.bindDepth(t, targets, kit) && this.g2.bindImages(packed)
     }
     if (k === 3) {
-      return this.g3.bindImages(packed)
+      return this.g3.bindDepth(t, targets, kit) && this.g3.bindImages(packed)
     }
     if (k === 4) {
-      return this.g4.bindImages(packed)
+      return this.g4.bindDepth(t, targets, kit) && this.g4.bindImages(packed)
     }
     if (k === 5) {
-      return this.g5.bindImages(packed)
+      return this.g5.bindDepth(t, targets, kit) && this.g5.bindImages(packed)
     }
     if (k === 6) {
-      return this.g6.bindImages(packed)
+      return this.g6.bindDepth(t, targets, kit) && this.g6.bindImages(packed)
     }
     if (k === 7) {
-      return this.g7.bindImages(packed)
+      return this.g7.bindDepth(t, targets, kit) && this.g7.bindImages(packed)
     }
     if (k === 8) {
-      return this.g8.bindImages(packed)
+      return this.g8.bindDepth(t, targets, kit) && this.g8.bindImages(packed)
     }
     if (k === 9) {
-      return this.g9.bindImages(packed)
+      return this.g9.bindDepth(t, targets, kit) && this.g9.bindImages(packed)
     }
     if (k === 10) {
-      return this.g10.bindImages(packed)
+      return this.g10.bindDepth(t, targets, kit) && this.g10.bindImages(packed)
     }
     if (k === 11) {
-      return this.g11.bindImages(packed)
+      return this.g11.bindDepth(t, targets, kit) && this.g11.bindImages(packed)
     }
     if (k === 12) {
-      return this.g12.bindImages(packed)
+      return this.g12.bindDepth(t, targets, kit) && this.g12.bindImages(packed)
     }
     if (k === 13) {
-      return this.g13.bindImages(packed)
+      return this.g13.bindDepth(t, targets, kit) && this.g13.bindImages(packed)
     }
     if (k === 14) {
-      return this.g14.bindImages(packed)
+      return this.g14.bindDepth(t, targets, kit) && this.g14.bindImages(packed)
     }
     if (k === 15) {
-      return this.g15.bindImages(packed)
+      return this.g15.bindDepth(t, targets, kit) && this.g15.bindImages(packed)
     }
     return false
   }
@@ -4907,8 +4851,7 @@ class GfxPassGroups {
       !this.bindAt(k, toI32(2), b2, targets, scene, kit) ||
       !this.bindAt(k, toI32(3), b3, targets, scene, kit) ||
       !this.bindStorageAt(k, b4, storages, kit) ||
-      !this.bindDepthAt(k, b5, targets, kit) ||
-      !this.bindImagesAt(k, b6)
+      !this.bindDepthAndImagesAt(k, b5, b6, targets, kit)
     ) {
       return -1
     }

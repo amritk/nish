@@ -560,8 +560,7 @@ struct GfxPassGroups (class) size=128 align=8
   constructor -> @nish.GfxPassGroups.constructor
   method bindAt -> @nish.GfxPassGroups.bindAt
   method bindStorageAt -> @nish.GfxPassGroups.bindStorageAt
-  method bindDepthAt -> @nish.GfxPassGroups.bindDepthAt
-  method bindImagesAt -> @nish.GfxPassGroups.bindImagesAt
+  method bindDepthAndImagesAt -> @nish.GfxPassGroups.bindDepthAndImagesAt
   method groupFor -> @nish.GfxPassGroups.groupFor
   method setOn -> @nish.GfxPassGroups.setOn
 struct GfxPassEncoder (class) size=8 align=8
@@ -2462,64 +2461,57 @@ function GfxPassGroups.bindStorageAt(this: GfxPassGroups, k: i32, s: i32, storag
   callee +39:14 GfxPassGroup.bindStorage -> @nish.GfxPassGroup.bindStorage
   callee +42:14 GfxPassGroup.bindStorage -> @nish.GfxPassGroup.bindStorage
   callee +45:14 GfxPassGroup.bindStorage -> @nish.GfxPassGroup.bindStorage
-function GfxPassGroups.bindDepthAt(this: GfxPassGroups, k: i32, t: i32, targets: GfxPassTargets, kit: GfxPassKit): boolean -> @nish.GfxPassGroups.bindDepthAt [method]
+function GfxPassGroups.bindDepthAndImagesAt(this: GfxPassGroups, k: i32, t: i32, packed: i32, targets: GfxPassTargets, kit: GfxPassKit): boolean -> @nish.GfxPassGroups.bindDepthAndImagesAt [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GfxPassGroup.bindDepth
-  escaping: t
-  calls: nish.GfxPassGroup.bindDepth
+  escaping: packed t
+  calls: nish.GfxPassGroup.bindDepth nish.GfxPassGroup.bindImages
   pointer this: size=128 writesThrough=false captured=false
   pointer targets: size=64 writesThrough=false captured=false passedTo=nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2
   pointer kit: size=56 writesThrough=false captured=false passedTo=nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3
   stackSites=0 stackLocals=0
   callee +0:14 GfxPassGroup.bindDepth -> @nish.GfxPassGroup.bindDepth
+  callee +0:52 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
   callee +3:14 GfxPassGroup.bindDepth -> @nish.GfxPassGroup.bindDepth
+  callee +3:52 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
   callee +6:14 GfxPassGroup.bindDepth -> @nish.GfxPassGroup.bindDepth
+  callee +6:52 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
   callee +9:14 GfxPassGroup.bindDepth -> @nish.GfxPassGroup.bindDepth
+  callee +9:52 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
   callee +12:14 GfxPassGroup.bindDepth -> @nish.GfxPassGroup.bindDepth
+  callee +12:52 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
   callee +15:14 GfxPassGroup.bindDepth -> @nish.GfxPassGroup.bindDepth
+  callee +15:52 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
   callee +18:14 GfxPassGroup.bindDepth -> @nish.GfxPassGroup.bindDepth
+  callee +18:52 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
   callee +21:14 GfxPassGroup.bindDepth -> @nish.GfxPassGroup.bindDepth
+  callee +21:52 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
   callee +24:14 GfxPassGroup.bindDepth -> @nish.GfxPassGroup.bindDepth
+  callee +24:52 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
   callee +27:14 GfxPassGroup.bindDepth -> @nish.GfxPassGroup.bindDepth
+  callee +27:52 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
   callee +30:14 GfxPassGroup.bindDepth -> @nish.GfxPassGroup.bindDepth
+  callee +30:53 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
   callee +33:14 GfxPassGroup.bindDepth -> @nish.GfxPassGroup.bindDepth
+  callee +33:53 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
   callee +36:14 GfxPassGroup.bindDepth -> @nish.GfxPassGroup.bindDepth
+  callee +36:53 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
   callee +39:14 GfxPassGroup.bindDepth -> @nish.GfxPassGroup.bindDepth
+  callee +39:53 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
   callee +42:14 GfxPassGroup.bindDepth -> @nish.GfxPassGroup.bindDepth
+  callee +42:53 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
   callee +45:14 GfxPassGroup.bindDepth -> @nish.GfxPassGroup.bindDepth
-function GfxPassGroups.bindImagesAt(this: GfxPassGroups, k: i32, packed: i32): boolean -> @nish.GfxPassGroups.bindImagesAt [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.GfxPassGroup.bindImages
-  escaping: packed
-  calls: nish.GfxPassGroup.bindImages
-  pointer this: size=128 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  callee +0:14 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
-  callee +3:14 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
-  callee +6:14 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
-  callee +9:14 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
-  callee +12:14 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
-  callee +15:14 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
-  callee +18:14 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
-  callee +21:14 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
-  callee +24:14 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
-  callee +27:14 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
-  callee +30:14 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
-  callee +33:14 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
-  callee +36:14 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
-  callee +39:14 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
-  callee +42:14 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
-  callee +45:14 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
+  callee +45:53 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
 function GfxPassGroups.groupFor(this: GfxPassGroups, b1: i32, b2: i32, b3: i32, b4: i32, b5: i32, b6: i32, targets: GfxPassTargets, scene: GfxScene, storages: GfxPassStorages, kit: GfxPassKit): i32 -> @nish.GfxPassGroups.groupFor [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: b1 b2 b3 b4 b5 b6
-  calls: nish.GfxPassGroups.bindAt nish.GfxPassGroups.bindDepthAt nish.GfxPassGroups.bindImagesAt nish.GfxPassGroups.bindStorageAt
-  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GfxPassGroups.bindAt#0 nish.GfxPassGroups.bindAt#0 nish.GfxPassGroups.bindAt#0 nish.GfxPassGroups.bindStorageAt#0 nish.GfxPassGroups.bindDepthAt#0 nish.GfxPassGroups.bindImagesAt#0
-  pointer targets: size=64 writesThrough=false captured=false passedTo=nish.GfxPassGroups.bindAt#4 nish.GfxPassGroups.bindAt#4 nish.GfxPassGroups.bindAt#4 nish.GfxPassGroups.bindDepthAt#3
+  calls: nish.GfxPassGroups.bindAt nish.GfxPassGroups.bindDepthAndImagesAt nish.GfxPassGroups.bindStorageAt
+  pointer this: size=128 writesThrough=false captured=false passedTo=nish.GfxPassGroups.bindAt#0 nish.GfxPassGroups.bindAt#0 nish.GfxPassGroups.bindAt#0 nish.GfxPassGroups.bindStorageAt#0 nish.GfxPassGroups.bindDepthAndImagesAt#0
+  pointer targets: size=64 writesThrough=false captured=false passedTo=nish.GfxPassGroups.bindAt#4 nish.GfxPassGroups.bindAt#4 nish.GfxPassGroups.bindAt#4 nish.GfxPassGroups.bindDepthAndImagesAt#4
   pointer scene: size=16 writesThrough=false captured=false passedTo=nish.GfxPassGroups.bindAt#5 nish.GfxPassGroups.bindAt#5 nish.GfxPassGroups.bindAt#5
   pointer storages: size=72 writesThrough=false captured=false passedTo=nish.GfxPassGroups.bindStorageAt#3
-  pointer kit: size=56 writesThrough=false captured=false passedTo=nish.GfxPassGroups.bindAt#6 nish.GfxPassGroups.bindAt#6 nish.GfxPassGroups.bindAt#6 nish.GfxPassGroups.bindStorageAt#4 nish.GfxPassGroups.bindDepthAt#4
+  pointer kit: size=56 writesThrough=false captured=false passedTo=nish.GfxPassGroups.bindAt#6 nish.GfxPassGroups.bindAt#6 nish.GfxPassGroups.bindAt#6 nish.GfxPassGroups.bindStorageAt#4 nish.GfxPassGroups.bindDepthAndImagesAt#5
   stackSites=0 stackLocals=0
   local -26:14 k: i32 (let)
   local -25:13 at: i32 (const)
@@ -2530,8 +2522,7 @@ function GfxPassGroups.groupFor(this: GfxPassGroups, b1: i32, b2: i32, b3: i32, 
   callee +11:8 GfxPassGroups.bindAt -> @nish.GfxPassGroups.bindAt
   callee +12:8 GfxPassGroups.bindAt -> @nish.GfxPassGroups.bindAt
   callee +13:8 GfxPassGroups.bindStorageAt -> @nish.GfxPassGroups.bindStorageAt
-  callee +14:8 GfxPassGroups.bindDepthAt -> @nish.GfxPassGroups.bindDepthAt
-  callee +15:8 GfxPassGroups.bindImagesAt -> @nish.GfxPassGroups.bindImagesAt
+  callee +14:8 GfxPassGroups.bindDepthAndImagesAt -> @nish.GfxPassGroups.bindDepthAndImagesAt
 function GfxPassGroups.setOn(this: GfxPassGroups, k: i32, run: GfxPassRun, slot: i32): boolean -> @nish.GfxPassGroups.setOn [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GfxPassGroup.setOn

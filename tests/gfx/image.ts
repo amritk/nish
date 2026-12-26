@@ -345,9 +345,9 @@ const appFor = (frames: i32): App => {
  */
 export const start = (): i32 => runApp(appFor(3))
 
-/** The writes refused in setup and in the frames, then the frames, unready and leftover. */
+/** The frames, unready and leftover, then the writes refused in setup and in the frames. */
 export const counts = (): string =>
-  `refused ${STATE[3]} ${STATE[4]}\nframes ${STATE[0]} unready ${STATE[1]} leftover ${STATE[2]}`
+  `frames ${STATE[0]} unready ${STATE[1]} leftover ${STATE[2]}\nrefused ${STATE[3]} ${STATE[4]}`
 
 /**
  * Runs the app offscreen for `frames` frames and answers the counts, then a

@@ -1647,7 +1647,7 @@ fn fs(i: U) -> @location(0) vec4<f32> {
  * format set, then the scene, each declared target and each declared
  * shader's pipeline, the two samplers, the 1 by 1 texture an unbound
  * binding samples and the uniform block's buffer. A frame then makes
- * nothing but the bind groups an 8-entry cache does not hold. `window` is
+ * nothing but the bind groups a 16-entry cache does not hold. `window` is
  * the samples, the depth format and whether the view is sRGB of the window
  * itself, which a shader of GFX_FORMAT_WINDOW is built for. A game that links
  * nish/gfx/image makes its images in `setup`, so the file that makes them is
@@ -1701,20 +1701,26 @@ export const createGfxPasses = async ({
     }
   };
   try {
-    if (game.layout?.GFX_IMAGE_TABLE !== undefined) {
-      const file = await import("./page-gfx-image.mjs").catch((cause) => {
-        throw loadError("nish/page/gfx: page-gfx-image.mjs did not load, which a game that makes images needs", cause);
-      });
-      images = file.createGfxImages({ device, memory: game.memory });
+    // Both files at once, before the hook that makes the images: a game with
+    // both waits one round trip.
+    const [imageFile, meshFile] = await Promise.all([
+      game.layout?.GFX_IMAGE_TABLE !== undefined &&
+        import("./page-gfx-image.mjs").catch((cause) => {
+          throw loadError("nish/page/gfx: page-gfx-image.mjs did not load, which a game that makes images needs", cause);
+        }),
+      game.layout?.GFX_MESH_INSTANCES !== undefined &&
+        import("./page-gfx-mesh.mjs").catch((cause) => {
+          throw loadError("nish/page/gfx: page-gfx-mesh.mjs did not load, which a game that draws meshes needs", cause);
+        }),
+    ]);
+    if (imageFile) {
+      images = imageFile.createGfxImages({ device, memory: game.memory });
       made.push(images);
       lending.images = images;
     }
     game.setup?.();
-    if (game.layout?.GFX_MESH_INSTANCES !== undefined) {
-      const file = await import("./page-gfx-mesh.mjs").catch((cause) => {
-        throw loadError("nish/page/gfx: page-gfx-mesh.mjs did not load, which a game that draws meshes needs", cause);
-      });
-      meshes = file.createGfxMeshes({ device, memory: game.memory, layout: game.layout, storage });
+    if (meshFile) {
+      meshes = meshFile.createGfxMeshes({ device, memory: game.memory, layout: game.layout, storage });
       made.push(meshes);
     }
     const sceneFormat = passFormat(storage().GFX_PASS_STATE[PASS_SCENE_FORMAT]);
@@ -2278,10 +2284,10 @@ export const createGfxRenderer = ({
         { binding: PASS_FRAME_BINDING, resource: { buffer: passes.frame } },
         { binding: PASS_DEPTH_BINDING, resource: db === -1 ? depthPlaceholderView : depthViews[db] },
         { binding: PASS_DEPTH_SAMPLER_BINDING, resource: passes.comparison },
-        { binding: PASS_IMAGE_BINDING, resource: imageView(packed, 0) },
-        { binding: PASS_IMAGE_BINDING + 1, resource: imageView(packed, 1) },
-        { binding: PASS_IMAGE_BINDING + 2, resource: imageView(packed, 2) },
-        { binding: PASS_IMAGE_BINDING + 3, resource: imageView(packed, 3) },
+        ...Array.from({ length: PASS_IMAGE_SLOTS }, (_, slot) => ({
+          binding: PASS_IMAGE_BINDING + slot,
+          resource: imageView(packed, slot),
+        })),
         { binding: PASS_IMAGE_SAMPLER_BINDING, resource: passes.repeating },
       ],
     });

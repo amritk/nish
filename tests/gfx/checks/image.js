@@ -16,18 +16,9 @@ import { spawnSync } from "node:child_process"
 import { passesDrawable } from "../../../runtime/page-gfx.mjs"
 import { createGfxImages } from "../../../runtime/page-gfx-image.mjs"
 import { answersOf, pageMutants, refusalRun } from "./meshes.js"
-import {
-  chromiumRead,
-  draw,
-  GRID,
-  nativeRun,
-  pageBuild,
-  pass,
-  storageOf,
-  TOLERANCE,
-  WIDTH,
-} from "./passes.js"
-import { gridOf, matchGrid } from "../grid.js"
+import { browserGrid, draw, nativeRun, pageBuild, pass, storageOf, TOLERANCE } from "./passes.js"
+import { deterministicBuild } from "./present.js"
+import { matchGrid } from "../grid.js"
 
 // Each line of tests/gfx/image-refuse.ts: what the rule allows, then what it
 // refuses. A bind is two digits, its answer and whether the frame was still
@@ -185,6 +176,13 @@ const NATIVE_MUTANTS = [
     to: "    GFX_PASS_BINDS[5] = PICKED ? GFX_PASS_BINDS[5] : 0\n",
     line: "a draw carries 0 4194305 1 then 0",
   },
+  {
+    guard: "a target of one byte a pixel",
+    file: "pass.ts",
+    was: "gfxPassSceneFormatKnown(format) || format === GFX_FORMAT_RGBA16F",
+    to: "gfxPassSceneFormatKnown(format) || (PICKED && format === GFX_FORMAT_R8) || format === GFX_FORMAT_RGBA16F",
+    line: "a target of one byte a pixel 0 -1",
+  },
 ]
 
 // The images of a page over a device that logs what it is asked. Memory is
@@ -334,6 +332,8 @@ const PAGE_MUTANTS = [
   ["!within(height, 1, made.height - y)", "height > made.height - y", "no pixel high"],
   ["if (bytes !== n >>> 0 || ", "if (", "from fewer bytes than the rectangle takes"],
   [" || offset + bytes > memory.buffer.byteLength", "", "from bytes past the end of memory"],
+  ["texture.destroy();", "", "destroys every texture it made, and forgets its images"],
+  ["images.length = 0;", "", "destroys every texture it made, and forgets its images"],
 ]
 
 // What page-gfx.mjs asks of the images a draw carries before it draws a frame.
@@ -407,19 +407,13 @@ ${answersOf("  replayRun(passesDrawable, records, check)")}`
   pageMutants(helpers, "gfx image", dir, replay, "page-gfx.mjs", REPLAY_CHECKS, REPLAY_MUTANTS)
 }
 
-/**
- * The line of `report` that counts the frames: none was left undrawn, and
- * `leftover` is the arena bytes a frame after the first left behind.
- */
-const RAN = /^frames (\d+) unready 0 leftover 0$/
-
 const nativeChecks = (helpers) => {
   const { check, shown, buildDir } = helpers
   const ran = nativeRun(helpers, "image-native.ts", "gfx-image")
   if (ran === null) {
     return
   }
-  const [refused, frames, ...grid] = ran.stdout.trimEnd().split("\n")
+  const [frames, refused, ...grid] = ran.stdout.trimEnd().split("\n")
   const off = matchGrid("image", grid.join("\n"), TOLERANCE)
   check("gfx image: natively, tests/gfx/image.ts draws its reference grid", off === null, off ?? "")
   check(
@@ -434,7 +428,7 @@ const nativeChecks = (helpers) => {
   })
   check(
     "gfx image: natively, 600 frames that each write a layer allocate nothing after the first",
-    long.status === 0 && long.stdout.startsWith("refused 0 0\nframes 600 unready 0 leftover 0\n"),
+    long.status === 0 && long.stdout.startsWith("frames 600 unready 0 leftover 0\nrefused 0 0\n"),
     shown(long)
   )
 }
@@ -449,27 +443,7 @@ const browserChecks = (helpers) => {
   if (dir === null) {
     return
   }
-  const answer = chromiumRead(helpers, dir)
-  if (answer.skip !== undefined || answer.adapter === false) {
-    const why = answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"
-    skip(`gfx image: ${why}, so tests/gfx/image.ts is not drawn in the browser`)
-    return
-  }
-  const pixels = answer.pixels ?? []
-  const [refused, frames] = String(answer.answered ?? "").split("\n")
-  const drawn = Number(RAN.exec(frames ?? "")?.[1] ?? 0)
-  check(
-    "gfx image: nish/page/gfx draws 5 frames or more of tests/gfx/image.ts with no device error, and none allocates",
-    answer.error === undefined &&
-      answer.running === true &&
-      answer.errors?.length === 0 &&
-      answer.failures?.length === 0 &&
-      refused === "refused 0 0" &&
-      drawn >= 5,
-    JSON.stringify({ ...answer, pixels: pixels.length })
-  )
-  const off = matchGrid("image", gridOf(pixels, WIDTH, GRID), TOLERANCE)
-  check("gfx image: in Chromium, tests/gfx/image.ts draws the native reference grid", off === null, off ?? "")
+  browserGrid(helpers, { label: "gfx image", file: "image", dir, counted: "refused 0 0" })
 }
 
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
@@ -484,6 +458,12 @@ export default (helpers) => {
     stub: "tests/gfx/image-stub.ts",
     refusals: REFUSALS,
     mutants: NATIVE_MUTANTS,
+  })
+  // The two image calls are the page's own module too.
+  deterministicBuild(helpers, {
+    program: "image.ts",
+    out: "gfx-image-deterministic",
+    name: "gfx image: tests/gfx/image.ts builds for wasm32 under --deterministic --deny ffi",
   })
   nativeChecks(helpers)
   browserChecks(helpers)

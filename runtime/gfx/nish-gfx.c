@@ -2522,6 +2522,19 @@ static void image_release(NishGfxImage *im) {
   memset(im, 0, sizeof *im);
 }
 
+/* The bytes a pixel of `format` takes, or 0 for a format no image has. */
+static uint32_t image_texel(uint32_t format) {
+  switch (format) {
+  case WGPUTextureFormat_R8Unorm:
+    return 1;
+  case WGPUTextureFormat_RGBA8Unorm:
+  case WGPUTextureFormat_RGBA8UnormSrgb:
+    return 4;
+  default:
+    return 0;
+  }
+}
+
 /* Makes `im` on the lent device. 0, with `im` left empty, when it is
  * refused. */
 static int image_make(NishGfxImage *im, int32_t width, int32_t height, int32_t layers, WGPUTextureFormat format) {
@@ -2547,7 +2560,7 @@ static int image_make(NishGfxImage *im, int32_t width, int32_t height, int32_t l
   im->width = width;
   im->height = height;
   im->layers = layers;
-  im->texel = format == WGPUTextureFormat_R8Unorm ? 1 : 4;
+  im->texel = image_texel(format);
   return 1;
 }
 
@@ -2594,11 +2607,8 @@ int32_t nishPageGfxImageNew(int32_t image, int32_t width, int32_t height, int32_
   if (image_device == NULL || image < 0 || image >= IMAGES_MAX || images[image].texture != NULL) return 0;
   if (width < 1 || height < 1 || width > IMAGE_SIDE_MAX || height > IMAGE_SIDE_MAX) return 0;
   if (layers < 1 || layers > IMAGE_LAYERS_MAX || flags != 0) return 0;
-  if (format != WGPUTextureFormat_R8Unorm && format != WGPUTextureFormat_RGBA8Unorm &&
-      format != WGPUTextureFormat_RGBA8UnormSrgb)
-    return 0;
-  uint64_t bytes = (uint64_t)width * (uint64_t)height * (uint64_t)layers * (format == WGPUTextureFormat_R8Unorm ? 1 : 4);
-  if (bytes > IMAGE_BYTES_MAX - image_bytes) return 0;
+  uint64_t bytes = (uint64_t)width * (uint64_t)height * (uint64_t)layers * image_texel(format);
+  if (bytes == 0 || bytes > IMAGE_BYTES_MAX - image_bytes) return 0;
   if (!image_make(&images[image], width, height, layers, (WGPUTextureFormat)format)) return 0;
   image_bytes += bytes;
   return 1;
