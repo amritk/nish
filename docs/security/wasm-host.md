@@ -31,8 +31,19 @@ kept graph is refused" below). Those bounds do not cover the trace's
 descriptors, which the page can write too: WH-12, a forged descriptor slot
 offset that has the compaction write outside the arena, is open.
 
-There are eleven findings. Eight are fixed by the stage that found them,
-WH-10 by a later change, and WH-8 and WH-12 are recorded open:
+WP59 (`docs/wp59-wasm-arena-memory.md`) puts the program's memory out of the
+page's reach. `--profile wasm-host` links two memories by default: the
+program's data, stack, roots, descriptors and arena stay in memory 0, which
+is not exported, and `memory` is memory 1, which holds a mirror of the
+exported module storage, an exchange area the crossings copy through, and a
+reserve for a panic's text. That closes what WH-10 left standing for a page
+that has `memory` and the loader's API. `--memories 1` still links the
+one-memory module, and everything WH-10 and WH-12 say about the page's reach
+holds there. WP59 adds WH-13: the module's raw exports still take memory-0
+addresses.
+
+There are twelve findings. Eight are fixed by the stage that found them,
+WH-10 by a later change, and WH-8, WH-12 and WH-13 are recorded open:
 
 - **WH-1 (High):** a window's `at + n`, added in 32 bits, wraps, so a host
   call is lent memory past the end of the array.
@@ -56,7 +67,11 @@ WH-10 by a later change, and WH-8 and WH-12 are recorded open:
   to 2^64 elements, and a forged pointer had the compactor read, and rewrite
   the slot of, any byte of linear memory.
 - **WH-12 (Low, open, untested):** a descriptor slot offset (`at[i]`) the
-  page forges has the next compaction rewrite a word outside the arena.
+  page forges has the next compaction rewrite a word outside the arena. Over
+  two memories the page cannot forge one through `memory`.
+- **WH-13 (Low, open, untested):** over two memories, a page that calls the
+  module's raw exports itself, past the loader, can still hand them memory-0
+  addresses and scramble the kept graph.
 
 ## Scope
 
@@ -75,7 +90,7 @@ WH-10 by a later change, and WH-8 and WH-12 are recorded open:
 | `std/host/text.ts` | `textRead`, `textWrite`, `textWriteInt`, `textWriteF64` |
 | `runtime/runtime-wasm.c` | root storage's keep, compiled only under `NISH_WASM_ROOTS` (WP55; `scripts/build.sh` sets it for IR that calls the keep): `nish_runtime_root_keep`, `nish_root_compact` and the trace it runs (`nish_slot`, `nish_visit`, `nish_block`, `nish_moved`), its scratch (`nish_scratch`, `nish_words_push`, `nish_seen_add`), and `nish_runtime_root_reset`, whose `nish_roots_clear` empties every root before the module's own `nish_reset_arena` and `nish_free_arena` release the arena |
 | `src/features/module-storage/root.ts` | the trace descriptors, the root table and `nish_root_keep` the compiler writes |
-| `runtime/runtime-wasm.c`, `runtime/wasm-memories.mjs` | the second memory, compiled and linked only under `NISH_WASM_MEMORIES=2` (WP59 S1): `nish_page_copy_in`, `nish_page_copy_out`, `nish_page_fill`, `nish_page_grow` and `nish_memory_bytes`, and the rewrite that appends memory 1 and exports it as `memory` (`addMemory`, `pagesFor`, `dataEnd`) |
+| `runtime/runtime-wasm.c`, `runtime/wasm-memories.mjs` | the second memory, compiled and linked only for two memories, the default of `--profile wasm-host` (WP59): the page copies and their bound (`nish_page_span`, `nish_page_copy_in`, `nish_page_copy_out`, `nish_page_fill`, `nish_page_grow`, `nish_memory_bytes`), the refused mark (`nish_mark_at`), the exchange area (`nish_exchange`, `nish_exchange_reset`), the crossings (`nish_alloc_array_from`, `nish_lend_result`, `nish_export_out`, `nish_string_out`), the storage mirror (`nish_mirror`, `nish_mirror_in`), the host-import wrappers' helpers (`nish_import_begin`, `nish_import_text`, `nish_import_lend`, `nish_import_place`, `nish_import_block`, `nish_import_end`), a panic's text (`nish_die_page`), and the rewrite that appends memory 1 and exports it as `memory` (`addMemory`, `pagesFor`, `dataEnd`) |
 | `src/interop/wasm.ts` | `guardLoader`'s keep: `raw.nish_root_keep(mark)` in place of `raw.nish_arena_release(mark)` in a program with root storage, and `layoutLoader`'s leaving root storage out of `layout` |
 
 Out of scope:
@@ -110,9 +125,11 @@ A win is any of:
 - time the page spends without a bound the input sets linearly.
 
 The page's code, the program and the compiler are trusted. A host function
-is handed a view of the whole memory (`win()`), so a page that indexes past
-the window it was lent reaches the rest of the module; that is the page's own
-code, and the guide says to read only `[at, at + n)`.
+is handed a view of the whole exported memory (`win()`), so a page that
+indexes past the window it was lent reaches the rest of that memory: over two
+memories, the storage mirror, the exchange area and the panic reserve; under
+`--memories 1`, the rest of the module. That is the page's own code, and the
+guide says to read only `[at, at + n)`.
 
 ## Findings
 
@@ -121,15 +138,16 @@ code, and the guide says to read only `[at, at + n)`.
 | WH-1 | High | `src/codegen/strings.ts:632`–`:662` (`emitHostWindow`) | A window is `(array, at, n)`, both `u32`. Checked as a 32-bit `at + n <= len`, `at = 16, n = 0xFFFFFFF8` sums to 8 and passes against any array of 8 or more elements, and the page is told it may write about 4 billion elements from element 16: the rest of the module's memory, corrupted from attacker-chosen `n`. | **Fixed.** `at` and `n` are zero-extended and added in `i64`, then held against `len` with `icmp ule`; a failure panics as `ffi-length` before the import runs. A proven `0, len` lending skips the check ("host-import-window: `at + n` is added in i64 and held against the length, so a sum that wraps in 32 bits still panics", "host-import-window: a window past the end panics before the page runs, and one whose `at + n` wraps does too", "host-import-window: lending `0, toU32(xs.length)` is proven, so the call has no window check"). |
 | WH-2 | Medium | `std/host/ring.ts:56`–`:217`; `runtime/page.mjs:76`–`:137` (`ringOver`) | The head and tail live in module storage, which the page writes. A count of -7 or 2³¹-1 used as `count % capacity` indexes a negative or out-of-ring slot, and a size past the capacity lets `push` overwrite unread words. | **Fixed.** Both halves reduce every count into `[0, 2 * capacity)` before using it and cap a size at the capacity, so a full-looking ring refuses `push` and `shift` stays in the slots ("link/std_host_ring: exits with 0 and stdout matches expected.out", whose `forged:` lines write out-of-protocol counts; "WH-2: ringOver reads forged counts (-7, 2^31 - 1, a size past the capacity) without a word outside the ring", the page half's before/after: guard words on both sides of the ring keep their bytes and `size` stays in `[0, capacity]`; "page: ringOver reads and writes the module's rings both ways through memory and layout"). |
 | WH-3 | Medium | `src/interop/wasm.ts:904`–`:920` (`panicOf`), `:938`–`:985` (`guardLoader`) | A host import can call an export while the module's call is still on the stack, and the inner call runs on half-changed state. The `onPanic` reporter can too, and its call runs on the state the panic interrupted. | **Fixed.** Every export of a program with module storage or a host module runs in `guarded`, which refuses a busy module with `NishReentry` and a dead one with `NishPanic`, both before the module is touched (a program with neither has no import to call back through and keeps the unguarded loader, §6 of docs/wp50-wasm-host.md); `panicOf` marks the module dead before it calls the reporter, so a reporter that calls back in gets `NishPanic`; a trap, a re-entry or an exception escaping a call kills it, tagged `trap`, `reentry` or `exception` ("panic: an import that calls back into an export throws NishReentry, and the inner call never ran", "panic: panic(message) carries the program's words, and a reporter that calls back in gets NishPanic", "panic: a dead module answers every later call with NishPanic, before it runs", "panic: an exception escaping a host import kills the module"). |
-| WH-4 | Medium | `runtime/page.mjs:20`–`:65` (`HostTable#check`) | The check refused a taken slot with `this.#free.includes(handle)`, O(free) per call: 200,000 gets beside 200,000 taken slots is 4·10¹⁰ comparisons, enough to stall a page that frees what an attacker had it allocate. | **Fixed.** A taken slot holds a private `EMPTY` symbol and the check reads the slot ("page: HostTable's check reads the slot, not the free list: 400,000 gets beside 200,000 taken slots take under a second"). |
+| WH-4 | Medium | `runtime/page.mjs:20`–`:65` (`HostTable#check`) | The check refused a taken slot with `this.#free.includes(handle)`, O(free) per call: 200,000 gets beside 200,000 taken slots is 4·10¹⁰ comparisons, enough to stall a page that frees what an attacker had it allocate. | **Fixed.** A taken slot holds a private `EMPTY` symbol and the check reads the slot ("page: HostTable's check reads the slot, not the free list: 202,000 gets beside 200,000 taken slots take under a second"). |
 | WH-5 | Low | `src/interop/wasm.ts:878`–`:899` (`panicText`) | `panic(message)` hands the loader `(msg, len)`. Read as `new Uint8Array(buffer, msg, len)`, a pair outside memory throws a `RangeError` from inside the panic path, and one whose sum wraps is read from the wrong place. Only the module calls the import, so this is hardening. | **Fixed.** Both are read as `u32` and held against the buffer's size without adding them; a message outside memory reads as "panic (its message is outside memory)" ("panic: a panic message the module places past the end of memory, or wrapping it, is not read"). |
 | WH-6 | Low | `runtime/page.mjs:20`–`:65` (`HostTable`) | A handle the program forged, 0, a fraction or a taken slot read as `undefined`, which a host function would pass on. | **Fixed.** `#check` throws a `RangeError` for each, which inside an import kills the module (WH-3), and slot 0 is never handed out ("page: HostTable hands out 1 and up, never 0, reuses a taken slot, and throws on a taken, zero, forged or fractional handle"). A stale handle kept after `take` names the newer object once its slot is reused: the program is trusted (threat model), so that is its bug, not a win, and the table carries no generation count. |
 | WH-7 | Low | `src/interop/wasm.ts:750`–`:756` (`payloadIn`), `:757`–`:775` (`resultIn`), `:1088`–`:1114` (`arrayIn`) | Only a number of the wrong type was refused before the module ran. A malformed `Result`, a payload of the wrong JavaScript type, or a Proxy or re-prototyped `DataView` passed as a typed array threw from inside `guarded`, which then marked the module dead: one bad call from the page ended it for good. | **Fixed.** Every argument is checked before the call: a `Result` must be an object whose `ok` is a boolean and whose payload has its arm's JavaScript type, read once through a `try` so a throwing getter is the caller's error; an array must pass the `%TypedArray%` brand getter and is measured with the `length` getter, neither of which runs caller code. A typed array over a detached buffer is not refused: `length` reads 0, so it is copied in as an empty array and the call runs (pinned: the check expects `ok 0`). Each refusal is a `TypeError` tagged so `guarded` lets it through and the module stays alive ("panic: an argument of the wrong JavaScript type is a TypeError before the module runs, which stays alive", whose lines include a BigInt given to an `i32`; "panic: a Result payload or an array of the wrong shape is a TypeError before the module runs, which stays alive"). |
 | WH-8 | Low | module storage, as the module reads it | The page can write any bits into storage, so an enum, ranged or `boolean` storage element may hold a value outside its type, and the module reads it as written. | **Open.** The page is trusted (threat model), so a value it forged is its own bug; a program that reads storage the page writes checks the value where it matters, as `std/host/ring` does (WH-2). See "Storage holds what the module wrote" below. |
-| WH-10 | Low | `runtime/runtime-wasm.c`, `nish_slot` and `nish_visit` under `nish_root_compact` | The trace believed the graph: a root slot, an object's pointer field, an array's `len`, `cap` or `data`, a string's length. The page holds all of memory, so it can write any of them, and the next compaction followed a forged pointer, read a forged length and rewrote the slot holding a pointer into the region: a forged root slot or pointer field had the compactor rewrite a word of a fake object outside the arena, and a forged array `len` walked the elements until a bare `memory access out of bounds` trap. | **Fixed** for the graph's pointers and lengths; the descriptors are WH-12, open. Before the trace reads a block it holds the pointer to the arena below `off`, or, for a string, to the static data too (`nish_area_end`); an array's `len` must not pass its `cap`, its `cap` elements must fit before `off`, and a string's length must fit its area. Anything else is a `panic` NishPanic, "root storage: a pointer in the kept graph names memory outside the arena" or "... a length in the kept graph runs past its block", thrown during the trace, before any slot is rewritten or block moved. "persist: forge refuses a forged root slot, pointer field, array len and len with cap with a NishPanic, reading and writing nothing outside the arena (WH-10)" forges each and checks the fake's bytes; against the runtime before the fix it fails, with the fake's field rewritten and the bare trap. That check forges root slots, pointer fields and lengths, never a descriptor's `size`, `count`, `at` or `to`, so it covers the graph and not the descriptors (WH-12). What stays: a forged pointer *inside* the arena is still followed as its descriptor's type, so a page can scramble its own kept graph. Cost: none measurable (graph drive, 9,999 compactions, 1.00×, noise ±5%). The structural fix is to keep the arena out of the page's reach, a second wasm memory the module does not export. `views()` and the rings do not need the arena, but the loader's array and string crossings, a host import's string and window, and a panic's text do read it, so each would cross by a copy: [WP59](https://github.com/amritk/nish/issues/1861) proposes that design and, in its S4, closes what stays here. |
+| WH-10 | Low | `runtime/runtime-wasm.c`, `nish_slot` and `nish_visit` under `nish_root_compact` | The trace believed the graph: a root slot, an object's pointer field, an array's `len`, `cap` or `data`, a string's length. The page holds all of memory, so it can write any of them, and the next compaction followed a forged pointer, read a forged length and rewrote the slot holding a pointer into the region: a forged root slot or pointer field had the compactor rewrite a word of a fake object outside the arena, and a forged array `len` walked the elements until a bare `memory access out of bounds` trap. | **Fixed** for the graph's pointers and lengths; the descriptors are WH-12, open. Before the trace reads a block it holds the pointer to the arena below `off`, or, for a string, to the static data too (`nish_area_end`); an array's `len` must not pass its `cap`, its `cap` elements must fit before `off`, and a string's length must fit its area. Anything else is a `panic` NishPanic, "root storage: a pointer in the kept graph names memory outside the arena" or "... a length in the kept graph runs past its block", thrown during the trace, before any slot is rewritten or block moved. "persist: forge refuses a forged root slot, pointer field, array len and len with cap with a NishPanic, reading and writing nothing outside the arena (WH-10)" forges each and checks the fake's bytes; against the runtime before the fix it fails, with the fake's field rewritten and the bare trap. That check forges root slots, pointer fields and lengths, never a descriptor's `size`, `count`, `at` or `to`, so it covers the graph and not the descriptors (WH-12). What stayed was the page's own reach: over one memory, a forged pointer *inside* the arena is still followed as its descriptor's type. **Closed** by [WP59](https://github.com/amritk/nish/issues/1861) for the exported memory: `--profile wasm-host` now links two memories by default, the arena, the root slots and the descriptors are in memory 0, and the module exports only memory 1. Before: "persist: forge refuses a forged root slot, pointer field, array len and len with cap with a NishPanic, reading and writing nothing outside the arena (WH-10)" runs over `--memories 1`, where the page finds and forges the kept graph. After: "persist: forge exports one memory of the two it declares, and a page that writes random bits over all of it between every pair of calls changes no answer and finds no cell to forge (WH-10)" runs the same program over two memories. The bounds stay in both builds. What stays now: a module linked with `--memories 1` keeps the in-arena forgery, and a page that calls the module's raw exports itself can still reach memory 0 (WH-13, open). Cost of the bounds: none measurable (graph drive, 9,999 compactions, 1.00×, noise ±5%); the cost of the second memory is in `docs/wp59-wasm-arena-memory.md` §5.8. |
 | WH-9 | Low | `src/interop/wasm.ts:1144`–`:1153` (`guardLoader`'s `stringOut`), `:1355`–`:1365` (`hostImportsOf`'s `text`), lines at `cc201043` | A string crosses as a pair the module makes: `(p, n)` for a host import's argument, a `{ i64 len, data }` header for an export's result. A pair past the end of memory, or one whose address wraps, would read the wrong bytes or none, and bytes that are not UTF-8 would reach the page as whatever a decoder makes of them. Only the module makes these pairs, so this is hardening, the shape of WH-5. | **Fixed** (stage 4, by construction): each pair is read as `u32` into `new Uint8Array(buffer, p, n)` or a `DataView`, which throw a `RangeError` for any view past the end, so nothing outside memory is read; inside an export that error kills the module (WH-3); `TextDecoder` reads bytes that are not UTF-8 as U+FFFD ("host-import-text: WH-9: a forged string pair or header past the end of memory is a RangeError, and bytes that are not UTF-8 read as U+FFFD", which forges both through the adapter and through a string export). |
 | WH-11 | Low | `src/features/fnrefs/fnrefs.ts` (`refuseHostReferences`); the dispatchers of `src/features/fnrefs/emit.ts` | Since WP93 S3 an `--emit-dts` or `--emit-napi` build compiles a function-typed field of a class no exported signature reaches, as a plain wasm build did already; until then NL2733 refused it in every class of a sidecar build. A page holding the module's memory can still find such a field and write any `i32` into it. A function reference is a tag the program's dispatcher reads, not an address, so the question is what a tag no member holds reaches. `--emit-header` follows the same rule (`tests/link/fnref_sidecar_emit_header`); what a C host can write there is `runtime.md`'s RT-63. | **Holds**, not counted: a host-written tag reaches only a member of the set, and a class a host-visible signature reaches stays refused. A `switch` dispatcher (eight members or fewer) sends every tag no `case` names to its `default`, its last member ("fnref_debug_check: a tag outside a switch dispatcher's set reaches its default, the last member, in the speed build"); a table dispatcher masks the tag into a table whose every slot holds a member ("fnref_wide_table: a tag 2^30 past the table reaches its member under the mask"). NL2733 still refuses the field of a class a parameter, result or field of a host-visible signature reaches, through another class included (`tests/link/fnref_host_field_emit_dts`, whose `rejected with` check fails if the field compiles). A forged tag picks a member the program did not store there, the way a forged storage value is read as written (WH-8): the page is trusted, so that is its bug, and no memory outside the program's own functions is reached. `--profile debug` panics on a tag outside the place's set instead ("fnref_debug_check: a forged tag outside the place's set panics under --profile debug"). |
-| WH-12 | Low | `runtime/runtime-wasm.c`, `nish_fields` (`:687`) under `nish_root_compact` | The trace reads each block's slots at `p + d->at[i]`, from a descriptor in the static data, and the page can write the static data. `nish_slot` bounds the pointer a slot holds (WH-10), never the slot's own address, so a forged `at[i]` reads a word anywhere in memory; when that word names a block in the kept region, the slot is recorded and the compaction rewrites it, a write outside the arena (the shadow stack, the static data, the scratch). A forged `to[i]` makes the trace read a descriptor from any address and a forged `count` walks `at` and `to` past their arrays; neither writes outside the arena by itself. | **Open**, found by reading the code, untested: no check forges a descriptor, and "persist: forge refuses a forged root slot, pointer field, array len and len with cap with a NishPanic, reading and writing nothing outside the arena (WH-10)" forges the graph, not the descriptors, so it does not reach it. The page gains no byte it did not already hold (threat model), but it can make the runtime overwrite its own stack or data. The fix is to hold `p + at[i] + 4` inside the block `nish_visit` checked before the slot is read; the structural fix is WP59's second memory (`docs/wp59-wasm-arena-memory.md` §10.1), which takes the descriptors out of the page's reach. |
+| WH-12 | Low | `runtime/runtime-wasm.c`, `nish_fields` (`:741`) under `nish_root_compact` | The trace reads each block's slots at `p + d->at[i]`, from a descriptor in the static data, and the page can write the static data. `nish_slot` bounds the pointer a slot holds (WH-10), never the slot's own address, so a forged `at[i]` reads a word anywhere in memory; when that word names a block in the kept region, the slot is recorded and the compaction rewrites it, a write outside the arena (the shadow stack, the static data, the scratch). A forged `to[i]` makes the trace read a descriptor from any address and a forged `count` walks `at` and `to` past their arrays; neither writes outside the arena by itself. | **Open**, found by reading the code, untested: no check forges a descriptor, and "persist: forge refuses a forged root slot, pointer field, array len and len with cap with a NishPanic, reading and writing nothing outside the arena (WH-10)" forges the graph, not the descriptors, so it does not reach it. The page gains no byte outside its own module (threat model), but it can make the runtime overwrite its own stack or data. The fix is to hold `p + at[i] + 4` inside the block `nish_visit` checked before the slot is read. It is open for `--memories 1`. Over two memories the descriptors are in memory 0, which the page cannot name through `memory`, and the page copies refuse static data ("wasm-memories crossings: a string or array header the program does not hold, a window past the exchange area, and a page copy into or out of the program's static data, are refused, and the next call answers"); the raw exports still reach them (WH-13). |
+| WH-13 | Low | `runtime/runtime-wasm.c`, `nish_mark_at` (`:469`) under `nish_arena_release`; every program export that takes an array or a string | Over two memories the module still exports the functions its loader calls, and the program's own, and some take a memory-0 address. The loader keeps `instance.exports` to itself, but a page that instantiates the bytes itself holds them all. `nish_mark_at` refuses a mark past the arena's top or below its base and accepts any other, 0 included, so `nish_arena_release(0n)` while a graph is kept empties the arena under it, and the next lent array is written over it. A program export given any memory-0 address as its array header reads or writes through it, so a page can forge a header whose `data` names any word. | **Open**, untested by the suite. Shown by hand on a two-memory build of `tests/module-storage/persist/forge.ts` with two exports added, one that stores to and one that reads an `i32[]`: after the release and a lent array, `names()` ended in "index out of range" where it had answered 42; and through forged headers the page read memory 0, found the kept cell and rewrote a trace descriptor's `at` (WH-12's forgery). The page gains no byte outside its own module, and the page's code is trusted (threat model). A fix would hold a mark at or above the kept region's end, and have each export refuse a header its loader did not make. |
 
 ## Properties verified
 
@@ -138,8 +156,8 @@ except where it says otherwise.
 
 **A window is inside its array before the page sees it.** `at + n` is added
 in 64 bits and held against the length unless the compiler proved it; the
-loader turns the data pointer into an index into a whole-memory view of the
-element type and adds `at` (WH-1). Pinned by the `host-import-window:` checks
+loader turns the data pointer into an index into a view of the whole exported
+memory, of the element type, and adds `at` (WH-1). Pinned by the `host-import-window:` checks
 above and "host-import-window: the loader's adapter passes a whole-memory view, the pointer as an index plus `at`, and `n`".
 
 **A ring never leaves its slots.** Whatever the counts hold, `ringSize` is in
@@ -270,7 +288,7 @@ Tests:
 - `byte-ring: the module answers -3 for a record length the page wrote past what waits, and empties the ring`
 - `byte-ring: the page reads output counts the module forged, and the ring works after`
 - `page: HostTable hands out 1 and up, never 0, reuses a taken slot, and throws on a taken, zero, forged or fractional handle`
-- `page: HostTable's check reads the slot, not the free list: 400,000 gets beside 200,000 taken slots take under a second`
+- `page: HostTable's check reads the slot, not the free list: 202,000 gets beside 200,000 taken slots take under a second`
 - `` page: reportPanic writes `nish: <message>` to console.error ``
 - `panic: an import that calls back into an export throws NishReentry, and the inner call never ran`
 - `panic: panic(message) carries the program's words, and a reporter that calls back in gets NishPanic`
@@ -316,8 +334,9 @@ next call's allocations reuse; the test fails past 10× live or the worst-case
 bound. A module that cannot grow memory for it panics `memory`, as an
 allocation would, and the loader records that kind, not `trap`.
 
-**A forged kept graph is refused.** (WH-10.) The page can write every byte
-the trace reads, so the trace trusts no pointer or length it finds. An
+**A forged kept graph is refused.** (WH-10.) Under `--memories 1` the page
+can write every byte the trace reads, so the trace trusts no pointer or length
+it finds, in either build. An
 object, an array's header and its elements must lie in the arena below
 `off`, a string there or in the static data; an array's `len` must not pass
 its `cap`, and `cap` elements, or a string's length, must fit before the end
@@ -329,15 +348,33 @@ root slot and a pointer field at a fake cell past the arena and sets an
 array's `len`, then its `len` and `cap`, to 2^40; each compaction throws and
 the fake's bytes stay as written. The checks cost nothing measurable: the
 graph drive's 9,999 compactions ran 1.00× the time before them, inside a ±5%
-band two identical builds showed. A forged pointer into the arena is still
-followed, as the type its slot names, which scrambles the page's own kept
-graph. What the bounds do not cover is the descriptor (WH-12, open):
-`nish_fields` (`runtime/runtime-wasm.c:687`) rewrites the word at
+band two identical builds showed. Under `--memories 1` a forged pointer into
+the arena is still followed, as the type its slot names, which scrambles the
+page's own kept graph. What the bounds do not cover is the descriptor (WH-12, open):
+`nish_fields` (`runtime/runtime-wasm.c:741`) rewrites the word at
 `p + at[i]`, and a page that forges a descriptor's `at[i]` has the
 compaction rewrite a word outside the arena. The check above forges no
 descriptor, and none reaches this until the slot address is bounded to its
-block. [WP59](https://github.com/amritk/nish/issues/1861) proposes taking the
-arena out of the page's reach, a second memory the module does not export.
+block.
+
+**Over two memories, the page has no kept graph to forge.** (WH-10.) The
+module declares two memories and exports one, memory 1, which holds no word of
+the arena, the root slots or the descriptors. "persist: forge exports one
+memory of the two it declares, and a page that writes random bits over all of
+it between every pair of calls changes no answer and finds no cell to forge
+(WH-10)" searches it for the kept cell, then fills all of it before every
+call, through eight compactions; the same program over `--memories 1` is the
+forgery check above. The two page copies trap on any memory-0 range below the
+highest top the arena has had: "wasm-memories crossings: a string or array
+header the program does not hold, a window past the exchange area, and a page
+copy into or out of the program's static data, are refused, and the next call
+answers", "wasm-memories crossings: a page copy out of arena bytes a call
+released is refused: the span starts at the arena's highest top" and
+"wasm-memories crossings: a page copy out of arena bytes a loop pass rewound
+is refused: the pass's rewind keeps the arena's highest top". This is a
+property of the exported memory and those two copies, not of every export: a
+page that goes round the loader to the raw exports still reaches memory 0
+(WH-13, open).
 
 **A keep that fails after the call returned kills the module and replaces
 the result.** `guardLoader` runs `nish_root_keep` in `finally`, after the
@@ -356,10 +393,9 @@ scratch's size, which no fixed `--memory` gives reliably.
 `nish_free_arena` clear every root slot first, so no root is left pointing at
 memory the next call hands out again.
 
-**Under `NISH_WASM_MEMORIES=2`, the page's `memory` is not memory 0.** The
-rewrite appends memory 1, exports it as `memory` and exports memory 0 under no
-name, so the module's one memory export is memory 1 (WP59 S1; the arena moves
-out of the page's reach only once S2 routes the crossings through it). Pinned
+**Over two memories, the page's `memory` is not memory 0.** The rewrite
+appends memory 1, exports it as `memory` and exports memory 0 under no name,
+so the module's one memory export is memory 1. Pinned
 by "wasm-memories: each two-memory module validates, imports nothing, exports
 one memory, `memory`, and no __data_end" and, on a fixture, "wasm-memories:
 `memory` is memory 1: 17 pages, zeroed where memory 0 holds the data, and the
@@ -367,13 +403,8 @@ fixed one refuses to grow". A copy between
 the two that runs past `memory`'s end traps and writes nothing: "wasm-memories:
 nish_page_copy_in and nish_page_copy_out move bytes between `memory` and memory
 0, and a copy past `memory`'s end traps writing nothing". A copy past memory
-0's end should trap the same way, by `memory.copy`'s own bounds; that is read
-from the code, untested, and open until a check reaches it.
-Memory 0 is not out of the page's reach in S1: `nish_page_copy_in` and
-`nish_page_copy_out` are exports whose memory-0 address the page chooses, so
-they read and write any memory-0 byte (descriptors, shadow stack, static data)
-within its bounds, as the page's view of memory 0 did before. Open until S2
-stops exporting a page-chosen memory-0 address; untested.
+0's end should trap in `nish_page_span`, before the copy; that is read from
+the code, untested, and open until a check reaches it.
 
 ## Divergences from the native build
 
@@ -382,11 +413,26 @@ stops exporting a page-chosen memory-0 address; untested.
   call; the module's memory survives, as it is, for a page that reads it.
 - **Re-entry.** A native program has no caller that can call back in. A
   module refuses one with `NishReentry` (WH-3).
-- **A window is lent whole memory.** A native `declare function` gets a
-  pointer and a length, and C could read past either; the page gets a view of
-  all of memory and an index, and could too. Both are the trusted side's
-  code.
+- **A window is lent with the exported memory around it.** A native `declare
+  function` gets a pointer and a length, and C could read past either, into
+  the whole process. The page gets a view of all of `memory` and an index, and
+  can read past the window too, but only into memory 1: a window over exported
+  module storage is lent in place in the storage mirror, and any other as a
+  copy in the exchange area, copied back when the import returns. A write past
+  the window can change exported storage, or the elements of another array lent
+  to the same import, which are copied back too. The arena's pointers and
+  lengths, the stack and the descriptors are in memory 0, which the page has
+  no view of. Under `--memories 1` the view is of the program's one memory,
+  arena included. Either way it is the trusted side's code.
 - **Root storage.** A native program never hands its arena back between
   calls, so its root storage is ordinary module storage and nothing is traced
   or moved; only a page module compacts what the roots reach, and refuses
-  a forged pointer or length in what they reach (WH-10).
+  a forged pointer or length in what they reach (WH-10). Over two memories the
+  kept graph is in memory 0, which the page cannot write through `memory`;
+  only the module's raw exports still reach it (WH-13).
+- **One memory, under `--memories 1`.** The fallback for an engine without
+  multiple memories links the module as it was before WP59: `memory` is the
+  program's memory, arena, roots, stack and descriptors included. WH-10's
+  bounds refuse a forged pointer or length that leaves the arena, a forged
+  pointer inside it is followed as its slot's type, and a forged descriptor
+  has the compaction write outside the arena (WH-12, open).

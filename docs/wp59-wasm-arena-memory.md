@@ -1,10 +1,11 @@
 # WP59: The wasm arena in a second, unexported memory
 
-**Status: S1 and S2 landed behind `NISH_WASM_MEMORIES=2`** (#3526, #3542);
-S3 makes two memories the default for `--profile wasm-host` (#3544), and S4
-remains. A module linked with `--memories 1`, the Safari fallback, still has
-one memory, exports it, and holds every pointer and length its kept graph
-traces to the arena ([security record](security/wasm-host.md), WH-10). The stages are in §9 and
+**Status: landed.** S1 and S2 landed behind `NISH_WASM_MEMORIES=2` (#3526,
+#3542), S3 made two memories the default for `--profile wasm-host` (#3544),
+and S4 is the security record. A module linked with `--memories 1`, the Safari
+fallback, still has one memory, exports it, and holds every pointer and length
+its kept graph traces to the arena ([security record](security/wasm-host.md),
+WH-10). The stages are in §9 and
 on [its open-work issue](https://github.com/amritk/nish/issues/1861). The owner
 answered §8 on #1953 (2026-11-22). The plan that tracks the stages is
 [`.claude/plans/wp59-wasm-arena-memory.plan.md`](../.claude/plans/wp59-wasm-arena-memory.plan.md).
@@ -550,8 +551,12 @@ encoded was +1,456 and the wasm-arena client +2,127). An export the loader
 skips, such as one with a class, a `T[] | null` result or a `string | null`
 parameter, marks nothing either, because the compiler asks the loader's own
 rule: `wasm-size` measures +300 to +462 for a module with only those (+1,450
-to +2,045 when the compiler kept a list of its own). A module that crosses
-values links the exchange area, the lend records, the mirror copies and the
+to +2,045 when the compiler kept a list of its own). One function the loader
+leaves out does mark them, under `--no-strict-exports` only: an arrow lifted
+out of a call that names a function (`compileTimeOnly()` in
+`src/checker/program.ts`), which is then an external symbol, and which
+`listedToPage` (`src/codegen/emit.ts`) does not exclude as `externalFunctions`
+does. A module that crosses values links the exchange area, the lend records, the mirror copies and the
 host-import wrappers: the sweep, which wraps one host import, is +1,402, and
 the `wasm-size` rows measure +1,145 (label), +1,492 (arrays) and +1,548 (the
 wasm-arena client, which crosses arrays and strings and wraps host imports).
@@ -958,7 +963,7 @@ exchange area.
 
 ### S4. The security record
 
-What lands:
+Landed. What it holds:
 
 - WH-10's "what stays" is closed: rewritten from "the memory the page already
   holds" to "memory the page cannot name", with S3's forge test as the
@@ -967,10 +972,11 @@ What lands:
 - the "Root storage" and "A window is lent whole memory" divergences are
   rewritten, since a window is now lent the exchange area or a mirror, not
   the program's memory;
-- §10.1's descriptor question is answered and recorded: fixed, open, or moot
-  in the two-memory build;
+- §10.1's descriptor question is answered and recorded: open for
+  `--memories 1` (WH-12), and out of reach of `memory` over two memories;
+- §10.2's raw exports are recorded open, as WH-13;
 - the single-memory fallback's residual is recorded where it stays: today's
-  WH-10 text, unchanged for that build.
+  WH-10 text, for that build.
 
 Tests:
 
@@ -994,10 +1000,10 @@ Tests:
    reach (S2, below).
 
    **Checked (S1): it holds the target, not the slot.** `nish_slot`
-   (`runtime/runtime-wasm.c:675`) bounds the pointer it reads with
+   (`runtime/runtime-wasm.c:729`) bounds the pointer it reads with
    `nish_area_end` before it follows it, so a slot's *target* stays in the
    arena or, for a string, the static data. The slot's own address,
-   `p + d->at[i]` in `nish_fields` (`:687`), is not bounded: a forged
+   `p + d->at[i]` in `nish_fields` (`:741`), is not bounded: a forged
    `at[i]` reads a word anywhere in memory 0 (or past its end, a bare
    `memory access out of bounds` trap), and when that word happens to name
    a block in the kept region, the slot is pushed to `nish_tr.slots` and
@@ -1012,8 +1018,13 @@ Tests:
    a later stage; the record holds it open as WH-12. The two-memory build is not
    immune in S1: `nish_page_copy_in` and `nish_page_copy_out` are exports
    that take any memory-0 address, so a page can still rewrite a descriptor
-   through them. It becomes immune only once S2 routes the crossings and
-   those helpers stop taking a page-chosen memory-0 address.
+   through them.
+
+   **Answered (S4): out of reach of `memory`, not of every export.** S2
+   bounded both copies above the arena's highest top, so neither reaches the
+   static data, and memory 0 is not exported. A page that calls the raw
+   exports itself (question 2) can still rewrite a descriptor, so the
+   two-memory build is not immune there.
 2. **The arena's entry points stay exported.** `nish_arena_release`,
    `nish_alloc_array` and the rest (`scripts/build.sh:1020`) are exports the
    loader calls. §5 adds more that take an offset into memory 0:
@@ -1024,6 +1035,11 @@ Tests:
    `hdr`. That is outside WH-10. It belongs to the same "keep the
    page out" line and might be closed by checking the mark against the
    floor.
+
+   **Checked (S4): open, as WH-13.** S2 made `nish_export_out` refuse a `hdr`
+   the program did not lend. `nish_arena_release(0)` is still accepted while a
+   graph is kept, and a program export still follows any memory-0 address it
+   is given as an array, so checking the mark alone would not close it.
 3. **Narrowing the sync.** A storage annotation for direction (page writes,
    module writes, both), or an import marked as not touching storage, would
    cut S-copy's cost. Each is a construct (§7). S3's sweep (§5.8) shows the
