@@ -2844,12 +2844,12 @@
     {
       "file": "std/compress/zlib.ts",
       "line": 41,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable here. tests/link/std_compress_sweep pins the number: its checksum takes the code in."
     },
     {
       "file": "std/compress/zlib.ts",
       "line": 44,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable here. tests/link/std_compress_sweep pins the number: its checksum takes the code in."
     },
     {
       "file": "std/compress/zlib.ts",
@@ -2859,7 +2859,7 @@
     {
       "file": "std/compress/zlib.ts",
       "line": 51,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "A window outside its array panics, which no row can expect, so every row and property passes one inside, with the output at index 5 and room after it, and the test is false. What the mutant lets through is a caller's misuse, and nothing here sees it."
     },
     {
       "file": "std/compress/zlib.ts",
@@ -2869,17 +2869,17 @@
     {
       "file": "std/compress/zlib.ts",
       "line": 105,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "A window outside its array panics, which no row can expect, so every row and property passes one inside, with the output at index 5 and room after it, and the test is false. What the mutant lets through is a caller's misuse, and nothing here sees it."
     },
     {
       "file": "std/compress/zlib.ts",
       "line": 106,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "A window outside its array panics, which no row can expect, so every row and property passes one inside, with the output at index 5 and room after it, and the test is false. What the mutant lets through is a caller's misuse, and nothing here sees it."
     },
     {
       "file": "std/compress/zlib.ts",
       "line": 112,
-      "reason": "Range tests that let the prover drop the bounds checks below. Whether out has room for the header is the caller's window: the /* out */ form always has more, so every arm is false."
+      "reason": "Whether out has room for the two header bytes. The /* out */ form starts at index 5 and always has more, so this contract sees no arm answer true. A caller whose stream starts at index 0 would see the mutants that refuse 0, and tests/link/std_compress has one. second is a header byte of at least 1, and no zlib stream is under eight bytes, so a room of six or seven is refused either way."
     },
     {
       "file": "std/compress/zlib.ts",
@@ -2894,7 +2894,7 @@
     {
       "file": "std/compress/zlib.ts",
       "line": 134,
-      "reason": "Whether out has room for the trailer. The /* out */ form always has more and starts at a nonzero index, so the deflate stream's end is positive and well inside out for every input a row can name."
+      "reason": "Whether out has room for the trailer. The /* out */ form starts at index 5 and always has more, so this contract sees no arm answer true, and end is never 1 or below. A caller whose out ends exactly where the stream does would see the mutants that ask for more room than that, and tests/link/std_compress has one. The mutants that ask for less leave it to the test before the stores."
     },
     {
       "file": "std/compress/zlib.ts",
@@ -2909,37 +2909,37 @@
     {
       "file": "std/compress/zlib.ts",
       "line": 196,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "A window outside its array panics, which no row can expect, so every row and property passes one inside, with the output at index 5 and room after it, and the test is false. What the mutant lets through is a caller's misuse, and nothing here sees it."
     },
     {
       "file": "std/compress/zlib.ts",
       "line": 197,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "A window outside its array panics, which no row can expect, so every row and property passes one inside, with the output at index 5 and room after it, and the test is false. What the mutant lets through is a caller's misuse, and nothing here sees it."
     },
     {
       "file": "std/compress/zlib.ts",
       "line": 198,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "A window outside its array panics, which no row can expect, so every row and property passes one inside, with the output at index 5 and room after it, and the test is false. What the mutant lets through is a caller's misuse, and nothing here sees it."
     },
     {
       "file": "std/compress/zlib.ts",
       "line": 199,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "A negative start panics, which no row can expect. The harness starts the output at index 5, so it does not see a mutant that refuses 0 either; tests/link/std_compress does."
     },
     {
       "file": "std/compress/zlib.ts",
       "line": 200,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "An output start past the end of out panics, which no row can expect. The harness starts the output at index 5 with room after it, so the start is never the length of out, and nothing here sees a mutant that refuses that."
     },
     {
       "file": "std/compress/zlib.ts",
       "line": 201,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "A negative limit panics, which no row can expect, so the contract leaves it out of scope."
     },
     {
       "file": "std/compress/zlib.ts",
       "line": 226,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "ZlibDecompressor.decompress has already tested this window, so a mutant that lets more through meets nothing more, and one that refuses an empty input refuses what is too short for a header anyway. The mutants that refuse an output start of 0, or one at the length of out, are not seen here, because the harness starts it at index 5 with room; tests/link/std_compress sees the first. std/net/http-compress calls decompressRange directly, which is outside this contract."
     },
     {
       "file": "std/compress/zlib.ts",
@@ -2964,7 +2964,7 @@
     {
       "file": "std/compress/zlib.ts",
       "line": 255,
-      "reason": "A trailer of fewer than four bytes is refused by this test or, past it, by the Adler-32 or trailing-bytes test, and every refusal reads as null. The arms on q are range tests for the prover."
+      "reason": "The first arm refuses a trailer of fewer than four bytes. A mutant that lets one through leaves it to the Adler-32 and trailing-bytes tests, which refuse a stream that stops there, and every refusal reads as null. q is past the two header bytes, so the arms on it, which are there for the prover, never meet a value below 2."
     },
     {
       "file": "std/compress/zlib.ts",

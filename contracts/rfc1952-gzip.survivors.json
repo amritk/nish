@@ -3,17 +3,17 @@
     {
       "file": "std/compress/gzip.ts",
       "line": 74,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable here. tests/link/std_compress_sweep pins the number: its checksum takes the code in."
     },
     {
       "file": "std/compress/gzip.ts",
       "line": 77,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable here. tests/link/std_compress_sweep pins the number: its checksum takes the code in."
     },
     {
       "file": "std/compress/gzip.ts",
       "line": 80,
-      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable here. tests/link/std_compress_sweep pins the number: its checksum takes the code in."
     },
     {
       "file": "std/compress/gzip.ts",
@@ -23,17 +23,17 @@
     {
       "file": "std/compress/gzip.ts",
       "line": 128,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "The window test. gzipDecompress meets it twice: decompressRange tests the range again and refuses what a mutant lets through here, and both read as null. For gzipCompress a window outside src panics, which no row can expect. tests/link/std_gzip_window_codes compares the code itself."
     },
     {
       "file": "std/compress/gzip.ts",
       "line": 132,
-      "reason": "No caller reads index 0 or below, because a window starts at a nonzero index. The value outside the array is a sentinel: every read past the input's end is also caught by a test of the length left, so -1, 0 and -2 all end in a refusal, which reads as null."
+      "reason": "The value outside the array is a sentinel. No caller asks for a negative index inside an accepted window, and a read past the end is also caught by a test of the length left, so -1, 0 and -2 all end in a refusal, which reads as null."
     },
     {
       "file": "std/compress/gzip.ts",
       "line": 143,
-      "reason": "Range tests that let the prover drop the bounds check on the store. The /* out */ form starts at a nonzero index and always has room for these bytes, so every arm is false."
+      "reason": "Range tests on the store's index. The harness starts the output at index 5 and gives it room, so this contract sees no arm answer true. A caller whose output starts at index 0 could meet the mutants that refuse 0."
     },
     {
       "file": "std/compress/gzip.ts",
@@ -53,7 +53,7 @@
     {
       "file": "std/compress/gzip.ts",
       "line": 181,
-      "reason": "Range tests that let the prover drop the bounds check on the store. The /* out */ form starts at a nonzero index and always has room for these bytes, so every arm is false."
+      "reason": "Range tests on the store's index. The harness starts the output at index 5 and gives it room, so this contract sees no arm answer true. A caller whose output starts at index 0 meets the mutants that refuse 0, and tests/link/std_compress has one."
     },
     {
       "file": "std/compress/gzip.ts",
@@ -158,22 +158,22 @@
     {
       "file": "std/compress/gzip.ts",
       "line": 366,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "gzipCompress panics on a window outside its array, which no row can expect, and the harness always leaves room at the output's start, so both tests pass on every input. tests/link/std_gzip_window_codes sees the two tests joined with &&. Nothing sees the output test ask for one byte of room, because an out with none is refused by the next test."
     },
     {
       "file": "std/compress/gzip.ts",
       "line": 369,
-      "reason": "Whether out has room for the header and trailer. The /* out */ form always has more, so the test is false for every input a row can name."
+      "reason": "Whether out has room for the header and trailer. The /* out */ form always has more, so the test is false for every input a row can name. A room of exactly 18 bytes is refused on either side of it, because a DEFLATE stream needs at least one byte. A mutant that asks for less leaves the refusal to the tests that follow."
     },
     {
       "file": "std/compress/gzip.ts",
       "line": 373,
-      "reason": "The position tested is past a nonzero start, so it is well above 1, and it is a refusal only for a window without room, which the /* out */ form never gives."
+      "reason": "The header's end is at least ten, so it is never 1 or below, unless out has no room, which is a code of -2 or less."
     },
     {
       "file": "std/compress/gzip.ts",
       "line": 377,
-      "reason": "The position tested is past a nonzero start, so it is well above 1, and it is a refusal only for a window without room, which the /* out */ form never gives."
+      "reason": "The stream's end is past the ten bytes of header, so it is never 1 or below, unless out has no room, which is a code of -2 or less."
     },
     {
       "file": "std/compress/gzip.ts",
@@ -218,12 +218,12 @@
     {
       "file": "std/compress/gzip.ts",
       "line": 692,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "A window outside its array is refused here or, past it, by decompressRange, and both read as null. tests/link/std_gzip_window_codes sees the two tests joined with &&. An out with no room at its start is not a window the harness passes, so nothing here sees the output test ask for one byte of room."
     },
     {
       "file": "std/compress/gzip.ts",
       "line": 716,
-      "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
+      "reason": "GzipDecompressor.decompress has already tested this window, so a mutant that lets more through meets nothing more, and one that refuses an empty input refuses what is too short for a header anyway. The mutants that refuse an output start of 0, or one at the length of out, are not seen here, because the harness starts it at index 5 with room; tests/link/std_compress sees the first. std/net/http-compress calls decompressRange directly, which is outside this contract."
     },
     {
       "file": "std/compress/gzip.ts",
@@ -238,7 +238,7 @@
     {
       "file": "std/compress/gzip.ts",
       "line": 745,
-      "reason": "A trailer cut short is refused by this test or, past it, by the CRC32 or ISIZE test, and every refusal reads as null. The arms on wantCrc and wantSize are range tests for the prover."
+      "reason": "The two words are -1 only where they run past the array, and then fewer than eight bytes are left, which the first arm has already refused. The arms are there for the prover, and no input reaches them."
     },
     {
       "file": "std/compress/gzip.ts",
