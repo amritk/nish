@@ -17,6 +17,8 @@ const WIDTH = 128
 const FULL = 65535
 /** How far a GPU's f32 answer may be from the f64 reference, of the row's 0 to 1. */
 const NEAR = 0.002
+/** The same where the working is short, which tells the 8th octave of a noise and the straight foot of sRGB. */
+const NEAR_SHORT = 0.0003
 /** The same for a shadow: a device filters a depth comparison in steps of 1/256 of a texel. */
 const NEAR_SHADOW = 0.01
 
@@ -169,11 +171,11 @@ const BUMPS = [
   (t) => ({ ...FACING, down: [0, 1, 0], texel: [t, 0.75, 0.9] }),
 ]
 
-/** How much of the light five taps across an edge at 0.5 of the map let through, each blending two texels. */
-const across = (at, radius) => {
+/** How much of the light five taps across an edge at `edge` of the map let through, each blending two texels. */
+const across = (at, radius, edge = 0.5) => {
   let lit = 0
   for (const tap of [-2, -1, 0, 1, 2]) {
-    lit += clamp01(at * 64 + tap * 0.5 * radius - 0.5 - 31)
+    lit += clamp01((at - edge) * 64 + tap * 0.5 * radius + 0.5)
   }
   return lit / 5
 }
@@ -182,20 +184,25 @@ const EYE = [0.48, 0.6, 0.64]
 const TILTED = [0, 0.6, 0.8]
 const LAMP = [-0.36, 0.48, 0.8]
 const swept = (x) => [Math.sin((x - 64) / 32), 0, Math.cos((x - 64) / 32)]
+const signed = (v) => 0.5 + 0.5 * v
 const squash = (v) => 0.5 + (0.5 * v) / (1 + Math.abs(v))
 
 /** Each row of tests/gfx/wgsl.ts from 0: what it is, its value at x, and how near an answer must be. */
 const ROWS = [
-  { name: "gfxToneAces", want: (x) => aces((x - 8) / 16) },
-  { name: "gfxToneReinhard", want: (x) => reinhard((x - 8) / 16, 4) },
-  { name: "gfxToSrgb", want: (x) => toSrgb(((x - 4) / 123) * Math.abs((x - 4) / 123)) },
-  { name: "gfxFromSrgb", want: (x) => fromSrgb((x - 4) / 123) },
-  { name: "gfxHash2", want: (x) => hash((x - 64) * 0.5, -7.25, 0) },
-  { name: "gfxNoise2", want: (x) => noise((x - 64) * 0.171875, 3.375, 0) },
-  { name: "gfxNoise3", want: (x) => noise((x - 64) * 0.171875, 3.375, 2.25) },
-  { name: "gfxFbm2 of 5 octaves", want: (x) => fbm((x - 64) * 0.171875, 3.375, 5) },
-  { name: "gfxFbm2 of 0 octaves", want: (x) => fbm((x - 64) * 0.171875, 3.375, 1) },
-  { name: "gfxFbm2 of 20 octaves", want: (x) => fbm((x - 64) * 0.171875, 3.375, 8) },
+  { name: "gfxToneAces", want: (x) => aces((x - 8) / 16), near: NEAR_SHORT },
+  { name: "gfxToneReinhard", want: (x) => signed(reinhard((x - 8) / 16, 4)), near: NEAR_SHORT },
+  {
+    name: "gfxToSrgb",
+    want: (x) => signed(toSrgb(((x - 4) / 123) * Math.abs((x - 4) / 123))),
+    near: NEAR_SHORT,
+  },
+  { name: "gfxFromSrgb", want: (x) => signed(fromSrgb((x - 4) / 123)), near: NEAR_SHORT },
+  { name: "gfxHash2", want: (x) => hash((x - 64) * 0.5, -7.25, 0), near: NEAR_SHORT },
+  { name: "gfxNoise2", want: (x) => noise((x - 64) * 0.171875, 3.375, 0), near: NEAR_SHORT },
+  { name: "gfxNoise3", want: (x) => noise((x - 64) * 0.171875, 3.375, 2.25), near: NEAR_SHORT },
+  { name: "gfxFbm2 of 5 octaves", want: (x) => fbm((x - 64) * 0.171875, 3.375, 5), near: NEAR_SHORT },
+  { name: "gfxFbm2 of 0 octaves", want: (x) => fbm((x - 64) * 0.171875, 3.375, 1), near: NEAR_SHORT },
+  { name: "gfxFbm2 of 20 octaves", want: (x) => fbm((x - 64) * 0.171875, 3.375, 8), near: NEAR_SHORT },
   { name: "gfxLight by roughness", want: (x) => squash(light(TILTED, EYE, LAMP, 0.9, x / 100, 0)) },
   {
     name: "gfxLight by roughness on a metal",
@@ -226,6 +233,16 @@ const ROWS = [
   {
     name: "gfxShadowSoft through the map's depths",
     want: (x) => ((x - 31.5) / 64 <= 0.3 || x >= 96 ? 1 : 0),
+    near: NEAR_SHADOW,
+  },
+  ...["right of", "below"].map((side) => ({
+    name: `gfxShadowSoft ${side} a box at the edge of the map`,
+    want: (x) => (x < 32 || x >= 96 ? 1 : 1 - across((x - 31.5) / 64, 4, 0.75)),
+    near: NEAR_SHADOW,
+  })),
+  {
+    name: "gfxShadowSoft over a corner",
+    want: (x) => 1 - (1 - across(0.25 + (0.375 * (x + 0.5)) / 128, 4)) ** 2,
     near: NEAR_SHADOW,
   },
   { name: "all six strings joined", want: (x) => toSrgb(aces((x - 8) / 16)) },

@@ -37,7 +37,7 @@ const WORLD_H: f64 = 72.0
 const NONE: f64 = 0.0
 const FULL: f64 = 1.0
 /** The rows that hold an answer. */
-const ROWS: i32 = 53
+const ROWS: i32 = 56
 /** The side of the shadow map. */
 const MAP_SIDE: i32 = 64
 
@@ -69,25 +69,25 @@ fn pack(v: f32) -> vec4<f32> {
 }
 `
 
-/** Rows 0 and 1. */
+/** Rows 0 and 1. The second holds `0.5 + 0.5 * v`, so that an answer below 0 shows. */
 const TONE_ROWS: string = `
 @fragment fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
   let t = (floor(at.x) - 8.0) / 16.0;
   if (at.y < 1.0) {
     return pack(gfxToneAces(vec3<f32>(t, 0.5, 9.0)).x);
   }
-  return pack(gfxToneReinhard(vec3<f32>(9.0, t, 0.5), 4.0).y);
+  return pack(0.5 + 0.5 * gfxToneReinhard(vec3<f32>(9.0, t, 0.5), 4.0).y);
 }
 `
 
-/** Rows 2 and 3. */
+/** Rows 2 and 3, which hold `0.5 + 0.5 * v`. */
 const SRGB_ROWS: string = `
 @fragment fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
   let t = (floor(at.x) - 4.0) / 123.0;
   if (at.y < 3.0) {
-    return pack(gfxToSrgb(vec3<f32>(0.5, t * abs(t), 0.0)).y);
+    return pack(0.5 + 0.5 * gfxToSrgb(vec3<f32>(0.5, t * abs(t), 0.0)).y);
   }
-  return pack(gfxFromSrgb(vec3<f32>(0.5, 0.0, t)).z);
+  return pack(0.5 + 0.5 * gfxFromSrgb(vec3<f32>(0.5, 0.0, t)).z);
 }
 `
 
@@ -207,7 +207,13 @@ const BUMP_ROWS: string = `
 }
 `
 
-/** Rows 44 to 51: a radius of 0, 2, 4 and 8 across the edge at u 0.5, 4 down the one at v 0.5, then off the map. */
+/**
+ * Rows 44 to 54: a radius of 0, 2, 4 and 8 across the edge at u 0.5, 4 down the
+ * one at v 0.5, off the map on every side, then slantwise over the corner where
+ * those two edges meet. Off the right and the bottom it starts from the second
+ * box, which reaches the map's edge there: a map read past its edge answers
+ * what the edge holds, so only a box at the edge tells a place off the map.
+ */
 const SHADOW_ROWS: string = `
 @group(0) @binding(8) var map: texture_depth_2d;
 @group(0) @binding(9) var nearer: sampler_comparison;
@@ -222,24 +228,28 @@ const SHADOW_ROWS: string = `
     case 48u: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(0.25, along, 0.5), 4.0)); }
     case 49u: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(past, 0.25, 0.5), 4.0)); }
     case 50u: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(0.25, past, 0.5), 4.0)); }
-    default: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(0.25, 0.25, past), 4.0)); }
+    case 51u: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(0.25, 0.25, past), 4.0)); }
+    case 52u: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(past, 0.875, 0.5), 4.0)); }
+    case 53u: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(0.875, past, 0.5), 4.0)); }
+    default: { return pack(gfxShadowSoft(map, nearer, vec3<f32>(vec2<f32>(0.25 + 0.375 * along), 0.5), 4.0)); }
   }
 }
 `
 
-/** Row 52, over all six strings joined. */
+/** Row 55, over all six strings joined. */
 const ALL_ROWS: string = `
 @fragment fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
   return pack(gfxToSrgb(gfxToneAces(vec3<f32>((floor(at.x) - 8.0) / 16.0))).x);
 }
 `
 
-/** What the light sees: a box over the upper left quarter of the map, at a depth of 0.3. */
+/** What the light sees: a box over the upper left quarter of the map and one in its lower right corner, both at a depth of 0.3. */
 const CASTER_WGSL: string = `
 @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
   var corner = array<vec2<f32>, 6>(vec2<f32>(-1.0, 1.0), vec2<f32>(0.0, 1.0), vec2<f32>(-1.0, 0.0),
     vec2<f32>(-1.0, 0.0), vec2<f32>(0.0, 1.0), vec2<f32>(0.0, 0.0));
-  return vec4<f32>(corner[i], 0.3, 1.0);
+  let at = select(corner[i % 6u], corner[i % 6u] * 0.5 + vec2<f32>(1.0, -1.0), i >= 6u);
+  return vec4<f32>(at, 0.3, 1.0);
 }
 `
 
@@ -274,9 +284,9 @@ export const setup = (): void => {
   IDS[5] = gfxShader(WGSL_NOISE + rowsWgsl(4, 10) + NOISE_ROWS, GFX_FORMAT_SCENE)
   IDS[6] = gfxShader(WGSL_LIGHT + rowsWgsl(10, 30) + LIGHT_ROWS, GFX_FORMAT_SCENE)
   IDS[7] = gfxShader(WGSL_BUMP + rowsWgsl(30, 44) + BUMP_ROWS, GFX_FORMAT_SCENE)
-  IDS[SHADOW] = gfxShader(WGSL_SHADOW + rowsWgsl(44, 52) + SHADOW_ROWS, GFX_FORMAT_SCENE)
+  IDS[SHADOW] = gfxShader(WGSL_SHADOW + rowsWgsl(44, 55) + SHADOW_ROWS, GFX_FORMAT_SCENE)
   const all: string = WGSL_TONE + WGSL_SRGB + WGSL_NOISE + WGSL_LIGHT + WGSL_BUMP + WGSL_SHADOW
-  IDS[9] = gfxShader(all + rowsWgsl(52, 53) + ALL_ROWS, GFX_FORMAT_SCENE)
+  IDS[9] = gfxShader(all + rowsWgsl(55, 56) + ALL_ROWS, GFX_FORMAT_SCENE)
 }
 
 /**
@@ -302,7 +312,7 @@ export const draw = (alpha: f64): void => {
  */
 export const post = (alpha: f64): void => {
   gfxPass(IDS[MAP], GFX_LOAD_CLEAR, NONE, NONE, NONE, FULL)
-  gfxDraw(IDS[CASTER], 6)
+  gfxDraw(IDS[CASTER], 12)
   gfxPass(IDS[FRAME], GFX_LOAD_CLEAR, NONE, NONE, NONE, FULL)
   for (let s: i32 = FIRST; s < SHADERS_END; s++) {
     if (s === SHADOW) {
