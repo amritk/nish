@@ -10852,14 +10852,16 @@ A second name for the *array* counts as the array
 `ps.push(...)`. The names followed are the ones a function's own body gives: a
 `const`, a `let` or an assignment (`qs = ps`, `o.ps = ps`), either side of
 `c ? ps : os` or `m ?? os`, a field (`const qs = this.ps`), a destructured
-field, the variable of a `for (const row of grid)`, an array stored in an array of
-arrays (`grid[0] = ps`, `grid.push(ps)`), and two reads of one array
-of arrays, whose slots are taken to be one array. When `a` and `b` name one
-object, `a.ps` and `b.ps` are one array. Two parameters with one element type
-are taken to be one array as well, since a caller may pass the same one twice
-(`reject_arr_ref_alias_params`), and so is a slot of a parameter that is an
-array of arrays (`reject_arr_ref_alias_grid_params`). Arrays that nothing in the function joins stay
-apart (`arr_ref_unrelated`).
+field, the variable of a `for (const row of grid)`, an array stored in an array
+of arrays (`grid[0] = ps`, `grid.push(ps)`), and two reads of one array of
+arrays, whose slots are taken to be one array.
+
+When `a` and `b` name one object, `a.ps` and `b.ps` are one array. Two
+parameters with one element type are taken to be one array as well, since a
+caller may pass the same one twice (`reject_arr_ref_alias_params`), and so is a
+slot of a parameter that is an array of arrays
+(`reject_arr_ref_alias_grid_params`). Arrays that nothing in the function joins
+stay apart (`arr_ref_unrelated`).
 
 The rule rejects some programs that would have been safe — a call is taken to
 mutate every mutable array it is handed, because whether the callee pushes is a
