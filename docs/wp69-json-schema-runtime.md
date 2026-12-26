@@ -1,7 +1,7 @@
 # WP69: JSON Schema validation at run time, with external references
 
-**Status: proposed, design only; nothing in `runtime/`, `src/` or `std/` is
-built.** [LANGUAGE.md](LANGUAGE.md) stays normative. The anchors in this
+**Status: S1, `nish/json-schema` for draft 2020-12, is built; S2 to S5
+([§7](#7-stages)) are not.** [LANGUAGE.md](LANGUAGE.md) stays normative. The anchors in this
 repository are at `d0f446d1`. The upstream anchors are Spectral at
 `16aae2b6f444` (`stoplightio/spectral`) and vacuum at `0c02c44f17cd`
 (`daveshanley/vacuum`).
