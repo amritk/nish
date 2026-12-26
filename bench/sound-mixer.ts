@@ -33,7 +33,7 @@ const TIMED_BLOCKS: i32 = 3000
 /** A row of the race times the ears of a second of 64 voices, 64 to a pass, and as many again to warm up. */
 const RACE_PASSES: i32 = 750
 const PASS_EARS: i32 = 64
-/** The steps of the circles that the sounds go round. */
+/** The steps of the circles that the sounds go round, a power of two. */
 const STEPS: i32 = 1024
 
 /** A second of noise, that never repeats itself inside the second. */
@@ -50,6 +50,8 @@ class Scene {
   private readonly voices: i32[]
   private readonly live: i32[]
   private readonly sines: f64[]
+  /** How far off each sound stands. */
+  private readonly reaches: f64[] = []
   private readonly block: f32[]
   private readonly out: Float32Array
 
@@ -68,6 +70,9 @@ class Scene {
     const { world, sines, block } = this
     for (let i: i32 = 0; i < STEPS && i < toI32(sines.length); i++) {
       sines[i] = Math.sin((toF64(i) * 2.0 * Math.PI) / toF64(STEPS))
+    }
+    for (let i: i32 = 0; i < SOUND_VOICES; i++) {
+      this.reaches.push(i < SOUND_HEARD ? 2.0 + toF64(i % 9) : 30.0 + toF64(i % 40))
     }
     const hiss = new Noise(RATE, 9)
     hiss.white(block)
@@ -129,17 +134,12 @@ class Scene {
     return total
   }
 
-  /** How far off sound `i` stands. */
-  private reach(i: i32): f64 {
-    return i < SOUND_HEARD ? 2.0 + toF64(i % 9) : 30.0 + toF64(i % 40)
-  }
-
   private right(i: i32, turn: i32): f64 {
-    return this.sines[(i * 97 + turn) % STEPS] * this.reach(i)
+    return this.sines[(i * 97 + turn) & (STEPS - 1)] * this.reaches[i]
   }
 
   private back(i: i32, turn: i32): f64 {
-    return this.sines[(i * 97 + turn + STEPS / 4) % STEPS] * this.reach(i)
+    return this.sines[(i * 97 + turn + STEPS / 4) & (STEPS - 1)] * this.reaches[i]
   }
 }
 

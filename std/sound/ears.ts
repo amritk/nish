@@ -494,40 +494,59 @@ const hear = (line: f32[], first: i32, h: f32[], out: f32[], frames: i32): void 
  * `hear`, with taps that go from `from` to `to` in a straight line across the
  * block. They step every eight samples, a sixth of a millisecond.
  *
- * Four taps are swept at a time, not eight: four taps and their four steps
- * leave room in the sixteen registers of a plain x86-64 for the sums.
+ * Eight taps are swept at a time, as in `hear`, and all eight step together.
+ * They do not all fit in the sixteen registers of a plain x86-64, and it is
+ * quicker than four at a time all the same: `out` is read and written half as often.
  */
 const hearMoving = (line: f32[], first: i32, from: f32[], to: f32[], out: f32[], frames: i32): void => {
   if (first < -LONGEST || first > LONGEST || frames < 1 || frames > LONGEST) {
     return
   }
   const share = splatF32x4(toF32(1.0) / toF32((frames + 7) >> 3))
-  for (let k: i32 = 0; k < TAPS && k <= toI32(from.length) - 4 && k <= toI32(to.length) - 4; k += 4) {
+  for (let k: i32 = 0; k < TAPS && k <= toI32(from.length) - 8 && k <= toI32(to.length) - 8; k += 8) {
     const old = loadF32x4(from, k)
+    const late = loadF32x4(from, k + 4)
     const step = mul(sub(loadF32x4(to, k), old), share)
+    const more = mul(sub(loadF32x4(to, k + 4), late), share)
     const d0 = splatF32x4(extract(step, 0))
     const d1 = splatF32x4(extract(step, 1))
     const d2 = splatF32x4(extract(step, 2))
     const d3 = splatF32x4(extract(step, 3))
+    const d4 = splatF32x4(extract(more, 0))
+    const d5 = splatF32x4(extract(more, 1))
+    const d6 = splatF32x4(extract(more, 2))
+    const d7 = splatF32x4(extract(more, 3))
     let h0 = splatF32x4(extract(old, 0))
     let h1 = splatF32x4(extract(old, 1))
     let h2 = splatF32x4(extract(old, 2))
     let h3 = splatF32x4(extract(old, 3))
+    let h4 = splatF32x4(extract(late, 0))
+    let h5 = splatF32x4(extract(late, 1))
+    let h6 = splatF32x4(extract(late, 2))
+    let h7 = splatF32x4(extract(late, 3))
     for (let i: i32 = 0; i < frames && i <= toI32(out.length) - 8; i += 8) {
       const at: i32 = first + k + i
-      if (at < 0 || at > toI32(line.length) - 11) {
+      if (at < 0 || at > toI32(line.length) - 15) {
         return
       }
       h0 = add(h0, d0)
       h1 = add(h1, d1)
       h2 = add(h2, d2)
       h3 = add(h3, d3)
-      const a = add(mul(h0, loadF32x4(line, at)), mul(h1, loadF32x4(line, at + 1)))
-      const b = add(mul(h2, loadF32x4(line, at + 2)), mul(h3, loadF32x4(line, at + 3)))
-      store(add(loadF32x4(out, i), add(a, b)), out, i)
-      const c = add(mul(h0, loadF32x4(line, at + 4)), mul(h1, loadF32x4(line, at + 5)))
-      const d = add(mul(h2, loadF32x4(line, at + 6)), mul(h3, loadF32x4(line, at + 7)))
-      store(add(loadF32x4(out, i + 4), add(c, d)), out, i + 4)
+      h4 = add(h4, d4)
+      h5 = add(h5, d5)
+      h6 = add(h6, d6)
+      h7 = add(h7, d7)
+      const a0 = add(mul(h0, loadF32x4(line, at)), mul(h1, loadF32x4(line, at + 1)))
+      const b0 = add(mul(h2, loadF32x4(line, at + 2)), mul(h3, loadF32x4(line, at + 3)))
+      const c0 = add(mul(h4, loadF32x4(line, at + 4)), mul(h5, loadF32x4(line, at + 5)))
+      const e0 = add(mul(h6, loadF32x4(line, at + 6)), mul(h7, loadF32x4(line, at + 7)))
+      store(add(loadF32x4(out, i), add(add(a0, b0), add(c0, e0))), out, i)
+      const a4 = add(mul(h0, loadF32x4(line, at + 4)), mul(h1, loadF32x4(line, at + 5)))
+      const b4 = add(mul(h2, loadF32x4(line, at + 6)), mul(h3, loadF32x4(line, at + 7)))
+      const c4 = add(mul(h4, loadF32x4(line, at + 8)), mul(h5, loadF32x4(line, at + 9)))
+      const e4 = add(mul(h6, loadF32x4(line, at + 10)), mul(h7, loadF32x4(line, at + 11)))
+      store(add(loadF32x4(out, i + 4), add(add(a4, b4), add(c4, e4))), out, i + 4)
     }
   }
 }
