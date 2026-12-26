@@ -2773,7 +2773,7 @@ const linkEntry = (site: LinkSite, kind: string, entry: string, flags: string[],
     return ""
   }
   if (kind === "defines") {
-    pushFlag(flags, "--link-define", entry)
+    pushFlagValue(flags, "--link-define", entry)
     return ""
   }
   if (kind === "pkgConfig") {
@@ -2801,7 +2801,7 @@ const linkEntry = (site: LinkSite, kind: string, entry: string, flags: string[],
     if (kind === "libraryDirs") {
       addOnce(links.libraryDirs, real)
     } else {
-      pushFlag(flags, "--link-include", real)
+      pushFlagValue(flags, "--link-include", real)
     }
     return ""
   }
@@ -2894,8 +2894,8 @@ const addPkgConfig = (place: LinkPlace, name: string, flags: string[], links: Li
   if (answer.problem.length > 0) {
     return `pkg-config answers \`${name}\` with ${answer.problem}`
   }
-  pushEach(flags, "--link-include", answer.includeDirs)
-  pushEach(flags, "--link-define", answer.defines)
+  pushFlagValues(flags, "--link-include", answer.includeDirs)
+  pushFlagValues(flags, "--link-define", answer.defines)
   for (const dir of answer.libraryDirs) {
     addOnce(links.libraryDirs, dir)
   }
@@ -2919,15 +2919,15 @@ const pkgConfigRoot = (place: LinkPlace): string => {
 }
 
 /** Push `flag` and its value onto `argv`. */
-const pushFlag = (argv: string[], flag: string, value: string): void => {
+const pushFlagValue = (argv: string[], flag: string, value: string): void => {
   argv.push(flag)
   argv.push(value)
 }
 
 /** Push `flag` and a value onto `argv` for each of `values`. */
-const pushEach = (argv: string[], flag: string, values: string[]): void => {
+const pushFlagValues = (argv: string[], flag: string, values: string[]): void => {
   for (const value of values) {
-    pushFlag(argv, flag, value)
+    pushFlagValue(argv, flag, value)
   }
 }
 
@@ -3581,15 +3581,15 @@ const linkProgram = (
   // WP66 S7: what the packages' `nish.link` asked for and the root granted,
   // each name and path already checked by `readLinkSet`; build.sh checks the
   // names again, since it is a script anyone may call.
-  pushEach(argv, "--link-lib", links.libraries)
-  pushEach(argv, "--link-dir", links.libraryDirs)
+  pushFlagValues(argv, "--link-lib", links.libraries)
+  pushFlagValues(argv, "--link-dir", links.libraryDirs)
   for (const source of links.sources) {
-    pushFlag(argv, "--link-source", source.path)
+    pushFlagValue(argv, "--link-source", source.path)
     pushAll(argv, source.flags)
   }
-  pushEach(argv, "--link-prebuilt", links.prebuilt)
-  pushEach(argv, "--link-framework", links.frameworks)
-  pushEach(argv, "--link-rpath", links.rpaths)
+  pushFlagValues(argv, "--link-prebuilt", links.prebuilt)
+  pushFlagValues(argv, "--link-framework", links.frameworks)
+  pushFlagValues(argv, "--link-rpath", links.rpaths)
   argv.push("-o")
   argv.push(link)
   pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange, cross)
