@@ -5,15 +5,16 @@
 // limbo.json is the file at the commit below, whose SHA-256 is checked; it is
 // about 40 MB, so it is not kept here. A case is kept when it is one
 // `nish/crypto/pki` claims: a SERVER case with one expected peer name and no
-// CRL, no max_chain_depth, no ML-DSA key and no key usage or extended key
-// usage but the ones `pkiVerifyServer` always asks of a server. Of BetterTLS's
-// name-constraint cases (`bettertls::`), every BETTERTLS_STRIDE-th is kept, to
-// keep the files small; `--all-bettertls` keeps them all, for a run by hand.
-// Every left-out case is counted by its reason, and the counts and kept cases
-// must add up to the file's SERVER and CLIENT cases. No case trusts a CA with
-// a pathLenConstraint, so ANCHORED adds cases of nish's own made from limbo's
-// certificates: a limbo case's chain with the CA just below its root trusted
-// in the root's place, whose pathLenConstraint then binds as an anchor's.
+// CRL, no max_chain_depth, no ML-DSA-44 or ML-DSA-87 key and no key usage or
+// extended key usage but the ones `pkiVerifyServer` always asks of a server.
+// Of BetterTLS's name-constraint cases (`bettertls::`), every
+// BETTERTLS_STRIDE-th is kept, to keep the files small; `--all-bettertls`
+// keeps them all, for a run by hand. Every left-out case is counted by its
+// reason, and the counts and kept cases must add up to the file's SERVER and
+// CLIENT cases. No case trusts a CA with a pathLenConstraint, so ANCHORED adds
+// cases of nish's own made from limbo's certificates: a limbo case's chain
+// with the CA just below its root trusted in the root's place, whose
+// pathLenConstraint then binds as an anchor's.
 import crypto from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
@@ -57,8 +58,13 @@ const leftOut = (t) => {
   if (t.features.includes("has-crl") || t.crls.length !== 0) {
     return "a CRL"
   }
-  if (t.features.includes("has-mldsa")) {
-    return "an ML-DSA key"
+  // pki verifies ML-DSA-65 alone; the id names each case's parameter set.
+  if (t.features.includes("has-mldsa") && t.id !== "rfc9881::ml-dsa-65") {
+    const set = /^rfc9881::ml-dsa-(44|87)(-|$)/.exec(t.id)
+    if (set === null) {
+      throw new Error(`${t.id}: an ML-DSA case whose parameter set is not known`)
+    }
+    return `an ML-DSA-${set[1]} key`
   }
   if (t.features.includes("max-chain-depth") || t.max_chain_depth !== null) {
     return "a max_chain_depth"
