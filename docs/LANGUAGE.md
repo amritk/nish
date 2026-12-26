@@ -2969,6 +2969,57 @@ and their `.ll` goldens are byte-identical files.
 - **Enums are top-level only.** `enum K { A = 1 }` inside a function body is
   `Unsupported statement in Phase 1: EnumDeclaration` *(CLI only)*.
 
+#### Enum ordinals
+
+Two builtins read an enum as a table index. Both are global, like `toI32`, and
+both take a value of any enum, numeric or string.
+
+```ts
+enum Level { Low = 10, Mid = 20, High = 40 }
+
+export function weight(level: Level): i32 {
+  const table: i32[] = [1, 5, 25]
+  return table[enumOrdinal(level)] // no bounds check: the ordinal is integer<0, 2>
+}
+```
+
+- **`enumOrdinal(k)` is the 0-based index of `k` among its enum's distinct
+  values**, in declaration order. Its type is `integer<0, N-1>`, `N` being how
+  many distinct values the enum has, so it indexes an array known to hold `N`
+  elements with no check (`tests/cases/enum_ordinal_indexed`). Members that
+  share a value are one type ([Enums](#enums)) and so share one ordinal, and
+  the members after them count on from there
+  (`enum_ordinal_duplicate_value`). A string enum's ordinal is the one that
+  already represents it (`enum_ordinal_string`).
+- **`enumCount(k)` is `N`**, an `i32` constant. It takes a value because a call
+  has no explicit type arguments; only the type of `k` decides the answer. The
+  argument is still an ordinary expression and is evaluated, so a call in it
+  runs (`enum_count_effect`).
+- **What they cost.** An enum whose values are exactly `0` to `N-1` in
+  declaration order, which every string enum and every numeric enum without
+  initializers is, holds its ordinal already, and `enumOrdinal` emits nothing
+  (`enum_ordinal_dense`). Any other enum is a `switch` from value to index, and
+  a member named in the call folds to its index (`enum_ordinal_sparse`).
+  `enumCount` emits nothing but its argument.
+- **In a generic both take a type parameter.** Each instantiation is checked
+  with `T` bound to its own type, so one body serves every enum
+  (`enum_ordinal_generic`), and an instantiation whose `T` is not an enum is
+  refused there (`reject_enum_ordinal_generic_not_enum`).
+- **Anything but an enum is refused**, `K | null` included until it is
+  narrowed:
+  `` `enumOrdinal` takes a value of an enum, got i32 `` (NL2939,
+  `reject_enum_ordinal_not_enum`, `reject_enum_count_not_enum`).
+- **A value that is no member.** The zero fill of `new Array<K>(n)` is the
+  number 0 whatever `K` holds. Where no member is 0, its ordinal is 0, the
+  first member's (`enum_ordinal_zero_fill`), so the result is always in its
+  range.
+- **An enum that holds its ordinal already is not checked**, as a ranged field
+  read from memory is not. No enum crosses to a C or JavaScript caller in a
+  generated header, addon or `.d.ts` (above). A host that calls such a function
+  anyway with a number that is no member, or writes one into the program's
+  memory, breaks the range. Take an `i32` from a host and `switch` it into the
+  enum.
+
 #### String enums
 
 An enum whose members are each given a string literal is a **string enum**.
