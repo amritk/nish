@@ -3,7 +3,6 @@
 // each of these would close after it, or open once it had closed.
 declare function dev_open(): CPtr
 declare function dev_close(p: CPtr): void
-declare function buf_open(from: CPtr): CPtr
 declare function buf_close(p: CPtr): void
 
 declare class Desc {
@@ -30,17 +29,6 @@ class Made {
   readonly p: CPtr
   constructor(desc: Desc) {
     this.p = buf_open_desc(desc)
-  }
-  [Symbol.dispose](): void {
-    buf_close(this.p)
-  }
-}
-
-/** Opened from a pointer itself. */
-class Raw {
-  readonly p: CPtr
-  constructor(from: CPtr) {
-    this.p = buf_open(from)
   }
   [Symbol.dispose](): void {
     buf_close(this.p)
@@ -323,7 +311,9 @@ const theLongerOfTwo = (): void => {
   for (let i = 0; i < 2; i++) {
     const near = new Desc()
     const p = either(near.dev, desc.dev)
-    using raw = new Raw(p)
+    const mid = new Desc()
+    desc_set(mid, p)
+    using made = new Made(mid)
     using dev = new Dev()
     dev.fill(near)
     dev.fill(desc)
