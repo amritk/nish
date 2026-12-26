@@ -666,10 +666,12 @@ they move, and they have.
 
 ### A receipt from `ci:local`
 
-`npm run ci:local` runs what the change selects of the suite and records it on
-the unpushed commit, so CI's `test` shards do not run it again
+This is the last step before every push to a pull request, in a cloud session
+too. `npm run ci:local` runs what the change selects of the suite and records it
+on the unpushed commit, so CI's `test` shards do not run it again
 ([docs/wp10-ci.md](../docs/wp10-ci.md#a-receipt-for-checks-already-run) has every
-rule). See what the change selects first:
+rule). Commit, then start it once in the background with its output in a file,
+and push when it exits 0. See what the change selects first:
 
 ```bash
 git diff --name-only origin/main...HEAD | node scripts/ci-scope.mjs --files /dev/stdin
@@ -683,20 +685,20 @@ deleted or renamed file selects the whole suite, and an added one can. Do not ru
 
 - **The change selects the whole suite and this is a cloud session.** It can
   take about three hours there, past the 2-hour limit of one background command.
-- **The account is not listed.** CI accepts a receipt only when the pull
+- **The account is not a maintainer's.** CI accepts a receipt only when the pull
   request's author and the login that triggered the run are both in the
-  repository variable `NISH_RECEIPT_LOGINS`. For anyone else CI runs as before,
-  and the command does not check, so the time is lost. Unless you were told the
-  account is listed, or the `scope` summary of its earlier pull request says
-  `receipt accepted`, leave the suite to CI.
-- **The change voids a receipt anyway.** It touches `tests/run.js`, a path in
-  `RECEIPT_VOIDS` or a file of a `PLATFORM_LANES` job (both lists are in
-  `scripts/ci-scope.mjs`). The command exits 2.
+  repository variable `NISH_RECEIPT_LOGINS`, which holds the maintainers' and so
+  their cloud sessions'. For anyone else CI runs as before, and the command does
+  not check, so the time is lost.
+- **The change voids a receipt anyway.** It touches `tests/run.js` without a
+  `tests/suite/` file of sections beside it, a path in `RECEIPT_VOIDS` or a file
+  of a `PLATFORM_LANES` job (both lists are in `scripts/ci-scope.mjs`). The
+  command exits 2.
 - **The machine lacks a tool it needs.** It exits 2 and names what is missing;
   that is no failed check.
 
-With a receipt CI still runs `lint`, the compiler jobs a change selects
-(`nish-cmp` and `bootstrap` among them) and the sections the trailer names in
+With a receipt CI still runs `lint`, the side jobs a change selects (`nish-cmp`,
+`fuzz-smoke` and `examples` for one to `src/`) and the sections the trailer names in
 `rest`. One tree in ten is run in full anyway. A commit made after the receipt
 has none until the command is run on it, before it is pushed.
 

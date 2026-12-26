@@ -70,19 +70,21 @@
 #       machine.
 #       A pull request also defers simd-arm64, sha256-macos, macos-keychain,
 #       ref32-macos, cross-macos, gfx, gfx-macos, gfx-windows-link, gfx-windows,
-#       windows-native and postgres-live, unless it changes the code only that
-#       job runs (cross-macos has no such exception), and the aarch64 rows of
-#       bootstrap and nish-cmp-elision, to the Release PR and the release, which
+#       windows-native, postgres-live, bootstrap and nish-cmp-elision, unless
+#       it changes the code only that job runs (cross-macos has no such
+#       exception), and the aarch64 rows of bootstrap, nish-cmp and
+#       nish-cmp-elision, to the Release PR and the release, which
 #       run every lane and row (docs/wp10-ci.md, "Deferred lanes"; ci:full
 #       runs them, and so does each change the script fails closed on, such as
 #       a deleted file or an edit to this file's top-level env).
 #       lint always runs. The test shards run the sections, golden cases and
 #       link programs that read a changed file, on as few machines as those
 #       need (relatedChecks and dealRelated in scripts/ci-scope.mjs;
-#       docs/wp10-ci.md, "The related checks"): the whole suite over nine for
-#       src/, runtime/, the harness and any file nothing is known to read, and
-#       none for a path the suite never reads. The jobs that build or compare
-#       the compiler are off for a change outside src/ and runtime/.
+#       docs/wp10-ci.md, "The related checks"): the compiler's or the runtime's
+#       core for src/ and runtime/, the whole suite over nine for the harness
+#       and any file nothing is known to read, and none for a path the suite
+#       never reads. The jobs that build or compare the compiler are off for a
+#       change outside src/ and runtime/.
 #       `ci-gate` needs every job and fails unless each one scope selected
 #       succeeded and every other was skipped: it is the one check branch
 #       protection has to require.
@@ -213,9 +215,9 @@ jobs:
       gfx_macos: ${{ steps.scope.outputs.gfx_macos }}
       gfx_windows: ${{ steps.scope.outputs.gfx_windows }}
       windows: ${{ steps.scope.outputs.windows }}
-      # `native` on a pull request without ci:full: `bootstrap` and
-      # `nish-cmp-elision` take only the x86_64-linux seed row (the `seeds`
-      # job's `rows_native` and `cmp_native`); `all` otherwise.
+      # `native` on a pull request without ci:full: `bootstrap`, `nish-cmp`
+      # and `nish-cmp-elision` take only the x86_64-linux seed row (the
+      # `seeds` job's `rows_native` and `cmp_native`); `all` otherwise.
       rows: ${{ steps.scope.outputs.rows }}
       # The `test` shards to run, a JSON list: all nine, as few as the related
       # checks need, or `[]` when the suite reads no changed path.
@@ -240,11 +242,11 @@ jobs:
         with:
           # What the related checks are chosen from: the programs and the
           # modules they import, and the reads and the costs each section
-          # has on record. package.json is for a receipt: the Node `engines`
+          # has on record. scripts/ is there for the scripts the suite's own
+          # files import. package.json is for a receipt: the Node `engines`
           # allows. Every other file is named by the index alone.
           sparse-checkout: |
-            scripts/ci-scope.mjs
-            scripts/section-reads.mjs
+            scripts/
             package.json
             docs/cookbook/
             examples/
@@ -584,7 +586,8 @@ jobs:
       # and stage3 == stage2 with this seed on this runner, so the suite counts
       # its own copy of that check as delegated to the row instead of spending
       # about eighty seconds of this job, the longest in the file, on it again.
-      # The WP14 section of tests/run.js says when it honours the flag, and a
+      # A pull request that defers `bootstrap` gets no flag, and its suite makes
+      # the comparison itself. The WP14 section of tests/run.js says when it honours the flag, and a
       # check there fails if `bootstrap` has
       # stopped running `scripts/bootstrap.sh --verify`.
       #
@@ -1122,7 +1125,8 @@ jobs:
       rows: ${{ steps.linux.outputs.rows }}
       cmp: ${{ steps.pick.outputs.cmp }}
       # The x86_64-linux row of each, which is what a pull request's
-      # `bootstrap` and `nish-cmp-elision` take (`scope`'s `rows=native`).
+      # `bootstrap`, `nish-cmp` and `nish-cmp-elision` take (`scope`'s
+      # `rows=native`).
       rows_native: ${{ steps.linux.outputs.rows_native }}
       cmp_native: ${{ steps.linux.outputs.cmp_native }}
     steps:
@@ -1352,7 +1356,9 @@ jobs:
       # whether it is the architecture or the change.
       fail-fast: false
       matrix:
-        seed: ${{ fromJSON(needs.seeds.outputs.cmp) }}
+        # A pull request takes the x86_64-linux row alone (scripts/ci-scope.mjs,
+        # `rows=native`); the Release PR and the release take every row.
+        seed: ${{ fromJSON(needs.scope.outputs.rows == 'native' && needs.seeds.outputs.cmp_native != '[]' && needs.seeds.outputs.cmp_native || needs.seeds.outputs.cmp) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -2663,7 +2669,8 @@ jobs:
       # than `npm run build`'s two links (stage1, then stage2 from it), and the
       # runtime_sanitize run below copies it from build/cache rather than
       # linking one of its own. stage2 is not needed: the
-      # `bootstrap (x86_64-linux)` row asserts IR(stage1) == IR(stage2).
+      # `bootstrap (x86_64-linux)` row asserts IR(stage1) == IR(stage2), or the
+      # `test` job does while that row is deferred.
       # The `test` job's first shard saves a miss; this job only reads.
       - name: The compiler under test
         timeout-minutes: 10
