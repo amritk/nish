@@ -336,7 +336,7 @@ const lengthCases = [
     ["two paragraphs around an anchor", `${words(100)}\n<a id="here"></a>\n${words(100)}`],
   ].map(([label, text]) => [label, { [PAGE]: text }, []]),
   ...[
-    "docs/reference/a.md",
+    "docs/reference/diagnostics/a.md",
     "docs/security/a.md",
     "docs/LANGUAGE.md",
     "docs/INSTALL.md",
