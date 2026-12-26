@@ -13,9 +13,10 @@ runtime type tags, boxing, and dynamic dispatch, which is what a JavaScript
 engine provides and what Nish deliberately leaves out. The full list,
 with the guarantee each construct would break, is in
 [LANGUAGE.md: Forbidden constructs](LANGUAGE.md#forbidden-constructs-phase-0-validator).
-If it compiles, the layout is known. Dispatch over the classes that
-implement an interface, with a tag the compiler picks rather than a
-prototype, is proposed in [WP60](wp60-dyn-dispatch.md).
+If it compiles, the layout is known. When the class behind a value is only
+known at run time, [`Dyn<I>`](guide/language/dynamic-dispatch.md) dispatches
+over the classes the program puts in it, with a tag the compiler picks rather
+than a prototype.
 
 ### Why is `number` a 32-bit integer by default?
 

@@ -154,6 +154,16 @@
                   ]
                 }
               },
+              "/dynamic-dispatch": {
+                "type": "page",
+                "title": "Dynamic dispatch",
+                "filepath": "docs/guide/language/dynamic-dispatch.md",
+                "head": {
+                  "title": "Dynamic dispatch · Nish",
+                  "meta": [{ "property": "og:title", "content": "Dynamic dispatch" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/language/dynamic-dispatch" }]
+                }
+              },
               "/destructuring": {
                 "type": "page",
                 "title": "Destructuring",
@@ -1300,6 +1310,21 @@
                           ]
                         }
                       },
+                      "/nish-dyn": {
+                        "type": "page",
+                        "title": "nish:dyn",
+                        "filepath": "docs/reference/nish-dyn.md",
+                        "head": {
+                          "title": "nish:dyn · Nish",
+                          "meta": [{ "property": "og:title", "content": "nish:dyn" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/builtins/nish-dyn"
+                            }
+                          ]
+                        }
+                      },
                       "/nish-fs": {
                         "type": "page",
                         "title": "nish:fs",
@@ -2189,6 +2214,36 @@
                               ]
                             }
                           },
+                          "/cull": {
+                            "type": "page",
+                            "title": "cull",
+                            "filepath": "docs/reference/gfx/cull.md",
+                            "head": {
+                              "title": "cull · Nish",
+                              "meta": [{ "property": "og:title", "content": "cull" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/cull"
+                                }
+                              ]
+                            }
+                          },
+                          "/ease": {
+                            "type": "page",
+                            "title": "ease",
+                            "filepath": "docs/reference/gfx/ease.md",
+                            "head": {
+                              "title": "ease · Nish",
+                              "meta": [{ "property": "og:title", "content": "ease" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/ease"
+                                }
+                              ]
+                            }
+                          },
                           "/framebuffer": {
                             "type": "page",
                             "title": "framebuffer",
@@ -2260,6 +2315,36 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gfx/pass"
+                                }
+                              ]
+                            }
+                          },
+                          "/quat": {
+                            "type": "page",
+                            "title": "quat",
+                            "filepath": "docs/reference/gfx/quat.md",
+                            "head": {
+                              "title": "quat · Nish",
+                              "meta": [{ "property": "og:title", "content": "quat" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/quat"
+                                }
+                              ]
+                            }
+                          },
+                          "/ray": {
+                            "type": "page",
+                            "title": "ray",
+                            "filepath": "docs/reference/gfx/ray.md",
+                            "head": {
+                              "title": "ray · Nish",
+                              "meta": [{ "property": "og:title", "content": "ray" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/ray"
                                 }
                               ]
                             }

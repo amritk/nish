@@ -12,7 +12,11 @@ import { CORPUS_DIRS } from "../self/corpus.js"
 import { SECTION_LINKS } from "../suite/sections.js"
 
 const PLAIN = {
-  alpha: { files: ["docs/guide/a.md", "docs/guide/b.md", "std/leaf.ts"], lists: [] },
+  // It links the runtime, as almost every section does, so its row names a unit of it.
+  alpha: {
+    files: ["docs/guide/a.md", "docs/guide/b.md", "std/leaf.ts", "runtime/runtime-text.c"],
+    lists: [],
+  },
   beta: { files: ["tests/cases/one.ts", "tests/data/seed.txt"], lists: ["docs/guide"] },
   gamma: {
     files: ["bench/fast.ts", "examples/show.ts", "tests/suite/unread.js"],
@@ -26,6 +30,13 @@ const PLAIN = {
     lists: ["**"],
   },
   selfHosting: { everything: true },
+  // Sections the script names: a compiler's, a runtime's, a socket's, the emitter's and two that scan text.
+  cliChecks: { files: ["src/**", "runtime/**"], lists: [] },
+  hardening: { files: ["runtime/**"], lists: [] },
+  netTcp: { files: ["runtime/**"], lists: [] },
+  emitTs: { files: ["src/**"], lists: [] },
+  ciScope: { files: ["tests/scanned.js"], lists: [] },
+  licences: { files: ["tests/boot.json", "tests/scanned.js"], lists: [] },
 }
 
 /** A small checkout, whose every reader is known. */
@@ -37,11 +48,25 @@ const small = {
     ...["tests/cases/one.v2.ts", "tests/cases/one.v2.out", "std/shown.ts", "docs/cookbook/page.ts"],
     ...["tests/link/pair/main.ts", "tests/link/pair/part.ts", "tests/link/solo/main.ts"],
     ...["tests/link/refused/main.ts", "tests/link/refused/expected.err"],
+    ...["tests/link/net_echo/main.ts", "tests/link/json_text/main.ts"],
     ...["tests/suite/first.js", "tests/suite/second.js", "tests/suite/cases.js", "tests/suite/link.js"],
+    ...["tests/used.js", "tests/scanned.js", "tests/deep.js"],
   ]),
-  startup: { files: ["tests/boot.json", "std/leaf.ts", "tests/cases/two.ts"], lists: [] },
+  startup: {
+    files: [
+      ...["tests/boot.json", "std/leaf.ts", "tests/cases/two.ts"],
+      ...["tests/used.js", "tests/scanned.js", "tests/deep.js"],
+    ],
+    lists: [],
+  },
   rows: PLAIN,
   costs: { shardOne: 90, link: { pair: 2, solo: 3 }, alpha: 100, beta: 100, delta: 100, selfHosting: 400 },
+  harness: new Set(["tests/suite/harness.js", "tests/deep.js"]),
+  helpers: new Map([
+    ["tests/used.js", ["alpha", "delta"]],
+    ["tests/deep.js", ["alpha"]],
+    ["tests/self/seed.js", ["alpha"]],
+  ]),
   sections: Object.keys(PLAIN),
   areas: {
     "tests/suite/first.js": ["alpha", "beta"],
@@ -51,7 +76,7 @@ const small = {
     "tests/suite/unread.js": [],
   },
   cases: new Set(["one", "one.v2", "two"]),
-  links: new Set(["pair", "solo", "refused"]),
+  links: new Set(["pair", "solo", "refused", "net_echo", "json_text"]),
   refused: new Set(["refused"]),
   importers: new Map([
     ["std/leaf.ts", ["std/middle.ts", "tests/cases/two.ts"]],
@@ -60,7 +85,6 @@ const small = {
     ["std/shown.ts", ["docs/cookbook/page.ts"]],
     ["tests/data/seed.txt", ["tests/link/solo/main.ts"]],
   ]),
-  compiler: new Set(["src/cli.ts", "std/compiler.ts"]),
   implicit: new Set(["std/math.ts"]),
 }
 
@@ -68,6 +92,7 @@ const small = {
 const COMPILER_LANES = ["nish_cmp", "elision", "fuzz", "bootstrap"]
 
 const ONLY = (wanted) => ({ sections: "", links: "", cases: "", words: "", extra: "", ...wanted })
+const EVERY_CASE = "one one.v2 two"
 const ALL = (extra) => ({ everything: true, extra })
 
 /** One case per row of the table, and one per rule the rows leave to the code. */
@@ -88,10 +113,7 @@ const TABLE = {
     ],
     ONLY({ sections: "delta gamma", links: "pair" }),
   ],
-  "a note no section reads, though one lists every file": [
-    ["docs/guide/unread.md"],
-    ALL("closed examples bootstrap"),
-  ],
+  "a note no section reads, though one lists every file": [["docs/guide/unread.md"], ALL("closed examples")],
   "a golden case: itself and its readers": [
     ["tests/cases/one.ts"],
     ONLY({ sections: "beta selfHosting", cases: "one" }),
@@ -113,11 +135,23 @@ const TABLE = {
     ["tests/suite/cases.js"],
     ONLY({ sections: "beta", cases: "one one.v2 two" }),
   ],
-  "the link programs' area: every one": [
+  "the link programs' area: one in ten": [
     ["tests/suite/link.js"],
-    ONLY({ sections: "gamma", links: "pair refused solo" }),
+    ONLY({ sections: "gamma", links: "json_text" }),
   ],
-  "an area with no section it can name": [["tests/suite/unread.js"], ALL("closed examples bootstrap")],
+  "a section added: its file's sections, and the one that checks the calls": [
+    ["tests/run.js", "tests/suite/first.js"],
+    ONLY({ sections: "alpha beta ciScope" }),
+  ],
+  "the list of calls alone": [["tests/run.js"], ALL("examples")],
+  "the list of calls and the harness": [["tests/run.js", "tests/suite/harness.js"], ALL("examples")],
+  "a file the harness loads": [["tests/deep.js"], ALL("examples")],
+  "a start-up file a file of sections imports: those sections": [
+    ["tests/used.js"],
+    ONLY({ sections: "alpha delta selfHosting" }),
+  ],
+  "a start-up file only text scans name": [["tests/scanned.js"], ALL("examples")],
+  "an area with no section it can name": [["tests/suite/unread.js"], ALL("closed examples")],
   "the harness": [["tests/suite/harness.js"], ALL("examples")],
   "what the suite reads before its first section": [["tests/boot.json"], ALL("examples")],
   "an example: its readers and the examples job": [
@@ -158,14 +192,57 @@ const TABLE = {
     ["tests/self/goldens/checked/a.json"],
     ONLY({ sections: "selfHosting" }),
   ],
-  "a library module nothing names": [["std/unnamed.ts"], ALL("closed examples bootstrap")],
-  "a library module of the compiler: bootstrap too": [
+  "a library module nothing names": [["std/unnamed.ts"], ALL("closed examples")],
+  "a library module of the compiler: as any other": [
     ["std/compiler.ts"],
-    ONLY({ sections: "selfHosting", links: "solo", extra: "bootstrap" }),
+    ONLY({ sections: "selfHosting", links: "solo" }),
   ],
-  "a library module no program has to import": [["std/math.ts"], ALL("examples bootstrap")],
-  "the compiler": [["src/cli.ts"], ALL("examples")],
-  "the runtime": [["runtime/runtime.c"], ALL("examples")],
+  "a library module no program has to import: the compiler's core": [
+    ["std/math.ts"],
+    ONLY({ sections: "cliChecks selfHosting", cases: EVERY_CASE, extra: "examples" }),
+  ],
+  "the compiler: its core and every case, not each section whose row is all of src/": [
+    ["src/cli.ts"],
+    ONLY({ sections: "cliChecks selfHosting", cases: EVERY_CASE, extra: "examples" }),
+  ],
+  "a part of the compiler with a section of its own: that section too": [
+    ["src/emit-ts/walk.ts"],
+    ONLY({ sections: "cliChecks emitTs selfHosting", cases: EVERY_CASE, extra: "examples" }),
+  ],
+  "a unit of the runtime: its core, every case and its own programs": [
+    ["runtime/runtime-text.c"],
+    ONLY({ sections: "hardening", links: "json_text", cases: EVERY_CASE, extra: "examples" }),
+  ],
+  "a unit of the runtime with sections of its own, and the Windows job's: those too": [
+    ["runtime/runtime-net.c"],
+    ONLY({
+      sections: "hardening netTcp sqliteLink",
+      links: "net_echo",
+      cases: EVERY_CASE,
+      extra: "examples",
+    }),
+  ],
+  "the script a page starts a module with: every case, and no C unit's core": [
+    ["runtime/shim.mjs"],
+    ONLY({ cases: EVERY_CASE, extra: "examples" }),
+  ],
+  "a unit of the runtime the script has no entry for: every program": [
+    ["runtime/unheard-of.c"],
+    ONLY({
+      sections: "hardening",
+      links: "json_text net_echo pair refused solo",
+      cases: EVERY_CASE,
+      extra: "examples",
+    }),
+  ],
+  "what the self-hosting section shares with others: that section alone": [
+    ["tests/self/seed.js"],
+    ONLY({ sections: "selfHosting" }),
+  ],
+  "the declared differences from the last release: the section that checks them": [
+    ["tests/nish-cmp/declared.js"],
+    ONLY({ sections: "selfHosting" }),
+  ],
   "a workflow: the filters that read it": [
     ["package.json"],
     ONLY({ words: "ci.yml wp12 wp19 third-party-licence" }),
@@ -174,11 +251,11 @@ const TABLE = {
     ["package.json", "docs/guide/a.md"],
     ONLY({ sections: "alpha", words: "ci.yml wp12 wp19 third-party-licence" }),
   ],
-  "a file no row names": [["tests/unheard-of.txt"], ALL("closed examples bootstrap")],
-  "a deleted file": [[{ path: "docs/guide/a.md", status: "removed" }], ALL("closed examples bootstrap")],
+  "a file no row names": [["tests/unheard-of.txt"], ALL("closed examples")],
+  "a deleted file": [[{ path: "docs/guide/a.md", status: "removed" }], ALL("closed examples")],
   "a renamed file": [
     [{ path: "docs/guide/a.md", status: "renamed", previous: "docs/guide/c.md" }],
-    ALL("closed examples bootstrap"),
+    ALL("closed examples"),
   ],
   "two files: the union": [
     ["docs/guide/a.md", "tests/cases/one.out", "tests/link/solo/main.ts"],
@@ -189,7 +266,7 @@ const TABLE = {
 const asFiles = (files) => files.map((f) => (typeof f === "string" ? { path: f, status: "modified" } : f))
 
 const summary = (s) => {
-  const extra = ["closed", "examples", "bootstrap"].filter((k) => s[k] === true).join(" ")
+  const extra = ["closed", "examples"].filter((k) => s[k] === true).join(" ")
   return s.everything === null
     ? {
         ...Object.fromEntries(["sections", "links", "cases", "words"].map((k) => [k, s[k].join(" ")])),
@@ -274,13 +351,16 @@ export const laneFailures = ({ decide }) => {
     "examples/show.ts": "",
     "bench/fast.ts": "",
     "std/leaf.ts": "",
-    "std/compiler.ts": "bootstrap",
-    "std/math.ts": "bootstrap",
-    "src/cli.ts": "nish_cmp elision fuzz bootstrap",
-    "runtime/runtime.c": "nish_cmp elision fuzz bootstrap",
-    "tests/nish-cmp.js": "nish_cmp elision",
-    "std/unnamed.ts": "nish_cmp elision fuzz bootstrap",
-    "lib/unheard-of.txt": "nish_cmp elision fuzz bootstrap",
+    "std/compiler.ts": "",
+    "std/math.ts": "",
+    "src/cli.ts": "nish_cmp fuzz",
+    "src/analysis/bounds.ts": "nish_cmp elision fuzz",
+    "runtime/runtime.c": "nish_cmp fuzz",
+    "tests/nish-cmp.js": "nish_cmp",
+    "scripts/bootstrap.sh": "nish_cmp fuzz bootstrap",
+    "tests/nish/cli.ts": "fuzz bootstrap",
+    "std/unnamed.ts": "nish_cmp fuzz",
+    "lib/unheard-of.txt": "nish_cmp fuzz",
   }
   return Object.entries(want).flatMap(([file, lanes]) => {
     const on = decide({ event: "pull_request", files: asFiles([file]), jobs: [], tree: small }).lanes
@@ -338,7 +418,7 @@ export const checkoutFailures = (ciScope, root, tree = ciScope.readTree(root)) =
       wrong.push(`${f}: leaves out ${missing.map(([, name]) => name).join(", ")}`)
     }
     const compiler = r.on.filter((l) => COMPILER_LANES.includes(l)).join()
-    if (compiler !== (tree.compiler.has(f) ? "bootstrap" : "")) {
+    if (compiler !== "") {
       wrong.push(`${f}: lanes ${compiler}`)
     }
     wrong.push(...dealtWrong(r.suite, r.lanes, tree, ciScope.planTests).map((w) => `${f}: ${w}`))
@@ -395,9 +475,39 @@ export const checkoutFailures = (ciScope, root, tree = ciScope.readTree(root)) =
       wrong.push(`${f}: leaves out selfHosting`)
     }
   }
+  // The compiler and the runtime run a core, and every name the script spells is one of the suite's.
   const src = of("src/cli.ts")
-  if (src.shards.length !== 9 || !COMPILER_LANES.every((l) => src.on.includes(l))) {
-    wrong.push(`src/cli.ts: ${src.shards.length} shards, lanes ${src.on}`)
+  const { everything, sections, cases } = src.suite
+  if (everything !== null || src.shards.length > 4 || cases.length !== tree.cases.size) {
+    wrong.push(`src/cli.ts: ${everything ?? `${src.shards.length} shards, ${cases.length} cases`}`)
+  }
+  const unnamed = ciScope.COMPILER_CORE.filter((key) => !sections.includes(key))
+  wrong.push(...unnamed.map((key) => `src/cli.ts: leaves out ${key}`))
+  for (const { files, sections: keys, links } of ciScope.RUNTIME_AREAS) {
+    const dead = [
+      ...keys.filter((key) => !tree.sections.includes(key)),
+      ...(links ?? []).filter((word) => ![...tree.links].some((name) => name.startsWith(`${word}_`))),
+      ...files.filter((f) => !f.includes("*") && !tree.files.has(f)),
+    ]
+    wrong.push(...dead.map((name) => `RUNTIME_AREAS, ${files[0]}: there is no ${name}`))
+  }
+  const units = [...tree.files].filter((f) => /^runtime\/[^/]+\.c$/.test(f))
+  for (const f of units) {
+    if (of(f).suite.links.length === tree.links.size) {
+      wrong.push(`${f}: builds every link program, as a unit with no entry in RUNTIME_AREAS does`)
+    }
+  }
+  // The demo manifest hashes these, so an edit without a rebuild fails `gfxDemos`.
+  const { inputs } = JSON.parse(fs.readFileSync(path.join(root, "demos/manifest.json"), "utf8"))
+  const hashed = Object.keys(inputs).filter((f) => f.startsWith("runtime/"))
+  for (const f of hashed) {
+    const { suite } = of(f)
+    if (suite.everything === null && !suite.sections.includes("gfxDemos")) {
+      wrong.push(`${f}: leaves out gfxDemos, whose manifest hashes it`)
+    }
+  }
+  if (hashed.length < 10) {
+    wrong.push(`demos/manifest.json hashes only ${hashed.length} files of runtime/`)
   }
   const zones = [...tree.files].filter((f) => f.startsWith("std/temporal-tzdata"))
   for (const f of zones) {
@@ -406,8 +516,10 @@ export const checkoutFailures = (ciScope, root, tree = ciScope.readTree(root)) =
       wrong.push(`${f}: leaves out the program with the zones embedded`)
     }
   }
-  if (std.length < 50 || guide.length < 10 || zones.length < 2) {
-    wrong.push(`found only ${std.length} modules, ${guide.length} pages and ${zones.length} zone files`)
+  if (std.length < 50 || guide.length < 10 || zones.length < 2 || units.length < 10) {
+    wrong.push(
+      `found only ${std.length} modules, ${guide.length} pages, ${zones.length} zone files and ${units.length} units`
+    )
   }
   const nowhere = tree.sections.filter((k) => !Object.values(tree.areas).some((keys) => keys.includes(k)))
   if (nowhere.length > 0) {
