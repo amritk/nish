@@ -4805,7 +4805,7 @@ function httpClientAdoptMux(conn: HttpClientConn, origin: HttpClientOrigin | nul
 function httpClientOpenAsync(conn: HttpClientConn, url: Url, hop: HttpClientHop, pool: FetchPool | null, fresh: boolean): boolean -> @nish.httpClientOpenAsync
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish.FetchPool.origin nish.FetchPool.take nish.HttpClientConn.ready nish.HttpClientH2Stream.constructor nish.HttpClientOrigin.opened nish.httpClientAdoptMux nish.httpClientBeginAsync nish.httpClientConnectAsync nish.httpClientH2Request nish.httpClientJoinAsync nish.httpClientParser nish.httpClientRequestHead nish.httpClientRoute nish_alloc_struct nish_str_eq
+  calls: nish.FetchPool.origin nish.FetchPool.take nish.HttpClientConn.ready nish.HttpClientH2Stream.constructor nish.HttpClientOrigin.opened nish.httpClientAdoptMux nish.httpClientBeginAsync nish.httpClientConnectAsync nish.httpClientH2Request nish.httpClientJoinAsync nish.httpClientOptionsCopy nish.httpClientParser nish.httpClientRequestHead nish.httpClientRoute nish_alloc_struct nish_str_eq
   pointer conn: size=128 writesThrough=true captured=false passedTo=nish.HttpClientConn.ready#0 nish.httpClientConnectAsync#0 nish.httpClientJoinAsync#0 nish.httpClientConnectAsync#0 nish.httpClientAdoptMux#0 nish.httpClientBeginAsync#0
   pointer url: size=64 writesThrough=false captured=false passedTo=nish.httpClientRoute#0 nish.httpClientConnectAsync#1 nish.httpClientRequestHead#0 nish.httpClientH2Request#0 nish.httpClientJoinAsync#1 nish.httpClientConnectAsync#1 nish.httpClientBeginAsync#3
   pointer hop: size=40 writesThrough=false captured=false passedTo=nish.httpClientJoinAsync#2 nish.httpClientBeginAsync#4
@@ -4820,25 +4820,26 @@ function httpClientOpenAsync(conn: HttpClientConn, url: Url, hop: HttpClientHop,
   callee +23:7 HttpClientConn.ready -> @nish.HttpClientConn.ready
   local +28:11 connected: boolean (const)
   callee +28:29 httpClientConnectAsync -> @nish.httpClientConnectAsync
-  local +32:9 head: u8[] | null (const)
-  callee +32:29 httpClientRequestHead -> @nish.httpClientRequestHead
-  local +45:9 request: HttpClientH2Request (const)
-  callee +45:40 httpClientH2Request -> @nish.httpClientH2Request
-  local +53:9 s: HttpClientH2Stream (const)
-  callee +53:33 new HttpClientH2Stream -> @nish.HttpClientH2Stream.constructor
-  local +54:7 origin: HttpClientOrigin | null (let)
-  callee +56:14 FetchPool.origin -> @nish.FetchPool.origin
-  local +58:7 mine: boolean (let)
-  local +61:11 line: i32 (const)
-  local +62:11 joined: i32 (const)
-  callee +62:31 httpClientJoinAsync -> @nish.httpClientJoinAsync
-  local +68:9 opened: boolean (const)
-  callee +68:24 httpClientConnectAsync -> @nish.httpClientConnectAsync
-  callee +71:5 HttpClientOrigin.opened -> @nish.HttpClientOrigin.opened
-  local +73:9 mux: HttpClientMux | null (const)
-  callee +73:46 httpClientAdoptMux -> @nish.httpClientAdoptMux
-  local +82:9 begun: boolean (const)
-  callee +82:23 httpClientBeginAsync -> @nish.httpClientBeginAsync
+  callee +34:20 httpClientOptionsCopy -> @nish.httpClientOptionsCopy
+  local +37:9 head: u8[] | null (const)
+  callee +37:29 httpClientRequestHead -> @nish.httpClientRequestHead
+  local +50:9 request: HttpClientH2Request (const)
+  callee +50:40 httpClientH2Request -> @nish.httpClientH2Request
+  local +58:9 s: HttpClientH2Stream (const)
+  callee +58:33 new HttpClientH2Stream -> @nish.HttpClientH2Stream.constructor
+  local +59:7 origin: HttpClientOrigin | null (let)
+  callee +61:14 FetchPool.origin -> @nish.FetchPool.origin
+  local +63:7 mine: boolean (let)
+  local +66:11 line: i32 (const)
+  local +67:11 joined: i32 (const)
+  callee +67:31 httpClientJoinAsync -> @nish.httpClientJoinAsync
+  local +73:9 opened: boolean (const)
+  callee +73:24 httpClientConnectAsync -> @nish.httpClientConnectAsync
+  callee +76:5 HttpClientOrigin.opened -> @nish.HttpClientOrigin.opened
+  local +78:9 mux: HttpClientMux | null (const)
+  callee +78:46 httpClientAdoptMux -> @nish.httpClientAdoptMux
+  local +87:9 begun: boolean (const)
+  callee +87:23 httpClientBeginAsync -> @nish.httpClientBeginAsync
 function httpClientSendAsync(conn: HttpClientConn, url: Url, hop: HttpClientHop): boolean -> @nish.httpClientSendAsync
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4978,12 +4979,11 @@ function httpClientFetchAsync(text: string, init: RequestInit, fault: HttpClient
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpClientConn.constructor
   escaping: fault text
-  calls: nish.FetchResponse.header nish.HttpClientConn.constructor nish.HttpClientHop.constructor nish.httpClientExchangeAsync nish.httpClientIsRedirect nish.httpClientOptionsCopy nish.httpClientRedirect nish.httpClientTarget
+  calls: nish.FetchResponse.header nish.HttpClientConn.constructor nish.HttpClientHop.constructor nish.httpClientExchangeAsync nish.httpClientIsRedirect nish.httpClientRedirect nish.httpClientTarget
   pointer init: size=48 writesThrough=false captured=false
   pointer fault: size=32 writesThrough=true captured=true passedTo=nish.httpClientTarget#2 nish.httpClientRedirect#5
   stackSites=2 stackLocals=2
   local +0:9 options: HttpOptions (const)
-  callee +0:32 httpClientOptionsCopy -> @nish.httpClientOptionsCopy
   local +1:9 conn: HttpClientConn (const)
   callee +1:32 new HttpClientConn -> @nish.HttpClientConn.constructor
   local +3:7 url: Url | null (let)

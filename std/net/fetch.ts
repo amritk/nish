@@ -5830,6 +5830,11 @@ const httpClientOpenAsync = async (
     const connected = await httpClientConnectAsync(conn, url, way)
     return connected
   }
+  if (pool !== null) {
+    // The caller may change its options while the fetch waits. What the
+    // connection is opened under, and shared under, must not follow.
+    conn.options = httpClientOptionsCopy(conn.options)
+  }
   // The same refusals as over HTTP/1.1, whose head this is.
   const head: u8[] | null = httpClientRequestHead(
     url,
@@ -6137,9 +6142,7 @@ const httpClientFetchAsync = async (
   init: RequestInit,
   fault: HttpClientFault
 ): Promise<FetchResponse | null> => {
-  // The caller may change its options while the fetch waits. What the fetch
-  // checks, and what the connection it opens is shared under, must not follow.
-  const options: HttpOptions = httpClientOptionsCopy(init.options)
+  const { options } = init
   const conn: HttpClientConn = new HttpClientConn(options)
   conn.fault = fault
   let url: Url | null = httpClientTarget(text, options, fault)
