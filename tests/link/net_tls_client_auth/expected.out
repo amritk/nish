@@ -1,0 +1,21 @@
+PASS  a SEC 1 key: the chain
+PASS  a SEC 1 key: the key
+PASS  a SEC 1 key: wiped
+PASS  a PKCS #8 key: the chain
+PASS  a PKCS #8 key: the key
+PASS  a PKCS #8 key: wiped
+PASS  a chain of two, the second on P-384: the chain
+PASS  a chain of two, the second on P-384: the key
+PASS  a chain of two, the second on P-384: wiped
+PASS  no certificate
+PASS  a key where the chain goes
+PASS  a certificate cut short
+PASS  a P-384 leaf
+PASS  a P-384 leaf before the key's certificate
+PASS  no key
+PASS  a P-384 key
+PASS  an encrypted PKCS #8 key
+PASS  an encrypted SEC 1 key
+PASS  another certificate's key
+PASS  the key's certificate second
+tls client auth: 20 passed, 0 failed, 0 skipped

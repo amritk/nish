@@ -213,8 +213,37 @@ PASS  a retry with only a cookie
 PASS  a retry with only a cookie: the share's group stays
 PASS  a retry with only a cookie: the second hello echoes it
 PASS  a CertificateRequest
-PASS  a CertificateRequest: failed
-PASS  a CertificateRequest: keeps its alert
+PASS  a second CertificateRequest
+PASS  a second CertificateRequest: failed
+PASS  a second CertificateRequest: keeps its alert
+PASS  a CertificateRequest before EncryptedExtensions
+PASS  a CertificateRequest before EncryptedExtensions: failed
+PASS  a CertificateRequest before EncryptedExtensions: keeps its alert
+PASS  a CertificateRequest after Certificate
+PASS  a CertificateRequest after Certificate: failed
+PASS  a CertificateRequest after Certificate: keeps its alert
+PASS  a CertificateRequest with no signature_algorithms
+PASS  a CertificateRequest with no signature_algorithms: failed
+PASS  a CertificateRequest with no signature_algorithms: keeps its alert
+PASS  a CertificateRequest with certificate_authorities
+PASS  a CertificateRequest with signature_algorithms twice
+PASS  a CertificateRequest with signature_algorithms twice: failed
+PASS  a CertificateRequest with signature_algorithms twice: keeps its alert
+PASS  a CertificateRequest with an ALPN extension
+PASS  a CertificateRequest with an ALPN extension: failed
+PASS  a CertificateRequest with an ALPN extension: keeps its alert
+PASS  a CertificateRequest with half a scheme
+PASS  a CertificateRequest with half a scheme: failed
+PASS  a CertificateRequest with half a scheme: keeps its alert
+PASS  a CertificateRequest with a byte after its schemes
+PASS  a CertificateRequest with a byte after its schemes: failed
+PASS  a CertificateRequest with a byte after its schemes: keeps its alert
+PASS  a CertificateRequest cut short
+PASS  a CertificateRequest cut short: failed
+PASS  a CertificateRequest cut short: keeps its alert
+PASS  a CertificateRequest whose context runs past it
+PASS  a CertificateRequest whose context runs past it: failed
+PASS  a CertificateRequest whose context runs past it: keeps its alert
 PASS  a Certificate with no entries
 PASS  a Certificate with no entries: failed
 PASS  a Certificate with no entries: keeps its alert
@@ -263,4 +292,4 @@ PASS  a wiped client: failed
 PASS  a wiped client: keeps its alert
 PASS  a secret pool of a negative hash length: no client Finished
 PASS  a secret pool of a negative hash length: no CertificateVerify input
-tls client refusals: 265 passed, 0 failed, 0 skipped
+tls client refusals: 294 passed, 0 failed, 0 skipped

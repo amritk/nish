@@ -47,6 +47,8 @@ const ZERO: i32 = 0;
 const SUPPORTED_VERSIONS: i32 = 0x002b;
 const KEY_SHARE: i32 = 0x0033;
 const ALPN: i32 = 0x0010;
+const SIGNATURE_ALGORITHMS: i32 = 0x000d;
+const CERTIFICATE_AUTHORITIES: i32 = 0x002f;
 const SERVER_NAME: i32 = 0x0000;
 const COOKIE: i32 = 0x002c;
 const AES_128: i32 = 0x1301;
@@ -213,6 +215,18 @@ const alpnOf = (name: string): u8[] => {
   }
   return ext(ALPN, data);
 };
+
+/** A CertificateRequest with the request context `context` and the extensions `exts`. */
+const certificateRequest = (context: u8[], exts: u8[]): u8[] => {
+  const body: u8[] = [toU8(toI32(context.length))];
+  append(body, context);
+  u16(body, toI32(exts.length));
+  append(body, exts);
+  return message(13, body);
+};
+
+/** `signature_algorithms` with `ecdsa_secp256r1_sha256` alone. */
+const p256Schemes = (): u8[] => ext(SIGNATURE_ALGORITHMS, [0x00, 0x02, 0x04, 0x03]);
 
 /** A real server's ServerHello and flight for a fresh client, the flight with `edit` applied. */
 class Real {
@@ -736,9 +750,31 @@ export const main = (): i32 => {
   t.eqI32("a retry with only a cookie: the share's group stays", c.shareGroup, TLS_GROUP_X25519);
   t.ok("a retry with only a cookie: the second hello echoes it", holds(c.takeOutput(TLS_LEVEL_INITIAL), ext(COOKIE, shortCookie)));
 
-  // No client certificates: a CertificateRequest is not answered.
+  // CertificateRequest (§4.3.2): at most one, after EncryptedExtensions, with
+  // signature_algorithms in it; an extension the client does not know is ignored.
   real = realUpTo(1);
-  refused(t, "a CertificateRequest", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, message(13, [0x00, 0x00, 0x00])), TLS_ALERT_UNEXPECTED_MESSAGE);
+  t.eqI32("a CertificateRequest", feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], p256Schemes())), ZERO);
+  refused(t, "a second CertificateRequest", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], p256Schemes())), TLS_ALERT_UNEXPECTED_MESSAGE);
+  real = realUpTo(0);
+  refused(t, "a CertificateRequest before EncryptedExtensions", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], p256Schemes())), TLS_ALERT_UNEXPECTED_MESSAGE);
+  real = realUpTo(2);
+  refused(t, "a CertificateRequest after Certificate", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], p256Schemes())), TLS_ALERT_UNEXPECTED_MESSAGE);
+  real = realUpTo(1);
+  refused(t, "a CertificateRequest with no signature_algorithms", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], ext(CERTIFICATE_AUTHORITIES, [0x00, 0x00]))), TLS_ALERT_MISSING_EXTENSION);
+  real = realUpTo(1);
+  t.eqI32("a CertificateRequest with certificate_authorities", feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], join([ext(CERTIFICATE_AUTHORITIES, [0x00, 0x00]), p256Schemes()]))), ZERO);
+  real = realUpTo(1);
+  refused(t, "a CertificateRequest with signature_algorithms twice", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], join([p256Schemes(), p256Schemes()]))), TLS_ALERT_ILLEGAL_PARAMETER);
+  real = realUpTo(1);
+  refused(t, "a CertificateRequest with an ALPN extension", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], join([p256Schemes(), alpnOf("h2")]))), TLS_ALERT_ILLEGAL_PARAMETER);
+  real = realUpTo(1);
+  refused(t, "a CertificateRequest with half a scheme", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], ext(SIGNATURE_ALGORITHMS, [0x00, 0x03, 0x04, 0x03, 0x08]))), TLS_ALERT_DECODE_ERROR);
+  real = realUpTo(1);
+  refused(t, "a CertificateRequest with a byte after its schemes", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], ext(SIGNATURE_ALGORITHMS, [0x00, 0x02, 0x04, 0x03, 0x00]))), TLS_ALERT_DECODE_ERROR);
+  real = realUpTo(1);
+  refused(t, "a CertificateRequest cut short", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, message(13, [0x00, 0x00])), TLS_ALERT_DECODE_ERROR);
+  real = realUpTo(1);
+  refused(t, "a CertificateRequest whose context runs past it", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, message(13, [0xff, 0x00, 0x00])), TLS_ALERT_DECODE_ERROR);
 
   // Certificate (§4.4.2): at least one entry, an empty request context, and
   // no entry extension the client did not ask for.

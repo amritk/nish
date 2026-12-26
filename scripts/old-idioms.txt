@@ -142,7 +142,7 @@ consecutive-loads std/net/serve.ts 21
 consecutive-loads std/net/static.ts 4
 consecutive-loads std/net/tls-tcp.ts 5
 consecutive-loads std/net/tls.ts 5
-consecutive-loads std/net/tls/client.ts 2
+consecutive-loads std/net/tls/client.ts 1
 consecutive-loads std/net/tls/codec.ts 1
 consecutive-loads std/net/tls/record-client.ts 6
 consecutive-loads std/net/tls/record-server.ts 6
