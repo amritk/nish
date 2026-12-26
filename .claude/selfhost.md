@@ -420,11 +420,12 @@ sync-main` fetches, merges `origin/main`, drops every conflicted golden under
 `tests/self/goldens/`, runs both `--update`s and stages what they wrote; it
 stops on any other conflict, the frozen `tests/differential/goldens/` store's
 included, for `-- --continue` once it is resolved, and never commits, so read
-the staged diff before `git commit --no-edit`. When another `src/` or `std/`
-pull request lands first, sync even if git reports no conflict, and merge only
-once CI is green on that head: the goldens and the `.ll` the two changes share
-move without a textual conflict, and no run on `main` catches that pair
-afterwards: the next pull request does, or the Release PR. A new positive
+the staged diff before `git commit --no-edit`. When your pull request changes
+`src/`, `std/`, `tests/cases/` or a golden and another's `src/` or `std/` change
+lands after your CI run was created, sync even if git reports no conflict, and
+merge only once CI is green on that head: the goldens and the `.ll` the two
+changes share move without a textual conflict, and no run on `main` catches that
+pair afterwards: the next pull request does, or the Release PR. A new positive
 `tests/cases/*` is registered with
 `node tests/differential/goldens.js --update` in the same commit, or
 `differential: the frozen rewrites` fails.
