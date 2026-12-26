@@ -133,11 +133,11 @@ resumption", what the tests pin and where the code departs from the design.
 | File | Functions |
 | --- | --- |
 | `std/net/tls.ts` | `TlsServer` (`restart`, `receive`, `reserveInput`, `reserveOutput`, `handleMessage`, `handleClientHello`, `ownRecordSizeLimit`, `chooseSuite`, `chooseAlpn`, `takeServerName`, `exchangeKeys`, `writeServerFlight`, `signatureInput`, `sign`, `handleFinished`, `fail`, `wipeResumption`, `enableTickets`, `ticketFits`, `selectTicket`, `bindTicket`, `saltFromEarly`, `resume`, `writeResumedFlight`, `writeResumedHello`, `masterSecretStep`, `resumptionPsk`, `writeTicket`, `issue`, `sent`, `takeOutput`, `clearOutput`, `secrets`, `known`, `readKnown`, `writeKnown`, `wipeSecret`, `wipeEphemeral`, `wipe`), `TlsSecretPool` (`zero`, `wipe`), `tlsExchange` and its `TlsExchangeWords`, `tlsServerStrikeProbe`, `tlsServerTicketCapacity`, `tlsSignEcdsaP256`, `tlsEcdsaDerSignature`, `TlsP256Signer` (`sign`), `TlsRsaSigner` (`sign`, which signs through `rsaSignPssSha256Into`, recorded in [crypto-rsa.md](crypto-rsa.md)), `TlsKeySigner` (`sign`), and the in-place DER writers both encoders share (`tlsEcdsaDerLength`, `tlsEcdsaDerInto`, `tlsDerIntegerLength`, `tlsDerIntegerInto`) |
-| `std/net/tls/codec.ts` | `tlsReadClientHello` into a `TlsClientHelloView` and its readers (`tlsRead*`, `tlsReadServerName`, `tlsReadKeyShare`, `tlsReadAlpn`, `tlsReadRecordSizeLimit`, `tlsReadExtension`, `tlsMarkSeen`), `tlsParseClientHello`, the six `tlsWrite*` writers with their `tlsEncode*` wrappers, and `tlsWriteCertificateVerifyContent` / `tlsCertificateVerifyContent`; for the client, `tlsWriteClientHello` / `tlsEncodeClientHello`, and the readers into a `TlsServerFlightView` (`tlsReadServerHello`, `tlsServerHelloDowngrade`, `tlsReadEncryptedExtensions`, `tlsReadCertificate`, `tlsReadCertificateRequest`, `tlsReadCertificateVerify`, `tlsReadNewSessionTicket`, `tlsCopyCertificates`, and under them `tlsFlightOpen`, `tlsFlightClose`, `tlsFlightRefuseExtension`, `tlsReadServerHelloExtension`, `tlsReadEncryptedExtension`, `tlsReadServerExtensions`), and the writers of its own certificate (`tlsWriteClientCertificate`, `tlsWriteCertificateVerify`, `tlsClientCertificateVerifyContent`) |
+| `std/net/tls/codec.ts` | `tlsReadClientHello` into a `TlsClientHelloView` and its readers (`tlsRead*`, `tlsReadServerName`, `tlsReadKeyShare`, `tlsReadAlpn`, `tlsReadRecordSizeLimit`, `tlsReadExtension`, `tlsMarkSeen`), `tlsParseClientHello`, the six `tlsWrite*` writers with their `tlsEncode*` wrappers, and `tlsWriteCertificateVerifyContent` / `tlsCertificateVerifyContent`; for the client, `tlsWriteClientHello` / `tlsEncodeClientHello`, and the readers into a `TlsServerFlightView` (`tlsReadServerHello`, `tlsServerHelloDowngrade`, `tlsReadEncryptedExtensions`, `tlsReadCertificate`, `tlsReadCertificateRequest`, `tlsReadCertificateVerify`, `tlsReadNewSessionTicket`, `tlsCopyCertificates`, and under them `tlsFlightOpen`, `tlsFlightClose`, `tlsFlightRefuseExtension`, `tlsReadServerHelloExtension`, `tlsReadEncryptedExtension`, `tlsReadServerExtensions`), and the writers of its own certificate (`tlsWriteCertificate`, `tlsWriteCertificateVerify`, `tlsClientCertificateVerifyContent`) |
 | `std/net/tls/schedule.ts` | the key schedule (`tlsEarlySecret`, `tlsHandshakeSecret`, `tlsMasterSecret`, `tlsDeriveSecret`, `tlsExpandLabel`, `tlsExtract`, `tlsFinishedVerifyData`, `tlsTrafficKey`, `tlsTrafficIv`), its in-place forms (`tlsDeriveSecretInto`, `tlsMasterSecretInto`, `tlsFinishedVerifyDataInto`, `tlsTrafficKeysInto`) and `TlsTranscript` |
 | `std/net/tls/record.ts` (T2) | `tlsRecordLength`, `TlsRecordReader`, `TlsRecordProtection` (`install`, `reserve`, `derive`, `clear`, `nonceInto`, `seal`, `open`), `tlsNextTrafficSecret` |
 | `std/net/tls/record-server.ts` (T2) | `TlsRecordServer`: `receive`, `process`, `handleRecord`, `handleChangeCipherSpec`, `handleHandshake`, `handleApplicationRecord`, `handleAlert`, `handlePostHandshake`, `updateReadKeys`, `advance`, `pump`, `sendKeyUpdate`, `keyUpdate`, `read`, `write`, `writeCap`, `maxChunk`, `sealRecord`, `close`, `sealClose`, `sign`, `resume`, `issue`, `end`, `checkTruncation`, `abort`, `fail`, `wipeKeys`, `wipe`, `wipeTraffic`, `wipeRead`, `wipeWrite` |
-| `std/net/tls/client.ts` (the client) | `TlsClientConfig`, `TlsClientCertificate` (its constructor, `wipe`), `tlsClientIsIpLiteral`, `TlsClient` (`start`, `writeHello`, `receive`, `drain`, `handleMessage`, `checkHello`, `handleServerHello`, `handleRetry`, `exchangeKeys`, `handleEncryptedExtensions`, `handleCertificateRequest`, `handleCertificate`, `handleCertificateVerify`, `authenticate`, `reject`, `writeCertificate`, `handleFinished`, `handleTicket`, `peerCertificates`, `verifyScheme`, `verifyContent`, `verifySignature`, `alpn`, `expectedLevel`, `startTranscript`, `reserveInput`, `reserveOutput`, `reserveHandshake`, `takeOutput`, `clearOutput`, `sent`, `secrets`, `known`, `readKnown`, `writeKnown`, `fail`, `wipeKeys`, `wipeUnpicked`, `wipeSecret`, `wipe`) and the helpers under it (`copyKey`, `keyLength`, `certificateFits`, `grow`, `tlsClientConfigFits`, `tlsClientKnowsSuite`, `tlsClientKnowsGroup`, `tlsClientIsAscii`; it shares `tlsIsZeroSecret` and `tlsZeroHeld` with `nish/net/tls` and `tlsCopyWindow` with the codec) |
+| `std/net/tls/client.ts` (the client) | `TlsClientConfig`, `TlsClientCertificate` (its constructor, `wipe`), `tlsClientIsIpLiteral`, `TlsClient` (`start`, `writeHello`, `receive`, `drain`, `handleMessage`, `checkHello`, `handleServerHello`, `handleRetry`, `exchangeKeys`, `handleEncryptedExtensions`, `handleCertificateRequest`, `handleCertificate`, `handleCertificateVerify`, `authenticate`, `reject`, `writeCertificate`, `handleFinished`, `handleTicket`, `peerCertificates`, `verifyScheme`, `verifyContent`, `verifySignature`, `alpn`, `expectedLevel`, `startTranscript`, `reserveInput`, `reserveOutput`, `reserveHandshake`, `takeOutput`, `clearOutput`, `sent`, `secrets`, `known`, `readKnown`, `writeKnown`, `fail`, `wipeKeys`, `wipeUnpicked`, `wipeSecret`, `wipe`) and the helpers under it (`copyKey`, `keyLength`, `grow`, `tlsClientConfigFits`, `tlsClientKnowsSuite`, `tlsClientKnowsGroup`, `tlsClientIsAscii`; it shares `tlsIsZeroSecret` and `tlsZeroHeld` with `nish/net/tls` and `tlsCopyWindow` with the codec) |
 | `std/net/tls/client-auth.ts` (the client) | `tlsClientCertificateFromPem`, and `keyIsFor` under it |
 | `std/net/tls/record-client.ts` (the client) | `TlsRecordClient`: `receive`, `process`, `handleRecord`, `handleChangeCipherSpec`, `handleHandshake`, `handleApplicationRecord`, `handleAlert`, `handlePostHandshake`, `updateReadKeys`, `advance`, `pump`, `sealChangeCipherSpec`, `sealQueue`, `sealRecord`, `sealWith`, `sendKeyUpdate`, `keyUpdate`, `authenticate`, `reject`, `interest`, `read`, `write`, `consume`, `close`, `sealClose`, `sendAlert`, `end`, `checkTruncation`, `abort`, `fail`, `wipe`, `wipeRead`, `wipeWrite`; `tlsClientInstallHeld`, `tlsClientAdvanceHeld` |
 | `std/net/tls-tcp.ts` (T2) | `TlsTcpServer`: `accept`, `readable`, `writable`, `flush`, `read`, `write`, `sign`, `signKey`, `signP256`, `enableTickets`, `resume`, `issue`, `keyUpdate`, `close`; for the client, `TlsTcpClient` (`fd`, `open`, `failure`, `interest`, `connected`, `readable`, `writable`, `flush`, `read`, `write`, `keyUpdate`, `shutdown`, `close`), `tlsConnect` and `tlsConnectWith` |
@@ -1164,14 +1164,14 @@ before one is due"). `tlsClientIsIpLiteral`, which decides whether
 `server_name` is sent, is pinned on `127.0.0.1`, `::1`, `1234`, `localhost`,
 `a.b` and the empty name.
 
-**Every refusal is its RFC 8446 alert** (`net_tls_client_refusals`, 294 checks;
+**Every refusal is its RFC 8446 alert** (`net_tls_client_refusals`, 312 checks;
 each case checks the alert, that the client is `FAILED`, and that a later call
 answers the same alert):
 
 | Server's flight | Alert |
 | --- | --- |
 | Extensions cut short; a message longer than the input could hold; a Certificate with no entries; a CertificateVerify cut short or with bytes after it; a NewSessionTicket with no ticket | `decode_error` |
-| A duplicate extension; an unoffered suite; a share or retry for an unoffered group; a retry for the group already shared; the session id not echoed; a suite changed after the retry; an unoffered ALPN protocol; the TLS 1.2 or TLS 1.1 downgrade sentinel; a `legacy_version` other than 0x0303; `supported_versions` selecting anything but 0x0304; non-null compression; an extension known but out of place (ALPN in the ServerHello, `key_share` in EncryptedExtensions, ALPN in a CertificateRequest, RFC 8446 §4.2); a secp256r1 share off the curve or compressed; an all-zero x25519 share; an x25519 share answering an X25519MLKEM768 one; an X25519MLKEM768 share of the wrong length or with an all-zero x25519 half; a retry with neither `key_share` nor `cookie`; a Certificate with a request context; a CertificateVerify scheme the client did not offer | `illegal_parameter` |
+| A duplicate extension; an unoffered suite; a share or retry for an unoffered group; a retry for the group already shared; the session id not echoed; a suite changed after the retry; an unoffered ALPN protocol; the TLS 1.2 or TLS 1.1 downgrade sentinel; a `legacy_version` other than 0x0303; `supported_versions` selecting anything but 0x0304; non-null compression; an extension known but out of place (ALPN in the ServerHello, `key_share` in EncryptedExtensions, ALPN, `pre_shared_key`, `early_data`, `psk_key_exchange_modes`, `record_size_limit` or `quic_transport_parameters` in a CertificateRequest, RFC 8446 §4.2); a secp256r1 share off the curve or compressed; an all-zero x25519 share; an x25519 share answering an X25519MLKEM768 one; an X25519MLKEM768 share of the wrong length or with an all-zero x25519 half; a retry with neither `key_share` nor `cookie`; a Certificate or a CertificateRequest with a request context; a CertificateVerify scheme the client did not offer | `illegal_parameter` |
 | No `supported_versions` | `protocol_version` |
 | No `key_share`; a CertificateRequest with no `signature_algorithms` | `missing_extension` |
 | `server_name` acknowledged when none was sent; ALPN when none was offered; an unknown extension in the ServerHello or EncryptedExtensions; a Certificate entry with an extension | `unsupported_extension` |
@@ -1230,8 +1230,9 @@ still answers": `TlsServer` refuses any other message there).
   public key, over a transcript the test keeps for itself, under SHA-256 and
   SHA-384 and with a chain of two ("a certificate, SHA-256: the signature", "a
   certificate, SHA-384: the signature", "a chain of two: the signature"), and
-  the Finished that follows it (": Finished"). The request's context is echoed
-  ("a request with a context: Certificate").
+  the Finished that follows it (": Finished"). A request that names a context,
+  which RFC 8446 §4.3.2 keeps for post-handshake authentication, is refused
+  with `illegal_parameter` ("a CertificateRequest with a context").
 - **When it is sent.** The answer is written once the server's Finished has
   been checked, and that message is not read before the caller has
   authenticated the server ("Nothing past `WAIT_AUTH`", above). A server the
@@ -1239,11 +1240,10 @@ still answers": `TlsServer` refuses any other message there).
 - **When it is empty.** With no certificate configured, or when the request's
   `signature_algorithms` lacks the one scheme the client signs with, the
   client sends a Certificate with no entries and no CertificateVerify, and
-  leaves the verdict to the server ("none configured", "none configured, with
-  a context", "no scheme the client signs with": "two messages", "an empty
-  Certificate"). The request's `certificate_authorities` and `oid_filters` are
-  not used to choose: the one configured certificate is sent whatever they
-  say.
+  leaves the verdict to the server ("none configured", "no scheme the
+  client signs with": "two messages", "an empty Certificate"). The request's
+  `certificate_authorities` and `oid_filters` are not used to choose: the one
+  configured certificate is sent whatever they say.
 - **The key.** `TlsClientCertificate` copies the key into a `Secret` of its
   own. The configuration borrows that object, so one certificate serves many
   connections, and the owner calls `wipe` after the last. A client whose
@@ -1255,9 +1255,10 @@ still answers": `TlsServer` refuses any other message there).
   certificate", "a key of 31 bytes", "a chain past the longest message":
   "refused", "nothing written").
 - **From PEM.** `tlsClientCertificateFromPem` answers `null` for a chain with
-  no certificate or a malformed one, and for a key that is encrypted, not
-  P-256, or not the first certificate's. It wipes its own copy of the key
-  (NL2541 refuses the module without that). `net_tls_client_auth` has a case
+  no certificate, a malformed one or more than one handshake message holds
+  ("the longest chain of its certificate", "a chain one certificate longer"),
+  and for a key that is encrypted, not P-256, or not the first
+  certificate's. It wipes its own copy of the key (NL2541 refuses the module without that). `net_tls_client_auth` has a case
   for each refusal and for both key encodings. The PEM text it is given is a
   string, which nothing can wipe: that is X509-7 in
   [`crypto-x509.md`](crypto-x509.md). Dates, key usage and issuer are not

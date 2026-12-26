@@ -49,6 +49,8 @@ const KEY_SHARE: i32 = 0x0033;
 const ALPN: i32 = 0x0010;
 const SIGNATURE_ALGORITHMS: i32 = 0x000d;
 const CERTIFICATE_AUTHORITIES: i32 = 0x002f;
+/** Extensions §4.2 gives other messages: PSK, early data, PSK modes, the record size limit, QUIC's parameters. */
+const CERTIFICATE_REQUEST_REFUSES: readonly i32[] = [41, 42, 45, 28, 57];
 const SERVER_NAME: i32 = 0x0000;
 const COOKIE: i32 = 0x002c;
 const AES_128: i32 = 0x1301;
@@ -767,6 +769,12 @@ export const main = (): i32 => {
   refused(t, "a CertificateRequest with signature_algorithms twice", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], join([p256Schemes(), p256Schemes()]))), TLS_ALERT_ILLEGAL_PARAMETER);
   real = realUpTo(1);
   refused(t, "a CertificateRequest with an ALPN extension", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], join([p256Schemes(), alpnOf("h2")]))), TLS_ALERT_ILLEGAL_PARAMETER);
+  for (const type of CERTIFICATE_REQUEST_REFUSES) {
+    real = realUpTo(1);
+    refused(t, `a CertificateRequest with extension ${type}`, real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], join([p256Schemes(), ext(type, [])]))), TLS_ALERT_ILLEGAL_PARAMETER);
+  }
+  real = realUpTo(1);
+  refused(t, "a CertificateRequest with a context", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([7], p256Schemes())), TLS_ALERT_ILLEGAL_PARAMETER);
   real = realUpTo(1);
   refused(t, "a CertificateRequest with half a scheme", real.client, feed(real.client, TLS_LEVEL_HANDSHAKE, certificateRequest([], ext(SIGNATURE_ALGORITHMS, [0x00, 0x03, 0x04, 0x03, 0x08]))), TLS_ALERT_DECODE_ERROR);
   real = realUpTo(1);

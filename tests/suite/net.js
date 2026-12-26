@@ -2285,16 +2285,16 @@ export const netTlsTcpSections = async () => {
       const presents = [
         ["a required certificate", "-Verify", "p256.pem", "p256.key", "opened true read pong", true],
         ["a requested certificate", "-verify", "p256.pem", "p256.key", "opened true read pong", true],
-        ["a chain longer than one record", "-Verify", "long.pem", "p256.key", "opened true read pong", true],
+        ["a chain longer than two records", "-Verify", "long.pem", "p256.key", "opened true read pong", true],
         ["none, when one is only requested", "-verify", "-", "-", "opened true read pong", false],
         ["none, when one is required", "-Verify", "-", "-", "opened true refused 116", false],
       ]
-      // The leaf and its issuer over and over: past 2^14 bytes, so the
-      // Certificate takes more than one record.
+      // The leaf and its issuer over and over: past the two records
+      // the client's output buffer holds, so sealing the Certificate is resumed.
       const pem = (name) => fs.readFileSync(path.join(dir, name), "utf8")
       const issuer = pem("ca.pem")
       const der = Buffer.from(issuer.replace(/-----[^-]+-----|\s/g, ""), "base64").length
-      const copies = Math.ceil(20000 / der)
+      const copies = Math.ceil(45000 / der)
       fs.writeFileSync(path.join(dir, "long.pem"), pem("p256.pem") + issuer.repeat(copies))
       for (const [what, flag, cert, key, want, given] of presents) {
         const steps = [[/ping\n/, "pong\n"]]

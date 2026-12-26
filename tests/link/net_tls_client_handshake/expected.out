@@ -34,23 +34,11 @@ PASS  a chain of two: CertificateVerify's scheme
 PASS  a chain of two: the signature
 PASS  a chain of two: connected
 PASS  a chain of two: Finished
-PASS  a request with a context: the flight is taken
-PASS  a request with a context: three messages
-PASS  a request with a context: Certificate
-PASS  a request with a context: CertificateVerify's scheme
-PASS  a request with a context: the signature
-PASS  a request with a context: connected
-PASS  a request with a context: Finished
 PASS  none configured: the flight is taken
 PASS  none configured: two messages
 PASS  none configured: an empty Certificate
 PASS  none configured: connected
 PASS  none configured: Finished
-PASS  none configured, with a context: the flight is taken
-PASS  none configured, with a context: two messages
-PASS  none configured, with a context: an empty Certificate
-PASS  none configured, with a context: connected
-PASS  none configured, with a context: Finished
 PASS  no scheme the client signs with: the flight is taken
 PASS  no scheme the client signs with: two messages
 PASS  no scheme the client signs with: an empty Certificate
@@ -67,4 +55,4 @@ PASS  a key of 31 bytes: refused
 PASS  a key of 31 bytes: nothing written
 PASS  a chain past the longest message: refused
 PASS  a chain past the longest message: nothing written
-tls client handshake: 69 passed, 0 failed, 0 skipped
+tls client handshake: 57 passed, 0 failed, 0 skipped

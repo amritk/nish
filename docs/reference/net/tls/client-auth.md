@@ -43,7 +43,8 @@ here rather than an alert from the server after the handshake.
 ### tlsClientCertificateFromPem
 
 The client certificate in `chainPem` and `keyPem`, or `null` when the chain
-holds no certificate or a malformed one, or when the key is encrypted, is
+holds no certificate or a malformed one, or is too long for one Certificate
+message (`TlsClientCertificate.sendable`), or when the key is encrypted, is
 not a P-256 key, or is not the first certificate's.
 
 Validity dates, key usage and who issued the chain are not checked: they

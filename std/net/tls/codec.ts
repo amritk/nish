@@ -1733,9 +1733,10 @@ export const tlsWriteEncryptedExtensions = (
 }
 
 /**
- * Writes a server's Certificate (§4.4.2) at `out[at]` and answers where it
+ * Writes a Certificate (§4.4.2), either side's, at `out[at]` and answers where it
  * ends: an empty request context, then each DER certificate of `chain`, leaf
- * first, with no extensions of its own.
+ * first, with no extensions of its own. An empty `chain` is how a client says
+ * it has none to send (§4.4.2.3).
  *
  * @param out The array to write into; a byte that would land outside it is dropped, so an empty one measures.
  * @param at Where the message, handshake header first, starts in `out`.
@@ -1746,28 +1747,7 @@ export const tlsWriteEncryptedExtensions = (
  *   bytes.
  */
 export const tlsWriteCertificate = (out: u8[], at: i32, chain: u8[][]): i32 => {
-  const none: u8[] = []
-  return tlsWriteClientCertificate(out, at, none, chain)
-}
-
-/**
- * Writes a client's Certificate (§4.4.2) at `out[at]` and answers where it
- * ends: the CertificateRequest's `context` echoed, then each DER certificate
- * of `chain`, leaf first, with no extensions of its own. An empty `chain`
- * is how a client says it has none to send (§4.4.2.3).
- *
- * @param out The array to write into; a byte that would land outside it is dropped, so an empty one measures.
- * @param at Where the message, handshake header first, starts in `out`.
- * @param context The `certificate_request_context` of the request answered, 0 to 255 bytes.
- * @param chain The DER certificates, leaf first, each written as it is; empty sends none.
- * @returns Where the message ends in `out`: `at` plus its length, written or not; -1 when `at` is
- *   negative, the end would pass 2^30 - 1, or a vector is longer than its length field holds
- *   (`tlsPutLength`): the context past 255 bytes, a certificate or the whole list past 2^24 - 1.
- */
-export const tlsWriteClientCertificate = (out: u8[], at: i32, context: u8[], chain: u8[][]): i32 => {
-  const contextAt: i32 = tlsAdvance(at, 5)
-  const contextEnd: i32 = tlsPutLength(out, contextAt, tlsPutBytes(out, contextAt, context), 1)
-  const list: i32 = tlsAdvance(contextEnd, 3)
+  const list: i32 = tlsAdvance(tlsPutU8(out, tlsAdvance(at, 4), 0), 3)
   let p: i32 = list
   for (const certificate of chain) {
     const entry: i32 = tlsAdvance(p, 3)
@@ -2485,9 +2465,7 @@ export class TlsServerFlightView {
   alpnAt: i32 = 0
   /** The chosen protocol name's length in bytes, 0 when ALPN was absent. */
   alpnLength: i32 = 0
-  /** Where a Certificate's or CertificateRequest's `certificate_request_context` starts in `data`. */
-  contextAt: i32 = 0
-  /** The context's length in bytes: a server's Certificate must have none (§4.4.2); a CertificateRequest's is echoed (§4.3.2). */
+  /** The length of a CertificateRequest's or Certificate's `certificate_request_context`, which must be empty in a handshake (§4.3.2, §4.4.2). */
   contextLength: i32 = 0
   /** Certificate's `certificate_list`, every entry in it, and how many there are. */
   certificatesAt: i32 = 0
@@ -2554,7 +2532,6 @@ export class TlsServerFlightView {
     this.alpnAt = 0
     this.alpnLength = 0
     this.serverNameAcknowledged = false
-    this.contextAt = 0
     this.contextLength = 0
     this.acceptsP256 = false
     this.certificatesAt = 0
@@ -2688,6 +2665,14 @@ const tlsReadEncryptedExtension = (r: TlsReader, type: i32, end: i32, view: TlsS
   }
 }
 
+/** Whether this module reads extension `type`, never offers it, and §4.2 gives it no place in a CertificateRequest. */
+const barredFromCertificateRequest = (type: i32): boolean =>
+  type === TLS_EXT_PRE_SHARED_KEY ||
+  type === TLS_EXT_EARLY_DATA ||
+  type === TLS_EXT_PSK_KEY_EXCHANGE_MODES ||
+  type === TLS_EXT_RECORD_SIZE_LIMIT ||
+  type === TLS_EXT_QUIC_TRANSPORT_PARAMETERS
+
 /** Reads one CertificateRequest extension body (§4.3.2): `signature_algorithms`, or one this client does not know. */
 const readCertificateRequestExtension = (
   r: TlsReader,
@@ -2701,7 +2686,7 @@ const readCertificateRequestExtension = (
     view.acceptsP256 =
       !r.failed && tlsWindowHasU16(view.data, schemesAt, schemesLength, TLS_SIGNATURE_ECDSA_SECP256R1_SHA256)
   } else {
-    if (tlsClientOffersExtension(type)) {
+    if (tlsClientOffersExtension(type) || barredFromCertificateRequest(type)) {
       tlsFlightRefuseExtension(view, TLS_ALERT_ILLEGAL_PARAMETER)
     }
     tlsReadSkipTo(r, end)
@@ -2833,12 +2818,12 @@ export const tlsReadEncryptedExtensions = (
 }
 
 /**
- * Reads a CertificateRequest body (§4.3.2) into `view`: where its context
- * is, and whether its `signature_algorithms` lists the scheme the client
- * signs with. A request without `signature_algorithms` sets `extensionAlert`
- * to `missing_extension`, and one with an extension the client knows from
- * other messages, or the same one twice, to `illegal_parameter`. Any other
- * extension, `certificate_authorities` among them, is ignored: §4.3.2 has a
+ * Reads a CertificateRequest body (§4.3.2) into `view`: its context's length,
+ * which the client requires to be 0, and whether its `signature_algorithms`
+ * lists the scheme the client signs with. A request without
+ * `signature_algorithms` sets `extensionAlert` to `missing_extension`, and one
+ * with an extension this module knows from other messages, or the same one
+ * twice, to `illegal_parameter`. Any other extension, `certificate_authorities` among them, is ignored: §4.3.2 has a
  * client ignore what it does not recognise.
  *
  * @param view The view to read into, cleared first; its `alert` and `extensionAlert` are the verdicts.
@@ -2857,7 +2842,6 @@ export const tlsReadCertificateRequest = (
     return
   }
   const contextEnd: i32 = tlsReadVector(r, 1, 0, 255)
-  view.contextAt = r.at
   view.contextLength = tlsReadSpan(r, contextEnd)
   tlsReadSkipTo(r, contextEnd)
   tlsReadServerExtensions(r, view, TLS_HANDSHAKE_CERTIFICATE_REQUEST)

@@ -787,8 +787,9 @@ The server's certificate chain was not accepted for its host.
 `HTTP_E_CLIENT_CERT: i32`
 
 `clientCertPemPath` and `clientKeyPemPath` give no certificate an https
-fetch can use: one is set without the other, a file does not read, or the
-key is encrypted, is not P-256, or is not the first certificate's.
+fetch can use: one is set without the other, a file does not read, the
+chain holds no certificate, a malformed one or more than one TLS message
+does, or the key is encrypted, is not P-256, or is not the first certificate's.
 
 </scalar-card>
 

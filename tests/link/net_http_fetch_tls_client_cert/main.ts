@@ -69,7 +69,7 @@ async function runClient(port: i32, base: string): Promise<i32> {
   await unusable(t, good, roots, presenting(roots, null, keyA), "a key with no certificate", half);
   await unusable(t, good, roots, presenting(roots, missing, keyA), "no certificate file", `could not read ${missing}`);
   await unusable(t, good, roots, presenting(roots, certA, missing), "no key file", `could not read ${missing}`);
-  const unfit = (cert: string, key: string): string => `${key} holds no unencrypted P-256 key for the first certificate in ${cert}`;
+  const unfit = (cert: string, key: string): string => `${cert} and ${key} are not a certificate chain and its unencrypted P-256 key`;
   const encrypted: string = `${base}.enc.key`;
   await unusable(t, good, roots, presenting(roots, certA, encrypted), "an encrypted key", unfit(certA, encrypted));
   const certC: string = `${base}.c.crt`;
@@ -77,6 +77,7 @@ async function runClient(port: i32, base: string): Promise<i32> {
   await unusable(t, good, roots, presenting(roots, certC, keyC), "a P-384 key", unfit(certC, keyC));
   const keyB: string = `${base}.b.key`;
   await unusable(t, good, roots, presenting(roots, certA, keyB), "another certificate's key", unfit(certA, keyB));
+  await unusable(t, good, roots, presenting(roots, keyA, keyA), "a chain file with no certificate", unfit(keyA, keyA));
 
   // --- a pair that works, for a server that does not ask
   const options: HttpOptions = presenting(roots, certA, keyA);
@@ -102,10 +103,27 @@ async function runClient(port: i32, base: string): Promise<i32> {
   options.clientKeyPemPath = keyB;
   t.check(fails(client, client.fetch(get(`${good}/f`)), HTTP_E_CLIENT_CERT), "a key changed alone is read, and refused");
   options.clientKeyPemPath = keyA;
-  client.close();
+  const again: HttpResponse | null = client.fetch(get(`${good}/again`));
+  t.check(bodyOf(again) === "GET /again HTTP/1.1", "the first pair is read again");
+  options.clientCertPemPath = `${base}.b.crt`;
+  t.check(fails(client, client.fetch(get(`${good}/f`)), HTTP_E_CLIENT_CERT), "and so is a certificate changed alone");
+
+  // --- files that change under a client which has read them
+  const ownCert: string = `${base}.own.crt`;
+  const ownKey: string = `${base}.own.key`;
+  options.clientCertPemPath = ownCert;
+  options.clientKeyPemPath = ownKey;
+  t.check(writeFileSync(ownCert, CERT_A).isOk() && writeFileSync(ownKey, KEY_A).isOk(), "a pair of its own is written");
   const g: HttpResponse | null = client.fetch(get(`${good}/g`));
-  t.check(bodyOf(g) === "GET /g HTTP/1.1", "a closed client reads its pair again");
+  t.check(bodyOf(g) === "GET /g HTTP/1.1", "and read");
+  t.check(writeFileSync(ownKey, KEY_B).isOk(), "its key file changes");
+  const held: HttpResponse | null = client.fetch(get(`${good}/held`));
+  t.check(bodyOf(held) === "GET /held HTTP/1.1", "an open client keeps the pair it read");
   client.close();
+  t.check(fails(client, client.fetch(get(`${good}/closed`)), HTTP_E_CLIENT_CERT), "a closed one reads the files again");
+  client.close();
+  options.clientCertPemPath = certA;
+  options.clientKeyPemPath = keyA;
   const r = await fetch(`${good}/h`, initFor(options));
   t.check(r.isOk() && r.value.text() === "GET /h HTTP/1.1", "and fetch takes the pair too");
 

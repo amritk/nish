@@ -91,7 +91,6 @@ import {
   tlsWriteCertificate,
   tlsWriteCertificateVerify,
   tlsWriteCertificateVerifyContent,
-  tlsWriteClientCertificate,
   tlsWriteClientHello,
   tlsWriteEncryptedExtensions,
   tlsWriteFinished,
@@ -236,7 +235,7 @@ Reads a server's Certificate body (§4.4.2) into `view`: the request context's l
 
 <scalar-card title="tls​Read​Certificate​Request" icon="phosphor/regular/function" href="#tlsreadcertificaterequest">
 
-Reads a CertificateRequest body (§4.3.2) into `view`: where its context is, and whether its `signature_algorithms` lists the scheme the client signs with.
+Reads a CertificateRequest body (§4.3.2) into `view`: its context's length, which the client requires to be 0, and whether its `signature_algorithms` lists the scheme the client signs with.
 
 </scalar-card>
 
@@ -296,7 +295,7 @@ The bytes of `data[at .. at + length)` as a string of one character a byte: ASCI
 
 <scalar-card title="tls​Write​Certificate" icon="phosphor/regular/function" href="#tlswritecertificate">
 
-Writes a server's Certificate (§4.4.2) at `out[at]` and answers where it ends: an empty request context, then each DER certificate of `chain`, leaf first, with no extensions of its own.
+Writes a Certificate (§4.4.2), either side's, at `out[at]` and answers where it ends: an empty request context, then each DER certificate of `chain`, leaf first, with no extensions of its own.
 
 </scalar-card>
 
@@ -309,12 +308,6 @@ Writes a CertificateVerify (§4.4.3) at `out[at]`: the signature scheme and the 
 <scalar-card title="tls​Write​Certificate​Verify​Content" icon="phosphor/regular/function" href="#tlswritecertificateverifycontent">
 
 Writes what a server's CertificateVerify signs (§4.4.3) at `out[at]`: 64 spaces, the context string "TLS 1.3, server CertificateVerify", a zero byte, and the transcript hash `transcriptHash[off .. off + len)` through Certificate.
-
-</scalar-card>
-
-<scalar-card title="tls​Write​Client​Certificate" icon="phosphor/regular/function" href="#tlswriteclientcertificate">
-
-Writes a client's Certificate (§4.4.2) at `out[at]` and answers where it ends: the CertificateRequest's `context` echoed, then each DER certificate of `chain`, leaf first, with no extensions of its own.
 
 </scalar-card>
 
@@ -1127,12 +1120,12 @@ How many bytes the body is, from `off`.
 
 ### tlsReadCertificateRequest
 
-Reads a CertificateRequest body (§4.3.2) into `view`: where its context
-is, and whether its `signature_algorithms` lists the scheme the client
-signs with. A request without `signature_algorithms` sets `extensionAlert`
-to `missing_extension`, and one with an extension the client knows from
-other messages, or the same one twice, to `illegal_parameter`. Any other
-extension, `certificate_authorities` among them, is ignored: §4.3.2 has a
+Reads a CertificateRequest body (§4.3.2) into `view`: its context's length,
+which the client requires to be 0, and whether its `signature_algorithms`
+lists the scheme the client signs with. A request without
+`signature_algorithms` sets `extensionAlert` to `missing_extension`, and one
+with an extension this module knows from other messages, or the same one
+twice, to `illegal_parameter`. Any other extension, `certificate_authorities` among them, is ignored: §4.3.2 has a
 client ignore what it does not recognise.
 
 ```ts
@@ -1518,9 +1511,10 @@ A fresh string, one character for each byte read. Every caller in
 
 ### tlsWriteCertificate
 
-Writes a server's Certificate (§4.4.2) at `out[at]` and answers where it
+Writes a Certificate (§4.4.2), either side's, at `out[at]` and answers where it
 ends: an empty request context, then each DER certificate of `chain`, leaf
-first, with no extensions of its own.
+first, with no extensions of its own. An empty `chain` is how a client says
+it has none to send (§4.4.2.3).
 
 ```ts
 const tlsWriteCertificate: (
@@ -1654,54 +1648,6 @@ How many bytes the hash is: the suite's hash length.
 
 Where the content ends in `out`: `at` plus 98 plus `len`, written or not; -1
   when `at` is negative, the window is outside `transcriptHash`, or the end would pass 2^30 - 1.
-
-</scalar-field>
-
-### tlsWriteClientCertificate
-
-Writes a client's Certificate (§4.4.2) at `out[at]` and answers where it
-ends: the CertificateRequest's `context` echoed, then each DER certificate
-of `chain`, leaf first, with no extensions of its own. An empty `chain`
-is how a client says it has none to send (§4.4.2.3).
-
-```ts
-const tlsWriteClientCertificate: (
-  out: u8[],
-  at: i32,
-  context: u8[],
-  chain: u8[][],
-) => i32
-```
-
-<scalar-field name="out" type="u8[]" required>
-
-The array to write into; a byte that would land outside it is dropped, so an empty one measures.
-
-</scalar-field>
-
-<scalar-field name="at" type="i32" required>
-
-Where the message, handshake header first, starts in `out`.
-
-</scalar-field>
-
-<scalar-field name="context" type="u8[]" required>
-
-The `certificate_request_context` of the request answered, 0 to 255 bytes.
-
-</scalar-field>
-
-<scalar-field name="chain" type="u8[][]" required>
-
-The DER certificates, leaf first, each written as it is; empty sends none.
-
-</scalar-field>
-
-<scalar-field name="returns" type="i32">
-
-Where the message ends in `out`: `at` plus its length, written or not; -1 when `at` is
-  negative, the end would pass 2^30 - 1, or a vector is longer than its length field holds
-  (`tlsPutLength`): the context past 255 bytes, a certificate or the whole list past 2^24 - 1.
 
 </scalar-field>
 
@@ -2433,8 +2379,7 @@ class TlsServerFlightView
 | `certificatesAt: i32` | Certificate's `certificate_list`, every entry in it, and how many there are. |
 | `certificatesLength: i32` | The `certificate_list` window's length in bytes. |
 | `compression: i32` | `legacy_compression_method`, which must be 0 (§4.1.3). |
-| `contextAt: i32` | Where a Certificate's or CertificateRequest's `certificate_request_context` starts in `data`. |
-| `contextLength: i32` | The context's length in bytes: a server's Certificate must have none (§4.4.2); a CertificateRequest's is echoed (§4.3.2). |
+| `contextLength: i32` | The length of a CertificateRequest's or Certificate's `certificate_request_context`, which must be empty in a handshake (§4.3.2, §4.4.2). |
 | `cookieAt: i32` | A HelloRetryRequest's `cookie`, which the second ClientHello echoes (§4.2.2). |
 | `cookieLength: i32` | The cookie's length in bytes, 0 when none was sent. |
 | `extensionAlert: i32` | 0 when the extensions are ones this message may carry, else `illegal_parameter` or `unsupported_extension`. |

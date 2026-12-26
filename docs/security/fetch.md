@@ -707,12 +707,12 @@ run as `link/net_http_fetch_tls_client_cert`, and the `fetch-client-cert:` ones
 in `tests/suite/net.js`.
 
 - **A pair that cannot be used fails the fetch before any connection.** One path
-  without the other, a file that cannot be read, an encrypted key, a key on
-  another curve and a key that is not the certificate's are each
+  without the other, a file that cannot be read, a chain file with no
+  certificate in it, an encrypted key, a key on another curve and a key that is not the certificate's are each
   `HTTP_E_CLIENT_CERT` from both clients, and the server sees no connection
   (`a certificate with no key`, `a key with no certificate`, `no certificate
   file`, `no key file`, `an encrypted key`, `a P-384 key`, `another
-  certificate's key`, each with `: and neither connected`). So a typing mistake
+  certificate's key`, `a chain file with no certificate`, each with `: and neither connected`). So a typing mistake
   is never a fetch made without the certificate.
 - **A server that requires one gets it, and one that asks is told there is
   none.** OpenSSL under `-Verify` takes the certificate from both clients
@@ -727,19 +727,25 @@ in `tests/suite/net.js`.
 - **A kept connection belongs to its pair.** `FetchSyncClient` uses one again
   for the same two paths (`the same pair reuses the connection`) and opens a new
   one for another pair or for none (`another pair opens a connection of its
-  own`, `and so does no pair, after one`), so a request is not sent as a client
-  its options no longer name. It compares the paths, not the files: a pair
-  replaced under the same names is read again after `close()` (`a closed client
-  reads its pair again`).
+  own`, `and so does no pair, after one`, `a key changed alone is read, and
+  refused`, `and so is a certificate changed alone`), so a request is not sent
+  as a client its options no longer name. It compares the paths, not the files: a pair
+  replaced under the same names is read again after `close()` (`an open client
+  keeps the pair it read`, `a closed one reads the files again`).
 - **An http fetch does not read the files** (`an http fetch does not read the
   pair: FetchSyncClient`, `: fetch`).
 
 The key is held as a `Secret` and wiped with the client or the async fetch that
-read it. That wipe is read from the code: no check here can see the key. The
-PEM text it was parsed from is a string, which nothing can wipe
-([X509-7](crypto-x509.md)). A server learns the certificate, and so who the
+read it. That `close()` wipes it is checked: a client used again with the same
+pair reads the files anew (`a closed one reads the files again`). The wipes at
+the end of an async fetch and inside the load are read from the code: no check
+here can see those keys. The PEM text a key was parsed from is a string, which
+nothing can wipe ([X509-7](crypto-x509.md)).
+
+A server learns the certificate, and so who the
 client is, whenever it asks, once it has proved itself: the TLS client sends it
-encrypted and only after the server is authenticated.
+encrypted and only after the server is authenticated. An `outbound` policy does
+not change that: a host it allows is offered the certificate like any other.
 
 **The async fetch's checks** are `link/net_fetch_async`,
 `link/net_fetch_async_overlap`, `link/net_fetch_async_policy`,

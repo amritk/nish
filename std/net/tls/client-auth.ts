@@ -36,7 +36,8 @@ const keyIsFor = (key: Secret<u8[]>, point: u8[]): boolean => {
 
 /**
  * The client certificate in `chainPem` and `keyPem`, or `null` when the chain
- * holds no certificate or a malformed one, or when the key is encrypted, is
+ * holds no certificate or a malformed one, or is too long for one Certificate
+ * message (`TlsClientCertificate.sendable`), or when the key is encrypted, is
  * not a P-256 key, or is not the first certificate's.
  *
  * Validity dates, key usage and who issued the chain are not checked: they
@@ -68,5 +69,9 @@ export const tlsClientCertificateFromPem = (
   }
   const own: TlsClientCertificate | null = keyIsFor(key, point) ? new TlsClientCertificate(chain, key) : null
   wipe(key)
+  if (own !== null && !own.sendable()) {
+    own.wipe()
+    return null
+  }
   return own
 }

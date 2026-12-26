@@ -248,8 +248,9 @@ export const HTTP_E_CANCELLED: i32 = 18
 export const HTTP_E_CONTENT_CODING: i32 = 19
 /**
  * `clientCertPemPath` and `clientKeyPemPath` give no certificate an https
- * fetch can use: one is set without the other, a file does not read, or the
- * key is encrypted, is not P-256, or is not the first certificate's.
+ * fetch can use: one is set without the other, a file does not read, the
+ * chain holds no certificate, a malformed one or more than one TLS message
+ * does, or the key is encrypted, is not P-256, or is not the first certificate's.
  */
 export const HTTP_E_CLIENT_CERT: i32 = 20
 
@@ -2946,7 +2947,7 @@ class HttpClientOwn {
     if (this.certificate === null) {
       fault.fail(
         HTTP_E_CLIENT_CERT,
-        `${keyPath} holds no unencrypted P-256 key for the first certificate in ${certPath}`
+        `${certPath} and ${keyPath} are not a certificate chain and its unencrypted P-256 key`
       )
       return false
     }

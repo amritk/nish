@@ -134,7 +134,7 @@ import {
   tlsCopyWindow,
   tlsWindowString,
   tlsWriteCertificateVerify,
-  tlsWriteClientCertificate,
+  tlsWriteCertificate,
   tlsWriteClientHello,
   tlsWriteFinished,
 } from "nish/net/tls/codec"
@@ -221,6 +221,9 @@ const copyKey = (bytes: u8[]): u8[] => {
   return copy
 }
 
+/** How many bytes `key` holds, for `expose` to run on it. */
+const keyLength = (key: u8[]): i32 => toI32(key.length)
+
 /**
  * The certificate a client proves itself with: its chain and the P-256 key
  * of the leaf. `nish/net/tls/client-auth` reads one from PEM. It holds a
@@ -234,9 +237,9 @@ export class TlsClientCertificate {
   readonly key: Secret<u8[]>
 
   /**
-   * A certificate to send. Nothing is checked here: `TlsClient`'s constructor
-   * refuses an empty chain, an empty certificate or a key that is not 32
-   * bytes, and a key that is not the leaf's is left for the server to refuse.
+   * A certificate to send. Nothing is checked here: `sendable` says whether
+   * `TlsClient` takes it, and a key that is not the leaf's is left for the
+   * server to refuse.
    *
    * @param chain The DER certificates, leaf first.
    * @param key The leaf's P-256 private key; copied, so the caller still wipes its own.
@@ -244,6 +247,29 @@ export class TlsClientCertificate {
   constructor(chain: u8[][], key: Secret<u8[]>) {
     this.chain = chain
     this.key = secret(expose(key, copyKey))
+  }
+
+  /**
+   * Whether a client can send it, which `TlsClient` requires of its
+   * configuration.
+   *
+   * @returns False when the chain is empty or has an empty certificate, when its Certificate message
+   *   would be longer than the 65,536 bytes a handshake message holds here, or when the key is not 32 bytes.
+   */
+  sendable(): boolean {
+    for (const certificate of this.chain) {
+      if (toI32(certificate.length) === 0) {
+        return false
+      }
+    }
+    const none: u8[] = []
+    const end: i32 = tlsWriteCertificate(none, TLS_CLIENT_FROM, this.chain)
+    return (
+      toI32(this.chain.length) > 0 &&
+      end > 0 &&
+      end <= TLS_MAX_HANDSHAKE_MESSAGE + 4 &&
+      expose(this.key, keyLength) === P256_SCALAR_SIZE
+    )
   }
 
   /** Zeroes the key. A handshake that has yet to sign with it then fails. */
@@ -371,33 +397,6 @@ const tlsClientIsAscii = (text: string): boolean => {
   return true
 }
 
-/** How many bytes `key` holds, for `expose` to run on it. */
-const keyLength = (key: u8[]): i32 => toI32(key.length)
-
-/**
- * Whether `config`'s client certificate can be sent: none at all, or a P-256 key's 32 bytes with a
- * chain of at least one certificate, none empty, whose message is within what a handshake message holds.
- */
-const certificateFits = (config: TlsClientConfig): boolean => {
-  const own: TlsClientCertificate | null = config.clientCertificate
-  if (own === null) {
-    return true
-  }
-  for (const certificate of own.chain) {
-    if (toI32(certificate.length) === 0) {
-      return false
-    }
-  }
-  const none: u8[] = []
-  const end: i32 = tlsWriteClientCertificate(none, TLS_CLIENT_FROM, none, own.chain)
-  return (
-    toI32(own.chain.length) > 0 &&
-    end > 0 &&
-    end <= TLS_MAX_HANDSHAKE_MESSAGE + 4 &&
-    expose(own.key, keyLength) === P256_SCALAR_SIZE
-  )
-}
-
 /**
  * Whether `config` can be offered: suites and groups non-empty and known, the
  * share's group among the groups, every ALPN protocol 1 to 255 bytes, a
@@ -425,10 +424,11 @@ const tlsClientConfigFits = (config: TlsClientConfig): boolean => {
       return false
     }
   }
+  const own: TlsClientCertificate | null = config.clientCertificate
   return (
     toI32(config.serverName.length) <= TLS_CLIENT_SERVER_NAME_MAX &&
     tlsClientIsAscii(config.serverName) &&
-    certificateFits(config)
+    (own === null || own.sendable())
   )
 }
 
@@ -497,8 +497,6 @@ export class TlsClient {
   private signature: u8[]
   /** A transcript hash on its way into the schedule: HashLen bytes of it. */
   private hashes: u8[]
-  /** The CertificateRequest's `certificate_request_context`, which the client's Certificate echoes. */
-  private requestContext: u8[]
   /** The ALPN protocol the server chose, one of the configuration's, or empty. */
   alpnChosen: string = ""
   /** Which of the negotiated pool's secrets are known: bit `1 << TLS_SECRET_*` for each, as `TlsServer.held`. */
@@ -588,7 +586,6 @@ export class TlsClient {
     this.content = []
     this.signature = []
     this.hashes = new Array<u8>(SHA384_SIZE)
-    this.requestContext = []
     this.shareGroup = config.shareGroup
     if (
       toI32(this.clientRandom.length) !== TLS_RANDOM_SIZE ||
@@ -1342,7 +1339,7 @@ export class TlsClient {
     return 0
   }
 
-  /** A CertificateRequest (§4.3.2): what the answer needs is kept until the server's Finished, after which it is sent. */
+  /** A CertificateRequest (§4.3.2): its context must be empty. What the answer needs is kept until the server's Finished, after which it is sent. */
   private handleCertificateRequest(length: i32): i32 {
     const view: TlsServerFlightView = this.view
     tlsReadCertificateRequest(view, this.input, 4, length)
@@ -1352,9 +1349,11 @@ export class TlsClient {
     if (view.extensionAlert !== 0) {
       return view.extensionAlert
     }
+    if (view.contextLength !== 0) {
+      return TLS_ALERT_ILLEGAL_PARAMETER
+    }
     this.requested = true
     this.requestAcceptsP256 = view.acceptsP256
-    this.requestContext = tlsCopyWindow(view.data, view.contextAt, view.contextLength)
     return this.hashMessage(length) ? 0 : TLS_ALERT_INTERNAL_ERROR
   }
 
@@ -1400,8 +1399,8 @@ export class TlsClient {
   }
 
   /**
-   * Answers the CertificateRequest: a Certificate (§4.4.2) that echoes its
-   * context, and a CertificateVerify (§4.4.3) over the transcript through it.
+   * Answers the CertificateRequest: a Certificate (§4.4.2), and a
+   * CertificateVerify (§4.4.3) over the transcript through it.
    * The Certificate is empty, with no CertificateVerify, when the
    * configuration has no chain or the server does not take the one scheme
    * the client signs with. False when the key does not sign.
@@ -1411,13 +1410,13 @@ export class TlsClient {
     const chain: u8[][] = own === null ? [] : own.chain
     const none: u8[] = []
     const at: i32 = this.outputHandshakeLength
-    const certificateEnd: i32 = tlsWriteClientCertificate(none, at, this.requestContext, chain)
+    const certificateEnd: i32 = tlsWriteCertificate(none, at, chain)
     // The configuration's check keeps this near one handshake message's 65,540 bytes.
     if (certificateEnd < 0 || certificateEnd > 1073741823) {
       return false
     }
     this.reserveHandshake(certificateEnd + TLS_CLIENT_CERTIFICATE_VERIFY_MAX + TLS_CLIENT_FINISHED_MAX)
-    tlsWriteClientCertificate(this.outputHandshake, at, this.requestContext, chain)
+    tlsWriteCertificate(this.outputHandshake, at, chain)
     if (!this.sent(TLS_LEVEL_HANDSHAKE, at, certificateEnd)) {
       return false
     }

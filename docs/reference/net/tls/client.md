@@ -239,9 +239,10 @@ class TlsClientCertificate
 
 | Member | |
 | --- | --- |
-| `new TlsClientCertificate(chain: u8[][], key: Secret<u8[]>)` | A certificate to send. Nothing is checked here: `TlsClient`'s constructor refuses an empty chain, an empty certificate or a key that is not 32 bytes, and a key that is not the leaf's is left for the server to refuse. |
+| `new TlsClientCertificate(chain: u8[][], key: Secret<u8[]>)` | A certificate to send. Nothing is checked here: `sendable` says whether `TlsClient` takes it, and a key that is not the leaf's is left for the server to refuse. |
 | `chain: u8[][]` | The DER certificates, leaf first, as they are sent; kept, not copied. |
 | `readonly key: Secret<u8[]>` | The leaf's P-256 private key, 32 bytes big-endian. |
+| `sendable(): boolean` | Whether a client can send it, which `TlsClient` requires of its configuration. |
 | `wipe(): void` | Zeroes the key. A handshake that has yet to sign with it then fails. |
 
 ### TlsClientConfig

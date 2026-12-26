@@ -296,8 +296,9 @@ export const main = (): number => {
 ```
 
 `tlsClientCertificateFromPem` takes your certificate first and each issuer
-after it, and an unencrypted P-256 key. It answers `null` when the key is
-encrypted, is another kind of key or is not the first certificate's. It does
+after it, and an unencrypted P-256 key. It answers `null` when the chain
+holds no certificate, a malformed one, or too many for one TLS message (65,536
+bytes), or when the key is encrypted, is another kind of key or is not the first certificate's. It does
 not check the certificate's dates or issuer, which the server judges. The
 certificate is yours: one can serve many connections, and you call `wipe()`
 after the last handshake that may send it.

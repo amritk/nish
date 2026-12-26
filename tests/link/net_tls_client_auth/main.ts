@@ -47,6 +47,15 @@ const taken = (t: Suite, name: string, chainPem: string, keyPem: string): void =
   t.eqStr(`${name}: wiped`, secretHex(own.key), NO_KEY);
 };
 
+/** A chain file of `count` copies of `CERT_A`. */
+const chainOf = (count: i32): string => {
+  const certificates: string[] = [];
+  for (let i: i32 = 0; i < count; i++) {
+    certificates.push(CERT_A);
+  }
+  return certificates.join("\n");
+};
+
 const refused = (t: Suite, name: string, chainPem: string, keyPem: string): void => {
   t.ok(name, tlsClientCertificateFromPem(chainPem, keyPem) === null);
 };
@@ -56,6 +65,14 @@ export const main = (): i32 => {
   taken(t, "a SEC 1 key", CERT_A, KEY_A);
   taken(t, "a PKCS #8 key", CERT_A, KEY_A_PKCS8);
   taken(t, "a chain of two, the second on P-384", `${CERT_A}\n${CERT_C}`, KEY_A);
+  // A message holds 65,536 bytes: four, then three and two around each certificate.
+  let der: i32 = 0;
+  for (const certificate of x509ParseChain(CERT_A) ?? []) {
+    der = toI32(certificate.der.length);
+  }
+  const most: i32 = toI32((65536 - 4) / (der + 5));
+  taken(t, "the longest chain of its certificate", chainOf(most), KEY_A);
+  refused(t, "a chain one certificate longer", chainOf(most + 1), KEY_A);
   refused(t, "no certificate", "", KEY_A);
   refused(t, "a key where the chain goes", KEY_A, KEY_A);
   refused(t, "a certificate cut short", CERT_A.slice(0, 200), KEY_A);

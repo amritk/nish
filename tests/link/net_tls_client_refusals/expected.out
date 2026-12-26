@@ -232,6 +232,24 @@ PASS  a CertificateRequest with signature_algorithms twice: keeps its alert
 PASS  a CertificateRequest with an ALPN extension
 PASS  a CertificateRequest with an ALPN extension: failed
 PASS  a CertificateRequest with an ALPN extension: keeps its alert
+PASS  a CertificateRequest with extension 41
+PASS  a CertificateRequest with extension 41: failed
+PASS  a CertificateRequest with extension 41: keeps its alert
+PASS  a CertificateRequest with extension 42
+PASS  a CertificateRequest with extension 42: failed
+PASS  a CertificateRequest with extension 42: keeps its alert
+PASS  a CertificateRequest with extension 45
+PASS  a CertificateRequest with extension 45: failed
+PASS  a CertificateRequest with extension 45: keeps its alert
+PASS  a CertificateRequest with extension 28
+PASS  a CertificateRequest with extension 28: failed
+PASS  a CertificateRequest with extension 28: keeps its alert
+PASS  a CertificateRequest with extension 57
+PASS  a CertificateRequest with extension 57: failed
+PASS  a CertificateRequest with extension 57: keeps its alert
+PASS  a CertificateRequest with a context
+PASS  a CertificateRequest with a context: failed
+PASS  a CertificateRequest with a context: keeps its alert
 PASS  a CertificateRequest with half a scheme
 PASS  a CertificateRequest with half a scheme: failed
 PASS  a CertificateRequest with half a scheme: keeps its alert
@@ -292,4 +310,4 @@ PASS  a wiped client: failed
 PASS  a wiped client: keeps its alert
 PASS  a secret pool of a negative hash length: no client Finished
 PASS  a secret pool of a negative hash length: no CertificateVerify input
-tls client refusals: 294 passed, 0 failed, 0 skipped
+tls client refusals: 312 passed, 0 failed, 0 skipped
