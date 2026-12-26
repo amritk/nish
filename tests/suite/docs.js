@@ -1295,9 +1295,9 @@ export const playgroundSections = async () => {
         serveAnswers === null ? `signal ${served.signal}\n${shown(served)}` : JSON.stringify(serveAnswers)
       )
 
-      // The deployed site: Cloudflare Pages serves dist/ with dist/_headers,
+      // The deployed site: a Cloudflare Worker serves dist/ with dist/_headers,
       // joins what two matching rules give one header, answers a missing path
-      // with index.html unless there is a 404.html, and refuses a file over
+      // with 404.html (playground/wrangler.jsonc), and refuses a file over
       // 25 MiB. `/` and a path with no file are asked for as well as each file.
       const { headersFor, parseHeaders } = await import("../../examples/gfx/demos/headers.mjs")
       const headersFile = path.join(dist, "_headers")
@@ -1331,12 +1331,12 @@ export const playgroundSections = async () => {
       )
       const tooLarge = shipped.filter((file) => fs.statSync(path.join(dist, file)).size > 25 * 1024 * 1024)
       check(
-        `${name}: no file of dist/ is over the 25 MiB Cloudflare Pages takes`,
+        `${name}: no file of dist/ is over the 25 MiB Cloudflare takes`,
         shipped.length > 100 && tooLarge.length === 0,
         `over: ${tooLarge.map((file) => `${file} (${fs.statSync(path.join(dist, file)).size})`).join(" ")}`
       )
       check(
-        `${name}: dist/ has a 404.html, so a missing path is not answered with the page`,
+        `${name}: dist/ has the 404.html a missing path is answered with`,
         shipped.includes("404.html"),
         `top level: ${shipped.filter((file) => !file.includes("/")).join(" ")}`
       )
