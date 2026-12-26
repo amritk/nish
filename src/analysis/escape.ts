@@ -1768,10 +1768,7 @@ class EscapeAnalysis {
     const program = this.unit.program
     const callee = program.nodeCallees[node.id]
     if (callee !== null) {
-      return (
-        this.table.passesResultByValue(callee.returnType, callee.resultAbi(this.table)) &&
-        !answersMaybe(program, this.table, node)
-      )
+      return this.table.passesResultByValue(callee.returnType, callee.resultAbi(this.table))
     }
     return isResultConstructorCall(program, this.table, node)
   }
@@ -2600,11 +2597,7 @@ class PassWalk {
   answersInRegister(expr: Node): boolean {
     const e = unwrapParens(expr)
     const callee: FunctionSig | null = e.kind === NodeKind.Call ? this.unit.program.nodeCallees[e.id] : null
-    return (
-      callee !== null &&
-      this.table.passesResultByValue(callee.returnType, callee.resultAbi(this.table)) &&
-      !answersMaybe(this.unit.program, this.table, e)
-    )
+    return callee !== null && this.table.passesResultByValue(callee.returnType, callee.resultAbi(this.table))
   }
 
   /** A call of `callee` in the pass, at `node`. */

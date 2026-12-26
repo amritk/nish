@@ -5,7 +5,8 @@ interface Item {
 }
 
 export const main = (): number => {
-  const items: Item[] = [{ price: 1.5 }]
+  const paid: f64 = 2
+  const items: Item[] = [{ price: paid }]
   console.log(`${items.reduce((sum, item) => sum + item.price, 0)}`)
   return 0
 }

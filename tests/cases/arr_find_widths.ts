@@ -23,7 +23,7 @@ export const main = (): number => {
   console.log(none === undefined ? "none" : `${none}`)
   const packed = new Float64Array(3)
   packed[2] = 1.5
-  const p = packed.find((x) => x > 1)
+  const p: f64 | undefined = packed.find((x) => x > 1)
   console.log(p === undefined ? "none" : `${p}`)
   return 0
 }

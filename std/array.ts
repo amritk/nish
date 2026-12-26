@@ -398,11 +398,7 @@ export const reduce = <T, A>(xs: readonly T[], f: (acc: A, x: T) => A, init: A):
  * @param init the accumulator of the first call.
  * @returns what the last call of `f` answered.
  */
-export const reduceIndexed = <T, A>(
-  xs: readonly T[],
-  f: (acc: A, x: T, i: number) => A,
-  init: A
-): A => {
+export const reduceIndexed = <T, A>(xs: readonly T[], f: (acc: A, x: T, i: number) => A, init: A): A => {
   let acc = init
   const n = xs.length
   for (let i: number = 0; i < n && i < xs.length; i++) {

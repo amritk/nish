@@ -55,8 +55,8 @@ export const cArrayField = (program: CheckedProgram, table: TypeTable, receiver:
 }
 
 /**
- * Whether the `??` `coalesce` defaults a maybe (`m.get(k)`, or a `const` bound
- * to one) rather than a `T | null`. A `const` bound to `get` is a maybe even
+ * Whether the `??` `coalesce` defaults a maybe (`m.get(k)`, `xs.find(f)`, or a
+ * `const` bound to one) rather than a `T | null`. Such a `const` is a maybe even
  * where a test has narrowed it, as the checker's `maybeOperand` reads it, so
  * the local's own type decides, and the checker, the emitter and the escape
  * analysis all read the same answer.
@@ -70,8 +70,10 @@ export const coalescesMaybe = (program: CheckedProgram, table: TypeTable, coales
 /**
  * Whether `call` answers a maybe (`m.get(k)`, `xs.find(f)`). A `find` over
  * scalars calls a template that answers a `Result`, but the call reads that
- * answer where it stands (`emitMaybe`), so no analysis may count an object the
- * caller builds for it as it does for any other `Result` in a register.
+ * answer where it stands (`emitMaybe`), so the escape analysis counts no
+ * object the caller builds for it, as it does for any other `Result` in a
+ * register. Counting one would give a loop that only searches an arena scope
+ * with nothing to release.
  */
 export const answersMaybe = (program: CheckedProgram, table: TypeTable, call: Node): boolean =>
   table.isMaybe(program.nodeTypes[call.id])

@@ -95,7 +95,6 @@ import {
   rootsHoldNoPointer,
 } from "./escape"
 import {
-  answersMaybe,
   arrayMethodName,
   builtinNameOf,
   isArrayWriteMethod,
@@ -5132,10 +5131,7 @@ class FactCollector {
       // call has to be reported here, because the callee no longer makes it.
       const callee = program.nodeCallees[node.id]
       if (callee !== null) {
-        if (
-          table.passesResultByValue(callee.returnType, callee.resultAbi(table)) &&
-          !answersMaybe(program, table, node)
-        ) {
+        if (table.passesResultByValue(callee.returnType, callee.resultAbi(table))) {
           if (!this.facts.isStackSite(node)) {
             this.facts.callees.add("nish_alloc_struct")
           }

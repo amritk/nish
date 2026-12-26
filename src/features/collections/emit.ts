@@ -581,7 +581,7 @@ export const emitLibraryCopies = (emitter: Emitter, library: CheckedProgram, sig
   emitter.program = own
 }
 
-// ---- `m.get(k)` and `xs.find(f)`: a maybe, as two SSA values --------------------------------------
+// ---- `m.get(k)` and `xs.find(f)`: a maybe, as two SSA values ---------------------
 
 /**
  * A maybe as the emitter holds it: two SSA values, the probe's found bit and
@@ -629,8 +629,8 @@ export const valueReaderOf = (probe: FunctionSig): FunctionSig | null => {
  */
 const emitFind = (emitter: Emitter, call: Node): MaybeParts => {
   const fn = emitter.fn
-  const table = emitter.table
   const answer = emitter.emitExpression(call)
+  const table = emitter.table
   const elem = table.refOf(emitter.program.nodeTypes[call.id])
   const callee = emitter.program.nodeCallees[call.id]
   if (callee === null) {
@@ -682,9 +682,7 @@ const loadResultField = (
 ): string => {
   const ty = `%struct.${struct}`
   const llvm = emitter.llvm(type)
-  const ptr = emitter.fn.emitValue(
-    `getelementptr inbounds ${ty}, ${ty}* ${receiver}, i32 0, i32 ${index}`
-  )
+  const ptr = emitter.fn.emitValue(`getelementptr inbounds ${ty}, ${ty}* ${receiver}, i32 0, i32 ${index}`)
   return emitter.fn.emitValue(`load ${llvm}, ${llvm}* ${ptr}${emitter.alignSuffix(type)}`)
 }
 
@@ -716,7 +714,9 @@ const emitMaybe = (emitter: Emitter, maybe: Node): MaybeParts => {
   }
   const probe = emitter.program.nodeCallees[expr.id]
   if (expr.kind !== NodeKind.Call || probe === null) {
-    process.exit(internalErrorFor("emitter: a maybe that is neither `get`, `find` nor a `const`", emitter.opts.json))
+    process.exit(
+      internalErrorFor("emitter: a maybe that is neither `get`, `find` nor a `const`", emitter.opts.json)
+    )
   }
   const receiver = emitter.emitExpression(expr.children[0].children[0])
   const key = emitter.emitExpression(expr.children[1].children[0])

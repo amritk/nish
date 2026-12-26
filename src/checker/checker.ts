@@ -711,7 +711,8 @@ export class Checker {
 
   /**
    * `xs.map(f)`, `xs.filter(f)`, `xs.some(f)`, `xs.every(f)`, `xs.find(f)`,
-   * `xs.findIndex(f)`, `xs.forEach(f)`, `xs.reduce(f, init)` and `xs.slice(...)` are `std/array.ts`'s templates: a module that calls a
+   * `xs.findIndex(f)`, `xs.forEach(f)`, `xs.reduce(f, init)` and
+   * `xs.slice(...)` are `std/array.ts`'s templates: a module that calls a
    * method of one of those names is given an import of each template the call
    * may become, under `arrayMethodLocal`'s dotted name, and `checkArrayMethod`
    * checks the call as one to the template that fits. The scan is syntax, so a

@@ -672,11 +672,6 @@ const inlineArrayWrite = (program: CheckedProgram, table: TypeTable, node: Node,
           : `calls \`${m.what}\``
       }
     }
-    if (callee.kind === NodeKind.Member && isArrayWriteMethod(callee.text)) {
-      if (inlineArrayElement(program, table, callee.children[0]) === elem) {
-        return `calls \`${rootText(program, table, callee.children[0])}.${callee.text}(...)\``
-      }
-    }
   }
   for (const child of node.children) {
     const inside = inlineArrayWrite(program, table, child, elem)
@@ -691,8 +686,8 @@ const inlineArrayWrite = (program: CheckedProgram, table: TypeTable, node: Node,
  * `inlineArrayWrite` for a callback that is a named function, whose body may
  * not have been checked yet and so has no types to ask: any store to an element
  * and any call of a method that writes an array counts, whatever the array
- * holds. Such a function captures nothing, so the only arrays it reaches are
- * module-level ones and its own.
+ * holds. Such a function captures nothing, but it may reach the array through
+ * an object that module storage holds.
  */
 const spelledArrayWrite = (node: Node): string => {
   if (node.kind === NodeKind.Binary && writesLeft(node.text)) {
@@ -739,7 +734,7 @@ const checkFind = (
   scope: Scope
 ): i32 => {
   const elem = ctx.table.refOf(receiver)
-  const byReference = ctx.table.isPointer(elem) && !ctx.table.isNullable(elem)
+  const byReference = ctx.table.isPointer(elem)
   if (!byReference && !ctx.table.scalarPayload(elem)) {
     const spelled = ctx.table.typeName(elem)
     ctx.errorAtProperty(
@@ -755,7 +750,7 @@ const checkFind = (
   }
   const inline = inlineArrayElement(ctx.program, ctx.table, array)
   const callee = ctx.program.nodeCallees[call.id]
-  const instance: Instantiation | null = callee === null ? null : callee.instance
+  const instance: Instantiation | null = callee?.instance ?? null
   if (inline !== "" && instance !== null) {
     for (const fn of instance.functionArgs) {
       const write =

@@ -45,7 +45,8 @@ export const main = (): i32 => {
 Those — `length` (read-only), `push`, `pop`, `indexOf` and `join` (on a
 `string[]` only) — with `set` and `fill` on arrays of numbers, `sort`,
 `map`, `filter`, `forEach`, `some`, `every`, `find`, `findIndex`, `reduce` and
-`slice` (below), are every array method there is. There is no spread. Write the loop, or a function that takes
+`slice` (below), are every array method there is. There is no spread. Write the
+loop, or a function that takes
 [a function argument](functions.md#passing-a-function-to-a-function).
 
 `const` fixes the binding, not the contents: `primes.push(11)` and
