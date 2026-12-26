@@ -780,6 +780,31 @@ const spelledArrayWrite = (node: Node): string => {
 }
 
 /**
+ * Refuse the callback `decl` of a `find`, given as `arg`, when it may write an
+ * array whose elements are `elem` stored inline, and answer whether it did.
+ * `checked` says that its body's types are this module's (see
+ * `spelledArrayWrite`). The message is built here rather than in `checkFind`'s
+ * loop because it is built once, on the way out of that loop.
+ */
+const refuseInlineWrite = (
+  ctx: CheckContext,
+  arg: Node,
+  decl: Node,
+  checked: boolean,
+  elem: string
+): boolean => {
+  const write = checked ? inlineArrayWrite(ctx.program, ctx.table, decl, elem) : spelledArrayWrite(decl)
+  if (write === "") {
+    return false
+  }
+  ctx.error(
+    arg,
+    `The callback of \`find\` ${write}, and the array holds its records inline: \`find\` answers a reference to the element, which that would overwrite or move; use \`findIndex\`, or change the array after the call`
+  )
+  return true
+}
+
+/**
  * `xs.find(f)`: a call of one of `std/array.ts`'s four `find` templates, whose
  * answer is `T | undefined`, the maybe type `Map.get` answers (WP32), and which
  * is refused everywhere that one is. The template answers `T | null` for an
@@ -822,15 +847,7 @@ const checkFind = (
   if (inline !== "" && instance !== null) {
     const written = unwrapParens(args.children[1])
     for (const fn of instance.functionArgs) {
-      const write =
-        fn.decl === written
-          ? inlineArrayWrite(ctx.program, ctx.table, fn.decl, inline)
-          : spelledArrayWrite(fn.decl)
-      if (write !== "") {
-        ctx.error(
-          args.children[1],
-          `The callback of \`find\` ${write}, and the array holds its records inline: \`find\` answers a reference to the element, which that would overwrite or move; use \`findIndex\`, or change the array after the call`
-        )
+      if (refuseInlineWrite(ctx, args.children[1], fn.decl, fn.decl === written, inline)) {
         return T_ERROR
       }
     }

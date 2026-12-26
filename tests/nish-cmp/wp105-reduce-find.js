@@ -35,6 +35,7 @@ const LOADS_ARRAY_MODULE = {
   "tests/link/net_http2_end_stream_h2c/main.ts": ["main.mjs"],
   "tests/link/net_http3_file_date/main.ts": ["main.mjs"],
   "tests/link/net_http3_file_date_f64/main.ts": ["main.mjs"],
+  "tests/link/net_relay_no_poll/main.ts": ["main.mjs"],
   "tests/cases/ui_app_measure/main.ts": ["dirty.ll", "layout.ll", "node.ll"],
   "tests/cases/ui_app_present/main.ts": ["dirty.ll", "layout.ll", "node.ll"],
   "tests/cases/ui_paint_list/main.ts": ["dirty.ll", "layout.ll", "node.ll", "signals.ll"],

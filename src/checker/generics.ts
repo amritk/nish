@@ -3291,7 +3291,8 @@ export const captureOuter = (ctx: CheckContext, expr: Node, name: string): Local
  * is bound, and answer `false` for the caller to return. The message is built
  * here rather than in `matchFunctionArguments`'s loop because it is built once,
  * on the way out of that loop: the diagnostic keeps it, and no pass continues
- * after it, so there is nothing for a pass to leave behind.
+ * after it, so there is nothing for a pass to leave behind. `foldStart` asks
+ * for `foldStartText`'s advice on the end of it.
  */
 const refuseResolvedMismatch = (
   ctx: CheckContext,
@@ -3302,8 +3303,9 @@ const refuseResolvedMismatch = (
   names: string[],
   types: i32[],
   returnType: i32,
-  hint: string
+  foldStart: boolean
 ): boolean => {
+  const hint = foldStart ? foldStartText(ctx.table, fn.returnType) : ""
   const wanted = functionTypeText(ctx.table, names, types, returnType)
   refuseOnce(ctx, arg, `${mismatchMessage(ctx.table, lead, fn, param, wanted)}${hint}`)
   return false
@@ -3368,8 +3370,6 @@ const matchFunctionArguments = (
           types,
           returnType,
           isReduceTemplate(template) && isFoldStart(fn.returnType) && fn.returnType !== returnType
-            ? foldStartText(table, fn.returnType)
-            : ""
         )
       }
       k = k + 1
