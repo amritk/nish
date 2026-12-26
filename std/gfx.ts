@@ -5801,7 +5801,7 @@ declare function nishgfx_images_unbind(lend: CPtr): void
  * which is nothing when none was.
  */
 // biome-ignore lint/style/useNamingConvention: the C symbol in runtime/gfx/nish-gfx.c, named as std/gpu/sys.ts names the shim's others
-declare function nishgfx_images_levels(): void
+declare function nishgfx_images_levels(): i32
 
 /**
  * The texture rows a window of `width` by `height` pixels lends: enough for

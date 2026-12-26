@@ -2484,7 +2484,7 @@ int32_t nishPageGfxPresent(const int32_t *pixels, uint32_t at, uint32_t n, int32
  * the caller's pixels into the queue while the call runs. */
 void *nishgfx_images_bind(NishGfxDevice *dev);
 void nishgfx_images_unbind(void *lend);
-void nishgfx_images_levels(void);
+int32_t nishgfx_images_levels(void);
 int32_t nishPageGfxImageNew(int32_t image, int32_t width, int32_t height, int32_t layers, int32_t format,
                             int32_t flags);
 int32_t nishPageGfxImageWrite(const uint8_t *pixels, uint32_t at, uint32_t n, int32_t image, int32_t layer, int32_t x,
@@ -2734,9 +2734,10 @@ static WGPUTextureView image_level_view(const NishGfxImage *im, uint32_t layer, 
   return wgpuTextureCreateView(im->texture, &desc);
 }
 
-/* Draws every level of one layer from the one above it. */
-static void image_layer_levels(WGPUCommandEncoder encoder, const NishGfxImage *im, WGPUBindGroupLayout layout,
-                               uint32_t layer) {
+/* Draws every level of one layer from the one above it. The passes it drew. */
+static int32_t image_layer_levels(WGPUCommandEncoder encoder, const NishGfxImage *im, WGPUBindGroupLayout layout,
+                                  uint32_t layer) {
+  int32_t drawn = 0;
   WGPUTextureView above = image_level_view(im, layer, 0);
   for (uint32_t k = 1; k < im->levels && above != NULL; k++) {
     WGPUBindGroupEntry entries[2] = {WGPU_BIND_GROUP_ENTRY_INIT, WGPU_BIND_GROUP_ENTRY_INIT};
@@ -2765,6 +2766,7 @@ static void image_layer_levels(WGPUCommandEncoder encoder, const NishGfxImage *i
         wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
         wgpuRenderPassEncoderEnd(pass);
         wgpuRenderPassEncoderRelease(pass);
+        drawn++;
       }
     }
     if (group != NULL) wgpuBindGroupRelease(group);
@@ -2772,23 +2774,25 @@ static void image_layer_levels(WGPUCommandEncoder encoder, const NishGfxImage *i
     above = level;
   }
   if (above != NULL) wgpuTextureViewRelease(above);
+  return drawn;
 }
 
 /* Makes the smaller levels of every layer written since the last call, and
  * submits them. std/gfx calls it once a frame, after the frame's writes and
  * before its first pass, so any number of writes to a layer makes its levels
- * once. */
-void nishgfx_images_levels(void) {
-  if (image_device == NULL || !image_stale) return;
+ * once. Answers how many levels it drew, which no pixel shows. */
+int32_t nishgfx_images_levels(void) {
+  if (image_device == NULL || !image_stale) return 0;
   WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(image_device->device, NULL);
-  if (encoder == NULL) return;
+  if (encoder == NULL) return 0;
+  int32_t drawn = 0;
   image_stale = 0;
   for (int i = 0; i < IMAGES_MAX; i++) {
     NishGfxImage *im = &images[i];
     if (im->levels < 2) continue;
     WGPUBindGroupLayout layout = wgpuRenderPipelineGetBindGroupLayout(im->shrink, 0);
     for (int32_t layer = 0; layout != NULL && layer < im->layers; layer++) {
-      if (im->stale[layer]) image_layer_levels(encoder, im, layout, (uint32_t)layer);
+      if (im->stale[layer]) drawn += image_layer_levels(encoder, im, layout, (uint32_t)layer);
       im->stale[layer] = 0;
     }
     if (layout != NULL) wgpuBindGroupLayoutRelease(layout);
@@ -2799,6 +2803,7 @@ void nishgfx_images_levels(void) {
     wgpuCommandBufferRelease(commands);
   }
   wgpuCommandEncoderRelease(encoder);
+  return drawn;
 }
 
 /* The placeholder and the sampler, made if they are not yet. */

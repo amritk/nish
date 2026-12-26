@@ -959,8 +959,9 @@ void nishgfx_texture_release(NishGfxTexture *texture);
  *
  * @param device the device it lives on
  * @param filter NISHGFX_FILTER_NEAREST or NISHGFX_FILTER_LINEAR, for
- *   magnifying and minifying both, or NISHGFX_FILTER_COMPARE to compare a
- *   depth texture with a reference, linearly
+ *   magnifying, minifying and between the levels of a texture that has them,
+ *   or NISHGFX_FILTER_COMPARE to compare a depth texture with a reference,
+ *   linearly
  * @returns the sampler, or null for another filter or when the device answers
  *   none
  */
