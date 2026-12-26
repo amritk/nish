@@ -37,7 +37,6 @@ import {
 import { SOUND_COUNT } from "../../src/break/game"
 import { BreakSettings, SCREEN_TITLE } from "../../src/break/menu"
 import { SAMPLE_RATE, SOUND_HELLO, voiceSamples } from "../../src/break/voices"
-import { BREAK_HELP } from "./help"
 
 /** A frame time to start from, until frames are timed: 60 Hz, in milliseconds. */
 const FIRST_FRAME_MS: f64 = 1000.0 / 60.0
@@ -73,16 +72,6 @@ export const BREAK_LINK = new Int32Array(17)
  * told `resize`; 0 by 0 until it does.
  */
 const BOX = new Int32Array(2)
-
-/** How many words BREAK_HELP_IN holds: its length, then that many UTF-8 bytes. */
-const HELP_IN_WORDS: i32 = 8192
-
-/**
- * A help to break apart in place of BREAK_HELP, written before init: [0] its
- * length in UTF-8 bytes (0, the default, for BREAK_HELP), then one byte a word.
- * The page writes none; a test hands in break_core_wasm's, to match its frames.
- */
-export const BREAK_HELP_IN = new Int32Array(HELP_IN_WORDS)
 
 /** Everything a run keeps between calls: the director and what its host feeds it. */
 class BreakPage {
@@ -151,24 +140,11 @@ const keepSettings = (s: BreakSettings): void => {
   BREAK_LINK[LINK_SAVES] = saves < 2147483647 ? saves + 1 : 0
 }
 
-/** The help the intro breaks apart: BREAK_HELP_IN's when it holds one, else the compiler's. */
-const startHelp = (): string => {
-  const n: i32 = BREAK_HELP_IN[0]
-  if (n <= 0 || n >= HELP_IN_WORDS) {
-    return BREAK_HELP
-  }
-  const bytes: u8[] = []
-  for (let i: i32 = 1; i <= n; i++) {
-    bytes.push(toU8(BREAK_HELP_IN[i] & 255))
-  }
-  return String.fromBytes(bytes, 0, toI32(bytes.length))
-}
-
 /** Start a run, with the page's saved settings when it wrote some. */
 export const init = (seed: i32): void => {
   BREAK_LINK[LINK_QUIT] = 0
   gameSetSize(GAME_MAX_WIDTH, GAME_MAX_HEIGHT)
-  ROOT[0] = new BreakPage(new BreakDirector(toI64(seed), linkedSettings(), startHelp(), false))
+  ROOT[0] = new BreakPage(new BreakDirector(toI64(seed), linkedSettings(), false))
 }
 
 /**
