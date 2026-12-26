@@ -295,8 +295,10 @@ same refusal through `nish/net/handler`.
 holding CR LF, and one of 70,000 bytes, in a `location` field through
 `sendFields`, through `start`, `write` and `end`, through a step's `field`, and
 as `send`'s content type, over one kept HTTP/1.1 connection, one h2c connection
-and, the first value alone, one HTTP/3 connection. Lines such as "HTTP/1.1, CR LF,
-sendFields: 500 with no body", "nothing of the value is sent",
+and, the first value alone, one HTTP/3 connection.
+
+Lines such as "HTTP/1.1, CR LF, sendFields: 500 with no body", "nothing of the
+value is sent",
 "HANDLER_REFUSED" and "the connection serves the next request" pin each; the
 pool holds four requests, fewer than are refused, so one not handed back would
 run it dry; "a refused answer leaves nothing in the arena" pins that a client
