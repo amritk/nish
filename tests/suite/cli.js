@@ -7874,6 +7874,82 @@ export const main = (): i32 => {
             `${keysShown(built)}${host.stderr}${hosted.stdout}`
           )
         }
+
+        // A `.pc` file often names a directory its library never made. A C compiler
+        // ignores one, so the link does.
+        const noDir = path.join(pkgDir, "keys-no-such-dir")
+        fs.writeFileSync(pcAnswer, `-DPKG_LINK_CONFIG=6 -I${noDir} -L${noDir} -lm\n`)
+        const pcNoDir = keysNish(["run", "main.ts"])
+        check(
+          "package-link: a directory `pkg-config` names that does not exist is left out, and the program links and runs",
+          pcNoDir.status === 0 && pcNoDir.stdout === "10 20 30 40 5 6\n",
+          keysShown(pcNoDir)
+        )
+
+        // GNU ld takes from an archive only what an input before it asked for, and here
+        // only the object asks. lld takes them in any order, so the compiler is one
+        // that leaves the choice of linker to the system.
+        const systemLd = path.join(pkgDir, "keys-system-ld")
+        fs.writeFileSync(
+          systemLd,
+          `#!/usr/bin/env bash\nargs=()\nfor a in "$@"; do [ "$a" = -fuse-ld=lld ] || args+=("$a"); done\nexec clang "\${args[@]}"\n`,
+          { mode: 0o755 }
+        )
+        keysWrite(
+          "src/caller.c",
+          "int pkg_link_archive(void);\nint pkg_link_caller(void) { return pkg_link_archive() + 1; }\n"
+        )
+        keysTool("clang", ["-c", "src/caller.c", "-o", "built/caller.o"])
+        keysWrite(
+          "caller.ts",
+          "declare function pkg_link_caller(): i32\n\nexport const main = (): i32 => {\n  console.log(pkg_link_caller())\n  return 0\n}\n"
+        )
+        keysManifest({ staticLibraries: ["built/libarchive.a"], objects: ["built/caller.o"] })
+        const caller = keysNish(["run", "caller.ts"], { CC: systemLd })
+        check(
+          "package-link: an object that calls what only a static library defines links, whichever key is written first",
+          caller.status === 0 && caller.stdout === "11\n",
+          keysShown(caller)
+        )
+
+        // A shared library in a directory outside the package: `libraryDirs` finds it
+        // for the link, and only `rpath` finds it when the binary starts.
+        const farName = process.platform === "darwin" ? "libnishpkgfar.dylib" : "libnishpkgfar.so"
+        keysWrite("src/far.c", "int pkg_link_far(void) { return 7; }\n")
+        keysTool("clang", [
+          ...(process.platform === "darwin"
+            ? ["-dynamiclib", "-install_name", `@rpath/${farName}`]
+            : ["-shared", "-fPIC"]),
+          "src/far.c",
+          "-o",
+          path.join(outDir, farName),
+        ])
+        fs.writeFileSync(path.join(outDir, "far.h"), "#define PKG_LINK_FAR 8\n")
+        keysWrite("src/near.c", '#include "far.h"\nint pkg_link_near(void) { return PKG_LINK_FAR; }\n')
+        keysWrite(
+          "far.ts",
+          "declare function pkg_link_far(): i32\ndeclare function pkg_link_near(): i32\n\nexport const main = (): i32 => {\n  console.log(`${pkg_link_far()} ${pkg_link_near()}`)\n  return 0\n}\n"
+        )
+        const far = path.relative(keysDir, outDir)
+        keysManifest({
+          sources: ["src/near.c"],
+          includeDirs: [far],
+          libraryDirs: [far],
+          libraries: ["nishpkgfar"],
+          rpath: [`$ORIGIN/../${path.basename(outDir)}`],
+        })
+        const farBin = path.join(pkgDir, "keys-far-bin", "far")
+        fs.mkdirSync(path.dirname(farBin), { recursive: true })
+        const farBuilt = keysNish(["far.ts", "--link", farBin])
+        const farRan = spawnSync(farBin, [], { encoding: "utf8" })
+        check(
+          "package-link: a header and a shared library in a directory outside the package are found by the link, and the library by `rpath` when the binary starts",
+          far.startsWith("..") &&
+            farBuilt.status === 0 &&
+            farRan.status === 0 &&
+            farRan.stdout === "7 8\n",
+          `${keysShown(farBuilt)}${keysShown(farRan)}`
+        )
       }
     }
 

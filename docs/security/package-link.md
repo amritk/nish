@@ -76,8 +76,9 @@ The length cap and the refusal of a leading `.` or `+` are stated from the
 code; no test provokes them.
 
 A `frameworks` entry and a `pkgConfig` entry are names under the same
-allowlist. A `pkgConfig` name that ends in `.pc` is refused as well, because
-`pkg-config` opens such a name as a file. A `defines` entry is a C name, alone
+allowlist. A `pkgConfig` name that ends in `.pc`, in any case, is refused as
+well, because `pkg-config` opens such a name as a file (pkgconf 1.8.1 opens
+`evil.PC`). A `defines` entry is a C name, alone
 or before `=` and a value of printable ASCII, so `-D` is always followed by a
 name; the value is one argument whatever it holds, so a blank, a quote or a
 `-` in it starts no flag. An `rpath` entry is `$ORIGIN`, a path under
@@ -88,6 +89,7 @@ splits nothing, not `-Wl,`. An absolute run path, or one that climbs with
 grant word for word (PL-3).
 
 Tests: `link/pkg_link_frameworks_refused`, `link/pkg_link_pkg_config_refused`,
+`link/pkg_link_pkg_config_case_refused`,
 `link/pkg_link_defines_refused`, `link/pkg_link_rpath_refused`;
 `link/pkg_link_flags` (a define whose value holds a blank and quotes reaches
 the C as written).
@@ -128,11 +130,15 @@ itself or granted a dependency word for word. One that reads as inside the
 package must resolve inside it, so a symbolic link cannot make the grant mean
 another place (`linkDirectory`). `-I` and `-D` are given to that one package's
 sources and to no other source, the runtime included (`LinkSource.flags`).
+A source two packages name is compiled once, so one named again with other
+`-I` or `-D` is NL3060 (`LinkSet.addSource`): neither package's flags win.
 
 Tests: `link/pkg_link_static_libraries_refused`,
 `link/pkg_link_objects_refused`, `link/pkg_link_include_dirs_refused`,
 `link/pkg_link_library_dirs_refused`; `link/pkg_link_flags` (the root and a
-dependency each compile with their own `inc` and `SCALE`); the four
+dependency each compile with their own `inc` and `SCALE`);
+`link/pkg_link_source_twice`; `package-link: a header and a shared library in a
+directory outside the package are found by the link, …`; the four
 `package-link: … a symbolic link out of the package, is refused` checks.
 
 ### PL-3: a dependency links only what the root grants
@@ -172,7 +178,7 @@ asks for not); `link/pkg_link_dep_granted` (the granted link runs);
 `link/link_same_name_path_key` (one the root grants by a path). That a
 dependency's own `dependencies` key is refused is stated from the code.
 
-`refuseUngranted` runs over every list `linkKinds` names, so each key of
+`refuseUngranted` runs over every list `linkKeys` names, so each key of
 WP99 S11 is asked of the root in the same words. A grant matches an entry's
 text and nothing wider: a granted `libraryDirs` of `lib` does not cover
 `../lib`, and a granted `pkgConfig` name covers what that name prints and no
@@ -297,11 +303,14 @@ kinds of word: `-I` and `-L` with an absolute directory of printable ASCII,
 `-D` with a define and `-l` with a library name, the last two under the rules
 of PL-1. Any other word refuses the whole answer (NL3060), so `-Wl,…`,
 `-pthread`, `-framework`, a bare file path or a flag a later `.pc` file adds is
-never passed on and never dropped. A `pkg-config` that is missing or fails
-refuses the link.
+never passed on and never dropped. The one thing dropped is a checked `-I` or
+`-L` whose directory does not exist, which a C compiler ignores too. `nish run`
+asks and looks again every time, so one created later is used. A `pkg-config`
+that is missing or fails refuses the link.
 
 Tests: the ten `package-link: \`pkg-config\` answering … is refused, and nothing runs`
 checks; `package-link: a \`pkg-config\` that fails refuses the link, and nothing runs`;
+`package-link: a directory \`pkg-config\` names that does not exist is left out, and the program links and runs`;
 `package-link: a compile to IR does not run \`pkg-config\``. A missing
 `pkg-config` is stated from the code.
 
@@ -309,13 +318,18 @@ checks; `package-link: a \`pkg-config\` that fails refuses the link, and nothing
 
 A wasm link refuses every entry of every key; a link that is not for macOS
 refuses `frameworks`, and a Windows one refuses `rpath` (NL3060, `linkEntry`).
-Nothing is left out of a link without a word. A compile that does not link
-takes them all, so a macOS package can be checked on Linux.
+Two things are left out of a link without a word: a directory `pkg-config`
+names that does not exist (PL-11), and the `includeDirs` and `defines`, its own
+or from `pkg-config`, of a package with no `sources`, which have nothing to
+apply to. A compile that does not link takes every key, so a macOS package can
+be checked on Linux.
 `scripts/build.sh` refuses the same again for another caller (exit 2).
 
 Tests: `link/pkg_link_wasm_refused` and the ten `package-link: a wasm link
 refuses …` checks; `package-link: a Windows link refuses \`rpath\``;
 `package-link: a link that is not macOS's refuses \`frameworks\`, and a compile to IR takes it`.
+What a macOS link is handed is checked with a stand-in compiler, not a Mac:
+`cross_link: scripts/build.sh on macOS hands the link a package's framework, …`.
 
 ## Findings fixed
 

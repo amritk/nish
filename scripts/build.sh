@@ -1455,10 +1455,18 @@ if [ $((${#link_libs[@]} + ${#link_sources[@]} + ${#link_dirs[@]} + ${#link_preb
     pids+=("$!")
     inputs+=("$work/link$n.o")
     # As for the runtime's objects above: clang does not run dsymutil for these.
-    if [ "$debug" = 1 ] && [ "$(uname -s)" = Darwin ]; then dsym=1; fi
+    # A static library is no linked image, and a shared one asks for its own.
+    if [ "$debug" = 1 ] && [ -z "$lib" ] && [ "$(uname -s)" = Darwin ]; then dsym=1; fi
   done
   join_jobs || { echo "error: a --link-source did not compile" >&2; exit 1; }
-  inputs+=(${link_prebuilt[@]+"${link_prebuilt[@]}"})
+  # Every object goes before every archive: GNU ld takes from an archive only
+  # what an input before it asked for.
+  for i in ${link_prebuilt[@]+"${link_prebuilt[@]}"}; do
+    case "$i" in *.a) ;; *) inputs+=("$i") ;; esac
+  done
+  for i in ${link_prebuilt[@]+"${link_prebuilt[@]}"}; do
+    case "$i" in *.a) inputs+=("$i") ;; esac
+  done
   link_libs=(${link_dirs[@]+"${link_dirs[@]}"} ${link_libs[@]+"${link_libs[@]}"} ${link_frameworks[@]+"${link_frameworks[@]}"})
   for i in ${link_rpaths[@]+"${link_rpaths[@]}"}; do
     # shellcheck disable=SC2016 # $ORIGIN is the loader's word, not the shell's

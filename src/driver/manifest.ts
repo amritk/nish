@@ -1057,6 +1057,13 @@ export const manifestLinkSuffix = (kind: string): string => {
 }
 
 /**
+ * Whether `pkg-config` loads `name` as a file, from anywhere, rather than looks
+ * it up: it ends in `.pc`, which pkgconf compares in any case.
+ */
+const manifestLinkPcFile = (name: string): boolean =>
+  name.endsWith(".pc") || name.endsWith(".PC") || name.endsWith(".Pc") || name.endsWith(".pC")
+
+/**
  * Why `entry` is no entry of `nish.link`'s list `kind`, or `""` when it is
  * one. A kind no rule here is for has every entry refused.
  */
@@ -1078,8 +1085,7 @@ const manifestLinkProblem = (kind: string, entry: string): string => {
       ? ""
       : `\`${entry}\` is not \`$ORIGIN\`, a path under \`$ORIGIN/\` or an absolute path, of printable ASCII with no \`$\`, \`:\`, \`,\` or backslash`
   }
-  // `pkg-config` loads a name that ends in `.pc` as a file, from anywhere.
-  if (kind === "pkgConfig" && entry.endsWith(".pc")) {
+  if (kind === "pkgConfig" && manifestLinkPcFile(entry)) {
     return `\`${entry}\` is a file, not a pkg-config package name`
   }
   let what = ""

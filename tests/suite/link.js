@@ -1034,6 +1034,55 @@ done
         )
       }
 
+      // A package's link inputs, under the same stand-ins: what reaches a macOS link,
+      // and dsymutil, which reads a linked image and fails on an archive.
+      const packageC = path.join(crossDir, "darwin-package.c")
+      const dsymCalls = path.join(crossDir, "darwin-dsymutil-calls")
+      fs.writeFileSync(packageC, "int package_c(void) { return 1; }\n")
+      shim("recording-dsymutil", `printf '%s\\n' "$*" >> "$SHIM_DSYM"\n`)
+      shim("writing-ar", `: > "$2"\n`)
+      shim(
+        "package-cc",
+        `case "\${1-}" in
+  -print-prog-name=dsymutil) echo "${path.join(shims, "recording-dsymutil")}"; exit 0 ;;
+  -print-prog-name=llvm-ar) echo "${path.join(shims, "writing-ar")}"; exit 0 ;;
+esac
+exec "${path.join(shims, "recording-cc")}" "$@"
+`
+      )
+      const packaged = (name, flags) => {
+        fs.writeFileSync(dsymCalls, "")
+        const ran = shimmed(
+          name,
+          ["--profile", "debug", "-g", "--link-source", packageC, "--link-define", "PACKAGE_C=1", ...flags],
+          { CC: path.join(shims, "package-cc"), SHIM_DSYM: dsymCalls }
+        )
+        return { ...ran, dsym: fs.readFileSync(dsymCalls, "utf8") }
+      }
+      const framed = packaged("package-program", [
+        "--link-framework",
+        "Cocoa",
+        "--link-rpath",
+        "$ORIGIN/lib",
+      ])
+      const framedLink = framed.argvs.filter((a) => !a.includes("-c")).map((a) => a.join(" "))
+      check(
+        "cross_link: scripts/build.sh on macOS hands the link a package's framework, and its run path from @loader_path",
+        framed.r.status === 0 &&
+          framedLink.length === 1 &&
+          framedLink[0].includes("-framework Cocoa") &&
+          framedLink[0].includes("-Xlinker -rpath -Xlinker @loader_path/lib"),
+        `${detail(framed.r)}\n${framedLink.join("\n")}`
+      )
+      const archived = packaged("package-static", ["--lib", "static"])
+      check(
+        "cross_link: scripts/build.sh -g on macOS runs dsymutil on a program with a package's flagged source, and not on a static library with one",
+        framed.dsym === `${path.join(crossDir, "darwin-package-program")}\n` &&
+          archived.r.status === 0 &&
+          archived.dsym === "",
+        `${detail(framed.r)}\n${framed.dsym}--- static\n${detail(archived.r)}\n${archived.dsym}`
+      )
+
       // Each CPU-feature unit picks its kernel from the target's own macros, so
       // an x86-64 macOS build on an arm64 host holds no ARM kernel. Read from
       // the preprocessor, with empty stand-ins for the SDK's headers.

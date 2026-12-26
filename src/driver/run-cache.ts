@@ -278,14 +278,18 @@ export class LinkSet {
     this.sqlite = false
   }
 
-  /** Add the source at `path`, compiled with `flags`, unless it is there with the same flags. */
-  addSource(path: string, flags: string[]): void {
+  /**
+   * Add the source at `path`, compiled with `flags`, once. False when it is
+   * there with other flags: two compiles of it would define each symbol twice.
+   */
+  addSource(path: string, flags: string[]): boolean {
     for (const source of this.sources) {
-      if (source.path === path && source.flags.join("\n") === flags.join("\n")) {
-        return
+      if (source.path === path) {
+        return source.flags.join("\n") === flags.join("\n")
       }
     }
     this.sources.push(new LinkSource(path, flags))
+    return true
   }
 
   /** Add the file at `path`, one a source's compile reads, unless it is there already. */

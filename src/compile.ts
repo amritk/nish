@@ -2849,8 +2849,9 @@ const addLinkFile = (
     return `\`${entry}\` is no file inside the package`
   }
   if (kind === "sources") {
-    links.addSource(real, flags)
-    return ""
+    return links.addSource(real, flags)
+      ? ""
+      : `\`${entry}\` is compiled for another package's \`nish.link\` with other \`defines\` or \`includeDirs\`, and one link holds it once`
   }
   const read = readFileSync(real)
   if (read.isErr()) {
@@ -2871,7 +2872,9 @@ const addLinkFile = (
  * and defines into `flags` and the rest into `links`, or why it is refused:
  * every word it prints is checked as an entry of the manifest is
  * (`pkgConfigFlags`), and one that fails takes the whole answer with it. The
- * tool is the one on `$PATH`, and it runs only for a compile that links.
+ * tool is the one on `$PATH`, and it runs only for a compile that links. A
+ * directory that does not exist is left out, as a C compiler ignores one: a
+ * `.pc` file often names one its library never made.
  */
 const addPkgConfig = (place: LinkPlace, name: string, flags: string[], links: LinkSet): string => {
   const root = pkgConfigRoot(place)
@@ -2894,10 +2897,16 @@ const addPkgConfig = (place: LinkPlace, name: string, flags: string[], links: Li
   if (answer.problem.length > 0) {
     return `pkg-config answers \`${name}\` with ${answer.problem}`
   }
-  pushFlagValues(flags, "--link-include", answer.includeDirs)
+  for (const dir of answer.includeDirs) {
+    if (isDirectorySync(dir)) {
+      pushFlagValue(flags, "--link-include", dir)
+    }
+  }
   pushFlagValues(flags, "--link-define", answer.defines)
   for (const dir of answer.libraryDirs) {
-    addOnce(links.libraryDirs, dir)
+    if (isDirectorySync(dir)) {
+      addOnce(links.libraryDirs, dir)
+    }
   }
   for (const library of answer.libraries) {
     addOnce(links.libraries, library)

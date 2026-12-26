@@ -1265,7 +1265,11 @@ beside `libraries` and `sources`. Each is an array of strings:
   `--link`, and not for a compile to IR. Its answer may hold `-I` and `-L` with
   an absolute directory, `-D` and `-l`. Any other word, `-pthread` and
   `-Wl,…` included, refuses the entry (NL3060) and names the word; write what
-  the library needs in the other keys instead.
+  the library needs in the other keys instead. A directory it names that does
+  not exist is ignored, as a C compiler ignores it.
+- `includeDirs` and `defines` do nothing in a package that has no `sources`. A
+  C file that two packages list in `sources` is refused when their
+  `includeDirs` or `defines` differ.
 - A directory is relative to `package.json`, and may be absolute or climb out
   with `..`. One written as inside the package that a symbolic link carries
   out of it is refused.
