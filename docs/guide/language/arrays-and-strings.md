@@ -251,8 +251,8 @@ array's record. Two rules follow.
   one to a parameter that is not `readonly`. It may write a record's fields.
 
 The compiler looks at the callback itself, not inside the functions it calls. If
-a function it calls replaces a record in a module-level array, or you store
-to that slot later, the answer reads the new record.
+a function it calls replaces a record, the compiler may not see it, and the
+answer then reads the new record. It also does if you store to that slot later.
 
 An array whose elements may be `null` has no `find` (NL2943), since a `null` that
 was found would look like nothing found. Use `findIndex`, then index the array.

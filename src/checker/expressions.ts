@@ -66,7 +66,7 @@ import {
   taskCaptureWriteMessage,
   valueCaptureWriteMessage,
 } from "../features/parallel/parallel"
-import { checkArrayLiteral, checkIndex, checkIndexAssignment } from "./arrays"
+import { checkArrayLiteral, checkIndex, checkIndexAssignment, restoreArrayMethodCall } from "./arrays"
 import {
   checkBuiltinCall,
   checkBuiltinFunction,
@@ -4416,6 +4416,7 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
   // `optional-chaining` takes the child scope, so a strict build checks
   // `a?.m(args) ?? d` exactly as it did before the dialect.
   const scope = isOptionalChain(expr) && ctx.compatAllows("optional-chaining") ? outer.child() : outer
+  restoreArrayMethodCall(expr)
   const callee = expr.children[0]
   if (callee.kind === NodeKind.Super) {
     return checkExpression(ctx, callee, scope, -1) // WP25: reports on the `super` token

@@ -8,6 +8,7 @@ const NEW_PROGRAMS = [
   "tests/cases/arr_find_callback_writes.ts",
   "tests/cases/arr_find_in_loop.ts",
   "tests/cases/arr_find_inline.ts",
+  "tests/cases/arr_find_reduce_generic.ts",
   "tests/cases/arr_find_reduce_lent.ts",
   "tests/cases/arr_find_widths.ts",
   "tests/cases/arr_reduce.ts",

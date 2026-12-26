@@ -539,7 +539,7 @@ const checkSort = (ctx: CheckContext, call: Node, access: Node, args: Node, scop
     )
     return T_ERROR
   }
-  return checkAsTemplateCall(ctx, call, access, args, SORT_LOCAL, scope, "", -1)
+  return checkAsTemplateCall(ctx, call, access, args, SORT_LOCAL, scope)
 }
 
 /**
@@ -554,8 +554,8 @@ const checkAsTemplateCall = (
   args: Node,
   local: string,
   scope: Scope,
-  preset: string,
-  presetType: i32
+  preset: string = "",
+  presetType: i32 = -1
 ): i32 => {
   const template = ctx.template(local)
   if (template === null) {
@@ -582,6 +582,36 @@ const checkAsTemplateCall = (
   // goes, and most of these templates can hand it, or its elements, back.
   ctx.program.gathered = true
   return checkGenericCallBound(ctx, call, template, scope, preset, presetType)
+}
+
+/**
+ * Undo `checkAsTemplateCall` on a `find` or a `reduce` in a generic body, which
+ * is checked once per instantiation: the call is the method call it was
+ * written as again, and is checked as one. The rest of the methods answer what
+ * their template does, so the call they became is checked as it stands. These
+ * two answer more: which template `find` calls, whether its element type and
+ * its callback are allowed, and what type a literal start takes all depend on
+ * the element type, which each instantiation binds anew.
+ */
+export const restoreArrayMethodCall = (call: Node): void => {
+  const name = call.children[0]
+  const method = name.kind === NodeKind.Ident ? arrayMethodOfLocal(name.text) : ""
+  if (method !== "find" && method !== "reduce") {
+    return
+  }
+  const args = call.children[1]
+  const access = new Node(NodeKind.Member, name.start, name.end)
+  access.id = name.id
+  access.text = method
+  access.children = [args.children[0]]
+  const written: Node[] = []
+  let i = 1
+  while (i < args.children.length) {
+    written.push(args.children[i])
+    i = i + 1
+  }
+  args.children = written
+  call.children[0] = access
 }
 
 /**
@@ -640,10 +670,38 @@ const checkCallbackMethod = (
     access,
     args,
     arrayMethodLocal(arrayMethodTemplate(name, pick)),
-    scope,
-    "",
-    -1
+    scope
   )
+}
+
+/**
+ * The array of `elem` that `call`, a call through a function reference, hands
+ * to a parameter that is not `readonly`, or `null`. `collectMutations` reads
+ * the callee's signature, and a reference has only its type.
+ */
+const arrayHandedToReference = (
+  program: CheckedProgram,
+  table: TypeTable,
+  call: Node,
+  elem: string
+): Node | null => {
+  if (call.kind !== NodeKind.Call || program.nodeCallees[call.id] !== null) {
+    return null
+  }
+  const type = program.nodeTypes[call.children[0].id]
+  if (type < 0 || !table.isFnRef(type)) {
+    return null
+  }
+  const params = table.fnRefParamsOf(type)
+  const args = call.children[1].children
+  let i = 0
+  while (i < args.length && i < params.length) {
+    if (!table.isReadonlyArray(params[i]) && inlineArrayElement(program, table, args[i]) === elem) {
+      return args[i]
+    }
+    i = i + 1
+  }
+  return null
 }
 
 /**
@@ -660,6 +718,10 @@ const inlineArrayWrite = (program: CheckedProgram, table: TypeTable, node: Node,
   }
   if (node.kind === NodeKind.Call || node.kind === NodeKind.New) {
     const callee = node.children[0]
+    const handed = arrayHandedToReference(program, table, node, elem)
+    if (handed !== null) {
+      return `passes \`${rootText(program, table, handed)}\` to a function held in a variable`
+    }
     // `xs.sort(cmp)` is a call of `sortWith(xs, cmp)` by now, so the message
     // puts back the method that was written.
     const sorts = callee.kind === NodeKind.Ident && callee.text === SORT_LOCAL
@@ -683,11 +745,12 @@ const inlineArrayWrite = (program: CheckedProgram, table: TypeTable, node: Node,
 }
 
 /**
- * `inlineArrayWrite` for a callback that is a named function, whose body may
- * not have been checked yet and so has no types to ask: any store to an element
- * and any call of a method that writes an array counts, whatever the array
- * holds. Such a function captures nothing, but it may reach the array through
- * an object that module storage holds.
+ * `inlineArrayWrite` for a callback that is not an arrow written in the call:
+ * a named function, whose body may not have been checked yet, or an arrow this
+ * function was handed, whose types are those of the last body checked with it,
+ * in another module's numbering when it came from one. With no types to ask,
+ * any store to an element and any call of a method that writes an array
+ * counts, whatever the array holds.
  */
 const spelledArrayWrite = (node: Node): string => {
   if (node.kind === NodeKind.Binary && writesLeft(node.text)) {
@@ -696,8 +759,13 @@ const spelledArrayWrite = (node: Node): string => {
       return "stores into an element"
     }
   }
-  if (node.kind === NodeKind.Call && node.children[0].kind === NodeKind.Member) {
-    const method = node.children[0].text
+  if (node.kind === NodeKind.Call) {
+    const callee = node.children[0]
+    let method = callee.kind === NodeKind.Member ? callee.text : ""
+    // A body checked before this call has its `sort` rewritten already.
+    if (callee.kind === NodeKind.Ident && callee.text === SORT_LOCAL) {
+      method = "sort"
+    }
     if (isArrayWriteMethod(method) || method === "sort") {
       return `calls \`${method}\``
     }
@@ -752,9 +820,10 @@ const checkFind = (
   const callee = ctx.program.nodeCallees[call.id]
   const instance: Instantiation | null = callee?.instance ?? null
   if (inline !== "" && instance !== null) {
+    const written = unwrapParens(args.children[1])
     for (const fn of instance.functionArgs) {
       const write =
-        fn.decl.kind === NodeKind.Arrow
+        fn.decl === written
           ? inlineArrayWrite(ctx.program, ctx.table, fn.decl, inline)
           : spelledArrayWrite(fn.decl)
       if (write !== "") {
@@ -874,7 +943,7 @@ export const checkCollectionForEach = (
   if (isMap) {
     template = arity === 2 ? FOR_EACH_ENTRY : FOR_EACH_VALUE
   }
-  return checkAsTemplateCall(ctx, call, access, args, collectionForEachLocal(template), scope, "", -1)
+  return checkAsTemplateCall(ctx, call, access, args, collectionForEachLocal(template), scope)
 }
 
 /**
@@ -894,9 +963,7 @@ const checkArraySlice = (ctx: CheckContext, call: Node, access: Node, args: Node
     access,
     args,
     arrayMethodLocal(arrayMethodTemplate("slice", count)),
-    scope,
-    "",
-    -1
+    scope
   )
 }
 
@@ -1431,6 +1498,24 @@ const elementSource = (program: CheckedProgram, table: TypeTable, expr: Node): N
 }
 
 /**
+ * Every array the value of `expr` may be an element of: `elementSource`'s one,
+ * or those of either side of a `m ?? p`, which is how a `find` is written where
+ * a value is wanted.
+ */
+const elementSources = (program: CheckedProgram, table: TypeTable, expr: Node, out: Node[]): void => {
+  const inner = unwrapParens(expr)
+  if (inner.kind === NodeKind.Binary && inner.text === "??") {
+    elementSources(program, table, inner.children[0], out)
+    elementSources(program, table, inner.children[1], out)
+    return
+  }
+  const source = elementSource(program, table, inner)
+  if (source !== null) {
+    out.push(source)
+  }
+}
+
+/**
  * Every inline-element array this call may grow or shorten: the receiver of a
  * `push` / `pop`, and every mutable array argument of a user call or a `new`,
  * since the callee is free to push through it. A `readonly T[]` parameter is exactly the
@@ -1838,8 +1923,9 @@ class RefWalk {
     let i = 0
     while (i < operands.length) {
       const operand = operands[i]
-      const source = elementSource(this.program, this.table, operand)
-      if (source !== null) {
+      const sources: Node[] = []
+      elementSources(this.program, this.table, operand, sources)
+      for (const source of sources) {
         const root = referenceRoot(source)
         let j = i + 1
         while (root !== UNNAMED && j < operands.length) {
@@ -1875,20 +1961,18 @@ class RefWalk {
     if (target.kind !== NodeKind.Member) {
       return
     }
-    const source = elementSource(this.program, this.table, target.children[0])
-    if (source === null) {
-      return
-    }
-    const root = referenceRoot(source)
-    if (root === UNNAMED) {
-      return
-    }
-    const what = mutationOf(this.program, this.table, node.children[1], root)
-    if (what !== "") {
-      this.report(
-        target,
-        `\`${what}\` runs after this names an element of \`${root}\`, and may move that element or put another in its slot before the store; compute the right side into a local first`
-      )
+    const sources: Node[] = []
+    elementSources(this.program, this.table, target.children[0], sources)
+    for (const source of sources) {
+      const root = referenceRoot(source)
+      const what = root === UNNAMED ? "" : mutationOf(this.program, this.table, node.children[1], root)
+      if (what !== "") {
+        this.report(
+          target,
+          `\`${what}\` runs after this names an element of \`${root}\`, and may move that element or put another in its slot before the store; compute the right side into a local first`
+        )
+        return
+      }
     }
   }
 
@@ -1970,12 +2054,15 @@ class RefWalk {
       // and the copy into the new slot reads it after.
       if (m.root !== UNNAMED && !this.reported) {
         for (const arg of node.children[1].children) {
-          const source = elementSource(this.program, this.table, arg)
-          if (source !== null && referenceRoot(source) === m.root && !this.reported) {
-            this.report(
-              arg,
-              `\`${m.what}\` reads an element of \`${m.root}\`, and the push may move that storage first; copy the fields you need into locals before pushing`
-            )
+          const sources: Node[] = []
+          elementSources(this.program, this.table, arg, sources)
+          for (const source of sources) {
+            if (referenceRoot(source) === m.root && !this.reported) {
+              this.report(
+                arg,
+                `\`${m.what}\` reads an element of \`${m.root}\`, and the push may move that storage first; copy the fields you need into locals before pushing`
+              )
+            }
           }
         }
       }

@@ -15492,7 +15492,9 @@ what comes back (`arr_find_callback_writes`), as under Node.
 field of the answer writes the array's record, as under Node
 (`arr_find_inline`), and holding the answer across a `push` or `pop` of the
 array is refused as for `ps[i]` (`reject_arr_find_held_push`,
-`_default_held_push`).
+`_default_held_push`). So is `ps.find(f) ?? d` beside something that moves the
+array first: as an operand (`_default_operand`), as the argument of a `push`
+(`_default_pushed`) or as the record a field is stored in (`_default_stored`).
 
 For the same reason the callback of a `find` over an array of records `P` may not
 replace one (NL2944). Nothing in its body, nested arrows included, may store to
@@ -15500,9 +15502,23 @@ an element of a `P[]`, call a method that resizes, sorts or fills one, or pass
 one to a parameter that is not `readonly` (`reject_arr_find_inline_store`,
 `_inline_push`, `_inline_sort`, `_inline_alias`, `_inline_nested`,
 `_inline_passed`, `_inline_named`). The test is on the element type, so another
-array of the same type counts. Writing a field of a record is allowed.
-What a function called by the callback does to an array it was not handed is
-not seen ([codegen.md](security/codegen.md), CG-15).
+array of the same type counts. Handing one to a function held in a variable
+counts the same way (`_inline_reference`). Writing a field of a record is
+allowed.
+
+A callback that is not an arrow written in the call, so a named function or one
+the enclosing function was handed, is read without its types: a store to an
+element of any array and a call of any such method are refused, whatever the
+array holds (`_inline_named`, `_inline_forwarded`, `_inline_forwarded_sort`,
+`reject_arr_find_forwarded_import`). A generic body is asked once per
+instantiation (`_inline_generic`, `_nullable_generic`).
+
+The test reads the callback and not the functions it calls. A replacement one of
+those makes is not seen when the array reached it another way than as an
+argument of that type: through module storage, or inside another array or an
+object. Nor is it when the callback is not an arrow written in the call
+([codegen.md](security/codegen.md), CG-15). The answer then reads the new
+record.
 
 **An element type with a `null` of its own is refused** (NL2943,
 `reject_arr_find_nullable`), and so is a function value
