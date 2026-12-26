@@ -21,6 +21,7 @@ export const declared = [
         "net_fetch_async_deadline",
         "net_fetch_async_dns_slow",
         "net_fetch_async_flat",
+        "net_fetch_async_https",
         "net_fetch_async_https_flat",
         "net_fetch_async_overlap",
         "net_fetch_async_policy",
@@ -47,18 +48,33 @@ export const declared = [
       "crypto_jwt_wycheproof_f64",
       "net_fetch_async_coding",
       "net_fetch_gzip_split_header",
+      "net_handler_lifo",
+      "net_handler_shed",
       "net_http_fetch_no_panic",
       "net_sse_fetch",
+      "std_postgres_async_handshake",
       "std_postgres_async_reconnect",
       "std_postgres_async_tls_panic",
+      "std_postgres_sslmode",
     ]),
     "client.ll",
     "the TLS 1.3 client answers a CertificateRequest: its config, handshake state and hello parsing grow the client certificate's fields and functions"
   ),
   ...rows(
-    link(["net_tls_psk_many"]),
+    link([
+      "net_handler_lifo",
+      "net_handler_shed",
+      "net_tls_psk_many",
+      "std_postgres_async_handshake",
+      "std_postgres_sslmode",
+    ]),
     "main.h",
     "the header lists the types and functions of the TLS client and codec the program links, which gain the client certificate's"
+  ),
+  ...rows(
+    link(["std_postgres_sslmode"]),
+    "main.ll",
+    "the program names `TlsClient`, so its own module lays out the client, its config and the server flight's view, which grow, and declares the client certificate's functions"
   ),
   ...rows(
     link(["net_http_fetch_tls_client_cert"]),
