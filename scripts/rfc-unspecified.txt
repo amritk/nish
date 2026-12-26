@@ -221,7 +221,6 @@ std/net/url.ts RFC3629
 std/net/url.ts RFC4291
 std/net/url.ts RFC6335
 std/net/url.ts RFC9112
-std/net/websocket.ts RFC3629
 std/net/websocket.ts RFC9110
 std/net/webtransport.ts RFC8441
 std/net/webtransport.ts RFC9220
