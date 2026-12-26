@@ -4813,17 +4813,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3879,
-      "reason": "Clears code-length lengths that a fresh Inflater already has at zero."
+      "reason": "Equivalent. A block always gives the first four lengths of the order, so index 0 is written before it is read. An index outside the order clears length 15 once more."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3881,
       "reason": "Equivalent. deflateClOrder answers 0 to 18 for every index the loop gives it, so the test is never true."
-    },
-    {
-      "file": "std/compress/deflate.ts",
-      "line": 3884,
-      "reason": "Clears code-length lengths that a fresh Inflater already has at zero."
     },
     {
       "file": "std/compress/deflate.ts",
