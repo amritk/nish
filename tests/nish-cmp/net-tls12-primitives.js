@@ -8,4 +8,10 @@ export const declared = [
     changelog,
     why: "a program new in this change: it imports `nish/net/tls/prf12`, which the reference does not have, so only the candidate compiles it",
   })),
+  {
+    program: "bench/std-net-tls12.ts",
+    file: "exit",
+    changelog,
+    why: "the counted program for the two modules, new in this change, which the reference refuses for the same reason",
+  },
 ]
