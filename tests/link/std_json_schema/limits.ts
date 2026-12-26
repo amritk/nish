@@ -69,7 +69,19 @@ const jsuCompileCaps = (t: Suite): void => {
   );
 };
 
-/** What `$id`s and references cost `compile`: many on a short base URI are taken, and as many on a long one pass the limit. */
+/** `depth` `const`s, each the value of the one before it and each led to by a reference, around a string of `units`. */
+const jsuNested = (depth: i32, units: i32): string => {
+  const refs: string[] = [];
+  let path: string = "#";
+  for (let i: i32 = 0; i < depth; i++) {
+    path = `${path}/const`;
+    refs.push(`{"$ref":"${path}"}`);
+  }
+  const open: string = jsuTimes(depth, '{"const":', "");
+  return `{"allOf":[${refs.join(",")}],"const":${open}"${jsuTimes(units, "a", "")}"${jsuTimes(depth, "}", "")}}`;
+};
+
+/** What `$id`s, references, `const` values and property classes cost `compile`: many small ones are taken, and as many large ones pass the limit. */
 const jsuCompileWork = (t: Suite): void => {
   const work: string = "#: the schema takes too much work to compile";
   const long: string = `"$id":"http://a.example/${jsuTimes(50000, "b", "")}/"`;
@@ -79,6 +91,13 @@ const jsuCompileWork = (t: Suite): void => {
   const refs: string = `"$defs":{${jsuEach(4000, '"d', '":true')}},"allOf":[${jsuEach(4000, '{"$ref":"#/$defs/d', '"}')}]`;
   jsuSame(t, "compile work: 4000 $refs on a short base", jsuRefusal(`{"$id":"http://a.example/",${refs}}`), "compiles");
   jsuSame(t, "compile work: 4000 $refs on a long base", jsuRefusal(`{${long},${refs}}`), work);
+  jsuSame(t, "compile work: 60 consts, each in the last, around a short string", jsuRefusal(jsuNested(60, 100)), "compiles");
+  jsuSame(t, "compile work: 60 consts, each in the last, around a long string", jsuRefusal(jsuNested(60, 300000)), work);
+  // A regular expression's property class is charged 1024 steps, so the limit is 16384 of them.
+  const classes: string = jsuTimes(100, "\\\\p{L}", "");
+  const patterns = (n: i32): string => `{"allOf":[${jsuEach(n, `{"pattern":"${classes}`, '"}')}]}`;
+  jsuSame(t, "compile work: 16000 property classes", jsuRefusal(patterns(160)), "compiles");
+  jsuSame(t, "compile work: 16500 property classes", jsuRefusal(patterns(165)), work);
 };
 
 /** A reference that comes back with the same value is refused, and one that goes into the value is not. */
@@ -184,6 +203,8 @@ const jsuCharges = (t: Suite): void => {
   jsuCharged(t, "pattern by the text and the pattern", 5000, '{"pattern":"^(a|b|c|d)*$"}', '"abcd"', `"${jsuTimes(2000, "a", "")}"`);
   jsuCharged(t, "format reads a string", 500, '{"format":"uri-reference"}', '"a"', `"${long}"`);
   jsuCharged(t, "format regex by the pattern it names", 500, '{"format":"regex"}', '"a{2}"', '"a{900}"');
+  jsuCharged(t, "format regex by its property escapes", 2000, '{"format":"regex"}', '"\\\\p{L}"', '"\\\\p{L}\\\\P{L}"');
+  jsuCharged(t, "format regex by the property escapes of a class", 2000, '{"format":"regex"}', '"[\\\\p{L}]"', '"[\\\\p{L}\\\\p{N}]"');
   jsuCharged(t, "uniqueItems reads the items", 500, '{"uniqueItems":true}', "[1,2]", `[${jsuEach(1000, "", "")}]`);
   jsuCharged(t, "uniqueItems reads inside the items", 500, '{"uniqueItems":true}', "[[1],[2]]", `[[${jsuEach(1000, "", "")}],1]`);
   jsuCharged(t, "enum reads a string it compares", 500, `{"enum":["a","${long}"]}`, '"a"', `"${long}"`);
@@ -209,6 +230,66 @@ const jsuCharges = (t: Suite): void => {
   );
 };
 
+/**
+ * The memory one validation of `item` against `schema` takes. `Arena.used()`
+ * counts the current chunk alone, so a round that starts a new chunk reads
+ * low: the most of four rounds is one that did not, for a value whose error is
+ * far smaller than a chunk.
+ */
+const jsuTaken = (schema: string, item: string): i64 => {
+  const compiled = jsuCompile(new SchemaCompiler(), schema);
+  if (compiled.isErr()) {
+    return -1;
+  }
+  const text = new JsuText(`[${item}]`);
+  // The first run grows the arrays the schema keeps for the next.
+  compiled.value.validate(text.doc, text.root);
+  let most: i64 = -2;
+  for (let i: i32 = 0; i < 4; i++) {
+    const before = Arena.used();
+    const state: i32 = compiled.value.validate(text.doc, text.root).state;
+    const taken: i64 = Arena.used() - before;
+    most = state === SCHEMA_VALID && taken > most ? taken : most;
+  }
+  return most;
+};
+
+/** The memory a schema of `text` takes against `item` is what a schema of `long` takes, which only the error tells apart. */
+const jsuBlind = (t: Suite, name: string, text: string, long: string, item: string): void => {
+  const taken: i64 = jsuTaken(`{"items":{"not":${text}}}`, item);
+  t.ok(`unseen: ${name}, under not`, taken >= 0 && jsuTaken(`{"items":{"not":${long}}}`, item) === taken);
+};
+
+/** Of a name in the value, only the `copies` that reading it takes are made, and none for the error. */
+const jsuCopies = (t: Suite, keyword: string, text: string, copies: i64): void => {
+  const schema: string = `{"items":{"not":${text}}}`;
+  const taken: i64 = jsuTaken(schema, '{"a":1}');
+  const long: i64 = jsuTaken(schema, `{"${jsuTimes(4000, "a", "")}":1}`);
+  t.ok(`unseen: a long name in ${keyword}, under not`, taken >= 0 && long >= taken && long - taken < copies * 4000 + 100);
+};
+
+/** An error nobody will see builds no text: a long value in it takes the memory a short one does. */
+const jsuUnseen = (t: Suite): void => {
+  const names: string = jsuTimes(1000, '"string"', ",");
+  const digits: string = jsuTimes(250, "7", "");
+  const long: string = jsuTimes(4000, "a", "");
+  jsuBlind(t, "a type of a thousand names", '{"type":["string"]}', `{"type":[${names}]}`, "1");
+  jsuBlind(t, "a divisor of 250 digits", '{"multipleOf":7}', `{"multipleOf":${digits}}`, "1");
+  jsuBlind(t, "a limit of 250 digits", '{"minimum":7}', `{"minimum":${digits}}`, "1");
+  jsuBlind(t, "a long name in required", '{"required":["a"]}', `{"required":["${long}"]}`, "{}");
+  jsuBlind(t, "a long name in dependentRequired", '{"dependentRequired":{"b":["a"]}}', `{"dependentRequired":{"b":["${long}"]}}`, '{"b":1}');
+  jsuCopies(t, "propertyNames", '{"propertyNames":{"type":"null"}}', 2);
+  jsuCopies(t, "additionalProperties", '{"additionalProperties":false}', 1);
+  jsuCopies(t, "unevaluatedProperties", '{"unevaluatedProperties":false}', 1);
+};
+
+/** An error's text is built in a buffer of its own size: what else the schema holds costs it nothing. */
+const jsuPadded = (t: Suite, name: string, keyword: string): void => {
+  const open: string = `{"items":{"anyOf":[{${keyword}},true]}`;
+  const taken: i64 = jsuTaken(`${open}}`, "1");
+  t.ok(`text: ${name}, beside a long unused member`, taken >= 0 && jsuTaken(`${open},"x-pad":"${jsuTimes(4000, "a", "")}"}`, "1") === taken);
+};
+
 /** `value` against `schema` takes exactly `want` steps, all errors kept. */
 const jsuSteps = (t: Suite, name: string, schema: string, value: string, want: i64): void => {
   const compiler = new SchemaCompiler();
@@ -232,9 +313,9 @@ const jsuCounts = (t: Suite): void => {
   jsuSteps(t, "true", "true", "1", 0);
   jsuSteps(t, "one subschema of allOf", '{"allOf":[true]}', "1", 3);
   jsuSteps(t, "two subschemas of allOf", '{"allOf":[true,true]}', "1", 5);
-  jsuSteps(t, "an error", '{"type":"string"}', "1", 40);
-  jsuSteps(t, "an error one level down", '{"items":{"type":"string"}}', "[1]", 52);
-  jsuSteps(t, "an error of longer params", '{"type":["string","null"]}', "1", 49);
+  jsuSteps(t, "an error", '{"type":"string"}', "1", 47);
+  jsuSteps(t, "an error one level down", '{"items":{"type":"string"}}', "[1]", 59);
+  jsuSteps(t, "an error of longer params", '{"type":["string","null"]}', "1", 64);
   jsuSteps(t, "multipleOf", '{"multipleOf":2}', "4", 3);
   jsuSteps(t, "multipleOf of a longer number", '{"multipleOf":2}', "4.0000000000000", 4);
   jsuSteps(t, "const that fails", '{"const":1}', "2", 49);
@@ -254,5 +335,9 @@ export const jsuLimits = (t: Suite): void => {
   jsuCycles(t);
   jsuRunCaps(t);
   jsuCharges(t);
+  jsuUnseen(t);
+  jsuPadded(t, "type", '"type":"string"');
+  jsuPadded(t, "const", '"const":2');
+  jsuPadded(t, "enum", '"enum":[2,3]');
   jsuCounts(t);
 };

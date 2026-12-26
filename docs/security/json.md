@@ -1124,7 +1124,8 @@ take the schema from a peer too.
 errors, or unusable with a reason. Depth, steps, subschemas, resources,
 patterns and the search for references each have a limit, and each limit has a
 case that fails without it. One finding is open: JSON-32 (Medium), the memory
-a call takes and does not give back.
+a call takes and does not give back. JSON-33 (Medium) and JSON-34 (Low) are
+fixed.
 
 ### Scope
 
@@ -1159,6 +1160,8 @@ a file or a connection.
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
 | JSON-32 | Medium | `std/json-schema.ts:2101` (`unique`), `:1899` (`equals`), `:2181` (`propertyNames`), `:1782` (`matches`) | `validate` takes memory that stays until the program or an enclosing scope ends, and the compiler refuses a call of it inside a `using` arena block. On an array of 10,000 numbers (59 KB of text), one call leaves 1.7 MB behind under `uniqueItems`, 3 MB when two items are equal, and 390 KB under a `const` of such an array, all taken in `nish/json-equal`; 10,000 member names leave 860 KB under `propertyNames`. A call on a small value leaves 31 to 880 bytes. The step limit bounds one call, not a server's sum of them. Only a schema that uses such keywords has the large figures. | **Open.** The walk's own lists are kept in the `Schema` and used again (`:1546`), so what is left is what the modules it calls take. Closing it needs `jsonEqual`, its duplicate search and `Regex.test` to take their working memory from the caller. |
+| JSON-33 | Medium | `std/json-schema.ts`: `type`, `equals`, `compare`, `divide`, `required`, `propertyNames`, `matches`, `format`, `unevaluated` | An error's details were built before anything asked if the error would be kept, and were not charged. Under `not`, `anyOf`'s branches or `contains`, where errors are dropped, each item of a value still cost the keyword's text or the member name it failed on. A `type`, `const` or `enum` error was worse: `JsonDocument.stringify` makes a buffer for the whole document, so each one took the size of the schema. With 4,004 units of unrelated text in the schema, one failing item left 4,512 bytes under `type`, 4,584 under `const` and 4,632 under `enum`; with a member name of that length, one item under `not` left 12,152 bytes by `required` and 28,624 by `dependentRequired`. A small value with many such items could take memory far past both documents. | **Fixed.** Details are built only for an error that is kept, in a buffer the size of the value they quote, and are charged first (`quote`, `schemaText`). The same items leave 392, 464, 504, 120 and 496 bytes. The checks named "unseen: …" and "text: …" failed before. |
+| JSON-34 | Low | `std/json-schema.ts`: `format`, the compiler's `pattern` and `constant` | Two costs were charged less than they take. A `\p{…}` in a regular expression is a table of hundreds of ranges, and was charged by its few characters, both in a schema's `pattern` and in a value under `format: "regex"`. A `const` or `enum` value was measured without a charge, and measured again by every `const` inside it that a reference leads to, so nested ones cost the depth times the size. | **Fixed.** A property class is 1,024 steps (`propertyWork`), and each measured value is charged to the compile budget. "charge: format regex by its property escapes", "compile work: 16500 property classes" and "compile work: 60 consts, each in the last, around a long string" failed before. |
 
 **Untested guards.** These are read from the code only, since no input reaches
 them. The stop "a member's name is too long to check" (`:2181`)
@@ -1205,11 +1208,13 @@ and each such charge has a line that fails without it:
   uniqueItems reads the items", "charge: uniqueItems reads inside the items";
 - `const` and `enum` by both values (`equals`, `:1899`): "charge: enum
   reads a string it compares", "charge: enum reads a value it compares";
-- `format` by the text, or for `regex` by the program it compiles (`format`,
-  `:1881`): "charge: format reads a string", "charge: format regex by
-  the pattern it names";
+- `format` by the text, or for `regex` by the program it compiles and its
+  property classes (`format`, `:1881`): "charge: format reads a string",
+  "charge: format regex by the pattern it names", "charge: format regex by its
+  property escapes";
 - an error by its text (`report`, `:1729`): "charge: an error by the
-  text it holds", so a list of errors is bounded by the budget too.
+  text it holds", so a list of errors is bounded by the budget too. An error
+  nobody will see has no text (JSON-33).
 
 **`compile` is bounded.** It refuses more than 100,000 subschemas (`node`,
 `:673`; "compile: 100001 subschemas"), 4,096 resources (`identify`,
@@ -1217,14 +1222,14 @@ and each such charge has a line that fails without it:
 (`pattern`, `:883`; "compile: patterns too large together") and
 1,024 rounds of the search for references (`resolve`, `:1355`;
 "compile: 1025 references in a chain"). Each of those lines fails without its
-check. The bases, references and member searches are charged to a budget of
-their own (`:658`; "compile: more references than the work allows",
-"compile work: 4000 $ids on a long base", "compile work: 4000 $refs on a long
-base").
+check. The bases, references, member searches, `const` and `enum` values and
+property classes are charged to a budget of their own (`:658`; "compile: more
+references than the work allows", "compile work: 4000 $ids on a long base",
+"compile work: 4000 $refs on a long base", and JSON-34's two).
 
 **What was not decided is not a pass.** A limit reached, a number too large to
-compare or divide, a handle that names nothing and a schema document that was
-parsed again each give `SCHEMA_UNUSABLE`, with no errors ("results: a number
+compare or divide, a handle that names nothing and a schema document `validate`
+notices was parsed again each give `SCHEMA_UNUSABLE`, with no errors ("results: a number
 too large to compare", "results: a number too large to divide", "results: a
 handle that names nothing", "results: the schema's document parsed again",
 "results: which is neither a pass nor a fail").
@@ -1245,7 +1250,9 @@ to agree fails the run ("suite: the tests that wait").
 **The answers are JSON-Schema-Test-Suite's.** The draft 2020-12 files run from
 the pack in `tests/json-schema-suite`, required and optional, and each verdict
 is the suite's ("suite: the tests that ran", "formats: every case agrees with
-upstream").
+upstream") except in the groups listed as waiting: a schema that needs another
+document is refused, and 15 answers differ in the groups written for another
+dialect ("suite: the answers that differ in a group of another dialect").
 
 ### Tests
 

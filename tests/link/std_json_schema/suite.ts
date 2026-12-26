@@ -4,7 +4,7 @@
 // below are the groups no answer is expected of yet, and tests/json-schema-suite/README.md
 // gives the reason for each. A listed group that starts to agree fails the run,
 // so neither list can go stale.
-import { SCHEMA_INVALID, SCHEMA_VALID, SchemaCompiler } from "nish/json-schema";
+import { SCHEMA_INVALID, SCHEMA_UNUSABLE, SCHEMA_VALID, SchemaCompiler } from "nish/json-schema";
 import { JsonLimits } from "nish/json-tokenizer";
 import { JsonDocument } from "nish/json-value";
 import { Suite } from "nish/testing";
@@ -105,7 +105,7 @@ const jsuNeedsDocument = (): string[] => [
   "optional/cross-draft: refs to historic drafts are processed as historic drafts",
 ];
 
-/** The groups that need `$schema` read, or the older draft's `dependencies`: each has a wrong answer. */
+/** The groups that need `$schema` read, or the older draft's `dependencies`: each has a wrong answer, and `jsuSuite` counts them. */
 const jsuNeedsDialect = (): string[] => [
   "vocabulary: schema that uses custom metaschema with with no validation vocabulary",
   "optional/dependencies-compatibility: single dependency",
@@ -122,6 +122,8 @@ class JsuTally {
   ran: i32;
   tests: i32;
   waiting: i32;
+  /** The answers of the waiting groups that are not upstream's. */
+  differ: i32;
   wrong: string[];
 
   constructor(file: string) {
@@ -129,6 +131,7 @@ class JsuTally {
     this.ran = 0;
     this.tests = 0;
     this.waiting = 0;
+    this.differ = 0;
     this.wrong = [];
   }
 }
@@ -154,18 +157,21 @@ const jsuGroup = (tally: JsuTally, text: string, needsDocument: string[], needsD
     return;
   }
   const wrong: string[] = [];
+  let answered: boolean = true;
   for (let i: i32 = 0; i < count; i++) {
     const test: i32 = doc.at(tests, i);
     const want: i32 = doc.boolean(doc.get(test, "valid")) ? SCHEMA_VALID : SCHEMA_INVALID;
     const got = compiled.value.validate(doc, doc.get(test, "data"));
+    answered = answered && got.state !== SCHEMA_UNUSABLE;
     if (got.state !== want) {
       wrong.push(`${name}: ${doc.string(doc.get(test, "description"))}: ${got.state}`);
     }
   }
   if (needsDocument.indexOf(name) >= 0 || (needsDialect.indexOf(name) >= 0 && wrong.length === 0)) {
     tally.wrong.push(`${name}: agrees now, so take it off the list`);
-  } else if (needsDialect.indexOf(name) >= 0) {
+  } else if (needsDialect.indexOf(name) >= 0 && answered) {
     tally.waiting += count;
+    tally.differ += toI32(wrong.length);
   } else {
     tally.ran += count;
     for (const line of wrong) {
@@ -187,6 +193,7 @@ export const jsuSuite = (t: Suite): void => {
   const needsDialect: string[] = jsuNeedsDialect();
   let ran: i32 = 0;
   let waiting: i32 = 0;
+  let differ: i32 = 0;
   let groups: i32 = 0;
   for (const entry of jsuFiles()) {
     const file: string = entry.slice(0, entry.indexOf(" "));
@@ -201,6 +208,7 @@ export const jsuSuite = (t: Suite): void => {
     }
     ran += tally.ran;
     waiting += tally.waiting;
+    differ += tally.differ;
     const held: string = tally.waiting === 0 ? "" : `, ${tally.waiting} waiting`;
     const name: string = `suite: ${file}, ${tally.ran} tests${held}`;
     if (`${file} ${tally.tests}` !== entry) {
@@ -214,6 +222,7 @@ export const jsuSuite = (t: Suite): void => {
   t.eqI32("suite: the list above names every group's file", groups, jsuRecords(lines));
   t.eqI32("suite: the tests that ran", ran, 1445);
   t.eqI32("suite: the tests that wait", waiting, 85);
+  t.eqI32("suite: the answers that differ in a group of another dialect", differ, 15);
 };
 
 /** How many records the pack holds, whatever their file. */

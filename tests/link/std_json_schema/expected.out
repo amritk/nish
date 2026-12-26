@@ -141,6 +141,10 @@ PASS  compile work: 4000 $ids on a short base
 PASS  compile work: 4000 $ids on a long base
 PASS  compile work: 4000 $refs on a short base
 PASS  compile work: 4000 $refs on a long base
+PASS  compile work: 60 consts, each in the last, around a short string
+PASS  compile work: 60 consts, each in the last, around a long string
+PASS  compile work: 16000 property classes
+PASS  compile work: 16500 property classes
 PASS  cycle: $ref to itself
 PASS  cycle: through allOf
 PASS  cycle: through anyOf
@@ -169,6 +173,8 @@ PASS  charge: maxLength counts a string
 PASS  charge: pattern by the text and the pattern
 PASS  charge: format reads a string
 PASS  charge: format regex by the pattern it names
+PASS  charge: format regex by its property escapes
+PASS  charge: format regex by the property escapes of a class
 PASS  charge: uniqueItems reads the items
 PASS  charge: uniqueItems reads inside the items
 PASS  charge: enum reads a string it compares
@@ -182,6 +188,17 @@ PASS  charge: items goes to each item
 PASS  charge: unevaluatedItems goes to each item
 PASS  charge: one error is within the budget
 PASS  charge: an error by the text it holds
+PASS  unseen: a type of a thousand names, under not
+PASS  unseen: a divisor of 250 digits, under not
+PASS  unseen: a limit of 250 digits, under not
+PASS  unseen: a long name in required, under not
+PASS  unseen: a long name in dependentRequired, under not
+PASS  unseen: a long name in propertyNames, under not
+PASS  unseen: a long name in additionalProperties, under not
+PASS  unseen: a long name in unevaluatedProperties, under not
+PASS  text: type, beside a long unused member
+PASS  text: const, beside a long unused member
+PASS  text: enum, beside a long unused member
 PASS  steps: true
 PASS  steps: one subschema of allOf
 PASS  steps: two subschemas of allOf
@@ -262,7 +279,8 @@ PASS  suite: optional/unknownKeyword, 3 tests
 PASS  suite: the list above names every group's file
 PASS  suite: the tests that ran
 PASS  suite: the tests that wait
+PASS  suite: the answers that differ in a group of another dialect
 PASS  formats: every case agrees with upstream
 PASS  formats: the cases that ran
 PASS  formats: the cases of an unknown format, which pass
-std/json-schema: 267 passed, 0 failed, 0 skipped
+std/json-schema: 285 passed, 0 failed, 0 skipped

@@ -70,7 +70,7 @@ import {
   JsonDocument,
   JsonValue,
 } from "nish/json-value"
-import { jsonStringifyString } from "nish/json"
+import { JSON_WRITE_FULL, JSON_WRITE_OK, JsonWriter, jsonStringifyString } from "nish/json"
 import { URL_DECODE_ALLOW_NUL, Url, urlDecode, urlParse, urlResolve, urlSerialize } from "nish/net/url"
 import { Regex, regexCompile } from "nish/regex"
 import { codePointLength, split } from "nish/text"
@@ -95,9 +95,10 @@ export const JSON_SCHEMA_MAX_PATTERNS: i32 = 1000000
 /** The longest chain of references each found only through the one before, outside the places a keyword puts a subschema. */
 export const JSON_SCHEMA_MAX_ROUNDS: i32 = 1024
 /**
- * The steps one `compile` may take over `$id`s and references, whose cost can
- * be the number of them times the length of a base URI or of an object. The
- * rest of a compile reads each value of the schema once.
+ * The steps one `compile` may take over what can cost more than one reading
+ * of the schema: `$id`s and references, whose cost can be the number of them
+ * times the length of a base URI or of an object, the values of `const` and
+ * `enum`, and the `\p{…}` of patterns.
  */
 export const JSON_SCHEMA_COMPILE_WORK: i64 = 16777216
 
@@ -393,6 +394,22 @@ const patternSize = (p: string): i32 => {
     }
   }
   return total
+}
+
+/** The steps a `\p{…}` of a pattern is charged when the pattern is compiled: its class is a table of hundreds of ranges. */
+const JSON_SCHEMA_PROPERTY_WORK: i32 = 1024
+
+/** The steps the `\p{…}` and `\P{…}` of `p` add to compiling it, which `patternSize` counts by their text. */
+const propertyWork = (p: string): i32 => {
+  let work: i32 = 0
+  for (let i: i32 = 0; i < toI32(p.length); i++) {
+    if (unitAt(p, i) === 92) {
+      i++
+      const e: i32 = unitAt(p, i)
+      work = e === 112 || e === 80 ? addSizes(work, JSON_SCHEMA_PROPERTY_WORK) : work
+    }
+  }
+  return work
 }
 
 /** `formatNumber`: a JSON Pointer. */
@@ -892,6 +909,10 @@ class JsonSchemaBuilder {
       this.fail(n, kind, "the schema's patterns are too large together")
       return 0
     }
+    this.charge(propertyWork(p))
+    if (this.error !== "") {
+      return 0
+    }
     const compiled = regexCompile(p, "u")
     if (compiled.isErr()) {
       this.fail(n, kind, `${jsonStringifyString(p)}: ${compiled.error}`)
@@ -1013,7 +1034,10 @@ class JsonSchemaBuilder {
     const count: i32 = kind === JSON_SCHEMA_ENUM ? this.doc.length(v) : 1
     for (let i: i32 = 0; i < count && this.error === ""; i++) {
       const option: i32 = kind === JSON_SCHEMA_ENUM ? this.doc.at(v, i) : v
-      this.kid(option, 0, measure(this.doc, option, JSON_SCHEMA_MOST))
+      // A reference can lead into the value, where a `const` measures its part of it again.
+      const size: i32 = measure(this.doc, option, JSON_SCHEMA_MOST)
+      this.charge(size)
+      this.kid(option, 0, size)
     }
     this.op(kind, from, this.kids(), v)
   }
@@ -1725,6 +1749,40 @@ class JsonSchemaRun {
     return textAt(this.t.labels, i)
   }
 
+  /** `text` as a JSON string for an error's details, or `""` where nobody will see the error. */
+  quote(text: string): string {
+    return this.has(JSON_SCHEMA_QUIET) ? "" : jsonStringifyString(text)
+  }
+
+  /**
+   * The schema's value `v` as JSON text for an error's details, or `""` where
+   * nobody will see the error or the steps run out. `JsonDocument.stringify`
+   * makes a buffer for the whole document however small `v` is, so an error
+   * would cost the size of the schema: this buffer is the size of `v`.
+   */
+  schemaText(v: JsonValue): string {
+    if (this.has(JSON_SCHEMA_QUIET)) {
+      return ""
+    }
+    const { doc } = this.t
+    const n: i32 = measure(doc, v, this.left())
+    this.charge(n)
+    let size: i32 = addSizes(16, timesSizes(n, 2))
+    while (size >= 0 && this.reason === "") {
+      const buf: u8[] = new Array<u8>(size)
+      const w: JsonWriter = new JsonWriter(buf, 0)
+      doc.write(v, w)
+      if (w.failed !== JSON_WRITE_FULL || size > 1073741823) {
+        const end: i32 = w.end
+        return w.failed === JSON_WRITE_OK && end >= 0 && end <= toI32(buf.length)
+          ? String.fromBytes(buf, 0, end)
+          : ""
+      }
+      size = size * 2
+    }
+    return ""
+  }
+
   /** The operation at work failed: keep the error, unless nobody will see it. */
   report(params: string): void {
     this.flags = this.flags | JSON_SCHEMA_FAILED
@@ -1794,7 +1852,7 @@ class JsonSchemaRun {
       this.charge(readingCost(toI32(this.doc.numberText(this.value).length)))
       passed = this.doc.isIntegral(this.value)
     }
-    this.settle(passed, passed ? "" : `{"type":${this.t.doc.stringify(b)}}`)
+    this.settle(passed, passed ? "" : `{"type":${this.schemaText(b)}}`)
   }
 
   /** `maximum` and the three like it: `a` is the label of the limit. */
@@ -1819,7 +1877,10 @@ class JsonSchemaRun {
       passed = c > 0
       sign = ">"
     }
-    this.settle(passed, passed ? "" : `{"comparison":"${sign}","limit":${limit}}`)
+    this.settle(
+      passed,
+      passed || this.has(JSON_SCHEMA_QUIET) ? "" : `{"comparison":"${sign}","limit":${limit}}`
+    )
   }
 
   /** `multipleOf`: `a` is the divisor, `b` the label of its text. */
@@ -1846,7 +1907,7 @@ class JsonSchemaRun {
       this.stop(`a number is too large to divide by ${this.name(b)}`)
       return
     }
-    this.settle(r === 1, `{"multipleOf":${this.name(b)}}`)
+    this.settle(r === 1, r === 1 || this.has(JSON_SCHEMA_QUIET) ? "" : `{"multipleOf":${this.name(b)}}`)
   }
 
   /** The six counts: `limit` is the most or the least of them allowed. */
@@ -1868,10 +1929,10 @@ class JsonSchemaRun {
     this.charge(readingCost(toI32(s.length)))
     if (kind === JSON_SCHEMA_PATTERN) {
       const passed: boolean = this.matches(a, s)
-      this.settle(passed, passed ? "" : `{"pattern":${jsonStringifyString(this.name(b))}}`)
+      this.settle(passed, passed ? "" : `{"pattern":${this.quote(this.name(b))}}`)
     } else if (kind === JSON_SCHEMA_FORMAT) {
       const passed: boolean = this.format(a, s)
-      this.settle(passed, passed ? "" : `{"format":${jsonStringifyString(this.name(b))}}`)
+      this.settle(passed, passed ? "" : `{"format":${this.quote(this.name(b))}}`)
     } else {
       this.measured(toI32(codePointLength(s)), a, kind === JSON_SCHEMA_MAX_LENGTH)
     }
@@ -1883,7 +1944,7 @@ class JsonSchemaRun {
       return true
     }
     // Every format reads its text once, but `regex`, which builds a program.
-    this.charge(id === JSON_FORMAT_REGEX ? patternSize(s) : toI32(s.length))
+    this.charge(id === JSON_FORMAT_REGEX ? addSizes(patternSize(s), propertyWork(s)) : toI32(s.length))
     if (this.reason !== "") {
       return true
     }
@@ -1927,12 +1988,9 @@ class JsonSchemaRun {
       this.report("")
       return
     }
-    this.charge(measure(t.doc, c, this.left()))
+    const text: string = this.schemaText(c)
     if (this.reason === "") {
-      this.settle(
-        false,
-        `{"${kind === JSON_SCHEMA_CONST ? "allowedValue" : "allowedValues"}":${t.doc.stringify(c)}}`
-      )
+      this.settle(false, `{"${kind === JSON_SCHEMA_CONST ? "allowedValue" : "allowedValues"}":${text}}`)
     }
   }
 
@@ -2132,7 +2190,7 @@ class JsonSchemaRun {
     }
     const label: i32 = cell(this.t.kidLabel, i)
     if (this.member(label) < 0) {
-      this.report(`{"missingProperty":${jsonStringifyString(this.name(label))}}`)
+      this.report(`{"missingProperty":${this.quote(this.name(label))}}`)
     }
   }
 
@@ -2163,7 +2221,7 @@ class JsonSchemaRun {
       names.push(this.name(cell(t.kidLabel, j)))
     }
     this.report(
-      `{"property":${jsonStringifyString(this.name(property))},"missingProperty":${jsonStringifyString(this.name(label))},"depsCount":${names.length},"deps":${jsonStringifyString(names.join(", "))}}`
+      `{"property":${this.quote(this.name(property))},"missingProperty":${this.quote(this.name(label))},"depsCount":${names.length},"deps":${this.quote(names.join(", "))}}`
     )
   }
 
@@ -2181,7 +2239,7 @@ class JsonSchemaRun {
   propertyNames(a: i32): void {
     const i: i32 = this.take()
     if (this.ret === 0) {
-      this.report(`{"propertyName":${jsonStringifyString(this.key(below(i)))}}`)
+      this.report(`{"propertyName":${this.quote(this.key(below(i)))}}`)
       if (this.op === this.end) {
         return
       }
@@ -2258,7 +2316,7 @@ class JsonSchemaRun {
       }
     }
     if (cell(t.nodeFalse, a) === 1) {
-      this.report(`{"additionalProperty":${jsonStringifyString(key)}}`)
+      this.report(`{"additionalProperty":${this.quote(key)}}`)
     } else {
       this.enter(a, this.doc.at(this.value, i), i, 0)
     }
@@ -2303,7 +2361,7 @@ class JsonSchemaRun {
       return
     }
     if (kind === JSON_SCHEMA_UNEVALUATED_PROPERTIES) {
-      this.report(`{"unevaluatedProperty":${jsonStringifyString(this.key(i))}}`)
+      this.report(`{"unevaluatedProperty":${this.quote(this.key(i))}}`)
       return
     }
     // One error for the array, as ajv has it, with the first index at fault.
@@ -2470,8 +2528,9 @@ class JsonSchemaRun {
  * of values, from any documents.
  *
  * It reads `const` and `enum` out of the schema's own document, so that
- * document has to stay as it was: after a `clear()` or another parse of it,
- * `validate` answers `SCHEMA_UNUSABLE`.
+ * document has to stay as it was. Do not clear it, parse into it again or
+ * change a member of it: `validate` answers `SCHEMA_UNUSABLE` where it notices,
+ * and it does not always notice.
  */
 export class Schema {
   /** @internal */

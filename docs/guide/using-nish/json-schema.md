@@ -45,8 +45,9 @@ export const main = (): i32 => {
 
 Compile a schema once and validate as many values as you like with it. The
 schema reads its document each time it validates, so keep that document as it
-is: parse the values into another one, as above. Once the schema's document is
-parsed again or cleared, `validate` answers that it has changed.
+is: parse the values into another one, as above. Do not clear it, parse into it
+again or change a member of it. `validate` does not always notice, and then its
+answers are wrong.
 
 ## The three answers
 
@@ -160,14 +161,17 @@ and `relative-json-pointer`, and passes a format it does not know, such as
 has no lookaround and no backreference. A schema that uses one does not
 compile.
 
-**A malformed schema does not compile.** `{"type": "text"}` or
+**A keyword that cannot be used does not compile.** `{"type": "text"}` or
 `{"minItems": -1}` is refused with its place, as in
-`#/properties/a/type: …`, rather than ignored.
+`#/properties/a/type: …`, rather than ignored. This is not a full check of the
+schema: a repeated name in `required`, say, or a `title` that is not a string
+is let through.
 
 ## Limits
 
-You can take both the schema and the value from someone you do not trust:
-every input ends in an answer, and none panics.
+You can take both the schema and the value from someone you do not trust.
+Their size, nesting and references cannot make a call run without end, as long
+as the program has the memory a call takes (see below).
 
 - A `$ref` that leads back to itself without reaching a smaller value is
   refused by `compile`.
@@ -175,8 +179,9 @@ every input ends in an answer, and none panics.
   (`JSON_SCHEMA_MAX_DEPTH`) and spends at most 16,777,216 steps
   (`JSON_SCHEMA_MAX_WORK`). Past either, the answer is `SCHEMA_UNUSABLE`.
 - `compile` refuses a schema of more than 100,000 subschemas, one with more
-  than 4,096 `$id`s (the whole schema counts as one), and one whose patterns
-  are too large together.
+  than 4,096 `$id`s (the whole schema counts as one), one whose patterns are
+  too large together, and one that takes too much work to compile, such as
+  thousands of `$id`s under a very long one.
 
 A step is a keyword, a member or an item, and a long string, number, pattern or
 comparison costs more steps the longer it is. `SchemaResult.work` holds what a

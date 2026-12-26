@@ -8,8 +8,8 @@
 // counts, `multipleOf`, `uniqueItems`, `items`, `prefixItems`, `contains`,
 // `patternProperties`, `anyOf`, `oneOf`, `not`, `if`, and two `$ref`s, one of
 // them recursive. One order in 4 breaks one rule, in a way the order's index
-// picks. A round asks for the first error and then for all of them. The
-// program prints how many answers were valid and invalid, and the sum of the
+// picks. Rounds take turns: one stops at a value's first error, the next asks
+// for all of them. The program prints how many answers were valid and invalid, and the sum of the
 // errors and the steps charged.
 import { SCHEMA_INVALID, SCHEMA_VALID, SchemaCompiler } from "nish/json-schema"
 import { JsonLimits } from "nish/json-tokenizer"

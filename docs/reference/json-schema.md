@@ -130,8 +130,9 @@ A compiled schema, from `SchemaCompiler.compile`. It can validate any number
 of values, from any documents.
 
 It reads `const` and `enum` out of the schema's own document, so that
-document has to stay as it was: after a `clear()` or another parse of it,
-`validate` answers `SCHEMA_UNUSABLE`.
+document has to stay as it was. Do not clear it, parse into it again or
+change a member of it: `validate` answers `SCHEMA_UNUSABLE` where it notices,
+and it does not always notice.
 
 ```ts
 class Schema
@@ -243,9 +244,10 @@ The longest chain of references each found only through the one before, outside 
 
 `JSON_SCHEMA_COMPILE_WORK: i64`
 
-The steps one `compile` may take over `$id`s and references, whose cost can
-be the number of them times the length of a base URI or of an object. The
-rest of a compile reads each value of the schema once.
+The steps one `compile` may take over what can cost more than one reading
+of the schema: `$id`s and references, whose cost can be the number of them
+times the length of a base URI or of an object, the values of `const` and
+`enum`, and the `\p{…}` of patterns.
 
 </scalar-card>
 

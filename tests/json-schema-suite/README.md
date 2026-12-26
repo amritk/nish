@@ -110,8 +110,10 @@ Groups are in the table's file order, then upstream's.
 [`tests/link/std_json_schema/suite.ts`](../link/std_json_schema/suite.ts)
 compiles each group's schema with `nish/json-schema` and validates each test's
 `data`, which must be valid exactly when upstream says so. Formats are asserted
-for the files under `optional/format` and are annotations for the rest, as the
-draft has it. It makes one check per file, which holds the number of tests that
+for the files under `optional/format` and for `optional/format-assertion`, and
+are annotations for the rest, as the draft has it. The runner picks those files
+by name: the validator does not read the `$vocabulary` that asks for the
+assertion in `optional/format-assertion`. It makes one check per file, which holds the number of tests that
 ran and the number that wait.
 
 ### What the validator does not answer yet
@@ -139,8 +141,9 @@ other documents to the compiler (stage S3 of #3908).
 | `optional/cross-draft` | refs to historic drafts are processed as historic drafts |
 
 **Another dialect** (7 groups, 36 tests). These need `$schema` read, or a keyword
-that draft 2020-12 dropped. The schema compiles, and at least one of the group's
-answers is not upstream's. They wait for the stage that adds the other drafts
+that draft 2020-12 dropped. The schema compiles, every test gets a valid or an invalid,
+and at least one of the group's answers is not upstream's: 15 answers in all,
+which the runner counts. They wait for the stage that adds the other drafts
 (stage S2 of #3908).
 
 | File | Group | Needs |
