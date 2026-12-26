@@ -599,6 +599,17 @@ tests/link/compress_decompress_window.</t>
             <td align="left">the same stream past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT</td>
           </tr>
           <tr>
+            <td align="left">LIMIT-MAX</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 04 02 00], 2147483647)</tt></td>
+            <td align="left">
+              <tt>"aaaa"</tt></td>
+            <td align="left">R-INFLATE-LIMIT</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b040200"), -15).hex())'</tt></td>
+            <td align="left">the largest limit there is, past the end of the output buffer</td>
+          </tr>
+          <tr>
             <td align="left">LIMIT-STORED</td>
             <td align="left">
               <tt>deflateDecompress([01 05 00 fa ff 68 65 6c 6c 6f], 4)</tt></td>
@@ -1228,38 +1239,39 @@ PWEI6PwmsARM6clMgvR1HcniJpYdNvq/9varvBTMM+bWhFJ8u+SAg9UGTwD9
 Fn6TxeS7/7ZQ5eBbpCzJBHQoI4cCJ6hdK7fAAY5a4ZIc0AWnFOyYIGa40y+r
 VNtJPKQZoIxssZ4tebkCyf0E9/Fk3EX7cL4xF8Iwvyq/PlO5SfFEbo+w/fdt
 WSwR0hal/7/MRtAkghNKtsO3Mbm7Al/cMY4E20LQtrKVEqqsVLuhaDdu7k0f
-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
-H0P6luR5mwAA
+2FyxgEFWwb5WMKecWW1Vigsm2Zu5Ki3EbemFZQsmMgEdvsFYVE42eXtRPduR
+rFYJc1sv7JmH7wrIpn2jIo674uGqoo5NGIcX6yPSUrVsO7d8feoarKPWGddb
+d9Xako/uCrtsoVVrS9baDLXEdbsJYPT+mbWkrXlHKOVFr7kRPjIt9Hno7J8N
+l9YkFH3TRVCyPfFzwIj3wtneysFz7sf4Vv111ND51vmcAjr3xXt6zRs9SC83
+wTpakbR3ToicbyFO51u5dz1gsXv6xgFVxUtvVIfjbbEj4RQ7Cks/yMojIdAs
+YpebqgJOlayoCqvl2uyOgEz01h0BWvKaBrVDFTeQrYnvQW/Y28Bc3DHS0kLc
+O7yLxmcV8ssK1MC6zK96fDWQHVvT7g+0qtZrvjpqFbhy0yWEvcOTKr5WVST6
+HcFMhST6/QFa1SMt5LuU7VsFeLqpcgXk4AXo1p1Brpm6dX8gV2qDeDurMSHM
+EzKsgn1wnJWklukRFVbflSqh2PP+AJ68+0a97apQQbySwZNcL+YHVyV778o+
+UjL3/uCdY/D827jweF24pSLfMLl+p/BnOd/7TohoXSIs8w7XWt64JwTJFjfu
+D2kWHZy59cplRMJXUjSaVaRpV8GevpHydtFu3xTVd3w8cnNvQ16CZO6Vyc0i
+QvSSD3rHRw6ixml//3hQ6W6TmdSdr4sXWkfduSPMUlv4JghKA5Y5GAfrROD2
+qk1hGaQlW6ZuJTa089nD28G2kFFUmnMJyoQUyfdIvv4T/i58yk8RZxmAq7fE
+yF062ZtRygHXbUb7WJb7dsVmbg9o3caakNtw7CS8Je+9XIKu3Bcx90x0PbGD
+Ma6YzmFLEBRBrarCR1Dbdwlq+76C2q4ENf8i3NVF06AnmmIlwnNt3mb0Jyum
+Nb0pbhPqQsS8EuT0bgVvU1sD3RW7DRJ02/cC3fZ9QlevRPdscHaKic9bKWdq
+r4izl9Ux3dTFrappat9K8L0ZFdCLzX2ACji3SWJUfvJKoZ1K0qxRibceWbDM
+fIVALCnE+1KE0Tt3ISDJGhZ9ZEaWAFn8sJnV+uhp76RRpfDRMVncE7OogG4Z
+7CYu690yoHEgN8hgDfgawKpADitj5LJ8Echs4nNQLs2Vml8fS8ySmneGZnq/
+oSKUZM11CZqFVxhWsGVF6a4BUUtLRS1a6Q7MDO7kJfS3zLpzxbuG5rUwhpG1
+PF/CG8Ry9ngJCeZe91/mS84pCfX6yQIxzgYHG1MD1LfXwS0/Tb5ScX8danDN
+67S9Jv9yvvkqauRyTZsRItUxK8TCWGFHuZ5W5311WhhlFpTr2hdwbTaVimVG
+s5QMqwRCX0EHS787DaWX0cHSb1NHrUuHnDysSwK1hrCefciVkJsavjLpThWR
+qhQ3k8rOWwK78NEty/HGt6fPsf7ytZwy5NczBpm3jt/GHUOvvHRNM+4Q+hy3
+r486xDT9ylz3Mk/IRdur3xfbC56Q2/b0W7G9k5H8aFzhu43Aa1D8swR59fFD
+6Ytcq0tP8rirvTlPD09Oq/ZaKPSLy2UaKXptNb/LDr4A6ukamZYrF7+llYlR
+XPwUpqWhVOkHNWUfO7QS+xe9z4G+YGPvBQ1SC3tHlCDu163qj8FaSQl80eVN
+ySHuFznEHZOj8znkwE/pXbLs4bVKN7Qs1fylW+RuBrnX0gpfN4MYcw0T+Tmy
+8kOew/nM8LIFPARrs1BLYVz18hSwq/cCY/c+YdzZFGP5jpqqpRBQJLq4e4y1
+li7uC8aA1boRUvqhH9XglrxK+A7A9e4NuMbmGQDMm397ydK32+7FbXrn2/e3
+73/q747GvDa9JH/xrcBffpXt20vE7u8VvfPt3z/3v47mtT0PKx3veB1cOoxy
+LVy+7JBUyZLl8PTT35YVFlCRxlo7g9LGPnxIP2UaP1Mi+xiYsk9Xnq9aT1qp
+/R/u6MnjcJwAAA==
 
 -->
 

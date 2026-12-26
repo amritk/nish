@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 1326f687c33e327e2dfcb632227770d1c5c56060f51dee65877173529278323d
+// vector-contract-sha256: 984da05040dfce772682891b51614be3f0e94c6c4272d67c77187cbf5f3e2987
 
 import { Suite } from "nish/testing";
 import { zlibCompress, zlibDecompress } from "nish/compress/zlib";
@@ -974,6 +974,26 @@ const clause_LIMIT_1024 = (t: Suite): boolean => {
     return t.fail("[LIMIT-1024] the same stream past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-ZLIB-LIMIT)", `${of.why}`);
   }
   return t.eqStr("[LIMIT-1024] the same stream past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-ZLIB-LIMIT)", hexOrNull(o_r), "null");
+};
+
+/**
+ * the largest limit there is, past the end of the output buffer
+ *
+ * R-UNZLIB — rfc1950-zlib §4, MUST:
+ *   zlibDecompress MUST write the bytes a zlib stream holds, and only those
+ *   bytes.
+ *
+ * R-ZLIB-LIMIT — rfc1950-zlib §7, MUST:
+ *   zlibDecompress MUST return null for a stream that holds more bytes than
+ *   its limit.
+ */
+const clause_LIMIT_MAX = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680308b1"), 2147483647);
+  if (of.why.length > 0) {
+    return t.fail("[LIMIT-MAX] the largest limit there is, past the end of the output buffer (R-UNZLIB, R-ZLIB-LIMIT)", `${of.why}`);
+  }
+  return t.eqStr("[LIMIT-MAX] the largest limit there is, past the end of the output buffer (R-UNZLIB, R-ZLIB-LIMIT)", hexOrNull(o_r), "68656c6c6f2068656c6c6f2068656c6c6f2068656c6c6f");
 };
 
 /**
@@ -2580,6 +2600,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_DISTANCE_FAR(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_EXACT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_1024(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LIMIT_MAX(t) ? "1" : "0"}`;
   ran = `${ran}${clause_TRAILING(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_HEADER_0(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_HEADER_1(t) ? "1" : "0"}`;

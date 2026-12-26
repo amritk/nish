@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: ed3cec938101c3a8488ac06802214e28e6c6a84b17f5ea6aafcd4e3cca87f5fb
+// vector-contract-sha256: 67cc3da9b9c67cc394b819f495ac16c7f9c4c66a8026bb17b7bffbe380c7321a
 
 import { Suite } from "nish/testing";
 import { gzipCompress, gzipDecompress } from "nish/compress/gzip";
@@ -495,6 +495,26 @@ const clause_FEXTRA_256 = (t: Suite): boolean => {
 };
 
 /**
+ * an extra field of seven bytes: XLEN is odd
+ *
+ * R-GUNZIP — rfc1952-gzip §4, MUST:
+ *   gzipDecompress MUST write the bytes a gzip member holds, and only those
+ *   bytes.
+ *
+ * R-FIELDS — RFC 1952 §2, DEFINITION:
+ *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
+ *   can skip over the optional fields if they are present.
+ */
+const clause_FEXTRA_ODD = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08040000000000ff070041420300010203cb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[FEXTRA-ODD] an extra field of seven bytes: XLEN is odd (R-GUNZIP, R-FIELDS)", `${of.why}`);
+  }
+  return t.eqStr("[FEXTRA-ODD] an extra field of seven bytes: XLEN is odd (R-GUNZIP, R-FIELDS)", hexOrNull(o_r), "68656c6c6f2068656c6c6f2068656c6c6f2068656c6c6f");
+};
+
+/**
  * a file name
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
@@ -555,6 +575,26 @@ const clause_FNAME_LATIN1 = (t: Suite): boolean => {
 };
 
 /**
+ * a file name holding the byte 0x01: only a zero ends it
+ *
+ * R-GUNZIP — rfc1952-gzip §4, MUST:
+ *   gzipDecompress MUST write the bytes a gzip member holds, and only those
+ *   bytes.
+ *
+ * R-FIELDS — RFC 1952 §2, DEFINITION:
+ *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
+ *   can skip over the optional fields if they are present.
+ */
+const clause_FNAME_CONTROL = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08080000000000ff61016200cb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[FNAME-CONTROL] a file name holding the byte 0x01: only a zero ends it (R-GUNZIP, R-FIELDS)", `${of.why}`);
+  }
+  return t.eqStr("[FNAME-CONTROL] a file name holding the byte 0x01: only a zero ends it (R-GUNZIP, R-FIELDS)", hexOrNull(o_r), "68656c6c6f2068656c6c6f2068656c6c6f2068656c6c6f");
+};
+
+/**
  * a comment
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
@@ -596,6 +636,78 @@ const clause_FHCRC = (t: Suite): boolean => {
     return t.fail("[FHCRC] a header CRC (R-GUNZIP, R-FIELDS, R-CRC16)", `${of.why}`);
   }
   return t.eqStr("[FHCRC] a header CRC (R-GUNZIP, R-FIELDS, R-CRC16)", hexOrNull(o_r), "68656c6c6f2068656c6c6f2068656c6c6f2068656c6c6f");
+};
+
+/**
+ * an MTIME that makes the low byte of the header CRC zero
+ *
+ * R-GUNZIP — rfc1952-gzip §4, MUST:
+ *   gzipDecompress MUST write the bytes a gzip member holds, and only those
+ *   bytes.
+ *
+ * R-FIELDS — RFC 1952 §2, DEFINITION:
+ *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
+ *   can skip over the optional fields if they are present.
+ *
+ * R-CRC16 — RFC 1952 §2, DEFINITION:
+ *   The CRC16 consists of the two least significant bytes of the CRC32 for
+ *   all bytes of the gzip header up to and not including the CRC16.
+ */
+const clause_FHCRC_ZERO_LOW = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08021200000000ff006acb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[FHCRC-ZERO-LOW] an MTIME that makes the low byte of the header CRC zero (R-GUNZIP, R-FIELDS, R-CRC16)", `${of.why}`);
+  }
+  return t.eqStr("[FHCRC-ZERO-LOW] an MTIME that makes the low byte of the header CRC zero (R-GUNZIP, R-FIELDS, R-CRC16)", hexOrNull(o_r), "68656c6c6f2068656c6c6f2068656c6c6f2068656c6c6f");
+};
+
+/**
+ * an MTIME that makes the high byte of the header CRC zero
+ *
+ * R-GUNZIP — rfc1952-gzip §4, MUST:
+ *   gzipDecompress MUST write the bytes a gzip member holds, and only those
+ *   bytes.
+ *
+ * R-FIELDS — RFC 1952 §2, DEFINITION:
+ *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
+ *   can skip over the optional fields if they are present.
+ *
+ * R-CRC16 — RFC 1952 §2, DEFINITION:
+ *   The CRC16 consists of the two least significant bytes of the CRC32 for
+ *   all bytes of the gzip header up to and not including the CRC16.
+ */
+const clause_FHCRC_ZERO_HIGH = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08020808000000ff3c00cb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[FHCRC-ZERO-HIGH] an MTIME that makes the high byte of the header CRC zero (R-GUNZIP, R-FIELDS, R-CRC16)", `${of.why}`);
+  }
+  return t.eqStr("[FHCRC-ZERO-HIGH] an MTIME that makes the high byte of the header CRC zero (R-GUNZIP, R-FIELDS, R-CRC16)", hexOrNull(o_r), "68656c6c6f2068656c6c6f2068656c6c6f2068656c6c6f");
+};
+
+/**
+ * an MTIME that makes the whole CRC-32 of the header zero
+ *
+ * R-GUNZIP — rfc1952-gzip §4, MUST:
+ *   gzipDecompress MUST write the bytes a gzip member holds, and only those
+ *   bytes.
+ *
+ * R-FIELDS — RFC 1952 §2, DEFINITION:
+ *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
+ *   can skip over the optional fields if they are present.
+ *
+ * R-CRC16 — RFC 1952 §2, DEFINITION:
+ *   The CRC16 consists of the two least significant bytes of the CRC32 for
+ *   all bytes of the gzip header up to and not including the CRC16.
+ */
+const clause_FHCRC_ZERO = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08023008b3d800ff0000cb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[FHCRC-ZERO] an MTIME that makes the whole CRC-32 of the header zero (R-GUNZIP, R-FIELDS, R-CRC16)", `${of.why}`);
+  }
+  return t.eqStr("[FHCRC-ZERO] an MTIME that makes the whole CRC-32 of the header zero (R-GUNZIP, R-FIELDS, R-CRC16)", hexOrNull(o_r), "68656c6c6f2068656c6c6f2068656c6c6f2068656c6c6f");
 };
 
 /**
@@ -1266,6 +1378,46 @@ const clause_MEMBERS_3 = (t: Suite): boolean => {
 };
 
 /**
+ * two members, each with a file name of its own length
+ *
+ * R-MEMBERS — RFC 1952 §2, DEFINITION:
+ *   The members simply appear one after another in the file, with no
+ *   additional information before, between, or after them.
+ *
+ * R-FIELDS — RFC 1952 §2, DEFINITION:
+ *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
+ *   can skip over the optional fields if they are present.
+ */
+const clause_MEMBERS_NAMED = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08080000000000ff6669727374004bcbcf07002165738c030000001f8b08080000000000ff62004b4a2c0200aa8cff7603000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[MEMBERS-NAMED] two members, each with a file name of its own length (R-MEMBERS, R-FIELDS)", `${of.why}`);
+  }
+  return t.eqStr("[MEMBERS-NAMED] two members, each with a file name of its own length (R-MEMBERS, R-FIELDS)", hexOrNull(o_r), "666f6f626172");
+};
+
+/**
+ * a member with a file name, then one without
+ *
+ * R-MEMBERS — RFC 1952 §2, DEFINITION:
+ *   The members simply appear one after another in the file, with no
+ *   additional information before, between, or after them.
+ *
+ * R-FIELDS — RFC 1952 §2, DEFINITION:
+ *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
+ *   can skip over the optional fields if they are present.
+ */
+const clause_MEMBERS_NAME_FIRST = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08080000000000ff6669727374004bcbcf07002165738c030000001f8b08000000000000ff4b4a2c0200aa8cff7603000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[MEMBERS-NAME-FIRST] a member with a file name, then one without (R-MEMBERS, R-FIELDS)", `${of.why}`);
+  }
+  return t.eqStr("[MEMBERS-NAME-FIRST] a member with a file name, then one without (R-MEMBERS, R-FIELDS)", hexOrNull(o_r), "666f6f626172");
+};
+
+/**
  * a wrong CRC32 in the second member: GZIP_ERR_CRC
  *
  * R-MEMBERS — RFC 1952 §2, DEFINITION:
@@ -1379,6 +1531,26 @@ const clause_LIMIT_1024 = (t: Suite): boolean => {
     return t.fail("[LIMIT-1024] the same member past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-GZIP-LIMIT)", `${of.why}`);
   }
   return t.eqStr("[LIMIT-1024] the same member past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-GZIP-LIMIT)", hexOrNull(o_r), "null");
+};
+
+/**
+ * the largest limit there is, past the end of the output buffer
+ *
+ * R-GUNZIP — rfc1952-gzip §4, MUST:
+ *   gzipDecompress MUST write the bytes a gzip member holds, and only those
+ *   bytes.
+ *
+ * R-GZIP-LIMIT — rfc1952-gzip §7, MUST:
+ *   gzipDecompress MUST return null for members that hold more bytes between
+ *   them than its limit.
+ */
+const clause_LIMIT_MAX = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 2147483647);
+  if (of.why.length > 0) {
+    return t.fail("[LIMIT-MAX] the largest limit there is, past the end of the output buffer (R-GUNZIP, R-GZIP-LIMIT)", `${of.why}`);
+  }
+  return t.eqStr("[LIMIT-MAX] the largest limit there is, past the end of the output buffer (R-GUNZIP, R-GZIP-LIMIT)", hexOrNull(o_r), "68656c6c6f2068656c6c6f2068656c6c6f2068656c6c6f");
 };
 
 /**
@@ -2991,11 +3163,16 @@ export const main = (): i32 => {
   ran = `${ran}${clause_FEXTRA(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FEXTRA_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FEXTRA_256(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FEXTRA_ODD(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FNAME(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FNAME_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FNAME_LATIN1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FNAME_CONTROL(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FCOMMENT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_FHCRC(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FHCRC_ZERO_LOW(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FHCRC_ZERO_HIGH(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FHCRC_ZERO(t) ? "1" : "0"}`;
   ran = `${ran}${clause_ALL_FIELDS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_ID1(t) ? "1" : "0"}`;
   ran = `${ran}${clause_ID2(t) ? "1" : "0"}`;
@@ -3035,12 +3212,15 @@ export const main = (): i32 => {
   ran = `${ran}${clause_DISTANCE_FAR(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MEMBERS_2(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MEMBERS_3(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_MEMBERS_NAMED(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_MEMBERS_NAME_FIRST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MEMBERS_CRC(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MEMBERS_GARBAGE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MEMBERS_CUT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_MEMBERS_LIMIT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_EXACT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_1024(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LIMIT_MAX(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_HEADER_PLAIN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_HEADER_FAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_HEADER_BEST(t) ? "1" : "0"}`;

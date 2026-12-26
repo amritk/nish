@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: ff88d4c04934e8b00d593c9835134abd922ef95dc9bd28f701ae0a178b107c5a
+// vector-contract-sha256: 112b7a0fbe12c334c03d9acedb8c9d0fc34852de01dffff92b0339446a26db3b
 
 import { Suite } from "nish/testing";
 import { deflateCompress, deflateDecompress } from "nish/compress/deflate";
@@ -775,6 +775,22 @@ const clause_LIMIT_1024 = (t: Suite): boolean => {
     return t.fail("[LIMIT-1024] the same stream past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-INFLATE-LIMIT)", `${of.why}`);
   }
   return t.eqStr("[LIMIT-1024] the same stream past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-INFLATE-LIMIT)", hexOrNull(o_r), "null");
+};
+
+/**
+ * the largest limit there is, past the end of the output buffer
+ *
+ * R-INFLATE-LIMIT — rfc1951-deflate §9, MUST:
+ *   deflateDecompress MUST return null for a stream that holds more bytes
+ *   than its limit.
+ */
+const clause_LIMIT_MAX = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("4b040200"), 2147483647);
+  if (of.why.length > 0) {
+    return t.fail("[LIMIT-MAX] the largest limit there is, past the end of the output buffer (R-INFLATE-LIMIT)", `${of.why}`);
+  }
+  return t.eqStr("[LIMIT-MAX] the largest limit there is, past the end of the output buffer (R-INFLATE-LIMIT)", hexOrNull(o_r), "61616161");
 };
 
 /**
@@ -2946,6 +2962,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_DYNAMIC_MAX(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_EXACT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_1024(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LIMIT_MAX(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_STORED(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_LITERAL(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_MATCH(t) ? "1" : "0"}`;

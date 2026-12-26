@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/zlib — the zlib format",
     "main": "rfc1950-zlib",
-    "sha256": "62bd5aff552ae2bcf0d2a5b8ac7a7aed4e0085bf83fbde4a918517822bb3c3ee"
+    "sha256": "e796429007d167ec9e13752de69255297935d3ba2039e9161aba3d657e2a9378"
   },
   "sources": [
     {
@@ -1011,6 +1011,28 @@
     },
     {
       "kind": "vector",
+      "id": "LIMIT-MAX",
+      "title": "the largest limit there is, past the end of the output buffer",
+      "covers": ["R-UNZLIB", "R-ZLIB-LIMIT"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"789ccb48cdc9c957c8402701680308b1\")).hex())'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789ccb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 2147483647
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
       "id": "TRAILING",
       "title": "one byte after the checksum: DEFLATE_ERR_TRAILING",
       "covers": ["R-ZLIB-TRAILING"],
@@ -1969,7 +1991,7 @@
     {
       "file": "std/compress/zlib.ts",
       "line": 227,
-      "reason": "The two arms agree where limit equals the room left, and a limit within the room left bounds the output on either side of the changed test, because the /* out */ form's buffer is larger than every limit a row passes."
+      "reason": "Equivalent. Where limit is the room left, at + limit is outEnd already."
     },
     {
       "file": "std/compress/zlib.ts",

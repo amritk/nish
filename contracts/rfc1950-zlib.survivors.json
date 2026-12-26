@@ -103,7 +103,7 @@
     {
       "file": "std/compress/zlib.ts",
       "line": 227,
-      "reason": "The two arms agree where limit equals the room left, and a limit within the room left bounds the output on either side of the changed test, because the /* out */ form's buffer is larger than every limit a row passes."
+      "reason": "Equivalent. Where limit is the room left, at + limit is outEnd already."
     },
     {
       "file": "std/compress/zlib.ts",

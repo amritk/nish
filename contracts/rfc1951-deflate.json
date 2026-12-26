@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/deflate — raw DEFLATE",
     "main": "rfc1951-deflate",
-    "sha256": "cf35b179a5e847fa4b52cbcd4eca2b13680a735d4dbed0d5a003c63723b44566"
+    "sha256": "b3ed49c3bcfea50b134b85c3f96078888631535cb2938915d759b8b5af9931b5"
   },
   "sources": [
     {
@@ -839,6 +839,28 @@
       ],
       "expect": {
         "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIMIT-MAX",
+      "title": "the largest limit there is, past the end of the output buffer",
+      "covers": ["R-INFLATE-LIMIT"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b040200\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b040200"
+        },
+        {
+          "int": 2147483647
+        }
+      ],
+      "expect": {
+        "ascii": "aaaa"
       }
     },
     {
