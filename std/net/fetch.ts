@@ -42,13 +42,15 @@
  * **It blocks the thread** at every step, the way a CLI wants it to: the
  * lookup, the connect, each write and each read. A server, which must not
  * stall every connection for one slow peer, drives `nish/net/http1-client-codec`'s
- * parser from its own loop instead. Every wait is bounded: `connectTimeoutMs`
- * for the lookup and the connect (one budget across every address the name
- * has), `readTimeoutMs` for each wait on the peer, and `totalTimeoutMs`, when
- * set, for the whole fetch, redirects and body included. Only the last of them
- * ends a fetch whose server drips one byte a second, or answers with HTTP/2
- * PING frames alone: each byte starts `readTimeoutMs` again. On a connection
- * that several async fetches share, only a fetch's own frames do.
+ * parser from its own loop instead.
+ *
+ * Every wait is bounded: `connectTimeoutMs` for the lookup and the connect
+ * (one budget across every address the name has), `readTimeoutMs` for each
+ * wait on the peer, and `totalTimeoutMs`, when set, for the whole fetch,
+ * redirects and body included. Only the last of them ends a fetch whose
+ * server drips one byte a second, or answers with HTTP/2 PING frames alone:
+ * each byte starts `readTimeoutMs` again. On a connection that several async
+ * fetches share, only a fetch's own frames do.
  *
  * **HTTP/2** is offered on every https connection, by ALPN beside `http/1.1`,
  * and spoken when the server picks it (`nish/net/http2-client`): one stream
@@ -4688,7 +4690,9 @@ class HttpClientOrigin {
  * one origin run on it at the same time, as many as the server allows and no
  * more than 100. A fetch past that waits until another ends, and so does one
  * that finds the connection still being opened; `maxParked` bounds how many
- * wait. Fetches share a connection only when their origin, proxy, trust roots,
+ * wait.
+ *
+ * Fetches share a connection only when their origin, proxy, trust roots,
  * distrusted keys, outbound policy and response header limit are all the same.
  * An https connection that speaks HTTP/1.1 is not kept.
  *

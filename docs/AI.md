@@ -2526,7 +2526,8 @@ Readiness: `pollCreate()`, `pollAdd(loop, fd, events, token)`, `pollModify`
 timeout **or a signal**), `pollWaitBatch`, `pollWaitBatchUs`; or
 `await readable(fd)` / `await writable(fd)` from `nish:async`. Above them:
 `fetch` / `fetchSync` / `FetchSyncClient` ([`nish/net/fetch`](../std/net/fetch.ts);
-https speaks HTTP/2 when the server picks it, unless `HttpOptions.http2` is false),
+https speaks HTTP/2 when the server picks it, unless `HttpOptions.http2` is false;
+async https fetches with one `RequestInit.pool` share an HTTP/2 connection),
 `DnsClient` / `resolveHost` ([`nish/net/dns`](../std/net/dns.ts)),
 `PreforkConfig` / `preforkListener` ([`nish/net/prefork`](../std/net/prefork.ts)).
 Worked loops:
@@ -2927,7 +2928,7 @@ Options are `(opts: Options | null = null)`: `null` is the one default of a
 - [`nish/compress/gzip`](../std/compress/gzip.ts): `GzipCompressor`, `GzipDecompressor` (pass a `limit`); a negative answer is an error; `conn.respondEncoded` for HTTP. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/compression.md)
 - [`nish/net/postgres`](../std/net/postgres.ts): a list is one parameter, `= any($1::int8[])`, bound with `paramIntArray`, never spliced SQL; `PgBatcher` batches keyed reads. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/postgres.md#array-parameters)
 - [`nish/net/serve`](../std/net/serve.ts): `await serve(port, router, limits, handle)`, an `async` server. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/async-server.md)
-- [`nish/net/fetch`](../std/net/fetch.ts): `await fetch(url)`. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/http-client.md) Never in a server (NL3028): there, [`nish/net/upstream`](../std/net/upstream.ts), and `release` each call once. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/calling-services.md)
+- [`nish/net/fetch`](../std/net/fetch.ts): `await fetch(url)`; concurrent https fetches with one `init.pool = new FetchPool()` share an HTTP/2 connection. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/http-client.md) Never in a server (NL3028): there, [`nish/net/upstream`](../std/net/upstream.ts), and `release` each call once. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/calling-services.md)
 - [`nish/term-io`](../std/term-io.ts): `runTerminal(options, state, update, render)`; `Err` on a pipe. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/terminal.md)
 - [`nish/temporal`](../std/temporal.ts): `plainDateFrom(text)`, a `Result`, `nowInstant()`, `ZonedDateTime`. [Guide](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/dates-and-times.md)
 
