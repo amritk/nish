@@ -343,7 +343,7 @@ nullish src/checker/program.ts 1
 stem-prefix std/bytes.ts 8
 stem-prefix std/compress/checksum.ts 2
 stem-prefix std/compress/deflate.ts 18
-stem-prefix std/compress/gzip.ts 10
+stem-prefix std/compress/gzip.ts 9
 stem-prefix std/compress/zlib.ts 1
 stem-prefix std/crypto/aes.ts 29
 stem-prefix std/crypto/base64url.ts 3
