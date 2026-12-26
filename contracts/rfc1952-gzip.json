@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/gzip — the gzip file format",
     "main": "rfc1952-gzip",
-    "sha256": "a803f4aaaf5a497740009b82a80df2d6ae74c4f9f151eef8b30dd615bd704db9"
+    "sha256": "5eb46e5172fdeb4dc6199a0937ff7aec20aabb6d4d290b0c4b09e6c82db5a52b"
   },
   "sources": [
     {
@@ -102,7 +102,7 @@
       "id": "R-GUNZIP",
       "section": "4",
       "level": "MUST",
-      "quote": "gzipDecompress MUST write the bytes a gzip member holds, and only those bytes."
+      "quote": "gzipDecompress MUST write the bytes a gzip member holds and return the index one past the last of them."
     },
     {
       "id": "R-TRAILER",

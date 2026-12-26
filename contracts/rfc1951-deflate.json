@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/deflate — raw DEFLATE",
     "main": "rfc1951-deflate",
-    "sha256": "b3ed49c3bcfea50b134b85c3f96078888631535cb2938915d759b8b5af9931b5"
+    "sha256": "0a416f6ce3cfc76a16d3b3555aa7c86367f7a4964b4c70d4723e2a0391d85818"
   },
   "sources": [
     {
@@ -100,7 +100,7 @@
       "id": "R-INFLATE",
       "section": "5",
       "level": "MUST",
-      "quote": "deflateDecompress MUST write the bytes a raw DEFLATE stream holds, and only those bytes."
+      "quote": "deflateDecompress MUST write the bytes a raw DEFLATE stream holds and return the index one past the last of them."
     },
     {
       "id": "R-RESERVED",
@@ -688,6 +688,805 @@
     },
     {
       "kind": "vector",
+      "id": "LENGTHS",
+      "title": "every length code from 257 to 285 with extra bits of 0, each after a byte of its own",
+      "covers": ["R-INFLATE", "R-OVERLAP", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b04822410480683140848858234184887830c04c844025928201b0de460805c2c200f07c8c7030a08804222401109a0980c50420128a50228a30128a703a8180050390840d5100089c300248d00903c0a00\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b04822410480683140848858234184887830c04c844025928201b0de460805c2c200f07c8c7030a08804222401109a0980c50420128a50228a30128a703a8180050390840d5100089c300248d00903c0a00"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "61",
+            "repeat": 4
+          },
+          {
+            "hex": "62",
+            "repeat": 5
+          },
+          {
+            "hex": "63",
+            "repeat": 6
+          },
+          {
+            "hex": "64",
+            "repeat": 7
+          },
+          {
+            "hex": "65",
+            "repeat": 8
+          },
+          {
+            "hex": "66",
+            "repeat": 9
+          },
+          {
+            "hex": "67",
+            "repeat": 10
+          },
+          {
+            "hex": "68",
+            "repeat": 11
+          },
+          {
+            "hex": "69",
+            "repeat": 12
+          },
+          {
+            "hex": "6a",
+            "repeat": 14
+          },
+          {
+            "hex": "6b",
+            "repeat": 16
+          },
+          {
+            "hex": "6c",
+            "repeat": 18
+          },
+          {
+            "hex": "6d",
+            "repeat": 20
+          },
+          {
+            "hex": "6e",
+            "repeat": 24
+          },
+          {
+            "hex": "6f",
+            "repeat": 28
+          },
+          {
+            "hex": "70",
+            "repeat": 32
+          },
+          {
+            "hex": "71",
+            "repeat": 36
+          },
+          {
+            "hex": "72",
+            "repeat": 44
+          },
+          {
+            "hex": "73",
+            "repeat": 52
+          },
+          {
+            "hex": "74",
+            "repeat": 60
+          },
+          {
+            "hex": "75",
+            "repeat": 68
+          },
+          {
+            "hex": "76",
+            "repeat": 84
+          },
+          {
+            "hex": "77",
+            "repeat": 100
+          },
+          {
+            "hex": "78",
+            "repeat": 116
+          },
+          {
+            "hex": "79",
+            "repeat": 132
+          },
+          {
+            "hex": "7a",
+            "repeat": 164
+          },
+          {
+            "hex": "61",
+            "repeat": 196
+          },
+          {
+            "hex": "62",
+            "repeat": 228
+          },
+          {
+            "hex": "63",
+            "repeat": 259
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-33",
+      "title": "distance 33, code 10 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a666060606060606060606060606060606060606060606060606060606060002a0000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a666060606060606060606060606060606060606060606060606060606060002a0000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 30
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-49",
+      "title": "distance 49, code 11 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a66606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060006a0000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a66606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060006a0000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 46
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-65",
+      "title": "distance 65, code 12 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a6660606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060001a0000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a6660606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060001a0000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 62
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-97",
+      "title": "distance 97, code 13 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a66606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060005a0000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a66606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060005a0000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 94
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-129",
+      "title": "distance 129, code 14 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a666060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060003a0000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a666060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060003a0000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 126
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-193",
+      "title": "distance 193, code 15 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a66606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060007a0000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a66606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060007a0000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 190
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-257",
+      "title": "distance 257, code 16 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a666060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606000060000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a666060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606000060000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 254
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-385",
+      "title": "distance 385, code 17 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a6618050c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0cc0080000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a6618050c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0cc0080000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 382
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-513",
+      "title": "distance 513, code 18 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a6618050c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0cc0040000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a6618050c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0cc0040000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 510
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-769",
+      "title": "distance 769, code 19 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a661805a380818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818101980100\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a661805a380818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818101980100"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 766
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-1025",
+      "title": "distance 1025, code 20 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a661805a3601430303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030000b0000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a661805a3601430303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030000b0000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 1022
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-1537",
+      "title": "distance 1537, code 21 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a661805a360148c8251c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c000ac0000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a661805a360148c8251c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c000ac0000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 1534
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-2049",
+      "title": "distance 2049, code 22 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a661805a360148c8251300a46010303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303b0010000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a661805a360148c8251300a46010303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303b0010000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 2046
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-3073",
+      "title": "distance 3073, code 23 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a661805a360148c8251300a46c1281805a36014303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030003b0000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a661805a360148c8251300a46c1281805a36014303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030003b0000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 3070
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-4097",
+      "title": "distance 4097, code 24 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46010303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370000000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46010303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 4094
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-6145",
+      "title": "distance 6145, code 25 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a460103030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370020000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a460103030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370020000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 6142
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-8193",
+      "title": "distance 8193, code 26 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a4601030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370010000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a4601030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370010000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 8190
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-12289",
+      "title": "distance 12289, code 27 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a460103030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370030000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a460103030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370030000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 12286
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-16385",
+      "title": "distance 16385, code 28 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a460103030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303f0000000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a460103030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303f0000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 16382
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-24577",
+      "title": "distance 24577, code 29 with extra bits of 0, back to the first byte",
+      "covers": ["R-INFLATE", "R-DISTANCE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a4601030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303f0020000\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a4601030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303f0020000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "concat": [
+          {
+            "hex": "616263"
+          },
+          {
+            "hex": "00",
+            "repeat": 24574
+          },
+          {
+            "hex": "616263"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "vector",
       "id": "DYNAMIC-TEXT",
       "title": "a dynamic block zlib wrote",
       "covers": ["R-INFLATE"],
@@ -706,6 +1505,28 @@
       ],
       "expect": {
         "ascii": "shell she surely sells shore she sells shore sea surely sea sea she sells surely shore surely sea surely shell sells shore shell she sells sea she sells sea sea sells sells surely sea shore shell sea surely shell sea shore surely she shore surely surely shell sells she she shell surely sea shell she shell surely sea she sells "
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DYNAMIC-15-BITS",
+      "title": "code lengths of every size from 1 to 15 bits, each code used, with room for exactly the data",
+      "covers": ["R-INFLATE", "R-FULL-RANGE"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"0def019224499224cb9e958845cd23ab67df3ffd013e21b1a87964f5ecfb1f77effbfdfdfbef7ffff7fffebfff1feedef7fbfbf7dffffeeffffd7fff3fdcbdeff7f7efbffffddffffbfffe7fb87bdfefefdf7ffffbbffff7fffdff70f7bedfdfbffffef77fffeffffbffe1ee7dbfbf7ffffdeffffedffff7ffc3ddfb7e7ffffefbdffffdbfffefff87bbf7fdfefefdf7bffffb7fffdfff0f77effbfdfdfbef7ffff7fffebfff1feedef7fbfbf7dffffeeffffd7fff3fdcbdeff7f7efbffffddffffbfffe7fb87bdfefefdf7ffffbbffff7fffdff70f7bedfdfbffffef77fffeffffbffe1ee7dbfbf7ffffdeffffedffff7ffc3ddfb7e7ffffefbdffffdbfffefff87bbf7fdfefefdf7bffffb7fffdfff0f77effbfdfdfbef7ffff7fffebfff1feedef7fbfbf7dffffeeffffd7fff3f62ad5df77abe3ebf7efcf5c7bffee1bffec3fffa1ffc5fff07ffafff07febffe3ff0ffebff07d0ff1ff8ff03\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "0def019224499224cb9e958845cd23ab67df3ffd013e21b1a87964f5ecfb1f77effbfdfdfbef7ffff7fffebfff1feedef7fbfbf7dffffeeffffd7fff3fdcbdeff7f7efbffffddffffbfffe7fb87bdfefefdf7ffffbbffff7fffdff70f7bedfdfbffffef77fffeffffbffe1ee7dbfbf7ffffdeffffedffff7ffc3ddfb7e7ffffefbdffffdbfffefff87bbf7fdfefefdf7bffffb7fffdfff0f77effbfdfdfbef7ffff7fffebfff1feedef7fbfbf7dffffeeffffd7fff3fdcbdeff7f7efbffffddffffbfffe7fb87bdfefefdf7ffffbbffff7fffdff70f7bedfdfbffffef77fffeffffbffe1ee7dbfbf7ffffdeffffedffff7ffc3ddfb7e7ffffefbdffffdbfffefff87bbf7fdfefefdf7bffffb7fffdfff0f77effbfdfdfbef7ffff7fffebfff1feedef7fbfbf7dffffeeffffd7fff3f62ad5df77abe3ebf7efcf5c7bffee1bffec3fffa1ffc5fff07ffafff07febffe3ff0ffebff07d0ff1ff8ff03"
+        },
+        {
+          "int": 334
+        }
+      ],
+      "expect": {
+        "ascii": "abcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoaaaababacbacdbacedbafacegedbhedbiedbjdbakcballmnmoabnbcdodefadef"
       }
     },
     {
@@ -2507,6 +3328,303 @@
                       "var": "t"
                     }
                   ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP-RUNS",
+      "title": "the same for two runs of one byte with another byte between them, where a match stops short or restarts",
+      "covers": ["R-DEFLATE", "R-INFLATE", "R-OVERLAP"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "i32",
+          "min": 0,
+          "max": 2
+        },
+        {
+          "name": "b",
+          "type": "i32",
+          "min": 3,
+          "max": 4
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 1,
+          "max": 40
+        },
+        {
+          "name": "m",
+          "type": "i32",
+          "min": 1,
+          "max": 600
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 1,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "d",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "var": "a"
+                        },
+                        {
+                          "var": "n"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "var": "b"
+                        },
+                        {
+                          "int": 1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "fill",
+                  "args": [
+                    {
+                      "var": "a"
+                    },
+                    {
+                      "var": "m"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "e",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "var": "d"
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "d"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-WINDOW-END",
+      "title": "the same for data whose last match would go on into the bytes after the window: the checks put \"ZZZ\" there",
+      "covers": ["R-DEFLATE", "R-INFLATE"],
+      "forall": [
+        {
+          "name": "t",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 40,
+          "alphabet": ["a", "b", "Z"]
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 1,
+          "max": 12
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "s",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "fill",
+                  "args": [
+                    {
+                      "int": 120
+                    },
+                    {
+                      "var": "n"
+                    }
+                  ]
+                },
+                {
+                  "op": "utf8",
+                  "args": [
+                    {
+                      "var": "t"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "d",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "var": "s"
+                    },
+                    {
+                      "op": "utf8",
+                      "args": [
+                        {
+                          "str": "ZZZ"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "s"
+                }
+              ]
+            }
+          },
+          {
+            "name": "e",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "var": "d"
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "d"
                 }
               ]
             }

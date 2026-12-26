@@ -129,8 +129,9 @@ forall (d: u8[] /* 0..4096 */, level: i32 /* 0..9 */) =>
 > {{Section 2 of RFC1952}}
 {: #R-CRC16 gi="blockquote"}
 
-gzipDecompress MUST write the bytes a gzip member holds, and only those
-bytes.
+gzipDecompress MUST write the bytes a gzip member holds and return
+the index one past the last of them. Bytes past it and inside `limit` are not
+specified.
 {: #R-GUNZIP}
 
 ~~~ ts-property

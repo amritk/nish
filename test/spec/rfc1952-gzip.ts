@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 67cc3da9b9c67cc394b819f495ac16c7f9c4c66a8026bb17b7bffbe380c7321a
+// vector-contract-sha256: f3203654bb24a9c5a10c83f1d3639b902b6489817ba074c3cedddfb0a34027ec
 
 import { Suite } from "nish/testing";
 import { gzipCompress, gzipDecompress } from "nish/compress/gzip";
@@ -348,8 +348,8 @@ const clause_STORE_FF = (t: Suite): boolean => {
  * a member with no optional fields
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  */
 const clause_HELLO = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
@@ -364,8 +364,8 @@ const clause_HELLO = (t: Suite): boolean => {
  * a member that holds nothing
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  */
 const clause_EMPTY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
@@ -380,8 +380,8 @@ const clause_EMPTY = (t: Suite): boolean => {
  * a stored block
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  */
 const clause_STORED = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
@@ -396,8 +396,8 @@ const clause_STORED = (t: Suite): boolean => {
  * MTIME, XFL and OS set, and passed over
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  *
  * R-IGNORED — RFC 1952 §2, DEFINITION:
  *   It need not examine any other part of the header or trailer; in
@@ -417,8 +417,8 @@ const clause_MTIME_XFL_OS = (t: Suite): boolean => {
  * FTEXT set, and passed over
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  *
  * R-IGNORED — RFC 1952 §2, DEFINITION:
  *   It need not examine any other part of the header or trailer; in
@@ -438,8 +438,8 @@ const clause_FTEXT = (t: Suite): boolean => {
  * an extra field of six bytes
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  *
  * R-FIELDS — RFC 1952 §2, DEFINITION:
  *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
@@ -458,8 +458,8 @@ const clause_FEXTRA = (t: Suite): boolean => {
  * an extra field of no bytes
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  *
  * R-FIELDS — RFC 1952 §2, DEFINITION:
  *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
@@ -478,8 +478,8 @@ const clause_FEXTRA_EMPTY = (t: Suite): boolean => {
  * an extra field of 256 bytes: XLEN is least significant byte first
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  *
  * R-FIELDS — RFC 1952 §2, DEFINITION:
  *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
@@ -498,8 +498,8 @@ const clause_FEXTRA_256 = (t: Suite): boolean => {
  * an extra field of seven bytes: XLEN is odd
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  *
  * R-FIELDS — RFC 1952 §2, DEFINITION:
  *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
@@ -518,8 +518,8 @@ const clause_FEXTRA_ODD = (t: Suite): boolean => {
  * a file name
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  *
  * R-FIELDS — RFC 1952 §2, DEFINITION:
  *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
@@ -538,8 +538,8 @@ const clause_FNAME = (t: Suite): boolean => {
  * an empty file name
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  *
  * R-FIELDS — RFC 1952 §2, DEFINITION:
  *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
@@ -558,8 +558,8 @@ const clause_FNAME_EMPTY = (t: Suite): boolean => {
  * a file name of bytes above 0x7f
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  *
  * R-FIELDS — RFC 1952 §2, DEFINITION:
  *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
@@ -578,8 +578,8 @@ const clause_FNAME_LATIN1 = (t: Suite): boolean => {
  * a file name holding the byte 0x01: only a zero ends it
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  *
  * R-FIELDS — RFC 1952 §2, DEFINITION:
  *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
@@ -598,8 +598,8 @@ const clause_FNAME_CONTROL = (t: Suite): boolean => {
  * a comment
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  *
  * R-FIELDS — RFC 1952 §2, DEFINITION:
  *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
@@ -618,8 +618,8 @@ const clause_FCOMMENT = (t: Suite): boolean => {
  * a header CRC
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  *
  * R-FIELDS — RFC 1952 §2, DEFINITION:
  *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
@@ -642,8 +642,8 @@ const clause_FHCRC = (t: Suite): boolean => {
  * an MTIME that makes the low byte of the header CRC zero
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  *
  * R-FIELDS — RFC 1952 §2, DEFINITION:
  *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
@@ -666,8 +666,8 @@ const clause_FHCRC_ZERO_LOW = (t: Suite): boolean => {
  * an MTIME that makes the high byte of the header CRC zero
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  *
  * R-FIELDS — RFC 1952 §2, DEFINITION:
  *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
@@ -690,8 +690,8 @@ const clause_FHCRC_ZERO_HIGH = (t: Suite): boolean => {
  * an MTIME that makes the whole CRC-32 of the header zero
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  *
  * R-FIELDS — RFC 1952 §2, DEFINITION:
  *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
@@ -714,8 +714,8 @@ const clause_FHCRC_ZERO = (t: Suite): boolean => {
  * every optional field, in order
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  *
  * R-FIELDS — RFC 1952 §2, DEFINITION:
  *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
@@ -1501,8 +1501,8 @@ const clause_MEMBERS_LIMIT = (t: Suite): boolean => {
  * 65536 zero bytes with room for exactly that many
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  *
  * R-GZIP-LIMIT — rfc1952-gzip §7, MUST:
  *   gzipDecompress MUST return null for members that hold more bytes between
@@ -1537,8 +1537,8 @@ const clause_LIMIT_1024 = (t: Suite): boolean => {
  * the largest limit there is, past the end of the output buffer
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  *
  * R-GZIP-LIMIT — rfc1952-gzip §7, MUST:
  *   gzipDecompress MUST return null for members that hold more bytes between
@@ -1830,8 +1830,8 @@ const clause_P_ISIZE = (t: Suite): boolean => {
  *   at every level from 0 to 9.
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  */
 const clause_P_EMPTY = (t: Suite): boolean => {
   const table_level: i32[] = [7, 0, 1, 8, 9, 6, 4, 2, 5, 3];
@@ -1863,8 +1863,8 @@ const clause_P_EMPTY = (t: Suite): boolean => {
  *   at every level from 0 to 9.
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  */
 const clause_P_ROUND_TRIP = (t: Suite): boolean => {
   const table_d: string[] = [
@@ -2100,8 +2100,8 @@ const clause_P_ROUND_TRIP = (t: Suite): boolean => {
  *   at every level from 0 to 9.
  *
  * R-GUNZIP — rfc1952-gzip §4, MUST:
- *   gzipDecompress MUST write the bytes a gzip member holds, and only those
- *   bytes.
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
  */
 const clause_P_ROUND_TRIP_MATCHES = (t: Suite): boolean => {
   const table_d: string[] = [

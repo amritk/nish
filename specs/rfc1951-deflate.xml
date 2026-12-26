@@ -128,8 +128,12 @@ forall (d: u8[] /* 0..64 */, level: i32 /* -2147483648..2147483647 */) => deflat
         <t>The code length repeat codes can cross from HLIT + 257 to the HDIST + 1 code lengths.
 <xref section="3" sectionFormat="of" target="RFC1951"/></t>
       </blockquote>
-      <t anchor="R-INFLATE">deflateDecompress <bcp14>MUST</bcp14> write the bytes a raw DEFLATE stream holds, and only
-those bytes.</t>
+      <t anchor="R-INFLATE">deflateDecompress <bcp14>MUST</bcp14> write the bytes a raw DEFLATE stream holds and return
+the index one past the last of them.</t>
+      <t>Bytes past that index and inside <tt>limit</tt> are not specified: a match near the
+end of the stream is copied sixteen bytes at a time and may leave up to
+fifteen bytes there. No byte past <tt>limit</tt> is written, so a row whose stream
+does this gives <tt>limit</tt> as the length of its data.</t>
       <sourcecode type="ts-property"><![CDATA[
 // P-EMPTY covers R-DEFLATE, R-INFLATE — an empty window comes back empty at every level, whatever block type carries it
 // samples: 10
@@ -161,6 +165,27 @@ forall (t: string /* 0..4096 "aaaabbcd e" */, level: i32 /* 0..9 */) =>
   {
     const e = deflateCompress(utf8(t), level)
     return e !== null && unwrap(deflateDecompress(unwrap(e), t.length)) === utf8(t)
+  }
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-ROUND-TRIP-RUNS covers R-DEFLATE, R-INFLATE, R-OVERLAP — the same for two runs of one byte with another byte between them, where a match stops short or restarts
+// samples: 200
+forall (a: i32 /* 0..2 */, b: i32 /* 3..4 */, n: i32 /* 1..40 */, m: i32 /* 1..600 */, level: i32 /* 1..9 */) =>
+  {
+    const d = fill(a, n).concat(fill(b, 1)).concat(fill(a, m))
+    const e = deflateCompress(d, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+  }
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-WINDOW-END covers R-DEFLATE, R-INFLATE — the same for data whose last match would go on into the bytes after the window: the checks put "ZZZ" there
+// samples: 200
+forall (t: string /* 0..40 "abZ" */, n: i32 /* 1..12 */, level: i32 /* 0..9 */) =>
+  {
+    const s = fill(120, n).concat(utf8(t))
+    const d = s.concat(utf8("ZZZ")).concat(s)
+    const e = deflateCompress(d, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
   }
 ]]></sourcecode>
     </section>
@@ -522,6 +547,237 @@ tests/link/compress_decompress_window.</t>
             <td align="left">distance 32768, the farthest a match reaches, back to the first byte</td>
           </tr>
           <tr>
+            <td align="left">LENGTHS</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 04 82 24 10 48 06 83 14 08 48 85 82 34 18 48 87 83 0c 04 c8 44 02 59 28 20 1b 0d e4 60 80 5c 2c 20 0f 07 c8 c7 03 0a 08 80 42 22 40 11 09 a0 98 0c 50 42 01 28 a5 02 28 a3 01 28 a7 03 a8 18 00 50 39 08 40 d5 10 00 89 c3 00 24 8d 00 90 3c 0a 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat(4 × 61, 5 × 62, 6 × 63, 7 × 64, 8 × 65, 9 × 66, 10 × 67, 11 × 68, 12 × 69, 14 × 6a, 16 × 6b, 18 × 6c, 20 × 6d, 24 × 6e, 28 × 6f, 32 × 70, 36 × 71, 44 × 72, 52 × 73, 60 × 74, 68 × 75, 84 × 76, 100 × 77, 116 × 78, 132 × 79, 164 × 7a, 196 × 61, 228 × 62, 259 × 63)</tt></td>
+            <td align="left">R-INFLATE, R-OVERLAP, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b04822410480683140848858234184887830c04c844025928201b0de460805c2c200f07c8c7030a08804222401109a0980c50420128a50228a30128a703a8180050390840d5100089c300248d00903c0a00"), -15).hex())'</tt></td>
+            <td align="left">every length code from 257 to 285 with extra bits of 0, each after a byte of its own</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-33</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 2a 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 30 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a666060606060606060606060606060606060606060606060606060606060002a0000"), -15).hex())'</tt></td>
+            <td align="left">distance 33, code 10 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-49</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 6a 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 46 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a66606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060006a0000"), -15).hex())'</tt></td>
+            <td align="left">distance 49, code 11 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-65</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 1a 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 62 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a6660606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060001a0000"), -15).hex())'</tt></td>
+            <td align="left">distance 65, code 12 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-97</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 5a 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 94 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a66606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060005a0000"), -15).hex())'</tt></td>
+            <td align="left">distance 97, code 13 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-129</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 3a 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 126 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a666060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060003a0000"), -15).hex())'</tt></td>
+            <td align="left">distance 129, code 14 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-193</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 7a 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 190 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a66606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060007a0000"), -15).hex())'</tt></td>
+            <td align="left">distance 193, code 15 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-257</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 06 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 254 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a666060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606000060000"), -15).hex())'</tt></td>
+            <td align="left">distance 257, code 16 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-385</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c c0 08 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 382 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a6618050c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0cc0080000"), -15).hex())'</tt></td>
+            <td align="left">distance 385, code 17 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-513</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c c0 04 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 510 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a6618050c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0cc0040000"), -15).hex())'</tt></td>
+            <td align="left">distance 513, code 18 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-769</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 80 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 01 98 01 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 766 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a661805a380818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818101980100"), -15).hex())'</tt></td>
+            <td align="left">distance 769, code 19 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-1025</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 00 0b 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 1022 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a661805a3601430303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030000b0000"), -15).hex())'</tt></td>
+            <td align="left">distance 1025, code 20 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-1537</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 00 ac 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 1534 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a661805a360148c8251c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c000ac0000"), -15).hex())'</tt></td>
+            <td align="left">distance 1537, code 21 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-2049</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 b0 01 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 2046 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a661805a360148c8251300a46010303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303b0010000"), -15).hex())'</tt></td>
+            <td align="left">distance 2049, code 22 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-3073</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 00 3b 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 3070 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a661805a360148c8251300a46c1281805a36014303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030003b0000"), -15).hex())'</tt></td>
+            <td align="left">distance 3073, code 23 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-4097</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 70 00 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 4094 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46010303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370000000"), -15).hex())'</tt></td>
+            <td align="left">distance 4097, code 24 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-6145</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 70 02 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 6142 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a460103030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370020000"), -15).hex())'</tt></td>
+            <td align="left">distance 6145, code 25 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-8193</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 70 01 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 8190 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a4601030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370010000"), -15).hex())'</tt></td>
+            <td align="left">distance 8193, code 26 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-12289</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 70 03 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 12286 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a460103030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370030000"), -15).hex())'</tt></td>
+            <td align="left">distance 12289, code 27 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-16385</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 f0 00 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 16382 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a460103030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303f0000000"), -15).hex())'</tt></td>
+            <td align="left">distance 16385, code 28 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">DISTANCE-24577</td>
+            <td align="left">
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 f0 02 00 00], 70000)</tt></td>
+            <td align="left">
+              <tt>concat([61 62 63], 24574 × 00, [61 62 63])</tt></td>
+            <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a4601030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303f0020000"), -15).hex())'</tt></td>
+            <td align="left">distance 24577, code 29 with extra bits of 0, back to the first byte</td>
+          </tr>
+          <tr>
             <td align="left">DYNAMIC-TEXT</td>
             <td align="left">
               <tt>deflateDecompress([6d 8e 31 0e c0 30 08 03 bf c2 d7 18 2c 65 40 aa 14 d4 a1 bf 6f 12 20 21 6d 06 06 1b e3 43 0b 44 48 0b 48 ef 0a 79 48 9b d6 66 5c 15 66 67 0d 5e 31 b6 59 11 5f 58 32 a5 c2 1f a0 bd 3d d0 e6 ee 75 01 70 95 11 23 98 2a fe 14 fe fc d1 6b 37 e3 f4 14 62 ba 97 51 f3 cf c3 ca af 5f], 70000)</tt></td>
@@ -531,6 +787,17 @@ tests/link/compress_decompress_window.</t>
             <td align="left">
               <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("6d8e310ec0300803bfc2d7182c6540aa14d4a1bf6f1220216d06061be3430b44480b48ef0a79489bd6665c1566670d5e31b659115f5832a5c21fa0bd3dd0e6ee750170951123982afe14fefcd16b37e3f41462ba9751f3cfc3caaf5f"), -15).hex())'</tt></td>
             <td align="left">a dynamic block zlib wrote</td>
+          </tr>
+          <tr>
+            <td align="left">DYNAMIC-15-BITS</td>
+            <td align="left">
+              <tt>deflateDecompress([0d ef 01 92 24 49 92 24 cb 9e 95 88 45 cd 23 ab 67 df 3f fd 01 3e 21 b1 a8 79 64 f5 ec fb 1f 77 ef fb fd fd fb ef 7f ff f7 ff fe bf ff 1f ee de f7 fb fb f7 df ff fe ef ff fd 7f ff 3f dc bd ef f7 f7 ef bf ff fd df ff fb ff fe 7f b8 7b df ef ef df 7f ff fb bf ff f7 ff fd ff 70 f7 be df df bf ff fe f7 7f ff ef ff fb ff e1 ee 7d bf bf 7f ff fd ef ff fe df ff f7 ff c3 dd fb 7e 7f ff fe fb df ff fd bf ff ef ff 87 bb f7 fd fe fe fd f7 bf ff fb 7f ff df ff 0f 77 ef fb fd fd fb ef 7f ff f7 ff fe bf ff 1f ee de f7 fb fb f7 df ff fe ef ff fd 7f ff 3f dc bd ef f7 f7 ef bf ff fd df ff fb ff fe 7f b8 7b df ef ef df 7f ff fb bf ff f7 ff fd ff 70 f7 be df df bf ff fe f7 7f ff ef ff fb ff e1 ee 7d bf bf 7f ff fd ef ff fe df ff f7 ff c3 dd fb 7e 7f ff fe fb df ff fd bf ff ef ff 87 bb f7 fd fe fe fd f7 bf ff fb 7f ff df ff 0f 77 ef fb fd fd fb ef 7f ff f7 ff fe bf ff 1f ee de f7 fb fb f7 df ff fe ef ff fd 7f ff 3f 62 ad 5d f7 7a be 3e bf 7e fc f5 c7 bf fe e1 bf fe c3 ff fa 1f fc 5f ff 07 ff af ff 07 fe bf fe 3f f0 ff eb ff 07 d0 ff 1f f8 ff 03], 334)</tt></td>
+            <td align="left">
+              <tt>"abcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoaaaababacbacdbacedbafacegedbhedbiedbjdbakcballmnmoabnbcdodefadef"</tt></td>
+            <td align="left">R-INFLATE, R-FULL-RANGE</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("0def019224499224cb9e958845cd23ab67df3ffd013e21b1a87964f5ecfb1f77effbfdfdfbef7ffff7fffebfff1feedef7fbfbf7dffffeeffffd7fff3fdcbdeff7f7efbffffddffffbfffe7fb87bdfefefdf7ffffbbffff7fffdff70f7bedfdfbffffef77fffeffffbffe1ee7dbfbf7ffffdeffffedffff7ffc3ddfb7e7ffffefbdffffdbfffefff87bbf7fdfefefdf7bffffb7fffdfff0f77effbfdfdfbef7ffff7fffebfff1feedef7fbfbf7dffffeeffffd7fff3fdcbdeff7f7efbffffddffffbfffe7fb87bdfefefdf7ffffbbffff7fffdff70f7bedfdfbffffef77fffeffffbffe1ee7dbfbf7ffffdeffffedffff7ffc3ddfb7e7ffffefbdffffdbfffefff87bbf7fdfefefdf7bffffb7fffdfff0f77effbfdfdfbef7ffff7fffebfff1feedef7fbfbf7dffffeeffffd7fff3f62ad5df77abe3ebf7efcf5c7bffee1bffec3fffa1ffc5fff07ffafff07febffe3ff0ffebff07d0ff1ff8ff03"), -15).hex())'</tt></td>
+            <td align="left">code lengths of every size from 1 to 15 bits, each code used, with room for exactly the data</td>
           </tr>
           <tr>
             <td align="left">DYNAMIC-NO-DISTANCE</td>
@@ -1097,181 +1364,238 @@ tests/link/compress_decompress_window.</t>
     </references>
   </back>
   <!-- ##markdown-source:
-H4sIAAAAAAAAA+1d63LbSHb+z6folSs70iwpAyAIkpqxt2iJHqsiU45EzYzX
-mrIaQMPimgS4AGhZY3sqD5Gq/M2zJG+SJ8k5pxs3EuDFki2l1rIsQbj05Tv3
-06fBRqNRi0fxWOyxLX8UXT50gsk0FFH00BXemMeC/e+//wcL+RU76D896g37
-WzVu26F4t8dKb6+5gePzCTTnhtyLG6Hn6N2W3lCXG5pWc+D3myC83mMj3wtq
-o2m4x+JwFsWGpnU1oxbN7MkoikaBH19PBd7liqmAH35cg26bNRca2GOGZlgN
-3WgYVo3P4ssg3Ksx1mCy8wGMjfXodASnGQvCN3LENT8IJzwevRN4/8nTfRze
-Xq3RaDBuR3HInbhWO415PIv22DQMpkEk3F32PHBnCFIUuwtz3o0jtl2Kxs5u
-bXgpWOCLRnQZxHkcWXJvEDLuu8wVuRPBOwFn2RVMPbhigQfH9jWAy8OQX9cZ
-j3DgDEcOz3kjX0Qshn48mtoueyecGFoJBXcj6Hx8nd7+HdwYTBtj8U6Ma5dw
-feS/ieosCuh5ZwTzBtwjZosxdIxYslNoDM6xZp1dXQIYLBbvY3YZjKFtdS2q
-NXeNXR2aZs3d5m6N0JyMXHcsarUH7NCPQ4CPbq0RIG/FNbsKQmhh6/nZ6XCr
-Ln+zwTEdn/T/7ezwpH+Ax6fPekdH6UFN3XH67Pjs6CA7yp7cP37+vD84kA/D
-WVY4Vdt63nsJVxDxreMXw8PjQe9oC1gM5j+KGDDvbAJ8xngocDa2gEuxCIEu
-sXAB95orIicc2fAHPPNk/8V//5dusg8f/gQAG7re/fRJ/dHR2yb8cXUpfNkb
-kUH+CVBf1/h0KniIrfDxmDl8CtiPI6ItsMqVzy5FKADK718hMr/tsR9tZ6qb
-j9UJnHDhZIJZ4SRhtnhm4WEJYsmpkm5SNAvn55Aujrf3svB3gnvu5I9/HQMX
-s4be+evjWq2Wcvc0BPwj5gcs4pPpWID8AVdPdlkfJOSaifdT4EAgxjs+ngnF
-tfYsBohDIZg/G4+jGsgVyIcXBhP24ho0gg9C8Pt4ZCM/j5xLdhFBI8y5FM5b
-1miEM78RBbPQEdEFgz8ikML4EiW3lkju9sWVPYrhMghmQ2/t7LJfkFgkQnJ8
-DHhpwscojzA4Eq1gMkE2kBOqXeDQLjKmoAGBwHqzCMY6ilGU6TloLQp8eagk
-Usqr4DB0OPVdVMv6fOsj50jGvQoD/w3yF2gfdsWvgZeSCYwFf6dUhnMZjByB
-M7HHgfM2Il4FJQJwoKpIxq4UE/WMg4Y+gxCmFsziKcANXeNNHE+hoqLh40FC
-qADaCRmpHbz5Uozxxlqm9EAPARA8hpFGaYegeJX+EKHHHVAmf/zxB4ujxig9
-8/AhmyjVXG6PgEWCMIYm/Shm6uS+uok9YttR6OyxWefVb+zh94nC/f5hHWeW
-nYc/mMG+Z3Dz7lj4b4Ah/sIsk26kSYGVaho76oGPxHilPR+kE96o77YGX7K3
-0WQUl/UGyNRqfWQKb+ZLjc396EqEks5oRN8TK0x5FNOpMR4QtYDfgFtiAT2D
-2an54g0ZSBi6CxQcEgv4ZBqVTRFE1MJ9qLgkV/9ArZNTAXxV4xnjKm6Cm5FW
-yfikfoxFFEcPQQu8fQg29vx1ihNcrOUuJuezO85fK+imIz/tgfqaRGL8DuUF
-VSyohUQAzl/3T07OX5++fP7k+ChRA6BjsJuEkcEGXtOoiQX3c2z64UHS86da
-7TE76g+QpbFjfzaxgc1BmMBFkSY7YmpQJF67bJC7HajxnWT2sSCrAw/C5V1o
-9MOH1OziWeWmfPpU+7DHHpw0sJE3o0db1Og/ZkC6LRjLPHeTnbgKR0BhXnA9
-lMKIUd6kIcfhSBRBn9C4AbRY0VmKLSlQDXVCd1cNQ7UHXT8Niv4KMhqxFpyf
-gKaoL4getC7b1XLjTNSK0kWoaeb6apwOj8HKQZc9sNL5oZH70V3opwjCzMfR
-geSqcTHxjxkf11JKeQI4UhEO4FGKF5665NH8SE7OBp9SjYSeogjja1RIL9Qg
-G6eHf0M/7x0K4fwM6kySEd1rNWtimpi/RWuFYiWHAeP1Qj5BzkOtSnqf8MEr
-synO2mq1mi2WkA2ESZo8mztvcTzSdII729Rr0AQKw7ZPOgT1CzxsaLu78KuF
-KmaHPXoMjvEH8pql7hKgq+Zg3f5dhEG07e/UmbaTuzUa/Y53z/yrkE+3wf+V
-2pLuAB9qFvrQ2p8ePSKdxf78Z7a97bMfH6kZwN+yAbwBNGxrh338CGNljytu
-0LWdHTyp+ltQstvpQOrMh1vxuWTkMKZPUmuWkhCou0C6OitQn2gnmSq6BLv+
-NpqXGW5DC0xbIEpCBSelAlDAaLVIxedIY8LZTPWnhgav6bu73XJyuUAAbzQe
-bzs46RV0dFW7O9Ukmicm+xGw3xB0N0P7ATvCDiPQo9RzleJSY6FReKReJKZg
-D6MRmJBSVQQi9XP/qEos6eKiQMrTSMw87Yr9oM6W7pmbUs/NjDQK0Lw7gOcb
-hm62zU7TMjtAyuS4rQhXTQ3J4Tj1K3It5ZB+hMGAQMg/HrNuAuhBwY368CBz
-q8hC9QsqI3OulJUSb0aJl9tkGBOiBgT/low+H/nYpowux+Be41/43B7wWIgO
-BDgPT54egjsP/sB7dJPo2SfDly/6qw2ZfHDRlD1mgwA19pgiUx4rX9gDLHwH
-Rg4WDAcy4dcUK4/5VFr+WRiiIYWgfYSd/iBV5ntSgHU28jLHx1DqFbFyocVL
-cIllGBGxX0leX4LYJh2lXUucflSS8Ii1wLKNopjjpUfMeMy4C+b01/rLOv1P
-XGjlJ6voZTUuxz/3T456L0qR6UmXYcT9uJg1mMxgXtxxxFTi5SH/hNx/Q/49
-YBKN7HE6SZk4cBP/BBp5NwpmEH3KcUmdlW8yMcoeRMdA45CDqKA2XmM6T8+O
-jhonvcFP/dIZHXoyEkKvIUWT/ESQOhS5OrqocAwUIGLNiNHJyRjFoGWCmNQ6
-sd4PaTTv8IiCspDaAVrCQ2PVsCKgdFXqkqrY3szH/qTnuwaZBv3GweHpsDfY
-L5/Z8cKMoJV0qGwiwAdOGRzGiXkHcEQLj0gI0LSQ1kFikeDinODEGFwb0EfR
-zhrjHRwvH+7wsghPKKaCx2oUDrhDDthOFUs/Ozocggk2Wu2EyZ9h22iV821E
-awzrpP+i3xs29k+OT0/7p9WebS56yrl15F2TLJd6ueTgZjmYWkxJLHogMR6H
-g8SPLTUb/ecvhi9LnQH1oHQEwG5OpvF14gVn5l6dL/oGdQp38YRSzZjsBIzD
-cEQZgILjpmup0SnaFy3zAlba43IXTttJbA75cnkfCTy7Jf7R8dngoDE8OXyx
-DBk8zAk/4kRR/rzFJ0qS+8T9FKBFqsvokzBFicXkmYyIkatAzTsxaBEULOV2
-5jEER6rCchua2Smx3Vqlh3UzR2qpw+QqJ2vRb1pBhcbz3nD/GUjPCmooy1JC
-GEpfYcYXbaaMRZBUUgdI2mSKKY09miaiR+K0Dtx6Dm4/D3XTKPdzq6kwQSrs
-wrHD421yeBPw2L+AWrLI+0yuu9nRbjQeOWJby8CG+7vtnVWu8uR2KDwpUniy
-PoWH/V+HGwpbgaZpPAmmcIKE4ePpJbdFnKRAMPZk7rUP0aYjlX4lSeO9xDWS
-NDK1rsW2OHzZtuMysXVjgZrFXmc73rkd0OMi6KrtfFDyPE3XnpLdwPgkTeGS
-cdR11oARRCJ8B3dtizAMwp11jNtp/+Tn/kGpwX0WXAm51pOZfO6jP0MeZ5as
-Iy+dXPHA+yyPcqndP5I+xEMlDspDNDpWw+i0QdUC0L4cpxPPgP7gqjnga7M0
-4VYIKeqUgp/yMB45oymuIeYSc5LioVwNWmPcMkkH47CqwwTSU3M+U1NrsKa+
-8dg3QLLR1EqGlC3MBSIizzTi19Lo8aK7TjeQ4wnyKGIZm2V+U41mBc7gs5nn
-TdD3wouYh5LZ02yxgBaNaAEBm9ytdJcWI+pE1qUHIpf38mNAf7SGCqcRzWy1
-8FWvuA8AlalMIMj2oicvPe0ahosc4+odSjbLpgT6ZmoFAmeIs5YeuER8//ig
-3zjtD6s9wcWplbixhDU0rZwDW3iYAUT8cMnVV3xEaz7FJHmurd2Cy7rJgIpY
-w3Qp/0hJRmDu2rgogpKJkywl3QXsVuTxAjz7YCdwPA/YEGaAa+x5TRYn5zYZ
-cT5NDCTCVWGFGCYofcyb0lwk1xVcaTBYZ4N9ODiocqr3z3K2bOGpXDZGPobx
-qTd6r6xXuuCVpGTWdPRa1qLjAZartbGxqnCp3czdSL3qvOFatFEi80Z8cENE
-Yqfqcs0nSwTlbdUw5KMx2oInZNGRvPIEgF1Y4syv9KkQyYtFnrYBUdMBsIRc
-3SPRo7XKWrJ+JNciR5iPF5toF9UHiV2+9zn+WWSd3uHR4eCnKs5Jrpexj7oi
-47HrQq+UEcFelQSiylqe0UvYJS64r7q1nFtKiFzFLSmPJGwTl9A9oTkM/1ja
-/COKeD48oMjncwVarvuQdsmWO2oUO2Gz80Q5Onx+OKzMq+LFRXLI0zJJLqM0
-pAmfBDM/xiKHME6cmSSfsYE4IyU0w7wFeS7EEe4Kea0g5SQXRKMcp05+qfyC
-ezGDgPea7cMAwBaGsuqmVuslJKJcy5iPJszjygYoh49MQRbi7rELgvZCLqJe
-Jsa0dgH3XzAbsHYLIXeOS2TQTeubwFlIi1MHyIolOqMoW/KlxdfF9TuqWZpr
-8gels+Vyv1wAr0G75ZVlI8q+jrkqJMABRDgAWceBC89YxJFoIXJF5F04/RAX
-wuTi9IVaJf/+4QWVQEFcc8WvI3DOUPcBXAo6WcgRBKj2ahEu8tZT1C7yK/Cl
-zSSXR0QyGoMqx4qCbGF5cHz++uT4+HmdFdeafzkcHBz/MkckJonEo0xAYJJj
-4cWUUqtYEa+z9ZbDKxfOMy80uRd44DhHgL1s8LRYWSd/ykffA71YVV4WhCxR
-A0nQgnbkB5WrJe9JrfAqMafGsBwgquzvae90+Fndya70JJSVC3gIdyFV5WId
-T1XfcNA7O7pJ99ZNun/Sv9HUuzfpO2PbjfrPBaIkMTLQIg9aiSqKW2WvJBmp
-z/cZfaMTiewkKxVH8fKenhwd7/8rdPjyxaYcjX3hYxt0Jlf5z18f9Qc/DZ9t
-2B9WzFCliCybWdXXs7OnT5/3Bpt3ErGjw2H/pHdEaUFUOpTDb4DJXG+SqoJm
-835zYT30ml+XWKvj5O7PoGMavj/tnWxAz+Oz4YuzIdATnZrP6FY6Q+v3l/iy
-n8E5qRu8HvdI0/QZU1J2Jif5EDZHZCtt7qrLy/umpffPQZOW7JehqZxQYJXj
-waZswpPaOWzv0CdvJdwdyYPKjgZ9lPfDAbDJV+xP8uWX7PDp4a/YUUq4X45P
-Dk4/g2ZUuaM8gZjjSjQE9MI9kN7gEM9EVLiy4B0oh/EJOrO0KI8tjXyVB+Pk
-bEq/2E8r3euyyBSUS7LoRnkV+7rSr0LHiPo5f01u88IwkhvVONLcunKyU+8y
-qd198/tomhRUkOOHUboI55vNo5BrWrYKtz3NXQ9p+uC/yXqiJJVIfVM7SeII
-VzqX9CPRrudosdgRkkLWB0zHVHxb3dzJTJa1w80+1vkGwbSkQemeICqHPtAF
-3YQF7SBvVinPUyfESmTZ9FUQvsWcBzndtIyRtFzRSFhXVSOzSHIb6imszSxG
-Msm4yGtZ1CML6EPAEkXliEvPnCq+w2D25pL9BHOlBvYzWpVwIEJy/lqtydA6
-NYUXWMu9lF996HlBPfgZgSUAVOFCRTwJoROJr3h2BXBZuDcHXRZNyShW1Wik
-qCydi3wEfl8JMaWEBxbj/kx6hSJjtGxqmZgiKFpTp5WKOtvaYtsQZTixiKMd
-SodfvPrtAqKaj+zQZR/ZPiL7kfWT7QJwRiYrPrJTqvWHgyEVLH+sfWzAF/1I
-fxUOFw7gERnZYDkINHQxnxzY4lu4tH6B115pOsNvjXkArMcs/Tc8X1piWCwU
-hYenlNtrsobDvhtNqLocs3w/MIc9oqPdVCfYf8eUIp1TzUFDuFnhB7kFYXvb
-SW/elsUQWNVxKd5vb1n61s4O+wtzdr3xLLrc3tnZxfM7O9/hUNPS3lwFbwbB
-s/7R0XEpCKCOx8EcEC0CghMQHWa1mOXQt3cPQelYLcuBf94ycHJ1u6Xw/K1/
-ctw/LcPnFSDxud+/FVDVTTwrbET1Jo0WSKBw/4qAa2t+LSOHLM6FEFlVWMdB
-IKvF5A4XlyhDvmRj0P9pKdtS0SpMsKFLpOUGno8LZaQf2YcPsq71E0tKNRt6
-LrmZusDoAb9WD6XD0LW1RqFrm48Cml49iozMi7nPFSKbpK5pYGrEcmy5+oRV
-QivZgjgmS1MtsIautTTN456Xl0rJWfOqKr+jIDdDVdRVPU+SApikNzexV799
-sTnBlwdfZTNJi8uqpjP85bhqMtqcwWHzJsiYIx23F+kmC3VvPksN5+kJoJyu
-6emxUTbn+CooTFe5q7LsGP0vTDGp0uMcEr2nwz6O99dKNjY500z6viMUTK6Z
-8G/p7LnyLmnqNHOfVnDktjsfvDUKEtBPlIVYyRqfDBywOBdXuKK3o+lUKToF
-0IvewQFmB8rB8brLYZlD5eZgeN0VbIDFydwlD5amq1ahUeqw/tsWTI9ofkTz
-5YLdlNayWp5vgcWbaJNWEDS/Bkelz7lFgUy25YTmXar8hBybmR3mQBDSxe9W
-mzkdZmrMaAMVyzQyW/i5yOVJ8fmNoXBss+O4TtfpttpOx9SMtqaXQZOUMFP8
-wKVxrheiqwwNlbA8rQDEajLRYV3Q2xrTvUVqA2N3PNZF1X7bhLeaotP1PE33
-yhmAFkTSmcYJyaMkJ9Kh6XdpR8X83BVJwJGoUGk26TNjYcJUkvcFSWzaoMiM
-8gmn1Sp6PUm/NKXaIgon1bxy753agqpcoUHDaHWq56o70hEpztVoddn//CdY
-uC85Xd1B36OUi+UUYeB1WTFkdFq56bSXTsfTU1e+MKPO15iRp0tHesmc2umc
-TGJT8T4OudTHTS2dpa419CUsajrMNFA9LXKpnf27bQNj2qZjGubyGepafa7e
-K6kWy800nebKOXbKJDE3R/5lJtmpkMRkknrehcpmid5lMkuaJC0CtZZPkjNT
-MLPLTJeBWdVLJ+zA4/Dji0yWm8Lsmq7W1Fepn9Yms7Y2mXW3ctbwc1Hrpmtc
-t4xAdxUCllS7V+BwZJXDAdWWpBNvGm1ricq1TKZ3UOvyJrM0TDJ0HGTzlo4K
-QANcLObooB++3fbttpveBhGIRxFIe9GFU4Varyz0b5Fp22giNdDfr6zEiO58
-UdGzTL2jtXjT0nTwbztGSweXn5uWoxudb1fu+gr6355oVzjhqUokdacMAw/h
-F250zRxTfP9NXe40U7G12u58rXzUg5eD3vPDfbkppyIWcVlH4CYETTBHI+7u
-oNWwPeYYzG2jHBgO5tDAJeIcRcEF70rHGywPTaoBkZzOoB3Nwm/dZqLJTAhi
-wRiZGPlpFP8JD+Wm3cXjrs1ci1kWazlMb+EBCIjmshaNxIbzXdzJ0vIY+JZN
-g/EWDgZCJa4x22VNl7kaExYTIHwtFMS2xrotfMQAewcD5iiXMFTMDzjMheHZ
-rNnGgXkmnrcMgI112yjQXpM5MFn4yRmHHueThBFGoCzCFaNZKCAMjuBvegEW
-pi7wdP5vwbPbuPyf3aIuyDtzdyXnqaNi60nX8myxuaQD9Ve+C7ox18RiL3xu
-HNhs4UTZoETyH8/lu0rHWXJJPX3bDpbldkRT14SDyYyO1rQ9x3DbesdwrJap
-ca6brsl127M83TA0Q7dczdIs3RZNs6nZpml24GdHeBpvd81O13Yty2o5egt+
-tTW3BW3bVqur6y2v1WkavOUYusc12226riYsIdotTW9r3ZauG81ux+Ce0E1P
-eI6rW3azLZqeqZuWYfNuu6V7Tcdzmg7nXqs8dTq384Lq4rNYM5HjfAlSRfKo
-hVKMybFutk7S0VBwuIvi0PRQWrWFROKiIzjX2Q0TTi0Hs6pduRzS0bjGXQ8w
-MnStNKFWujcn3ZO+V9hUXoCosNu9AiN3NUagF1p8vSzFXIc3xMktx6mlt/ja
-OKl3DhRwoX3r1YB0mpSsKAICiljQIgoqVtDRoixYXERkbqf8LWDSaWqtDBPb
-EtzzQOwsS5QLk9pLRflLwCaM0zdcKZ7J9oRhmgDzW+p6imVyQx7D571fKxDE
-jXnuapYy25QBW1jIRHZckMhSbsu2Ud0cV+GCJivlNbOtmfnlS+DJUinFysi5
-PWEI6PwmsARM6clMgvR1HcniJpYdNvq/9varvBTMM+bWhFJ8u+SAg9UGTwD9
-Fn6TxeS7/7ZQ5eBbpCzJBHQoI4cCJ6hdK7fAAY5a4ZIc0AWnFOyYIGa40y+r
-VNtJPKQZoIxssZ4tebkCyf0E9/Fk3EX7cL4xF8Iwvyq/PlO5SfFEbo+w/fdt
-WSwR0hal/7/MRtAkghNKtsO3Mbm7Al/cMY4E20LQtrKVEqqsVLuhaDdu7k0f
-2FyxgEFWwb5WMKecWW1Vigsm2Zu5Ki3EbemFZQsmMgEdvsFYVE42eXtRPduR
-rFYJc1sv7JmH7wrIpn2jIo674uGqoo5NGIcX6yPSUrVsO7d8feoarKPWGddb
-d9Xako/uCrtsoVVrS9baDLXEdbsJYPT+mbWkrXlHKOVFr7kRPjIt9Hno7J8N
-l9YkFH3TRVCyPfFzwIj3wtneysFz7sf4Vv111ND51vmcAjr3xXt6zRs9SC83
-wTpakbR3ToicbyFO51u5dz1gsXv6xgFVxUtvVIfjbbEj4RQ7Cks/yMojIdAs
-YpebqgJOlayoCqvl2uyOgEz01h0BWvKaBrVDFTeQrYnvQW/Y28Bc3DHS0kLc
-O7yLxmcV8ssK1MC6zK96fDWQHVvT7g+0qtZrvjpqFbhy0yWEvcOTKr5WVST6
-HcFMhST6/QFa1SMt5LuU7VsFeLqpcgXk4AXo1p1Brpm6dX8gV2qDeDurMSHM
-EzKsgn1wnJWklukRFVbflSqh2PP+AJ68+0a97apQQbySwZNcL+YHVyV778o+
-UjL3/uCdY/D827jweF24pSLfMLl+p/BnOd/7TohoXSIs8w7XWt64JwTJFjfu
-D2kWHZy59cplRMJXUjSaVaRpV8GevpHydtFu3xTVd3w8cnNvQ16CZO6Vyc0i
-QvSSD3rHRw6ixml//3hQ6W6TmdSdr4sXWkfduSPMUlv4JghKA5Y5GAfrROD2
-qk1hGaQlW6ZuJTa089nD28G2kFFUmnMJyoQUyfdIvv4T/i58yk8RZxmAq7fE
-yF062ZtRygHXbUb7WJb7dsVmbg9o3caakNtw7CS8Je+9XIKu3Bcx90x0PbGD
-Ma6YzmFLEBRBrarCR1Dbdwlq+76C2q4ENf8i3NVF06AnmmIlwnNt3mb0Jyum
-Nb0pbhPqQsS8EuT0bgVvU1sD3RW7DRJ02/cC3fZ9QlevRPdscHaKic9bKWdq
-r4izl9Ux3dTFrappat9K8L0ZFdCLzX2ACji3SWJUfvJKoZ1K0qxRibceWbDM
-fIVALCnE+1KE0Tt3ISDJGhZ9ZEaWAFn8sJnV+uhp76RRpfDRMVncE7OogG4Z
-7CYu690yoHEgN8hgDfgawKpADitj5LJ8Echs4nNQLs2Vml8fS8ySmneGZnq/
-oSKUZM11CZqFVxhWsGVF6a4BUUtLRS1a6Q7MDO7kJfS3zLpzxbuG5rUwhpG1
-PF/CG8Ry9ngJCeZe91/mS84pCfX6yQIxzgYHG1MD1LfXwS0/Tb5ScX8danDN
-67S9Jv9yvvkqauRyTZsRItUxK8TCWGFHuZ5W5311WhhlFpTr2hdwbTaVimVG
-s5QMqwRCX0EHS787DaWX0cHSb1NHrUuHnDysSwK1hrCefciVkJsavjLpThWR
-qhQ3k8rOWwK78NEty/HGt6fPsf7ytZwy5NczBpm3jt/GHUOvvHRNM+4Q+hy3
-r486xDT9ylz3Mk/IRdur3xfbC56Q2/b0W7G9k5H8aFzhu43Aa1D8swR59fFD
-6Ytcq0tP8rirvTlPD09Oq/ZaKPSLy2UaKXptNb/LDr4A6ukamZYrF7+llYlR
-XPwUpqWhVOkHNWUfO7QS+xe9z4G+YGPvBQ1SC3tHlCDu163qj8FaSQl80eVN
-ySHuFznEHZOj8znkwE/pXbLs4bVKN7Qs1fylW+RuBrnX0gpfN4MYcw0T+Tmy
-8kOew/nM8LIFPARrs1BLYVz18hSwq/cCY/c+YdzZFGP5jpqqpRBQJLq4e4y1
-li7uC8aA1boRUvqhH9XglrxK+A7A9e4NuMbmGQDMm397ydK32+7FbXrn2/e3
-73/q747GvDa9JH/xrcBffpXt20vE7u8VvfPt3z/3v47mtT0PKx3veB1cOoxy
-LVy+7JBUyZLl8PTT35YVFlCRxlo7g9LGPnxIP2UaP1Mi+xiYsk9Xnq9aT1qp
-/R/u6MnjcJwAAA==
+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
+tOqbenZwT3Rmr1rPa6n8f3vAOIICEwEA
 
 -->
 

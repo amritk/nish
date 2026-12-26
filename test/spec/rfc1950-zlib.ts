@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 984da05040dfce772682891b51614be3f0e94c6c4272d67c77187cbf5f3e2987
+// vector-contract-sha256: 597a8653f31f2eebcd1009cb004e8fc63c6ecdcc3bbea8fb0c58ad7e01f2d511
 
 import { Suite } from "nish/testing";
 import { zlibCompress, zlibDecompress } from "nish/compress/zlib";
@@ -345,8 +345,8 @@ const clause_STORE_FF = (t: Suite): boolean => {
  * a stream zlib wrote at level 6
  *
  * R-UNZLIB — rfc1950-zlib §4, MUST:
- *   zlibDecompress MUST write the bytes a zlib stream holds, and only those
- *   bytes.
+ *   zlibDecompress MUST write the bytes a zlib stream holds and return the
+ *   index one past the last of them.
  *
  * R-CHECK — RFC 1950 §2, DEFINITION:
  *   A compliant decompressor must check CMF, FLG, and ADLER32, and provide
@@ -365,8 +365,8 @@ const clause_HELLO = (t: Suite): boolean => {
  * an empty stream
  *
  * R-UNZLIB — rfc1950-zlib §4, MUST:
- *   zlibDecompress MUST write the bytes a zlib stream holds, and only those
- *   bytes.
+ *   zlibDecompress MUST write the bytes a zlib stream holds and return the
+ *   index one past the last of them.
  *
  * R-CHECK — RFC 1950 §2, DEFINITION:
  *   A compliant decompressor must check CMF, FLG, and ADLER32, and provide
@@ -385,8 +385,8 @@ const clause_EMPTY = (t: Suite): boolean => {
  * a stored block
  *
  * R-UNZLIB — rfc1950-zlib §4, MUST:
- *   zlibDecompress MUST write the bytes a zlib stream holds, and only those
- *   bytes.
+ *   zlibDecompress MUST write the bytes a zlib stream holds and return the
+ *   index one past the last of them.
  *
  * R-CHECK — RFC 1950 §2, DEFINITION:
  *   A compliant decompressor must check CMF, FLG, and ADLER32, and provide
@@ -405,8 +405,8 @@ const clause_STORED = (t: Suite): boolean => {
  * FLEVEL 0 on the same data
  *
  * R-UNZLIB — rfc1950-zlib §4, MUST:
- *   zlibDecompress MUST write the bytes a zlib stream holds, and only those
- *   bytes.
+ *   zlibDecompress MUST write the bytes a zlib stream holds and return the
+ *   index one past the last of them.
  *
  * R-FLEVEL — RFC 1950 §2, DEFINITION:
  *   A decompressor may ignore FLEVEL and still be compliant.
@@ -424,8 +424,8 @@ const clause_FLEVEL_0 = (t: Suite): boolean => {
  * FLEVEL 1 on the same data
  *
  * R-UNZLIB — rfc1950-zlib §4, MUST:
- *   zlibDecompress MUST write the bytes a zlib stream holds, and only those
- *   bytes.
+ *   zlibDecompress MUST write the bytes a zlib stream holds and return the
+ *   index one past the last of them.
  *
  * R-FLEVEL — RFC 1950 §2, DEFINITION:
  *   A decompressor may ignore FLEVEL and still be compliant.
@@ -443,8 +443,8 @@ const clause_FLEVEL_1 = (t: Suite): boolean => {
  * FLEVEL 3 on the same data
  *
  * R-UNZLIB — rfc1950-zlib §4, MUST:
- *   zlibDecompress MUST write the bytes a zlib stream holds, and only those
- *   bytes.
+ *   zlibDecompress MUST write the bytes a zlib stream holds and return the
+ *   index one past the last of them.
  *
  * R-FLEVEL — RFC 1950 §2, DEFINITION:
  *   A decompressor may ignore FLEVEL and still be compliant.
@@ -462,8 +462,8 @@ const clause_FLEVEL_3 = (t: Suite): boolean => {
  * CINFO 0, a window of 256 bytes
  *
  * R-UNZLIB — rfc1950-zlib §4, MUST:
- *   zlibDecompress MUST write the bytes a zlib stream holds, and only those
- *   bytes.
+ *   zlibDecompress MUST write the bytes a zlib stream holds and return the
+ *   index one past the last of them.
  *
  * R-CINFO — RFC 1950 §2, DEFINITION:
  *   Values of CINFO above 7 are not allowed in this version of the
@@ -506,8 +506,8 @@ const clause_STORE_ADLER_ZERO = (t: Suite): boolean => {
  * a stream whose Adler-32 is 0
  *
  * R-UNZLIB — rfc1950-zlib §4, MUST:
- *   zlibDecompress MUST write the bytes a zlib stream holds, and only those
- *   bytes.
+ *   zlibDecompress MUST write the bytes a zlib stream holds and return the
+ *   index one past the last of them.
  *
  * R-ADLER — RFC 1950 §2, DEFINITION:
  *   The Adler-32 checksum is stored as s2*65536 + s1 in most-
@@ -526,8 +526,8 @@ const clause_ADLER_ZERO = (t: Suite): boolean => {
  * 5553 bytes of 0xff, one past the run Adler-32 sums before it reduces
  *
  * R-UNZLIB — rfc1950-zlib §4, MUST:
- *   zlibDecompress MUST write the bytes a zlib stream holds, and only those
- *   bytes.
+ *   zlibDecompress MUST write the bytes a zlib stream holds and return the
+ *   index one past the last of them.
  *
  * R-ADLER — RFC 1950 §2, DEFINITION:
  *   The Adler-32 checksum is stored as s2*65536 + s1 in most-
@@ -944,8 +944,8 @@ const clause_DISTANCE_FAR = (t: Suite): boolean => {
  * 65536 zero bytes with room for exactly that many
  *
  * R-UNZLIB — rfc1950-zlib §4, MUST:
- *   zlibDecompress MUST write the bytes a zlib stream holds, and only those
- *   bytes.
+ *   zlibDecompress MUST write the bytes a zlib stream holds and return the
+ *   index one past the last of them.
  *
  * R-ZLIB-LIMIT — rfc1950-zlib §7, MUST:
  *   zlibDecompress MUST return null for a stream that holds more bytes than
@@ -980,8 +980,8 @@ const clause_LIMIT_1024 = (t: Suite): boolean => {
  * the largest limit there is, past the end of the output buffer
  *
  * R-UNZLIB — rfc1950-zlib §4, MUST:
- *   zlibDecompress MUST write the bytes a zlib stream holds, and only those
- *   bytes.
+ *   zlibDecompress MUST write the bytes a zlib stream holds and return the
+ *   index one past the last of them.
  *
  * R-ZLIB-LIMIT — rfc1950-zlib §7, MUST:
  *   zlibDecompress MUST return null for a stream that holds more bytes than
@@ -1278,8 +1278,8 @@ const clause_P_HEADER_3 = (t: Suite): boolean => {
  *   every level from 0 to 9.
  *
  * R-UNZLIB — rfc1950-zlib §4, MUST:
- *   zlibDecompress MUST write the bytes a zlib stream holds, and only those
- *   bytes.
+ *   zlibDecompress MUST write the bytes a zlib stream holds and return the
+ *   index one past the last of them.
  */
 const clause_P_EMPTY = (t: Suite): boolean => {
   const table_level: i32[] = [4, 0, 1, 8, 9, 3, 6, 5, 2, 7];
@@ -1311,8 +1311,8 @@ const clause_P_EMPTY = (t: Suite): boolean => {
  *   every level from 0 to 9.
  *
  * R-UNZLIB — rfc1950-zlib §4, MUST:
- *   zlibDecompress MUST write the bytes a zlib stream holds, and only those
- *   bytes.
+ *   zlibDecompress MUST write the bytes a zlib stream holds and return the
+ *   index one past the last of them.
  */
 const clause_P_ROUND_TRIP = (t: Suite): boolean => {
   const table_d: string[] = [
@@ -1548,8 +1548,8 @@ const clause_P_ROUND_TRIP = (t: Suite): boolean => {
  *   every level from 0 to 9.
  *
  * R-UNZLIB — rfc1950-zlib §4, MUST:
- *   zlibDecompress MUST write the bytes a zlib stream holds, and only those
- *   bytes.
+ *   zlibDecompress MUST write the bytes a zlib stream holds and return the
+ *   index one past the last of them.
  */
 const clause_P_ROUND_TRIP_MATCHES = (t: Suite): boolean => {
   const table_d: string[] = [

@@ -117,8 +117,9 @@ forall (d: u8[] /* 0..64 */, level: i32 /* 7..9 */) => zlibCompress(d, level).sl
 > {{Section 2 of RFC1950}}
 {: #R-ADLER gi="blockquote"}
 
-zlibDecompress MUST write the bytes a zlib stream holds, and only those
-bytes.
+zlibDecompress MUST write the bytes a zlib stream holds and return
+the index one past the last of them. Bytes past it and inside `limit` are not
+specified.
 {: #R-UNZLIB}
 
 ~~~ ts-property
