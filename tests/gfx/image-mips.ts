@@ -208,6 +208,22 @@ const ramp = (count: i32, step: i32, blue: i32): u8[] => {
   return pixels
 }
 
+/**
+ * An 8 by 2 image, or with `tall` a 2 by 8 one, whose red climbs faster and
+ * faster along the long side. On a straight climb a sampler held at level 1
+ * reads what levels 2 and 3 hold, so the grid would not show them missing.
+ */
+const curve = (tall: boolean, blue: i32): u8[] => {
+  const pixels: u8[] = []
+  for (let i: i32 = 0; i < 16; i++) {
+    const along: i32 = tall ? i / 2 : i % 8
+    const aside: i32 = tall ? i % 2 : i / 8
+    const red: i32 = along * along * 4 + aside * 40
+    dot(pixels, red, 255 - red, blue)
+  }
+  return pixels
+}
+
 /** A 4 by 4 image: red and green over blue and yellow, each 2 by 2. */
 const quarters = (): u8[] => {
   const pixels: u8[] = []
@@ -233,9 +249,9 @@ const paint = (): void => {
   IMAGES[3] = made(4, 2, 1, GFX_FORMAT_R8)
   wrote(gfxImageWrite(IMAGES[3], 0, [0, 40, 200, 240, 80, 120, 220, 100]))
   IMAGES[4] = made(8, 2, 1, GFX_FORMAT_RGBA8)
-  wrote(gfxImageWrite(IMAGES[4], 0, ramp(16, 16, 64)))
+  wrote(gfxImageWrite(IMAGES[4], 0, curve(false, 64)))
   IMAGES[5] = made(2, 8, 1, GFX_FORMAT_RGBA8)
-  wrote(gfxImageWrite(IMAGES[5], 0, ramp(16, 16, 192)))
+  wrote(gfxImageWrite(IMAGES[5], 0, curve(true, 192)))
   IMAGES[6] = made(5, 3, 1, GFX_FORMAT_RGBA8)
   wrote(gfxImageWrite(IMAGES[6], 0, ramp(15, 16, 128)))
   const plain = new GfxImageDesc(2, 2)

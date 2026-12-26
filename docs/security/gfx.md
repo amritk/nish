@@ -1557,6 +1557,8 @@ These have no mutant that fails a check:
   passes to read, so its half was broken by hand and is held by the picture
   alone (`tests/gfx/grids/image-mips.txt`), which shows a layer left out or
   made too late but not one made twice.
+- The shader's own floor of 1 on a level's side, in both runtimes. A side one
+  texel long reads the same at any coordinate, so no picture shows it gone.
 - The bounds in `std/gfx/image.ts` on an index into its own table, which the
   compiler needs to prove the index and no id reaches.
 
