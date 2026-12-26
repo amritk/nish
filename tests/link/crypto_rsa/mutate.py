@@ -26,6 +26,7 @@ POW = "if (nLength < 1 || nLength > 1024 || toI32(s.length) > nLength || rsaBitL
 OPEN = "if (k !== toI32(key.n.length) || size < 0 || size > k) {"
 PKCS = "if (hashSize < 1 || hashSize > 64 || k > 1024) {"
 PSS_A = "if (hashSize < 1 || hashSize > 64 || saltLen < 0 || bits < 2 || bits > 8192) {"
+TABLE = "  11, 13, 17, 19, 37, 53, 61, 71, 73, 79, 97, 103, 107, 109, 127, 151, 157,\n"
 PSS_B = "if (emLen < 1 || emLen > 1024 || saltLen > emLen || emLen < hashSize + saltLen + 2) {"
 
 
@@ -97,6 +98,15 @@ MUTATIONS = [
     ("pss sep", "if (v !== 0x01) {", "if (false) {"),
     ("pss separated", "if (!separated) {", "if (!separated && saltLen < 0) {"),
     ("pss hash", "return timingSafeEqual(rsaDigest(hash, prime), h)", "return true"),
+    # rsaIsRoca
+    ("roca prime", "if (p < 3 || p > 167) {", "if (false) {"),
+    ("roca walk", "for (let i: i32 = 1; i < p; i++) {", "for (let i: i32 = 1; i < p >> 1; i++) {"),
+    ("roca residue", "(residue & 255) * 256", "(residue & 127) * 256"),
+    ("roca power", "(power & 255) * 65537", "(power & 127) * 65537"),
+    ("roca off", "if (!isPowerOfF4(key.n, p)) {", "if (p < 0) {"),
+] + [
+    (f"roca {p}", TABLE, TABLE.replace(f" {p},", "", 1))
+    for p in (11, 13, 17, 19, 37, 53, 61, 71, 73, 79, 97, 103, 107, 109, 127, 151, 157)
 ]
 # Each rule no test catches, and the rule that answers for it.
 UNCAUGHT = {
@@ -123,6 +133,7 @@ UNCAUGHT = {
     "pss room": "a salt too long for the block makes the zeros' count negative, so no 0x01 is read and `!separated` refuses it",
     "pss em len": "rsaOpen answers exactly emLen bytes (`open short`, `top zeros`)",
     "pss separated": "with a salt of 0 or more and room for it, the 0x01's index is inside the data block, so the loop always reaches it",
+    "roca prime": "the only caller passes the table's primes, 11 to 157",
 }
 
 only = sys.argv[1:]

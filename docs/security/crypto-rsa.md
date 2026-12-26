@@ -8,10 +8,13 @@ it, and names the test that pins each property.
 **Result.** No forgery, panic, unbounded loop or non-canonical accept was
 found. All 4,189 Wycheproof RSA signature cases the module covers give their
 expected answer, at 2048, 3072, 4096 and 8192 bits. Every refusal rule was
-removed in turn, and a test failed each time, except for 23 guards that
-other rules or the callers make unreachable (see "Mutation check" below). Five findings are
+removed in turn, and a test failed each time, except for 24 guards that
+other rules or the callers make unreachable (see "Mutation check" below). Seven findings are
 recorded. Each is a property of the module's design, kept on purpose and
-accepted, so none is counted in the README's Areas table.
+accepted, or a change made after the audit, so none is counted in the README's
+Areas table. One of them is that a key with the ROCA weakness
+(CVE-2017-15361) is accepted; `rsaIsRoca` tells a caller which key has it
+(RSA-7).
 
 Anchors here are by function name in `std/crypto/rsa.ts` as this change adds
 it on base `2cdef4f`. No `file:line` anchor is used.
@@ -26,7 +29,7 @@ with its findings RSA-S1 to RSA-S6. Anchors there are by function name in
 
 | File | Functions |
 | --- | --- |
-| `std/crypto/rsa.ts` | `rsaParsePublicKey` and its DER readers (`rsaDerElement`, `rsaDerUnsigned`, `rsaBitLength`); `rsaVerifyPkcs1v15` and `rsaVerifyPss` and everything they reach: `rsaOpen` (RSAVP1), the Montgomery arithmetic (`rsaLimbsFromBytes`, `rsaBytesFromLimbs`, `rsaMontInverse`, `rsaAtLeast`, `rsaSubInPlace`, `rsaMontMul`, `rsaDoubleMod`, `rsaMontR2`, `rsaModPow`), and the encodings (`rsaHashSize`, `rsaDigest`, `rsaDigestInfoPrefix`, `rsaMgf1Xor`); the classes `RsaPublicKey` and `RsaDerSpan` |
+| `std/crypto/rsa.ts` | `rsaParsePublicKey` and its DER readers (`rsaDerElement`, `rsaDerUnsigned`, `rsaBitLength`); `rsaVerifyPkcs1v15` and `rsaVerifyPss` and everything they reach: `rsaOpen` (RSAVP1), the Montgomery arithmetic (`rsaLimbsFromBytes`, `rsaBytesFromLimbs`, `rsaMontInverse`, `rsaAtLeast`, `rsaSubInPlace`, `rsaMontMul`, `rsaDoubleMod`, `rsaMontR2`, `rsaModPow`), and the encodings (`rsaHashSize`, `rsaDigest`, `rsaDigestInfoPrefix`, `rsaMgf1Xor`); the ROCA fingerprint (`rsaIsRoca`, `isPowerOfF4`); the classes `RsaPublicKey` and `RsaDerSpan` |
 
 Out of scope: `std/crypto/sha256.ts` and `sha512.ts`, which the module calls
 (the K1 stage audits them), and every caller. `rsaParsePublicKey` refuses a
@@ -117,6 +120,15 @@ Go's `crypto/rsa`. Function by function:
 - `rsaParsePublicKey` is a strict DER reader for one structure. Go reads the
   key with `cryptobyte`, and BearSSL takes n and e already decoded, so
   neither is a model for it.
+- `rsaIsRoca` is written from the paper that found the weakness (M. Nemec,
+  M. Sys, P. Svenda, D. Klinec and V. Matyas, "The Return of Coppersmith's
+  Attack: Practical Factorization of Widely Used RSA Moduli", ACM CCS 2017):
+  a modulus the weak library made is a power of 65537 modulo each small prime
+  its keys are built on. The nearest implementation is the authors'
+  `roca-detect`, which tests against a table of bit masks of the allowed
+  residues; this one walks the powers and keeps no such table. It asks only the 17
+  primes to 167 whose nonzero residues are not all powers of 65537, since the
+  others can tell only a modulus they divide.
 
 No code was copied, so `std/crypto/rsa.ts` carries no notice and has no row in
 `THIRD_PARTY_NOTICES.md`.
@@ -177,7 +189,7 @@ different MGF1 hash, which the module does not offer.
   `rsa_three_primes_*` file: decryption. The signing tests take their keys
   and ciphertexts from `rsa_pkcs1_*` ([Method (signing)](#method-signing)).
 
-**Hand-made cases** (`tests/link/crypto_rsa`, 74 checks). The keys and
+**Hand-made cases** (`tests/link/crypto_rsa`, 110 checks). The keys and
 signatures in `tests/link/crypto_rsa/vectors.ts` were made for this test.
 `tests/link/crypto_rsa/generate.py` writes the file: it draws the primes from
 a fixed seed, tests them with Miller-Rabin, and signs with its own private
@@ -196,7 +208,12 @@ cover what Wycheproof does not:
   fails: the trailer, the top bits of maskedDB, a nonzero padding octet, a
   missing 0x01, and a data block of zeros alone;
 - salt lengths of −1 and 0x7ffffff0 under key A with SHA-256, and of 100
-  under the 1024-bit key E with SHA-512.
+  under the 1024-bit key E with SHA-512;
+- the ROCA fingerprint: a 2048-bit key whose primes have the weak library's
+  form, which reads, verifies and has the fingerprint; four ordinary keys
+  without it; a modulus that is the last power of 65537 for every prime; for
+  each of the 17 primes, a modulus off the powers for that prime alone; one a
+  prime divides; and an empty one.
 
 **Mutation check.** A test that has never been seen to fail proves little. So
 each refusal rule in `std/crypto/rsa.ts` was replaced, one at a time, by
@@ -205,15 +222,16 @@ each refusal rule in `std/crypto/rsa.ts` was replaced, one at a time, by
 `--allow-panics`, runs both, and restores the file in a `finally`. A rule is
 caught when either run exits nonzero. The script exits nonzero unless exactly
 the rules in its `UNCAUGHT` list go uncaught and every other rule is caught.
-The run on the `std/crypto/rsa.ts` that raised the floor to 2048 bits and
-added `rsaParsePublicKeyBits` with its two clamp rules (git blob a8b983b9,
+The run on the `std/crypto/rsa.ts` that added `rsaIsRoca` (git blob 3ca9c4a0,
 which `git rev-parse <commit>:std/crypto/rsa.ts` names in any commit that
-carries it) printed "31 of 54 rules caught" and "every rule caught except
-those listed, each missed", and exited 0, with the same 23 uncaught rules as
-the runs before it (c288673f9, 3a3c0a5ab and 1ca886e8, each "29 of 52").
+carries it) was split over four copies of the tree, a quarter of the rules
+each. Together they caught 52 of 76 rules, and each printed "every rule caught
+except those listed, each missed" and exited 0. The 24 uncaught rules are the
+23 of the runs before it (a8b983b9, "31 of 54"; c288673f9, 3a3c0a5ab and
+1ca886e8, each "29 of 52") and `roca prime`.
 `git diff std/crypto/rsa.ts` was empty after each run.
 
-These 31 rules were each caught, by a failing check or by a panic in the debug
+These 52 rules were each caught, by a failing check or by a panic in the debug
 profile ("index out of range", or "attempt to add with overflow"):
 
 - `rsaDerElement`: the tag; the element's start (`at`) inside the DER; room
@@ -231,7 +249,9 @@ profile ("index out of range", or "attempt to add with overflow"):
   when emLen is under k;
 - PKCS#1 v1.5's room check, and its whole-block comparison;
 - PSS's huge salt, the top bits, the 0xbc trailer, the zero octets, the 0x01
-  separator, and the hash comparison.
+  separator, and the hash comparison;
+- `rsaIsRoca`: each of the 17 primes, the refusal of a modulus off the powers,
+  the walk over every power, and the two masks at their full width.
 
 `crypto_rsa_der_refusals` catches the element-start, length-room and lone-zero
 rules with DER cut short after the modulus (an exponent tag with no length, a
@@ -240,7 +260,7 @@ rules with DER cut short after the modulus (an exponent tag with no length, a
 refused" catches the signature-length rule, with a 2049-bit key's PSS
 signature that starts with a zero byte.
 
-These 23 guards were removed and nothing failed. **None of them can be
+These 24 guards were removed and nothing failed. **None of them can be
 caught alone**: another rule or every caller makes each one unreachable, as the
 run printed. They stay as defences that state a rule where the code relies
 on it, and most are what lets the prover discharge an index:
@@ -286,6 +306,7 @@ on it, and most are what lets the prover discharge an index:
 - pss em len: rsaOpen answers exactly emLen bytes (`open short`, `top zeros`).
 - pss separated: with a salt of 0 or more and room for it, the 0x01's index is
   inside the data block, so the loop always reaches it.
+- roca prime: the only caller passes the table's primes, 11 to 157.
 
 ## Findings
 
@@ -297,6 +318,7 @@ on it, and most are what lets the prover discharge an index:
 | RSA-4 | Low | `rsaVerifyPkcs1v15`, `rsaVerifyPss` (through `sha256` / `sha384` / `sha512`) | A message longer than 2^31 − 1 bytes panics, as the one-shot hashes do (`std/crypto/sha256.ts`'s `sha256` doc). | **Accepted, not counted.** The hashes panic rather than hash a prefix, which would let one signature verify for every message sharing that prefix. A caller that may see such a message must refuse it first. No test reaches this length, and the behaviour is the hashes'. |
 | RSA-5 | None (a property) | `RsaPublicKey` | The class's constructor is public and checks nothing, so a caller can build a key the parser would refuse: even, short, with a leading zero, or with a long exponent. | **Accepted, not counted; documented.** The class doc says so. The verifiers read only `n` and `e`. Their room checks refuse any n shorter than 51 bytes before it reaches the arithmetic, so a key with an empty or short n answers `false` and never indexes an empty array. Answers for any other hand-built key mean nothing, and its cost is not bounded by RSA-3. `crypto_rsa`'s 488-bit key D, built by hand, pins one case: "a modulus with room for seven FFs is refused" (61 bytes, one short of SHA-256's 62). |
 | RSA-6 | None (a change after this audit, recorded) | `std/crypto/rsa.ts` by name: the DER reader, `rsaParsePublicKey`, `rsaBitLength`, `rsaModPow`, `rsaOpen`, `rsaVerifyPkcs1v15`, `rsaVerifyPss`, `rsaMgf1Xor` | **Every panic site the prover could not discharge is proven or refused** (WP83 S3). `node tests/run.js std-panics` counted 10 array-length, 23 index and 32 overflow sites in the file; it now counts none. The DER reader answers an `RsaDerSpan` (start and end) or `null` instead of a length, and copies an integer's bytes with `filter`. `rsaLimbsFromBytes` writes into the caller's array with a running cursor; `rsaBytesFromLimbs` and the Montgomery helpers work in fixed 1024-byte and 256-to-258-limb arrays, so their skipped-write guards are gone. `rsaBitLength` answers -1 for a length over `0x0fffffff`. `rsaModPow` answers `null` for a modulus under 1 or over 1024 bytes, a base longer than the modulus or not below it (a limb compare that replaces `rsaBytesBelow`), or an exponent with no set bit, before any arithmetic. `rsaVerifyPkcs1v15` answers `false` for a hash size outside 1 to 64 or a modulus over 1024 bytes; `rsaVerifyPss` for a modulus outside 2 to 8192 bits, an encoded message outside 1 to 1024 bytes or of the wrong length, or a block with no `0x01` separator. Both compare with `timingSafeEqual` from `nish/crypto/ct`, which replaces `rsaSameBytes`, and `rsaMgf1Xor` masks in place, replacing `rsaMgf1`. | **Recorded.** Every key `rsaParsePublicKey` accepts is within those bounds, so its answers are unchanged; only a key built by hand (RSA-5) or malformed DER reaches the new refusals, which `tests/link/crypto_rsa_der_refusals` drives. `crypto_rsa` and `crypto_wycheproof_rsa` pass unchanged. |
+| RSA-7 | Low | `rsaParsePublicKey`, `rsaParsePublicKeyBits`, `rsaIsRoca` | A key with the ROCA weakness (CVE-2017-15361) reads and verifies like any other. Such a modulus can be factored far faster than its size suggests, and whoever factors it can sign as the key's owner. | **Accepted, not counted.** The key's size and form are in order, only its owner can replace it, and refusing it would refuse every signature it made; so the parsers and verifiers do not ask, and `rsaIsRoca` tells a caller that wants to warn or refuse. `nish/net/oidc` warns ([OIDC-11](oidc.md#findings)). `nish/crypto/jwt`, `nish/crypto/pki` and `nish/net/tls` do not call it, so a program that hands them a key or a certificate learns nothing from them. `true` is no proof: about one ordinary modulus in 240 million has the fingerprint by chance (the product, over the 17 primes, of the share of residues that are powers of 65537). Pinned by "a ROCA key reads", "a ROCA key's signature verifies" and "a ROCA key has the fingerprint". |
 
 ## Properties verified
 
@@ -319,6 +341,11 @@ above shows that each check fails when its rule is removed.
 - n is odd and 2048 to 8192 bits (from 1024 under `rsaParsePublicKeyBits`). e is odd, at least 3 and below 2^32
   (RSA-3).
 - What it answers is `n` and `e` without leading zeros, and `bits`.
+- `rsaIsRoca` is `true` exactly when the modulus is a power of 65537 modulo
+  each of the 17 primes (RSA-7): "a modulus that is the last power for every
+  prime has the fingerprint", `` `near miss ${i}, off the powers for one prime alone, has no fingerprint` ``
+  for each prime, "a modulus that a prime divides has no fingerprint" and "an
+  empty modulus has no fingerprint".
 
 **The signature** (`rsaOpen`, both verifiers):
 
@@ -364,7 +391,7 @@ length Wycheproof has.
 
 - "link/crypto_rsa: exits with 0 and stdout matches expected.out", the
   template `` `link/${name}: exits with ${wantCode} and stdout matches expected.out` ``
-  with `name` = `crypto_rsa`. 74 checks.
+  with `name` = `crypto_rsa`. 110 checks.
 - "link/crypto_wycheproof_rsa: exits with 0 and stdout matches
   expected.out", the same template with `name` = `crypto_wycheproof_rsa`.
   All 21 files above.

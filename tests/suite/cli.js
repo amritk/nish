@@ -9843,6 +9843,45 @@ export const runCacheSections = async () => {
               e: "AQAB",
               n: b64(Buffer.concat([Buffer.from([1]), Buffer.alloc(1024, 0xff)])),
             }),
+            ...(() => {
+              // A 2048-bit modulus that is 1 modulo every prime the ROCA
+              // fingerprint reads, so it has the fingerprint.
+              const primes = [
+                2n,
+                11n,
+                13n,
+                17n,
+                19n,
+                37n,
+                53n,
+                61n,
+                71n,
+                73n,
+                79n,
+                97n,
+                103n,
+                107n,
+                109n,
+                127n,
+                151n,
+                157n,
+              ]
+              const product = primes.reduce((a, p) => a * p, 1n)
+              const n = ((3n << 2046n) / product) * product + 1n
+              const weak = (extra) => ({
+                kty: "RSA",
+                e: "AQAB",
+                n: b64(Buffer.from(n.toString(16), "hex")),
+                ...extra,
+              })
+              return {
+                roca: set(pub(rsa, { kid: "rsa" }), weak({ kid: "weak" })),
+                rocaTwo: set(weak({ kid: "weak" }), weak({ kid: "other" })),
+                rocaNoKid: set(weak({})),
+                rocaRefused: set(weak({ kid: "refused" }), weak({ kid: "refused" })),
+                rocaSkipped: set(pub(rsa, { kid: "rsa" }), weak({ kid: "skipped", use: "enc" })),
+              }
+            })(),
             none: set(),
             tooMany: set(...Array.from({ length: 65 }, (_, i) => pub(ed, { kid: `k${i}`, use: "enc" }))),
             maxKeys: set(...Array.from({ length: 64 }, (_, i) => pub(ed, { kid: `k${i}` }))),
@@ -10305,6 +10344,27 @@ export const runCacheSections = async () => {
           t.ok("not usable at the hard expiry", !r.usable(hard))
           t.ok("no key at the hard expiry", r.key("rsa", hard) === null)
           t.eqI32("stale past the hard expiry", oidcVerify(r, tok_rs256, "api", hard), OIDC_ERR_STALE)
+          // A key with the ROCA weakness (CVE-2017-15361) is taken and named. The
+          // lines the refreshes write to standard error are checked by the caller.
+          const weakIn = (doc: string): string => {
+            const set: OidcKeySet = oidcParseJwks(bytes(doc))
+            return \`\${set.error}/\${set.count()}: \${set.weakKids.join(",")}\`
+          }
+          t.eqStr("a weak RSA key beside an ordinary one", weakIn(doc_roca), \`\${OIDC_OK}/2: weak\`)
+          t.eqStr("two weak RSA keys", weakIn(doc_rocaTwo), \`\${OIDC_OK}/2: weak,other\`)
+          t.eqStr("a weak RSA key that is not taken", weakIn(doc_rocaSkipped), \`\${OIDC_OK}/1: \`)
+          t.eqI32("no weak key among ordinary ones", toI32(oidcParseJwks(bytes(doc_all)).weakKids.length), 0)
+          t.eqI32("a weak RSA key without a kid", toI32(oidcParseJwks(bytes(doc_rocaNoKid)).weakKids.length), 1)
+          const LATER: i64 = OIDC_DEFAULT_LIFETIME + OIDC_MIN_REFRESH_INTERVAL
+          const w: OidcKeys = keysWith(doc_roca, NOW)
+          t.ok("a weak RSA key is used", w.key("weak", NOW) !== null)
+          t.eqI32("the weak key again", w.refreshWith(bytes(doc_roca), null, NOW + LATER), OIDC_OK)
+          t.eqI32("a refused set of weak keys", w.refreshWith(bytes(doc_rocaRefused), null, NOW + LATER * toI64(2)), OIDC_ERR_DUPLICATE_KID)
+          t.eqI32("the weak key after a refused set", w.refreshWith(bytes(doc_roca), null, NOW + LATER * toI64(3)), OIDC_OK)
+          t.eqI32("the weak key gone", w.refreshWith(bytes(doc_rsaOnly), null, NOW + LATER * toI64(4)), OIDC_OK)
+          t.eqI32("the weak key back", w.refreshWith(bytes(doc_roca), null, NOW + LATER * toI64(5)), OIDC_OK)
+          t.eqI32("another weak key beside it", w.refreshWith(bytes(doc_rocaTwo), null, NOW + LATER * toI64(6)), OIDC_OK)
+          t.ok("a weak RSA key without a kid is used", keysWith(doc_rocaNoKid, NOW).usable(NOW))
           const m: OidcKeys = new OidcKeys(new OidcMetadata(OIDC_OK, ISSUER, "https://keys.example/jwks"), o)
           m.refreshWith(bytes(doc_rsaOnly), "max-age=600", NOW)
           t.ok("max-age sets the lifetime", !m.due(NOW + toI64(599)))
@@ -10337,6 +10397,15 @@ export const runCacheSections = async () => {
           "std/net/oidc: discovery, the key set, rotation and verification, in memory",
           mem.status === 0 && mem.stdout.includes(" 0 failed"),
           failureLines(mem)
+        )
+        // One line when a weak key first comes, or comes back; none for a repeat,
+        // a refused set, a key not taken, an ordinary key, or a parse alone.
+        const weakLine = (which) =>
+          `nish/net/oidc: https://idp.example/tenant: the RSA key ${which} has the ROCA weakness (CVE-2017-15361) and can be factored far faster than its size suggests; it is still accepted, so ask the issuer to replace it\n`
+        check(
+          "std/net/oidc: a refresh warns once of an RSA key with the ROCA weakness",
+          mem.stderr === ['"weak"', '"weak"', '"other"', "without a kid"].map(weakLine).join(""),
+          mem.stderr
         )
         // The loopback round trip: discovery, refresh and verify over real HTTP.
         const served = path.join(oidcDir, "served")

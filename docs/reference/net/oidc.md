@@ -155,6 +155,17 @@ the verifier refuses a token whose header names any other algorithm.
 
 </scalar-detail>
 
+<scalar-detail title="A weak RSA key is taken with a warning">
+
+An RSA key whose modulus has the
+ROCA fingerprint (CVE-2017-15361, `rsaIsRoca` in `nish/crypto/rsa`) can be
+factored far faster than its size suggests, and whoever factors it signs any
+token. Only the issuer can replace it, and refusing it would refuse every
+token it signs, so it still verifies: `OidcKeySet.weakKids` names it, and
+`OidcKeys` writes one line to standard error when a refresh first takes it.
+
+</scalar-detail>
+
 <scalar-detail title="Fetches are synchronous and happen only where the caller asks">
 
 `oidcDiscover` and `OidcKeys.refresh` each make one blocking GET, bounded by
@@ -403,6 +414,8 @@ Then:
 - Two keys taken with the same `kid`, or two without one, refuse the set
   (`OIDC_ERR_DUPLICATE_KID`), and a set where none is taken is
   `OIDC_ERR_NO_KEYS`.
+- An RSA key with the ROCA fingerprint (CVE-2017-15361) is taken, and its
+  `kid` is listed in the set's `weakKids`. Nothing is printed here.
 
 ```ts
 const oidcParseJwks: (doc: u8[]) => OidcKeySet
@@ -489,6 +502,7 @@ class OidcKeySet
 | `error: i32` | `OIDC_OK`, or the reason the set was refused; a refused set holds no key. |
 | `keys: JwtKey[]` | The keys taken, in the set's order. |
 | `kids: string[]` | Each key's `kid`; `""` for a key with none. |
+| `weakKids: string[]` | The `kid` of each key taken whose RSA modulus has the ROCA fingerprint (CVE-2017-15361), in the set's order; `""` for a key with none. The key is in `keys` and verifies like any other. |
 | `count(): i32` | The number of keys taken. |
 | `find(kid: string): JwtKey \| null` | The key whose `kid` is `kid`, spelled exactly. |
 
@@ -532,8 +546,8 @@ class OidcKeys
 | `key(kid: string, now: i64): JwtKey \| null` | The key whose `kid` is `kid`, without fetching. A `kid` the set lacks marks the set as wanted, so the next due `refresh` fetches it. |
 | `load(token: string): i32` | The token's bytes in the verifier's buffer, for `oidcVerify`. |
 | `peekKid(n: i32): string \| null` | The `kid` of the token `load` copied, read before any signature is checked, only to choose a key. |
-| `refresh(now: i64): i32` | Fetch the key set from `meta.jwksUri` when a refresh is due: one blocking GET, no redirect followed, bounded by `options.timeoutMs` and `OIDC_MAX_JWKS_BYTES`, and under `options.jwksOutbound` when the `jwks_uri` is on another origin than the issuer. Call it once at start-up and then from the server's own loop or timer. |
-| `refreshWith(doc: u8[] \| null, cacheControl: string \| null, now: i64): i32` | Take `doc` as the key set when a refresh is due, without fetching: for a caller that fetches the set its own way, and for tests. Counts as a fetch for the rate limit. |
+| `refresh(now: i64): i32` | Fetch the key set from `meta.jwksUri` when a refresh is due: one blocking GET, no redirect followed, bounded by `options.timeoutMs` and `OIDC_MAX_JWKS_BYTES`, and under `options.jwksOutbound` when the `jwks_uri` is on another origin than the issuer. Call it once at start-up and then from the server's own loop or timer.<br><br>A key with the ROCA weakness (`OidcKeySet.weakKids`) is taken, and one line on standard error names it unless the last set listed its `kid` as weak already. |
+| `refreshWith(doc: u8[] \| null, cacheControl: string \| null, now: i64): i32` | Take `doc` as the key set when a refresh is due, without fetching: for a caller that fetches the set its own way, and for tests. Counts as a fetch for the rate limit. Writes a line to standard error for each key with the ROCA weakness that the last set did not hold, as `refresh` does. |
 | `usable(now: i64): boolean` | Whether the set verifies at `now`: one has been taken and it is not past its hard expiry. |
 
 ### OidcMetadata

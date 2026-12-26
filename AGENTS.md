@@ -305,8 +305,10 @@ assumed:
 
 *Clear of conflicts* means the branch merges into `main` as it stands. Resolve
 a conflict **before** pushing, rather than leaving it for a reviewer to
-discover. Merge `main` in on a conflict, just before merging, and after any
-`src/` or `std/` change lands on `main`; at no other time
+discover. With no conflict, `main` goes in only just before merging a pull
+request that changes `src/`, `std/`, `tests/cases/` or a golden, and only when a
+`src/` or `std/` change has landed on `main` since its CI run was created; any
+other pull request merges on green as it stands
 ([`CLAUDE.md`](./CLAUDE.md#definition-of-done)).
 
 ### Merging it yourself
