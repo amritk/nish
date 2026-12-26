@@ -389,7 +389,8 @@ Accepted limits: a parent's pointer that C returns as an integer is not
 followed, and a C function that stores one open handle inside another's native
 state is not seen. A parent's pointer in a C struct or a local is followed
 inside one function: a helper that returns or fills in a struct from a handle
-its own `using` closes hands its caller a dead pointer, and is not refused.
+its own `using` closes hands its caller a dead pointer, and is not refused. Nor is a
+constructor that leaves its own pointer in an object it is given.
 
 ### An override the header does not support
 

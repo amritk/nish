@@ -1,6 +1,6 @@
-// WP99 D10: a `using` opened from what an earlier handle left in a pointer or a
-// C struct is tied to that handle, and each of these would close after it, or
-// open once it had closed.
+// WP99 D10: a handle opened from what an earlier handle left in a pointer, a C
+// struct or an object that another handle keeps is tied to that handle, and
+// each of these would close after it, or open once it had closed.
 declare function dev_open(): CPtr
 declare function dev_close(p: CPtr): void
 declare function buf_close(p: CPtr): void
@@ -137,6 +137,140 @@ const throughAName = (): void => {
     using dev = new Dev()
     dev.fill(one)
   }
+}
+
+/** The names a `for...of` binds are the objects of the array it runs over. */
+const fromEach = (): void => {
+  const boxes = [new Box(new Desc())]
+  {
+    using dev = new Dev()
+    dev.fill(boxes[0].desc)
+  }
+  for (const box of boxes) {
+    using made = new Made(box.desc)
+  }
+}
+
+/** A `for...of` has a next pass too. */
+const nextOfEach = (): void => {
+  const desc = new Desc()
+  for (const size of [1, 2]) {
+    desc.size = size
+    using made = new Made(desc)
+    using dev = new Dev()
+    dev.fill(desc)
+  }
+}
+
+/** And so has a `do`. */
+const doAgain = (): void => {
+  const desc = new Desc()
+  let pass = 0
+  do {
+    using made = new Made(desc)
+    using dev = new Dev()
+    dev.fill(desc)
+    pass = pass + 1
+  } while (pass < 2)
+}
+
+/** A handle that keeps a struct, which outlives the device that fills it in. */
+class Keeper {
+  readonly desc: Desc
+  readonly own: Dev
+  constructor(desc: Desc) {
+    this.desc = desc
+    this.own = new Dev()
+  }
+  take(dev: Dev): void {
+    dev.fill(this.desc)
+  }
+  [Symbol.dispose](): void {}
+}
+
+class Outer {
+  readonly keep: Keeper
+  constructor(keep: Keeper) {
+    this.keep = keep
+  }
+  [Symbol.dispose](): void {}
+}
+
+const keptByAHandle = (): void => {
+  using keep = new Keeper(new Desc())
+  {
+    using dev = new Dev()
+    dev.fill(keep.desc)
+  }
+  using made = new Made(keep.desc)
+}
+
+const keptByALentHandle = (keep: Keeper): void => {
+  {
+    using dev = new Dev()
+    dev.fill(keep.desc)
+  }
+  using made = new Made(keep.desc)
+}
+
+const keptByAnOwnedHandle = (): void => {
+  using outer = new Outer(new Keeper(new Desc()))
+  {
+    using dev = new Dev()
+    dev.fill(outer.keep.desc)
+  }
+  using made = new Made(outer.keep.desc)
+}
+
+const keptByAnAssignment = (): void => {
+  using keep = new Keeper(new Desc())
+  {
+    const lent = new Desc()
+    using dev = new Dev()
+    dev.fill(lent)
+    keep.desc.dev = lent.dev
+  }
+  using made = new Made(keep.desc)
+}
+
+const keptByAMethod = (): void => {
+  using keep = new Keeper(new Desc())
+  {
+    using dev = new Dev()
+    keep.take(dev)
+  }
+  using made = new Made(keep.desc)
+}
+
+/** The struct the handle keeps has a name of its own. */
+const keptByTwoNames = (): void => {
+  const desc = new Desc()
+  using keep = new Keeper(desc)
+  {
+    using dev = new Dev()
+    dev.fill(desc)
+  }
+  using made = new Made(keep.desc)
+}
+
+const keptAndReturned = (keep: Keeper): Made => {
+  using dev = new Dev()
+  dev.fill(keep.desc)
+  return new Made(keep.desc)
+}
+
+/** `dev` is declared after `made`, so it closes before it. */
+class KeptInAField {
+  readonly keep: Keeper
+  readonly made: Made
+  readonly dev: Dev
+  constructor(keep: Keeper, dev: Dev) {
+    dev.fill(keep.desc)
+    this.keep = keep
+    this.made = new Made(keep.desc)
+    this.dev = dev
+  }
+  [Symbol.dispose](): void {}
 }
 
 /** Two instances of one body are one mistake. */

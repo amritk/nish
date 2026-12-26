@@ -86,3 +86,38 @@ export const besides = <T>(value: T): T => {
   using buf = new DescBuffer(desc)
   return value
 }
+
+/** A handle that keeps the struct its buffers are opened from. */
+class Kept {
+  readonly desc: BufferDesc
+  readonly dev: Dev
+  constructor(dev: Dev) {
+    const desc = new BufferDesc()
+    dev.fill(desc)
+    this.desc = desc
+    this.dev = dev
+  }
+  [Symbol.dispose](): void {}
+}
+
+const sized = (kept: Kept, size: i32): DescBuffer => {
+  kept.desc.size = size
+  return new DescBuffer(kept.desc)
+}
+
+/** What fills in a handle's struct may be the handle's own, a longer-lived device, or one of the same block. */
+export const fromAKeptStruct = (): void => {
+  using outer = new Dev(13)
+  {
+    using kept = new Kept(new Dev(14))
+    for (let size = 1; size < 3; size++) {
+      using buf = sized(kept, size)
+    }
+    outer.fill(kept.desc)
+    using late = sized(kept, 3)
+  }
+  using kept = new Kept(new Dev(15))
+  using dev = new Dev(16)
+  dev.fill(kept.desc)
+  using buf = sized(kept, 4)
+}

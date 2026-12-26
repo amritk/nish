@@ -931,12 +931,20 @@ The rule is `handleTies` in `src/features/handles/ties.ts`, a pass after
   an object ties that object to the handle, and a handle opened from the object
   inherits it. Objects a body names together (an alias, a field, an element)
   are one group. What a type can hold is read from its declaration; an
-  interface, a union or a function counts as able to hold a pointer.
+  interface, a union or a function counts as able to hold a pointer, even an
+  interface of plain numbers. A handle that keeps an object in a field is in
+  that object's group, since the handle may outlive what fills the object in.
 - **A `using` is checked as well as a `return`.** One opened from an object a
   closed handle filled in is refused: the lender's block has ended, or the
   object was declared outside the loop that opens the lender. The loop case
   also refuses a program that refills the object on every pass before it opens
-  from it; declaring the object inside the loop is the way out.
+  from it; declaring the object inside the loop is the way out. A lender that
+  keeps such an object in a field is refused the same way: `gpu.submit(frame)`
+  in a loop that opens each `frame` from `gpu` may have left the last frame's
+  pointer in what `gpu` keeps. A lender that keeps only its native pointers,
+  numbers and strings is not.
 - **The object route stops at the function.** A helper that returns a struct
   filled in from its own `using` is not refused, since no callee's body is read
-  and a struct's type says nothing of whose pointer it holds.
+  and a struct's type says nothing of whose pointer it holds. A constructor that
+  leaves its own pointer in an object it is given is the same case: tying every
+  argument to the handle it opens would refuse one descriptor reused by a loop.

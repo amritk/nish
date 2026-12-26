@@ -1805,7 +1805,7 @@ from it:
 
 ```ts
 const leak = (): VertexBuffer => {
-  using g = new Gpu(1);
+  using g = new Gpu();
   return new VertexBuffer(g, 64); // refused: `g` closes as this returns
 };
 ```
@@ -1813,9 +1813,9 @@ const leak = (): VertexBuffer => {
 Take the `Gpu` as a parameter instead, and the caller, who owns it, gets the
 same check. A handle class can own both, with the parent's field declared
 first, since fields close in reverse order too. The compiler does not see a C
-function that stores one open handle inside another, nor what a function you
-call left behind in a C struct you passed it, so for calls like those the order
-is yours to keep.
+function that stores one open handle inside another, a pointer that C hands back
+as an integer, nor what a function you call left behind in a C struct you passed
+it, so for calls like those the order is yours to keep.
 
 A `return` or an
 `orReturn()` first waits for every `scope()`'s tasks, then computes its value,

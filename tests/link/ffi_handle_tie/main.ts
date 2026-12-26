@@ -1,7 +1,7 @@
 // WP99 D10: every way a handle may be opened from another and stay legal, with
 // the order C saw the closes in: a child always before its lender.
 import { Gpu, Options, VertexBuffer, Rig, Twin, tryBuffer, noBuffer, pickBuffer } from "./gpu"
-import { twoFromOne, oneForEach, besides } from "./desc"
+import { twoFromOne, oneForEach, besides, fromAKeptStruct } from "./desc"
 import { closed_count, closed_at, live_count } from "./sys"
 
 const lendOn = (buf: VertexBuffer, gpu: Gpu): i32 => buf.write(gpu, 1)
@@ -58,6 +58,8 @@ export const main = (): i32 => {
   shown = closes("a struct for each", shown)
   console.log(besides(true))
   shown = closes("in a generic", shown)
+  fromAKeptStruct()
+  shown = closes("a struct a handle keeps", shown)
   {
     const names = ["a", "b"]
     const sizes = [1, 2, 3]
