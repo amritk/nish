@@ -4881,18 +4881,20 @@ function ArrayNames.joinParameter(this: ArrayNames, name: Node): void -> @ArrayN
   stackSites=0 stackLocals=0
   local +0:11 local: Local | null (const)
   callee +0:19 sourceLocal -> @sourceLocal
-  local +4:9 type: i32 (let)
-  local +5:9 place: ArrayPath (let)
-  callee +5:17 ArrayNames.localPlace -> @ArrayNames.localPlace
-  callee +6:25 TypeTable.isArray -> @TypeTable.isArray
-  local +7:13 element: i32 (const)
-  callee +7:23 TypeTable.refOf -> @TypeTable.refOf
-  local +8:13 record: StructInfo | null (const)
-  callee +8:22 inlineElementStruct -> @inlineElementStruct
-  callee +10:9 ArrayNames.join -> @ArrayNames.join
-  callee +10:26 ArrayNames.namePlace -> @ArrayNames.namePlace
-  callee +13:14 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +14:15 ArrayNames.partOf -> @ArrayNames.partOf
+  local +1:11 read: i32 (const)
+  local +5:9 type: i32 (let)
+  callee +5:16 TypeTable.stripNull -> @TypeTable.stripNull
+  local +6:9 place: ArrayPath (let)
+  callee +6:17 ArrayNames.localPlace -> @ArrayNames.localPlace
+  callee +7:12 TypeTable.isArray -> @TypeTable.isArray
+  local +8:13 element: i32 (const)
+  callee +8:23 TypeTable.refOf -> @TypeTable.refOf
+  local +9:13 record: StructInfo | null (const)
+  callee +9:22 inlineElementStruct -> @inlineElementStruct
+  callee +11:9 ArrayNames.join -> @ArrayNames.join
+  callee +11:26 ArrayNames.namePlace -> @ArrayNames.namePlace
+  callee +14:14 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +15:15 ArrayNames.partOf -> @ArrayNames.partOf
 function ArrayNames.joinPushed(this: ArrayNames, call: Node): void -> @ArrayNames.joinPushed [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ArrayNames.pathsOf

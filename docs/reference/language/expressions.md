@@ -811,8 +811,8 @@ the two apart.
 
 It also misses a push the call is not handed the array for: a method that
 pushes to `this.ps`, called while a reference into `this.ps` is held, or a
-call handed an object that holds the array. A field store into the element
-is safe whichever way (`tests/cases/cg_sec_element_store_moves`); a held
+call handed an object, or an array of arrays, that holds the array. A field
+store into the element is safe whichever way (`tests/cases/cg_sec_element_store_moves`); a held
 reference read afterwards is not yet refused
 ([codegen.md](../../security/codegen.md), CG-15). Nor is a second name the body does
 not show: an array a call returns or hands to a callback, one stored by a

@@ -1485,12 +1485,13 @@ class ArrayNames {
    */
   joinParameter(name: Node): void {
     const local = sourceLocal(this.program.nodeLocals[name.id])
-    if (local === null || local.storage !== STORAGE_PARAM) {
+    const read = this.program.nodeTypes[name.id]
+    if (local === null || local.storage !== STORAGE_PARAM || read < 0) {
       return
     }
-    let type = this.program.nodeTypes[name.id]
+    let type = this.table.stripNull(read)
     let place = this.localPlace(local)
-    while (type >= 0 && this.table.isArray(type)) {
+    while (this.table.isArray(type)) {
       const element = this.table.refOf(type)
       const record = inlineElementStruct(this.program, this.table, element)
       if (record !== null) {
