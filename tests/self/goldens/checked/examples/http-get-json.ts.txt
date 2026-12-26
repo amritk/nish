@@ -1576,7 +1576,7 @@ import Failure.toLogJson from "nish/failure" -> generic function failureToLogJso
 import Failure.toPublic from "nish/failure" -> generic function failureToPublic
 import Failure.toPublicJson from "nish/failure" -> generic function failureToPublicJson
 unsafe import 195:10 wrappingAdd from "nish:unsafe"
-unsafe call 700:23 wrappingAdd (node 1615)
+unsafe call 699:23 wrappingAdd (node 1610)
 const HTTP_E_NONE: i32 = 0 [exported]
 const HTTP_E_URL: i32 = 1 [exported]
 const HTTP_E_DNS: i32 = 2 [exported]
@@ -1661,7 +1661,7 @@ struct HttpBodyReader (class) size=16 align=8 exported
   constructor -> @nish.HttpBodyReader.constructor
   method read -> @nish.HttpBodyReader.read
   method readAll -> @nish.HttpBodyReader.readAll
-struct FetchSyncClient (class) size=232 align=8 exported
+struct FetchSyncClient (class) size=224 align=8 exported
   field options: HttpOptions index=0 offset=0
   field errorText: string index=1 offset=8 initialized
   field httpProxy: string index=2 offset=16 initialized
@@ -1700,9 +1700,8 @@ struct FetchSyncClient (class) size=232 align=8 exported
   field unprocessed: boolean index=35 offset=219 initialized
   field bodyOpen: boolean index=36 offset=220 initialized
   field coded: boolean index=37 offset=221 initialized
-  field offers: boolean index=38 offset=222 initialized
-  field offered: boolean index=39 offset=223 initialized
-  field once: boolean index=40 offset=224 initialized
+  field offered: boolean index=38 offset=222 initialized
+  field once: boolean index=39 offset=223 initialized
   constructor -> @nish.FetchSyncClient.constructor
   method setProxies -> @nish.FetchSyncClient.setProxies
   method fetch -> @nish.FetchSyncClient.fetch
@@ -1803,10 +1802,13 @@ struct HttpClientFault (class) size=32 align=8 exported
   field cause: Error | null index=2 offset=16 readonly initialized
   field code: i32 index=3 offset=24 initialized
   method fail -> @nish.HttpClientFault.fail
-struct HttpClientOwn (class) size=24 align=8
-  field certificate: TlsClientCertificate | null index=0 offset=0 initialized
-  field certPath: string index=1 offset=8 initialized
-  field keyPath: string index=2 offset=16 initialized
+struct HttpClientOwn (class) size=32 align=8
+  field offers: boolean index=0 offset=0 initialized
+  field certificate: TlsClientCertificate | null index=1 offset=8 initialized
+  field certPath: string index=2 offset=16 initialized
+  field keyPath: string index=3 offset=24 initialized
+  method choose -> @nish.HttpClientOwn.choose
+  method offer -> @nish.HttpClientOwn.offer
   method current -> @nish.HttpClientOwn.current
   method load -> @nish.HttpClientOwn.load
   method wipe -> @nish.HttpClientOwn.wipe
@@ -1913,7 +1915,7 @@ struct RequestInit (class) size=48 align=8 exported
   field pool: FetchPool | null index=5 offset=40 initialized
   constructor -> @nish.RequestInit.constructor
   method header -> @nish.RequestInit.header
-struct HttpClientConn (class) size=128 align=8
+struct HttpClientConn (class) size=120 align=8
   field deadline: i64 index=0 offset=0
   field options: HttpOptions index=1 offset=8
   field parser: Http1ResponseParser index=2 offset=16
@@ -1933,7 +1935,6 @@ struct HttpClientConn (class) size=128 align=8
   field plain: u8[] index=16 offset=96
   field trust: TlsClientTrust | null index=17 offset=104 initialized
   field own: HttpClientOwn index=18 offset=112
-  field offers: boolean index=19 offset=120 initialized
   constructor -> @nish.HttpClientConn.constructor
   method overdue -> @nish.HttpClientConn.overdue
   method close -> @nish.HttpClientConn.close
@@ -1972,7 +1973,7 @@ function HttpBodyReader.constructor(this: HttpBodyReader, client: FetchSyncClien
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: client generation
   pointer this: size=16 writesThrough=true captured=false
-  pointer client: size=232 writesThrough=true captured=true
+  pointer client: size=224 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function HttpBodyReader.read(this: HttpBodyReader, buf: u8[], off: i32, n: i32): i32 -> @nish.HttpBodyReader.read [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -2002,7 +2003,7 @@ function FetchSyncClient.constructor(this: FetchSyncClient, options: HttpOptions
   sharedWrite: via nish.httpClientEnvProxies
   escaping: options
   calls: nish.httpClientEnvProxies nish.httpClientParser nish_alloc_struct
-  pointer this: size=232 writesThrough=true captured=false
+  pointer this: size=224 writesThrough=true captured=false
   pointer options: size=88 writesThrough=true captured=true passedTo=nish.httpClientParser#0 nish.httpClientEnvProxies#0
   stackSites=0 stackLocals=0
   callee +0:19 httpClientParser -> @nish.httpClientParser
@@ -2013,13 +2014,13 @@ function FetchSyncClient.setProxies(this: FetchSyncClient, httpProxy: string, ht
   sharedWrite: +0:7
   escaping: httpProxy httpsProxy noProxy
   calls: nish_str_eq
-  pointer this: size=232 writesThrough=true captured=false
+  pointer this: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function FetchSyncClient.fetch(this: FetchSyncClient, req: HttpRequest): HttpResponse | null -> @nish.FetchSyncClient.fetch [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.FetchSyncClient.drain nish.FetchSyncClient.drop nish.FetchSyncClient.exchange nish.FetchSyncClient.fail nish.FetchSyncClient.refuse nish.HttpClientHop.constructor nish.HttpResponse.header nish.httpClientDeadline nish.httpClientHasOwn nish.httpClientIsRedirect nish.httpClientRedirect nish.httpClientTarget
-  pointer this: size=232 writesThrough=true captured=true passedTo=nish.FetchSyncClient.drop#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.exchange#0 nish.FetchSyncClient.refuse#0 nish.FetchSyncClient.drain#0
+  calls: nish.FetchSyncClient.drain nish.FetchSyncClient.drop nish.FetchSyncClient.exchange nish.FetchSyncClient.fail nish.FetchSyncClient.refuse nish.HttpClientHop.constructor nish.HttpClientOwn.choose nish.HttpResponse.header nish.httpClientDeadline nish.httpClientIsRedirect nish.httpClientRedirect nish.httpClientTarget
+  pointer this: size=224 writesThrough=true captured=true passedTo=nish.FetchSyncClient.drop#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.exchange#0 nish.FetchSyncClient.refuse#0 nish.FetchSyncClient.drain#0
   pointer req: size=40 writesThrough=false captured=false
   stackSites=2 stackLocals=2
   callee +4:7 FetchSyncClient.drop -> @nish.FetchSyncClient.drop
@@ -2030,7 +2031,7 @@ function FetchSyncClient.fetch(this: FetchSyncClient, req: HttpRequest): HttpRes
   callee +13:7 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
   local +16:11 hop: HttpClientHop (const)
   callee +16:32 new HttpClientHop -> @nish.HttpClientHop.constructor
-  callee +18:35 httpClientHasOwn -> @nish.httpClientHasOwn
+  callee +18:7 HttpClientOwn.choose -> @nish.HttpClientOwn.choose
   local +19:13 res: HttpResponse | null (const)
   callee +19:40 FetchSyncClient.exchange -> @nish.FetchSyncClient.exchange
   local +23:13 location: string | null (const)
@@ -2044,7 +2045,7 @@ function FetchSyncClient.close(this: FetchSyncClient): void -> @nish.FetchSyncCl
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.FetchSyncClient.drop nish.HttpClientOwn.wipe nish_net_close
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.drop#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.drop#0
   stackSites=0 stackLocals=0
   callee -4:5 FetchSyncClient.drop -> @nish.FetchSyncClient.drop
   callee -3:5 HttpClientOwn.wipe -> @nish.HttpClientOwn.wipe
@@ -2053,7 +2054,7 @@ function FetchSyncClient.exchange(this: FetchSyncClient, url: Url, method: strin
   sharedWrite: +0:7
   escaping: method
   calls: nish.FetchSyncClient.drop nish.FetchSyncClient.open nish.FetchSyncClient.send nish.httpClientIdempotent
-  pointer this: size=232 writesThrough=true captured=true passedTo=nish.FetchSyncClient.open#0 nish.FetchSyncClient.send#0 nish.FetchSyncClient.drop#0
+  pointer this: size=224 writesThrough=true captured=true passedTo=nish.FetchSyncClient.open#0 nish.FetchSyncClient.send#0 nish.FetchSyncClient.drop#0
   pointer url: size=64 writesThrough=false captured=false passedTo=nish.FetchSyncClient.open#1 nish.FetchSyncClient.send#1
   pointer names: size=0 writesThrough=true captured=false passedTo=nish.FetchSyncClient.send#3
   pointer values: size=0 writesThrough=false captured=false passedTo=nish.FetchSyncClient.send#4
@@ -2070,7 +2071,7 @@ function FetchSyncClient.open(this: FetchSyncClient, url: Url): boolean -> @nish
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.FetchSyncClient.dial nish.FetchSyncClient.drop nish.FetchSyncClient.fail nish.FetchSyncClient.loadOwn nish.FetchSyncClient.loadTrust nish.FetchSyncClient.quiet nish.FetchSyncClient.sameLimits nish.FetchSyncClient.sameOwn nish.FetchSyncClient.secure nish.FetchSyncClient.trusted nish.FetchSyncClient.tunnel nish.Http1ResponseParser.tunnelBytes nish.httpClientBodyCap nish.httpClientParser nish.httpClientRoute nish.httpClientSamePolicy nish_str_eq
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.sameLimits#0 nish.FetchSyncClient.trusted#0 nish.FetchSyncClient.sameOwn#0 nish.FetchSyncClient.quiet#0 nish.FetchSyncClient.drop#0 nish.FetchSyncClient.loadTrust#0 nish.FetchSyncClient.loadOwn#0 nish.FetchSyncClient.dial#0 nish.FetchSyncClient.tunnel#0 nish.FetchSyncClient.drop#0 nish.FetchSyncClient.secure#0 nish.FetchSyncClient.drop#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.sameLimits#0 nish.FetchSyncClient.trusted#0 nish.FetchSyncClient.sameOwn#0 nish.FetchSyncClient.quiet#0 nish.FetchSyncClient.drop#0 nish.FetchSyncClient.loadTrust#0 nish.FetchSyncClient.loadOwn#0 nish.FetchSyncClient.dial#0 nish.FetchSyncClient.tunnel#0 nish.FetchSyncClient.drop#0 nish.FetchSyncClient.secure#0 nish.FetchSyncClient.drop#0
   pointer url: size=64 writesThrough=false captured=false passedTo=nish.httpClientRoute#0
   stackSites=1 stackLocals=1
   local -25:11 fault: HttpClientFault (const)
@@ -2102,13 +2103,13 @@ function FetchSyncClient.open(this: FetchSyncClient, url: Url): boolean -> @nish
 function FetchSyncClient.sameLimits(this: FetchSyncClient): boolean -> @nish.FetchSyncClient.sameLimits [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.httpClientBodyCap
-  pointer this: size=232 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:30 httpClientBodyCap -> @nish.httpClientBodyCap
 function FetchSyncClient.trusted(this: FetchSyncClient): boolean -> @nish.FetchSyncClient.trusted [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.httpClientSameHashes nish_str_eq
-  pointer this: size=232 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   local +0:11 path: string | null (const)
   local +1:11 last: string | null (const)
@@ -2118,7 +2119,7 @@ function FetchSyncClient.loadTrust(this: FetchSyncClient): boolean -> @nish.Fetc
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.trusted nish.httpClientLoadTrust nish.map$arr.u8$arr.u8$fn.37.nish.FetchSyncClient.loadTrust$arrow0
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.trusted#0 nish.FetchSyncClient.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.trusted#0 nish.FetchSyncClient.fail#0
   stackSites=2 stackLocals=1
   callee -4:9 FetchSyncClient.trusted -> @nish.FetchSyncClient.trusted
   local -1:11 fault: HttpClientFault (const)
@@ -2129,32 +2130,32 @@ function FetchSyncClient.loadTrust(this: FetchSyncClient): boolean -> @nish.Fetc
 function FetchSyncClient.sameOwn(this: FetchSyncClient): boolean -> @nish.FetchSyncClient.sameOwn [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.HttpClientOwn.current
-  pointer this: size=232 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:61 HttpClientOwn.current -> @nish.HttpClientOwn.current
+  callee +0:66 HttpClientOwn.current -> @nish.HttpClientOwn.current
 function FetchSyncClient.loadOwn(this: FetchSyncClient): boolean -> @nish.FetchSyncClient.loadOwn [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.FetchSyncClient.fail nish.HttpClientOwn.load
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0
   stackSites=1 stackLocals=1
   local +1:11 fault: HttpClientFault (const)
-  callee +2:25 HttpClientOwn.load -> @nish.HttpClientOwn.load
+  callee +2:9 HttpClientOwn.load -> @nish.HttpClientOwn.load
   callee +5:5 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
 function FetchSyncClient.secure(this: FetchSyncClient, host: string, early: u8[]): boolean -> @nish.FetchSyncClient.secure [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: host
-  calls: nish.FetchSyncClient.fail nish.FetchSyncClient.flushTls nish.FetchSyncClient.receiveTls nish.HttpClientH2.constructor nish.TlsClient.alpn nish.httpClientTlsOpening nish.httpClientTlsStart nish.httpClientTlsVerify nish_alloc_struct nish_str_eq
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.receiveTls#0
+  calls: nish.FetchSyncClient.fail nish.FetchSyncClient.flushTls nish.FetchSyncClient.receiveTls nish.HttpClientH2.constructor nish.HttpClientOwn.offer nish.TlsClient.alpn nish.httpClientTlsOpening nish.httpClientTlsStart nish.httpClientTlsVerify nish_alloc_struct nish_str_eq
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.receiveTls#0
   pointer early: size=0 writesThrough=false captured=false passedTo=nish.httpClientTlsStart#1
   stackSites=1 stackLocals=1
-  local -12:11 trust: TlsClientTrust | null (const)
-  callee -10:7 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
-  local -7:11 fault: HttpClientFault (const)
-  local -6:11 own: TlsClientCertificate | null (const)
-  local -5:11 conn: TlsRecordClient | null (const)
-  callee -5:42 httpClientTlsStart -> @nish.httpClientTlsStart
+  local -17:11 trust: TlsClientTrust | null (const)
+  callee -15:7 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
+  local -12:11 fault: HttpClientFault (const)
+  local -11:11 conn: TlsRecordClient | null (const)
+  callee -11:42 httpClientTlsStart -> @nish.httpClientTlsStart
+  callee -7:7 HttpClientOwn.offer -> @nish.HttpClientOwn.offer
   callee -3:7 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
   callee +6:12 httpClientTlsOpening -> @nish.httpClientTlsOpening
   callee +7:12 httpClientTlsVerify -> @nish.httpClientTlsVerify
@@ -2169,7 +2170,7 @@ function FetchSyncClient.tunnel(this: FetchSyncClient, host: string, port: i32, 
   sharedWrite: +0:5
   escaping: host port
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.head nish.FetchSyncClient.pump nish.FetchSyncClient.writeAll nish.Http1ResponseParser.expect nish.httpClientConnectHead nish.httpClientHostText nish_str_concat nish_str_from_i32
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.writeAll#0 nish.FetchSyncClient.head#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.pump#0 nish.FetchSyncClient.pump#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.writeAll#0 nish.FetchSyncClient.head#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.pump#0 nish.FetchSyncClient.pump#0
   pointer proxy: size=64 writesThrough=false captured=false passedTo=nish.httpClientConnectHead#2
   stackSites=1 stackLocals=1
   local -6:11 fault: HttpClientFault (const)
@@ -2190,7 +2191,7 @@ function FetchSyncClient.send(this: FetchSyncClient, url: Url, method: string, n
   sharedWrite: +0:5
   escaping: method
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.head nish.FetchSyncClient.sendH2 nish.FetchSyncClient.writeAll nish.Http1ResponseParser.expect nish.HttpBodyReader.constructor nish.HttpClientDecoder.begin nish.HttpResponse.constructor nish.httpClientBodyCap nish.httpClientCoding nish.httpClientRequestHead nish.httpClientUrlText nish_alloc_struct nish_array_grow nish_str_at nish_str_eq
-  pointer this: size=232 writesThrough=true captured=true passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.sendH2#0 nish.FetchSyncClient.writeAll#0 nish.FetchSyncClient.writeAll#0 nish.FetchSyncClient.head#0 nish.HttpBodyReader.constructor#1
+  pointer this: size=224 writesThrough=true captured=true passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.sendH2#0 nish.FetchSyncClient.writeAll#0 nish.FetchSyncClient.writeAll#0 nish.FetchSyncClient.head#0 nish.HttpBodyReader.constructor#1
   pointer url: size=64 writesThrough=false captured=false passedTo=nish.httpClientRequestHead#0 nish.FetchSyncClient.sendH2#2 nish.httpClientUrlText#0
   pointer names: size=0 writesThrough=true captured=false passedTo=nish.httpClientRequestHead#2 nish.FetchSyncClient.sendH2#4
   pointer values: size=0 writesThrough=false captured=false passedTo=nish.httpClientRequestHead#3 nish.FetchSyncClient.sendH2#5
@@ -2226,7 +2227,7 @@ function FetchSyncClient.sendH2(this: FetchSyncClient, h2: HttpClientH2, url: Ur
   sharedWrite: +0:5
   escaping: method
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.fill nish.FetchSyncClient.flushH2 nish.Http2ClientConnection.wantsWrite nish.HttpClientH2.begin nish.HttpClientH2.settle nish.httpClientH2Request nish.httpClientH2Unsent
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.flushH2#0 nish.FetchSyncClient.fill#0 nish.FetchSyncClient.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.flushH2#0 nish.FetchSyncClient.fill#0 nish.FetchSyncClient.fail#0
   pointer h2: size=96 writesThrough=true captured=false passedTo=nish.HttpClientH2.begin#0 nish.FetchSyncClient.flushH2#1 nish.HttpClientH2.settle#0 nish.HttpClientH2.begin#0
   pointer url: size=64 writesThrough=false captured=false passedTo=nish.httpClientH2Request#0 nish.httpClientH2Unsent#1
   pointer names: size=0 writesThrough=true captured=false passedTo=nish.httpClientH2Request#2
@@ -2249,7 +2250,7 @@ function FetchSyncClient.flushH2(this: FetchSyncClient, h2: HttpClientH2): boole
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.FetchSyncClient.writeAll
   calls: nish.FetchSyncClient.writeAll nish.Http2ClientConnection.consume nish.Http2ClientConnection.wantsWrite nish.httpClientH2Pending
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.writeAll#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.writeAll#0
   pointer h2: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 conn: Http2ClientConnection (const)
@@ -2262,7 +2263,7 @@ function FetchSyncClient.pumpH2(this: FetchSyncClient, h2: HttpClientH2): i32 ->
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.fill nish.FetchSyncClient.flushH2 nish.Http2ClientConnection.wantsWrite nish.HttpClientH2.next nish.httpClientH2Fault
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.flushH2#0 nish.FetchSyncClient.fill#0 nish.FetchSyncClient.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.flushH2#0 nish.FetchSyncClient.fill#0 nish.FetchSyncClient.fail#0
   pointer h2: size=96 writesThrough=true captured=false passedTo=nish.HttpClientH2.next#0 nish.FetchSyncClient.flushH2#1 nish.HttpClientH2.next#0 nish.httpClientH2Fault#0
   stackSites=1 stackLocals=1
   local -1:9 event: i32 (let)
@@ -2278,7 +2279,7 @@ function FetchSyncClient.head(this: FetchSyncClient): i32 -> @nish.FetchSyncClie
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.FetchSyncClient.pump
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.pump nish_str_concat nish_str_from_i32
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.pump#0 nish.FetchSyncClient.pump#0 nish.FetchSyncClient.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.pump#0 nish.FetchSyncClient.pump#0 nish.FetchSyncClient.fail#0
   stackSites=0 stackLocals=0
   local +0:9 event: i32 (let)
   callee +0:22 FetchSyncClient.pump -> @nish.FetchSyncClient.pump
@@ -2288,7 +2289,7 @@ function FetchSyncClient.pump(this: FetchSyncClient): i32 -> @nish.FetchSyncClie
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.fill nish.FetchSyncClient.pumpH2 nish.Http1ResponseParser.next nish.httpClientParserFault
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.pumpH2#0 nish.FetchSyncClient.fill#0 nish.FetchSyncClient.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.pumpH2#0 nish.FetchSyncClient.fill#0 nish.FetchSyncClient.fail#0
   stackSites=1 stackLocals=1
   local -13:11 h2: HttpClientH2 | null (const)
   callee -11:14 FetchSyncClient.pumpH2 -> @nish.FetchSyncClient.pumpH2
@@ -2303,7 +2304,7 @@ function FetchSyncClient.fill(this: FetchSyncClient): boolean -> @nish.FetchSync
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.FetchSyncClient.failTls nish.FetchSyncClient.flushTls nish.FetchSyncClient.overdue nish.FetchSyncClient.readRaw nish.FetchSyncClient.receiveTls nish.Http1ResponseParser.feed nish.Http1ResponseParser.finish nish.HttpClientH2.feed nish.HttpClientH2.finish nish.TlsRecordClient.read
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.overdue#0 nish.FetchSyncClient.readRaw#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.receiveTls#0 nish.FetchSyncClient.failTls#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.overdue#0 nish.FetchSyncClient.readRaw#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.receiveTls#0 nish.FetchSyncClient.failTls#0
   stackSites=0 stackLocals=0
   callee -7:9 FetchSyncClient.overdue -> @nish.FetchSyncClient.overdue
   local -4:11 conn: TlsRecordClient | null (const)
@@ -2326,7 +2327,7 @@ function FetchSyncClient.readRaw(this: FetchSyncClient, want: i32): i32 -> @nish
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:18
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.failWait nish.FetchSyncClient.readDeadline nish.FetchSyncClient.wait nish_net_read nish_panic_slice nish_str_concat nish_str_from_i32 nish_str_from_i64
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.readDeadline#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.wait#0 nish.FetchSyncClient.failWait#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.readDeadline#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.wait#0 nish.FetchSyncClient.failWait#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0
   stackSites=0 stackLocals=0
   local -9:11 until: i64 (const)
   callee -9:24 FetchSyncClient.readDeadline -> @nish.FetchSyncClient.readDeadline
@@ -2342,7 +2343,7 @@ function FetchSyncClient.receiveTls(this: FetchSyncClient, conn: TlsRecordClient
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.FetchSyncClient.fail
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.readRaw nish.TlsRecordClient.abort nish.TlsRecordClient.end nish.TlsRecordClient.receive nish.TlsRecordClient.space
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.readRaw#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.readRaw#0
   pointer conn: size=192 writesThrough=true captured=false passedTo=nish.TlsRecordClient.space#0 nish.TlsRecordClient.abort#0 nish.TlsRecordClient.end#0 nish.TlsRecordClient.receive#0
   stackSites=0 stackLocals=0
   local +0:11 room: i32 (const)
@@ -2358,7 +2359,7 @@ function FetchSyncClient.flushTls(this: FetchSyncClient, conn: TlsRecordClient):
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.writeRaw nish.TlsRecordClient.abort nish.TlsRecordClient.consume nish.httpClientTlsPending
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.writeRaw#0 nish.FetchSyncClient.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.writeRaw#0 nish.FetchSyncClient.fail#0
   pointer conn: size=192 writesThrough=true captured=false passedTo=nish.httpClientTlsPending#0 nish.TlsRecordClient.abort#0 nish.TlsRecordClient.consume#0 nish.httpClientTlsPending#0 nish.TlsRecordClient.abort#0
   stackSites=0 stackLocals=0
   local -11:9 len: i32 (let)
@@ -2373,7 +2374,7 @@ function FetchSyncClient.failTls(this: FetchSyncClient, conn: TlsRecordClient): 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.FetchSyncClient.fail
   calls: nish.FetchSyncClient.fail nish.httpClientTlsFault
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0
   pointer conn: size=192 writesThrough=false captured=false passedTo=nish.httpClientTlsFault#0
   stackSites=1 stackLocals=1
   local +0:11 fault: HttpClientFault (const)
@@ -2384,7 +2385,7 @@ function FetchSyncClient.writeAll(this: FetchSyncClient, bytes: u8[], off: i32, 
   sharedWrite: +0:9
   escaping: len off
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.failTls nish.FetchSyncClient.flushTls nish.FetchSyncClient.writeRaw nish.TlsRecordClient.write nish.httpClientWindowEnd
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.writeRaw#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.failTls#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.flushTls#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.writeRaw#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.failTls#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.flushTls#0
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.FetchSyncClient.writeRaw#1 nish.TlsRecordClient.write#1 nish.httpClientWindowEnd#0
   stackSites=0 stackLocals=0
   local -23:11 conn: TlsRecordClient | null (const)
@@ -2404,7 +2405,7 @@ function FetchSyncClient.writeRaw(this: FetchSyncClient, bytes: u8[], off: i32, 
   sharedWrite: +0:9
   escaping: len off
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.failWait nish.FetchSyncClient.overdue nish.FetchSyncClient.readDeadline nish.FetchSyncClient.wait nish.httpClientWindowEnd nish_net_write nish_panic_slice nish_str_concat nish_str_from_i32 nish_str_from_i64
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.overdue#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.wait#0 nish.FetchSyncClient.readDeadline#0 nish.FetchSyncClient.failWait#0 nish.FetchSyncClient.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.overdue#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.wait#0 nish.FetchSyncClient.readDeadline#0 nish.FetchSyncClient.failWait#0 nish.FetchSyncClient.fail#0
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.httpClientWindowEnd#0 nish.httpClientWindowEnd#0
   stackSites=0 stackLocals=0
   local -33:11 end: i32 (const)
@@ -2426,7 +2427,7 @@ function FetchSyncClient.dial(this: FetchSyncClient, host: string, port: i32): i
   sharedWrite: via nish_monotonic_nanos
   escaping: host port
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.failWait nish.FetchSyncClient.unwatch nish.FetchSyncClient.wait nish.httpClientAfter nish.httpClientResolve nish.tryCopyBytes nish_connect_result nish_monotonic_nanos nish_net_close nish_str_concat nish_str_from_i32 nish_str_from_i64 nish_tcp_connect
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.wait#0 nish.FetchSyncClient.unwatch#0 nish.FetchSyncClient.failWait#0 nish.FetchSyncClient.unwatch#0 nish.FetchSyncClient.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.wait#0 nish.FetchSyncClient.unwatch#0 nish.FetchSyncClient.failWait#0 nish.FetchSyncClient.unwatch#0 nish.FetchSyncClient.fail#0
   stackSites=1 stackLocals=1
   local +0:11 start: i64 (const)
   local +1:11 budget: i32 (const)
@@ -2456,7 +2457,7 @@ function FetchSyncClient.wait(this: FetchSyncClient, fd: i32, events: i32, until
   sharedWrite: +0:26
   escaping: code events fd until
   calls: nish.FetchSyncClient.watch nish.httpClientWaitMs nish_monotonic_nanos nish_poll_wait
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.watch#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.watch#0
   stackSites=0 stackLocals=0
   callee -12:10 FetchSyncClient.watch -> @nish.FetchSyncClient.watch
   local -9:9 end: i64 (let)
@@ -2470,13 +2471,13 @@ function FetchSyncClient.watch(this: FetchSyncClient, fd: i32, events: i32): boo
   sharedWrite: +0:7
   escaping: events fd
   calls: nish_poll_add nish_poll_create nish_poll_modify nish_poll_remove
-  pointer this: size=232 writesThrough=true captured=false
+  pointer this: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function FetchSyncClient.quiet(this: FetchSyncClient): boolean -> @nish.FetchSyncClient.quiet [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.FetchSyncClient.leftover nish.FetchSyncClient.quietH2 nish.FetchSyncClient.watch nish_poll_wait
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.quietH2#0 nish.FetchSyncClient.leftover#0 nish.FetchSyncClient.watch#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.quietH2#0 nish.FetchSyncClient.leftover#0 nish.FetchSyncClient.watch#0
   stackSites=0 stackLocals=0
   local -4:11 h2: HttpClientH2 | null (const)
   local -3:11 conn: TlsRecordClient | null (const)
@@ -2488,7 +2489,7 @@ function FetchSyncClient.quietH2(this: FetchSyncClient, h2: HttpClientH2, conn: 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:18
   calls: nish.FetchSyncClient.flushH2 nish.FetchSyncClient.flushTls nish.FetchSyncClient.receiveTls nish.FetchSyncClient.watch nish.HttpClientH2.feed nish.HttpClientH2.settle nish.TlsRecordClient.read nish_poll_wait
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.flushH2#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.watch#0 nish.FetchSyncClient.receiveTls#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.flushH2#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.watch#0 nish.FetchSyncClient.receiveTls#0
   pointer h2: size=96 writesThrough=true captured=false passedTo=nish.HttpClientH2.settle#0 nish.FetchSyncClient.flushH2#1 nish.HttpClientH2.feed#0
   pointer conn: size=192 writesThrough=true captured=false passedTo=nish.TlsRecordClient.read#0 nish.FetchSyncClient.flushTls#1 nish.FetchSyncClient.receiveTls#1
   stackSites=0 stackLocals=0
@@ -2504,7 +2505,7 @@ function FetchSyncClient.quietH2(this: FetchSyncClient, h2: HttpClientH2, conn: 
 function FetchSyncClient.leftover(this: FetchSyncClient): boolean -> @nish.FetchSyncClient.leftover [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Http1ResponseParser.buffered
-  pointer this: size=232 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 conn: TlsRecordClient | null (const)
   callee +4:12 Http1ResponseParser.buffered -> @nish.Http1ResponseParser.buffered
@@ -2512,13 +2513,13 @@ function FetchSyncClient.unwatch(this: FetchSyncClient, fd: i32): void -> @nish.
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish_poll_remove
-  pointer this: size=232 writesThrough=true captured=false
+  pointer this: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function FetchSyncClient.readDeadline(this: FetchSyncClient): i64 -> @nish.FetchSyncClient.readDeadline [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_monotonic_nanos
   calls: nish.httpClientAfter nish_monotonic_nanos
-  pointer this: size=232 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 ms: i32 (const)
   callee +1:21 httpClientAfter -> @nish.httpClientAfter
@@ -2526,7 +2527,7 @@ function FetchSyncClient.drop(this: FetchSyncClient): void -> @nish.FetchSyncCli
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.FetchSyncClient.unwatch nish.httpClientH2Close nish.httpClientTlsClose nish_net_close
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.unwatch#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.unwatch#0
   stackSites=0 stackLocals=0
   local -5:11 conn: TlsRecordClient | null (const)
   local -3:13 h2: HttpClientH2 | null (const)
@@ -2537,7 +2538,7 @@ function FetchSyncClient.drain(this: FetchSyncClient): void -> @nish.FetchSyncCl
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.FetchSyncClient.drop nish.FetchSyncClient.readBody nish.FetchSyncClient.scratch
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.scratch#0 nish.FetchSyncClient.readBody#0 nish.FetchSyncClient.drop#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.scratch#0 nish.FetchSyncClient.readBody#0 nish.FetchSyncClient.drop#0
   stackSites=0 stackLocals=0
   local -12:11 sink: u8[] (const)
   callee -12:24 FetchSyncClient.scratch -> @nish.FetchSyncClient.scratch
@@ -2548,14 +2549,14 @@ function FetchSyncClient.drain(this: FetchSyncClient): void -> @nish.FetchSyncCl
 function FetchSyncClient.scratch(this: FetchSyncClient): u8[] -> @nish.FetchSyncClient.scratch [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  pointer this: size=232 writesThrough=true captured=false
+  pointer this: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function FetchSyncClient.readContent(this: FetchSyncClient, generation: i32, buf: u8[], off: i32, n: i32): i32 -> @nish.FetchSyncClient.readContent [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.FetchSyncClient.readBody
   escaping: generation n off
   calls: nish.FetchSyncClient.failBody nish.FetchSyncClient.readBody nish.FetchSyncClient.scratch nish.HttpClientDecoder.endInput nish.HttpClientDecoder.feed nish.HttpClientDecoder.read nish.HttpClientDecoder.room nish.httpClientDecodeCode nish.httpClientDecodeText nish.httpClientNegate
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.readBody#0 nish.FetchSyncClient.scratch#0 nish.FetchSyncClient.readBody#0 nish.FetchSyncClient.failBody#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.readBody#0 nish.FetchSyncClient.scratch#0 nish.FetchSyncClient.readBody#0 nish.FetchSyncClient.failBody#0
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.FetchSyncClient.readBody#2 nish.HttpClientDecoder.read#1 nish.HttpClientDecoder.read#1
   stackSites=0 stackLocals=0
   local +0:11 decoder: HttpClientDecoder | null (const)
@@ -2582,7 +2583,7 @@ function FetchSyncClient.readBody(this: FetchSyncClient, generation: i32, buf: u
   sharedWrite: +0:9
   escaping: n off
   calls: nish.FetchSyncClient.kept nish.FetchSyncClient.pump nish.FetchSyncClient.release nish.HttpClientH2.body nish.HttpClientH2.bodyLen nish.HttpClientH2.bodyOff nish.httpClientNegate nish.httpClientWindowEnd nish.tryCopyBytes
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.pump#0 nish.FetchSyncClient.release#0 nish.FetchSyncClient.kept#0 nish.FetchSyncClient.release#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.pump#0 nish.FetchSyncClient.release#0 nish.FetchSyncClient.kept#0 nish.FetchSyncClient.release#0
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.tryCopyBytes#0
   stackSites=0 stackLocals=0
   callee -6:14 httpClientNegate -> @nish.httpClientNegate
@@ -2605,7 +2606,7 @@ function FetchSyncClient.kept(this: FetchSyncClient): boolean -> @nish.FetchSync
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.FetchSyncClient.flushH2 nish.FetchSyncClient.leftover nish.Http1ResponseParser.keepAlive nish.HttpClientH2.reusable
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.leftover#0 nish.FetchSyncClient.flushH2#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.leftover#0 nish.FetchSyncClient.flushH2#0
   stackSites=0 stackLocals=0
   local -9:11 h2: HttpClientH2 | null (const)
   callee -5:14 Http1ResponseParser.keepAlive -> @nish.Http1ResponseParser.keepAlive
@@ -2617,7 +2618,7 @@ function FetchSyncClient.release(this: FetchSyncClient): void -> @nish.FetchSync
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.FetchSyncClient.close
   calls: nish.FetchSyncClient.close nish.FetchSyncClient.drop
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.close#0 nish.FetchSyncClient.drop#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.close#0 nish.FetchSyncClient.drop#0
   stackSites=0 stackLocals=0
   callee +0:7 FetchSyncClient.close -> @nish.FetchSyncClient.close
   callee +2:7 FetchSyncClient.drop -> @nish.FetchSyncClient.drop
@@ -2625,7 +2626,7 @@ function FetchSyncClient.refuseBody(this: FetchSyncClient, limit: i32): void -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.FetchSyncClient.failBody
   calls: nish.FetchSyncClient.failBody nish_str_concat nish_str_from_i32
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.failBody#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.failBody#0
   stackSites=0 stackLocals=0
   callee +0:5 FetchSyncClient.failBody -> @nish.FetchSyncClient.failBody
 function FetchSyncClient.failBody(this: FetchSyncClient, code: i32, text: string): void -> @nish.FetchSyncClient.failBody [exported method]
@@ -2633,7 +2634,7 @@ function FetchSyncClient.failBody(this: FetchSyncClient, code: i32, text: string
   sharedWrite: +0:5
   escaping: code text
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.release
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.release#0 nish.FetchSyncClient.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.release#0 nish.FetchSyncClient.fail#0
   stackSites=0 stackLocals=0
   callee -2:5 FetchSyncClient.release -> @nish.FetchSyncClient.release
   callee -1:5 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
@@ -2641,7 +2642,7 @@ function FetchSyncClient.overdue(this: FetchSyncClient): boolean -> @nish.FetchS
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_monotonic_nanos
   calls: nish.FetchSyncClient.failWait nish_monotonic_nanos
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.failWait#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.failWait#0
   stackSites=0 stackLocals=0
   callee +0:7 FetchSyncClient.failWait -> @nish.FetchSyncClient.failWait
 function FetchSyncClient.failWait(this: FetchSyncClient, code: i32, text: string): void -> @nish.FetchSyncClient.failWait [exported method]
@@ -2649,7 +2650,7 @@ function FetchSyncClient.failWait(this: FetchSyncClient, code: i32, text: string
   sharedWrite: via nish.FetchSyncClient.fail
   escaping: code text
   calls: nish.FetchSyncClient.fail nish.httpClientWaitText
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0
   stackSites=0 stackLocals=0
   callee +0:5 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
   callee +0:21 httpClientWaitText -> @nish.httpClientWaitText
@@ -2658,7 +2659,7 @@ function FetchSyncClient.refuse(this: FetchSyncClient, code: i32, text: string):
   sharedWrite: via nish.FetchSyncClient.drop
   escaping: code text
   calls: nish.FetchSyncClient.drop nish.FetchSyncClient.fail
-  pointer this: size=232 writesThrough=true captured=false passedTo=nish.FetchSyncClient.drop#0 nish.FetchSyncClient.fail#0
+  pointer this: size=224 writesThrough=true captured=false passedTo=nish.FetchSyncClient.drop#0 nish.FetchSyncClient.fail#0
   stackSites=0 stackLocals=0
   callee +0:5 FetchSyncClient.drop -> @nish.FetchSyncClient.drop
   callee +1:5 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
@@ -2667,7 +2668,7 @@ function FetchSyncClient.fail(this: FetchSyncClient, code: i32, text: string): v
   sharedWrite: +0:5
   escaping: code
   calls: nish.httpErrorName nish_str_concat
-  pointer this: size=232 writesThrough=true captured=false
+  pointer this: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +1:25 httpErrorName -> @nish.httpErrorName
 function fetchSync(req: HttpRequest, options: HttpOptions): HttpResponse | null -> @nish.fetchSync [exported]
@@ -3204,14 +3205,20 @@ function httpClientLoadTrust(options: HttpOptions, fault: HttpClientFault): TlsC
   local +9:14 hash: u8[] (const)
   callee +10:10 tlsClientDistrustSpki -> @nish.tlsClientDistrustSpki
   callee +11:7 HttpClientFault.fail -> @nish.HttpClientFault.fail
-function httpClientHasOwn(options: HttpOptions): boolean -> @nish.httpClientHasOwn
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+function HttpClientOwn.choose(this: HttpClientOwn, options: HttpOptions, allowed: boolean): void -> @nish.HttpClientOwn.choose [method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=32 writesThrough=true captured=false
   pointer options: size=88 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function HttpClientOwn.offer(this: HttpClientOwn): TlsClientCertificate | null -> @nish.HttpClientOwn.offer [method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function HttpClientOwn.current(this: HttpClientOwn, options: HttpOptions): boolean -> @nish.HttpClientOwn.current [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
-  pointer this: size=24 writesThrough=false captured=false
+  pointer this: size=32 writesThrough=false captured=false
   pointer options: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 certPath: string | null (const)
@@ -3220,11 +3227,11 @@ function HttpClientOwn.load(this: HttpClientOwn, options: HttpOptions, fault: Ht
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.HttpClientFault.fail nish.HttpClientOwn.current nish.HttpClientOwn.wipe nish.tlsClientCertificateFromPem nish_read_file nish_str_concat
-  pointer this: size=24 writesThrough=true captured=false passedTo=nish.HttpClientOwn.current#0 nish.HttpClientOwn.wipe#0
+  pointer this: size=32 writesThrough=true captured=false passedTo=nish.HttpClientOwn.current#0 nish.HttpClientOwn.wipe#0
   pointer options: size=88 writesThrough=false captured=false passedTo=nish.HttpClientOwn.current#1
   pointer fault: size=32 writesThrough=true captured=false passedTo=nish.HttpClientFault.fail#0 nish.HttpClientFault.fail#0 nish.HttpClientFault.fail#0
   stackSites=0 stackLocals=0
-  callee -15:9 HttpClientOwn.current -> @nish.HttpClientOwn.current
+  callee -15:25 HttpClientOwn.current -> @nish.HttpClientOwn.current
   callee -12:5 HttpClientOwn.wipe -> @nish.HttpClientOwn.wipe
   local -11:11 certPath: string | null (const)
   local -11:42 keyPath: string | null (const)
@@ -3238,7 +3245,7 @@ function HttpClientOwn.wipe(this: HttpClientOwn): void -> @nish.HttpClientOwn.wi
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.TlsClientCertificate.wipe
-  pointer this: size=24 writesThrough=true captured=false
+  pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -3:11 own: TlsClientCertificate | null (const)
   callee -1:7 TlsClientCertificate.wipe -> @nish.TlsClientCertificate.wipe
@@ -3954,7 +3961,7 @@ function HttpClientConn.constructor(this: HttpClientConn, options: HttpOptions):
   sharedWrite: via nish.httpClientDeadline
   escaping: options
   calls: nish.httpClientDeadline nish.httpClientEnvProxies nish.httpClientParser nish_alloc_struct
-  pointer this: size=128 writesThrough=true captured=false
+  pointer this: size=120 writesThrough=true captured=false
   pointer options: size=88 writesThrough=true captured=true passedTo=nish.httpClientDeadline#0 nish.httpClientParser#0 nish.httpClientEnvProxies#0
   stackSites=0 stackLocals=0
   callee +0:21 httpClientDeadline -> @nish.httpClientDeadline
@@ -3965,7 +3972,7 @@ function HttpClientConn.overdue(this: HttpClientConn): boolean -> @nish.HttpClie
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_monotonic_nanos
   calls: nish.HttpClientFault.fail nish.httpClientWaitText nish_monotonic_nanos
-  pointer this: size=128 writesThrough=false captured=false
+  pointer this: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:7 HttpClientFault.fail -> @nish.HttpClientFault.fail
   callee +0:45 httpClientWaitText -> @nish.httpClientWaitText
@@ -3973,7 +3980,7 @@ function HttpClientConn.close(this: HttpClientConn): void -> @nish.HttpClientCon
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.httpClientH2Close nish.httpClientTlsClose nish_net_close
-  pointer this: size=128 writesThrough=true captured=false
+  pointer this: size=120 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:11 conn: TlsRecordClient | null (const)
   local -3:13 h2: HttpClientH2 | null (const)
@@ -3983,7 +3990,7 @@ function HttpClientConn.release(this: HttpClientConn, pool: FetchPool | null): v
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.FetchPool.put nish.Http1ResponseParser.buffered nish.Http1ResponseParser.keepAlive nish.HttpClientConn.close
-  pointer this: size=128 writesThrough=true captured=false passedTo=nish.HttpClientConn.close#0
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.HttpClientConn.close#0
   pointer pool: size=32 writesThrough=false captured=false passedTo=nish.FetchPool.put#0
   stackSites=0 stackLocals=0
   callee -4:7 Http1ResponseParser.keepAlive -> @nish.Http1ResponseParser.keepAlive
@@ -3995,7 +4002,7 @@ function httpClientWaitPeerAsync(conn: HttpClientConn, write: boolean): boolean 
   sharedWrite: via nish_monotonic_nanos
   escaping: write
   calls: nish.HttpClientFault.fail nish.httpClientAfter nish.httpClientAsyncWaitText nish.httpClientWaitAsync nish_monotonic_nanos nish_str_concat nish_str_from_i32
-  pointer conn: size=128 writesThrough=false captured=false
+  pointer conn: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 ms: i32 (const)
   local +1:7 until: i64 (let)
@@ -4010,7 +4017,7 @@ function httpClientReadRawAsync(conn: HttpClientConn, want: i32): i32 -> @nish.h
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:16
   calls: nish.HttpClientConn.overdue nish.HttpClientFault.fail nish.httpClientWaitPeerAsync nish_net_read nish_panic_slice nish_str_concat nish_str_from_i64
-  pointer conn: size=128 writesThrough=true captured=false passedTo=nish.HttpClientConn.overdue#0 nish.httpClientWaitPeerAsync#0 nish.HttpClientConn.overdue#0
+  pointer conn: size=120 writesThrough=true captured=false passedTo=nish.HttpClientConn.overdue#0 nish.httpClientWaitPeerAsync#0 nish.HttpClientConn.overdue#0
   stackSites=0 stackLocals=0
   callee -10:7 HttpClientConn.overdue -> @nish.HttpClientConn.overdue
   callee -3:5 HttpClientFault.fail -> @nish.HttpClientFault.fail
@@ -4025,7 +4032,7 @@ function httpClientWriteRawAsync(conn: HttpClientConn, bytes: u8[], off: i32, le
   sharedWrite: +0:7
   escaping: len off
   calls: nish.HttpClientConn.overdue nish.HttpClientFault.fail nish.httpClientWaitPeerAsync nish.httpClientWindowEnd nish_net_write nish_panic_slice nish_str_concat nish_str_from_i64
-  pointer conn: size=128 writesThrough=true captured=false passedTo=nish.HttpClientConn.overdue#0 nish.httpClientWaitPeerAsync#0
+  pointer conn: size=120 writesThrough=true captured=false passedTo=nish.HttpClientConn.overdue#0 nish.httpClientWaitPeerAsync#0
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.httpClientWindowEnd#0 nish.httpClientWindowEnd#0
   stackSites=0 stackLocals=0
   callee -33:5 HttpClientFault.fail -> @nish.HttpClientFault.fail
@@ -4045,7 +4052,7 @@ function httpClientReceiveTlsAsync(conn: HttpClientConn, tls: TlsRecordClient): 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpClientFault.fail
   calls: nish.HttpClientFault.fail nish.TlsRecordClient.abort nish.TlsRecordClient.end nish.TlsRecordClient.receive nish.TlsRecordClient.space nish.httpClientReadRawAsync
-  pointer conn: size=128 writesThrough=true captured=false passedTo=nish.httpClientReadRawAsync#0
+  pointer conn: size=120 writesThrough=true captured=false passedTo=nish.httpClientReadRawAsync#0
   pointer tls: size=192 writesThrough=true captured=false passedTo=nish.TlsRecordClient.space#0 nish.TlsRecordClient.abort#0 nish.TlsRecordClient.end#0 nish.TlsRecordClient.receive#0
   stackSites=0 stackLocals=0
   local +0:9 room: i32 (const)
@@ -4061,7 +4068,7 @@ function httpClientFlushTlsAsync(conn: HttpClientConn, tls: TlsRecordClient): bo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.HttpClientFault.fail nish.TlsRecordClient.abort nish.TlsRecordClient.consume nish.httpClientTlsPending nish.httpClientWriteRawAsync
-  pointer conn: size=128 writesThrough=true captured=false passedTo=nish.httpClientWriteRawAsync#0
+  pointer conn: size=120 writesThrough=true captured=false passedTo=nish.httpClientWriteRawAsync#0
   pointer tls: size=192 writesThrough=true captured=false passedTo=nish.httpClientTlsPending#0 nish.TlsRecordClient.abort#0 nish.TlsRecordClient.consume#0 nish.httpClientTlsPending#0 nish.TlsRecordClient.abort#0
   stackSites=0 stackLocals=0
   local -12:7 len: i32 (let)
@@ -4077,15 +4084,15 @@ function httpClientSecureAsync(conn: HttpClientConn, host: string, early: u8[]):
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: host
-  calls: nish.HttpClientFault.fail nish.HttpClientH2.constructor nish.TlsClient.alpn nish.httpClientFlushTlsAsync nish.httpClientReceiveTlsAsync nish.httpClientTlsOpening nish.httpClientTlsStart nish.httpClientTlsVerify nish_alloc_struct nish_str_eq
-  pointer conn: size=128 writesThrough=true captured=false passedTo=nish.httpClientFlushTlsAsync#0 nish.httpClientReceiveTlsAsync#0
+  calls: nish.HttpClientFault.fail nish.HttpClientH2.constructor nish.HttpClientOwn.offer nish.TlsClient.alpn nish.httpClientFlushTlsAsync nish.httpClientReceiveTlsAsync nish.httpClientTlsOpening nish.httpClientTlsStart nish.httpClientTlsVerify nish_alloc_struct nish_str_eq
+  pointer conn: size=120 writesThrough=true captured=false passedTo=nish.httpClientFlushTlsAsync#0 nish.httpClientReceiveTlsAsync#0
   pointer early: size=0 writesThrough=false captured=false passedTo=nish.httpClientTlsStart#1
   stackSites=0 stackLocals=0
-  local -10:9 trust: TlsClientTrust | null (const)
-  callee -8:5 HttpClientFault.fail -> @nish.HttpClientFault.fail
-  local -5:9 own: TlsClientCertificate | null (const)
-  local -4:9 tls: TlsRecordClient | null (const)
-  callee -4:39 httpClientTlsStart -> @nish.httpClientTlsStart
+  local -15:9 trust: TlsClientTrust | null (const)
+  callee -13:5 HttpClientFault.fail -> @nish.HttpClientFault.fail
+  local -10:9 tls: TlsRecordClient | null (const)
+  callee -10:39 httpClientTlsStart -> @nish.httpClientTlsStart
+  callee -6:5 HttpClientOwn.offer -> @nish.HttpClientOwn.offer
   callee +4:10 httpClientTlsOpening -> @nish.httpClientTlsOpening
   callee +5:10 httpClientTlsVerify -> @nish.httpClientTlsVerify
   local +8:9 moved: boolean (let)
@@ -4098,7 +4105,7 @@ function httpClientTunnelAsync(conn: HttpClientConn, host: string, port: i32, pr
   sharedWrite: +0:3
   escaping: host port
   calls: nish.Http1ResponseParser.expect nish.HttpClientFault.fail nish.httpClientConnectHead nish.httpClientHostText nish.httpClientPumpAsync nish.httpClientWriteRawAsync nish_str_concat nish_str_from_i32
-  pointer conn: size=128 writesThrough=true captured=false passedTo=nish.httpClientWriteRawAsync#0 nish.httpClientPumpAsync#0 nish.httpClientPumpAsync#0 nish.httpClientPumpAsync#0 nish.httpClientPumpAsync#0
+  pointer conn: size=120 writesThrough=true captured=false passedTo=nish.httpClientWriteRawAsync#0 nish.httpClientPumpAsync#0 nish.httpClientPumpAsync#0 nish.httpClientPumpAsync#0 nish.httpClientPumpAsync#0
   pointer proxy: size=64 writesThrough=false captured=false passedTo=nish.httpClientConnectHead#2
   stackSites=0 stackLocals=0
   local -4:9 head: u8[] | null (const)
@@ -4119,7 +4126,7 @@ function httpClientFillAsync(conn: HttpClientConn): boolean -> @nish.httpClientF
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Http1ResponseParser.feed nish.Http1ResponseParser.finish nish.HttpClientConn.overdue nish.HttpClientH2.feed nish.HttpClientH2.finish nish.TlsRecordClient.read nish.httpClientFlushTlsAsync nish.httpClientReadRawAsync nish.httpClientReceiveTlsAsync nish.httpClientTlsFault
-  pointer conn: size=128 writesThrough=true captured=false passedTo=nish.httpClientReadRawAsync#0 nish.HttpClientConn.overdue#0 nish.httpClientFlushTlsAsync#0 nish.httpClientReceiveTlsAsync#0
+  pointer conn: size=120 writesThrough=true captured=false passedTo=nish.httpClientReadRawAsync#0 nish.HttpClientConn.overdue#0 nish.httpClientFlushTlsAsync#0 nish.httpClientReceiveTlsAsync#0
   stackSites=0 stackLocals=0
   local -4:9 tls: TlsRecordClient | null (const)
   local -2:11 n: i32 (const)
@@ -4144,7 +4151,7 @@ function httpClientTurnH2Async(conn: HttpClientConn, h2: HttpClientH2): boolean 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.httpClientFillAsync
   calls: nish.Http2ClientConnection.consume nish.Http2ClientConnection.wantsWrite nish.httpClientFillAsync nish.httpClientH2Pending nish.httpClientWriteAsync
-  pointer conn: size=128 writesThrough=true captured=false passedTo=nish.httpClientFillAsync#0 nish.httpClientWriteAsync#0
+  pointer conn: size=120 writesThrough=true captured=false passedTo=nish.httpClientFillAsync#0 nish.httpClientWriteAsync#0
   pointer h2: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: Http2ClientConnection (const)
@@ -4160,7 +4167,7 @@ function httpClientSendH2Async(conn: HttpClientConn, h2: HttpClientH2, url: Url,
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: nish.HttpClientH2.begin nish.HttpClientH2.settle nish.httpClientH2Request nish.httpClientH2Unsent nish.httpClientTurnH2Async
-  pointer conn: size=128 writesThrough=true captured=false passedTo=nish.httpClientTurnH2Async#0
+  pointer conn: size=120 writesThrough=true captured=false passedTo=nish.httpClientTurnH2Async#0
   pointer h2: size=96 writesThrough=true captured=false passedTo=nish.HttpClientH2.begin#0 nish.httpClientTurnH2Async#1 nish.HttpClientH2.settle#0 nish.HttpClientH2.begin#0
   pointer url: size=64 writesThrough=false captured=false passedTo=nish.httpClientH2Request#0 nish.httpClientH2Unsent#1
   pointer hop: size=40 writesThrough=false captured=false
@@ -4178,7 +4185,7 @@ function httpClientPumpH2Async(conn: HttpClientConn, h2: HttpClientH2): i32 -> @
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: nish.HttpClientH2.next nish.httpClientH2Fault nish.httpClientTurnH2Async
-  pointer conn: size=128 writesThrough=true captured=false passedTo=nish.httpClientTurnH2Async#0
+  pointer conn: size=120 writesThrough=true captured=false passedTo=nish.httpClientTurnH2Async#0
   pointer h2: size=96 writesThrough=true captured=false passedTo=nish.HttpClientH2.next#0 nish.httpClientTurnH2Async#1 nish.HttpClientH2.next#0 nish.httpClientH2Fault#0
   stackSites=0 stackLocals=0
   local -1:7 event: i32 (let)
@@ -4191,7 +4198,7 @@ function httpClientPumpAsync(conn: HttpClientConn): i32 -> @nish.httpClientPumpA
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http1ResponseParser.next nish.httpClientFillAsync nish.httpClientParserFault nish.httpClientPumpH2Async
-  pointer conn: size=128 writesThrough=true captured=false passedTo=nish.httpClientPumpH2Async#0 nish.httpClientFillAsync#0
+  pointer conn: size=120 writesThrough=true captured=false passedTo=nish.httpClientPumpH2Async#0 nish.httpClientFillAsync#0
   stackSites=0 stackLocals=0
   local -14:9 h2: HttpClientH2 | null (const)
   local -12:11 answer: i32 (const)
@@ -4207,7 +4214,7 @@ function httpClientWriteAsync(conn: HttpClientConn, bytes: u8[], off: i32, len: 
   sharedWrite: +0:7
   escaping: len off
   calls: nish.HttpClientFault.fail nish.TlsRecordClient.write nish.httpClientFlushTlsAsync nish.httpClientTlsFault nish.httpClientWindowEnd nish.httpClientWriteRawAsync
-  pointer conn: size=128 writesThrough=true captured=false passedTo=nish.httpClientWriteRawAsync#0 nish.httpClientFlushTlsAsync#0 nish.httpClientFlushTlsAsync#0
+  pointer conn: size=120 writesThrough=true captured=false passedTo=nish.httpClientWriteRawAsync#0 nish.httpClientFlushTlsAsync#0 nish.httpClientFlushTlsAsync#0
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.httpClientWriteRawAsync#1 nish.TlsRecordClient.write#1 nish.httpClientWindowEnd#0
   stackSites=0 stackLocals=0
   local -20:9 tls: TlsRecordClient | null (const)
@@ -4280,7 +4287,7 @@ function httpClientDialAsync(conn: HttpClientConn, host: string, port: i32): i32
   sharedWrite: via nish_monotonic_nanos
   escaping: host port
   calls: nish.HttpClientFault.fail nish.httpClientAfter nish.httpClientAnswers nish.httpClientAsyncWaitText nish.httpClientLookupAsync nish.httpClientWaitAsync nish.httpClientWaitText nish.tryCopyBytes nish_connect_result nish_monotonic_nanos nish_net_close nish_str_concat nish_str_from_i32 nish_str_from_i64 nish_tcp_connect
-  pointer conn: size=128 writesThrough=false captured=false
+  pointer conn: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 start: i64 (const)
   local +1:9 budget: i32 (const)
@@ -4310,7 +4317,7 @@ function httpClientOpenAsync(conn: HttpClientConn, url: Url, pool: FetchPool | n
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: nish.FetchPool.take nish.Http1ResponseParser.tunnelBytes nish.HttpClientConn.close nish.HttpClientOwn.load nish.httpClientDialAsync nish.httpClientLoadTrust nish.httpClientParser nish.httpClientRoute nish.httpClientSecureAsync nish.httpClientTunnelAsync nish_str_eq
-  pointer conn: size=128 writesThrough=true captured=false passedTo=nish.httpClientDialAsync#0 nish.httpClientTunnelAsync#0 nish.HttpClientConn.close#0 nish.httpClientSecureAsync#0 nish.HttpClientConn.close#0
+  pointer conn: size=120 writesThrough=true captured=false passedTo=nish.httpClientDialAsync#0 nish.httpClientTunnelAsync#0 nish.HttpClientConn.close#0 nish.httpClientSecureAsync#0 nish.HttpClientConn.close#0
   pointer url: size=64 writesThrough=false captured=false passedTo=nish.httpClientRoute#0
   pointer pool: size=32 writesThrough=false captured=false passedTo=nish.FetchPool.take#0
   stackSites=0 stackLocals=0
@@ -4321,7 +4328,7 @@ function httpClientOpenAsync(conn: HttpClientConn, url: Url, pool: FetchPool | n
   local +4:11 kept: i32 (const)
   callee +4:23 FetchPool.take -> @nish.FetchPool.take
   callee +13:18 httpClientLoadTrust -> @nish.httpClientLoadTrust
-  callee +18:33 HttpClientOwn.load -> @nish.HttpClientOwn.load
+  callee +18:18 HttpClientOwn.load -> @nish.HttpClientOwn.load
   local +21:9 fd: i32 (const)
   callee +21:25 httpClientDialAsync -> @nish.httpClientDialAsync
   local +29:7 early: u8[] (let)
@@ -4338,7 +4345,7 @@ function httpClientSendAsync(conn: HttpClientConn, url: Url, hop: HttpClientHop)
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: nish.Http1ResponseParser.expect nish.HttpClientFault.fail nish.httpClientPumpAsync nish.httpClientRequestHead nish.httpClientSendH2Async nish.httpClientWriteAsync nish_str_at nish_str_concat nish_str_eq nish_str_from_i32
-  pointer conn: size=128 writesThrough=true captured=false passedTo=nish.httpClientSendH2Async#0 nish.httpClientWriteAsync#0 nish.httpClientWriteAsync#0 nish.httpClientPumpAsync#0 nish.httpClientPumpAsync#0
+  pointer conn: size=120 writesThrough=true captured=false passedTo=nish.httpClientSendH2Async#0 nish.httpClientWriteAsync#0 nish.httpClientWriteAsync#0 nish.httpClientPumpAsync#0 nish.httpClientPumpAsync#0
   pointer url: size=64 writesThrough=false captured=false passedTo=nish.httpClientRequestHead#0 nish.httpClientSendH2Async#2
   pointer hop: size=40 writesThrough=false captured=false passedTo=nish.httpClientSendH2Async#3
   stackSites=0 stackLocals=0
@@ -4406,7 +4413,7 @@ function httpClientBodyAsync(conn: HttpClientConn, res: FetchResponse, limit: i6
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: nish.HttpClientDecoder.endInput nish.HttpClientFault.fail nish.HttpClientH2.body nish.HttpClientH2.bodyLen nish.HttpClientH2.bodyOff nish.httpClientDecodeReady nish.httpClientDecodeSpan nish.httpClientPumpAsync nish.tryCopyBytes nish_array_grow nish_str_concat nish_str_from_i64
-  pointer conn: size=128 writesThrough=true captured=false passedTo=nish.httpClientPumpAsync#0 nish.httpClientPumpAsync#0
+  pointer conn: size=120 writesThrough=true captured=false passedTo=nish.httpClientPumpAsync#0 nish.httpClientPumpAsync#0
   pointer res: size=48 writesThrough=true captured=false
   pointer decoder: size=24 writesThrough=true captured=false passedTo=nish.httpClientDecodeSpan#0 nish.HttpClientDecoder.endInput#0 nish.httpClientDecodeReady#0
   stackSites=1 stackLocals=0
@@ -4435,7 +4442,7 @@ function httpClientExchangeAsync(conn: HttpClientConn, url: Url, hop: HttpClient
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.httpClientOpenAsync
   calls: nish.FetchResponse.constructor nish.FetchResponse.header nish.HttpClientConn.close nish.HttpClientConn.release nish.HttpClientFault.fail nish.httpClientBodyAsync nish.httpClientBodyCap nish.httpClientDecoderFor nish.httpClientIdempotent nish.httpClientIsRedirect nish.httpClientOpenAsync nish.httpClientSendAsync nish.httpClientUrlText nish_alloc_struct nish_array_grow
-  pointer conn: size=128 writesThrough=true captured=false passedTo=nish.httpClientOpenAsync#0 nish.httpClientSendAsync#0 nish.httpClientBodyAsync#0 nish.HttpClientConn.close#0 nish.HttpClientConn.close#0 nish.HttpClientConn.release#0 nish.HttpClientConn.close#0
+  pointer conn: size=120 writesThrough=true captured=false passedTo=nish.httpClientOpenAsync#0 nish.httpClientSendAsync#0 nish.httpClientBodyAsync#0 nish.HttpClientConn.close#0 nish.HttpClientConn.close#0 nish.HttpClientConn.release#0 nish.HttpClientConn.close#0
   pointer url: size=64 writesThrough=false captured=false passedTo=nish.httpClientOpenAsync#1 nish.httpClientSendAsync#1 nish.httpClientUrlText#0
   pointer hop: size=40 writesThrough=false captured=false passedTo=nish.httpClientSendAsync#2
   pointer pool: size=32 writesThrough=false captured=false passedTo=nish.httpClientOpenAsync#2 nish.HttpClientConn.release#1
@@ -4472,25 +4479,25 @@ function httpClientExchangeAsync(conn: HttpClientConn, url: Url, hop: HttpClient
   callee +44:5 HttpClientConn.close -> @nish.HttpClientConn.close
 function httpClientFetchAsync(conn: HttpClientConn, text: string, init: RequestInit): FetchResponse | null -> @nish.httpClientFetchAsync
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  sharedWrite: via nish.httpClientTarget
   escaping: text
-  calls: nish.FetchResponse.header nish.HttpClientHop.constructor nish.httpClientExchangeAsync nish.httpClientHasOwn nish.httpClientIsRedirect nish.httpClientRedirect nish.httpClientTarget
-  pointer conn: size=128 writesThrough=true captured=false passedTo=nish.httpClientExchangeAsync#0
+  calls: nish.FetchResponse.header nish.HttpClientHop.constructor nish.HttpClientOwn.choose nish.httpClientExchangeAsync nish.httpClientIsRedirect nish.httpClientRedirect nish.httpClientTarget
+  pointer conn: size=120 writesThrough=true captured=false passedTo=nish.httpClientExchangeAsync#0
   pointer init: size=48 writesThrough=false captured=false
   stackSites=1 stackLocals=1
-  local -8:9 options: HttpOptions (const)
-  local -7:9 fault: HttpClientFault (const)
-  local -6:7 url: Url | null (let)
-  callee -6:25 httpClientTarget -> @nish.httpClientTarget
-  local -2:9 hop: HttpClientHop (const)
-  callee -2:30 new HttpClientHop -> @nish.HttpClientHop.constructor
-  callee +0:33 httpClientHasOwn -> @nish.httpClientHasOwn
-  local +1:11 res: FetchResponse | null (const)
-  callee +1:45 httpClientExchangeAsync -> @nish.httpClientExchangeAsync
-  local +11:11 location: string | null (const)
-  callee +11:37 FetchResponse.header -> @nish.FetchResponse.header
-  callee +12:59 httpClientIsRedirect -> @nish.httpClientIsRedirect
-  callee +15:11 httpClientRedirect -> @nish.httpClientRedirect
+  local +0:9 options: HttpOptions (const)
+  local +1:9 fault: HttpClientFault (const)
+  local +2:7 url: Url | null (let)
+  callee +2:25 httpClientTarget -> @nish.httpClientTarget
+  local +6:9 hop: HttpClientHop (const)
+  callee +6:30 new HttpClientHop -> @nish.HttpClientHop.constructor
+  callee +8:5 HttpClientOwn.choose -> @nish.HttpClientOwn.choose
+  local +9:11 res: FetchResponse | null (const)
+  callee +9:45 httpClientExchangeAsync -> @nish.httpClientExchangeAsync
+  local +19:11 location: string | null (const)
+  callee +19:37 FetchResponse.header -> @nish.FetchResponse.header
+  callee +20:59 httpClientIsRedirect -> @nish.httpClientIsRedirect
+  callee +23:11 httpClientRedirect -> @nish.httpClientRedirect
 function fetch(url: string, init: RequestInit | null): Result<FetchResponse, FetchError> -> @nish.fetch [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.HttpClientConn.constructor
@@ -13144,6 +13151,15 @@ function some<Http2ClientStream, (s) => ...>(xs: readonly Http2ClientStream[], p
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @nish.Http2ClientConnection.windowPassesMax$arrow0
+function map<X509Certificate, u8[], (certificate) => ...>(xs: readonly X509Certificate[], f: void): u8[][] -> @nish.map$$X509Certificate$arr.u8$fn.39.nish.tlsClientCertificateFromPem$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.tlsClientCertificateFromPem$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: u8[][] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (certificate) => ... -> @nish.tlsClientCertificateFromPem$arrow0
 function filterIndexed<u8, (_b, k) => ...>(xs: readonly u8[], pred: void): u8[] -> @nish.filterIndexed$u8$fn.26.nish.rsaDerUnsigned$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.rsaDerUnsigned$arrow0 nish_array_grow
@@ -16607,12 +16623,19 @@ function expose<u64[], u64[], hmacCopyWords>(s: Secret<u64[]>, f: void): u64[] -
   pointer s: size=8 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:70 hmacCopyWords -> @nish.hmacCopyWords
-function expose<u8[], u8[], copyKey>(s: Secret<u8[]>, f: void): u8[] -> @nish.expose$arr.u8$arr.u8$fn.12.nish.copyKey [exported instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.copyKey
+function expose<u8[], u8[], tlsHeldClone>(s: Secret<u8[]>, f: void): u8[] -> @nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone [exported instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.tlsHeldClone
+  calls: nish.tlsHeldClone
   pointer s: size=8 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:70 copyKey -> @nish.copyKey
+  callee +0:70 tlsHeldClone -> @nish.tlsHeldClone
+function expose<u8[], i32, keyLength>(s: Secret<u8[]>, f: void): i32 -> @nish.expose$arr.u8$i32$fn.14.nish.keyLength [exported instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.keyLength
+  pointer s: size=8 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:70 keyLength -> @nish.keyLength
 function exposeWith<u8[], u8[], i32, tlsClientHeldCopyInSecondHalf>(s: Secret<u8[]>, arg: u8[], f: void): i32 -> @nish.exposeWith$arr.u8$arr.u8$i32$fn.34.nish.tlsClientHeldCopyInSecondHalf [exported instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tlsClientHeldCopyInSecondHalf
@@ -16629,12 +16652,6 @@ function exposeWith<u8[], u8[], i32, tlsHeldCopyIn>(s: Secret<u8[]>, arg: u8[], 
   pointer arg: size=0 writesThrough=false captured=false passedTo=nish.tlsHeldCopyIn#1
   stackSites=0 stackLocals=0
   callee +0:93 tlsHeldCopyIn -> @nish.tlsHeldCopyIn
-function expose<u8[], i32, keyLength>(s: Secret<u8[]>, f: void): i32 -> @nish.expose$arr.u8$i32$fn.14.nish.keyLength [exported instance]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.keyLength
-  pointer s: size=8 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  callee +0:70 keyLength -> @nish.keyLength
 function exposeWith<u8[], i32, i32, tlsZeroHeld>(s: Secret<u8[]>, arg: i32, f: void): i32 -> @nish.exposeWith$arr.u8$i32$i32$fn.16.nish.tlsZeroHeld [exported instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tlsZeroHeld
@@ -16803,13 +16820,6 @@ function exposeWith<u8[], u8[], u8[], tlsHandshakeFromEcdhe256>(s: Secret<u8[]>,
   pointer arg: size=0 writesThrough=false captured=false passedTo=nish.tlsHandshakeFromEcdhe256#1
   stackSites=0 stackLocals=0
   callee +0:93 tlsHandshakeFromEcdhe256 -> @nish.tlsHandshakeFromEcdhe256
-function expose<u8[], u8[], tlsHeldClone>(s: Secret<u8[]>, f: void): u8[] -> @nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone [exported instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.tlsHeldClone
-  calls: nish.tlsHeldClone
-  pointer s: size=8 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  callee +0:70 tlsHeldClone -> @nish.tlsHeldClone
 function exposeWith<u8[], i32, u64, tlsWordAt>(s: Secret<u8[]>, arg: i32, f: void): u64 -> @nish.exposeWith$arr.u8$i32$u64$fn.14.nish.tlsWordAt [exported instance]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: arg
@@ -27202,7 +27212,7 @@ import tlsServerHelloDowngrade from "nish/net/tls/codec" -> function @nish.tlsSe
 import tlsCopyWindow from "nish/net/tls/codec" -> function @nish.tlsCopyWindow
 import tlsWindowString from "nish/net/tls/codec" -> function @nish.tlsWindowString
 import tlsWriteCertificateVerify from "nish/net/tls/codec" -> function @nish.tlsWriteCertificateVerify
-import tlsWriteClientCertificate from "nish/net/tls/codec" -> function @nish.tlsWriteClientCertificate
+import tlsWriteCertificate from "nish/net/tls/codec" -> function @nish.tlsWriteCertificate
 import tlsWriteClientHello from "nish/net/tls/codec" -> function @nish.tlsWriteClientHello
 import tlsWriteFinished from "nish/net/tls/codec" -> function @nish.tlsWriteFinished
 import TLS_AES_128_GCM_SHA256 from "nish/net/tls/schedule" -> const TLS_AES_128_GCM_SHA256
@@ -27226,6 +27236,7 @@ import TLS_SECRET_HANDSHAKE from "nish/net/tls" -> const TLS_SECRET_HANDSHAKE
 import TLS_SECRET_SERVER_APPLICATION from "nish/net/tls" -> const TLS_SECRET_SERVER_APPLICATION
 import TLS_SECRET_SERVER_HANDSHAKE from "nish/net/tls" -> const TLS_SECRET_SERVER_HANDSHAKE
 import TlsSecretPool from "nish/net/tls" -> struct TlsSecretPool
+import tlsHeldClone from "nish/net/tls" -> function @nish.tlsHeldClone
 import tlsHeldCopyIn from "nish/net/tls" -> function @nish.tlsHeldCopyIn
 import tlsIsZeroSecret from "nish/net/tls" -> function @nish.tlsIsZeroSecret
 import tlsSignEcdsaP256 from "nish/net/tls" -> function @nish.tlsSignEcdsaP256
@@ -27250,6 +27261,7 @@ struct TlsClientCertificate (class) size=16 align=8 exported
   field chain: u8[][] index=0 offset=0
   field key: Secret<u8[]> index=1 offset=8 readonly
   constructor -> @nish.TlsClientCertificate.constructor
+  method sendable -> @nish.TlsClientCertificate.sendable
   method wipe -> @nish.TlsClientCertificate.wipe
 struct TlsClientConfig (class) size=48 align=8 exported
   field serverName: string index=0 offset=0
@@ -27259,7 +27271,7 @@ struct TlsClientConfig (class) size=48 align=8 exported
   field shareGroup: i32 index=4 offset=32
   field clientCertificate: TlsClientCertificate | null index=5 offset=40
   constructor -> @nish.TlsClientConfig.constructor
-struct TlsClient (class) size=216 align=8 exported
+struct TlsClient (class) size=208 align=8 exported
   field config: TlsClientConfig index=0 offset=0
   field clientRandom: u8[] index=1 offset=8
   field x25519Key: Secret<u8[]> index=2 offset=16 readonly
@@ -27279,22 +27291,21 @@ struct TlsClient (class) size=216 align=8 exported
   field content: u8[] index=16 offset=128
   field signature: u8[] index=17 offset=136
   field hashes: u8[] index=18 offset=144
-  field requestContext: u8[] index=19 offset=152
-  field alpnChosen: string index=20 offset=160 initialized
-  field held: i32 index=21 offset=168 initialized
-  field state: i32 index=22 offset=172 initialized
-  field alert: i32 index=23 offset=176 initialized
-  field suite: i32 index=24 offset=180 initialized
-  field hashLength: i32 index=25 offset=184 initialized
-  field shareGroup: i32 index=26 offset=188 initialized
-  field scheme: i32 index=27 offset=192 initialized
-  field inputLength: i32 index=28 offset=196 initialized
-  field outputInitialLength: i32 index=29 offset=200 initialized
-  field outputHandshakeLength: i32 index=30 offset=204 initialized
-  field retried: boolean index=31 offset=208 initialized
-  field sentServerName: boolean index=32 offset=209 initialized
-  field requested: boolean index=33 offset=210 initialized
-  field requestAcceptsP256: boolean index=34 offset=211 initialized
+  field alpnChosen: string index=19 offset=152 initialized
+  field held: i32 index=20 offset=160 initialized
+  field state: i32 index=21 offset=164 initialized
+  field alert: i32 index=22 offset=168 initialized
+  field suite: i32 index=23 offset=172 initialized
+  field hashLength: i32 index=24 offset=176 initialized
+  field shareGroup: i32 index=25 offset=180 initialized
+  field scheme: i32 index=26 offset=184 initialized
+  field inputLength: i32 index=27 offset=188 initialized
+  field outputInitialLength: i32 index=28 offset=192 initialized
+  field outputHandshakeLength: i32 index=29 offset=196 initialized
+  field retried: boolean index=30 offset=200 initialized
+  field sentServerName: boolean index=31 offset=201 initialized
+  field requested: boolean index=32 offset=202 initialized
+  field requestAcceptsP256: boolean index=33 offset=203 initialized
   constructor -> @nish.TlsClient.constructor
   method start -> @nish.TlsClient.start
   method writeHello -> @nish.TlsClient.writeHello
@@ -27340,22 +27351,31 @@ struct TlsClient (class) size=216 align=8 exported
   method sent -> @nish.TlsClient.sent
   method takeOutput -> @nish.TlsClient.takeOutput
   method clearOutput -> @nish.TlsClient.clearOutput
-function copyKey(bytes: u8[]): u8[] -> @nish.copyKey
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  pointer bytes: size=0 writesThrough=false captured=false
+function keyLength(key: u8[]): i32 -> @nish.keyLength
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer key: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 copy: u8[] (const)
-  local +1:12 k: i32 (let)
 function TlsClientCertificate.constructor(this: TlsClientCertificate, chain: u8[][], key: Secret<u8[]>): void -> @nish.TlsClientCertificate.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  sharedWrite: via nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone
   escaping: chain
-  calls: nish.expose$arr.u8$arr.u8$fn.12.nish.copyKey nish.secret$arr.u8
+  calls: nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone nish.secret$arr.u8
   pointer this: size=16 writesThrough=true captured=false
   pointer chain: size=0 writesThrough=true captured=true
-  pointer key: size=8 writesThrough=false captured=false passedTo=nish.expose$arr.u8$arr.u8$fn.12.nish.copyKey#0
+  pointer key: size=8 writesThrough=false captured=false passedTo=nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone#0
   stackSites=0 stackLocals=0
   callee +0:16 secret<u8[]> -> @nish.secret$arr.u8
-  callee +0:23 expose<u8[], u8[], copyKey> -> @nish.expose$arr.u8$arr.u8$fn.12.nish.copyKey
+  callee +0:23 expose<u8[], u8[], tlsHeldClone> -> @nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone
+function TlsClientCertificate.sendable(this: TlsClientCertificate): boolean -> @nish.TlsClientCertificate.sendable [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.expose$arr.u8$i32$fn.14.nish.keyLength nish.tlsWriteCertificate
+  pointer this: size=16 writesThrough=false captured=false
+  stackSites=1 stackLocals=1
+  local +0:16 certificate: u8[] (const)
+  local +5:11 none: u8[] (const)
+  local +6:11 end: i32 (const)
+  callee +6:22 tlsWriteCertificate -> @nish.tlsWriteCertificate
+  callee +11:7 expose<u8[], i32, keyLength> -> @nish.expose$arr.u8$i32$fn.14.nish.keyLength
 function TlsClientCertificate.wipe(this: TlsClientCertificate): void -> @nish.TlsClientCertificate.wipe [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.wipe$$Secret$arr.u8
@@ -27412,25 +27432,10 @@ function tlsClientIsAscii(text: string): boolean -> @nish.tlsClientIsAscii
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
   local +0:12 k: i32 (let)
-function keyLength(key: u8[]): i32 -> @nish.keyLength
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer key: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-function certificateFits(config: TlsClientConfig): boolean -> @nish.certificateFits
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.expose$arr.u8$i32$fn.14.nish.keyLength nish.tlsWriteClientCertificate
-  pointer config: size=48 writesThrough=false captured=false
-  stackSites=1 stackLocals=1
-  local +0:9 own: TlsClientCertificate | null (const)
-  local +4:14 certificate: u8[] (const)
-  local +9:9 none: u8[] (const)
-  local +10:9 end: i32 (const)
-  callee +10:20 tlsWriteClientCertificate -> @nish.tlsWriteClientCertificate
-  callee +15:5 expose<u8[], i32, keyLength> -> @nish.expose$arr.u8$i32$fn.14.nish.keyLength
 function tlsClientConfigFits(config: TlsClientConfig): boolean -> @nish.tlsClientConfigFits
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.certificateFits nish.tlsClientIsAscii nish.tlsClientKnowsGroup nish.tlsClientKnowsSuite
-  pointer config: size=48 writesThrough=false captured=false passedTo=nish.certificateFits#0
+  calls: nish.TlsClientCertificate.sendable nish.tlsClientIsAscii nish.tlsClientKnowsGroup nish.tlsClientKnowsSuite
+  pointer config: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 suite: i32 (const)
   callee +1:10 tlsClientKnowsSuite -> @nish.tlsClientKnowsSuite
@@ -27438,8 +27443,9 @@ function tlsClientConfigFits(config: TlsClientConfig): boolean -> @nish.tlsClien
   callee +6:10 tlsClientKnowsGroup -> @nish.tlsClientKnowsGroup
   local +13:14 protocol: string (const)
   callee +14:72 tlsClientIsAscii -> @nish.tlsClientIsAscii
-  callee +20:5 tlsClientIsAscii -> @nish.tlsClientIsAscii
-  callee +21:5 certificateFits -> @nish.certificateFits
+  local +18:9 own: TlsClientCertificate | null (const)
+  callee +21:5 tlsClientIsAscii -> @nish.tlsClientIsAscii
+  callee +22:22 TlsClientCertificate.sendable -> @nish.TlsClientCertificate.sendable
 function grow(old: u8[], held: i32, need: i32): u8[] -> @nish.___std_net_tls_client$.grow
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: old
@@ -27453,7 +27459,7 @@ function TlsClient.constructor(this: TlsClient, config: TlsClientConfig, clientR
   sharedWrite: +0:5
   escaping: config
   calls: nish.TlsClient.fail nish.TlsSecretPool.constructor nish.TlsServerFlightView.constructor nish.TlsTranscript.constructor nish.exposeWith$arr.u8$arr.u8$i32$fn.18.nish.tlsHeldCopyIn nish.secret$arr.u8 nish.tlsClientConfigFits nish.tlsCopyWindow nish_alloc_struct nish_wipe
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.fail#0
   pointer config: size=48 writesThrough=true captured=true passedTo=nish.tlsClientConfigFits#0
   pointer clientRandom: size=0 writesThrough=false captured=false passedTo=nish.tlsCopyWindow#0
   pointer x25519Private: size=0 writesThrough=true captured=false passedTo=nish.exposeWith$arr.u8$arr.u8$i32$fn.18.nish.tlsHeldCopyIn#1
@@ -27475,13 +27481,13 @@ function TlsClient.constructor(this: TlsClient, config: TlsClientConfig, clientR
   callee +11:23 new TlsSecretPool -> @nish.TlsSecretPool.constructor
   callee +12:23 new TlsSecretPool -> @nish.TlsSecretPool.constructor
   callee +13:17 new TlsServerFlightView -> @nish.TlsServerFlightView.constructor
-  callee +26:8 tlsClientConfigFits -> @nish.tlsClientConfigFits
-  callee +28:7 TlsClient.fail -> @nish.TlsClient.fail
+  callee +25:8 tlsClientConfigFits -> @nish.tlsClientConfigFits
+  callee +27:7 TlsClient.fail -> @nish.TlsClient.fail
 function TlsClient.start(this: TlsClient): i32 -> @nish.TlsClient.start [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.TlsClient.fail nish.TlsClient.writeHello nish.tlsCopyWindow
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.fail#0 nish.TlsClient.writeHello#0 nish.TlsClient.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.fail#0 nish.TlsClient.writeHello#0 nish.TlsClient.fail#0
   stackSites=0 stackLocals=0
   callee -8:14 TlsClient.fail -> @nish.TlsClient.fail
   local -6:11 at: i32 (const)
@@ -27493,7 +27499,7 @@ function TlsClient.writeHello(this: TlsClient): i32 -> @nish.TlsClient.writeHell
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.TlsClient.hybridShare nish.TlsClient.reserveOutput nish.TlsClient.sent nish.p256PublicKey nish.tlsClientIsIpLiteral nish.tlsWriteClientHello nish.x25519Base
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.hybridShare#0 nish.TlsClient.reserveOutput#0 nish.TlsClient.sent#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.hybridShare#0 nish.TlsClient.reserveOutput#0 nish.TlsClient.sent#0
   stackSites=1 stackLocals=1
   local -12:9 share: u8[] | null (let)
   callee -10:15 TlsClient.hybridShare -> @nish.TlsClient.hybridShare
@@ -27514,7 +27520,7 @@ function TlsClient.hybridShare(this: TlsClient): u8[] | null -> @nish.TlsClient.
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.mlkem768EncapsulationKey
   calls: nish.mlkem768EncapsulationKey nish.x25519Base
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 ek: u8[] | null (const)
   callee +0:29 mlkem768EncapsulationKey -> @nish.mlkem768EncapsulationKey
@@ -27531,28 +27537,28 @@ function TlsClient.fail(this: TlsClient, alert: i32): i32 -> @nish.TlsClient.fai
   sharedWrite: +0:5
   escaping: alert
   calls: nish.TlsClient.wipe
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.wipe#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.wipe#0
   stackSites=0 stackLocals=0
   callee -1:5 TlsClient.wipe -> @nish.TlsClient.wipe
 function TlsClient.secrets(this: TlsClient): TlsSecretPool -> @nish.TlsClient.secrets [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=96
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function TlsClient.known(this: TlsClient, index: i32): boolean -> @nish.TlsClient.known [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function TlsClient.readKnown(this: TlsClient, level: i32): boolean -> @nish.TlsClient.readKnown [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.TlsClient.known
-  pointer this: size=216 writesThrough=false captured=false passedTo=nish.TlsClient.known#0 nish.TlsClient.known#0
+  pointer this: size=208 writesThrough=false captured=false passedTo=nish.TlsClient.known#0 nish.TlsClient.known#0
   stackSites=0 stackLocals=0
   callee +0:14 TlsClient.known -> @nish.TlsClient.known
   callee +2:47 TlsClient.known -> @nish.TlsClient.known
 function TlsClient.writeKnown(this: TlsClient, level: i32): boolean -> @nish.TlsClient.writeKnown [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.TlsClient.known
-  pointer this: size=216 writesThrough=false captured=false passedTo=nish.TlsClient.known#0 nish.TlsClient.known#0
+  pointer this: size=208 writesThrough=false captured=false passedTo=nish.TlsClient.known#0 nish.TlsClient.known#0
   stackSites=0 stackLocals=0
   callee +0:14 TlsClient.known -> @nish.TlsClient.known
   callee +2:47 TlsClient.known -> @nish.TlsClient.known
@@ -27561,7 +27567,7 @@ function TlsClient.wipeSecret(this: TlsClient, index: i32): void -> @nish.TlsCli
   sharedWrite: via nish.TlsSecretPool.zero
   escaping: index
   calls: nish.TlsClient.secrets nish.TlsSecretPool.zero
-  pointer this: size=216 writesThrough=false captured=false passedTo=nish.TlsClient.secrets#0
+  pointer this: size=208 writesThrough=false captured=false passedTo=nish.TlsClient.secrets#0
   stackSites=0 stackLocals=0
   callee +0:5 TlsSecretPool.zero -> @nish.TlsSecretPool.zero
   callee +0:5 TlsClient.secrets -> @nish.TlsClient.secrets
@@ -27569,7 +27575,7 @@ function TlsClient.wipe(this: TlsClient): void -> @nish.TlsClient.wipe [exported
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.TlsSecretPool.wipe nish.wipe$$Secret$arr.u8
-  pointer this: size=216 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee -5:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
   callee -4:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
@@ -27578,13 +27584,13 @@ function TlsClient.wipe(this: TlsClient): void -> @nish.TlsClient.wipe [exported
   callee -1:5 TlsSecretPool.wipe -> @nish.TlsSecretPool.wipe
 function TlsClient.expectedLevel(this: TlsClient): i32 -> @nish.TlsClient.expectedLevel [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function TlsClient.reserveInput(this: TlsClient, need: i32): void -> @nish.TlsClient.reserveInput [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish_array_grow
-  pointer this: size=216 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -17:11 capacity: i32 (const)
   local -12:11 most: i32 (const)
@@ -27599,7 +27605,7 @@ function TlsClient.reserveOutput(this: TlsClient, need: i32): void -> @nish.TlsC
   sharedWrite: +0:5
   escaping: need
   calls: nish.___std_net_tls_client$.grow
-  pointer this: size=216 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:26 grow -> @nish.___std_net_tls_client$.grow
 function TlsClient.reserveHandshake(this: TlsClient, need: i32): void -> @nish.TlsClient.reserveHandshake [exported method]
@@ -27607,7 +27613,7 @@ function TlsClient.reserveHandshake(this: TlsClient, need: i32): void -> @nish.T
   sharedWrite: +0:5
   escaping: need
   calls: nish.___std_net_tls_client$.grow
-  pointer this: size=216 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:28 grow -> @nish.___std_net_tls_client$.grow
 function TlsClient.receive(this: TlsClient, level: i32, data: u8[], off: i32, len: i32): i32 -> @nish.TlsClient.receive [exported method]
@@ -27615,7 +27621,7 @@ function TlsClient.receive(this: TlsClient, level: i32, data: u8[], off: i32, le
   sharedWrite: +0:9
   escaping: len off
   calls: nish.TlsClient.drain nish.TlsClient.expectedLevel nish.TlsClient.fail nish.TlsClient.reserveInput
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.fail#0 nish.TlsClient.expectedLevel#0 nish.TlsClient.fail#0 nish.TlsClient.expectedLevel#0 nish.TlsClient.fail#0 nish.TlsClient.fail#0 nish.TlsClient.fail#0 nish.TlsClient.reserveInput#0 nish.TlsClient.drain#0 nish.TlsClient.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.fail#0 nish.TlsClient.expectedLevel#0 nish.TlsClient.fail#0 nish.TlsClient.expectedLevel#0 nish.TlsClient.fail#0 nish.TlsClient.fail#0 nish.TlsClient.fail#0 nish.TlsClient.reserveInput#0 nish.TlsClient.drain#0 nish.TlsClient.fail#0
   pointer data: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee -39:14 TlsClient.fail -> @nish.TlsClient.fail
@@ -27642,7 +27648,7 @@ function TlsClient.drain(this: TlsClient): i32 -> @nish.TlsClient.drain [exporte
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsClient.handleMessage
   calls: nish.TlsClient.consume nish.TlsClient.handleMessage
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.handleMessage#0 nish.TlsClient.consume#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.handleMessage#0 nish.TlsClient.consume#0
   stackSites=0 stackLocals=0
   local +0:13 input: u8[] (const)
   local +5:13 length: i32 (const)
@@ -27655,7 +27661,7 @@ function TlsClient.drain(this: TlsClient): i32 -> @nish.TlsClient.drain [exporte
 function TlsClient.consume(this: TlsClient, count: i32): boolean -> @nish.TlsClient.consume [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  pointer this: size=216 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -17:11 held: i32 (const)
   local -12:11 rest: i32 (const)
@@ -27667,7 +27673,7 @@ function TlsClient.handleMessage(this: TlsClient, type: i32, length: i32): i32 -
   sharedWrite: via nish.TlsClient.handleServerHello
   escaping: length
   calls: nish.TlsClient.handleCertificate nish.TlsClient.handleCertificateRequest nish.TlsClient.handleCertificateVerify nish.TlsClient.handleEncryptedExtensions nish.TlsClient.handleFinished nish.TlsClient.handleServerHello nish.TlsClient.handleTicket
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.handleServerHello#0 nish.TlsClient.handleEncryptedExtensions#0 nish.TlsClient.handleCertificateRequest#0 nish.TlsClient.handleCertificate#0 nish.TlsClient.handleCertificateVerify#0 nish.TlsClient.handleFinished#0 nish.TlsClient.handleTicket#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.handleServerHello#0 nish.TlsClient.handleEncryptedExtensions#0 nish.TlsClient.handleCertificateRequest#0 nish.TlsClient.handleCertificate#0 nish.TlsClient.handleCertificateVerify#0 nish.TlsClient.handleFinished#0 nish.TlsClient.handleTicket#0
   stackSites=0 stackLocals=0
   callee +0:13 TlsClient.handleServerHello -> @nish.TlsClient.handleServerHello
   callee +4:13 TlsClient.handleEncryptedExtensions -> @nish.TlsClient.handleEncryptedExtensions
@@ -27679,7 +27685,7 @@ function TlsClient.handleMessage(this: TlsClient, type: i32, length: i32): i32 -
 function TlsClient.checkHello(this: TlsClient, view: TlsServerFlightView): i32 -> @nish.TlsClient.checkHello [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.timingSafeEqualAt nish.tlsServerHelloDowngrade
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   pointer view: size=128 writesThrough=false captured=false passedTo=nish.tlsServerHelloDowngrade#0
   stackSites=0 stackLocals=0
   callee +0:31 tlsServerHelloDowngrade -> @nish.tlsServerHelloDowngrade
@@ -27688,7 +27694,7 @@ function TlsClient.hashMessage(this: TlsClient, length: i32): boolean -> @nish.T
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsTranscript.tryUpdate
   calls: nish.TlsTranscript.tryUpdate
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 TlsTranscript.tryUpdate -> @nish.TlsTranscript.tryUpdate
 function TlsClient.handleServerHello(this: TlsClient, length: i32): i32 -> @nish.TlsClient.handleServerHello [exported method]
@@ -27696,7 +27702,7 @@ function TlsClient.handleServerHello(this: TlsClient, length: i32): i32 -> @nish
   sharedWrite: +0:5
   escaping: length
   calls: nish.TlsClient.checkHello nish.TlsClient.exchangeKeys nish.TlsClient.handleRetry nish.TlsClient.hashMessage nish.TlsClient.secrets nish.TlsClient.startTranscript nish.TlsTranscript.hashInto nish.tlsDeriveSecretHeld nish.tlsReadServerHello
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.checkHello#0 nish.TlsClient.handleRetry#0 nish.TlsClient.startTranscript#0 nish.TlsClient.hashMessage#0 nish.TlsClient.exchangeKeys#0 nish.TlsClient.secrets#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.checkHello#0 nish.TlsClient.handleRetry#0 nish.TlsClient.startTranscript#0 nish.TlsClient.hashMessage#0 nish.TlsClient.exchangeKeys#0 nish.TlsClient.secrets#0
   stackSites=0 stackLocals=0
   local -61:11 view: TlsServerFlightView (const)
   callee -60:5 tlsReadServerHello -> @nish.tlsReadServerHello
@@ -27719,7 +27725,7 @@ function TlsClient.startTranscript(this: TlsClient, suite: i32): boolean -> @nis
   sharedWrite: +0:5
   escaping: suite
   calls: nish.TlsTranscript.reset nish.TlsTranscript.tryUpdate nish.tlsSuiteHashLength
-  pointer this: size=216 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +1:23 tlsSuiteHashLength -> @nish.tlsSuiteHashLength
   callee +2:5 TlsTranscript.reset -> @nish.TlsTranscript.reset
@@ -27729,7 +27735,7 @@ function TlsClient.handleRetry(this: TlsClient, length: i32): i32 -> @nish.TlsCl
   sharedWrite: +0:5
   escaping: length
   calls: nish.TlsClient.hashMessage nish.TlsClient.startTranscript nish.TlsClient.wipeUnpicked nish.TlsClient.writeHello nish.TlsTranscript.tryRestartWithMessageHash nish.tlsCopyWindow
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.startTranscript#0 nish.TlsClient.hashMessage#0 nish.TlsClient.wipeUnpicked#0 nish.TlsClient.writeHello#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.startTranscript#0 nish.TlsClient.hashMessage#0 nish.TlsClient.wipeUnpicked#0 nish.TlsClient.writeHello#0
   stackSites=0 stackLocals=0
   local -10:11 view: TlsServerFlightView (const)
   callee +1:10 TlsClient.startTranscript -> @nish.TlsClient.startTranscript
@@ -27742,7 +27748,7 @@ function TlsClient.wipeKeys(this: TlsClient): void -> @nish.TlsClient.wipeKeys [
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.exposeWith$arr.u8$i32$i32$fn.16.nish.tlsZeroHeld
   calls: nish.exposeWith$arr.u8$i32$i32$fn.16.nish.tlsZeroHeld
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 exposeWith<u8[], i32, i32, tlsZeroHeld> -> @nish.exposeWith$arr.u8$i32$i32$fn.16.nish.tlsZeroHeld
   callee +1:5 exposeWith<u8[], i32, i32, tlsZeroHeld> -> @nish.exposeWith$arr.u8$i32$i32$fn.16.nish.tlsZeroHeld
@@ -27751,7 +27757,7 @@ function TlsClient.wipeUnpicked(this: TlsClient): void -> @nish.TlsClient.wipeUn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.exposeWith$arr.u8$i32$i32$fn.16.nish.tlsZeroHeld
   calls: nish.exposeWith$arr.u8$i32$i32$fn.16.nish.tlsZeroHeld
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:7 exposeWith<u8[], i32, i32, tlsZeroHeld> -> @nish.exposeWith$arr.u8$i32$i32$fn.16.nish.tlsZeroHeld
   callee +3:7 exposeWith<u8[], i32, i32, tlsZeroHeld> -> @nish.exposeWith$arr.u8$i32$i32$fn.16.nish.tlsZeroHeld
@@ -27760,7 +27766,7 @@ function TlsClient.exchangeKeys(this: TlsClient): i32 -> @nish.TlsClient.exchang
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsClient.exchangeHybrid
   calls: nish.TlsClient.exchangeHybrid nish.TlsClient.secrets nish.TlsClient.wipeKeys nish.expose$arr.u8$bool$fn.20.nish.tlsIsZeroSecret nish.p256Ecdh nish.tlsCopyWindow nish.tlsEarlySecret nish.tlsHandshakeSecretHeld nish.wipe$$Secret$arr.u8 nish.x25519
-  pointer this: size=216 writesThrough=false captured=false passedTo=nish.TlsClient.exchangeHybrid#0 nish.TlsClient.wipeKeys#0 nish.TlsClient.secrets#0
+  pointer this: size=208 writesThrough=false captured=false passedTo=nish.TlsClient.exchangeHybrid#0 nish.TlsClient.wipeKeys#0 nish.TlsClient.secrets#0
   stackSites=0 stackLocals=0
   local +0:11 view: TlsServerFlightView (const)
   local +1:11 peer: u8[] (const)
@@ -27785,7 +27791,7 @@ function TlsClient.exchangeHybrid(this: TlsClient, peer: u8[]): i32 -> @nish.Tls
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.mlkem768DecapsulationKey
   calls: nish.TlsClient.secrets nish.TlsClient.wipeKeys nish.expose$arr.u8$bool$fn.20.nish.tlsIsZeroSecret nish.exposeWith$arr.u8$$Secret$arr.u8$i32$fn.26.nish.tlsClientAppendX25519 nish.exposeWith$arr.u8$$Secret$arr.u8$i32$fn.26.nish.tlsClientPrependMlkem nish.mlkem768Decaps nish.mlkem768DecapsulationKey nish.secret$arr.u8 nish.tlsCopyWindow nish.tlsEarlySecret nish.tlsHandshakeSecretHeld nish.wipe$$Secret$arr.u8 nish.x25519
-  pointer this: size=216 writesThrough=false captured=false passedTo=nish.TlsClient.wipeKeys#0 nish.TlsClient.secrets#0
+  pointer this: size=208 writesThrough=false captured=false passedTo=nish.TlsClient.wipeKeys#0 nish.TlsClient.secrets#0
   pointer peer: size=0 writesThrough=false captured=false passedTo=nish.tlsCopyWindow#0 nish.mlkem768Decaps#1 nish.tlsCopyWindow#0 nish.x25519#1
   stackSites=0 stackLocals=0
   local +0:11 ct: u8[] (const)
@@ -27824,7 +27830,7 @@ function TlsClient.handleEncryptedExtensions(this: TlsClient, length: i32): i32 
   sharedWrite: +0:7
   escaping: length
   calls: nish.TlsClient.hashMessage nish.tlsReadEncryptedExtensions nish.tlsWindowString nish_str_eq
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.hashMessage#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.hashMessage#0
   stackSites=0 stackLocals=0
   local -22:11 view: TlsServerFlightView (const)
   callee -21:5 tlsReadEncryptedExtensions -> @nish.tlsReadEncryptedExtensions
@@ -27832,22 +27838,21 @@ function TlsClient.handleEncryptedExtensions(this: TlsClient, length: i32): i32 
   callee -10:30 tlsWindowString -> @nish.tlsWindowString
   callee +2:10 TlsClient.hashMessage -> @nish.TlsClient.hashMessage
 function TlsClient.handleCertificateRequest(this: TlsClient, length: i32): i32 -> @nish.TlsClient.handleCertificateRequest [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: length
-  calls: nish.TlsClient.hashMessage nish.tlsCopyWindow nish.tlsReadCertificateRequest
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.hashMessage#0
+  calls: nish.TlsClient.hashMessage nish.tlsReadCertificateRequest
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.hashMessage#0
   stackSites=0 stackLocals=0
-  local -8:11 view: TlsServerFlightView (const)
-  callee -7:5 tlsReadCertificateRequest -> @nish.tlsReadCertificateRequest
-  callee +2:27 tlsCopyWindow -> @nish.tlsCopyWindow
-  callee +3:12 TlsClient.hashMessage -> @nish.TlsClient.hashMessage
+  local -11:11 view: TlsServerFlightView (const)
+  callee -10:5 tlsReadCertificateRequest -> @nish.tlsReadCertificateRequest
+  callee +2:12 TlsClient.hashMessage -> @nish.TlsClient.hashMessage
 function TlsClient.handleCertificate(this: TlsClient, length: i32): i32 -> @nish.TlsClient.handleCertificate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: length
   calls: nish.TlsClient.hashMessage nish.TlsTranscript.hash nish.tlsCertificateVerifyContent nish.tlsCopyCertificates nish.tlsReadCertificate
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.hashMessage#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.hashMessage#0
   stackSites=0 stackLocals=0
   local -11:11 view: TlsServerFlightView (const)
   callee -10:5 tlsReadCertificate -> @nish.tlsReadCertificate
@@ -27860,7 +27865,7 @@ function TlsClient.handleCertificateVerify(this: TlsClient, length: i32): i32 ->
   sharedWrite: +0:5
   escaping: length
   calls: nish.TlsClient.hashMessage nish.tlsClientOffersScheme nish.tlsCopyWindow nish.tlsReadCertificateVerify
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.hashMessage#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.hashMessage#0
   stackSites=0 stackLocals=0
   local -8:11 view: TlsServerFlightView (const)
   callee -7:5 tlsReadCertificateVerify -> @nish.tlsReadCertificateVerify
@@ -27869,18 +27874,18 @@ function TlsClient.handleCertificateVerify(this: TlsClient, length: i32): i32 ->
   callee +2:10 TlsClient.hashMessage -> @nish.TlsClient.hashMessage
 function TlsClient.writeCertificate(this: TlsClient): boolean -> @nish.TlsClient.writeCertificate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.tlsWriteClientCertificate
-  calls: nish.TlsClient.reserveHandshake nish.TlsClient.sent nish.TlsTranscript.hash nish.tlsClientCertificateVerifyContent nish.tlsSignEcdsaP256 nish.tlsWriteCertificateVerify nish.tlsWriteClientCertificate
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.reserveHandshake#0 nish.TlsClient.sent#0 nish.TlsClient.sent#0
+  sharedWrite: via nish.tlsWriteCertificate
+  calls: nish.TlsClient.reserveHandshake nish.TlsClient.sent nish.TlsTranscript.hash nish.tlsClientCertificateVerifyContent nish.tlsSignEcdsaP256 nish.tlsWriteCertificate nish.tlsWriteCertificateVerify
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.reserveHandshake#0 nish.TlsClient.sent#0 nish.TlsClient.sent#0
   stackSites=2 stackLocals=1
   local +0:11 own: TlsClientCertificate | null (const)
   local +1:11 chain: u8[][] (const)
   local +2:11 none: u8[] (const)
   local +3:11 at: i32 (const)
   local +4:11 certificateEnd: i32 (const)
-  callee +4:33 tlsWriteClientCertificate -> @nish.tlsWriteClientCertificate
+  callee +4:33 tlsWriteCertificate -> @nish.tlsWriteCertificate
   callee +9:5 TlsClient.reserveHandshake -> @nish.TlsClient.reserveHandshake
-  callee +10:5 tlsWriteClientCertificate -> @nish.tlsWriteClientCertificate
+  callee +10:5 tlsWriteCertificate -> @nish.tlsWriteCertificate
   callee +11:10 TlsClient.sent -> @nish.TlsClient.sent
   local +17:11 signature: u8[] | null (const)
   callee +17:36 tlsSignEcdsaP256 -> @nish.tlsSignEcdsaP256
@@ -27894,7 +27899,7 @@ function TlsClient.handleFinished(this: TlsClient, length: i32): i32 -> @nish.Tl
   sharedWrite: +0:5
   escaping: length
   calls: nish.TlsClient.hashMessage nish.TlsClient.secrets nish.TlsClient.sent nish.TlsClient.writeCertificate nish.TlsSecretPool.zero nish.TlsTranscript.hashInto nish.timingSafeEqualAt nish.tlsDeriveSecretHeld nish.tlsFinishedVerifyDataHeld nish.tlsMasterSecretHeld nish.tlsWriteFinished nish_wipe
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.secrets#0 nish.TlsClient.hashMessage#0 nish.TlsClient.writeCertificate#0 nish.TlsClient.sent#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.secrets#0 nish.TlsClient.hashMessage#0 nish.TlsClient.writeCertificate#0 nish.TlsClient.sent#0
   stackSites=0 stackLocals=0
   local -16:11 h: i32 (const)
   local -12:11 pool: TlsSecretPool (const)
@@ -27924,34 +27929,34 @@ function TlsClient.handleTicket(this: TlsClient, length: i32): i32 -> @nish.TlsC
   sharedWrite: via nish.tlsReadNewSessionTicket
   escaping: length
   calls: nish.tlsReadNewSessionTicket
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 tlsReadNewSessionTicket -> @nish.tlsReadNewSessionTicket
 function TlsClient.peerCertificates(this: TlsClient): u8[][] -> @nish.TlsClient.peerCertificates [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function TlsClient.verifyScheme(this: TlsClient): i32 -> @nish.TlsClient.verifyScheme [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function TlsClient.verifyContent(this: TlsClient): u8[] -> @nish.TlsClient.verifyContent [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function TlsClient.verifySignature(this: TlsClient): u8[] -> @nish.TlsClient.verifySignature [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function TlsClient.alpn(this: TlsClient): string -> @nish.TlsClient.alpn [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=216 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function TlsClient.authenticate(this: TlsClient, ok: boolean): i32 -> @nish.TlsClient.authenticate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.TlsClient.drain nish.TlsClient.fail nish.TlsClient.reject
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.reject#0 nish.TlsClient.fail#0 nish.TlsClient.drain#0 nish.TlsClient.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.reject#0 nish.TlsClient.fail#0 nish.TlsClient.drain#0 nish.TlsClient.fail#0
   stackSites=0 stackLocals=0
   callee -8:14 TlsClient.reject -> @nish.TlsClient.reject
   callee -2:14 TlsClient.fail -> @nish.TlsClient.fail
@@ -27963,7 +27968,7 @@ function TlsClient.reject(this: TlsClient, alert: i32): i32 -> @nish.TlsClient.r
   sharedWrite: via nish.TlsClient.fail
   escaping: alert
   calls: nish.TlsClient.fail
-  pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsClient.fail#0 nish.TlsClient.fail#0
+  pointer this: size=208 writesThrough=true captured=false passedTo=nish.TlsClient.fail#0 nish.TlsClient.fail#0
   stackSites=0 stackLocals=0
   callee +0:14 TlsClient.fail -> @nish.TlsClient.fail
   callee +2:12 TlsClient.fail -> @nish.TlsClient.fail
@@ -27972,7 +27977,7 @@ function TlsClient.sent(this: TlsClient, level: i32, at: i32, end: i32): boolean
   sharedWrite: +0:7
   escaping: at end
   calls: nish.TlsTranscript.tryUpdate
-  pointer this: size=216 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee -3:37 TlsTranscript.tryUpdate -> @nish.TlsTranscript.tryUpdate
   callee +2:12 TlsTranscript.tryUpdate -> @nish.TlsTranscript.tryUpdate
@@ -27981,7 +27986,7 @@ function TlsClient.takeOutput(this: TlsClient, level: i32): u8[] -> @nish.TlsCli
   sharedWrite: +0:9
   escaping: level
   calls: nish.tlsCopyWindow
-  pointer this: size=216 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -4:11 none: u8[] (const)
   local -1:15 out: u8[] (const)
@@ -27991,7 +27996,7 @@ function TlsClient.takeOutput(this: TlsClient, level: i32): u8[] -> @nish.TlsCli
 function TlsClient.clearOutput(this: TlsClient, level: i32): void -> @nish.TlsClient.clearOutput [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  pointer this: size=216 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 module std/crypto/x25519.ts [package nish]
 import Secret from "nish:secret" -> generic class Secret
@@ -28972,21 +28977,20 @@ struct TlsServerFlightView (class) size=128 align=8 exported
   field cookieLength: i32 index=16 offset=76 initialized
   field alpnAt: i32 index=17 offset=80 initialized
   field alpnLength: i32 index=18 offset=84 initialized
-  field contextAt: i32 index=19 offset=88 initialized
-  field contextLength: i32 index=20 offset=92 initialized
-  field certificatesAt: i32 index=21 offset=96 initialized
-  field certificatesLength: i32 index=22 offset=100 initialized
-  field certificateCount: i32 index=23 offset=104 initialized
-  field scheme: i32 index=24 offset=108 initialized
-  field signatureAt: i32 index=25 offset=112 initialized
-  field signatureLength: i32 index=26 offset=116 initialized
-  field isRetry: boolean index=27 offset=120 initialized
-  field acceptsP256: boolean index=28 offset=121 initialized
-  field hasSupportedVersions: boolean index=29 offset=122 initialized
-  field hasKeyShare: boolean index=30 offset=123 initialized
-  field hasCookie: boolean index=31 offset=124 initialized
-  field hasAlpn: boolean index=32 offset=125 initialized
-  field serverNameAcknowledged: boolean index=33 offset=126 initialized
+  field contextLength: i32 index=19 offset=88 initialized
+  field certificatesAt: i32 index=20 offset=92 initialized
+  field certificatesLength: i32 index=21 offset=96 initialized
+  field certificateCount: i32 index=22 offset=100 initialized
+  field scheme: i32 index=23 offset=104 initialized
+  field signatureAt: i32 index=24 offset=108 initialized
+  field signatureLength: i32 index=25 offset=112 initialized
+  field isRetry: boolean index=26 offset=116 initialized
+  field acceptsP256: boolean index=27 offset=117 initialized
+  field hasSupportedVersions: boolean index=28 offset=118 initialized
+  field hasKeyShare: boolean index=29 offset=119 initialized
+  field hasCookie: boolean index=30 offset=120 initialized
+  field hasAlpn: boolean index=31 offset=121 initialized
+  field serverNameAcknowledged: boolean index=32 offset=122 initialized
   constructor -> @nish.TlsServerFlightView.constructor
   method clear -> @nish.TlsServerFlightView.clear
 function TlsReader.constructor(this: TlsReader, data: u8[], at: i32, end: i32): void -> @nish.TlsReader.constructor [constructor]
@@ -29628,40 +29632,26 @@ function tlsWriteEncryptedExtensions(out: u8[], at: i32, extra: u8[], alpn: stri
   callee +24:7 tlsPutLength -> @nish.tlsPutLength
   callee +25:10 tlsPutHeader -> @nish.tlsPutHeader
 function tlsWriteCertificate(out: u8[], at: i32, chain: u8[][]): i32 -> @nish.tlsWriteCertificate [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.tlsWriteClientCertificate
-  escaping: at
-  calls: nish.tlsWriteClientCertificate
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.tlsWriteClientCertificate#0
-  pointer chain: size=0 writesThrough=false captured=false passedTo=nish.tlsWriteClientCertificate#3
-  stackSites=1 stackLocals=1
-  local +0:9 none: u8[] (const)
-  callee +1:10 tlsWriteClientCertificate -> @nish.tlsWriteClientCertificate
-function tlsWriteClientCertificate(out: u8[], at: i32, context: u8[], chain: u8[][]): i32 -> @nish.tlsWriteClientCertificate [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.tlsPutLength
+  sharedWrite: via nish.tlsPutU8
   escaping: at
-  calls: nish.tlsAdvance nish.tlsPutBytes nish.tlsPutHeader nish.tlsPutLength nish.tlsPutU16
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.tlsPutLength#0 nish.tlsPutBytes#0 nish.tlsPutBytes#0 nish.tlsPutLength#0 nish.tlsPutU16#0 nish.tlsPutLength#0 nish.tlsPutHeader#0
-  pointer context: size=0 writesThrough=false captured=false passedTo=nish.tlsPutBytes#2
+  calls: nish.tlsAdvance nish.tlsPutBytes nish.tlsPutHeader nish.tlsPutLength nish.tlsPutU16 nish.tlsPutU8
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.tlsPutU8#0 nish.tlsPutBytes#0 nish.tlsPutLength#0 nish.tlsPutU16#0 nish.tlsPutLength#0 nish.tlsPutHeader#0
   pointer chain: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 contextAt: i32 (const)
-  callee +0:26 tlsAdvance -> @nish.tlsAdvance
-  local +1:9 contextEnd: i32 (const)
-  callee +1:27 tlsPutLength -> @nish.tlsPutLength
-  callee +1:56 tlsPutBytes -> @nish.tlsPutBytes
-  local +2:9 list: i32 (const)
-  callee +2:21 tlsAdvance -> @nish.tlsAdvance
-  local +3:7 p: i32 (let)
-  local +4:14 certificate: u8[] (const)
-  local +5:11 entry: i32 (const)
-  callee +5:24 tlsAdvance -> @nish.tlsAdvance
-  callee +6:9 tlsPutBytes -> @nish.tlsPutBytes
-  callee +7:9 tlsPutLength -> @nish.tlsPutLength
-  callee +8:9 tlsPutU16 -> @nish.tlsPutU16
-  callee +10:7 tlsPutLength -> @nish.tlsPutLength
-  callee +11:10 tlsPutHeader -> @nish.tlsPutHeader
+  local +0:9 list: i32 (const)
+  callee +0:21 tlsAdvance -> @nish.tlsAdvance
+  callee +0:32 tlsPutU8 -> @nish.tlsPutU8
+  callee +0:46 tlsAdvance -> @nish.tlsAdvance
+  local +1:7 p: i32 (let)
+  local +2:14 certificate: u8[] (const)
+  local +3:11 entry: i32 (const)
+  callee +3:24 tlsAdvance -> @nish.tlsAdvance
+  callee +4:9 tlsPutBytes -> @nish.tlsPutBytes
+  callee +5:9 tlsPutLength -> @nish.tlsPutLength
+  callee +6:9 tlsPutU16 -> @nish.tlsPutU16
+  callee +8:7 tlsPutLength -> @nish.tlsPutLength
+  callee +9:10 tlsPutHeader -> @nish.tlsPutHeader
 function tlsWriteCertificateVerify(out: u8[], at: i32, scheme: i32, signature: u8[]): i32 -> @nish.tlsWriteCertificateVerify [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tlsPutU16
@@ -29860,31 +29850,33 @@ function tlsEncodeNewSessionTicket(lifetime: u32, ageAdd: u32, nonce: u8[], tick
   callee +3:21 tlsZeros -> @nish.___std_net_tls_codec$.tlsZeros
   callee +4:5 tlsWriteNewSessionTicket -> @nish.tlsWriteNewSessionTicket
   callee +18:3 tlsWriteNewSessionTicket -> @nish.tlsWriteNewSessionTicket
-function tlsCertificateVerifyContent(transcriptHash: u8[]): u8[] -> @nish.tlsCertificateVerifyContent [exported]
+function freshVerifyContent(context: string, transcriptHash: u8[]): u8[] -> @nish.freshVerifyContent
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.tlsWriteCertificateVerifyContent
-  calls: nish.___std_net_tls_codec$.tlsZeros nish.tlsWriteCertificateVerifyContent
-  pointer transcriptHash: size=0 writesThrough=false captured=false passedTo=nish.tlsWriteCertificateVerifyContent#2 nish.tlsWriteCertificateVerifyContent#2
+  sharedWrite: via nish.writeVerifyContent
+  escaping: context
+  calls: nish.___std_net_tls_codec$.tlsZeros nish.writeVerifyContent
+  pointer transcriptHash: size=0 writesThrough=false captured=false passedTo=nish.writeVerifyContent#3 nish.writeVerifyContent#3
   stackSites=1 stackLocals=1
   local +0:9 none: u8[] (const)
   local +1:9 length: i32 (const)
   local +2:9 out: u8[] (const)
   callee +2:21 tlsZeros -> @nish.___std_net_tls_codec$.tlsZeros
-  callee +3:5 tlsWriteCertificateVerifyContent -> @nish.tlsWriteCertificateVerifyContent
-  callee +5:3 tlsWriteCertificateVerifyContent -> @nish.tlsWriteCertificateVerifyContent
+  callee +3:5 writeVerifyContent -> @nish.writeVerifyContent
+  callee +5:3 writeVerifyContent -> @nish.writeVerifyContent
+function tlsCertificateVerifyContent(transcriptHash: u8[]): u8[] -> @nish.tlsCertificateVerifyContent [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.freshVerifyContent
+  calls: nish.freshVerifyContent
+  pointer transcriptHash: size=0 writesThrough=false captured=false passedTo=nish.freshVerifyContent#1
+  stackSites=0 stackLocals=0
+  callee +0:3 freshVerifyContent -> @nish.freshVerifyContent
 function tlsClientCertificateVerifyContent(transcriptHash: u8[]): u8[] -> @nish.tlsClientCertificateVerifyContent [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.writeVerifyContent
-  calls: nish.___std_net_tls_codec$.tlsZeros nish.writeVerifyContent
-  pointer transcriptHash: size=0 writesThrough=false captured=false passedTo=nish.writeVerifyContent#3 nish.writeVerifyContent#3
-  stackSites=1 stackLocals=1
-  local +0:9 context: string (const)
-  local +1:9 none: u8[] (const)
-  local +2:9 length: i32 (const)
-  local +3:9 out: u8[] (const)
-  callee +3:21 tlsZeros -> @nish.___std_net_tls_codec$.tlsZeros
-  callee +4:5 writeVerifyContent -> @nish.writeVerifyContent
-  callee +6:3 writeVerifyContent -> @nish.writeVerifyContent
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.freshVerifyContent
+  calls: nish.freshVerifyContent
+  pointer transcriptHash: size=0 writesThrough=false captured=false passedTo=nish.freshVerifyContent#1
+  stackSites=0 stackLocals=0
+  callee +0:3 freshVerifyContent -> @nish.freshVerifyContent
 function tlsPutClientSchemes(out: u8[], at: i32): i32 -> @nish.tlsPutClientSchemes
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tlsPutU16
@@ -30028,7 +30020,7 @@ function TlsServerFlightView.clear(this: TlsServerFlightView): void -> @nish.Tls
   sharedWrite: +0:5
   pointer this: size=128 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local +31:14 k: i32 (let)
+  local +30:14 k: i32 (let)
 function tlsFlightRefuseExtension(view: TlsServerFlightView, alert: i32): void -> @nish.tlsFlightRefuseExtension
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -30099,11 +30091,14 @@ function tlsReadEncryptedExtension(r: TlsReader, type: i32, end: i32, view: TlsS
   callee +17:5 tlsFlightRefuseExtension -> @nish.tlsFlightRefuseExtension
   callee +19:7 tlsClientOffersExtension -> @nish.tlsClientOffersExtension
   callee +21:5 tlsReadSkipTo -> @nish.tlsReadSkipTo
+function barredFromCertificateRequest(type: i32): boolean -> @nish.barredFromCertificateRequest
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 function readCertificateRequestExtension(r: TlsReader, type: i32, end: i32, view: TlsServerFlightView): void -> @nish.readCertificateRequestExtension
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: end type
-  calls: nish.tlsAdvance nish.tlsClientOffersExtension nish.tlsFlightRefuseExtension nish.tlsReadSkipTo nish.tlsReadU16Vector nish.tlsWindowHasU16 nish.tlsWindowLength
+  calls: nish.barredFromCertificateRequest nish.tlsAdvance nish.tlsClientOffersExtension nish.tlsFlightRefuseExtension nish.tlsReadSkipTo nish.tlsReadU16Vector nish.tlsWindowHasU16 nish.tlsWindowLength
   pointer r: size=24 writesThrough=true captured=false passedTo=nish.tlsReadU16Vector#0 nish.tlsReadSkipTo#0
   pointer view: size=128 writesThrough=true captured=false passedTo=nish.tlsFlightRefuseExtension#0
   stackSites=0 stackLocals=0
@@ -30114,6 +30109,7 @@ function readCertificateRequestExtension(r: TlsReader, type: i32, end: i32, view
   callee -1:59 tlsReadU16Vector -> @nish.tlsReadU16Vector
   callee +1:20 tlsWindowHasU16 -> @nish.tlsWindowHasU16
   callee +3:9 tlsClientOffersExtension -> @nish.tlsClientOffersExtension
+  callee +3:43 barredFromCertificateRequest -> @nish.barredFromCertificateRequest
   callee +4:7 tlsFlightRefuseExtension -> @nish.tlsFlightRefuseExtension
   callee +6:5 tlsReadSkipTo -> @nish.tlsReadSkipTo
 function tlsReadServerExtensions(r: TlsReader, view: TlsServerFlightView, message: i32): void -> @nish.tlsReadServerExtensions
@@ -30209,13 +30205,13 @@ function tlsReadCertificateRequest(view: TlsServerFlightView, data: u8[], off: i
   callee -5:31 tlsFlightOpen -> @nish.tlsFlightOpen
   local -1:9 contextEnd: i32 (const)
   callee -1:27 tlsReadVector -> @nish.tlsReadVector
-  callee +1:24 tlsReadSpan -> @nish.tlsReadSpan
-  callee +2:3 tlsReadSkipTo -> @nish.tlsReadSkipTo
-  callee +3:3 tlsReadServerExtensions -> @nish.tlsReadServerExtensions
-  callee +4:3 tlsFlightClose -> @nish.tlsFlightClose
-  callee +4:27 tlsWindowEnd -> @nish.tlsWindowEnd
-  callee +5:8 tlsMarkSeen -> @nish.tlsMarkSeen
-  callee +6:5 tlsFlightRefuseExtension -> @nish.tlsFlightRefuseExtension
+  callee +0:24 tlsReadSpan -> @nish.tlsReadSpan
+  callee +1:3 tlsReadSkipTo -> @nish.tlsReadSkipTo
+  callee +2:3 tlsReadServerExtensions -> @nish.tlsReadServerExtensions
+  callee +3:3 tlsFlightClose -> @nish.tlsFlightClose
+  callee +3:27 tlsWindowEnd -> @nish.tlsWindowEnd
+  callee +4:8 tlsMarkSeen -> @nish.tlsMarkSeen
+  callee +5:5 tlsFlightRefuseExtension -> @nish.tlsFlightRefuseExtension
 function tlsReadCertificate(view: TlsServerFlightView, data: u8[], off: i32, len: i32): void -> @nish.tlsReadCertificate [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -33863,9 +33859,11 @@ import Secret from "nish:secret" -> generic class Secret
 import wipe from "nish:secret" -> generic function wipe
 import equalBytes from "nish/bytes" -> function @nish.equalBytes
 import p256PublicKey from "nish/crypto/p256" -> function @nish.p256PublicKey
+import X509Certificate from "nish/crypto/x509" -> struct X509Certificate
 import x509ParseChain from "nish/crypto/x509" -> function @nish.x509ParseChain
 import x509ParseP256PrivateKey from "nish/crypto/x509" -> function @nish.x509ParseP256PrivateKey
 import TlsClientCertificate from "nish/net/tls/client" -> struct TlsClientCertificate
+import Array.prototype.map from "nish/array" -> generic function map
 const TLS_CLIENT_AUTH_FROM: i32 = 0
 function keyIsFor(key: Secret<u8[]>, point: u8[]): boolean -> @nish.keyIsFor
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -33878,21 +33876,26 @@ function keyIsFor(key: Secret<u8[]>, point: u8[]): boolean -> @nish.keyIsFor
   callee +0:28 p256PublicKey -> @nish.p256PublicKey
   callee +4:10 equalBytes -> @nish.equalBytes
 function tlsClientCertificateFromPem(chainPem: string, keyPem: string): TlsClientCertificate | null -> @nish.tlsClientCertificateFromPem [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.x509ParseChain
   escaping: chainPem keyPem
-  calls: nish.TlsClientCertificate.constructor nish.keyIsFor nish.wipe$$Secret$arr.u8 nish.x509ParseChain nish.x509ParseP256PrivateKey nish_alloc_struct nish_array_grow
+  calls: nish.TlsClientCertificate.constructor nish.TlsClientCertificate.sendable nish.TlsClientCertificate.wipe nish.keyIsFor nish.map$$X509Certificate$arr.u8$fn.39.nish.tlsClientCertificateFromPem$arrow0 nish.wipe$$Secret$arr.u8 nish.x509ParseChain nish.x509ParseP256PrivateKey nish_alloc_struct nish_panic_index
   stackSites=1 stackLocals=0
-  local -6:9 chain: u8[][] (const)
-  local -5:7 point: u8[] (let)
-  local -4:14 certificate: X509Certificate (const)
-  callee -4:29 x509ParseChain -> @nish.x509ParseChain
-  local +5:9 key: Secret<u8[]> | null (const)
-  callee +5:36 x509ParseP256PrivateKey -> @nish.x509ParseP256PrivateKey
-  local +9:9 own: TlsClientCertificate | null (const)
-  callee +9:44 keyIsFor -> @nish.keyIsFor
-  callee +9:67 new TlsClientCertificate -> @nish.TlsClientCertificate.constructor
-  callee +10:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +0:9 parsed: X509Certificate[] (const)
+  callee +0:37 x509ParseChain -> @nish.x509ParseChain
+  local +4:9 key: Secret<u8[]> | null (const)
+  callee +4:36 x509ParseP256PrivateKey -> @nish.x509ParseP256PrivateKey
+  local +8:9 own: TlsClientCertificate | null (const)
+  callee +8:44 keyIsFor -> @nish.keyIsFor
+  callee +9:7 new TlsClientCertificate -> @nish.TlsClientCertificate.constructor
+  callee +10:9 map<X509Certificate, u8[], (certificate) => ...> -> @nish.map$$X509Certificate$arr.u8$fn.39.nish.tlsClientCertificateFromPem$arrow0
+  callee +14:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +15:24 TlsClientCertificate.sendable -> @nish.TlsClientCertificate.sendable
+  callee +16:5 TlsClientCertificate.wipe -> @nish.TlsClientCertificate.wipe
+function (certificate) => ...(certificate: X509Certificate): u8[] -> @nish.tlsClientCertificateFromPem$arrow0
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer certificate: size=184 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 module std/net/tls/record-client.ts [package nish]
 import TLS_LEVEL_APPLICATION from "nish/net/tls" -> const TLS_LEVEL_APPLICATION
 import TLS_LEVEL_HANDSHAKE from "nish/net/tls" -> const TLS_LEVEL_HANDSHAKE
@@ -34081,7 +34084,7 @@ function TlsRecordClient.constructor(this: TlsRecordClient, tls: TlsClient): voi
   escaping: tls
   calls: nish.TlsClient.start nish.TlsRecordClient.fail nish.TlsRecordClient.pump nish.TlsRecordProtection.constructor nish.TlsRecordReader.constructor nish.secret$arr.u8 nish_alloc_struct
   pointer this: size=192 writesThrough=true captured=false passedTo=nish.TlsRecordClient.fail#0 nish.TlsRecordClient.pump#0
-  pointer tls: size=216 writesThrough=true captured=true passedTo=nish.TlsClient.start#0
+  pointer tls: size=208 writesThrough=true captured=true passedTo=nish.TlsClient.start#0
   stackSites=0 stackLocals=0
   callee +0:19 new TlsRecordReader -> @nish.TlsRecordReader.constructor
   callee +1:27 new TlsRecordProtection -> @nish.TlsRecordProtection.constructor
@@ -36876,7 +36879,7 @@ function tlsClientVerdict(tls: TlsClient, trust: TlsClientTrust, nowMs: i64): i3
   sharedWrite: via nish.x509ParseCertificate
   escaping: nowMs
   calls: nish.TlsClient.peerCertificates nish.TlsClient.verifyContent nish.TlsClient.verifyScheme nish.TlsClient.verifySignature nish.tlsClientChain nish.tlsVerifyCertificateVerify nish.tlsVerifyKeyUsable nish.x509ParseCertificate
-  pointer tls: size=216 writesThrough=false captured=false passedTo=nish.TlsClient.peerCertificates#0 nish.TlsClient.verifyScheme#0 nish.TlsClient.verifyContent#0 nish.TlsClient.verifySignature#0
+  pointer tls: size=208 writesThrough=false captured=false passedTo=nish.TlsClient.peerCertificates#0 nish.TlsClient.verifyScheme#0 nish.TlsClient.verifyContent#0 nish.TlsClient.verifySignature#0
   pointer trust: size=8 writesThrough=false captured=false passedTo=nish.tlsClientChain#3
   stackSites=0 stackLocals=0
   local +0:9 chain: u8[][] (const)
