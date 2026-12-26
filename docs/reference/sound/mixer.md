@@ -28,18 +28,19 @@ import {
 <scalar-code-group>
 
 ```ts example.ts
-import { gfxStreamNeeds, gfxStreamPush } from "nish/gfx/stream";
 import { SOUND_NOW, SoundWorld } from "nish/sound/mixer";
 
-const world = new SoundWorld();
-const shot = world.add(samples);            // at load
-// Each frame of the game:
-world.listen(x, y, z, fx, fy, fz, 0.0, 1.0, 0.0);
-const voice = world.playAt(shot, 20.0, 0.0, -5.0, 1.0, SOUND_NOW);
-world.moveTo(voice, 21.0, 0.0, -5.0);
-const frames = gfxStreamNeeds();
-world.mix(out, frames);                     // left, right, left, right
-gfxStreamPush(out, frames);
+export const main = (): i32 => {
+  const world = new SoundWorld();
+  const shot = world.add(new Array<f32>(4800));        // at load
+  const out = new Float32Array(256);
+  // Each frame of the game:
+  world.listen(0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0);
+  const voice = world.playAt(shot, 20.0, 0.0, -5.0, 1.0, SOUND_NOW);
+  world.moveTo(voice, 21.0, 0.0, -5.0);
+  world.mix(out, 128);                                 // left, right, left, right
+  return 0;
+};
 ```
 
 </scalar-code-group>
@@ -47,10 +48,10 @@ gfxStreamPush(out, frames);
 <scalar-callout type="info">
 
 A `SoundWorld` owns every sound of a game and plays up to 256 of them at a
-time, and up to 64 are heard, by how loud they are. Each has a place, and what reaches the ears
-follows from it: how loud and how dull it is from the distance, how late it
-arrives and how its pitch bends from the time the sound takes to travel, and
-where it seems to be from what `nish/sound/ears` knows of a head.
+time. The 64 loudest are heard. Each has a place, and what reaches the ears
+follows from it. The distance sets how loud and how dull it is, the time the
+sound takes to travel sets how late it arrives and how its pitch bends, and
+`nish/sound/ears` gives it the direction it seems to come from.
 
 </scalar-callout>
 
@@ -78,8 +79,9 @@ allocates" pins it on the emitted IR. No work in `mix` grows with the bank.
 Nothing here fails. A sound that does not fit is `SOUND_NO_SOUND`, a voice
 that cannot play is `SOUND_NO_VOICE`, and every call takes either and does
 nothing. `refused` counts the voices. A voice that has ended is the same as
-none, even when another has taken its place since. Every index is guarded by
-a length test, so a `--deny-panics` program can call all of it.
+none, even when others have taken its place since. Its number is given out
+again once 4,194,304 others have had that place. Every index is guarded by a
+length test, so a `--deny-panics` program can call all of it.
 
 Pure: no capability, no I/O and no clock but its own count of frames.
 
@@ -101,7 +103,7 @@ class SoundWorld
 | `duck(bus: i32, under: i32, depth: f64): void` | Turn a bus down while another is loud, as music goes down under a fight. It is all the way down when the other peaks at a tenth of full scale. Most of the way down takes about 30 ms, and most of the way back about a second. |
 | `fadeBus(bus: i32, volume: f64, frames: f64): void` | Bring a bus to a volume. |
 | `fadeLayer(layer: i32, gain: f64, frames: f64): void` | Bring a layer of the music to a gain. The notes that sound already go with it. |
-| `headphones(on: boolean): void` | Choose between headphones and speakers. Headphones, which a world starts with, use the ears. Speakers only share a sound out between left and right, because the listener's own ears do the rest. The mix dips for a few milliseconds as it changes. |
+| `headphones(on: boolean): void` | Choose between headphones and speakers. Headphones, which a world starts with, use the ears. Speakers only share a sound out between left and right, because the listener's own ears do the rest. The mix dips for a few milliseconds as it changes, unless nothing has been mixed yet. |
 | `heard(): i32` | How many voices were heard in the last block, without the ones on their way out. |
 | `listen(x: f64, y: f64, z: f64, fx: f64, fy: f64, fz: f64, ux: f64, uy: f64, uz: f64): void` | Put the listener somewhere, looking some way. Call it once a step of the game. The first call takes hold at once, and later ones over about the time since the call before, so the world does not turn in jerks. After a gap of more than a tenth of a second it takes about 20 ms. A call with a place or a direction that is not one is ignored. |
 | `liveHeld(voice: i32): i32` | How many frames a live voice has been given and has not played. |
@@ -109,14 +111,14 @@ class SoundWorld
 | `moveTo(voice: i32, x: f64, y: f64, z: f64): void` | Move a voice. Call it once a step of the game for each that moves, and it glides there over about the time since the call before, or about 20 ms after a gap of more than a tenth of a second. Its pitch bends as its speed asks. A move at half the speed of sound or more is taken for a jump from one place to another, and does not bend it. |
 | `now(): f64` | The clock: how many frames have been mixed. The next `mix` starts on it. |
 | `occlude(voice: i32, amount: f64): void` | Put something between a voice and the listener. The voice gets quieter and duller together, by up to 18 dB and down to a cutoff of 400 Hz. |
-| `playAt(sound: i32, x: f64, y: f64, z: f64, volume: f64, startFrame: f64): i32` | Play a sound at a place.<br><br>What is heard starts when it arrives: the distance over 343 metres a second, less the lead that `setLead` sets. The start is exact to the frame while fewer than 64 voices are heard, with those still dying away counted, though the ears add up to 34 frames, 0.7 ms, of their own. A voice that has to wait for another to give way comes in a few milliseconds late. |
+| `playAt(sound: i32, x: f64, y: f64, z: f64, volume: f64, startFrame: f64): i32` | Play a sound at a place.<br><br>What is heard starts when it arrives: the distance over 343 metres a second, less the lead that `setLead` sets. The start is exact to the frame while fewer than 64 voices are heard, with those still dying away counted, though the ears add up to 34 frames, 0.7 ms, of their own.<br><br>A sound that has to wait for another to give way comes in a few milliseconds late, and starts from its first sample. One from `addLoop` keeps its time instead, and fades in where it would have been. |
 | `playing(voice: i32): boolean` | Whether a voice still plays, heard or not. One that waits for its start does. |
 | `playLive(x: f64, y: f64, z: f64, volume: f64): i32` | Start a voice at a place that plays the blocks it is given. It goes to the ambience bus. It has no travel time and no Doppler. |
 | `playNote(sound: i32, layer: i32, startFrame: f64, rate: f64, gain: f64, pan: f64): i32` | Play a sound with no place, at a pitch. It goes to the music bus. For a sound of a menu, pass `SOUND_NO_LAYER` and move it with `setBus`. |
 | `pushLive(voice: i32, block: readonly f32[], frames: i32): i32` | Give a live voice more to play.<br><br>A voice that runs out dies away until it is given more, so keep it ahead: push what the next `mix` takes, before it. |
 | `refused(): i32` | How many plays have been answered with `SOUND_NO_VOICE`. |
 | `setBus(voice: i32, bus: i32): void` | Move a voice to another bus. Do it straight after the play, because the change is at once. |
-| `setLead(frames: f64): void` | Say how far ahead of the ears the mix is made. A sound that has a way to travel starts that much sooner, so it is not late twice. It holds for the voices that are started after it. |
+| `setLead(frames: f64): void` | Say how far ahead of the ears the mix is made. A sound that has a way to travel starts that much sooner, so it is not late twice. It holds for the voices that start after it. |
 | `setPriority(voice: i32, priority: i32): void` | Say how much a voice matters when more than 64 could be heard. A voice gives way to one of a higher priority however loud it is, and to a louder one of its own. One that has been playing unheard has to be half as loud again, so that two of much the same loudness do not take turns. |
 | `setVolume(voice: i32, volume: f64): void` | Change the volume of a voice. |
 | `stop(voice: i32): void` | Stop a voice. It dies away in 5 ms, and its handle is dead at once. |

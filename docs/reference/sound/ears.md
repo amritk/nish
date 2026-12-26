@@ -18,15 +18,21 @@ import {
 ```ts example.ts
 import { Ear, EAR_HISTORY, EAR_SPARE, Ears } from "nish/sound/ears";
 
-const ears = new Ears();             // once: it is the table
-const right = new Ear();
-const left = new Ear();
-// `line` holds EAR_HISTORY samples of what came before, then the block,
-// then EAR_SPARE zeros.
-right.aim(ears, x, y, z);            // +x right, +y up, -z ahead
-left.aim(ears, -x, y, z);            // the same ear, in a mirror
-right.add(line, EAR_HISTORY, outRight, 128);
-left.add(line, EAR_HISTORY, outLeft, 128);
+export const main = (): i32 => {
+  const ears = new Ears();             // once: it is the table
+  const right = new Ear();
+  const left = new Ear();
+  const line = new Array<f32>(EAR_HISTORY + 128 + EAR_SPARE);
+  const outRight = new Array<f32>(128);
+  const outLeft = new Array<f32>(128);
+  // `line` holds EAR_HISTORY samples of what came before, then the block,
+  // then EAR_SPARE zeros.
+  right.aim(ears, 1.0, 0.0, -1.0);     // +x right, +y up, -z ahead
+  left.aim(ears, -1.0, 0.0, -1.0);     // the same ear, in a mirror
+  right.add(line, EAR_HISTORY, outRight, 128);
+  left.add(line, EAR_HISTORY, outLeft, 128);
+  return 0;
+};
 ```
 
 </scalar-code-group>
@@ -70,10 +76,19 @@ work, and the code is our own:
 - The shade of the head is the one-pole, one-zero filter of C. P. Brown and
   R. O. Duda, "A Structural Model for Binaural Sound Synthesis" (IEEE
   Transactions on Speech and Audio Processing, 1998).
-- The folds of the ear are the five echoes of that paper. The paper only
-  covers sounds ahead, so two changes here are ours: the echoes grow weaker
-  towards the back, and a shelf shades the top of a sound from behind, as
-  the flap of the ear does.
+- The folds of the ear are the five echoes of that paper, with changes.
+
+Those changes are ours, and nobody has tested them on listeners:
+
+- The echoes grow weaker towards the back, and a shelf shades the top of a
+  sound from behind, as the flap of the ear does. The paper only covers
+  sounds ahead.
+- The delay of an echo depends on height alone: it goes by the sine of half
+  the angle from straight up. The paper also makes it depend on how far round
+  the sound is, and gives the first echo a swing of its own. Leaving that out
+  makes straight above and straight below one filter each.
+- A filter is 20 samples long, so the fifth echo is left out for a sound more
+  than about 36 degrees below the ears, where it would come later than that.
 
 Sounds are 48,000 samples a second. Making an `Ears` or an `Ear` allocates,
 and nothing else does. The suite's "nish/sound/mixer: only set-up allocates"

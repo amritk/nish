@@ -1,0 +1,1 @@
+this call of `read` through `Dyn<Reader>` can reach `Keeps.read`, which keeps `p`, and `Reads.read`, which does not, so whichever class runs, the call would allocate `p` in the arena; `Keeps.read` is in the set through `r = new Keeps()` (nl2938_dyn_escape_join.ts:37): call `Keeps.read` on its own class, or keep that class out of the `Dyn` this call reads

@@ -1,0 +1,1 @@
+Parameter `s` of `declare function c_area` is Dyn<Shape>, and a declared C function takes scalars, `CPtr`, a `string` it borrows as `const char *` and a `u8[]`, `u16[]`, `u32[]`, `i32[]` or `f32[]` buffer followed by its `u64` count, or a `declare class` it borrows by pointer

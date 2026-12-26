@@ -296,35 +296,46 @@ export const gfxMat4AllocSections = () => {
   if (!picks("gfxMat4Alloc")) {
     return
   }
-  // --- nish/gfx/mat4: no function allocates ---
-  // std/gfx/mat4.ts says its seven functions allocate nothing on any path. This
-  // reads the module's IR as tests/link/gfx_mat4 compiles it: every `call` there
-  // must be an LLVM intrinsic or a function the module itself defines, so a call
-  // into the runtime (an allocation is one) fails it, by name.
-  if (!only || "gfx_mat4_alloc".includes(only)) {
+  // --- nish/gfx/mat4, quat, cull, ray and ease: no function allocates ---
+  // Each of the five says no function of it allocates on any path. This reads
+  // each module's IR as tests/link/gfx_math compiles it: every `call` there must
+  // be an LLVM intrinsic, a function the module itself defines, or one of the
+  // runtime's named for it below, so a call into the rest of the runtime (an
+  // allocation is one) fails it, by name.
+  if (!only || "gfx_mat4_alloc".includes(only) || only === "gfx_math") {
     const dir = path.join(buildDir, "gfx_mat4_alloc") + path.sep
     fs.rmSync(dir, { recursive: true, force: true })
     const built = spawnNish(
-      [path.join(root, "tests", "link", "gfx_mat4", "main.ts"), "--deny-panics", "-o", dir],
+      [path.join(root, "tests", "link", "gfx_math", "main.ts"), "--deny-panics", "-o", dir],
       {
         cwd: root,
         encoding: "utf8",
       }
     )
-    const ll = path.join(dir, "mat4.ll")
-    const ir = built.status === 0 && fs.existsSync(ll) ? fs.readFileSync(ll, "utf8") : ""
-    const defined = new Set([...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\(/gm)].map((m) => m[1]))
-    const called = [...new Set([...ir.matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)].map((m) => m[1]))]
-    const outside = called.filter((name) => !name.startsWith("llvm.") && !defined.has(name))
-    const exported = ["Identity", "Perspective", "LookAt", "Multiply", "Translate", "Scale", "RotateY"]
-    const missing = exported.filter((name) => !defined.has(`nish.mat4${name}`))
-    check(
-      "nish/gfx/mat4: no function allocates",
-      ir !== "" && missing.length === 0 && called.length > 0 && outside.length === 0,
-      ir === ""
-        ? shown(built)
-        : `not defined in mat4.ll: ${missing.join(", ") || "none"}; calls that leave the module: ${outside.join(", ") || "none"}`
-    )
+    // What of the runtime each module may call. ease's are `Math.floor` and the
+    // constructor that hands it libm's: a rounding instruction, and three stores
+    // into static storage (runtime/runtime-simd.c).
+    const allowed = { mat4: [], quat: [], cull: [], ray: [], ease: ["nish_floor", "nish_round_init"] }
+    for (const [module, runtime] of Object.entries(allowed)) {
+      const ll = path.join(dir, `${module}.ll`)
+      const ir = built.status === 0 && fs.existsSync(ll) ? fs.readFileSync(ll, "utf8") : ""
+      const defined = new Set([...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\(/gm)].map((m) => m[1]))
+      const called = [...new Set([...ir.matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)].map((m) => m[1]))]
+      const outside = called.filter(
+        (name) => !name.startsWith("llvm.") && !defined.has(name) && !runtime.includes(name)
+      )
+      // The source's own exports, so a function added to the module is named here.
+      const source = fs.readFileSync(path.join(root, "std", "gfx", `${module}.ts`), "utf8")
+      const exported = [...source.matchAll(/^export const (\w+)/gm)].map((m) => m[1])
+      const missing = exported.filter((name) => !defined.has(`nish.${name}`))
+      check(
+        `nish/gfx/${module}: no function allocates`,
+        ir !== "" && exported.length > 0 && missing.length === 0 && called.length > 0 && outside.length === 0,
+        ir === ""
+          ? shown(built)
+          : `${exported.length} exports; not defined in ${module}.ll: ${missing.join(", ") || "none"}; calls that leave the module: ${outside.join(", ") || "none"}`
+      )
+    }
   }
   // --- nish/sound/parts: only a constructor allocates ---
   // A game calls these parts for every block it plays, so std/sound/parts.ts says a
