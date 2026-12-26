@@ -269,6 +269,17 @@ forall (s: string /* 4096..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTU
 ~~~
 
 ~~~ ts-property
+// P-ROUND-TRIP-MANY-LONG covers R-DEFLATE, R-INFLATE — the same for a text where most of the characters it uses are so rare that they take a code of 15 bits, which gives that code length itself a code of one bit
+// samples: 10
+forall (p: string /* 2734..2734 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrst" */, q: string /* 2699..2699 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrs" */, r: string /* 2664..2664 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqr" */, s: string /* 2663..2663 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqr" */, t: string /* 1882..1882 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTmnopqr" */, u: string /* 1811..1811 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTmnop" */, v: string /* 1740..1740 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTnp" */, w: string /* 107..107 "n" */, level: i32 /* 4..9 */) =>
+  {
+    const d = utf8(p).concat(utf8(q)).concat(utf8(r)).concat(utf8(s)).concat(utf8(t)).concat(utf8(u)).concat(utf8(v)).concat(utf8(w)).concat(xor(utf8("#%&')*+-./1235679:;=>?ABCEFGIJKMNOQRSUVWYZ[]^_abcefgi"), fill(128, 53)))
+    const e = deflateCompress(d, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+  }
+~~~
+
+~~~ ts-property
 // P-ROUND-TRIP-HIGH-BIT covers R-DEFLATE, R-INFLATE — the same for a text that comes back with only the high bit of its last byte changed
 // samples: 200
 forall (s: string /* 3..24 "abcdefgh" */, c: i32 /* 0..127 */, level: i32 /* 1..9 */) =>
