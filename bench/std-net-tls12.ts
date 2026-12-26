@@ -4,9 +4,9 @@
 // SHA-384 in turn. A round derives the extended master secret, both directions'
 // keys and both Finished verify_data, then seals a Finished-sized handshake
 // record and two 256-byte application_data records and opens them on a peer
-// with the same key. Every key and input is fixed. The count includes the HMAC
-// and the AEAD, as a connection's does. It prints a sum over what it derived
-// and opened.
+// with the same key. The inputs change by round but never by run. The count
+// includes the HMAC and the AEAD, as a connection's does. It prints a sum over
+// the verify_data, the lengths sealed and opened, and one opened byte a round.
 import {
   TLS12_ECDHE_RSA_AES_128_GCM_SHA256,
   TLS12_ECDHE_RSA_AES_256_GCM_SHA384,
