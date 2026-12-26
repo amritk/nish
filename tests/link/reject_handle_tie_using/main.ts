@@ -17,9 +17,6 @@ class Dev {
   constructor() {
     this.p = dev_open()
   }
-  raw(): CPtr {
-    return this.p
-  }
   fill(desc: Desc): void {
     desc_set(desc, this.p)
   }
@@ -75,23 +72,25 @@ const insideAnObject = (): void => {
   using made = new Made(box.desc)
 }
 
-const aField = (): void => {
+const byAnAssignment = (): void => {
   const desc = new Desc()
+  const box = new Box(new Desc())
   {
-    using dev = new Dev()
-    desc.dev = dev.raw()
-  }
-  using made = new Made(desc)
-}
-
-const fromAnArray = (): void => {
-  const descs = [new Desc()]
-  for (const desc of descs) {
     using dev = new Dev()
     dev.fill(desc)
   }
-  for (const desc of descs) {
-    using made = new Made(desc)
+  box.desc = desc
+  using made = new Made(box.desc)
+}
+
+const fromAnArray = (): void => {
+  const boxes = [new Box(new Desc())]
+  for (const box of boxes) {
+    using dev = new Dev()
+    dev.fill(box.desc)
+  }
+  for (const box of boxes) {
+    using made = new Made(box.desc)
   }
 }
 
@@ -127,6 +126,17 @@ const onePassFills = (): void => {
   }
 }
 
+/** Two instances of one body are one mistake. */
+const inAGeneric = <T>(value: T): T => {
+  const desc = new Desc()
+  {
+    using dev = new Dev()
+    dev.fill(desc)
+  }
+  using made = new Made(desc)
+  return value
+}
+
 export const main = (): i32 => {
-  return 0
+  return inAGeneric(true) ? inAGeneric(0) : 1
 }

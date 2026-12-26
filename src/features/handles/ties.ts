@@ -112,7 +112,7 @@ class TieWalk {
   opened: Opened[]
   /** The declarators of `opened`. */
   usings: Node[]
-  /** The loop bodies and the arrows, which may run again and find what the last run left. */
+  /** The loop bodies, whose next pass may find what the last one left. */
   repeats: Node[]
   holders: Holder[]
   ties: Tie[]
@@ -202,18 +202,15 @@ const spans = (region: Node, at: i32): boolean => region.start <= at && at < reg
  * Whether the `using` being checked may open from `opened` once that has
  * closed, through a pointer that lasts from `since` on. It may when the block
  * of `opened` ends first, and when a loop runs both again while the pointer
- * stays. An arrow runs when it is called, so what it finds from outside is any
- * of what was ever put there.
+ * stays. No arrow opens a `using`, so a body runs in the order it is written
+ * but for its loops.
  */
 const closedByThen = (walk: TieWalk, opened: Opened, since: i32): boolean => {
   if (opened.start < walk.bound && !spans(opened.block, walk.bound)) {
     return true
   }
   return walk.repeats.some(
-    (repeat) =>
-      spans(repeat, walk.bound) &&
-      !spans(repeat, since) &&
-      (repeat.kind === NodeKind.Arrow || spans(repeat, opened.start))
+    (repeat) => spans(repeat, walk.bound) && !spans(repeat, since) && spans(repeat, opened.start)
   )
 }
 
@@ -396,8 +393,7 @@ const reach = (walk: TieWalk, node: Node, into: Reach): void => {
   if (node.kind === NodeKind.Ident && type >= 0) {
     const holder = holderOf(walk, walk.localOf(node))
     reachGroup(walk, holder === null ? SHARED : holder.group, holdsPointers(walk, type), into)
-  } else if (node.kind === NodeKind.This || node.kind === NodeKind.Arrow) {
-    // What an arrow is given is whatever its caller has.
+  } else if (node.kind === NodeKind.This) {
     reachGroup(walk, SHARED, true, into)
   }
   // The name a call or a `new` is of holds nothing, unless it is a function's value.
@@ -495,13 +491,13 @@ const noteDeclarator = (walk: TieWalk, decl: Node, value: Node, first: boolean):
   tieBinding(walk, local, value)
 }
 
-/** Notes `node` when what is under it may run more than once: an arrow, or a loop, whose head's names last through it. */
+/** Notes the part of a loop `node` that runs on each pass: the names its head declares last through all of them. */
 const noteRepeat = (walk: TieWalk, node: Node): void => {
   if (node.kind === NodeKind.For) {
     walk.repeats.push(node.children[3])
   } else if (node.kind === NodeKind.ForOf) {
     walk.repeats.push(node.children[2])
-  } else if (node.kind === NodeKind.While || node.kind === NodeKind.Do || node.kind === NodeKind.Arrow) {
+  } else if (node.kind === NodeKind.While || node.kind === NodeKind.Do) {
     walk.repeats.push(node)
   }
 }
@@ -682,8 +678,9 @@ const buildsHandle = (program: CheckedProgram, table: TypeTable, sig: FunctionSi
 
 /**
  * Every handle of `program` that would close after one it was opened from.
- * Run over a module `handleFindings` found nothing in. No generic function or
- * class opens a handle, so no body here is an instance.
+ * Run over a module `handleFindings` found nothing in. A generic body gives no
+ * handle back but may hold a `using`, so each instance is walked over its own
+ * tables, and `checkLender` keeps a finding once.
  */
 export const handleTies = (program: CheckedProgram, table: TypeTable): HandleFinding[] => {
   const out: HandleFinding[] = []
@@ -700,6 +697,10 @@ export const handleTies = (program: CheckedProgram, table: TypeTable): HandleFin
     if (!builds && !hasUsing(body)) {
       continue
     }
+    const instance = sig.instance
+    if (instance !== null) {
+      program.enterInstance(instance)
+    }
     const built: StructInfo | null = builds && sig.role === ROLE_CONSTRUCTOR ? sig.owner : null
     const walk = new TieWalk(program, table, out, body, built)
     settleTies(walk)
@@ -708,6 +709,9 @@ export const handleTies = (program: CheckedProgram, table: TypeTable): HandleFin
       checkWrites(walk, built)
     } else if (builds) {
       checkReturns(walk, body)
+    }
+    if (instance !== null) {
+      program.leaveInstance()
     }
   }
   return out
