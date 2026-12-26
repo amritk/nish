@@ -169,7 +169,7 @@ export const NISHGFX_STEP_VERTEX: i32 = 1
 export const NISHGFX_STEP_INSTANCE: i32 = 2
 /** The nearest texel. */
 export const NISHGFX_FILTER_NEAREST: i32 = 0
-/** The four nearest texels, weighted. */
+/** The four nearest texels, weighted, of the two nearest levels where a texture has levels. */
 export const NISHGFX_FILTER_LINEAR: i32 = 1
 /**
  * A comparison sampler: how much of the four nearest depths the reference is
@@ -917,8 +917,9 @@ export declare function nishgfx_texture_release(texture: NishGfxTexture): void
  *
  * @param device the device it lives on
  * @param filter NISHGFX_FILTER_NEAREST or NISHGFX_FILTER_LINEAR, for
- * magnifying and minifying both, or NISHGFX_FILTER_COMPARE to compare a
- * depth texture with a reference, linearly
+ * magnifying, minifying and between the levels of a texture that has them,
+ * or NISHGFX_FILTER_COMPARE to compare a depth texture with a reference,
+ * linearly
  * @returns the sampler, or null for another filter or when the device answers
  * none
  */
