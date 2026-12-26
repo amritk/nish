@@ -242,8 +242,9 @@ const causes = (): i32 => {
   const next: P = { a: 21 };
   const left = new Bad([{ a: 20 }]);
   const right = new Bad([next]);
-  const seen: Bad | null = findCause(left.wrap(Code.Load, "left"));
-  const other: Bad | null = findCause(right.wrap(Code.Load, "right").withContext("k", "v"));
+  const seen: Bad | null = findCause(Failure.from(left, Code.Load, "left"));
+  const wrapped = Failure.from(right, Code.Load, "right").wrap(Code.Load, "again");
+  const other: Bad | null = findCause(wrapped.withContext("k", "v"));
   if (seen === null || other === null) {
     return 1;
   }

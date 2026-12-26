@@ -11008,8 +11008,10 @@ well, since a caller may pass the same one twice
 array of arrays (`reject_arr_ref_alias_grid_params`).
 
 The parameter of a built-in's callback is not one of those: it is what the
-built-in passes it, unless the body does not show what that is. Arrays that
-nothing in the function joins stay apart (`arr_ref_unrelated`).
+built-in passes it, unless the body does not show what that is. An array that
+comes from the list of what is not covered, below, stays not covered when a
+callback is handed it. Arrays that nothing in the function joins stay apart
+(`arr_ref_unrelated`).
 
 The rule rejects some programs that would have been safe — a call is taken to
 mutate every mutable array it is handed, because whether the callee pushes is a
@@ -11032,8 +11034,8 @@ Nothing else gives a second name (CG-18). These are not covered:
   library or a `nish:` module: what it stores, returns or hands to a callback;
 - a method of any class but `Map` and `Set`, in the same way;
 - a function passed by its name as a callback;
-- an array that `this`, or a parameter that is an object, a union or a
-  `Result`, holds and another parameter may also name.
+- an array that `this`, or a parameter that is an object, an array of objects,
+  a `Map`, a union or a `Result`, holds and another parameter may also name.
 
 ### Fixed-length array fields are stored inline
 
