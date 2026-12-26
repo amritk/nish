@@ -1,0 +1,2 @@
+`r` refers to an element of `res.value`, and `c.value.push(...)` may move or reuse that storage
+index `res.value` again afterwards rather than holding the element across it

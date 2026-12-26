@@ -362,7 +362,18 @@ export const main = (): i32 => {
 An array of arrays is written `i32[][]`. An array of an `interface` type
 that no class implements stores the records themselves back to back, which
 is why holding one of its elements across a `push` onto the same array is
-refused. An array of class instances, of an interface some class implements,
+refused.
+
+A second name for the array counts too: after `const qs = ps`, an
+element of `ps` cannot be held across `qs.push(...)`, and two parameters of
+one element type are treated as the same array. So are `xs` and `ys` after
+`const pick = c ? xs : ys`, and the array fields of two objects pushed into one
+array. A literal, a `Map`, a `Set` or a `Result` that holds the array gives it a
+second name too. A function or constructor you call by its name does not, so
+what one returns or keeps is not checked. Index the array again after the
+`push`, or copy the fields you need out first.
+
+An array of class instances, of an interface some class implements,
 or of a `T | null` holds a pointer to each element instead
 ([Arrays of records are contiguous](../../reference/language/expressions.md#arrays-of-records-are-contiguous)).
 

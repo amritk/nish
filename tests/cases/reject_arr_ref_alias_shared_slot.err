@@ -1,0 +1,2 @@
+`r` refers to an element of `head.cells`, and `body.cells.push(...)` may move or reuse that storage
+index `head.cells` again afterwards rather than holding the element across it

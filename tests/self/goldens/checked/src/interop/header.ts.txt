@@ -89,6 +89,24 @@ function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
+function some<ArrayPlace, (other) => ...>(xs: readonly ArrayPlace[], pred: void): boolean -> @nish.some$$ArrayPlace$fn.19.holdsClassOf$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via holdsClassOf$arrow0
+  calls: holdsClassOf$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (other) => ... -> @holdsClassOf$arrow0
+function some<ArrayPlace, (left) => ...>(xs: readonly ArrayPlace[], pred: void): boolean -> @nish.some$$ArrayPlace$fn.24.RefWalk.sameArray$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via RefWalk.sameArray$arrow0
+  calls: RefWalk.sameArray$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (left) => ... -> @RefWalk.sameArray$arrow0
 function filter<string, (via) => ...>(xs: readonly string[], pred: void): string[] -> @nish.filter$str$fn.17.dynWideSet$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: dynWideSet$arrow0 nish_array_grow

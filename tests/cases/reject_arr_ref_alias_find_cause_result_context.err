@@ -1,0 +1,2 @@
+`r` refers to an element of `res.error.ps`, and `g.ps.push(...)` may move or reuse that storage
+index `res.error.ps` again afterwards rather than holding the element across it

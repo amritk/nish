@@ -786,17 +786,65 @@ argument, element or property before a later one that pushes to its array,
 into an element whose right side does, `ps[0].x = grow(ps)` (NL2848,
 `reject_element_store_moves`).
 
+A second name for the *array* counts as the array
+(`tests/cases/reject_arr_ref_alias_*`). After `const qs = ps`, a reference into
+`ps` may not be held across `qs.push(...)`, nor one into `qs` across
+`ps.push(...)`.
+
+The names a function's own body gives an array are followed: a
+`const`, a `let` or an assignment (`qs = ps`, `o.ps = ps`), either side of
+`c ? ps : os` or `m ?? os`, a field (`const qs = this.ps`), a destructured
+field, a store into a slot (`grid[0] = ps`), an object or array literal
+(`{ ps }`, `{ ...o }`, `[ps]`), and the variable of a `for ... of` over an
+array, a `Set` or a `Map`'s `keys()` or `values()`. A union, a `T | null` and a
+`Result` are followed as the arrays and objects inside them are.
+
+So is every built-in that keeps or answers what it is given:
+
+- an array's `push`, `pop`, `slice`, `sort`, `filter` and `map`;
+- a `Map`'s `set`, `get`, `keys` and `values`, and a `Set`'s `add`, `keys` and
+  `values`;
+- `Ok` and `Err`, and a `Result`'s `value`, `error`, `context`, `expect`,
+  `orReturn` and `unwrapOr`;
+- the cause of a `new Error`, `wrap`, `withContext` and `withTime`, and
+  `findCause`;
+- `lend` of `nish:async`;
+- the parameters of an arrow written as the argument of `forEach`, `map`,
+  `filter`, `some`, `every`, `findIndex` or `sort`.
+
+When the body shows that `a` and `b` may be one object, `a.ps` and `b.ps` are
+one array. All the slots of one array are taken to be one value, so two
+separate objects pushed into one array make their array fields one array
+(`reject_arr_ref_alias_shared_slot`), and `const pick = c ? xs : ys` makes `xs`
+and `ys` one. Two parameters with one element type are taken to be one array as
+well, since a caller may pass the same one twice
+(`reject_arr_ref_alias_params`), and so is a slot of a parameter that is an
+array of arrays (`reject_arr_ref_alias_grid_params`). Arrays that nothing in
+the function joins stay apart (`arr_ref_unrelated`).
+
 The rule rejects some programs that would have been safe — a call is taken to
 mutate every mutable array it is handed, because whether the callee pushes is a
 whole-program question the checker does not answer. `readonly T[]` is how a
-signature promises it does not.
+signature promises it does not. A second name likewise counts for the whole
+body, wherever it is given and whatever the variable holds by then
+(`reject_arr_ref_alias_loop`): a variable of its own for the other array keeps
+the two apart.
 
 It also misses a push the call is not handed the array for: a method that
 pushes to `this.ps`, called while a reference into `this.ps` is held, or a
-call handed an object that holds the array. A field store into the element
-is safe whichever way (`tests/cases/cg_sec_element_store_moves`); a held
+call handed an object, or an array of arrays, that holds the array. A field
+store into the element is safe whichever way (`tests/cases/cg_sec_element_store_moves`); a held
 reference read afterwards is not yet refused
 ([codegen.md](../../security/codegen.md), CG-15).
+
+Nothing else gives a second name (CG-18). These are not covered:
+
+- any other function or constructor called by its name, in the program, the
+  library or a `nish:` module: what it stores, returns or hands to a callback;
+- a method of any class but `Map` and `Set`, in the same way;
+- a function passed by its name as a callback;
+- an array that `this`, or a parameter that is an object, a union or a
+  `Result`, holds and another parameter may also name.
 
 ## Fixed-length array fields are stored inline
 

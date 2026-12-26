@@ -1,0 +1,2 @@
+`r` refers to an element of `u.ps`, and `v.ps.push(...)` may move or reuse that storage
+index `u.ps` again afterwards rather than holding the element across it
