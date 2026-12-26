@@ -1,0 +1,42 @@
+ok first lead
+ok first lead is 32 ms
+ok needs the whole lead
+ok lead after 1
+ok lead after 2
+ok lead after 3
+ok lead after 4
+ok lead after 5
+ok lead after 6
+ok lead at its limit
+ok needs at the limit
+ok lead stays there
+ok underruns read back
+ok no frames
+ok negative frames
+ok past the samples
+ok past the queue
+ok refused
+ok nothing queued
+ok three frames
+ok sample 0
+ok sample 1
+ok sample 2
+ok sample 3
+ok sample 4
+ok sample 5
+ok needs a whole block
+ok needs one block for one frame
+ok needs none
+ok fills the queue
+ok one frame more
+ok wraps
+ok last of the ring
+ok first of the ring
+ok second of the ring
+ok running
+ok stopped
+ok closed once
+ok all taken
+ok none held
+ok needs the lead again
+ok no underrun

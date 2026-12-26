@@ -333,6 +333,12 @@ export const WALL_BRICK_W: f64 = 20.0
 export const WALL_BRICK_H: f64 = 8.0
 export const WALL_TOP: f64 = 6.0
 
+/** The world x of the centre of a wall brick in column `col`. */
+export const wallBrickX = (col: i32): f64 => (toF64(col) + 0.5) * WALL_BRICK_W
+
+/** The world y of the centre of a wall brick in row `row`. */
+export const wallBrickY = (row: i32): f64 => WALL_TOP + (toF64(row) + 0.5) * WALL_BRICK_H
+
 /** The steps a knocked-out brick stays away before it grows back: 4 s and up to 2 s more. */
 const REGROW_STEPS: i32 = 480
 /**
@@ -1054,8 +1060,8 @@ const knock = (menu: BreakMenu, cell: i32): void => {
     return
   }
   menu.wallAway[cell] = REGROW_STEPS + menuRandom(menu, 0, regrowSpread())
-  const cx: f64 = (toF64(cell % WALL_COLS) + 0.5) * WALL_BRICK_W
-  const cy: f64 = WALL_TOP + (toF64(cell / WALL_COLS) + 0.5) * WALL_BRICK_H
+  const cx: f64 = wallBrickX(cell % WALL_COLS)
+  const cy: f64 = wallBrickY(cell / WALL_COLS)
   const colour: i32 = rasterAdd(wallColour(cell / WALL_COLS), 0x303030)
   const count: i32 = menu.settings.effects === 0 ? 2 : 8
   for (let i: i32 = 0; i < count; i++) {
@@ -1267,9 +1273,22 @@ const itemsFade = (menu: BreakMenu, time: f64, alpha: f64): f64 => {
   return fadeIn * (1.0 - out)
 }
 
-/** A wall row's face: the rainbow, dimmed well back so the menu reads over it; `break-intro.ts` lays the same wall. */
+/** A wall row's face: the rainbow, dimmed well back so the menu reads over it; `intro.ts` lays the same wall. */
 export const wallColour = (row: i32): i32 =>
   rasterDim(rasterHue((toF64(row) / toF64(WALL_ROWS)) * 0.6 + 0.55), 0.3)
+
+/**
+ * Wall brick `cell`, counted row by row from the top, at `size` of its full
+ * size about its centre. The intro's last frame is the menu's first, so both
+ * draw the wall through this.
+ */
+export const drawWallBrick = (view: View, cell: i32, size: f64, colour: i32): void => {
+  const w: f64 = (WALL_BRICK_W - 1.0) * size
+  const h: f64 = (WALL_BRICK_H - 1.0) * size
+  const cx: f64 = wallBrickX(cell % WALL_COLS)
+  const cy: f64 = wallBrickY(cell / WALL_COLS)
+  bevelBrick(view, cx - w / 2.0, cy - h / 2.0, w, h, colour)
+}
 
 /** The attract wall: every brick there, and returning ones growing from their centre. */
 const menuDrawWall = (menu: BreakMenu, view: View, alpha: f64): void => {
@@ -1283,12 +1302,7 @@ const menuDrawWall = (menu: BreakMenu, view: View, alpha: f64): void => {
     if (grown <= 0.0) {
       continue
     }
-    const size: f64 = outCubic(grown)
-    const w: f64 = (WALL_BRICK_W - 1.0) * size
-    const h: f64 = (WALL_BRICK_H - 1.0) * size
-    const cx: f64 = (toF64(i % WALL_COLS) + 0.5) * WALL_BRICK_W
-    const cy: f64 = WALL_TOP + (toF64(i / WALL_COLS) + 0.5) * WALL_BRICK_H
-    bevelBrick(view, cx - w / 2.0, cy - h / 2.0, w, h, wallColour(i / WALL_COLS))
+    drawWallBrick(view, i, outCubic(grown), wallColour(i / WALL_COLS))
   }
 }
 

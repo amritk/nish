@@ -12,6 +12,9 @@ const P256_MODULES = /^define [^\n]*@nish\.(P256|p256)/m
 /** The module that defines Ed25519. */
 const ED25519_MODULES = /^define [^\n]*@nish\.(Ed25519|ed25519)/m
 
+/** The module that defines X25519. */
+const X25519_MODULES = /^define [^\n]*@nish\.x25519/m
+
 /** The modules that define HMAC, HKDF, SHA-2, the TLS schedule and record layer, or QUIC packet protection. */
 const HELD_DERIVE_MODULES = /^define [^\n]*@nish\.(Hmac|hmac|Hkdf|hkdf|Sha|sha|Tls|tls|quic)/m
 
@@ -290,6 +293,18 @@ export const wipeChecks = [
       ["nish.ed25519PublicKeyExposed", 26],
       ["nish.ed25519SignExposed", 38],
     ],
+  },
+  // `nish/crypto/x25519` (ECC-15). The one root is 16: the clamped scalar, 1,
+  // and the five-limb ladder's fifteen field elements, which `opt` inlines into
+  // it. The root is compiled for x86-64, where `mulHighIsNative()` is true, so
+  // the ten-limb ladder is no part of it and this check does not read that
+  // ladder's own wipes. Each of the sixteen was deleted in turn, and the count
+  // dropped to 15 every time.
+  {
+    name: "crypto: the wipes survive opt -O2 (X25519's clamped scalar and the five-limb ladder's fifteen field elements in x25519Exposed)",
+    program: "tests/link/crypto_x25519/main.ts",
+    modules: X25519_MODULES,
+    roots: [["nish.x25519Exposed", 16]],
   },
   // `nish/crypto/bcrypt` wipes the Blowfish state and what the key reaches
   // (docs/security/crypto-bcrypt.md). The roots: `bcryptHashInto` 5 (the

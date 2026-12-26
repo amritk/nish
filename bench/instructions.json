@@ -34,10 +34,10 @@
     "crypto-sha3-256": { "size": 1048576, "iterations": 2, "instructions": 113753483, "commit": "7903a8aa7", "valgrind": "valgrind-3.22.0" },
     "crypto-hmac-sha256": { "size": 1024, "iterations": 4000, "instructions": 278286063, "commit": "8451307aa", "valgrind": "valgrind-3.26.0" },
     "crypto-hkdf-sha256": { "size": 32, "iterations": 6000, "instructions": 272960379, "commit": "6434a43c", "valgrind": "valgrind-3.26.0" },
-    "crypto-x25519": { "size": 32, "iterations": 70, "instructions": 99092117 },
+    "crypto-x25519": { "size": 32, "iterations": 70, "instructions": 48315710, "commit": "65e36e19b", "valgrind": "valgrind-3.22.0" },
     "crypto-p256-verify": { "size": 64, "iterations": 12, "instructions": 67840539, "commit": "1908baed", "valgrind": "valgrind-3.26.0" },
     "crypto-ed25519-sign": { "size": 64, "iterations": 25, "instructions": 94711168, "commit": "1908baed", "valgrind": "valgrind-3.26.0" },
-    "crypto-tls13": { "size": 32, "iterations": 6, "instructions": 75503901, "commit": "1908baed", "valgrind": "valgrind-3.26.0" },
+    "crypto-tls13": { "size": 32, "iterations": 6, "instructions": 57274824, "commit": "c056b7027", "valgrind": "valgrind-3.22.0" },
     "crypto-x509-parse": { "size": 338, "iterations": 15, "instructions": 68471424, "commit": "1908baed", "valgrind": "valgrind-3.26.0" },
     "crypto-mlkem768-decaps": { "size": 1088, "iterations": 200, "instructions": 214272792, "commit": "18a56cf1", "valgrind": "valgrind-3.22.0" },
     "crypto-mldsa65-verify": { "size": 64, "iterations": 100, "instructions": 213775142, "commit": "d2e61115", "valgrind": "valgrind-3.22.0" },
@@ -108,6 +108,7 @@
     "std-ui-node": { "n": 2000, "instructions": 142807737, "commit": "60f29e32d", "valgrind": "valgrind-3.22.0" },
     "std-ui-layout": { "n": 2000, "instructions": 96206699, "commit": "60f29e32d", "valgrind": "valgrind-3.22.0" },
     "std-ui-app": { "n": 5000, "instructions": 333866986, "commit": "60f29e32d", "valgrind": "valgrind-3.22.0" },
+    "std-ui-paint": { "n": 1000, "instructions": 240541091, "commit": "7aed89ef6", "valgrind": "valgrind-3.22.0" },
     "await-all-nowait": { "n": 1000000, "instructions": 46414433, "commit": "9debe8d3", "valgrind": "valgrind-3.22.0" },
     "std-credential": { "n": 2000, "instructions": 168638681, "commit": "56467a29", "valgrind": "valgrind-3.22.0" },
     "gfx-raytrace": { "n": 4, "instructions": 28573162, "commit": "c229527b", "valgrind": "valgrind-3.22.0" },
@@ -129,6 +130,7 @@
     { "row": "self-compile", "from": 12557887126, "to": 12707151664, "why": "WP56 S2 (builder() from nish:string). In one container, valgrind-3.22.0, main at 98e20e7c reads 12,716,734,395 and the branch merged with it 12,866,636,171 (+149,901,776, +1.18%). That container reads about 1.26% above CI, so the stored count is CI's own valgrind-3.26.0 reading of that main tree (12,557,249,888, on #3648) plus that difference, not the container's count. Split at an earlier head in one container (valgrind-3.22.0, seed-built compilers) against main f2a3236e: compiling main's src/, the new compiler runs 12,668,274,306 to 12,674,902,582 (+6,628,276, +0.052%), mostly FactCollector.visitFacts (+3.29M), which now records which functions make builders, findArenaBlocks (+0.67M) and isTemplateAppend (+0.61M); compiling its own src/, which is 1,117 lines longer, it runs 12,814,746,495 (+139,843,913, +1.10%), mostly the whole-program passes over the added functions and types: FactCollector.reachedTypes (+31.96M), StringMap get and probe (+30.9M), memset (+10.5M) and Emitter.declareAll (+6.6M). Gating the builder code on makesBuilders and an early return for programs without one took the compiler's share down from +7,453,866 (both that figure and the per-function ones were profiled against main 12095232, where the share is +6,628,426); the rest is the cost of compiling the feature's own source. The container's counts are higher than CI's and are used only for differences", "pr": 3707 },
     { "row": "std-compress-gzip", "from": 162303005, "to": 182043241, "why": "The program does more work: it now also round-trips each 4 KiB of its corpus through GzipCompressor.compressSmall and GzipDecompressor.decompress, which counts the small-body encoder. The rest did not move: in one container, valgrind-3.22.0, n=3, the program without that loop reads 159,942,397 on main's std/ and 159,942,436 on this branch's (built without --cpu); by this command the merge base reads 162,515,492 and the head 182,043,241", "pr": null },
     { "row": "std-ui-node", "from": 96382610, "to": 142807737, "why": "Ui.frame now computes the flexbox layout, which was a stub that measured nothing: Layout.run is 43,668,298 of the program's instructions, 94% of the rise, over 2,000 frames of a 64-row page whose gap changes one round in 16. The signals work around it is unchanged.", "pr": 3836 },
-    { "row": "std-ui-app", "from": 16852808, "to": 333866986, "why": "Ui.frame now computes the flexbox layout, which was a stub that measured nothing: Layout.run is 313,018,297 of the program's instructions, 98.7% of the rise, over 5,000 frames that lay out a 17-node column, about 62,600 instructions each. The event loop around it is unchanged.", "pr": 3836 }
+    { "row": "std-ui-app", "from": 16852808, "to": 333866986, "why": "Ui.frame now computes the flexbox layout, which was a stub that measured nothing: Layout.run is 313,018,297 of the program's instructions, 98.7% of the rise, over 5,000 frames that lay out a 17-node column, about 62,600 instructions each. The event loop around it is unchanged.", "pr": 3836 },
+    { "row": "std-ui-paint", "from": 239903391, "to": 240541091, "why": "DisplayList's getters check the op and the byte against what is recorded, so a read after clear or cut answers nothing: 629,609 of the 637,700 instructions of the rise, measured in one container with the checks taken out (239,911,482)", "pr": 4087 }
   ]
 }

@@ -6330,6 +6330,19 @@ function gfxAddSound(samples: readonly f64[], rate: i32): i32 -> @nish.gfxAddSou
   local -3:12 i: i32 (let)
   local -2:11 to: i32 (const)
   callee +0:34 gfxSample -> @nish.gfxSample
+function gfxAddSound32(samples: readonly f32[], rate: i32): i32 -> @nish.gfxAddSound32 [exported]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: llvm.fptosi.sat.i32.f64 nish.gfxSample
+  pointer samples: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -23:9 id: i32 (const)
+  local -22:9 start: i32 (const)
+  local -21:9 length: i32 (const)
+  local -7:9 at: i32 (const)
+  local -3:12 i: i32 (let)
+  local -2:11 to: i32 (const)
+  callee +0:34 gfxSample -> @nish.gfxSample
 function gfxPlaySound(id: i32, volume: f64, pan: f64): i32 -> @nish.gfxPlaySound [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.gfxPlaySoundWith

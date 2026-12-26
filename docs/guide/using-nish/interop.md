@@ -483,11 +483,11 @@ own name. The `.d.ts` gains
 passes a host object short of a function.
 
 The loader passes a function through as it stands when every value crosses
-unchanged (`i32`, `i64`, `f32`, `f64`, an enum, a handle, and a `u8` or `u16`
-argument), and wraps it once, at `load`, when a value needs converting: a `u32`
-or `u64` argument is read unsigned, a `u8` or `u16` result is masked to its
-width (a `u32` or `u64` one wraps as wasm's own conversion to `i32` or `i64`
-makes it), a `boolean` crosses as 0 or 1, and a ranged integer result is
+unchanged (`i32`, `i64`, `f32`, `f64`, an enum, a handle, and a `u8`, `u16`,
+`i8` or `i16` argument), and wraps it once, at `load`, when a value needs
+converting: a `u32` or `u64` argument is read unsigned, a `u8` or `u16` result is
+masked to its width and an `i8` or `i16` one sign-extended from it (a `u32` or
+`u64` one wraps as wasm's own conversion to `i32` or `i64` makes it), a `boolean` crosses as 0 or 1, and a ranged integer result is
 range-checked (`RangeError` naming the function).
 
 `HostHandle<"kind">` names an object the page keeps in its own table: an `i32`
@@ -1268,7 +1268,8 @@ $ $NISH/scripts/build.sh app.ll $NISH/runtime/runtime.c mylib.c -o app
 
 Scalars cross: the integer and float widths (`i32`, `u8`, `u64`, `f64` and
 the rest), `boolean` and `void`. A `u8`, `u16` and `boolean` are C's
-`unsigned char`, `unsigned short` and `_Bool`, and Nish widens them at the call
+`unsigned char`, `unsigned short` and `_Bool`, an `i8` and `i16` are its
+`signed char` and `short`, and Nish widens them at the call
 as the C ABI expects, so `toU8(511)` reaches C as 255. So does a `string` *parameter*, which C reads
 as a NUL-terminated `const char *`:
 
@@ -1780,7 +1781,7 @@ export const main = (): i32 => {
 };
 ```
 
-A field is `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `CPtr`,
+A field is `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `CPtr`,
 `CPtr | null`, or another `declare class`, which is embedded by value as C
 embeds one struct in another. `stamp.at.sec` reads a field of the embedded
 struct in place, and `clock_gettime(1, stamp.at)` hands C its address inside
@@ -1809,7 +1810,7 @@ export const main = (): i32 => {
 A C struct that holds an array, such as OpenSSL's `SHA_CTX` with its
 `unsigned int h[5]`, or Linux's `struct utsname` with its `char` arrays, spells
 that field `Record<integer<0, Hi>, T>`: `T name[Hi + 1]`, laid out inside the
-struct as C lays it out. `T` is `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`
+struct as C lays it out. `T` is `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32`
 or `f64`. Read and write it by index:
 
 <!-- nish:ok -->

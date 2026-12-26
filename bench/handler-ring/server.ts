@@ -11,7 +11,8 @@
 //                   length, 129 bytes, as it does the fd-limit prototypes'
 //   anything else   404, or 405 with its Allow
 //
-// Usage: server <port> <slots> <db>. It prints `listening <port>` once the
+// Usage: server <port> <slots> <db> [--take N] [--lifo-after MS]
+// [--shed-after MS]. It prints `listening <port>` once the
 // handler is built and serves until it is killed. With BENCH_CORES=N above 1
 // it runs as N workers under `nish/net/prefork`, each with its own listener
 // (SO_REUSEPORT), its own handler of `slots` slots and its own connection to
@@ -27,6 +28,19 @@
 // `batch <minEvents> <maxWaitMs>` before `rings`. Both sit between
 // `bench:batch begin` and `bench:batch end` lines, which base-source.sh
 // drops so a compiler whose std has no batch fields builds ring-base.
+//
+// The three options are the overload policies run.sh compares (its fifo, lifo
+// and lifo-shed designs). --lifo-after and --shed-after set
+// `HandlerLimits.lifoAfterMs` and `shedAfterMs`, 0 (off) by default. Both act
+// only on requests still queued when the next `wait` returns, and the plain
+// loop takes until the queue is empty, so --take N answers at most N requests
+// a turn: past saturation the backlog then stays in the handler's queue. It
+// calls `wait(0)` while requests are queued. --take 0, the default beside
+// another option, empties the queue. With any of them the server runs that
+// loop instead of the plain one, worker 0 prints `policy <N> <lifoAfterMs>
+// <shedAfterMs>` before `rings`, and about every 4,096 requests each worker
+// prints `counts <CLOCK_MONOTONIC ms> <taken> <newest first> <shed>`, totals
+// since it started. This too sits between the `bench:batch` lines.
 //
 // Two knobs for the cheaper wins (WP63 S5; bench/handler-ring/wins.sh):
 // BENCH_MMAP=1 runs `PRAGMA mmap_size=268435456` on each worker's connection
@@ -56,7 +70,7 @@ import { Router, RouterLimits } from "nish/net/router"
 import { OPEN_READWRITE, Statement, openDatabase } from "nish/sqlite"
 import { RELAXED, SharedRegion, createRegion, openRegion, unlinkRegion } from "nish/sync/shm"
 import { netRingState, pollCreate, pollWait } from "nish:net"
-import { getenv } from "nish:process"
+import { getenv, monotonicNanos } from "nish:process"
 
 const OK: i32 = 200
 const ERROR: i32 = 500
@@ -82,7 +96,7 @@ const CACHE_NODB: i32 = 3
 /** The shared cache's region: one i32 a post, its like count plus 1, 0 when not yet looked up. */
 const CACHE_REGION: string = "nish-bench-cache"
 const CACHE_BYTES: i32 = (POSTS + 1) * 4
-/** How many requests a worker answers between its `cache` lines. */
+/** How many requests a worker answers between its `cache` lines, and between its `counts` lines. */
 const CACHE_REPORT: i32 = 4096
 
 const bytesOf = (s: string): u8[] => {
@@ -123,6 +137,15 @@ class Entry {
   /** BENCH_NAP=1's empty loop, or -1 when the turn does not nap. */
   napLoop: i32 = -1
   napReady: i32[]
+  /** --take: the most requests a turn answers, 0 for all of them, or -1 for the plain loop. */
+  takeMost: i32 = -1
+  /** --lifo-after, as the handler was given it. */
+  lifoAfter: i32 = 0
+  taken: i64 = 0
+  /** Of `taken`, those given out newest first. */
+  newest: i64 = 0
+  /** `taken` at the last `counts` line. */
+  counted: i64 = 0
 
   constructor(h: HttpHandler, st: Statement, seed: u32, mode: i32, worker: i32) {
     this.h = h
@@ -211,20 +234,71 @@ class Entry {
     }
   }
 
+  /** Answers one request `take` gave out. */
+  answer(r: HttpRequest): void {
+    if (r.route !== ROUTE_PLAINTEXT) {
+      this.h.refuse(r)
+    } else if (this.lookup()) {
+      this.h.sendFields(r, OK, this.names, this.values, this.body, 0, BODY)
+    } else {
+      this.h.sendFields(r, ERROR, this.names, this.values, this.oops, 0, toI32(this.oops.length))
+    }
+  }
+
+  // bench:batch begin
+  /**
+   * The next request, counted, and counted as newest first when the oldest has
+   * waited `lifoAfter`. The handler asks for longer than that in nanoseconds
+   * and this reads whole milliseconds, so they differ only on an exact tie.
+   */
+  takeCounted(): HttpRequest | null {
+    const newest: boolean = this.lifoAfter > 0 && this.h.oldestWaitMs() >= this.lifoAfter
+    const r: HttpRequest | null = this.h.take()
+    if (r !== null) {
+      this.taken = this.taken + 1
+      if (newest) {
+        this.newest = this.newest + 1
+      }
+    }
+    return r
+  }
+
+  /** The loop under --take, --lifo-after or --shed-after: at most `takeMost` requests a turn. */
+  runPolicy(): void {
+    let more: boolean = false
+    while (true) {
+      this.h.wait(more ? 0 : TURN_MS)
+      let left: i32 = this.takeMost
+      let r: HttpRequest | null = this.takeCounted()
+      while (r !== null) {
+        this.answer(r)
+        left = left - 1
+        // From 0 (no bound) this passes -1 and down, and never 0 again.
+        r = left === 0 ? null : this.takeCounted()
+      }
+      // After the turn's last answer: an answer can queue its connection's next request.
+      more = this.h.ready()
+      if (this.taken - this.counted >= toI64(CACHE_REPORT)) {
+        this.counted = this.taken
+        console.log(`counts ${monotonicNanos() / 1000000} ${this.taken} ${this.newest} ${this.h.shed()}`)
+      }
+    }
+  }
+  // bench:batch end
+
   run(): void {
+    // bench:batch begin
+    if (this.takeMost >= 0) {
+      this.runPolicy()
+    }
+    // bench:batch end
     while (true) {
       this.h.wait(TURN_MS)
       let taken: i32 = 0
       let r: HttpRequest | null = this.h.take()
       while (r !== null) {
         taken = taken + 1
-        if (r.route !== ROUTE_PLAINTEXT) {
-          this.h.refuse(r)
-        } else if (this.lookup()) {
-          this.h.sendFields(r, OK, this.names, this.values, this.body, 0, BODY)
-        } else {
-          this.h.sendFields(r, ERROR, this.names, this.values, this.oops, 0, toI32(this.oops.length))
-        }
+        this.answer(r)
         r = this.h.take()
       }
       if (this.napLoop >= 0 && taken < NAP_BELOW) {
@@ -268,6 +342,34 @@ const makeCache = (): SharedRegion | null => {
   return made.value
 }
 
+/** The whole number after `name` in `args`, or 0, which is off for every option, when it is not there. */
+const option = (args: string[], name: string): i32 => {
+  for (let i: i32 = 4; i + 1 < toI32(args.length); i += 2) {
+    if (args[i] === name) {
+      return parseInt(args[i + 1])
+    }
+  }
+  return 0
+}
+
+/** Whether what follows the three positional arguments is pairs of a known option and a whole number. */
+const optionsOk = (args: string[]): boolean => {
+  if (args.length < 4 || args.length % 2 !== 0) {
+    return false
+  }
+  for (let i: i32 = 4; i + 1 < toI32(args.length); i += 2) {
+    const name: string = args[i]
+    if (name !== "--take" && name !== "--lifo-after" && name !== "--shed-after") {
+      return false
+    }
+    const value: i32 = parseInt(args[i + 1])
+    if (value < 0 || `${value}` !== args[i + 1]) {
+      return false
+    }
+  }
+  return true
+}
+
 export const main = (): i32 => {
   const cores: i32 = benchCores()
   const mode: i32 = benchCache()
@@ -289,8 +391,8 @@ export const main = (): i32 => {
     }
   }
   const args: string[] = preforkArgs(process.argv)
-  if (args.length !== 4) {
-    console.error("usage: server <port> <slots> <db>")
+  if (!optionsOk(args)) {
+    console.error("usage: server <port> <slots> <db> [--take N] [--lifo-after MS] [--shed-after MS]")
     return 2
   }
   const port: i32 = parseInt(args[1])
@@ -351,6 +453,8 @@ export const main = (): i32 => {
   if (maxWaitMs !== null) {
     limits.maxWaitMs = parseInt(maxWaitMs)
   }
+  limits.lifoAfterMs = option(args, "--lifo-after")
+  limits.shedAfterMs = option(args, "--shed-after")
   // bench:batch end
   const listener: i32 = limits.listen("127.0.0.1", port, 4096, cores > 1 ? 1 : 0)
   if (listener < 0) {
@@ -367,6 +471,12 @@ export const main = (): i32 => {
     worker
   )
   entry.shared = region
+  // bench:batch begin
+  if (args.length > 4) {
+    entry.takeMost = option(args, "--take")
+    entry.lifoAfter = limits.lifoAfterMs
+  }
+  // bench:batch end
   const nap: string | null = getenv("BENCH_NAP")
   if (nap !== null && nap === "1") {
     entry.napLoop = pollCreate()
@@ -380,6 +490,9 @@ export const main = (): i32 => {
     if (limits.ring) {
       // bench:batch begin
       console.log(`batch ${limits.minEvents} ${limits.maxWaitMs}`)
+      if (entry.takeMost >= 0) {
+        console.log(`policy ${entry.takeMost} ${limits.lifoAfterMs} ${limits.shedAfterMs}`)
+      }
       // bench:batch end
       if (entry.napLoop >= 0) {
         console.log(`nap ${NAP_BELOW} ${NAP_MS}`)

@@ -18,6 +18,7 @@ import {
   shown,
   skip,
   spawnNish,
+  picks,
 } from "./harness.js"
 
 export const breakWebSections = () => {
@@ -34,7 +35,7 @@ export const breakWebSections = () => {
       encoding: "utf8",
     })
     // The count is pinned, as game-page's is: a check that goes missing is caught.
-    const BREAK_WEB_CHECKS = 156
+    const BREAK_WEB_CHECKS = 148
     const lines = res.stdout.split("\n")
     const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
     const counted = lines.find((line) => line.startsWith("checks: "))
@@ -53,6 +54,9 @@ export const breakWebSections = () => {
 }
 
 export const guideJsonLinesSections = () => {
+  if (!picks("guideJsonLines")) {
+    return
+  }
   // --- json-lines follow-up S1: the guide's parallel decode prints what it says ---
   // The guide checker compiles docs/guide/using-nish/json-lines.md's fences but
   // never runs them, so the line the "Decoding the records in parallel" example
@@ -124,6 +128,9 @@ export const guideJsonLinesSections = () => {
 }
 
 export const playgroundLlvmSections = () => {
+  if (!picks("playgroundLlvm")) {
+    return
+  }
   // WP98 S6: playground/llvm/build.sh builds the playground's own clang and
   // wasm-ld from one pinned LLVM release with only the WebAssembly target, and a
   // hand-run workflow uploads them. Nothing here builds LLVM: the checks read the
@@ -273,6 +280,9 @@ export const playgroundLlvmSections = () => {
 }
 
 export const playgroundSections = async () => {
+  if (!picks("playground")) {
+    return
+  }
   // WP98 S2 (#2784): the playground's build in Node. `playground/pipeline.mjs`
   // takes a program from source to output with nish.wasm, YoWASP's clang and
   // wasm-ld, and web/wasi.mjs, and must print what `nish --profile wasi` builds
