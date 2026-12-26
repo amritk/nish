@@ -161,7 +161,18 @@ export class FunctionSig {
    * line of the program is its own.
    */
   dispatcher: boolean
-  /** WP51: a dispatcher's members, in tag order: the arm for tag `members[k].refTag`. */
+  /**
+   * WP60: a `Dyn<I>` dispatcher, `$dyn.<module>.<I>.<method>.<n>`, which
+   * switches on the value's tag to its members' methods. Like `dispatcher` it
+   * is artificial, and only its body may read `.$tag` or narrow a `Dyn<I>`.
+   */
+  dynDispatcher: boolean
+  /** WP60: the tags of a `Dyn<I>` dispatcher's members, beside `refMembers`, which holds their methods. */
+  dynTags: i32[]
+  /**
+   * WP51: a dispatcher's members, in tag order: the arm for tag
+   * `members[k].refTag`, or `dynTags[k]` in a `Dyn<I>` dispatcher.
+   */
   refMembers: FunctionSig[]
   /** WP51: this function's number among the places of `src/features/fnrefs/places.ts`, or -1 before it has one. */
   refPlace: i32
@@ -395,6 +406,11 @@ export class FunctionSig {
     return (this.decl.flags & FLAG_FOREIGN) !== 0
   }
 
+  /** Whether the compiler wrote this to switch over a set: a reference's dispatcher (WP51) or a `Dyn<I>`'s (WP60). */
+  isDispatcher(): boolean {
+    return this.dispatcher || this.dynDispatcher
+  }
+
   /**
    * WP49: `async function` or `async (...) =>` — a function a call reaches
    * only through `await`, `spawn` or `awaitAll` (`src/features/async/check.ts`).
@@ -447,6 +463,8 @@ export class FunctionSig {
     this.refHidden = false
     this.callback = false
     this.dispatcher = false
+    this.dynDispatcher = false
+    this.dynTags = []
     this.refMembers = []
     this.refPlace = -1
     this.refSlotType = -1
@@ -2212,6 +2230,14 @@ export class CheckedProgram {
    * the ones that turn out to be functions or constants.
    */
   importsUsedAsTypes: StringSet
+  /**
+   * `Dyn<I>` annotations whose `I` was an import not yet bound: pass 1 cannot
+   * tell yet whether it is an interface that declares a method, so
+   * `Checker.bindImports` asks once every import is bound.
+   */
+  deferredDyn: Node[]
+  /** The `I` written in each `deferredDyn` annotation, at the same index. */
+  deferredDynArgs: Node[]
 
   /** Name -> index into `constantList`, for the constants visible here. */
   constants: StringMap
@@ -2490,6 +2516,24 @@ export class CheckedProgram {
   /** WP51: beside each of `refCalls`, the reference type it calls through. */
   refCallTypes: i32[]
   /**
+   * WP60: every method call on a `Dyn<I>`, beside the `nodeCallees` table it
+   * was checked into and its receiver's type, so the dispatcher pass can point
+   * each one at its `$dyn.` dispatcher.
+   */
+  dynCalls: Node[]
+  dynCallTables: (FunctionSig | null)[][]
+  dynCallTypes: i32[]
+  /**
+   * WP60: every conversion of a class to a `Dyn<I>`, with the class and the
+   * interface, so a call's escape-join refusal can name where a member came
+   * into its set.
+   */
+  dynConversions: Node[]
+  dynConversionClasses: i32[]
+  dynConversionIfaces: i32[]
+  /** Whether the module imports `nish:dyn`, so that a type's name is looked up as `Dyn` only where it can be one. */
+  importsDyn: boolean
+  /**
    * WP51: every call through a reference once it has its dispatcher, with the
    * callee as written and, beside each of the dispatcher's members, where it
    * came into the callee's place (`` `k.f = u3` (main.ts:12) ``, or "" when it
@@ -2662,6 +2706,8 @@ export class CheckedProgram {
     this.deferredInstances = []
     this.typeNames = new StringSet()
     this.importsUsedAsTypes = new StringSet()
+    this.deferredDyn = []
+    this.deferredDynArgs = []
     this.constants = new StringMap()
     this.constantList = []
     this.cGlobals = new StringMap()
@@ -2749,6 +2795,13 @@ export class CheckedProgram {
     this.cptrParamNodes = []
     this.refCallTables = []
     this.refCallTypes = []
+    this.dynCalls = []
+    this.dynCallTables = []
+    this.dynCallTypes = []
+    this.dynConversions = []
+    this.dynConversionClasses = []
+    this.dynConversionIfaces = []
+    this.importsDyn = false
     this.refSites = []
     this.refSiteCallees = []
     this.refSiteDispatchers = []
