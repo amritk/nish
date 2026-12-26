@@ -1607,6 +1607,7 @@ struct Http2ClientConnection (class) size=280 align=8 exported
   method feed -> @nish.Http2ClientConnection.feed
   method consume -> @nish.Http2ClientConnection.consume
   method wantsWrite -> @nish.Http2ClientConnection.wantsWrite
+  method openable -> @nish.Http2ClientConnection.openable
   method isDone -> @nish.Http2ClientConnection.isDone
   method leaving -> @nish.Http2ClientConnection.leaving
   method begin -> @nish.Http2ClientConnection.begin
@@ -1830,6 +1831,14 @@ function Http2ClientConnection.wantsWrite(this: Http2ClientConnection): boolean 
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=280 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function Http2ClientConnection.openable(this: Http2ClientConnection): i32 -> @nish.Http2ClientConnection.openable [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.smax.i64 llvm.smin.i64 nish.Http2ClientConnection.leaving nish_panic_overflow
+  pointer this: size=280 writesThrough=false captured=false passedTo=nish.Http2ClientConnection.leaving#0
+  stackSites=0 stackLocals=0
+  callee +0:50 Http2ClientConnection.leaving -> @nish.Http2ClientConnection.leaving
+  local +3:11 slots: i64 (const)
+  local +4:11 cap: i64 (const)
 function Http2ClientConnection.isDone(this: Http2ClientConnection): boolean -> @nish.Http2ClientConnection.isDone [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Http2ClientConnection.leaving nish.Http2ClientConnection.wantsWrite

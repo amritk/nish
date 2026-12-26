@@ -19,6 +19,7 @@ import {
   HTTP_E_DNS,
   HTTP_E_IO,
   HTTP_E_NONE,
+  HTTP_E_POOL_FULL,
   HTTP_E_PROTOCOL,
   HTTP_E_PROXY,
   HTTP_E_PROXY_REFUSED,
@@ -104,7 +105,7 @@ Why an async `fetch` failed: an `HTTP_E_*` code and its sentence, the code's nam
 
 <scalar-card title="Fetch​Pool" icon="phosphor/regular/cube" href="#fetchpool">
 
-Connections an async `fetch` leaves open for the next one to the same place, held by the caller and handed in through `RequestInit.pool`.
+Connections an async `fetch` leaves open for others, held by the caller and handed in through `RequestInit.pool`.
 
 </scalar-card>
 
@@ -172,10 +173,11 @@ that skips it.
 </scalar-callout>
 
 A `FetchPool` handed in through `RequestInit.pool` keeps idle http
-connections per route, capped; an https one, HTTP/2 included, is closed
-after its fetch, never pooled. Policy, proxies, redirects and error codes
-are the shared code below, so both clients behave alike. It does not run
-under `--emit-ts`.
+connections per route, capped, and runs concurrent https fetches of one
+origin over one shared HTTP/2 connection; an https connection that speaks
+HTTP/1.1 is closed after its fetch, never pooled. Policy, proxies, redirects
+and error codes are the shared code below, so both clients behave alike. It
+does not run under `--emit-ts`.
 
 <scalar-code-group>
 
@@ -197,20 +199,25 @@ if (res !== null) {
 **It blocks the thread** at every step, the way a CLI wants it to: the
 lookup, the connect, each write and each read. A server, which must not
 stall every connection for one slow peer, drives `nish/net/http1-client-codec`'s
-parser from its own loop instead. Every wait is bounded: `connectTimeoutMs`
-for the lookup and the connect (one budget across every address the name
-has), `readTimeoutMs` for each wait on the peer, and `totalTimeoutMs`, when
-set, for the whole fetch, redirects and body included. Only the last of them
-ends a fetch whose server drips one byte a second, or answers with HTTP/2
-PING frames alone: each byte starts `readTimeoutMs` again.
+parser from its own loop instead.
 
 </scalar-detail>
+
+Every wait is bounded: `connectTimeoutMs` for the lookup and the connect
+(one budget across every address the name has), `readTimeoutMs` for each
+wait on the peer, and `totalTimeoutMs`, when set, for the whole fetch,
+redirects and body included. Only the last of them ends a fetch whose
+server drips one byte a second, or answers with HTTP/2 PING frames alone:
+each byte starts `readTimeoutMs` again. On a connection that several async
+fetches share, only a fetch's own frames do.
 
 <scalar-detail title="HTTP/2">
 
 **HTTP/2** is offered on every https connection, by ALPN beside `http/1.1`,
 and spoken when the server picks it (`nish/net/http2-client`): one stream
-per fetch, the same response, options and error codes. Clear
+per fetch, the same response, options and error codes. `fetchSync` runs one
+at a time on its connection, and async fetches share one through a
+`FetchPool`. Clear
 `HttpOptions.http2` to offer `http/1.1` alone. An http URL is always
 fetched over HTTP/1.1. A request the server says it did not process
 (`REFUSED_STREAM`, or a `GOAWAY` below its stream) is sent once more on a
@@ -544,12 +551,30 @@ class FetchError
 
 ### FetchPool
 
-Connections an async `fetch` leaves open for the next one to the same
-place, held by the caller and handed in through `RequestInit.pool`. At
-most `maxIdlePerOrigin` wait per route and 64 in all; a kept connection
-the server closed, or sent a byte on unasked, is closed when it is next
-looked at. A fetch under an outbound policy never keeps or takes one, and
-nor does an https fetch: the pool holds sockets, not their TLS state.
+Connections an async `fetch` leaves open for others, held by the caller and
+handed in through `RequestInit.pool`. It keeps two kinds.
+
+An idle plain-http connection waits for the next fetch to the same place. At
+most `maxIdlePerOrigin` wait per route and 64 in all; one the server closed,
+or sent a byte on unasked, is closed when it is next looked at. A fetch under
+an outbound policy never keeps or takes one.
+
+An https connection on which the server chose HTTP/2 is shared: fetches to
+one origin run on it at the same time, as many as the server allows and no
+more than 100. A fetch past that waits until another ends, and so does one
+that finds the connection still being opened; `maxParked` bounds how many
+wait. When a fetch on it times out and the server has been silent for that
+fetch's `readTimeoutMs` with a request to answer, the connection takes no
+more fetches.
+
+Fetches share a connection only when their origin, proxy, trust roots,
+distrusted keys, outbound policy and response header limit are all the same.
+An https connection that speaks HTTP/1.1 is not kept.
+
+What a fetch allocates while it is handed a pool is freed when the function
+that made the pool returns, not when the fetch ends. A program that fetches
+for as long as it runs makes a new pool for each batch of work, and calls
+`close()` on it before the function that made it returns.
 
 ```ts
 class FetchPool
@@ -559,8 +584,9 @@ class FetchPool
 | --- | --- |
 | `new FetchPool(maxIdlePerOrigin: i32 = 4)` | An empty pool. |
 | `maxIdlePerOrigin: i32` | The most idle connections kept for one route (origin, or proxy). |
-| `close(): void` | Closes every idle connection; the pool can still keep new ones. |
-| `idle(): i32` | How many idle connections the pool holds. |
+| `maxParked: i32` | The most fetches that wait for one shared HTTP/2 connection, 1024 unless set; the next is answered `HTTP_E_POOL_FULL`. Each that waits uses a file descriptor, so a process allowed fewer runs out of those first, and the fetch is answered `HTTP_E_IO`. |
+| `close(): void` | Closes every idle connection; the pool can still keep new ones. A shared connection in use takes no further fetch, and closes when its last ends. |
+| `idle(): i32` | How many idle connections the pool holds, shared ones without a fetch included. |
 
 ### FetchResponse
 
@@ -724,8 +750,9 @@ What an async `fetch` sends and how it behaves. `options` are
 each wait on the server, and `totalTimeoutMs` the whole fetch, each wait
 parked with `readableWithin` or `writableWithin` until the nearest of
 them. A fetch whose task is cancelled fails with `HTTP_E_CANCELLED`.
-`pool` keeps connections for later fetches; null closes each one when
-its fetch is done.
+`pool` keeps connections for later fetches and lets concurrent ones share
+an HTTP/2 connection; null opens one per fetch and closes it when that
+fetch is done.
 
 ```ts
 class RequestInit
@@ -738,7 +765,7 @@ class RequestInit
 | `method: string` | The request method, sent as given; `GET` by default. |
 | `names: string[]` | The header field names, in the order they are sent. |
 | `options: HttpOptions` | The limits, policy and redirect and proxy settings (see above for the timeouts). |
-| `pool: FetchPool \| null` | Where idle connections are kept between fetches; null for none. |
+| `pool: FetchPool \| null` | The connections this fetch may use and leave behind (see `FetchPool`); null for none. |
 | `values: string[]` | The header field values, each beside its name in `names`. |
 | `header(name: string, value: string): RequestInit` | Appends one header field; nothing is checked until the request is written. |
 
@@ -815,6 +842,14 @@ A socket call failed, or the server closed the connection before it answered.
 `HTTP_E_NONE: i32`
 
 No error.
+
+</scalar-card>
+
+<scalar-card title="20" icon="phosphor/regular/hash">
+
+`HTTP_E_POOL_FULL: i32`
+
+A fetch that would have waited for a stream of its pool's HTTP/2 connection, with `maxParked` already waiting.
 
 </scalar-card>
 

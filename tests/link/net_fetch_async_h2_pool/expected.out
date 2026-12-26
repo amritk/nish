@@ -1,0 +1,56 @@
+PASS  50 concurrent fetches are all answered, by one connection
+PASS  the server saw one connection, with all 50 open at once
+PASS  each has its own answer
+PASS  the connection is idle in the pool afterwards
+PASS  28 fetches past a cap of 4 streams are all answered, by one connection
+PASS  the server never saw more than its 4 streams
+PASS  with 4 streams open and 2 fetches waiting, 3 more are answered HTTP_E_POOL_FULL at once
+PASS  the 6 that ran or waited are answered, by one connection
+PASS  the 3 refused were never sent
+PASS  the pool takes fetches again once the line is empty
+PASS  a maxParked raised on a pool in use counts from the next fetch on
+PASS  a fetch that waits for another to open the connection counts as parked
+PASS  with maxParked 0 none waits
+PASS  when the one that opens the connection fails, each fetch is answered HTTP_E_REFUSED
+PASS  a pool that lets none wait leaves no descriptor open
+PASS  after a GOAWAY mid-flight every fetch is answered, by two connections
+PASS  the unprocessed ones shared one fresh connection
+PASS  only the 10 the GOAWAY left unprocessed were sent again, POSTs, once each
+PASS  a POST refused with REFUSED_STREAM is answered on its second try
+PASS  each was sent exactly twice
+PASS  one refused twice is an error
+PASS  and is not sent a third time
+PASS  GET /drop-6/: all six are errors
+PASS  GET /drop-6/: none is sent twice
+PASS  POST /drop-6/: all six are errors
+PASS  POST /drop-6/: none is sent twice
+PASS  GET /broken/: all six are errors
+PASS  GET /broken/: none is sent twice
+PASS  POST /broken/: all six are errors
+PASS  POST /broken/: none is sent twice
+PASS  origin: another port opens its own connection
+PASS  trust roots: another setting opens its own connection
+PASS  trust roots: each setting reuses its own
+PASS  distrusted keys: another setting opens its own connection
+PASS  distrusted keys: each setting reuses its own
+PASS  no policy and a policy: another setting opens its own connection
+PASS  no policy and a policy: each setting reuses its own
+PASS  two policies: another setting opens its own connection
+PASS  two policies: each setting reuses its own
+PASS  response header limit: another setting opens its own connection
+PASS  response header limit: each setting reuses its own
+PASS  proxy: another setting opens its own connection
+PASS  proxy: each setting reuses its own
+PASS  with maxIdlePerOrigin 0, 8 fetches share a connection that is not kept
+PASS  and the next opens its own
+PASS  a stalled fetch times out while others on its connection are answered
+PASS  the others go on, on the same connection
+PASS  the connection outlives the fetch that gave up
+PASS  a connection that went silent takes no further fetch
+PASS  a fetch whose own deadline is short leaves the connection to the others
+PASS  short deadlines give up a connection silent for readTimeoutMs
+PASS  an answer read by the fetch that leaves wakes the one it is for
+PASS  a fetch that gives up its wait on the socket hands it to one that is parked
+PASS  8 bodies of 1 MB arrive whole over one connection
+PASS  8 POST bodies of 300 kB arrive whole over one connection
+55 checks passed, 0 failed

@@ -92,8 +92,17 @@ PASS  the server's stream limit
 PASS  being raised is an event
 PASS  and the request goes
 PASS  raised with nothing waiting, it is none
+PASS  before the server's SETTINGS there is room for one stream
+PASS  and for no second
+PASS  after them there is room up to the server's limit
+PASS  a limit below what is open leaves none
+PASS  a high one leaves the client's own
+PASS  a GOAWAY leaves none
+PASS  a refused configuration has no room
+PASS  a connection with stream ids left has room
 PASS  the last stream id
 PASS  has none after it
+PASS  nor room for one
 PASS  a reset by the server, and one that says it was not processed
 PASS  a negative reset code is refused
 PASS  a reset by the program
@@ -160,4 +169,4 @@ PASS  names the last stream it took
 PASS  and the connection is done
 PASS  two hundred rounds of events
 PASS  allocate nothing
-http2 client: 162 passed, 0 failed, 0 skipped
+http2 client: 171 passed, 0 failed, 0 skipped

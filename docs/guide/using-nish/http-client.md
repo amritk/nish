@@ -171,7 +171,8 @@ What a fetch allocates is freed when the `async` function that awaited it
 returns. A program that fetches in a long loop should await each fetch in a
 function of its own, as `title` above is, so each response goes when that
 function ends. A loop that awaits `fetch` directly in `main` keeps every
-response until `main` returns.
+response until `main` returns. A fetch with a `FetchPool` keeps a little more,
+as the pool's section below says.
 `header(name)` reads a field in any case, `url` is the URL that answered.
 
 `RequestInit` holds the request: `method` (`GET` unless set), fields added
@@ -199,22 +200,53 @@ included, except for the limits on the waits:
 checks, the same roots (`rootsPemPath`) and the same errors: a certificate
 that is expired, for another name or from a root you do not trust is
 `HTTP_E_CERTIFICATE` with the sentence `fetchSync` gives. Through a proxy it
-is a `CONNECT` tunnel. An https connection is never kept in a `FetchPool`:
-each https fetch runs its own handshake and closes its connection once the
-body is read.
+is a `CONNECT` tunnel.
 
 A **`FetchPool`** keeps connections open between fetches: hand the same pool
-to each `RequestInit`, and a fetch to a place the pool holds an idle connection
-for takes it rather than dialling.
+to each `RequestInit`. Without a pool, each fetch opens and closes its own.
 
-A connection is kept only when its response was read to the end and nothing is
+**Over HTTP/2**, https fetches with one pool run at the same time on one
+connection, so `awaitAll` of eight fetches makes one TLS handshake. They share
+it when these are the same: origin, `rootsPemPath`, `distrustSpkiSha256`,
+`outbound` (the same object), `maxHeaderBytes` and proxy. A fetch that differs
+opens a connection of its own.
+
+- A connection runs up to 100 fetches at once, or fewer when the server says
+  so. The rest wait their turn, up to `pool.maxParked` of them (1,024); one
+  more fails with `HTTP_E_POOL_FULL` and is not sent.
+- When the server closes the connection or refuses a request without having
+  processed it, that request is sent once more on a fresh connection, a POST
+  included. If the connection is simply lost, its fetches fail.
+- `dns` is not compared: a fetch with other resolver settings uses the
+  connection already open.
+- A fetch that waits uses one file descriptor of its process until it is
+  answered, so with `ulimit -n` at 1024 fewer than 1,024 can wait: the rest
+  fail with `HTTP_E_IO`.
+- When a fetch on the connection times out and the server has been silent for
+  that fetch's `readTimeoutMs` with a request to answer, the connection takes no
+  more fetches. The next opens a new one. A shorter `totalTimeoutMs` ends its
+  own fetch and leaves the connection in use.
+
+An https server that picks HTTP/1.1 gets one connection for each fetch, closed
+once the body is read.
+
+**Over plain http**, a fetch takes an idle connection the pool holds rather than
+dialling. A connection is kept only when its response was read to the end and nothing is
 left on it, at most `maxIdlePerOrigin` (4 unless given to the constructor) for
 one origin or proxy and 64 in all. A kept connection the server closed, or wrote
 to unasked, is closed when it is next looked at, and a GET whose kept connection
 drops before a byte of the answer is sent once more on a fresh one, as
 `fetchSync` does. A fetch under an outbound policy neither keeps nor takes one.
-`pool.idle()` counts the idle connections and `pool.close()` closes them;
-without a pool, each fetch closes its own.
+
+`pool.idle()` counts the idle connections of both kinds and `pool.close()`
+closes them. A shared connection still in use takes no more fetches and closes
+after its last.
+
+Each fetch made with a pool keeps some memory (about 6 KB over HTTP/2 and 21 KB
+over plain http) until the function that made the pool returns. In a program
+that runs for a long time, make the pool in the function that runs one batch of
+fetches, not once in `main`, and call `pool.close()` before it returns: a pool
+that is dropped without it leaves its idle connections open.
 
 `fetch` does not run under `--emit-ts`: it waits on its socket with
 `nish:async`'s `readable` and `writable`, which `nish --emit-ts` refuses with
@@ -245,7 +277,7 @@ TypeScript uses `fetchSync`.
 
 A server that sends its body a byte at a time, each inside `readTimeoutMs`,
 holds a fetch until `totalTimeoutMs`, and so does one that sends HTTP/2 PING
-frames and no answer. `totalTimeoutMs` is off by default: set it when the
+frames and no answer, unless other fetches share its connection. `totalTimeoutMs` is off by default: set it when the
 server is not yours.
 The addresses a name has are tried one after another inside
 `connectTimeoutMs`: an address that drops the connection attempt without an
@@ -272,7 +304,8 @@ and never to the server.
 **https** is TLS 1.3, and the server's certificate is always checked: its
 chain must end at a root you trust, it must be valid now by the wall clock,
 and it must name the URL's host (or its IP address, for an IP literal). The
-roots are read once per client, from `rootsPemPath` when you set it, else
+roots are read once per `FetchSyncClient`, and each time the async `fetch` opens
+an https connection, from `rootsPemPath` when you set it, else
 from the files `SSL_CERT_FILE` and `SSL_CERT_DIR` name, else from the system's
 bundle.
 
@@ -305,9 +338,9 @@ same over both. Four things you may notice:
   the bytes received so far, so small frames first can be refused in a section
   that would end long enough. HTTP/1.1 has no frames, and so no such limit.
 
-Each fetch is one request on its connection: a `FetchSyncClient` sends the next
-request over the same connection, and `await fetch` opens one for each https
-fetch. An http URL is always fetched over HTTP/1.1. To speak HTTP/1.1 to every
+A `FetchSyncClient` sends one request after another over the same connection.
+`await fetch` opens one for each https fetch, unless you hand it a
+[`FetchPool`](#fetching-without-blocking). An http URL is always fetched over HTTP/1.1. To speak HTTP/1.1 to every
 server, clear the option:
 
 <!-- nish:ok -->
