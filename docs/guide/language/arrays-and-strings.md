@@ -364,8 +364,12 @@ that no class implements stores the records themselves back to back, which
 is why holding one of its elements across a `push` onto the same array is
 refused. A second name for the array counts too: after `const qs = ps`, an
 element of `ps` cannot be held across `qs.push(...)`, and two parameters of
-one element type are treated as the same array. Index the array again after
-the `push`, or copy the fields you need out first. An array of class instances, of an interface some class implements,
+one element type are treated as the same array. So are `xs` and `ys` after
+`const pick = c ? xs : ys`, and the array fields of two objects pushed into one
+array. Index the array again after the `push`, or copy the fields you need out
+first.
+
+An array of class instances, of an interface some class implements,
 or of a `T | null` holds a pointer to each element instead
 ([Arrays of records are contiguous](../../reference/language/expressions.md#arrays-of-records-are-contiguous)).
 

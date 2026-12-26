@@ -22,7 +22,13 @@ import {
   WANT_INFERRED,
 } from "./expressions"
 import { isArrayWriteMethod, storesInlineElements, unwrapParens } from "../codegen/util"
-import { checkGenericCall, genericCallSpelling, indexOfName } from "./generics"
+import {
+  checkGenericCall,
+  genericCallSpelling,
+  indexOfName,
+  isCollectionStruct,
+  isMapOwner,
+} from "./generics"
 import { checkIndexArgument, isGlobalMapType, mapReadSpelling } from "./members"
 import {
   FLAG_GATHERED,
@@ -42,6 +48,7 @@ import {
   PAR_FROM,
   PAR_MAP_NEW,
   PAR_SPAWN,
+  StructInfo,
 } from "./program"
 import {
   arrayMethodLocal,
@@ -52,6 +59,7 @@ import {
   FOR_EACH_ENTRY,
   FOR_EACH_VALUE,
   isSortModule,
+  rewrittenArrayMethod,
   SORT_LOCAL,
 } from "./std-modules"
 import { zeroFilledReferenceMessage } from "../features/fnrefs/fnrefs"
@@ -1066,7 +1074,7 @@ class ArraySource {
   /** `expr` as it is spelled, or `UNNAMED`. */
   root: string
   /** The places `expr` may read, looked up once: a reference is asked about at every mutation after it. */
-  places: ArrayPath[] | null
+  places: ArrayPlace[] | null
 
   constructor(expr: Node, elem: string) {
     this.expr = expr
@@ -1250,18 +1258,18 @@ const collectMutations = (program: CheckedProgram, table: TypeTable, call: Node,
  * of another place, or any slot of one. Places a binding or an assignment may
  * have given the same value are joined into one class, which `joined` leads to.
  */
-class ArrayPath {
+class ArrayPlace {
   /** The local a name is bound to: two that share a spelling are not one place. */
   local: Local | null
   /** The name, the field read, or `SLOT_STEP`. */
   step: string
-  joined: ArrayPath | null
+  joined: ArrayPlace | null
   /** The first place read from this class, kept on the place that stands for it. */
-  parts: ArrayPath | null
+  parts: ArrayPlace | null
   /** The next place in the same list: another part of one class, or another local of one name. */
-  next: ArrayPath | null
+  next: ArrayPlace | null
 
-  constructor(local: Local | null, step: string, next: ArrayPath | null) {
+  constructor(local: Local | null, step: string, next: ArrayPlace | null) {
     this.local = local
     this.step = step
     this.joined = null
@@ -1276,8 +1284,30 @@ const SLOT_STEP: string = "[]"
 /** Before an element class, the place every parameter of that element type is joined with; no name has a space. */
 const PARAMETER_STEP: string = "a parameter of "
 
+/** Before a call's id, the place its new array is, for a `slice` or a `filter`; no name has a space. */
+const COPY_STEP: string = "a copy made at "
+
+/** The `Map` method `call` calls, or `""` when it is no call on the global `Map`. */
+const mapMethodOf = (program: CheckedProgram, call: Node): string => {
+  const callee = program.nodeCallees[call.id]
+  const owner: StructInfo | null = callee?.owner ?? null
+  if (owner === null || !isMapOwner(owner) || !isCollectionStruct(owner)) {
+    return ""
+  }
+  return call.children[0].kind === NodeKind.Member ? call.children[0].text : ""
+}
+
+/** Whether `call` is an array's `slice` or `filter`, whose answer is a new array of the same elements. */
+const copiesArray = (call: Node): boolean => {
+  if (call.children[0].kind !== NodeKind.Ident) {
+    return false
+  }
+  const method = rewrittenArrayMethod(call.children[0].text)
+  return method === "slice" || method === "filter"
+}
+
 /** The place that stands for `path`'s class. The way there is shortened, so a long chain of names is walked once. */
-const classOf = (path: ArrayPath): ArrayPath => {
+const classOf = (path: ArrayPlace): ArrayPlace => {
   let top = path
   let up = top.joined
   while (up !== null) {
@@ -1313,13 +1343,13 @@ class PathSteps {
 }
 
 /** Whether one of `paths` is in the class of `path`. */
-const holdsClassOf = (paths: ArrayPath[], path: ArrayPath): boolean => {
+const holdsClassOf = (paths: ArrayPlace[], path: ArrayPlace): boolean => {
   const top = classOf(path)
   return paths.some((other) => classOf(other) === top)
 }
 
 /** The place in the list `first` starts that is `local`'s, or reads `step` when there is none. */
-const placeIn = (first: ArrayPath | null, local: Local | null, step: string): ArrayPath | null => {
+const placeIn = (first: ArrayPlace | null, local: Local | null, step: string): ArrayPlace | null => {
   let path = first
   while (path !== null) {
     if (path.step === step && sameName(path.local, local)) {
@@ -1333,15 +1363,17 @@ const placeIn = (first: ArrayPath | null, local: Local | null, step: string): Ar
 /**
  * Which of a body's places may hold one array. A join counts for the whole
  * body, wherever it stands: a loop runs a later binding before an earlier use,
- * so the order is not asked. What a call answers, a literal's field and what a
- * callee stores are not followed (docs/security/codegen.md).
+ * so the order is not asked. A built-in method whose answer is its receiver, or
+ * something the receiver holds, is followed (`addCallPaths`); what any other
+ * call answers, a literal's field and what a callee stores are not
+ * (docs/security/codegen.md).
  */
 class ArrayNames {
   program: CheckedProgram
   table: TypeTable
   /** A name's entry in `named`, the list of the places so spelled. */
   byName: StringMap
-  named: ArrayPath[]
+  named: ArrayPlace[]
 
   constructor(program: CheckedProgram, table: TypeTable) {
     this.program = program
@@ -1351,14 +1383,14 @@ class ArrayNames {
   }
 
   /** The class of `local`, or of the name `name` when no local stands for it. */
-  namePlace(local: Local | null, name: string): ArrayPath {
+  namePlace(local: Local | null, name: string): ArrayPlace {
     const at = this.byName.get(name, -1)
-    const first: ArrayPath | null = at >= 0 && at < this.named.length ? this.named[at] : null
+    const first: ArrayPlace | null = at >= 0 && at < this.named.length ? this.named[at] : null
     const found = placeIn(first, local, name)
     if (found !== null) {
       return classOf(found)
     }
-    const made = new ArrayPath(local, name, null)
+    const made = new ArrayPlace(local, name, null)
     if (first === null) {
       this.byName.set(name, this.named.length)
       this.named.push(made)
@@ -1369,36 +1401,37 @@ class ArrayNames {
     return made
   }
 
-  localPlace(local: Local): ArrayPath {
+  localPlace(local: Local): ArrayPlace {
     const outer = local.captureOf ?? local
     return this.namePlace(outer, outer.name)
   }
 
   /** The class of what `step` reads from `base`. */
-  partOf(base: ArrayPath, step: string): ArrayPath {
+  partOf(base: ArrayPlace, step: string): ArrayPlace {
     const from = classOf(base)
     const found = placeIn(from.parts, null, step)
     if (found !== null) {
       return classOf(found)
     }
-    const made = new ArrayPath(null, step, from.parts)
+    const made = new ArrayPlace(null, step, from.parts)
     from.parts = made
     return made
   }
 
   /**
    * The places `expr` may read: one for each arm of a `c ? a : b` or an
-   * `a ?? b`, and none for a call or a literal. It joins nothing, so what a
-   * reference is refused for does not depend on what was asked before it.
+   * `a ?? b`, and none for a literal or a call `addCallPaths` does not follow.
+   * It joins nothing, so what a reference is refused for does not depend on
+   * what was asked before it.
    */
-  pathsOf(expr: Node): ArrayPath[] {
-    const out: ArrayPath[] = []
+  pathsOf(expr: Node): ArrayPlace[] {
+    const out: ArrayPlace[] = []
     this.addPaths(expr, null, out)
     return out
   }
 
   /** Each place `expr` may read, with the steps of `rest` then read from it. */
-  addPaths(expr: Node, rest: PathSteps | null, out: ArrayPath[]): void {
+  addPaths(expr: Node, rest: PathSteps | null, out: ArrayPlace[]): void {
     const inner = unwrapParens(expr)
     if (inner.kind === NodeKind.Ident) {
       const local = this.program.nodeLocals[inner.id]
@@ -1419,10 +1452,58 @@ class ArrayNames {
       if (inner.text === "??" || inner.text === "=") {
         this.addPaths(inner.children[1], rest, out)
       }
+    } else if (inner.kind === NodeKind.Call) {
+      this.addCallPaths(inner, rest, out)
     }
   }
 
-  readThrough(base: ArrayPath, steps: PathSteps | null): ArrayPath {
+  /** The places a built-in method's answer may be: its receiver, a part of it, or a copy with the same slots. */
+  addCallPaths(call: Node, rest: PathSteps | null, out: ArrayPlace[]): void {
+    const callee = call.children[0]
+    const args = call.children[1].children
+    if (copiesArray(call)) {
+      out.push(this.readThrough(this.copyPlace(call), rest))
+      return
+    }
+    if (callee.kind === NodeKind.Ident && callee.text === SORT_LOCAL && args.length > 0) {
+      this.addPaths(args[0], rest, out)
+      return
+    }
+    if (callee.kind !== NodeKind.Member) {
+      return
+    }
+    const receiver = callee.children[0]
+    const type = this.program.nodeTypes[receiver.id]
+    const read = type < 0 ? type : this.table.stripAbsent(type)
+    if (read < 0) {
+      return
+    }
+    const method = callee.text
+    if (this.table.isResult(read)) {
+      if (method === "context") {
+        this.addPaths(receiver, rest, out)
+      } else if (method === "orReturn" || method === "expect" || method === "unwrapOr") {
+        this.addPaths(receiver, new PathSteps("value", rest), out)
+        if (method === "unwrapOr" && args.length > 0) {
+          this.addPaths(args[0], rest, out)
+        }
+      }
+      return
+    }
+    const mapMethod = mapMethodOf(this.program, call)
+    if ((this.table.isArray(read) && method === "pop") || mapMethod === "get") {
+      this.addPaths(receiver, new PathSteps(SLOT_STEP, rest), out)
+    } else if (mapMethod === "set" || mapMethod === "values") {
+      this.addPaths(receiver, rest, out)
+    }
+  }
+
+  /** The new array a `slice` or a `filter` call makes. */
+  copyPlace(call: Node): ArrayPlace {
+    return this.namePlace(null, `${COPY_STEP}${call.id}`)
+  }
+
+  readThrough(base: ArrayPlace, steps: PathSteps | null): ArrayPlace {
     let place = base
     let left = steps
     while (left !== null) {
@@ -1433,7 +1514,7 @@ class ArrayNames {
   }
 
   /** Make two places one class, and then each pair of places read from them alike. */
-  join(a: ArrayPath, b: ArrayPath): void {
+  join(a: ArrayPlace, b: ArrayPlace): void {
     const into = classOf(a)
     const from = classOf(b)
     if (into === from) {
@@ -1459,22 +1540,18 @@ class ArrayNames {
 
   /** Whether a value of `type` can be an array, or lead to one. */
   mayHoldArray(type: i32): boolean {
-    if (type < 0) {
-      return false
-    }
-    const inner = this.table.stripNull(type)
-    return this.table.isArray(inner) || this.table.isStruct(inner)
+    return type >= 0 && this.table.isPointerValue(type) && this.table.stripAbsent(type) !== T_STRING
   }
 
   /** Join `target` with every place `value` may read. */
-  give(target: ArrayPath, value: Node): void {
+  give(target: ArrayPlace, value: Node): void {
     for (const path of this.pathsOf(value)) {
       this.join(target, path)
     }
   }
 
   /** Join a slot of each place `array` may read with `target`. */
-  giveSlot(target: ArrayPath, array: Node): void {
+  giveSlot(target: ArrayPlace, array: Node): void {
     for (const path of this.pathsOf(array)) {
       this.join(target, this.partOf(path, SLOT_STEP))
     }
@@ -1504,21 +1581,34 @@ class ArrayNames {
     }
   }
 
-  /** Join the slots of an array of arrays or objects with what a `push` adds to it. */
-  joinPushed(call: Node): void {
-    if (call.children[0].kind !== NodeKind.Member || call.children[0].text !== "push") {
+  /** Join the slots of `holder`, an array or a `Map`, with what `value` puts in one. */
+  store(holder: Node, value: Node): void {
+    if (!this.mayHoldArray(this.program.nodeTypes[value.id])) {
+      return
+    }
+    for (const base of this.pathsOf(holder)) {
+      this.give(this.partOf(base, SLOT_STEP), value)
+    }
+  }
+
+  /** Join what a built-in call stores in its receiver, or copies out of it. */
+  joinCall(call: Node): void {
+    const args = call.children[1].children
+    if (copiesArray(call) && args.length > 0) {
+      this.giveSlot(this.partOf(this.copyPlace(call), SLOT_STEP), args[0])
+      return
+    }
+    if (call.children[0].kind !== NodeKind.Member) {
       return
     }
     const receiver = call.children[0].children[0]
     const type = this.program.nodeTypes[receiver.id]
-    if (type < 0 || !this.table.isArray(type) || !this.mayHoldArray(this.table.refOf(type))) {
-      return
-    }
-    for (const base of this.pathsOf(receiver)) {
-      const slot = this.partOf(base, SLOT_STEP)
-      for (const arg of call.children[1].children) {
-        this.give(slot, arg)
+    if (call.children[0].text === "push" && type >= 0 && this.table.isArray(this.table.stripAbsent(type))) {
+      for (const arg of args) {
+        this.store(receiver, arg)
       }
+    } else if (args.length > 1 && mapMethodOf(this.program, call) === "set") {
+      this.store(receiver, args[1])
     }
   }
 
@@ -1542,7 +1632,7 @@ class ArrayNames {
         this.giveSlot(this.localPlace(local), node.children[1])
       }
     } else if (node.kind === NodeKind.Call) {
-      this.joinPushed(node)
+      this.joinCall(node)
     } else if (node.kind === NodeKind.Ident) {
       this.joinParameter(node)
     }
@@ -1701,7 +1791,7 @@ class RefWalk {
     return new ArraySource(expr, inlineArrayElement(this.program, this.table, expr))
   }
 
-  placesOf(array: ArraySource): ArrayPath[] {
+  placesOf(array: ArraySource): ArrayPlace[] {
     const known = array.places
     if (known !== null) {
       return known

@@ -792,16 +792,25 @@ A second name for the *array* counts as the array
 `ps.push(...)`. The names followed are the ones a function's own body gives: a
 `const`, a `let` or an assignment (`qs = ps`, `o.ps = ps`), either side of
 `c ? ps : os` or `m ?? os`, a field (`const qs = this.ps`), a destructured
-field, the variable of a `for (const row of grid)`, an array stored in an array
-of arrays (`grid[0] = ps`, `grid.push(ps)`), and two reads of one array of
-arrays, whose slots are taken to be one array.
+field, the variable of a `for (const row of grid)`, and an array stored in an
+array of arrays (`grid[0] = ps`, `grid.push(ps)`).
 
-When `a` and `b` name one object, `a.ps` and `b.ps` are one array. Two
-parameters with one element type are taken to be one array as well, since a
-caller may pass the same one twice (`reject_arr_ref_alias_params`), and so is a
-slot of a parameter that is an array of arrays
-(`reject_arr_ref_alias_grid_params`). Arrays that nothing in the function joins
-stay apart (`arr_ref_unrelated`).
+A built-in method's answer is followed too where it is, or holds, what its
+receiver does. `ps.sort(cmp)` is `ps`; `grid.pop()`, `grid.slice()` and
+`grid.filter(f)` give arrays `grid` holds; a `Map` gives back in `get` and
+`values` what `set` stored; and a `Result`'s `value`, `context`, `expect`, `orReturn`
+and `unwrapOr` give what it holds. A union, a `T | null` and a `Result` are
+followed as the arrays and objects inside them are.
+
+When the body shows that `a` and `b` may be one object, `a.ps` and `b.ps` are
+one array. All the slots of one array are taken to be one value, so two
+separate objects pushed into one array make their array fields one array
+(`reject_arr_ref_alias_shared_slot`), and `const pick = c ? xs : ys` makes `xs`
+and `ys` one. Two parameters with one element type are taken to be one array as
+well, since a caller may pass the same one twice
+(`reject_arr_ref_alias_params`), and so is a slot of a parameter that is an
+array of arrays (`reject_arr_ref_alias_grid_params`). Arrays that nothing in
+the function joins stay apart (`arr_ref_unrelated`).
 
 The rule rejects some programs that would have been safe — a call is taken to
 mutate every mutable array it is handed, because whether the callee pushes is a
@@ -816,10 +825,14 @@ pushes to `this.ps`, called while a reference into `this.ps` is held, or a
 call handed an object, or an array of arrays, that holds the array. A field
 store into the element is safe whichever way (`tests/cases/cg_sec_element_store_moves`); a held
 reference read afterwards is not yet refused
-([codegen.md](../../security/codegen.md), CG-15). Nor is a second name the body does
-not show: an array a call returns or hands to a callback, one stored by a
-constructor, an object or array literal or a callee, and one that `this` or an
-object parameter holds and another parameter may also name (CG-18).
+([codegen.md](../../security/codegen.md), CG-15).
+
+Nor is a second name the body does not show: an array that a function of the
+program, or a `nish/array` function called by its name, returns or hands to a
+callback; the values the callbacks of `map` and `forEach` answer and are given;
+an array stored by `Ok` or `Err`, a constructor, an object or array literal or
+a callee; and one that `this`, or a parameter that is an object, a union or a
+`Result`, holds and another parameter may also name (CG-18).
 
 ## Fixed-length array fields are stored inline
 
