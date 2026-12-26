@@ -29702,7 +29702,11 @@
         "scripts/build.sh",
         "std/gfx/mat4.ts",
         "std/math.ts",
-        "tests/link/gfx_mat4/main.ts"
+        "std/sound/parts.ts",
+        "std/testing.ts",
+        "tests/link/gfx_mat4/main.ts",
+        "tests/link/sound_measure.ts",
+        "tests/link/sound_parts/main.ts"
       ]
     },
     "gfxPageScope": {

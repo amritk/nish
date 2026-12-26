@@ -1,0 +1,242 @@
+PASS  sine: every sample of 65,536 is Math.sin's
+PASS  sine: 440 Hz, in cents
+PASS  sine: moved to 660 Hz
+PASS  sine: the move does not click
+PASS  sine: a pitch that is not a number gives samples
+PASS  saw: pitch, in cents
+PASS  square: pitch, in cents
+PASS  triangle: pitch, in cents
+PASS  saw: harmonic 1, dB
+PASS  saw: harmonic 2, dB
+PASS  square: harmonic 1, dB
+PASS  square: no harmonic 2
+PASS  square: harmonic 3, dB
+PASS  triangle: harmonic 1, dB
+PASS  triangle: harmonic 3, dB
+PASS  saw: folds back under -95 dB
+PASS  square: folds back under -100 dB
+PASS  triangle: folds back under -110 dB
+PASS  saw: as much above 0 as below
+PASS  wave: a pitch that is not one gives samples
+PASS  triangle: moved to 300 Hz
+PASS  fm: pitch, in cents
+PASS  fm: the tone, dB
+PASS  fm: the first side tone, dB
+PASS  fm: the second side tone, dB
+PASS  fm: settings that are not numbers give samples
+PASS  white: slope, dB an octave
+PASS  pink: slope, dB an octave
+PASS  pink: slope of the low half
+PASS  brown: slope, dB an octave
+PASS  white: loudness, dB
+PASS  pink: loudness, dB
+PASS  brown: loudness, dB
+PASS  white: mean
+PASS  noise: held inside -1 to 1
+PASS  noise: a seed gives the same noise
+PASS  noise: another seed gives another
+PASS  noise: seed 0 works
+PASS  crackle: how many in 10.9 seconds at 50 a second
+PASS  crackle: mean size
+PASS  crackle: mean level
+PASS  crackle: a rate that is not a number is silence
+PASS  adsr: 0 until it is pressed
+PASS  adsr: half way up
+PASS  adsr: at the top
+PASS  adsr: half way down
+PASS  adsr: held
+PASS  adsr: sounding while held
+PASS  adsr: not finished just before its time
+PASS  adsr: finished just after
+PASS  adsr: no step anywhere in the release
+PASS  adsr: times that are not numbers give a curve
+PASS  decay: starts at its level
+PASS  decay: seconds to fall 60 dB
+PASS  decay: a level that is not a number is silence
+PASS  blast: starts at its level
+PASS  blast: half way through the push
+PASS  blast: crosses 0 at the end of the push
+PASS  blast: the depth of the pull
+PASS  blast: still in the end
+PASS  filter: passes everything until set
+PASS  low pass: at the corner, dB
+PASS  low pass: below
+PASS  low pass: an octave above
+PASS  low pass: q is the gain at the corner
+PASS  high pass: at the corner, dB
+PASS  high pass: above
+PASS  high pass: an octave below
+PASS  band pass: in the middle, dB
+PASS  band pass: at the lower edge
+PASS  band pass: at the upper edge
+PASS  peak: in the middle, dB
+PASS  peak: far below
+PASS  peak: far above
+PASS  low shelf: below, dB
+PASS  low shelf: half way
+PASS  low shelf: above
+PASS  high shelf: above, dB
+PASS  high shelf: half way
+PASS  high shelf: below
+PASS  filter: a setting that jumps does not click
+PASS  filter: bad samples are silence
+PASS  filter: settings that are not numbers give a filter
+PASS  modes: silent until struck
+PASS  modes: a hit starts from 0
+PASS  modes: and rises, each mode by its pitch
+PASS  modes: first pitch, in cents
+PASS  modes: second pitch
+PASS  modes: third pitch
+PASS  modes: fifth pitch, in the second group
+PASS  modes: seconds to fall 60 dB
+PASS  modes: level of the first swing
+PASS  modes: silent, not merely quiet, in the end
+PASS  modes: lists with bad numbers give samples
+PASS  modes: none is silence
+PASS  delay: nothing before its time
+PASS  delay: the echo
+PASS  delay: the next one
+PASS  delay: the one after
+PASS  delay: 10.3 samples
+PASS  delay: held to the longest
+PASS  delay: held to 2 at least
+PASS  delay: a length that jumps does not click
+PASS  delay: a bad sample is silence
+PASS  delay: a loop driven to grow stays a sound
+PASS  pluck: silent until struck
+PASS  pluck: 82.41 Hz, in cents
+PASS  pluck: 220 Hz, in cents
+PASS  pluck: 440 Hz, in cents
+PASS  pluck: 1318.5 Hz, in cents
+PASS  pluck: the pitch falls by 60 dB in 1 s
+PASS  pluck: settings that are not numbers are silence
+PASS  resample: 500 Hz at 1.5 is 750 Hz
+PASS  resample: where the next block starts
+PASS  resample: silence after the end
+PASS  resample: backwards
+PASS  resample: a place that is not a number is silence
+PASS  mixInto: 4 samples on a line
+PASS  fade: 4 samples on a line
+PASS  multiplyInto: 4 samples
+PASS  softClip: 4 samples
+PASS  normalise: 4 samples
+PASS  mixInto: 5 samples on a line
+PASS  fade: 5 samples on a line
+PASS  multiplyInto: 5 samples
+PASS  softClip: 5 samples
+PASS  normalise: 5 samples
+PASS  mixInto: 6 samples on a line
+PASS  fade: 6 samples on a line
+PASS  multiplyInto: 6 samples
+PASS  softClip: 6 samples
+PASS  normalise: 6 samples
+PASS  mixInto: 7 samples on a line
+PASS  fade: 7 samples on a line
+PASS  multiplyInto: 7 samples
+PASS  softClip: 7 samples
+PASS  normalise: 7 samples
+PASS  mixInto: the shorter one sets the length
+PASS  multiplyInto: the shorter one sets the length
+PASS  softClip: never past 1
+PASS  normalise: a silent sound is left alone
+PASS  mixInto: a bad sample is silence
+PASS  multiplyInto: a bad sample is silence
+PASS  fade: a bad sample is silence
+PASS  softClip: a bad sample is silence
+PASS  normalise: a bad sample is not the loudest
+PASS  normalise: a bad sample is silence
+PASS  resample: a bad sample is silence
+PASS  sine: turns at 100 Hz
+PASS  sine: turns on the way to 1,000 Hz
+PASS  sine: turns at 1,000 Hz
+PASS  saw: turns at 100 Hz
+PASS  saw: turns on the way to 1,000 Hz
+PASS  saw: turns at 1,000 Hz
+PASS  square: turns at 100 Hz
+PASS  square: turns on the way to 1,000 Hz
+PASS  square: turns at 1,000 Hz
+PASS  triangle: turns at 100 Hz
+PASS  triangle: turns on the way to 1,000 Hz
+PASS  triangle: turns at 1,000 Hz
+PASS  fm: every sample while all three settings move
+PASS  white: the size of a block changes nothing
+PASS  pink: the size of a block changes nothing
+PASS  brown: the size of a block changes nothing
+PASS  crackle: the size of a block changes nothing
+PASS  pluck: the size of a block changes nothing
+PASS  rate: 1,000 is one
+PASS  rate: 1,000,000 is one
+PASS  rate: outside those is 48,000
+PASS  pitch: held to 0.45 of the rate
+PASS  fm: index held to 0 to 50
+PASS  fm: index is 0 when not a number
+PASS  fm: ratio is 0 when not a number
+PASS  adsr: sustain held to 0 to 1
+PASS  adsr: sustain is 0 when not a number
+PASS  decay: held to an hour
+PASS  decay: level held to 1,000
+PASS  blast: sharpness held to 0.5 to 20
+PASS  blast: sharpness is 1 when not a number
+PASS  filter: hz held to 1 at least
+PASS  filter: hz held to 0.45 of the rate
+PASS  filter: q held to 0.05 to 100
+PASS  filter: q is 0.7071 when not a number
+PASS  peak: db held to 60 each way
+PASS  peak: db is 0 when not a number
+PASS  shelf: db held to 60 each way
+PASS  shelf: db is 0 when not a number
+PASS  delay: feedback held to 0.999 each way
+PASS  delay: feedback is 0 when not a number
+PASS  pluck: hz held to the lowest
+PASS  pluck: hz held to a tenth of the rate
+PASS  pluck: the lowest held to 10 at least
+PASS  pluck: the lowest is 10 when not a number
+PASS  pluck: and to a tenth of the rate at most
+PASS  pluck: damping held to 0 to 1
+PASS  pluck: damping is 0.5 when not a number
+PASS  resample: step held to 1,000
+PASS  resample: and to -1,000
+PASS  resample: step is 0 when not a number
+PASS  a sample past 1,000,000 is a bad one
+PASS  softClip: drive is 0 when not a number
+PASS  softClip: drive held to 0 at least
+PASS  softClip: the last ones are held to -1 too
+PASS  softClip: and to 1
+PASS  normalise: peak held to 1,000
+PASS  normalise: peak is 0 when not a number
+PASS  low shelf: an octave below
+PASS  low shelf: an octave above
+PASS  high shelf: an octave below
+PASS  high shelf: an octave above
+PASS  filter: reset makes it new
+PASS  pluck: the lowest pitch it was made for
+PASS  pluck: 1,318.5 Hz with no damping
+PASS  pluck: 1,318.5 Hz with all of it
+PASS  pluck: 4,000 Hz
+PASS  pluck: a dull high note lasts as asked
+PASS  pluck: damping takes harmonic 10 sooner
+PASS  pluck: with none it lasts as long
+PASS  pluck: never grows
+PASS  pluck: no steady push
+PASS  pluck: a new pluck keeps nothing of the last
+PASS  resample: half a sample before the start
+PASS  resample: half a sample after it
+PASS  resample: in the middle
+PASS  resample: half a sample before the end
+PASS  resample: half a sample after it
+PASS  fade: starts where it is told
+PASS  fade: down, in the first four
+PASS  fade: down, after them
+PASS  mixInto: the first sample
+PASS  normalise: the loudest, wherever it is
+PASS  saw: one sample at a time
+PASS  square: one sample at a time
+PASS  triangle: one sample at a time
+PASS  fm: one sample at a time
+PASS  sine: one sample at a time
+PASS  filter: one sample is filtered
+PASS  delay: one sample goes in
+PASS  mixInto: one sample
+PASS  fade: one sample
+PASS  an empty block is no work
+sound_parts: 241 passed, 0 failed, 0 skipped
