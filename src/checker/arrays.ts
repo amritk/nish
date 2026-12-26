@@ -1475,13 +1475,9 @@ class ArrayNames {
     }
   }
 
-  /** Join the slots of an array of arrays with what `push`, `fill` or `set` writes into them. */
-  joinWritten(call: Node): void {
-    if (call.children[0].kind !== NodeKind.Member) {
-      return
-    }
-    const method = call.children[0].text
-    if (method !== "push" && method !== "fill" && method !== "set") {
+  /** Join the slots of an array of arrays or objects with what a `push` adds to it. */
+  joinPushed(call: Node): void {
+    if (call.children[0].kind !== NodeKind.Member || call.children[0].text !== "push") {
       return
     }
     const receiver = call.children[0].children[0]
@@ -1492,11 +1488,7 @@ class ArrayNames {
     for (const base of this.pathsOf(receiver)) {
       const slot = this.partOf(base, SLOT_STEP)
       for (const arg of call.children[1].children) {
-        if (method === "set") {
-          this.giveSlot(slot, arg)
-        } else {
-          this.give(slot, arg)
-        }
+        this.give(slot, arg)
       }
     }
   }
@@ -1521,7 +1513,7 @@ class ArrayNames {
         this.giveSlot(this.localPlace(local), node.children[1])
       }
     } else if (node.kind === NodeKind.Call) {
-      this.joinWritten(node)
+      this.joinPushed(node)
     } else if (node.kind === NodeKind.Ident) {
       this.joinParameter(node)
     }

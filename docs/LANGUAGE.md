@@ -10853,7 +10853,7 @@ A second name for the *array* counts as the array
 `const`, a `let` or an assignment (`qs = ps`, `o.ps = ps`), either side of
 `c ? ps : os` or `m ?? os`, a field (`const qs = this.ps`), a destructured
 field, the variable of a `for (const row of grid)`, an array stored in an array of
-arrays (`grid[0] = ps`, or `push`, `fill` or `set`), and two reads of one array
+arrays (`grid[0] = ps`, `grid.push(ps)`), and two reads of one array
 of arrays, whose slots are taken to be one array. When `a` and `b` name one
 object, `a.ps` and `b.ps` are one array. Two parameters with one element type
 are taken to be one array as well, since a caller may pass the same one twice

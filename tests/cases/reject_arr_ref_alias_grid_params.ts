@@ -4,8 +4,10 @@ interface P {
 }
 
 const read = (g: P[][], h: P[][]): i32 => {
-  const r = g[0][0];
-  h[0].push({ a: 2 });
+  const qs = g[0];
+  const ws = h[0];
+  const r = qs[0];
+  ws.push({ a: 2 });
   return r.a;
 };
 
