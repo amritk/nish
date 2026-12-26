@@ -10118,23 +10118,23 @@ section, on top of `main` at `da1c44416`.
 
 | part | median, ns a sample | spread | copy, median | copy, spread | A-vs-A |
 | --- | ---: | --- | ---: | --- | ---: |
-| `footstep`, every surface | 12.13 | 12.09 to 12.22 | 12.09 | 12.07 to 12.19 | -0.4 % |
-| `footstep`, dearest: water | 30.99 | 30.87 to 31.81 | 30.92 | 30.89 to 31.38 | -0.2 % |
-| `impact`, every material | 8.02 | 7.99 to 8.07 | 8.00 | 7.97 to 8.10 | -0.2 % |
-| `impact`, dearest: wood | 8.66 | 8.63 to 8.86 | 8.78 | 8.58 to 8.94 | +1.4 % |
-| `scrape`, every material | 32.06 | 31.92 to 32.18 | 32.04 | 31.90 to 32.16 | -0.1 % |
-| `scrape`, dearest | 32.96 | 32.79 to 33.15 | 32.99 | 32.79 to 33.43 | +0.1 % |
-| `shatter`, every material | 14.03 | 13.98 to 14.05 | 14.04 | 13.99 to 14.17 | +0.0 % |
-| `shatter`, dearest: metal | 22.04 | 22.00 to 22.10 | 22.00 | 21.86 to 22.42 | -0.2 % |
-| `Effect.render`, every effect | 23.37 | 23.23 to 23.41 | 23.40 | 23.22 to 23.57 | +0.1 % |
-| `Effect.render`, dearest: the knife | 51.24 | 50.82 to 51.81 | 51.57 | 51.28 to 52.13 | +0.6 % |
+| `footstep`, every surface | 12.13 | 12.09 to 12.26 | 12.13 | 12.12 to 12.24 | -0.1 % |
+| `footstep`, dearest: water | 31.11 | 30.87 to 32.18 | 31.09 | 30.90 to 31.24 | +0.0 % |
+| `impact`, every material | 7.89 | 7.87 to 7.95 | 7.91 | 7.88 to 7.95 | +0.2 % |
+| `impact`, dearest: wood | 8.59 | 8.45 to 8.89 | 8.71 | 8.61 to 8.82 | +1.4 % |
+| `scrape`, every material | 30.49 | 30.39 to 30.59 | 30.44 | 30.39 to 30.60 | -0.2 % |
+| `scrape`, dearest | 31.38 | 31.20 to 31.62 | 31.30 | 31.21 to 31.53 | -0.3 % |
+| `shatter`, every material | 14.07 | 14.04 to 14.10 | 14.13 | 14.05 to 14.25 | +0.5 % |
+| `shatter`, dearest: metal | 22.05 | 22.01 to 22.16 | 22.23 | 22.05 to 22.43 | +0.8 % |
+| `Effect.render`, every effect | 23.28 | 23.13 to 23.54 | 23.29 | 23.09 to 24.30 | +0.1 % |
+| `Effect.render`, dearest: the knife | 49.68 | 49.30 to 50.52 | 49.94 | 49.56 to 50.39 | +0.5 % |
 
 Which material makes the dearest scrape changed from round to round, so that row
 names none.
 
 The budget is 2 ms for one second of impact at 48,000 samples a second, which is
 41.7 ns a sample. An impact takes 0.38 ms a second of sound, and a footstep on
-the dearest ground 1.49 ms. The knife, at 2.46 ms a second of sound, is the one
+the dearest ground 1.49 ms. The knife, at 2.38 ms a second of sound, is the one
 row above that figure. It lasts about a fifth of a second, so making one takes
 about half a millisecond. All of this happens as a game loads: nothing here is
 called while a sound plays.
@@ -10155,7 +10155,7 @@ build exports the function and has no `main`. The sound comes from:
 | no sound | 19,048 | 18,808 | 1,313 |
 | one footstep | 26,224 | 24,832 | 19,075 |
 | one impact | 29,752 | 28,200 | 17,180 |
-| one effect | 56,136 | 53,288 | 32,436 |
+| one effect | 55,560 | 52,280 | 32,834 |
 
 These are file sizes, which are exact and have no band. The first row's three
 files are byte for byte what the compiler at `da1c44416` builds, before the
