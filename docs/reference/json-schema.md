@@ -10,6 +10,7 @@ import {
   JSON_SCHEMA_MAX_DEPTH,
   JSON_SCHEMA_MAX_NODES,
   JSON_SCHEMA_MAX_PATTERNS,
+  JSON_SCHEMA_MAX_PATTERN_SLOTS,
   JSON_SCHEMA_MAX_RESOURCES,
   JSON_SCHEMA_MAX_ROUNDS,
   JSON_SCHEMA_MAX_WORK,
@@ -103,9 +104,10 @@ no lookaround and no backreference: a schema that uses one does not compile.
 <scalar-detail title="Errors">
 
 `validate` stops at the first failure unless the compiler was
-told `setAllErrors(true)`. Even then `anyOf`, `oneOf`, `contains`, `if` and
-`propertyNames` add their own error after the errors of the subschemas that
-caused it, so `errors` can hold more than one.
+told `setAllErrors(true)`. Even then `anyOf`, `oneOf` and `propertyNames`
+add their own error after the errors of the subschemas that caused it, and so
+do an `if` and a `contains` below one of them, so `errors` can hold more than
+one.
 
 </scalar-detail>
 
@@ -118,7 +120,7 @@ the work `setMaxWork` allows is spent: a step is one keyword, member or
 item, and text, numbers, patterns and comparisons are charged by their
 size. `compile` refuses a schema past `JSON_SCHEMA_MAX_NODES`,
 `JSON_SCHEMA_MAX_RESOURCES`, `JSON_SCHEMA_MAX_PATTERNS`,
-`JSON_SCHEMA_MAX_ROUNDS` or `JSON_SCHEMA_COMPILE_WORK`. Nothing recurses.
+`JSON_SCHEMA_MAX_PATTERN_SLOTS`, `JSON_SCHEMA_MAX_ROUNDS` or `JSON_SCHEMA_COMPILE_WORK`. Nothing recurses.
 
 </scalar-callout>
 
@@ -169,7 +171,7 @@ class SchemaError
 | Member | |
 | --- | --- |
 | `instancePath: string` | The JSON Pointer, in the document checked, of the value that failed; `""` is the value passed in. |
-| `keyword: string` | The keyword that failed: `"required"`, or `"false schema"` for a subschema that is `false`. |
+| `keyword: string` | The keyword that failed: `"required"`. A subschema that is `false` reports `"false schema"`, except where its keyword allows no more members or items at all: `additionalProperties`, `unevaluatedProperties`, `items` after `prefixItems` and `unevaluatedItems` report themselves, as in ajv. |
 | `params: string` | The keyword's own details, as the text of a JSON object: `{"missingProperty":"id"}`. |
 | `schemaPath: string` | `#`, then the JSON Pointer in the schema document of the keyword that failed. After a `$ref` it is the place the reference leads to, so `#/$defs/id/type` and never `#/properties/a/$ref/type`. |
 | `value: JsonValue` | The value that failed, in the document checked. For a member name that fails under `propertyNames` it is the object the member is in. |
@@ -215,6 +217,16 @@ The most subschemas one schema may hold.
 `JSON_SCHEMA_MAX_PATTERNS: i32`
 
 The most instructions, by an estimate made from their text, of a schema's distinct patterns together.
+
+</scalar-card>
+
+<scalar-card title="8,388,608" icon="phosphor/regular/hash">
+
+`JSON_SCHEMA_MAX_PATTERN_SLOTS: i32`
+
+The most capture slots all patterns of a schema have together, each pattern
+having two for every group at every instruction. `nish/regex` keeps a table of
+eight bytes for each, so patterns take about 64 MB at most.
 
 </scalar-card>
 
