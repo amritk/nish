@@ -31,8 +31,6 @@ import {
   stepBreakDirector
 } from "../../../src/break/director"
 
-const HELP: string = "nish: a compiler\n"
-
 const keyEvent = (key: i32, action: i32): TermEvent => {
   const e = new TermEvent(EVENT_KEY)
   e.key = key
@@ -86,14 +84,15 @@ export const main = (): number => {
   const t = new Suite("break_core_wasm")
   const settings = new BreakSettings()
   settings.resolution = 1
-  const d = new BreakDirector(11, settings, HELP, false)
+  const d = new BreakDirector(11, settings, false)
   const input = new StepInput(new KeyState())
   input.keys.releasesAreSynthetic = false
   const fb = tryFramebuffer(1, 1).unwrapOr(new Framebuffer())
   const stats = new TermStats()
 
   t.eqI32("starts in the intro", d.scene, SCENE_INTRO)
-  t.ok("the intro steps", idle(d, input, 40))
+  // Far enough in for the balls, their pieces and the shockwave all to be on screen.
+  t.ok("the intro steps", idle(d, input, 270))
   const intro: u32 = frame(d, fb, stats, "intro")
   t.ok("F4 keeps the step going", tap(d, input, KEY_F4))
   t.eqBool("and asks for no reopening", d.reopen, false)
