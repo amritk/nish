@@ -13,20 +13,22 @@ to move. The Keychain backend was added in WP77 S2, and the Secret Service and
 auto backends in WP77 S3; each moved the findings and the properties that name
 it.
 
-**Result.** The store reads and writes only a directory and files that belong
-to this user, are what they should be and give nobody else a permission bit;
+**Result.** The store reads and writes only a directory and files that belong to
+this user, are what they should be and give nobody else a permission bit;
 anything else, a link included, is `CRED_E_STORE`. A secret goes straight from
 its file into a `Secret`, with no decoder over it, and a damaged index is
 refused rather than repaired. What remains is what a file store cannot do: the
 secret is not encrypted, a shortened file is a shorter secret, and a wipe does
-not reach the disk. The Keychain backend keeps the secret encrypted at rest, and
-hands it to `/usr/bin/security` on standard input, never in an argument; any
-program of the same user can still ask that tool for it. The Secret Service
-backend hands it to `secret-tool`, found on an absolute entry of `PATH`, in the
-same way. Whether that service keeps it encrypted at rest is not the store's to
-promise: it depends on the service, and on its keyring having a password (CRED-5).
-**The auto backend can put a secret in a plain, unencrypted file** (CRED-12).
-Sixteen findings (CRED-1 to CRED-16): nine open, seven decided.
+not reach the disk.
+
+The Keychain backend keeps the secret encrypted at rest, and hands it to
+`/usr/bin/security` on standard input, never in an argument; any program of the
+same user can still ask that tool for it. The Secret Service backend hands it to
+`secret-tool`, found on an absolute entry of `PATH`, in the same way. Whether
+that service keeps it encrypted at rest is not the store's to promise: it
+depends on the service, and on its keyring having a password (CRED-5). **The
+auto backend can put a secret in a plain, unencrypted file** (CRED-12). Sixteen
+findings (CRED-1 to CRED-16): nine open, seven decided.
 
 ## Scope
 
@@ -164,14 +166,20 @@ run with its guard taken out of the module, and failed, but for those under
   account is there", "with its own secret".
 - **A lock is never taken back by age**: "held since 1970: still held". A writer
   removes only the lock it made: "a writer gives back only its own lock".
-- **An account the index gives to another backend is not lost or shadowed.** What a
-  lost index or another keychain file does is CRED-10. A file store on a system with no Keychain answers
-  `CRED_E_STORE` for one the Keychain holds and leaves its line: "get of a
-  Keychain account", "delete of it", "set over it", "none of them changed the
-  index", "deleting one keeps the Keychain's line". A Secret Service store and an
-  auto store do the same on Linux: "auto over a Keychain account". An index line with any other
-  word, or with no account after it, is damage: the nine checks `the line "…"`, and the twelve of `tests/link/std_credential_secret_service`, five of them on a damaged `file+` line. These are checks of `tests/link/std_credential_keychain`, run by
-  "link/std_credential_keychain: exits with 0 and stdout matches expected.out".
+- **An account the index gives to another backend is not lost or shadowed.**
+  What a lost index or another keychain file does is CRED-10. A file store on a
+  system with no Keychain answers `CRED_E_STORE` for one the Keychain holds and
+  leaves its line: "get of a Keychain account", "delete of it", "set over it",
+  "none of them changed the index", "deleting one keeps the Keychain's line".
+  - A Secret Service store and an auto store do the same on Linux: "auto over a
+    Keychain account".
+  - An index line with any other word, or with no account after it, is damage:
+    the nine checks `the line "…"`, and the twelve of
+    `tests/link/std_credential_secret_service`, five of them on a damaged
+    `file+` line.
+  - These are checks of `tests/link/std_credential_keychain`, run by
+    "link/std_credential_keychain: exits with 0 and stdout matches
+    expected.out".
 - **The keychain is named by an absolute path with no control character, or the
   store refuses it**: the eight checks "refused" and "by every call" of the same
   case.
@@ -248,18 +256,20 @@ the backend, on Ubuntu 24.04.
   "credential-secret-service: a delete whose clear failed after it worked drops
   the line". Against the real service: "credential-secret-service: a locked item is
   neither missing, dropped nor written over".
-- **A `clear` that ended with 0 is not taken at its word.** It removes the unlocked
-  matches and says nothing of a locked one, so a `search` follows every `clear` that
-  finished. While one is found, or the `search` fails, `delete` is `CRED_E_STORE` and
-  the line stays: "credential-secret-service: a delete whose clear left a locked match
-  keeps the line until that is gone" and "credential-secret-service: a delete that
-  cannot look after its clear keeps the line". A move to a file then keeps the new
-  file, because the old secret may be the one removed, and the line names both:
-  "credential-secret-service: a move to a file whose clear left a locked match keeps
-  the file, and names the item" and "credential-secret-service: a move to a file does
-  not go back to a secret that is not the old one". Against the real service:
-  "credential-secret-service: a real clear that leaves a locked match is not the end
-  of a delete or a move".
+- **A `clear` that ended with 0 is not taken at its word.** It removes the
+  unlocked matches and says nothing of a locked one, so a `search` follows every
+  `clear` that finished. While one is found, or the `search` fails, `delete` is
+  `CRED_E_STORE` and the line stays: "credential-secret-service: a delete whose
+  clear left a locked match keeps the line until that is gone" and
+  "credential-secret-service: a delete that cannot look after its clear keeps
+  the line".
+  - A move to a file then keeps the new file, because the old secret may be the
+    one removed, and the line names both: "credential-secret-service: a move to
+    a file whose clear left a locked match keeps the file, and names the item"
+    and "credential-secret-service: a move to a file does not go back to a
+    secret that is not the old one".
+  - Against the real service: "credential-secret-service: a real clear that
+    leaves a locked match is not the end of a delete or a move".
 - **An item another program wrote is not taken for a secret**:
   "credential-secret-service: an item another program wrote is refused".
 - **A secret comes back as it was**: "credential-secret-service: every round trip
@@ -273,17 +283,18 @@ the backend, on Ubuntu 24.04.
   stored:
   "credential-secret-service: auto leaves the old secret stored when it cannot
   remove it".
-- **On Linux a `delete` never answers `CRED_OK` over an item that `search` finds, or
-  that it could not look for.** A
-  `set` stopped over a file, or a move to a file whose clean-up did not finish,
-  leaves a line that names the item, and `delete` acts on it:
-  "credential-secret-service: a delete removes an item that a stopped set left
-  beside the file, or nothing", "credential-secret-service: a delete removes an old
-  item that a move to a file could not", "credential-secret-service: a set over a
-  file with an item beside it" and "credential-secret-service: a refused set over a
-  line whose file is gone still names the item". A path it will not touch is an
-  error and keeps its line: "credential-secret-service: a delete answers for a file
-  whose item is gone, and names a path it will not touch".
+- **On Linux a `delete` never answers `CRED_OK` over an item that `search`
+  finds, or that it could not look for.**
+  - A `set` stopped over a file, or a move to a file whose clean-up did not
+    finish, leaves a line that names the item, and `delete` acts on it:
+    "credential-secret-service: a delete removes an item that a stopped set left
+    beside the file, or nothing", "credential-secret-service: a delete removes
+    an old item that a move to a file could not", "credential-secret-service: a
+    set over a file with an item beside it" and "credential-secret-service: a
+    refused set over a line whose file is gone still names the item".
+  - A path it will not touch is an error and keeps its line:
+    "credential-secret-service: a delete answers for a file whose item is gone,
+    and names a path it will not touch".
 - **A secret that moves while it is read is still found.** `get` holds no lock, so
   where a secret is missing it reads the account's line again, and looks once more
   when the line has changed: "credential-secret-service: a get finds a secret that a
@@ -373,8 +384,11 @@ The index is written before a new secret and after a removed one, so a writer
 that is killed between the two, or whose second write fails, leaves a name with
 no file, never a file with no name. `get` answers `CRED_E_NOT_FOUND` for such a
 name and `accounts` leaves it out: "a listed account with no file", "is not in
-accounts", "and can be stored again". `accounts` and `backendOf` ask neither the Keychain nor
-the Secret Service, so an account whose item another program removed is still
-listed. And after a write that failed, "a first secret: the account has none",
-"delete, the index: the name stays, unlisted". The name stays in the index until a `delete` of that account: "a first secret: delete
-takes its name back", "delete, the index: again".
+accounts", "and can be stored again".
+
+`accounts` and `backendOf` ask neither the Keychain nor the Secret Service, so
+an account whose item another program removed is still listed. And after a write
+that failed, "a first secret: the account has none", "delete, the index: the
+name stays, unlisted". The name stays in the index until a `delete` of that
+account: "a first secret: delete takes its name back", "delete, the index:
+again".

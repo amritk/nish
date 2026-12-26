@@ -125,7 +125,6 @@ docs/security/c-import.md 15
 docs/security/capabilities.md 3
 docs/security/codegen.md 1
 docs/security/compress.md 8
-docs/security/credential.md 2
 docs/security/crypto-aead.md 1
 docs/security/crypto-bcrypt.md 5
 docs/security/crypto-ecc.md 9
