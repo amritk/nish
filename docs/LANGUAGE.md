@@ -5168,12 +5168,12 @@ closing the descriptor while a task waits on it does not end the wait, and
 the number's reuse cannot answer it ([`docs/security/async.md`](security/async.md),
 ASYNC-4).
 
-When the system cannot make its poller, or the poller's wait fails, every
-pending descriptor wait wakes as it does for a closed descriptor: `readable`
-and `writable` answer `false`, and `readableWithin` and `writableWithin`,
-below, answer `WaitOutcome.Failed`. The timers keep running. The errno does
-not reach the program. A failed create is tried again at the next wait. No
-such call is a [panic site](#panic-sites), so `--deny-panics` accepts it
+When the system cannot make its poller, the wait that asked for it fails at
+once; when the poller's wait fails, every pending descriptor wait does. Either
+way it answers as for a closed descriptor: `readable` and `writable` answer
+`false`, and `readableWithin` and `writableWithin`, below, answer
+`WaitOutcome.Failed`. The timers keep running. The errno does not reach the
+program. A failed create is tried again at the next wait. No such call is a [panic site](#panic-sites), so `--deny-panics` accepts it
 ([`docs/security/async.md`](security/async.md), ASYNC-21;
 `tests/link/async_poller_fail`, `tests/link/async_wait_poller_fail`,
 `tests/link/deny_panics_async`).
@@ -5243,10 +5243,10 @@ answers one of its four members (`async_wait_outcome`,
 
 | Member | The wait ended because |
 | --- | --- |
-| `WaitOutcome.Ready` | `fd` is ready. A regular file is ready at once, and on Linux so is every descriptor `epoll` does not take because it never blocks (a directory, `/dev/null`) |
+| `WaitOutcome.Ready` | `fd` is ready. Except on Windows, a regular file is ready at once, and on Linux so is every descriptor `epoll` does not take because it never blocks (a directory, `/dev/null`) |
 | `WaitOutcome.TimedOut` | `ms` milliseconds passed. A negative `ms` never answers it |
 | `WaitOutcome.Cancelled` | the task is cancelled |
-| `WaitOutcome.Failed` | the wait could not be made: `fd` is negative or closed, or the system refused the poller or its wait. On Windows, also when `fd` is not a socket |
+| `WaitOutcome.Failed` | the wait could not be made or did not last: `fd` is negative or closed, or the system refused something the wait needs (the poller, its wait, a duplicate of `fd`). On Windows, also when `fd` is not a socket |
 
 The first cause to end the wait is the answer, and it does not change after.
 A negative `fd` is `Failed` even in a cancelled task. `TimedOut` says that

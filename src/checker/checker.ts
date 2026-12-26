@@ -1940,7 +1940,7 @@ export class Checker {
     // round because the enum or alias happens to be bound first.
     for (const other of earlier) {
       if (other.localName === imp.localName) {
-        this.ctx.error(imp.node, `\`${imp.localName}\` is already imported from \`${writtenSpecifier(other.specifier)}\``)
+        this.ctx.error(imp.node, `\`${imp.localName}\` is already imported from \`${other.specifier}\``)
         return false
       }
     }

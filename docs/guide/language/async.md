@@ -212,9 +212,10 @@ not compile: compare it with the outcome you want. `TimedOut` says the time
 passed, not that nothing had arrived: data that comes just as the limit passes
 can still be answered `TimedOut`.
 
-When the system cannot make the poller these waits use, or the poller's wait
-fails, every task waiting on a socket wakes: `readable` and `writable` answer
-`false`, the bounded two `WaitOutcome.Failed`, and the timers keep running.
+When the system cannot make the poller these waits use, the wait fails at
+once, and when the poller's own wait fails, every task waiting on a socket
+wakes: `readable` and `writable` answer `false`, the bounded two
+`WaitOutcome.Failed`, and the timers keep running.
 Treat that as you would a closed socket. None of the four is a [panic site](../../reference/language/semantics-decisions/panic-sites.md),
 so a program that awaits one builds without `--allow-panics`.
 
