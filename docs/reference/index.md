@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 38 modules.
+Drawing into a frame of pixels and making short sounds: 39 modules.
 
 </scalar-card>
 
@@ -199,6 +199,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/stream.wasm32`](gfx/stream.wasm32.md) |  |
 | [`nish/gfx/texture`](gfx/texture.md) | The textures a `nish/gfx` game's sprites sample: RGBA pixels it hands over once, by number afterwards. |
 | [`nish/gfx/touch`](gfx/touch.md) | Touch controls a `nish/gfx` game reads from `GfxInput.touches` each step: a floating stick, a two-finger pinch, and a one-finger drag with its tap and long press. |
+| [`nish/gfx/wgsl`](gfx/wgsl.md) | WGSL functions a program joins in front of its own shader. |
 | [`nish/gpu/buffer`](gpu/buffer.md) |  |
 | [`nish/gpu/buffer.wasm32`](gpu/buffer.wasm32.md) |  |
 | [`nish/gpu/context`](gpu/context.md) |  |

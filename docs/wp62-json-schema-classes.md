@@ -1,6 +1,6 @@
 # WP62: Nish classes from a JSON Schema, keeping everything the schema says
 
-**Status: S1, S2, S3, S4, S4b and S5 built.** S1 is the two typed JSON options
+**Status: every stage, S1 to S6, is built.** S1 is the two typed JSON options
 (§5.0); S2 is `nish schema` for plain objects (`src/tools/schema/emit.ts`,
 `src/tools/schema/cli.ts`, `tests/schema/`, `tests/link/schema_decode`). S3
 follows `$ref` and `$defs` within the document, OpenAPI `components.schemas`,
@@ -13,8 +13,8 @@ that meets them (`src/tools/schema/constraints.ts`, `tests/schema-corpus/`).
 S4b reads `x-nish` and `--coerce` (`tests/link/schema_coerce`). S5 vendors four
 whole schemas and counts their keywords (`tests/schema-corpus/documents/`), adds
 `--defs-only` and `--presence` (`tests/link/schema_presence`), and gives the
-guide its page. S6, the reverse generator `nish schema --emit-schema`, is
-design only. The stages are in §12 and on
+guide its page. S6 is the reverse generator, `nish schema --emit-schema`
+(`src/tools/schema/read-module.ts`, `src/tools/schema/reverse.ts`). The stages are in §12 and on
 [its open-work issue](https://github.com/amritk/nish/issues/1860). The
 answers to §10's questions are beside each. The plan that tracks the stages is
 [`.claude/plans/wp62-json-schema-classes.plan.md`](../.claude/plans/wp62-json-schema-classes.plan.md).
@@ -359,7 +359,8 @@ client.
   dialect does not have: **refused**, naming it and its pointer. Draft 2020-12
   calls an unknown keyword an annotation, but here a misspelt constraint would
   become a comment and the class would accept what the schema's author meant to
-  refuse. `--allow-unknown <name>` keeps one as an `@name` tag (§10 question 4).
+  refuse. `--allow-unknown <name>` keeps one as an `@name` tag (§10 question 4), and
+  changes nothing for a keyword the generator reads.
 
 The scan reads schema positions only: the values under `const`, `enum`,
 `default` and `examples` are data, and the keys of `properties`, `$defs` and
@@ -855,12 +856,60 @@ It loses, by design:
 - which spelling a nullable used (`type: [T, "null"]` or a `oneOf` with
   `null`), and whether a merged class came from an `allOf`.
 
-classes → schema again (a reverse generator, `nish schema --emit-schema`,
-§10 question 2) would read only the generated module — its types, options,
-constraints and tags — and write a 2020-12 schema. The test of fidelity is
-that it is *equivalent*: the reverse of the generated module, generated again,
-is byte-identical to the generated module; and the reverse schema accepts and
-refuses the same instances as the original on every corpus instance (§8.2).
+classes → schema again is the reverse generator, `nish schema --emit-schema`
+(§10 question 2). It reads only the generated module (its types, options,
+constraints, comments and tags) and writes a 2020-12 schema. The test of
+fidelity has two halves:
+
+1. **The module comes back.** The module generated from the reverse schema is
+   byte-identical to the first one below the header. The header cannot be: it
+   names the input file, its SHA-256 and the flags. The command checks this half
+   itself on every run and refuses a module that does not come back, so what the
+   reader or the writer fails to carry is a refusal and never a silent loss. Some
+   modules the generator wrote are refused so, such as one with an `@example` that
+   holds a U+2029; two keys of one schema that make the same tag (`"x-a b"` beside
+   `"x-a\nb"`); a kept keyword whose name has a space before a `{`, `[` or `"` four
+   times or more; a `$comment` that spells out the note a placeholder gets; or a
+   type nested so deep, through a chain of `$ref`s, that its schema written in
+   place is past the 128 levels JSON may have.
+2. **The verdicts are the same**, class against class: the class generated from
+   the reverse schema decodes every corpus instance (§8.2) to the same encoding,
+   or refuses it at the same byte for the same keyword, as the first class does.
+   The two *schemas* are not compared. `--omit` and a coerce class make a class
+   that disagrees with its own schema, and its reverse can only follow the class.
+
+**The rerun's flags** are those of the header that change the text and that a
+schema cannot say: `--exact-numbers`, `--presence`, `--camel`, `--coerce`,
+`--allow-unknown` and `--formats-as-tags`. The last two weaken the first run,
+and stay because their tags are in the module: without them `@format` would come
+back as a check, and a kept keyword as a refusal. `--root`, `--name`, `--omit`
+and `--drop-vendor` are not given again. The first two are hints in the schema,
+and what the last two dropped is not in the module.
+
+**What only a flag or a hint decided is an `x-nish` hint**: a class or field name
+the schema would not derive, a number type its bounds do not give (the module
+cannot say whether an `i32` came from two bounds or a hint, so it is a hint), and
+`coerce` where `--coerce` was not given. A module with no root class becomes
+`$defs` alone, in class order, and is generated again with `--defs-only`. A
+default with no `@default` tag came through a `$ref` to a schema that is not a
+class, and goes back behind one.
+
+**The module is read by its layout**, line by line (`read-module.ts`), not
+parsed as TypeScript: the generator's layout is fixed to the byte, and the
+compiler's lexer drops the comments that hold half of what the schema said. A
+line the generator does not write is refused with its number.
+
+**What this direction loses**, beyond the list above:
+
+- a `$ref` to a schema that is not a class is written out in place, and an
+  annotation moves with it;
+- a coerce class writes no `unknown`, so its `additionalProperties: false` is
+  gone;
+- `title` and `description` share one comment, so text that could be read either
+  way may change places. The module that comes back is the same;
+- a module whose comment cannot be told from one the generator writes itself is
+  refused, though `nish schema` wrote it, such as one with a `$comment` that
+  spells out one of its own notes, or an `@example` with a U+2029 in it.
 
 ### 8.2 The corpus
 
@@ -964,6 +1013,9 @@ nish schema <schema.json> -o <out.ts>
   [--allow-unknown <name>]   weakens: keep one unknown keyword as a tag (§4.7)
   [--drop-vendor]            weakens: drop x-* keywords (§4.7)
   [--formats-as-tags]        weakens: keep `format` as a tag, not a check (§4.4)
+
+nish schema --emit-schema <module.ts> -o <schema.json>
+  [--check]                  as above; every other flag is a usage error (§8.1)
 ```
 
 The header's `Flags:` line lists every flag the run was given, in this
@@ -996,7 +1048,8 @@ to date, `1` the schema refused or `--check` stale, `2` usage.
   table's order.
 - **A header**: `Generated by nish schema from <file>; do not edit.`, as
   `banner` writes (`src/interop/abi.ts:1357`), the schema's `$id`, the
-  SHA-256 of its bytes, and the flags. `--check` compares the whole file, so
+  SHA-256 of its bytes, and the flags. An OpenAPI document adds a line saying
+  that no class is the root, which `--emit-schema` cannot tell otherwise. `--check` compares the whole file, so
   an edit by hand, a changed schema or a different flag all fail it.
 - **Exports**: every class and enum, and nothing else. A program decodes
   with `jsonDecode` and any decoder it makes: each class carries its own
@@ -1051,7 +1104,7 @@ option marked recommended, where one is.
    (recommended: it is what proves §8.1), or leave the round trip as a test
    of instances only.
    **Decided:** on 2026-11-22 (#1971), to build it, as a stage of its own, S6.
-   It is not built yet.
+   S6 built it.
 3. **`readOnly`/`writeOnly`.** Tags only (recommended for this package), or a
    later typed JSON option by which decoding refuses a `readOnly` key and
    encoding leaves a `writeOnly` field out, which OpenAPI's request and
@@ -1106,7 +1159,7 @@ could now reach the decoded value.
 Each stage is a PR that closes its sub-issue of [the open-work issue](https://github.com/amritk/nish/issues/1860)
 when it lands. S1 adds two typed JSON language options (the
 constructor-assigned optional default and the per-class `unknown`), each with
-its `docs/LANGUAGE.md` rule, a golden `.ll` and an `llvm-as` pass. S2 to S5
+its `docs/LANGUAGE.md` rule, a golden `.ll` and an `llvm-as` pass. S2 to S6
 add no construct; each adds diagnostics of the generator, a corpus directory
 per behaviour and its guide text.
 
@@ -1334,7 +1387,22 @@ schema accepts.
 
 ### S6: the reverse generator
 
-**What lands:** `nish schema --emit-schema` (§8.1, §10 question 2, #1971).
+**Built** (§8.1, §10 question 2, #1971).
+
+- `nish schema --emit-schema <module.ts> -o <schema.json>`, with `--check`.
+- `read-module.ts` reads a generated module by its layout, comments included, and
+  refuses a line `nish schema` would not have written.
+- `reverse.ts` writes the schema, generates the module again from it, and refuses
+  when one byte below the header differs.
+- The first half of §8.1's rule, the module's bytes, runs on every golden and
+  corpus schema the generator accepts (`tests/schema/round-trip.js`). The second,
+  the same verdicts, runs on the corpus alone (`tests/schema-corpus/corpus.js`):
+  a golden has no instances. `tests/schema/edits.js` holds the modules that must
+  be refused.
+- An OpenAPI module's header says that no class is the root. A module whose only
+  `JsonNumber` was in a `$defs` entry no class uses no longer imports it.
+
+**Exit:** every accepted corpus schema comes back, and its classes agree.
 
 ## 13. Not planned
 
