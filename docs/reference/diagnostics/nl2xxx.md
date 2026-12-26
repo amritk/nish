@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 930 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 931 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -17496,4 +17496,12 @@ The message of an error contains:
 
 ```log
 A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready`
+```
+
+## NL2940
+
+The message of an error contains:
+
+```log
+`: import `WaitOutcome` from `
 ```
