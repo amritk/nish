@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 115 programs, and the
+//     --instructions    count the instructions each of the 116 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -1137,6 +1137,10 @@ const STD_COUNTED = [
     what: "footsteps, impacts, scrapes, breaks and named effects, every surface and material",
   },
   { name: "sound-parts", what: "every part of nish/sound/parts over blocks of 128 samples, settings moving" },
+  {
+    name: "sound-mixer",
+    what: "nish/sound/mixer: 80 moving sounds, 64 heard, a tune, a live voice, walls and a duck, 60 blocks",
+  },
   {
     name: "std-temporal-arith",
     what: "PlainDate, PlainDateTime, Duration and Instant add, until and since over 256 values",
