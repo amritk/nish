@@ -866,6 +866,10 @@
         "reason": "imports std/gpu/sys.ts, whose foreign SDL3 and wgpu-native functions a --link build needs those libraries for, which the runner lacks"
       },
       {
+        "module": "std/gfx/stream.ts",
+        "reason": "calls runtime/gfx/nish-gfx.c, which a --link build compiles against SDL3, which the runner lacks"
+      },
+      {
         "module": "std/gpu/buffer.ts",
         "reason": "imports std/gpu/sys.ts, whose foreign SDL3 and wgpu-native functions a --link build needs those libraries for, which the runner lacks"
       },

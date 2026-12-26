@@ -168,7 +168,6 @@ std/net/quic-listener.ts RFC9001
 std/net/quic-listener.ts RFC9002
 std/net/quic-packet.ts RFC8446
 std/net/quic-packet.ts RFC8999
-std/net/quic-packet.ts RFC9000
 std/net/quic-packet.ts RFC9001
 std/net/quic-recovery.ts RFC3168
 std/net/quic-recovery.ts RFC8899
