@@ -1,22 +1,29 @@
-// An `Http3Server` is sized when it is made, and a pool of no slots cannot
-// serve anyone: it is the program's mistake and panics, with
-//
-//     Http3Server: 0 slots, outside 1 to 65536
-//
-// and exits 1. The link harness compares stdout and the exit code only, so
-// the message is named here rather than pinned.
-import { udpBind } from "nish:net";
-import { QUIC_LISTENER_ENTROPY_SIZE } from "nish/net/quic-listener";
-import { Http3Server } from "nish/net/http3-server";
-import { h3Config, H3Limits, h3QuicConfig } from "../net_http3/peer";
+// An `Http3Server` made directly with a slot count outside 1 to 65536 is a
+// server of no slots: `size()` says 0, and a client's Initial is refused and
+// answered with nothing. `openHttp3Server` answers the same count as an `Err`
+// (`net_http3_server_refused_config`), which is how a program learns of it
+// before it serves.
+import { QuicServerConfig } from "nish/net/quic";
+import { H3Limits, H3Peer, h3QuicConfig, h3WireConnect } from "../net_http3/peer";
+import { LoopServer } from "../net_http3_server/loopback";
+import { n32 } from "../net_quic_frame/typed";
+
+/** What a server asked for `slots` slots does with one client. */
+const report = (slots: i32): void => {
+  const limits = new H3Limits();
+  const quic: QuicServerConfig = h3QuicConfig(limits);
+  const loop = new LoopServer(quic, slots, n32(0));
+  const p: H3Peer = h3WireConnect(loop.server, loop.port, limits);
+  const heard: boolean = toI32(p.c.datagrams.length) > 0;
+  console.log(
+    `${slots}: size ${loop.server.size()}, accepted ${loop.server.accepted}, refused ${loop.server.refused > 0}, busy ${loop.server.busy()}, answered ${heard || p.conn.handshakeComplete}`,
+  );
+};
 
 export const main = (): i32 => {
-  // Read from an array, so the call has no constant argument the compiler
-  // refuses (docs/LANGUAGE.md, "Contracts a call must meet"): it panics when run.
-  const hidden: i32[] = [0];
-  const fd: i32 = udpBind("127.0.0.1", 0, 0);
-  const entropy: u8[] = new Array<u8>(QUIC_LISTENER_ENTROPY_SIZE);
-  console.log(`one slot: ${new Http3Server(h3QuicConfig(new H3Limits()), h3Config(), fd, 1, entropy).size()}`);
-  console.log(`unreachable: ${new Http3Server(h3QuicConfig(new H3Limits()), h3Config(), fd, hidden[0], entropy).size()}`);
+  report(n32(1));
+  report(n32(0));
+  report(n32(-1));
+  report(n32(65537));
   return 0;
 };

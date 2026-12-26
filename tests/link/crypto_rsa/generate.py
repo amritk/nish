@@ -166,6 +166,43 @@ while True:
     i += 1
 c("B_PSS_SHORT_MSG", m, "A message whose SHA-256 PSS signature under key B, salt 32, starts with a zero byte.")
 c("B_PSS_SHORT_SIG", s, "That signature.")
+# Key F: made the way the library of CVE-2017-15361 made a 2048-bit key (Nemec
+# et al., section 2): each prime is k * M + (65537^a mod M), with M the product
+# of the first 126 primes.
+M126 = 1
+for x in [x for x in range(2, 702) if is_prime(x)]: M126 *= x
+def roca_prime(bits):
+    while True:
+        low = pow(65537, R.randrange(1, 1 << 256), M126)
+        p = R.randrange(3 << (bits - 2), 1 << bits) // M126 * M126 + low
+        if p >> (bits - 2) == 3 and is_prime(p) and (p - 1) % 65537 != 0: return p
+pF, qF = roca_prime(1024), roca_prime(1024)
+nF = pF * qF
+assert nF.bit_length() == 2048
+c("KEY_F", der_key(nF, 65537), "Key F: a 2048-bit modulus of two primes with the ROCA structure (CVE-2017-15361).")
+c("F_PKCS", sign(nF, pow(65537, -1, (pF - 1) * (qF - 1)), pkcs_em(blen(nF), '256', MSG)), "PKCS#1 v1.5 under key F with SHA-256.")
+# Moduli for the fingerprint alone, 13 bytes each, by their residues modulo
+# the odd primes to 167 that 65537 does not generate.
+def powers(p): return {pow(65537, i, p) for i in range(p)}
+TELLING = [x for x in range(3, 168) if is_prime(x) and len(powers(x)) < x - 1]
+PRODUCT = 1
+for x in TELLING: PRODUCT *= x
+def with_residue(p, r):
+    """65537^-1 modulo every telling prime but `p`, and `r` modulo `p`."""
+    rest = PRODUCT // p; last = pow(65537, -1, PRODUCT)
+    x = (last + rest * ((r - last) * pow(rest, -1, p) % p)) % PRODUCT
+    assert x % p == r and all(x % y == last % y for y in TELLING if y != p)
+    return i2b(x, 13)
+last = pow(65537, -1, PRODUCT)
+assert blen(PRODUCT) == 13
+c("ROCA_LAST", i2b(last, 13), "A modulus that is the last power of 65537 to come round, modulo each prime the fingerprint reads.")
+near = [with_residue(x, min(set(range(1, x)) - powers(x))).hex() for x in TELLING]
+out.append(
+    "/** ROCA_LAST with one residue moved off the powers of 65537: 13 bytes for each prime from 11 to 157, in order. */\n"
+    f'export const ROCA_NEAR: string = "{"".join(near)}";\n'
+)
+c("ROCA_ZERO", with_residue(157, 0), "ROCA_LAST made a multiple of 157, the last prime the fingerprint reads.")
+assert len(TELLING) == 17
 HEAD = (
     "// Generated keys and signatures for suite.ts: deterministic, from a fixed\n"
     "// seed, made for these tests and signed with their own private keys.\n"
