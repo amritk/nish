@@ -107,6 +107,22 @@ note in `main`, nothing else), `tests/nish-cmp-checks.js`, `tests/suite/ci.js`
 #4032 and #3763 are open and add entries to other parts of `tests/nish-cmp.js`.
 Whichever merges second takes the other in.
 
+### Decision needed
+
+Not approved. The owner did not answer before the run was wrapped up on
+2026-12-26, and nothing was built.
+
+1. Approve this plan? Recommended: yes.
+2. The issue also asks the second step to fail on a log with no summary line,
+   which needs an edit to `ci.yml`. In this PR, or in a follow-up issue?
+   Recommended: a follow-up once #3977 is done with `ci.yml`.
+
+**Check again before building:** 0.76.0 was released after the figures above
+were taken, so the reference compiler, the 892, 220, 236 and 186 counts and
+"none undeclared" are out of date. `main` at 265e977ee still ends the tool with
+`process.exit(await main(…))`, and `ci.yml` still reads the rows from the log.
+#4032 has merged; #3763 is still open.
+
 ## Out of scope
 
 - The same `process.exit(await main(…))` ending in the other test tools: CI
