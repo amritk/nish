@@ -62,34 +62,44 @@ class Opened {
   }
 }
 
-/** A `const`, a `let` or a `using` that may point into a handle, and where it is declared. */
-class Holder {
-  local: Local
-  /** The objects it may be: those that may be one another, or hold one another, share a group. */
-  group: i32
-  start: i32
-
-  constructor(local: Local, group: i32, start: i32) {
-    this.local = local
-    this.group = group
-    this.start = start
-  }
-}
-
-/** A handle the names of a group may point into, by an expression that names it. */
+/** A handle that something may point into, by an expression that names it. */
 class Tie {
   lender: Node
-  group: i32
   /** Where the first name the pointer went through is declared: it lasts from there on. */
   since: i32
   /** The `using` that opened the lender, or `null` when the body has none for it. */
   opened: Opened | null
 
-  constructor(lender: Node, group: i32, since: i32, opened: Opened | null) {
+  constructor(lender: Node, since: i32, opened: Opened | null) {
     this.lender = lender
-    this.group = group
     this.since = since
     this.opened = opened
+  }
+}
+
+/**
+ * What one name may be, with every other name of it: objects that may be one
+ * another, or hold one another, are one group.
+ */
+class Group {
+  ties: Tie[]
+  /** Where the first of its names is declared: what any of them points into lasts from there on. */
+  since: i32
+
+  constructor(since: i32) {
+    this.ties = []
+    this.since = since
+  }
+}
+
+/** A `const`, a `let` or a `using` that may point into a handle. */
+class Holder {
+  local: Local
+  group: Group
+
+  constructor(local: Local, group: Group) {
+    this.local = local
+    this.group = group
   }
 }
 
@@ -100,19 +110,13 @@ class Tie {
  */
 class Reach {
   ties: Tie[]
-  groups: i32[]
+  groups: Group[]
 
   constructor() {
     this.ties = []
     this.groups = []
   }
 }
-
-/**
- * The group of every object that is no `const`, `let` or `using` of the body: a
- * parameter, a module constant, `this`. Any of them may be another.
- */
-const SHARED: i32 = 0
 
 /** One body, and what the walk has met in it. */
 class TieWalk {
@@ -130,7 +134,11 @@ class TieWalk {
   /** The loop bodies, whose next pass may find what the last one left. */
   repeats: Node[]
   holders: Holder[]
-  ties: Tie[]
+  /**
+   * The group of every object that is no `const`, `let` or `using` of the body:
+   * a parameter, a module constant, `this`. Any of them may be another.
+   */
+  shared: Group
   /** Whether the pass under way learned anything. */
   grew: boolean
 
@@ -151,7 +159,7 @@ class TieWalk {
     this.opened = []
     this.repeats = []
     this.holders = []
-    this.ties = []
+    this.shared = new Group(0)
     this.grew = false
   }
 
@@ -354,10 +362,10 @@ const tieHolderOf = (walk: TieWalk, local: Local | null): Holder | null => {
   return null
 }
 
-/** The group of the object, or of the handle that keeps one, whose name `node` is. */
-const groupNamed = (walk: TieWalk, node: Node): i32 => {
-  const holder = tieHolderOf(walk, walk.localOf(node))
-  return holder === null ? SHARED : holder.group
+/** The group of the pointer, the object, or the handle that keeps one, that `local` is. */
+const groupOf = (walk: TieWalk, local: Local | null): Group => {
+  const holder = tieHolderOf(walk, local)
+  return holder === null ? walk.shared : holder.group
 }
 
 const openedOf = (walk: TieWalk, local: Local | null): Opened | null => {
@@ -369,38 +377,31 @@ const openedOf = (walk: TieWalk, local: Local | null): Opened | null => {
   return null
 }
 
-const addTie = (into: Reach, lender: Node, since: i32, opened: Opened | null): void => {
-  for (const known of into.ties) {
+/** Adds to `ties` one to `lender` that lasts from `since` on, and tells whether that was news. */
+const addTie = (ties: Tie[], lender: Node, since: i32, opened: Opened | null): boolean => {
+  for (const known of ties) {
     if (known.lender === lender) {
-      known.since = Math.min(since, known.since)
-      return
+      const longer = since < known.since
+      known.since = longer ? since : known.since
+      return longer
     }
   }
-  into.ties.push(new Tie(lender, SHARED, since, opened))
+  ties.push(new Tie(lender, since, opened))
+  return true
 }
 
-const addGroup = (into: Reach, group: i32): void => {
-  if (into.groups.indexOf(group) < 0) {
+const isAmong = (groups: Group[], group: Group): boolean => groups.some((other) => other === group)
+
+const addGroup = (into: Reach, group: Group): void => {
+  if (!isAmong(into.groups, group)) {
     into.groups.push(group)
   }
 }
 
-/** Where the first name of `group` is declared: what any of them points into lasts from there on. */
-const groupSince = (walk: TieWalk, group: i32): i32 => {
-  let since = group === SHARED ? 0 : walk.body.end
-  for (const holder of walk.holders) {
-    since = holder.group === group && holder.start < since ? holder.start : since
-  }
-  return since
-}
-
 /** Adds to `into` what the names of `group` may point into. */
-const reachGroup = (walk: TieWalk, group: i32, into: Reach): void => {
-  const since = groupSince(walk, group)
-  for (const tie of walk.ties) {
-    if (tie.group === group) {
-      addTie(into, tie.lender, Math.min(tie.since, since), tie.opened)
-    }
+const reachGroup = (group: Group, into: Reach): void => {
+  for (const tie of group.ties) {
+    addTie(into.ties, tie.lender, Math.min(tie.since, group.since), tie.opened)
   }
 }
 
@@ -430,19 +431,20 @@ const reach = (walk: TieWalk, node: Node, into: Reach): void => {
     // A handle by its name, or an owned field of the object being built, which
     // closes in its own turn. What either keeps in an object comes with it.
     const root = rootOf(node)
-    addTie(into, node, node.start, openedOf(walk, walk.localOf(root)))
+    addTie(into.ties, node, node.start, openedOf(walk, walk.localOf(root)))
     if (holdsPointers(walk, type)) {
-      addGroup(into, groupNamed(walk, root))
+      addGroup(into, groupOf(walk, walk.localOf(root)))
     }
     return
   }
   if (node.kind === NodeKind.This) {
-    addGroup(into, SHARED)
+    addGroup(into, walk.shared)
   } else if (node.kind === NodeKind.Ident && type >= 0) {
+    const group = groupOf(walk, walk.localOf(node))
     if (holdsPointers(walk, type)) {
-      addGroup(into, groupNamed(walk, node))
+      addGroup(into, group)
     } else {
-      reachGroup(walk, groupNamed(walk, node), into)
+      reachGroup(group, into)
     }
   }
   // The name a call or a `new` is of holds nothing, unless it is a function's value.
@@ -456,47 +458,37 @@ const reach = (walk: TieWalk, node: Node, into: Reach): void => {
   }
 }
 
-/** Records that the names of `group` may point into what `from` does. */
-const tieGroup = (walk: TieWalk, group: i32, from: Reach): void => {
-  for (const tie of from.ties) {
-    let known = false
-    for (const old of walk.ties) {
-      if (old.group === group && old.lender === tie.lender) {
-        known = true
-        if (tie.since < old.since) {
-          old.since = tie.since
-          walk.grew = true
-        }
-      }
-    }
-    if (!known) {
-      walk.ties.push(new Tie(tie.lender, group, tie.since, tie.opened))
+/** Records that the names of `group` may point into what `ties` do. */
+const tieGroup = (walk: TieWalk, group: Group, ties: Tie[]): void => {
+  for (const tie of ties) {
+    if (addTie(group.ties, tie.lender, tie.since, tie.opened)) {
       walk.grew = true
     }
   }
 }
 
-/** Makes one group of the objects `from` names, `SHARED` when that is among them, tied to each handle it names. */
+/**
+ * Makes one group of the objects `from` names, the shared one when that is
+ * among them, tied to each handle it names. The next pass meets again what the
+ * joined groups were tied to, and ties the one that is left to it.
+ */
 const joinGroups = (walk: TieWalk, from: Reach): void => {
-  let into = -1
-  for (const group of from.groups) {
-    into = into < 0 || group < into ? group : into
-  }
-  if (into < 0) {
+  if (from.groups.length === 0) {
     return
   }
-  for (const holder of walk.holders) {
-    if (holder.group !== into && from.groups.indexOf(holder.group) >= 0) {
-      holder.group = into
+  const into = isAmong(from.groups, walk.shared) ? walk.shared : from.groups[0]
+  for (const group of from.groups) {
+    if (group !== into) {
+      into.since = Math.min(into.since, group.since)
       walk.grew = true
     }
   }
-  for (const tie of walk.ties) {
-    if (from.groups.indexOf(tie.group) >= 0) {
-      tie.group = into
+  for (const holder of walk.holders) {
+    if (isAmong(from.groups, holder.group)) {
+      holder.group = into
     }
   }
-  tieGroup(walk, into, from)
+  tieGroup(walk, into, from.ties)
 }
 
 /**
@@ -507,8 +499,7 @@ const joinGroups = (walk: TieWalk, from: Reach): void => {
 const tieBinding = (walk: TieWalk, local: Local, value: Node): void => {
   const from = new Reach()
   reach(walk, value, from)
-  const holder = tieHolderOf(walk, local)
-  const group = holder === null ? SHARED : holder.group
+  const group = groupOf(walk, local)
   if (holdsPointers(walk, local.type)) {
     addGroup(from, group)
     joinGroups(walk, from)
@@ -516,9 +507,9 @@ const tieBinding = (walk: TieWalk, local: Local, value: Node): void => {
   }
   // A pointer is no object, so it takes the ties of those it was read from.
   for (const object of from.groups) {
-    reachGroup(walk, object, from)
+    reachGroup(object, from)
   }
-  tieGroup(walk, group, from)
+  tieGroup(walk, group, from.ties)
 }
 
 /**
@@ -541,7 +532,7 @@ const noteDeclarator = (walk: TieWalk, decl: Node, value: Node, first: boolean):
     return
   }
   if (first) {
-    walk.holders.push(new Holder(local, walk.holders.length + 1, decl.start))
+    walk.holders.push(new Holder(local, new Group(decl.start)))
   }
   tieBinding(walk, local, value)
 }
@@ -627,11 +618,8 @@ const checkLenders = (walk: TieWalk, value: Node, opened: Node, cls: string): vo
     checkLender(walk, tie, tie.since, opened, cls)
   }
   for (const group of from.groups) {
-    const since = groupSince(walk, group)
-    for (const tie of walk.ties) {
-      if (tie.group === group) {
-        checkLender(walk, tie, Math.min(tie.since, since), opened, cls)
-      }
+    for (const tie of group.ties) {
+      checkLender(walk, tie, Math.min(tie.since, group.since), opened, cls)
     }
   }
 }

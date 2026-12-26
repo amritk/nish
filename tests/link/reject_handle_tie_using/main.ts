@@ -3,6 +3,7 @@
 // each of these would close after it, or open once it had closed.
 declare function dev_open(): CPtr
 declare function dev_close(p: CPtr): void
+declare function buf_open(from: CPtr): CPtr
 declare function buf_close(p: CPtr): void
 
 declare class Desc {
@@ -29,6 +30,17 @@ class Made {
   readonly p: CPtr
   constructor(desc: Desc) {
     this.p = buf_open_desc(desc)
+  }
+  [Symbol.dispose](): void {
+    buf_close(this.p)
+  }
+}
+
+/** Opened from a pointer itself. */
+class Raw {
+  readonly p: CPtr
+  constructor(from: CPtr) {
+    this.p = buf_open(from)
   }
   [Symbol.dispose](): void {
     buf_close(this.p)
@@ -193,6 +205,9 @@ class Outer {
   constructor(keep: Keeper) {
     this.keep = keep
   }
+  take(dev: Dev): void {
+    this.keep.take(dev)
+  }
   [Symbol.dispose](): void {}
 }
 
@@ -217,7 +232,7 @@ const keptByAnOwnedHandle = (): void => {
   using outer = new Outer(new Keeper(new Desc()))
   {
     using dev = new Dev()
-    dev.fill(outer.keep.desc)
+    outer.take(dev)
   }
   using made = new Made(outer.keep.desc)
 }
@@ -271,6 +286,48 @@ class KeptInAField {
     this.dev = dev
   }
   [Symbol.dispose](): void {}
+}
+
+const putIn = (desc: Desc, box: Box): void => {
+  box.desc = desc
+}
+
+/** What a caller lent may be the local put in it. */
+const throughAParameter = (box: Box): void => {
+  const desc = new Desc()
+  putIn(desc, box)
+  {
+    using dev = new Dev()
+    dev.fill(box.desc)
+  }
+  using made = new Made(desc)
+}
+
+/** `inner` is new on every pass, and `box`, which keeps it, is not. */
+const throughAnOlderBox = (): void => {
+  const box = new Box(new Desc())
+  for (let i = 0; i < 2; i++) {
+    using made = new Made(box.desc)
+    using dev = new Dev()
+    const inner = new Desc()
+    putIn(inner, box)
+    dev.fill(inner)
+  }
+}
+
+declare function either(a: CPtr, b: CPtr): CPtr
+
+/** A pointer that may be read from the older struct lasts as long as that does. */
+const theLongerOfTwo = (): void => {
+  const desc = new Desc()
+  for (let i = 0; i < 2; i++) {
+    const near = new Desc()
+    const p = either(near.dev, desc.dev)
+    using raw = new Raw(p)
+    using dev = new Dev()
+    dev.fill(near)
+    dev.fill(desc)
+  }
 }
 
 /** Two instances of one body are one mistake. */
