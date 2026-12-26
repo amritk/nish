@@ -650,14 +650,16 @@ const DECLARED = []
  * reading `c ? x : y` loses its overflow check where both arms keep it in
  * range. `onlyDropsHullChecks` and `onlyDropsArgumentHullChecks` stay, held to
  * fabricated pairs, for the next release that proves a join the same way.
+ *
+ * 0.76.0 shipped the arena scopes of a caller whose helper only hands its
+ * argument back (#3876, "keep a returned sort or wrap result for its caller"),
+ * which an entry here stated with
+ * `explains: (reference, candidate) => onlyAddsArenaScopes(reference, candidate)`:
+ * the caller marks the arena and gives its memory back. `onlyAddsArenaScopes`
+ * stays, held to fabricated pairs, for the next release that adds scopes the
+ * same way.
  */
-const DECLARED_CHECKS = [
-  {
-    changelog: "keep a returned sort or wrap result for its caller",
-    why: "a helper that only hands its argument back does not make it outlive the caller's scope, so the caller marks the arena and gives its memory back",
-    explains: (reference, candidate) => onlyAddsArenaScopes(reference, candidate),
-  },
-]
+const DECLARED_CHECKS = []
 
 /** How many times each runtime panic is called, and each check block opened, in an IR text. */
 const panicCounts = (ir) => {
