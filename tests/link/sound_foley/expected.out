@@ -1,0 +1,314 @@
+PASS  surfaces: pairs compared
+PASS  surfaces: every pair is 6 dB apart in some band
+PASS  concrete: new steps nearest to it, of 8
+PASS  tile: new steps nearest to it, of 8
+PASS  wood: new steps nearest to it, of 8
+PASS  metal grate: new steps nearest to it, of 8
+PASS  metal plate: new steps nearest to it, of 8
+PASS  gravel: new steps nearest to it, of 8
+PASS  sand: new steps nearest to it, of 8
+PASS  grass: new steps nearest to it, of 8
+PASS  snow: new steps nearest to it, of 8
+PASS  water: new steps nearest to it, of 8
+PASS  carpet: new steps nearest to it, of 8
+PASS  glass: new steps nearest to it, of 8
+PASS  concrete: eight steps in a row all differ
+PASS  tile: eight steps in a row all differ
+PASS  wood: eight steps in a row all differ
+PASS  metal grate: eight steps in a row all differ
+PASS  metal plate: eight steps in a row all differ
+PASS  gravel: eight steps in a row all differ
+PASS  sand: eight steps in a row all differ
+PASS  grass: eight steps in a row all differ
+PASS  snow: eight steps in a row all differ
+PASS  water: eight steps in a row all differ
+PASS  carpet: eight steps in a row all differ
+PASS  glass: eight steps in a row all differ
+PASS  concrete: crouch, walk, jump, run and land are each louder than the last
+PASS  concrete: more weight is louder
+PASS  tile: crouch, walk, jump, run and land are each louder than the last
+PASS  tile: more weight is louder
+PASS  wood: crouch, walk, jump, run and land are each louder than the last
+PASS  wood: more weight is louder
+PASS  metal grate: crouch, walk, jump, run and land are each louder than the last
+PASS  metal grate: more weight is louder
+PASS  metal plate: crouch, walk, jump, run and land are each louder than the last
+PASS  metal plate: more weight is louder
+PASS  gravel: crouch, walk, jump, run and land are each louder than the last
+PASS  gravel: more weight is louder
+PASS  sand: crouch, walk, jump, run and land are each louder than the last
+PASS  sand: more weight is louder
+PASS  grass: crouch, walk, jump, run and land are each louder than the last
+PASS  grass: more weight is louder
+PASS  snow: crouch, walk, jump, run and land are each louder than the last
+PASS  snow: more weight is louder
+PASS  water: crouch, walk, jump, run and land are each louder than the last
+PASS  water: more weight is louder
+PASS  carpet: crouch, walk, jump, run and land are each louder than the last
+PASS  carpet: more weight is louder
+PASS  glass: crouch, walk, jump, run and land are each louder than the last
+PASS  glass: more weight is louder
+PASS  wood: more weight is lower
+PASS  concrete: every step is in range, 0 at both ends and 0.28 to 0.8 seconds long
+PASS  concrete: the same call gives the same step
+PASS  concrete: no step starts or ends with a click
+PASS  tile: every step is in range, 0 at both ends and 0.28 to 0.8 seconds long
+PASS  tile: the same call gives the same step
+PASS  tile: no step starts or ends with a click
+PASS  wood: every step is in range, 0 at both ends and 0.28 to 0.8 seconds long
+PASS  wood: the same call gives the same step
+PASS  wood: no step starts or ends with a click
+PASS  metal grate: every step is in range, 0 at both ends and 0.28 to 0.8 seconds long
+PASS  metal grate: the same call gives the same step
+PASS  metal grate: no step starts or ends with a click
+PASS  metal plate: every step is in range, 0 at both ends and 0.28 to 0.8 seconds long
+PASS  metal plate: the same call gives the same step
+PASS  metal plate: no step starts or ends with a click
+PASS  gravel: every step is in range, 0 at both ends and 0.28 to 0.8 seconds long
+PASS  gravel: the same call gives the same step
+PASS  gravel: no step starts or ends with a click
+PASS  sand: every step is in range, 0 at both ends and 0.28 to 0.8 seconds long
+PASS  sand: the same call gives the same step
+PASS  sand: no step starts or ends with a click
+PASS  grass: every step is in range, 0 at both ends and 0.28 to 0.8 seconds long
+PASS  grass: the same call gives the same step
+PASS  grass: no step starts or ends with a click
+PASS  snow: every step is in range, 0 at both ends and 0.28 to 0.8 seconds long
+PASS  snow: the same call gives the same step
+PASS  snow: no step starts or ends with a click
+PASS  water: every step is in range, 0 at both ends and 0.28 to 0.8 seconds long
+PASS  water: the same call gives the same step
+PASS  water: no step starts or ends with a click
+PASS  carpet: every step is in range, 0 at both ends and 0.28 to 0.8 seconds long
+PASS  carpet: the same call gives the same step
+PASS  carpet: no step starts or ends with a click
+PASS  glass: every step is in range, 0 at both ends and 0.28 to 0.8 seconds long
+PASS  glass: the same call gives the same step
+PASS  glass: no step starts or ends with a click
+PASS  a weight that is not a number is 80
+PASS  a rate out of range is 48,000
+PASS  half the rate is half the samples
+PASS  2 variants: how many are made
+PASS  2 variants: steps that are none of them
+PASS  2 variants: played twice running
+PASS  2 variants: played again before the rest
+PASS  3 variants: how many are made
+PASS  3 variants: steps that are none of them
+PASS  3 variants: played twice running
+PASS  3 variants: played again before the rest
+PASS  3 variants: the order changes
+PASS  8 variants: how many are made
+PASS  8 variants: steps that are none of them
+PASS  8 variants: played twice running
+PASS  8 variants: played again before the rest
+PASS  8 variants: the order changes
+PASS  one variant is held to two
+PASS  a thousand variants are held to 32
+PASS  moved: walking 75 m, 0.01 m a frame
+PASS  moved: walking 75 m, 0.1 m a frame
+PASS  moved: running 130 m
+PASS  moved: crouching 50 m
+PASS  moved: a jump has no next step
+PASS  moved: a landing has no next step
+PASS  moved: standing still
+PASS  moved: backwards is no distance
+PASS  moved: not a number is no distance
+PASS  moved: less than a stride
+PASS  moved: the rest of the stride
+PASS  moved: a leap is one step
+PASS  moved: it still counts after a leap
+PASS  impact, wood: more force that was not louder
+PASS  impact, wood: more force that was not brighter
+PASS  impact, metal: more force that was not louder
+PASS  impact, metal: more force that was not brighter
+PASS  impact, glass: more force that was not louder
+PASS  impact, glass: more force that was not brighter
+PASS  impact, concrete: more force that was not louder
+PASS  impact, concrete: more force that was not brighter
+PASS  impact, plastic: more force that was not louder
+PASS  impact, plastic: more force that was not brighter
+PASS  impact, earth: more force that was not louder
+PASS  impact, earth: more force that was not brighter
+PASS  impact, body: more force that was not louder
+PASS  impact, body: more force that was not brighter
+PASS  scrape, wood: more force that was not louder
+PASS  scrape, wood: more force that was not brighter
+PASS  scrape, metal: more force that was not louder
+PASS  scrape, metal: more force that was not brighter
+PASS  scrape, glass: more force that was not louder
+PASS  scrape, glass: more force that was not brighter
+PASS  scrape, concrete: more force that was not louder
+PASS  scrape, concrete: more force that was not brighter
+PASS  scrape, plastic: more force that was not louder
+PASS  scrape, plastic: more force that was not brighter
+PASS  scrape, earth: more force that was not louder
+PASS  scrape, earth: more force that was not brighter
+PASS  scrape, body: more force that was not louder
+PASS  scrape, body: more force that was not brighter
+PASS  shatter, wood: more force that was not louder
+PASS  shatter, wood: more force that was not brighter
+PASS  shatter, metal: more force that was not louder
+PASS  shatter, metal: more force that was not brighter
+PASS  shatter, glass: more force that was not louder
+PASS  shatter, glass: more force that was not brighter
+PASS  shatter, concrete: more force that was not louder
+PASS  shatter, concrete: more force that was not brighter
+PASS  shatter, plastic: more force that was not louder
+PASS  shatter, plastic: more force that was not brighter
+PASS  shatter, earth: more force that was not louder
+PASS  shatter, earth: more force that was not brighter
+PASS  shatter, body: more force that was not louder
+PASS  shatter, body: more force that was not brighter
+PASS  wood: bigger is lower, of 8
+PASS  wood: bigger rings for longer, of 8
+PASS  metal: bigger is lower, of 8
+PASS  metal: bigger rings for longer, of 8
+PASS  glass: bigger is lower, of 8
+PASS  glass: bigger rings for longer, of 8
+PASS  concrete: bigger is lower, of 8
+PASS  concrete: bigger rings for longer, of 8
+PASS  plastic: bigger is lower, of 8
+PASS  plastic: bigger rings for longer, of 8
+PASS  earth: bigger is lower, of 8
+PASS  earth: bigger rings for longer, of 8
+PASS  body: bigger is lower, of 8
+PASS  body: bigger rings for longer, of 8
+PASS  wood: a break is still falling after the blow
+PASS  glass: a break is still falling after the blow
+PASS  impact, wood: in range, 0 at both ends and 3 seconds at most
+PASS  impact, wood: the same call gives the same sound
+PASS  impact, wood: no end clicks
+PASS  impact, wood: another seed is another sound
+PASS  impact, wood: no force is silence
+PASS  impact, wood: a force that is not a number is none
+PASS  impact, metal: in range, 0 at both ends and 3 seconds at most
+PASS  impact, metal: the same call gives the same sound
+PASS  impact, metal: no end clicks
+PASS  impact, metal: another seed is another sound
+PASS  impact, metal: no force is silence
+PASS  impact, metal: a force that is not a number is none
+PASS  impact, glass: in range, 0 at both ends and 3 seconds at most
+PASS  impact, glass: the same call gives the same sound
+PASS  impact, glass: no end clicks
+PASS  impact, glass: another seed is another sound
+PASS  impact, glass: no force is silence
+PASS  impact, glass: a force that is not a number is none
+PASS  impact, concrete: in range, 0 at both ends and 3 seconds at most
+PASS  impact, concrete: the same call gives the same sound
+PASS  impact, concrete: no end clicks
+PASS  impact, concrete: another seed is another sound
+PASS  impact, concrete: no force is silence
+PASS  impact, concrete: a force that is not a number is none
+PASS  impact, plastic: in range, 0 at both ends and 3 seconds at most
+PASS  impact, plastic: the same call gives the same sound
+PASS  impact, plastic: no end clicks
+PASS  impact, plastic: another seed is another sound
+PASS  impact, plastic: no force is silence
+PASS  impact, plastic: a force that is not a number is none
+PASS  impact, earth: in range, 0 at both ends and 3 seconds at most
+PASS  impact, earth: the same call gives the same sound
+PASS  impact, earth: no end clicks
+PASS  impact, earth: another seed is another sound
+PASS  impact, earth: no force is silence
+PASS  impact, earth: a force that is not a number is none
+PASS  impact, body: in range, 0 at both ends and 3 seconds at most
+PASS  impact, body: the same call gives the same sound
+PASS  impact, body: no end clicks
+PASS  impact, body: another seed is another sound
+PASS  impact, body: no force is silence
+PASS  impact, body: a force that is not a number is none
+PASS  impact: a rate out of range is 48,000
+PASS  impact: a low rate is in range too
+PASS  scrape, wood: in range, 0 at both ends and 3 seconds at most
+PASS  scrape, wood: the same call gives the same sound
+PASS  scrape, wood: no end clicks
+PASS  scrape, wood: another seed is another sound
+PASS  scrape, wood: no force is silence
+PASS  scrape, wood: a force that is not a number is none
+PASS  scrape, metal: in range, 0 at both ends and 3 seconds at most
+PASS  scrape, metal: the same call gives the same sound
+PASS  scrape, metal: no end clicks
+PASS  scrape, metal: another seed is another sound
+PASS  scrape, metal: no force is silence
+PASS  scrape, metal: a force that is not a number is none
+PASS  scrape, glass: in range, 0 at both ends and 3 seconds at most
+PASS  scrape, glass: the same call gives the same sound
+PASS  scrape, glass: no end clicks
+PASS  scrape, glass: another seed is another sound
+PASS  scrape, glass: no force is silence
+PASS  scrape, glass: a force that is not a number is none
+PASS  scrape, concrete: in range, 0 at both ends and 3 seconds at most
+PASS  scrape, concrete: the same call gives the same sound
+PASS  scrape, concrete: no end clicks
+PASS  scrape, concrete: another seed is another sound
+PASS  scrape, concrete: no force is silence
+PASS  scrape, concrete: a force that is not a number is none
+PASS  scrape, plastic: in range, 0 at both ends and 3 seconds at most
+PASS  scrape, plastic: the same call gives the same sound
+PASS  scrape, plastic: no end clicks
+PASS  scrape, plastic: another seed is another sound
+PASS  scrape, plastic: no force is silence
+PASS  scrape, plastic: a force that is not a number is none
+PASS  scrape, earth: in range, 0 at both ends and 3 seconds at most
+PASS  scrape, earth: the same call gives the same sound
+PASS  scrape, earth: no end clicks
+PASS  scrape, earth: another seed is another sound
+PASS  scrape, earth: no force is silence
+PASS  scrape, earth: a force that is not a number is none
+PASS  scrape, body: in range, 0 at both ends and 3 seconds at most
+PASS  scrape, body: the same call gives the same sound
+PASS  scrape, body: no end clicks
+PASS  scrape, body: another seed is another sound
+PASS  scrape, body: no force is silence
+PASS  scrape, body: a force that is not a number is none
+PASS  scrape: a rate out of range is 48,000
+PASS  scrape: a low rate is in range too
+PASS  shatter, wood: in range, 0 at both ends and 3 seconds at most
+PASS  shatter, wood: the same call gives the same sound
+PASS  shatter, wood: no end clicks
+PASS  shatter, wood: another seed is another sound
+PASS  shatter, wood: no force is silence
+PASS  shatter, wood: a force that is not a number is none
+PASS  shatter, metal: in range, 0 at both ends and 3 seconds at most
+PASS  shatter, metal: the same call gives the same sound
+PASS  shatter, metal: no end clicks
+PASS  shatter, metal: another seed is another sound
+PASS  shatter, metal: no force is silence
+PASS  shatter, metal: a force that is not a number is none
+PASS  shatter, glass: in range, 0 at both ends and 3 seconds at most
+PASS  shatter, glass: the same call gives the same sound
+PASS  shatter, glass: no end clicks
+PASS  shatter, glass: another seed is another sound
+PASS  shatter, glass: no force is silence
+PASS  shatter, glass: a force that is not a number is none
+PASS  shatter, concrete: in range, 0 at both ends and 3 seconds at most
+PASS  shatter, concrete: the same call gives the same sound
+PASS  shatter, concrete: no end clicks
+PASS  shatter, concrete: another seed is another sound
+PASS  shatter, concrete: no force is silence
+PASS  shatter, concrete: a force that is not a number is none
+PASS  shatter, plastic: in range, 0 at both ends and 3 seconds at most
+PASS  shatter, plastic: the same call gives the same sound
+PASS  shatter, plastic: no end clicks
+PASS  shatter, plastic: another seed is another sound
+PASS  shatter, plastic: no force is silence
+PASS  shatter, plastic: a force that is not a number is none
+PASS  shatter, earth: in range, 0 at both ends and 3 seconds at most
+PASS  shatter, earth: the same call gives the same sound
+PASS  shatter, earth: no end clicks
+PASS  shatter, earth: another seed is another sound
+PASS  shatter, earth: no force is silence
+PASS  shatter, earth: a force that is not a number is none
+PASS  shatter, body: in range, 0 at both ends and 3 seconds at most
+PASS  shatter, body: the same call gives the same sound
+PASS  shatter, body: no end clicks
+PASS  shatter, body: another seed is another sound
+PASS  shatter, body: no force is silence
+PASS  shatter, body: a force that is not a number is none
+PASS  shatter: a rate out of range is 48,000
+PASS  shatter: a low rate is in range too
+PASS  scrape: as long as it is told
+PASS  scrape: no shorter than 0.05 s
+PASS  scrape: no longer than 10 s
+PASS  scrape: a length that is not a number is 0.5 s
+sound_foley: 313 passed, 0 failed, 0 skipped

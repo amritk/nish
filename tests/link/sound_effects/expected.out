@@ -1,0 +1,150 @@
+PASS  laser: in range, and no click at either end
+PASS  laser: as loud as its level
+PASS  laser: the same seed is the same sound
+PASS  laser: another seed is another sound
+PASS  laser: clean at 8,000 samples a second too
+PASS  explosion: in range, and no click at either end
+PASS  explosion: as loud as its level
+PASS  explosion: the same seed is the same sound
+PASS  explosion: another seed is another sound
+PASS  explosion: clean at 8,000 samples a second too
+PASS  jump: in range, and no click at either end
+PASS  jump: as loud as its level
+PASS  jump: the same seed is the same sound
+PASS  jump: another seed is another sound
+PASS  jump: clean at 8,000 samples a second too
+PASS  pickup: in range, and no click at either end
+PASS  pickup: as loud as its level
+PASS  pickup: the same seed is the same sound
+PASS  pickup: another seed is another sound
+PASS  pickup: clean at 8,000 samples a second too
+PASS  hit: in range, and no click at either end
+PASS  hit: as loud as its level
+PASS  hit: the same seed is the same sound
+PASS  hit: another seed is another sound
+PASS  hit: clean at 8,000 samples a second too
+PASS  hit marker: in range, and no click at either end
+PASS  hit marker: as loud as its level
+PASS  hit marker: the same seed is the same sound
+PASS  hit marker: another seed is another sound
+PASS  hit marker: clean at 8,000 samples a second too
+PASS  headshot: in range, and no click at either end
+PASS  headshot: as loud as its level
+PASS  headshot: the same seed is the same sound
+PASS  headshot: another seed is another sound
+PASS  headshot: clean at 8,000 samples a second too
+PASS  power-up: in range, and no click at either end
+PASS  power-up: as loud as its level
+PASS  power-up: the same seed is the same sound
+PASS  power-up: another seed is another sound
+PASS  power-up: clean at 8,000 samples a second too
+PASS  knife: in range, and no click at either end
+PASS  knife: as loud as its level
+PASS  knife: the same seed is the same sound
+PASS  knife: another seed is another sound
+PASS  knife: clean at 8,000 samples a second too
+PASS  door: in range, and no click at either end
+PASS  door: as loud as its level
+PASS  door: the same seed is the same sound
+PASS  door: another seed is another sound
+PASS  door: clean at 8,000 samples a second too
+PASS  clothing: in range, and no click at either end
+PASS  clothing: as loud as its level
+PASS  clothing: the same seed is the same sound
+PASS  clothing: another seed is another sound
+PASS  clothing: clean at 8,000 samples a second too
+PASS  gear: in range, and no click at either end
+PASS  gear: as loud as its level
+PASS  gear: the same seed is the same sound
+PASS  gear: another seed is another sound
+PASS  gear: clean at 8,000 samples a second too
+PASS  menu move: in range, and no click at either end
+PASS  menu move: as loud as its level
+PASS  menu move: the same seed is the same sound
+PASS  menu move: another seed is another sound
+PASS  menu move: clean at 8,000 samples a second too
+PASS  menu select: in range, and no click at either end
+PASS  menu select: as loud as its level
+PASS  menu select: the same seed is the same sound
+PASS  menu select: another seed is another sound
+PASS  menu select: clean at 8,000 samples a second too
+PASS  menu back: in range, and no click at either end
+PASS  menu back: as loud as its level
+PASS  menu back: the same seed is the same sound
+PASS  menu back: another seed is another sound
+PASS  menu back: clean at 8,000 samples a second too
+PASS  laser: falls
+PASS  jump: rises
+PASS  pickup: its second note is higher
+PASS  power-up: climbs two octaves
+PASS  menu select: rises
+PASS  menu back: falls
+PASS  explosion: long and low
+PASS  hit marker: short and high
+PASS  door: the latch follows the slam
+PASS  gear: a run of small sounds
+PASS  knife: bright, and swells
+PASS  clothing: quiet, and swells
+PASS  headshot: brighter than a hit
+PASS  plain: its pitch
+PASS  plain: as long as its hold and fall
+PASS  vary: at 0 no seed moves a tone
+PASS  vary: 0.5 moves the pitch by up to half either way
+PASS  level: the loudest sample
+PASS  attack: half way up
+PASS  attack: then full
+PASS  hold: still full
+PASS  fall: 30 dB down half way
+PASS  slide: half way it is half the octaves up
+PASS  hzTo: where it ends
+PASS  waver: the top of the first swing
+PASS  waver: the bottom of it
+PASS  notes: the first
+PASS  notes: the second
+PASS  notes: the last stays
+PASS  shape: sine, triangle, square and saw are each brighter than the last
+PASS  hissLow: takes away what is below it
+PASS  hissHigh and hissTo: take away what is above them
+PASS  hissTo: it closes as it goes
+PASS  hiss: beside a tone
+PASS  struck: rings on under its own fall
+PASS  size: a smaller thing is another sound
+PASS  material: wood is another sound
+PASS  rubbed: beside a tone
+PASS  drive: denser for the same peak
+PASS  times and gap: how long it is
+PASS  again: the second time
+PASS  again: the third time
+PASS  gap: silence between them
+PASS  field 0: any number at all is safe
+PASS  field 1: any number at all is safe
+PASS  field 2: any number at all is safe
+PASS  field 3: any number at all is safe
+PASS  field 4: any number at all is safe
+PASS  field 5: any number at all is safe
+PASS  field 6: any number at all is safe
+PASS  field 7: any number at all is safe
+PASS  field 8: any number at all is safe
+PASS  field 9: any number at all is safe
+PASS  field 10: any number at all is safe
+PASS  field 11: any number at all is safe
+PASS  field 12: any number at all is safe
+PASS  field 13: any number at all is safe
+PASS  field 14: any number at all is safe
+PASS  field 15: any number at all is safe
+PASS  field 16: any number at all is safe
+PASS  field 17: any number at all is safe
+PASS  field 18: any number at all is safe
+PASS  field 19: any number at all is safe
+PASS  field 20: any number at all is safe
+PASS  field 21: any number at all is safe
+PASS  field 22: any number at all is safe
+PASS  field 23: any number at all is safe
+PASS  sine: no swell and no fall is still no click
+PASS  triangle: no swell and no fall is still no click
+PASS  square: no swell and no fall is still no click
+PASS  saw: no swell and no fall is still no click
+PASS  a rate out of range is 48,000
+PASS  the lowest rate is in range too
+PASS  nothing turned on is silence
+sound_effects: 149 passed, 0 failed, 0 skipped

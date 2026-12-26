@@ -38,6 +38,7 @@
  * Pure: no capability, no I/O and no clock.
  */
 import { add, f32x4, loadF32x4, mul, splatF32x4, store, sub } from "nish:simd"
+import { Rng } from "nish/random"
 import { fade, Filter, mixInto, Noise, normalise, softClip } from "nish/sound/parts"
 
 /** What a foot lands on. */
@@ -82,8 +83,8 @@ const TURN: f64 = 6.283185307179586
 /** ln(1/1000): the fall of 60 dB that every decay time here is measured to. */
 const LN_60_DB: f64 = -6.907755278982137
 
-/** The loudest sample any sound here may have. */
-const LOUDEST: f64 = 0.95
+/** The loudest sample any sound here may have: a hair under 0.95, so that rounding never passes it. */
+const LOUDEST: f64 = 0.949999
 
 /** The most variants a `Footsteps` keeps. */
 const MOST_VARIANTS: f64 = 32.0
@@ -117,27 +118,19 @@ const pitchBetween = (low: f64, high: f64, share: f64): f64 => low * Math.exp(Ma
 class Layers {
   private out: f32[]
   private hz: f64
+  private chance: Rng
   private rate: i32
-  private state: u32
 
   constructor(rate: i32, seconds: f64, seed: i32) {
     this.rate = rate >= 1000 && rate <= 1000000 ? rate : 48000
     this.hz = toF64(this.rate)
     this.out = silence(toI32(within(seconds, 0.01, 60.0, 1.0) * this.hz))
-    // The multiply spreads neighbouring seeds apart. 0 would never change.
-    const mixed: u32 = (toU32(seed) ^ 0x2f6b9a35) * 2654435761
-    this.state = mixed === 0 ? 1 : mixed
-    this.roll()
+    this.chance = new Rng(seed)
   }
 
   /** The next random number, from 0 up to but not including 1. */
   roll(): f64 {
-    let x: u32 = this.state
-    x = x ^ (x << 13)
-    x = x ^ (x >> 17)
-    x = x ^ (x << 5)
-    this.state = x
-    return toF64(x) / 4294967296.0
+    return this.chance.nextF64()
   }
 
   /** `x`, moved at random by up to `share` of itself either way. */
@@ -217,8 +210,7 @@ class Layers {
       return
     }
     const burst = silence(toI32(frames))
-    new Noise(this.rate, toI32(this.state >> 1)).white(burst)
-    this.roll()
+    new Noise(this.rate, this.chance.nextI32()).white(burst)
     const floor = new Filter(this.rate)
     floor.highPass(low, 0.7)
     floor.run(burst)
@@ -267,8 +259,7 @@ class Layers {
   drag(stuff: Stuff, hz: f64, force: f64): void {
     const { out } = this
     const n = toI32(out.length)
-    new Noise(this.rate, toI32(this.state >> 1)).white(out)
-    this.roll()
+    new Noise(this.rate, this.chance.nextI32()).white(out)
     // Each catch lasts a few thousandths of a second, and is as strong as chance makes it.
     const ease = toF32(1.0 - Math.exp(-1.0 / (0.0015 * this.hz)))
     let hold: f64 = 0.0
@@ -319,7 +310,7 @@ class Layers {
   finish(peak: f64): f32[] {
     const { out } = this
     const n = toI32(out.length)
-    const rise = toI32(0.0006 * this.hz)
+    const rise = toI32(Math.max(0.0006 * this.hz, 1.0))
     const fall = Math.min(0.02 * this.hz, toF64(n) * 0.25)
     for (let i: i32 = 0; i < rise && i < n; i++) {
       out[i] = out[i] * (toF32(i) / toF32(rise))
@@ -397,12 +388,12 @@ const surfaceTail = (surface: Surface): f64 => {
  * @param bright what to multiply the pitch of the scuff by; a softer foot is darker
  */
 const touch = (s: Layers, surface: Surface, at: f64, hard: f64, deep: f64, low: f64, bright: f64): void => {
-  const thud = hard * deep
+  const thud = s.near(hard * deep, 0.25)
   switch (surface) {
     case Surface.Concrete:
-      s.ring(at, s.near(118.0, 0.06) * low, 0.07, 0.9 * thud)
-      s.ring(at, s.near(236.0, 0.08) * low, 0.04, 0.45 * thud)
-      s.hiss(at, 0.0008, 0.035, 500.0, 2800.0 * bright, 1.1 * hard)
+      s.ring(at, s.near(118.0, 0.14) * low, s.near(0.07, 0.3), 0.8 * thud)
+      s.ring(at, s.near(236.0, 0.12) * low, 0.04, 0.45 * thud)
+      s.hiss(at, 0.0008, 0.035, 500.0, 2800.0 * bright, s.near(1.2, 0.25) * hard)
       s.grains(at + 0.004, 0.05, 10, 2500.0 * bright, 5500.0 * bright, 0.004, 0.18 * hard)
       return
     case Surface.Tile:
@@ -477,8 +468,10 @@ const touch = (s: Layers, surface: Surface, at: f64, hard: f64, deep: f64, low: 
       }
       return
     case Surface.Carpet:
-      s.ring(at, s.near(72.0, 0.08) * low, 0.09, 1.0 * thud)
-      s.hiss(at, 0.006, 0.05, 150.0, 650.0 * bright, 0.45 * hard)
+      // Little but the thud is heard, so the thud is what has to change from step to step.
+      s.ring(at, s.near(72.0, 0.16) * low, s.near(0.09, 0.3), 0.8 * thud)
+      s.ring(at + 0.008 * s.roll(), s.near(121.0, 0.15) * low, s.near(0.06, 0.3), s.near(0.4, 0.6) * thud)
+      s.hiss(at, 0.006, 0.05, 150.0, 650.0 * bright, s.near(0.9, 0.3) * hard)
       return
     case Surface.Glass:
       s.ring(at, s.near(140.0, 0.06) * low, 0.05, 0.3 * thud)
@@ -499,7 +492,7 @@ const touch = (s: Layers, surface: Surface, at: f64, hard: f64, deep: f64, low: 
  * @param weight the weight of the walker in kilograms; held to 5 to 500, and
  *   80 when it is not a number. A heavier one is louder and lower
  * @param seed which step of the many alike; every value works
- * @returns a new array of samples, 0.2 to 0.8 of a second long
+ * @returns a new array of samples, 0.28 to 0.8 of a second long
  */
 export const footstep = (rate: i32, surface: Surface, gait: Gait, weight: f64, seed: i32): f32[] => {
   const heavy = within(weight, 5.0, 500.0, 80.0) / 80.0
@@ -573,7 +566,7 @@ export class Footsteps {
   // The order to play them in, and how many of it have played.
   private order: i32[]
   private played: i32 = 0
-  private state: u32
+  private chance: Rng
   private stride: f64
   private walked: f64 = 0.0
   // What `next` gives if there is nothing to play, made once so that it allocates nothing.
@@ -591,25 +584,15 @@ export class Footsteps {
    */
   constructor(rate: i32, surface: Surface, gait: Gait, weight: f64, variants: i32, seed: i32) {
     const count = toI32(within(toF64(variants), 2.0, MOST_VARIANTS, 2.0))
-    const mixed: u32 = (toU32(seed) ^ 0x71c3d9b5) * 2654435761
-    this.state = mixed === 0 ? 1 : mixed
+    this.chance = new Rng(seed)
     this.stride = strideOf(gait)
     this.sounds = []
     this.order = []
     for (let i: i32 = 0; i < count; i++) {
-      this.sounds.push(footstep(rate, surface, gait, weight, toI32(this.random() >> 1)))
+      this.sounds.push(footstep(rate, surface, gait, weight, this.chance.nextI32()))
       this.order.push(i)
     }
     this.played = count
-  }
-
-  private random(): u32 {
-    let x: u32 = this.state
-    x = x ^ (x << 13)
-    x = x ^ (x >> 17)
-    x = x ^ (x << 5)
-    this.state = x
-    return x
   }
 
   /**
@@ -645,8 +628,8 @@ export class Footsteps {
       this.played = 0
     }
     const at = this.played
-    this.played = at + 1
     if (at >= 0 && at < toI32(order.length)) {
+      this.played = at + 1
       const pick = order[at]
       if (pick >= 0 && pick < toI32(sounds.length)) {
         return sounds[pick]
@@ -663,7 +646,7 @@ export class Footsteps {
     // the first place is filled from the others, and every later one from all left.
     for (let i: i32 = 0; i < n; i++) {
       const left = i === 0 ? n - 1 : n - i
-      const j = i + toI32(this.random() % toU32(Math.max(left, 1)))
+      const j = toI32(toF64(i) + this.chance.nextF64() * toF64(left))
       if (i < toI32(order.length) && j >= 0 && j < toI32(order.length)) {
         const swap = order[i]
         order[i] = order[j]
@@ -771,6 +754,11 @@ class Stuff {
     return this.ring * Math.pow(size, 0.35)
   }
 
+  /** The seconds the thud of a piece this many metres across lasts. */
+  thudAt(size: f64): f64 {
+    return this.thud > 0.0 ? 0.14 * Math.pow(size, 0.3) : 0.0
+  }
+
   /**
    * How much of a mode a blow of this force wakes. A hard blow is over sooner,
    * and a short push reaches modes that a long one leaves still.
@@ -800,7 +788,8 @@ const strike = (s: Layers, stuff: Stuff, size: f64, force: f64): void => {
   }
   if (stuff.thud > 0.0) {
     // Something soft is stiffer the harder it is pressed, so the thud is higher.
-    s.ring(0.001, s.near(56.0, 0.08) * (1.0 + 0.6 * force) * Math.pow(size, -0.3), 0.12, stuff.thud)
+    const low = s.near(56.0, 0.18) * (1.0 + 0.6 * force) * Math.pow(size, -0.3)
+    s.ring(0.001, low, s.near(stuff.thudAt(size), 0.15), s.near(stuff.thud, 0.2))
   }
   const top = stuff.knockHz * (0.12 + 0.88 * force)
   s.hiss(0.001, 0.0004, 0.012 + 0.02 * Math.sqrt(size), top * 0.12, top, stuff.knock * (0.5 + 1.5 * force))
@@ -822,7 +811,8 @@ export const impact = (rate: i32, material: Material, size: f64, force: f64, see
   const across = sizeOf(size)
   const hard = forceOf(force)
   const stuff = new Stuff(material)
-  const s = new Layers(rate, within(stuff.ringAt(across), 0.15, 2.9, 0.15) + 0.05, seed)
+  const long = Math.max(stuff.ringAt(across), 1.15 * stuff.thudAt(across))
+  const s = new Layers(rate, within(long, 0.15, 2.9, 0.15) + 0.05, seed)
   strike(s, stuff, across, hard)
   s.press(1.0 + 1.5 * hard)
   return s.finish(stuff.level * forceLevel(hard))
