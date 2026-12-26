@@ -43,6 +43,13 @@ function zeroBasedLinks(target: string): boolean -> @zeroBasedLinks [exported]
   callee +0:16 hostTriple -> @hostTriple
   local +2:11 resolved: Target | null (const)
   callee +2:22 resolveTarget -> @resolveTarget
+function cExtendsNarrow(target: string): boolean -> @cExtendsNarrow [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  escaping: target
+  calls: nish_arena_mark nish_arena_release nish_str_eq resolveTarget
+  stackSites=0 stackLocals=0
+  local +0:9 resolved: Target | null (const)
+  callee +0:20 resolveTarget -> @resolveTarget
 function resolveTarget(spec: string): Target | null -> @resolveTarget [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: spec

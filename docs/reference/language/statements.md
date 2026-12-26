@@ -200,7 +200,7 @@ switch (node.kind) {
 }
 ```
 
-The discriminant is an **integer** (`i32`, `i64`, `u8`, `u16`, `u32`, `u64`;
+The discriminant is an **integer** (`i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`;
 so a `number` in the default mode but not under `--number-mode f64`) or a
 **`enum`** of either kind ([Enums](declarations.md#enums)), which is an `i32` in the jump
 table: a string enum switches on its members' ordinals, never on their

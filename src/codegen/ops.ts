@@ -247,7 +247,15 @@ const isDivision = (opcode: string): boolean =>
   opcode === "sdiv" || opcode === "srem" || opcode === "udiv" || opcode === "urem"
 
 /** `INT_MIN` at the width `ty` names, for the signed division overflow check. */
-const intMin = (ty: string): string => (ty === "i32" ? "-2147483648" : "-9223372036854775808")
+const intMin = (ty: string): string => {
+  if (ty === "i8") {
+    return "-128"
+  }
+  if (ty === "i16") {
+    return "-32768"
+  }
+  return ty === "i32" ? "-2147483648" : "-9223372036854775808"
+}
 
 /**
  * `<opcode> <ty> lhs, rhs` for an integer type, with the checked division

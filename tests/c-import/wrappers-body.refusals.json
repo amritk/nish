@@ -1,0 +1,13 @@
+[
+  {
+    "overrides": {
+      "allow": [
+        "first"
+      ],
+      "macros": {
+        "CRC": "unsigned(unsigned)"
+      }
+    },
+    "message": "the macro `CRC` does not fit its signature: '__builtin_ia32_crc32si' needs target feature crc32"
+  }
+]

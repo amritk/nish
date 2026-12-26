@@ -214,6 +214,59 @@ the line that table cites for the cap, which is now `AST_BYTES_DEFAULT`. The
 flags are described in the
 [user guide](guide/using-nish/c-import.md).
 
+#### After S2
+
+`signed char`, `short`, `_Bool` and plain `char` have a type, so
+`ncurses.h` binds 434 functions (371 typed, 65 untyped positions, 431 at
+C's cost), where it bound 357. The rows below are the survey run with S2 and
+S8 both in the compiler, because S8 landed first and binds the headers' C
+variables. S2 alone took `ncurses.h` from 318 entries left out to 240, and
+S8 took it to 231.
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `png.h` | 228 | 5 | 398 | 223 | 69 |
+| `sqlite3.h` | 236 | 64 | 239 | 215 | 75 |
+| `expat.h` | 40 | 32 | 9 | 36 | 35 |
+| `ncurses.h` | 434 | 371 | 65 | 431 | 231 |
+| `runtime/sqlite/sqlite3.h` (vendored) | 243 | 67 | 243 | 222 | 77 |
+| `tests/c-import/survey.h` (fixture) | 28 | 21 | 7 | 27 | 13 |
+
+The other headers' rows do not move. An `i8` and an `i16` cross `signext`, so a
+call costs what C's own does; a result has none on AArch64 Linux and 64-bit
+Windows, whose C ABI leaves its high bits undefined, and is extended by the
+caller, as C's own caller does there.
+
+#### After S9
+
+The survey again with S9's compiler, on the same machine type and clang
+18.1.3. Only `tests/c-import/survey.h` moves, by its `static inline`
+function: 28 to 29 functions bound, 21 to 22 typed, 27 to 28 at C's cost, and
+13 to 12 names not bound. The other headers bind, type and cost what the
+tables above say, for two reasons:
+
+- **No surveyed header marks who owns a result**, so none gets a handle
+  class. S12 is where a library's author, or the package that wraps it, says
+  it in a header of their own.
+- **A macro is bound only when an overrides file types it**, and the survey
+  passes none. With the signatures of `zlib.h`'s five `Init` macros
+  (`deflateInit`, `inflateInit`, `deflateInit2`, `inflateInit2` and
+  `inflateBackInit`), its 78 bound functions become 83 and one function-like
+  macro stays in the list: `gzgetc`, which is also a function and is bound as
+  one.
+
+`tests/link/c_import_zlib_wrappers` calls `deflateInit` through the companion
+and closes a `z_stream` in a handle class with `using`.
+
+What the sections before this one say of a macro, of a `static inline`
+function and of an owned result describes the compiler before S9: §1's bullets
+that `deflateInit` is lost and that a result can only be a bare `CPtr`, and
+the `Headers to Nish` row of §2, whose overrides file now also takes `macros`.
+The `owned` override still writes its comment when the header has no mark; S12
+removes it. The user guide has
+[handle classes](guide/using-nish/c-import.md#handle-classes-a-result-the-caller-owns)
+and [the companion C file](guide/using-nish/c-import.md#macros-and-static-inline-functions-the-companion-c-file).
+
 ## 4. What "first-class" means here
 
 A library author in C, C++ or Rust should be able to do all of these.
@@ -408,7 +461,8 @@ S10 adds only the lifetime of the user-data entry: it is freed by a
   say it. That is shape, not a
   memory fact: clang compiles the companion with
   `-Werror=incompatible-pointer-types -Werror=int-conversion`, so a
-  signature the macro does not fit is refused. The package links the
+  signature with the wrong kind of pointer, or an integer for a pointer, is
+  refused; an arithmetic conversion passes, as in C. The package links the
   companion through `nish.link.sources`, which is how bindgen's
   `--wrap-static-fns` works.
 ### 6.6a The build generates the bindings, and only it may

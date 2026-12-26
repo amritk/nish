@@ -1,0 +1,19 @@
+PASS  with no window and no viewport nothing is presented
+PASS  a viewport is presented in device pixels
+PASS  with the node in it
+PASS  and the backdrop around it
+PASS  a frame that changed nothing presents the same picture
+PASS  the backdrop can be set
+PASS  a viewport larger than the window is cut to it
+PASS  a painter of its own is called in its place
+PASS  and null brings the picture back, up to date
+PASS  with no viewport the picture is as large as the window
+PASS  a viewport with no area presents nothing
+PASS  a window that goes back and forth between two sizes takes no memory for a picture
+PASS  and one dragged larger takes some a few times and not at each step
+PASS  a window the runner takes has a picture of its own size
+PASS  a larger one has a picture made smaller, of the same proportions
+PASS  which the nodes are made smaller with
+PASS  and still touch where they touched
+PASS  while the layout keeps the pixels of the window
+ui_app_present: 18 passed, 0 failed, 0 skipped

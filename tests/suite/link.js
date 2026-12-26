@@ -21,15 +21,12 @@ import { runFfiStructChecks } from "../ffi-struct.js"
 import {
   HAS_CLANG,
   HAS_LLVM_AS,
-  INDEX_OF_ANY_EDGES,
   IS_MACHO,
   LINK_JOBS,
   LINK_READ_LATER,
   NATIVE_RUN_LIMIT,
   NISH,
   SHARD,
-  TEXT_EDGES,
-  TEXT_REFUSALS,
   UPDATE_LINK_GOLDENS,
   WASI_SYSROOT,
   buildDir,
@@ -70,7 +67,7 @@ import {
   pickedLinkTests,
   picks,
 } from "./harness.js"
-import { withoutExact } from "./sections.js"
+import { INDEX_OF_ANY_EDGES, TEXT_EDGES, TEXT_REFUSALS, withoutExact } from "./sections.js"
 
 export const stdTemporalTzdataSections = () => {
   // ---- The embedded time zone database (WP64 S6) -----------------------------------
@@ -5222,8 +5219,8 @@ export const main = (): i32 => {
       // one cost left is the copy a `const char *` result is made into a
       // `string` with, which is what keeps it valid after C frees it.
       const INTEROP_PINS = {
-        "runtime/sqlite/sqlite3.h": { bound: 242, typed: 66, untypedPositions: 243, atCost: 221 },
-        "tests/c-import/survey.h": { bound: 25, typed: 18, untypedPositions: 7, atCost: 24 },
+        "runtime/sqlite/sqlite3.h": { bound: 243, typed: 67, untypedPositions: 243, atCost: 222 },
+        "tests/c-import/survey.h": { bound: 29, typed: 22, untypedPositions: 7, atCost: 28 },
       }
       const surveyRun = spawnSync(
         process.execPath,
@@ -5277,6 +5274,181 @@ export const main = (): i32 => {
           ].every((name) => surveyRow.atCostNames.includes(name)) &&
           surveyRow.costs.map((c) => c.name).join() === "survey_name",
         JSON.stringify(surveyRow === undefined ? null : surveyRow.costs)
+      )
+
+      // WP99 S2: `tests/c-import/chars.h` for this host, linked with the C it
+      // declares and run on negative values, and the module's record of the
+      // plain `char` it assumed. The refusal of the other signedness is
+      // `tests/link/c_import_char_sign`; here the same target passes and a
+      // module that binds no plain `char` records nothing to refuse.
+      const charsModule = path.join(cImportDir, "chars.ts")
+      const chars = cImport(["chars.h", "-o", charsModule])
+      const charsText = chars.status === 0 ? fs.readFileSync(charsModule, "utf8") : ""
+      fs.writeFileSync(
+        charsModule,
+        `${charsText}
+declare function chars_letters(): CPtr
+export const run = (): i32 => {
+  const s = new sample()
+  s.small = chars_schar(toI8(-5))
+  s.wide = chars_short(toI16(-300))
+  s.pair[0] = chars_int16(toI16(-30000))
+  s.pair[1] = toI16(chars_int8(toI8(-128)))
+  const b = new OutI16()
+  const small = s.small
+  const wide = s.wide
+  console.log(\`\${small} \${wide} \${chars_sum(s)} \${chars_not(small < 0)}\`)
+  chars_store(null, b, chars_letters())
+  console.log(\`\${b.value}\`)
+  return 0
+}
+`
+      )
+      const charsC = path.join(cImportDir, "chars.c")
+      fs.writeFileSync(
+        charsC,
+        `#include <stddef.h>
+#include ${JSON.stringify(path.join(fixtures, "chars.h"))}
+signed char chars_schar(signed char c) { return c; }
+short chars_short(short s) { return s; }
+int8_t chars_int8(int8_t c) { return c; }
+int16_t chars_int16(int16_t s) { return s; }
+char chars_plain(char c) { return c; }
+bool chars_not(bool b) { return !b; }
+int chars_sum(const struct sample *s) { return s->small + s->wide + s->pair[0] + s->pair[1]; }
+void chars_store(signed char *a, short *b, char *c) { if (a != NULL) *a = -7; *b = -32768; *c = 0; }
+char *chars_letters(void) { static char letters[4]; return letters; }
+int chars_flags(bool *flags) { return flags[0]; }
+int run(void);
+int main(void) { return run(); }
+`
+      )
+      const charsLl = path.join(cImportDir, "chars.ll")
+      const charsBuilt = spawnNish([charsModule, "-o", charsLl], { encoding: "utf8" })
+      const charsExe = path.join(cImportDir, "chars")
+      const charsLinked =
+        charsBuilt.status === 0
+          ? spawnSync(
+              "bash",
+              [
+                path.join(root, "scripts", "build.sh"),
+                charsLl,
+                path.join(root, "runtime", "runtime.c"),
+                charsC,
+                "-o",
+                charsExe,
+              ],
+              { encoding: "utf8" }
+            )
+          : charsBuilt
+      const charsRun = charsLinked.status === 0 ? spawnSync(charsExe, [], { encoding: "utf8" }) : charsLinked
+      check(
+        "c-import: signed char, short, int8_t, int16_t and bool cross to C and back with their values, by value, in a struct and through a short out cell",
+        charsRun.status === 0 && charsRun.stdout === "-5 -300 -30433 false\n-32768\n",
+        shown(charsRun)
+      )
+      const armChars = path.join(cImportDir, "chars-arm.ts")
+      const armShort = path.join(cImportDir, "chars-short-arm.ts")
+      const arm = ["--target", "aarch64-unknown-linux-gnu"]
+      const armRuns = [
+        cImport(["chars.h", ...arm, "-o", armChars]),
+        cImport(["chars-short.h", ...arm, "-o", armShort]),
+      ]
+      const armText = armRuns.every((r) => r.status === 0) ? fs.readFileSync(armChars, "utf8") : ""
+      // nish-function: the `declare function` lines c-import writes, not a Nish program
+      check(
+        "c-import: a plain char is a u8 for aarch64 Linux, and the module records that it is unsigned there",
+        armText.includes("\n// Plain char: unsigned\n") &&
+          armText.includes("function chars_plain(c: u8): u8\n") &&
+          armText.includes("function chars_schar(c: i8): i8\n"),
+        `${armRuns.map(shown).join("\n")}\n${armText}`
+      )
+      // A header whose constants alone read a plain `char`: the enumerators and
+      // the macro record the sign, and their values follow it.
+      const constRuns = [
+        ["char-consts.h", "consts-x86.ts", "x86_64-unknown-linux-gnu"],
+        ["char-consts.h", "consts-arm.ts", arm[1]],
+        ["char-consts-plain.h", "consts-plain-arm.ts", arm[1]],
+      ].map(([header, name, target]) => {
+        const file = path.join(cImportDir, name)
+        const run = cImport([header, "--target", target, "-o", file])
+        return { file, run, text: run.status === 0 ? fs.readFileSync(file, "utf8") : shown(run) }
+      })
+      const constValues = (text) =>
+        [...text.matchAll(/^export const (\w+): \w+ = (-?\d+)$/gm)].map((m) => `${m[1]}=${m[2]}`).join(" ")
+      check(
+        "c-import: a constant that depends on whether plain char is signed records the sign, and one that does not records nothing",
+        constRuns[0].text.includes("\n// Plain char: signed\n") &&
+          constValues(constRuns[0].text) ===
+            "MARK_TOP=-1 MARK_NEXT=0 MARK_NARROW=-56 MARK_COPY=-1 MARK_BYTE=-128" &&
+          constRuns[1].text.includes("\n// Plain char: unsigned\n") &&
+          constValues(constRuns[1].text) ===
+            "MARK_TOP=255 MARK_NEXT=256 MARK_NARROW=200 MARK_COPY=255 MARK_BYTE=128" &&
+          constValues(constRuns[2].text) ===
+            "KEY_A=65 KEY_NEXT=66 KEY_PAIR=24930 KEY_FIXED=200 KEY_SIZE=1 KEY_ESC=27" &&
+          !constRuns[2].text.includes("// Plain char"),
+        constRuns.map((r) => r.text).join("\n")
+      )
+      // Each source of the dependence on its own, so no other one hides its loss.
+      const lonely = [
+        ["literal", "enum lone { LONE = '\\377' };\n"],
+        ["cast", "enum lone { LONE = (char)200 };\n"],
+        ["typedef", "typedef char letter;\nenum lone { LONE = (letter)200 };\n"],
+        ["macro", "#define LONE '\\377'\n"],
+        ["reference", '#include "lone-literal.h"\nenum copy { COPY = LONE };\n'],
+        ["pair", "enum pair { FIRST = '\\377', SECOND };\n"],
+        ["next", '#include "lone-pair.h"\nenum next { NEXT = SECOND };\n'],
+        ["nested", "struct outer {\n  enum { INNER = '\\377' } mark;\n};\n#define LONE INNER\n"],
+      ].map(([name, text]) => {
+        const header = path.join(cImportDir, `lone-${name}.h`)
+        const file = path.join(cImportDir, `lone-${name}.ts`)
+        fs.writeFileSync(header, text)
+        const run = cImport([header, "--target", "x86_64-unknown-linux-gnu", "-o", file])
+        return { name, text: run.status === 0 ? fs.readFileSync(file, "utf8") : shown(run) }
+      })
+      check(
+        "c-import: a character constant, a cast to char or its typedef, a macro, a copy of an enumerator, the one after it and one inside a struct each record the sign alone",
+        lonely.every((l) => l.text.includes("\n// Plain char: signed\n")),
+        lonely.map((l) => `${l.name}:\n${l.text}`).join("\n")
+      )
+      const buildFor = (file, target) =>
+        spawnNish([file, "--target", target, "-o", path.join(cImportDir, "for.ll")], { encoding: "utf8" })
+      const x86 = "x86_64-unknown-linux-gnu"
+      const armOnArm = buildFor(armChars, arm[1])
+      const armOnX86 = buildFor(armChars, x86)
+      const shortOnX86 = buildFor(armShort, x86)
+      const constsOnX86 = buildFor(constRuns[1].file, x86)
+      check(
+        "c-import: the unsigned-char module builds for aarch64 Linux and is refused for x86-64, and one that binds no plain char builds for both",
+        armOnArm.status === 0 &&
+          armOnX86.status === 1 &&
+          armOnX86.stderr.includes("a target whose plain `char` is unsigned, and this build's is signed") &&
+          constsOnX86.status === 1 &&
+          constsOnX86.stderr.includes("a target whose plain `char` is unsigned") &&
+          shortOnX86.status === 0,
+        [armOnArm, armOnX86, constsOnX86, shortOnX86].map(shown).join("\n")
+      )
+      // C variables of the small signed types (S8): a plain `char` that only a
+      // variable binds still records the sign, so the other target refuses it.
+      const armGlobals = path.join(cImportDir, "globals-chars-arm.ts")
+      const armGlobalsRun = cImport(["globals-chars.h", ...arm, "-o", armGlobals])
+      const armGlobalsText = armGlobalsRun.status === 0 ? fs.readFileSync(armGlobals, "utf8") : ""
+      const globalsOnArm = buildFor(armGlobals, arm[1])
+      const globalsOnX86 = buildFor(armGlobals, x86)
+      check(
+        "c-import: a C variable of plain char is a u8 for aarch64 Linux, a signed char an i8 and a short an i16, and its module is refused for x86-64",
+        armGlobalsText.includes("\n// Plain char: unsigned\n") &&
+          [
+            "declare let small: i8",
+            "declare let wide: i16",
+            "declare const floor_of: i16",
+            "declare let ready: boolean",
+            "declare let letter: u8",
+          ].every((line) => armGlobalsText.includes(`${line}\n`)) &&
+          globalsOnArm.status === 0 &&
+          globalsOnX86.status === 1 &&
+          globalsOnX86.stderr.includes("a target whose plain `char` is unsigned, and this build's is signed"),
+        `${[armGlobalsRun, globalsOnArm, globalsOnX86].map(shown).join("\n")}\n${armGlobalsText}`
       )
 
       const out = path.join(cImportDir, "out.ts")
@@ -5528,8 +5700,16 @@ export const main = (): i32 => {
           '{ "functions": { "inc_fn": { "x": {} } } }',
           "`inc_fn` is not bound (declared in another header)",
         ],
-        ["refuse.h", '{ "functions": { "s_helper": {} } }', "`s_helper` is not bound (static or inline)"],
-        ["refuse.h", '{ "functions": { "i_helper": {} } }', "`i_helper` is not bound (static or inline)"],
+        [
+          "refuse.h",
+          '{ "functions": { "s_helper": {} } }',
+          "`s_helper` is an empty object, which changes nothing",
+        ],
+        [
+          "refuse.h",
+          '{ "functions": { "i_helper": {} } }',
+          "`i_helper` is an empty object, which changes nothing",
+        ],
         ["refuse.h", '{ "functions": { "v_log": {} } }', "`v_log` is not bound (variadic)"],
         [
           "refuse.h",
@@ -5601,7 +5781,11 @@ export const main = (): i32 => {
       // A file, a "functions" object or a parameter object that says nothing,
       // and the claims a header already contradicts.
       noOpRefusals.push(
-        ["buffers.h", "{}", 'the file holds neither "allow" nor "functions", so it changes nothing'],
+        [
+          "buffers.h",
+          "{}",
+          'the file holds none of "allow", "functions" and "macros", so it changes nothing',
+        ],
         ["buffers.h", '{ "functions": {} }', '"functions" is an empty object, which changes nothing'],
         [
           "buffers.h",
@@ -5765,6 +5949,392 @@ export const main = (): i32 => {
         shown(tripRan)
       )
 
+      /** Links the modules compiled into `dir` with `cFiles` and runs the program. */
+      const runWithC = (dir, cFiles) => {
+        const exe = path.join(dir, "program")
+        const modules = llFilesIn(dir).map((name) => path.join(dir, name))
+        const built = spawnSync(
+          "bash",
+          [
+            path.join(root, "scripts", "build.sh"),
+            ...modules,
+            path.join(root, "runtime", "runtime.c"),
+            ...cFiles,
+            "-o",
+            exe,
+          ],
+          { cwd: root, encoding: "utf8", timeout: 120_000 }
+        )
+        return built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 30_000 }) : built
+      }
+
+      // WP99 S9: `owned.h`'s handle classes, compiled, linked with
+      // `tests/c-import/owned-impl.c` and run. Every handle is closed once, in
+      // the reverse of the order they were made, and one C gave no object is
+      // closed without a call and refused by a method that needs its pointer.
+      const ownedTs = path.join(cImportDir, "owned.ts")
+      const ownedGen = cImport(["owned.h", "--overrides", "owned.overrides.json", "-o", ownedTs])
+      check("c-import: owned.h is imported for the host", ownedGen.status === 0, shown(ownedGen))
+      const ownedRun = (flags, uses) => {
+        const dir = path.join(cImportDir, `owned-${flags}`)
+        fs.mkdirSync(dir, { recursive: true })
+        const entry = path.join(cImportDir, `owned-main-${flags}.ts`)
+        fs.writeFileSync(
+          entry,
+          `import { cell, file, image, node } from "./owned"
+
+export const main = (): i32 => {
+  using f = new file("abc", 1)
+  using g = new file("def", ${flags})
+${uses}
+  return 0
+}
+`
+        )
+        const compiled = spawnNish([entry, "-o", `${dir}/`], { encoding: "utf8", timeout: 120_000 })
+        return compiled.status === 0 ? runWithC(dir, [path.join(fixtures, "owned-impl.c")]) : compiled
+      }
+      const ownedOk = ownedRun(
+        1,
+        `  using i = new image(3, 4, "t")
+  using n = new node()
+  using c = new cell()
+  const b: u8[] = [1, 2, 3]
+  f.file_label(null)
+  f.file_label("x")
+  i.image_draw(f)
+  console.log(\`\${f.opened()} \${n.opened()} \${c.opened()}\`)
+  console.log(\`\${n.node_depth()} \${f.file_read(b)} \${f.file_write(b)} \${f.file_tag(2, "q")}\`)
+  console.log(\`\${f.file_copy(g)} \${f.file_error() ?? "none"} \${f.file_p(5, 6)} \${i.image_width()}\`)`
+      )
+      check(
+        "c-import: owned.h's handles are used through their methods and each closed once, last made first",
+        ownedOk.status === 0 &&
+          ownedOk.stdout ===
+            "open abc\nopen def\nlabel null\nlabel x\ndraw 3 a\ntrue true false\n7 3 12 115\n97100 none 56 3\n" +
+              "pool_free\nimage_free\nclose d\nclose a\n",
+        shown(ownedOk)
+      )
+      const ownedEmpty = ownedRun(0, "  console.log(`${f.file_copy(g)}`)")
+      check(
+        "c-import: a method lent a handle C gave no object for is a misuse",
+        ownedEmpty.status === 1 && ownedEmpty.stderr.includes("file_copy: an empty handle"),
+        shown(ownedEmpty)
+      )
+
+      // The classes and names those headers clash over compile too. Each module
+      // is imported: a handle class cannot leave an entry.
+      for (const [name, use, call] of [
+        ["owned-names", "misuse", "misuse()"],
+        ["owned-pick", "PAIR_WIDTH_macro", "PAIR_WIDTH_macro(1)"],
+      ]) {
+        const dir = path.join(cImportDir, `${name}-out`)
+        fs.mkdirSync(dir, { recursive: true })
+        fs.copyFileSync(path.join(fixtures, `${name}.ts.expected`), path.join(cImportDir, `${name}.ts`))
+        const entry = path.join(cImportDir, `${name}-main.ts`)
+        fs.writeFileSync(
+          entry,
+          `import { ${use} } from "./${name}"\n\nexport const main = (): i32 => ${call}\n`
+        )
+        const compiled = spawnNish([entry, "-o", `${dir}/`], { encoding: "utf8", timeout: 120_000 })
+        check(`c-import: the ${name}.h module compiles`, compiled.status === 0, shown(compiled))
+      }
+
+      // WP99 S9: `wrappers.h`'s static functions and macros, reached through the
+      // companion C file c-import writes beside the module. The companion finds
+      // the header from its own directory, not from the one the import ran in.
+      const wrapTs = path.join(cImportDir, "wrappers.ts")
+      const wrapC = path.join(cImportDir, "wrappers.c")
+      const wrapArgs = [
+        "wrappers.h",
+        "--overrides",
+        "wrappers.overrides.json",
+        "-D",
+        "WRAP_SCALE=3",
+        "-o",
+        wrapTs,
+      ]
+      const wrapGen = cImport(wrapArgs)
+      const wrapEntry = path.join(cImportDir, "wrappers-main.ts")
+      fs.writeFileSync(
+        wrapEntry,
+        `import {
+  ADD_ARG0_macro,
+  both_inline,
+  label_inline,
+  pool,
+  puts_macro,
+  scaled_inline,
+  shadowed_inline,
+  twice_inline__,
+} from "./wrappers"
+
+export const main = (): i32 => {
+  using p = new pool(4)
+  console.log(\`\${p.POOL_TAKE(3)} \${p.pool_used()}\`)
+  p.POOL_RESET()
+  console.log(\`\${p.pool_used()} \${scaled_inline(5)} \${twice_inline__(6)} \${shadowed_inline(7)}\`)
+  console.log(\`\${label_inline() ?? "none"} \${both_inline(true, false)} \${both_inline(true, true)}\`)
+  console.log(\`\${ADD_ARG0_macro(2)} \${puts_macro(41)}\`)
+  return 0
+}
+`
+      )
+      // `ADD_ARG0` reads the variable its wrapper's parameter must not hide, and
+      // `puts` stays libc's own, which this constructor calls.
+      const wrapVar = path.join(cImportDir, "wrappers-var.c")
+      fs.writeFileSync(
+        wrapVar,
+        "#include <stdio.h>\nint arg0 = 40;\n" +
+          '__attribute__((constructor)) static void greet(void) { puts("libc"); fflush(stdout); }\n'
+      )
+      const wrapDir = path.join(cImportDir, "wrappers-out")
+      fs.mkdirSync(wrapDir, { recursive: true })
+      const wrapCompiled =
+        wrapGen.status === 0
+          ? spawnNish([wrapEntry, "-o", `${wrapDir}/`], { encoding: "utf8", timeout: 120_000 })
+          : wrapGen
+      const wrapRan = wrapCompiled.status === 0 ? runWithC(wrapDir, [wrapC, wrapVar]) : wrapCompiled
+      check(
+        "c-import: a static function and a typed macro are called through the companion C file",
+        wrapRan.status === 0 && wrapRan.stdout === "libc\n7 7\n0 15 12 8\npool false true\n42 42\n",
+        shown(wrapRan)
+      )
+
+      // WP99 S9 with S2 and S8: `signed char`, `short`, `_Bool` and plain `char`
+      // through a handle's methods and through the companion, negative both
+      // ways, beside variables that point at the handle's struct. Reading one
+      // gives a pointer nothing frees, so only the handle is freed.
+      const narrowTs = path.join(cImportDir, "owned-globals.ts")
+      const narrowGen = cImport([
+        "owned-globals.h",
+        "--overrides",
+        "owned-globals.overrides.json",
+        "-o",
+        narrowTs,
+      ])
+      const narrowEntry = path.join(cImportDir, "owned-globals-main.ts")
+      fs.writeFileSync(
+        narrowEntry,
+        `import {
+  HALF_macro,
+  HALF_macro_,
+  is_odd_inline,
+  meter,
+  meter_default,
+  meter_fixed,
+  narrow_inline,
+  narrow_inline_,
+  next_letter_inline,
+  NOT_macro,
+} from "./owned-globals"
+
+export const main = (): i32 => {
+  using m = new meter(-5)
+  console.log(\`\${m.meter_low()} \${m.meter_add(-100, -400)} \${m.meter_twice()} \${m.meter_letter(65)}\`)
+  console.log(\`\${m.meter_above(-505, false)} \${m.meter_above(-505, true)} \${m.METER_SET(-7)}\`)
+  console.log(\`\${narrow_inline_(-257)} \${is_odd_inline(-1)} \${next_letter_inline(65)}\`)
+  console.log(\`\${HALF_macro_(-300)} \${NOT_macro(true)} \${NOT_macro(false)}\`)
+  const lent = meter_default
+  console.log(\`\${narrow_inline} \${HALF_macro} \${lent !== null && lent === meter_fixed}\`)
+  return 0
+}
+`
+      )
+      const narrowDir = path.join(cImportDir, "owned-globals-out")
+      fs.mkdirSync(narrowDir, { recursive: true })
+      const narrowCompiled =
+        narrowGen.status === 0
+          ? spawnNish([narrowEntry, "-o", `${narrowDir}/`], { encoding: "utf8", timeout: 120_000 })
+          : narrowGen
+      const narrowRan =
+        narrowCompiled.status === 0
+          ? runWithC(narrowDir, [
+              path.join(cImportDir, "owned-globals.c"),
+              path.join(fixtures, "owned-globals-impl.c"),
+            ])
+          : narrowCompiled
+      check(
+        "c-import: the narrow integers keep their width and sign through a handle's methods and the companion",
+        narrowRan.status === 0 &&
+          narrowRan.stdout ===
+            "-5 -505 -1010 66\nfalse true -7\n-1 true 66\n-150 false true\n-2 -3 true\nfree -7\n",
+        shown(narrowRan)
+      )
+
+      // A second import replaces its own companion. A C file c-import did not
+      // write is somebody's source, so it is kept and the import refused.
+      fs.rmSync(wrapTs, { force: true })
+      const wrapAgain = cImport(wrapArgs)
+      check(
+        "c-import: an import replaces the companion it wrote before",
+        wrapAgain.status === 0,
+        shown(wrapAgain)
+      )
+      // A module that needs no companion any more names the one left beside it,
+      // and says nothing of a C file c-import did not write.
+      const plainH = path.join(cImportDir, "plain.h")
+      fs.writeFileSync(plainH, "int plain(int x);\n")
+      const leftNote = `the module needs no companion now, and ${wrapC} is left from an earlier import`
+      const wrapLeft = cImport([plainH, "-o", wrapTs])
+      check(
+        "c-import: a companion left from an earlier import is named and kept",
+        wrapLeft.status === 0 && wrapLeft.stderr.includes(leftNote) && fs.existsSync(wrapC),
+        shown(wrapLeft)
+      )
+      fs.writeFileSync(wrapC, "int mine;\n")
+      const wrapOther = cImport([plainH, "-o", wrapTs])
+      check(
+        "c-import: a C file c-import did not write is not named as a companion",
+        wrapOther.status === 0 && !wrapOther.stderr.includes("companion"),
+        shown(wrapOther)
+      )
+      fs.rmSync(wrapTs, { force: true })
+      const wrapTaken = cImport(wrapArgs)
+      check(
+        "c-import: a C file c-import did not write is kept, and the import refused",
+        wrapTaken.status === 1 &&
+          wrapTaken.stderr.includes("is not a companion c-import wrote, and the module needs one there") &&
+          fs.readFileSync(wrapC, "utf8") === "int mine;\n" &&
+          !fs.existsSync(wrapTs),
+        shown(wrapTaken)
+      )
+
+      // Nor is a directory of that name replaced.
+      fs.mkdirSync(path.join(cImportDir, "taken.c"), { recursive: true })
+      const takenTs = path.join(cImportDir, "taken.ts")
+      const wrapDirTaken = cImport([...wrapArgs.slice(0, -1), takenTs])
+      check(
+        "c-import: a directory where the companion goes refuses the import",
+        wrapDirTaken.status === 1 &&
+          wrapDirTaken.stderr.includes("is not a companion c-import wrote") &&
+          !fs.existsSync(takenTs),
+        shown(wrapDirTaken)
+      )
+
+      // A header named by an absolute path is included by it, and `-D NAME` is
+      // the 1 clang makes it. An `-o` without `.ts` gets `.c` after its name.
+      const bareH = path.join(cImportDir, "bare.h")
+      fs.writeFileSync(
+        bareH,
+        "#if BARE != 1\n#error BARE\n#endif\nstatic inline int bare(int x) { return x; }\n"
+      )
+      const bareRun = cImport([bareH, "-D", "BARE", "-o", path.join(cImportDir, "bare.nish")])
+      const bareC = path.join(cImportDir, "bare.nish.c")
+      check(
+        "c-import: a companion defines a bare -D as 1 and includes an absolute header by its path",
+        bareRun.status === 0 &&
+          fs.readFileSync(bareC, "utf8").includes(`\n#define BARE 1\n#include "${fs.realpathSync(bareH)}"\n`),
+        shown(bareRun)
+      )
+
+      // Two signatures for one macro; a JSON fixture cannot spell a repeated key.
+      const twiceJson = path.join(cImportDir, "twice.overrides.json")
+      fs.writeFileSync(
+        twiceJson,
+        '{ "macros": { "POOL_TAKE": "int(struct pool *, int)", "POOL_TAKE": "int(struct pool *, long)" } }'
+      )
+      const twiceRun = cImport(["wrappers.h", "--overrides", twiceJson, "-D", "WRAP_SCALE=3", "-o", takenTs])
+      check(
+        "c-import: a macro typed twice is refused",
+        twiceRun.status === 1 && twiceRun.stderr.includes('"macros" holds the key "POOL_TAKE" twice'),
+        shown(twiceRun)
+      )
+
+      // A clang whose answer c-import cannot use is refused, not read past: each
+      // stand-in passes every run through but the one it spoils.
+      const spoiled = (name, when, spoil, header, message) => {
+        const cc = path.join(cImportDir, `clang-${name}`)
+        fs.writeFileSync(
+          cc,
+          `#!/bin/bash\ncase " $* " in\n  ${when}) ${spoil} ;;\n  *) exec clang "$@" ;;\nesac\n`
+        )
+        fs.chmodSync(cc, 0o755)
+        const spoiledTs = path.join(cImportDir, `spoiled-${name}.ts`)
+        const args = [
+          `${header}.h`,
+          "--overrides",
+          `${header}.overrides.json`,
+          "-D",
+          "WRAP_SCALE=3",
+          "-o",
+          spoiledTs,
+        ]
+        const run = cImport(args, { CC: cc })
+        check(
+          `c-import: a clang that spoils ${name} is refused with "${message}"`,
+          run.status === 1 && run.stderr.includes(message) && !fs.existsSync(spoiledTs),
+          shown(run)
+        )
+      }
+      const textDump = '*" -ast-dump "*'
+      // Each edits the first mark clang wrote, so no other line is at fault.
+      const badMark = (edit) => `clang "$@" | sed -E '0,/OwnershipAttr/{/OwnershipAttr/${edit}}'`
+      const unreadMarks = "cannot read the ownership attributes"
+      spoiled("the ownership dump", textDump, "echo no >&2; exit 1", "owned", "clang refused ")
+      spoiled(
+        "an ownership word",
+        textDump,
+        badMark("s/ownership_[a-z]+/ownership_lends/"),
+        "owned",
+        unreadMarks
+      )
+      spoiled("an ownership index", textDump, badMark("s/$/ one/"), "owned", unreadMarks)
+      spoiled("an ownership count", textDump, badMark("d"), "owned", unreadMarks)
+      spoiled("an ownership line", textDump, badMark("s/ownership_.*/Inherited/"), "owned", unreadMarks)
+      spoiled(
+        "the wrappers",
+        '*" -emit-llvm "*',
+        "echo no >&2; exit 1",
+        "wrappers",
+        "clang refused the C wrappers"
+      )
+      // The constants are probed through the same file: only the signatures' text spells `nish_macro_`.
+      spoiled(
+        "the signatures",
+        '*" -ast-dump=json "*"/probe.c "*',
+        'if grep -q nish_macro_ "${@: -1}"; then echo no >&2; exit 1; fi; exec clang "$@"',
+        "wrappers",
+        'clang refuses the signatures in "macros"'
+      )
+
+      // The zlib case's module and companion are what its Regenerate line
+      // writes. zlib.h is read for x86_64, so only that host has its headers.
+      if (process.platform === "linux" && process.arch === "x64") {
+        const zlibCase = path.join(root, "tests", "link", "c_import_zlib_wrappers")
+        const zlibDir = path.join(cImportDir, "zlib")
+        fs.cpSync(path.join(zlibCase, "c"), path.join(zlibDir, "c"), { recursive: true })
+        const zlibText = fs.readFileSync(path.join(zlibCase, "stream.ts"), "utf8")
+        const zlibLine = zlibText.split("\n").find((line) => line.startsWith("// Regenerate: nish ")) ?? ""
+        const zlibArgs = zlibLine.slice("// Regenerate: nish ".length).split(" ")
+        const zlibRun = spawnNish(zlibArgs, { cwd: zlibDir, encoding: "utf8", timeout: 120_000 })
+        // zlib.h is the host's, and each release adds constants, structs and
+        // functions the case does not bind. Its constants, opaque classes and list
+        // of what is not bound are left out; what the overrides select is compared.
+        const selected = (text) =>
+          text
+            .replace(/^\/\* Not bound:[\s\S]*?\*\/\n/gm, "")
+            .replace(/^(?:\/\*\*(?:(?!\*\/)[\s\S])*\*\/\n)?export const Z(?:LIB)?_\w+: .*\n/gm, "")
+            .replace(/^(?:\/\*\*(?:(?!\*\/)[\s\S])*\*\/\n)?(?:export )?declare class [\s\S]*?\}\n/gm, "")
+            .replace(/\n{2,}/g, "\n")
+        const differing = ["stream.ts", "stream.c"].flatMap((name) => {
+          const file = path.join(zlibDir, name)
+          const want = selected(fs.readFileSync(path.join(zlibCase, name), "utf8")).split("\n")
+          const got = fs.existsSync(file) ? selected(fs.readFileSync(file, "utf8")).split("\n") : []
+          const at = Array.from({ length: Math.max(want.length, got.length) }, (_, i) => i).find(
+            (i) => want[i] !== got[i]
+          )
+          return at === undefined
+            ? []
+            : [`${name}: expected ${JSON.stringify(want[at])}, got ${JSON.stringify(got[at])}`]
+        })
+        check(
+          "c-import: the zlib case's module and companion are what its Regenerate line writes",
+          zlibRun.status === 0 && differing.length === 0,
+          `${differing.join("\n")}\n${shown(zlibRun)}`
+        )
+      }
+
       // A count C writes back through a pointer is bound as an out class
       // (`OutU8` for `unsigned char *`, `OutU32` for `uint32_t *`); the module
       // compiles, links and reads back the count C wrote.
@@ -5923,6 +6493,41 @@ export const main = (): i32 => {
         guide.slice(wcHeaderAt, guide.indexOf("```", wcHeaderAt)) ===
           fs.readFileSync(path.join(fixtures, "wc.h"), "utf8") &&
           wcGuide === fs.readFileSync(path.join(fixtures, "wc.ts.expected"), "utf8")
+      )
+      // Its store.h example, a handle class and a companion, is pinned the same way.
+      const guideHolds = (fence, file) =>
+        guide.includes(`\n\`\`\`${fence}\n${fs.readFileSync(path.join(fixtures, file), "utf8")}\`\`\`\n`)
+      check(
+        "c-import: the guide's store.h example is the header, module and companion tests/c-import pins",
+        guideHolds("c store.h", "store.h") &&
+          guideHolds("json store.overrides.json", "store.overrides.json") &&
+          guideHolds("ts store.ts", "store.ts.expected") &&
+          guideHolds("c store.c", "store.c.expected")
+      )
+      // Its main.ts is compiled here, not by the docs section: that compiles each
+      // module of a program alone too, and a handle class cannot leave an entry.
+      const storeDir = path.join(cImportDir, "store")
+      fs.mkdirSync(storeDir, { recursive: true })
+      const storeMainAt = guide.indexOf('from "./store"')
+      fs.writeFileSync(
+        path.join(storeDir, "main.ts"),
+        guide.slice(
+          guide.lastIndexOf("```ts main.ts\n", storeMainAt) + "```ts main.ts\n".length,
+          guide.indexOf("```", storeMainAt)
+        )
+      )
+      fs.copyFileSync(path.join(fixtures, "store.ts.expected"), path.join(storeDir, "store.ts"))
+      const storeRun = spawnNish(
+        [path.join(storeDir, "main.ts"), "-o", path.join(storeDir, "out") + path.sep],
+        {
+          encoding: "utf8",
+          timeout: 120_000,
+        }
+      )
+      check(
+        "c-import: the guide's program over store.h compiles",
+        storeMainAt > 0 && storeRun.status === 0,
+        shown(storeRun)
       )
 
       // Every function sqlite3.h declares is either bound or listed as not

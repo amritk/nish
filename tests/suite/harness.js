@@ -14,7 +14,7 @@ import { extraArgs as corpusArgs } from "../self/corpus.js"
 import { panicOracle } from "../panics-oracle.js"
 import { blockingStdio } from "../stdio.js"
 import { suiteSource } from "../suite-source.js"
-import { creditedList, exactFlagsAt, exactLists, sectionKeys } from "./sections.js"
+import { creditedList, exactFlagsAt, exactLists, linkCost, SECTION_LINKS, sectionKeys } from "./sections.js"
 
 export const require = createRequire(import.meta.url)
 
@@ -1137,72 +1137,7 @@ export const noGetrandomHelper = (dir, label, allowed) => {
 // that every shard used to repeat is dealt too: what decides where it runs has
 // to be known before it is reached.
 
-/** `indexOfAny`'s edge sets (empty, over 16 bytes, non-ASCII), each a link program run under Node after the loop. */
-export const INDEX_OF_ANY_EDGES = [
-  "std_text_index_of_any_empty_set",
-  "std_text_index_of_any_long_set",
-  "std_text_index_of_any_non_ascii_set",
-]
-
-/** `split`'s empty separator and the pads' non-ASCII fill, each a link program run under Node after the loop. */
-export const TEXT_EDGES = [
-  "std_text_split_empty_separator",
-  "std_text_pad_non_ascii_fill",
-  "std_text_pad_start_non_ascii_fill",
-  "std_text_split_limit_empty_separator",
-]
-
-/** `toFixed`'s refused digit counts, each a link program and its panic (read after the loop). */
-export const TEXT_REFUSALS = [
-  ["std_text_to_fixed_negative_digits", "toFixed: digits must be 0 to 100"],
-  ["std_text_to_fixed_too_many_digits", "toFixed: digits must be 0 to 100"],
-]
-
-/**
- * The link programs whose output a section after the loop reads, by the
- * section's key: by path, from `build/test/link/<name>/`. They always run in
- * shard 1, the shard that makes those checks, and an exact run that picks the
- * section runs them too. A new check that reads another program's output adds
- * its name here, or it reads nothing in a sharded run.
- */
-const SECTION_LINKS = {
-  parDstShort: ["par_dst_short"],
-  netTlsResumeBench: ["net_tls_resume_bench"],
-  threadChannelStringMany: [
-    "async_await_all_retain",
-    "async_poller_fail",
-    "par_map_idle",
-    "par_map_join_small",
-    "par_map_reclaim",
-    "par_map_release",
-    "thread_channel_string_many",
-    "thread_scope_reclaim",
-    "thread_task_release",
-  ],
-  stdJsonTokenizer: ["std_json_tokenizer"],
-  stdTextIndexOf: [
-    ...INDEX_OF_ANY_EDGES,
-    ...TEXT_EDGES,
-    ...TEXT_REFUSALS.map(([name]) => name),
-    "std_compress_node",
-    "std_gzip_into",
-    "std_gzip_small",
-    "std_json_conformance",
-    "std_json_typed",
-    "std_json_value",
-    "std_temporal_zoned",
-  ],
-  rangeExport: [
-    "range_exit_export",
-    "range_export",
-    "range_export_dts",
-    "range_export_foreign",
-    "range_export_header",
-    "range_export_napi",
-    "range_export_napi_async",
-    "range_export_unproven",
-  ],
-}
+/** Every program in `SECTION_LINKS`, which the shard that runs those sections links. */
 export const LINK_READ_LATER = Object.values(SECTION_LINKS).flat()
 /** The programs an exact run links because a section it picks reads them. */
 const sectionLinks = [...(EXACT?.sections ?? [])].flatMap((key) => SECTION_LINKS[key] ?? [])
@@ -1234,9 +1169,9 @@ export const selects = (...words) => !only || words.some((word) => word.includes
  * gates, too many to union, so a `tail` group is always selected; a
  * filtered run sends every one of them to shard 1, as it sent the whole of
  * what came after the link programs, and the deal counts them only in a
- * whole run. `pinned` names the shard a group always runs in, whatever the
- * deal, because `.github/workflows/ci.yml` names that shard: the steps after
- * the suite that read the simd group's lines or binaries ("The AVX2 path
+ * whole run. `pinned` names the shard a group runs in in every `--shard`
+ * run, whatever the deal, because steps of `.github/workflows/ci.yml` need the
+ * group: the steps after the suite that read the simd group's lines or binaries ("The AVX2 path
  * ran" and the six after it), and the step that installs Wine for the
  * windows section, which is all `sqliteLink` holds. A `pinned` group holds
  * nothing its shard's steps do not need, since the deal cannot move it.
@@ -1452,8 +1387,7 @@ if (EXACT !== null) {
  */
 export const { linkShard, sectionShard } = (() => {
   const costs = JSON.parse(fs.readFileSync(path.join(root, "tests", "shard-costs.json"), "utf8"))
-  const linkFloor = (name) => (fs.existsSync(path.join(linkDir, name, "expected.err")) ? 0.05 : 0.5)
-  const cost = (name) => Math.max(costs.link[name] ?? 0, linkFloor(name))
+  const cost = (name) => linkCost(costs.link[name], fs.existsSync(path.join(linkDir, name, "expected.err")))
   const shardOf = new Map()
   const load = Array.from({ length: SHARDS }, () => 0)
   load[0] = only || EXACT !== null ? 0 : costs.shardOne
