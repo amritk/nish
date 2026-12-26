@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 9d7e27f55b4d3040dd95016ce60fdfa7cacd96d3a01752ae1e2e9c9e3aff52d8
+// vector-contract-sha256: e7f002605ec188d7a6f359716e841c90e80c0a53635a8afbefd2702f1e7c805d
 
 import { Suite } from "nish/testing";
 import { deflateCompress, deflateDecompress } from "nish/compress/deflate";
@@ -1584,7 +1584,7 @@ const clause_NLEN = (t: Suite): boolean => {
  */
 const clause_SYMBOL_286 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("1b03000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("1b0300"), 70000);
   if (of.why.length > 0) {
     return t.fail("[SYMBOL-286] fixed literal/length symbol 286: DEFLATE_ERR_SYMBOL (R-SYMBOL-286)", `${of.why}`);
   }
@@ -1600,11 +1600,43 @@ const clause_SYMBOL_286 = (t: Suite): boolean => {
  */
 const clause_SYMBOL_287 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("1b07000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("1b0700"), 70000);
   if (of.why.length > 0) {
     return t.fail("[SYMBOL-287] fixed literal/length symbol 287: DEFLATE_ERR_SYMBOL (R-SYMBOL-286)", `${of.why}`);
   }
   return t.eqStr("[SYMBOL-287] fixed literal/length symbol 287: DEFLATE_ERR_SYMBOL (R-SYMBOL-286)", hexOrNull(o_r), "null");
+};
+
+/**
+ * fixed literal/length symbol 286 with 64 bytes after it: DEFLATE_ERR_SYMBOL
+ *
+ * R-SYMBOL-286 — RFC 1951 §3, DEFINITION:
+ *   Literal/length values 286-287 will never actually occur in the
+ *   compressed data, but participate in the code construction.
+ */
+const clause_SYMBOL_286_EARLY = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("1b030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[SYMBOL-286-EARLY] fixed literal/length symbol 286 with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-SYMBOL-286)", `${of.why}`);
+  }
+  return t.eqStr("[SYMBOL-286-EARLY] fixed literal/length symbol 286 with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-SYMBOL-286)", hexOrNull(o_r), "null");
+};
+
+/**
+ * fixed literal/length symbol 287 with 64 bytes after it: DEFLATE_ERR_SYMBOL
+ *
+ * R-SYMBOL-286 — RFC 1951 §3, DEFINITION:
+ *   Literal/length values 286-287 will never actually occur in the
+ *   compressed data, but participate in the code construction.
+ */
+const clause_SYMBOL_287_EARLY = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("1b070000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[SYMBOL-287-EARLY] fixed literal/length symbol 287 with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-SYMBOL-286)", `${of.why}`);
+  }
+  return t.eqStr("[SYMBOL-287-EARLY] fixed literal/length symbol 287 with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-SYMBOL-286)", hexOrNull(o_r), "null");
 };
 
 /**
@@ -1616,7 +1648,7 @@ const clause_SYMBOL_287 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_30 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e013e000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e013e00"), 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-30] fixed distance symbol 30: DEFLATE_ERR_SYMBOL (R-DISTANCE-30)", `${of.why}`);
   }
@@ -1632,11 +1664,43 @@ const clause_DISTANCE_30 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_31 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e017e000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e017e00"), 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-31] fixed distance symbol 31: DEFLATE_ERR_SYMBOL (R-DISTANCE-30)", `${of.why}`);
   }
   return t.eqStr("[DISTANCE-31] fixed distance symbol 31: DEFLATE_ERR_SYMBOL (R-DISTANCE-30)", hexOrNull(o_r), "null");
+};
+
+/**
+ * fixed distance symbol 30 with 64 bytes after it: DEFLATE_ERR_SYMBOL
+ *
+ * R-DISTANCE-30 — RFC 1951 §3, DEFINITION:
+ *   Note that distance codes 30- 31 will never actually occur in the
+ *   compressed data.
+ */
+const clause_DISTANCE_30_EARLY = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e013e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[DISTANCE-30-EARLY] fixed distance symbol 30 with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-DISTANCE-30)", `${of.why}`);
+  }
+  return t.eqStr("[DISTANCE-30-EARLY] fixed distance symbol 30 with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-DISTANCE-30)", hexOrNull(o_r), "null");
+};
+
+/**
+ * fixed distance symbol 31 with 64 bytes after it: DEFLATE_ERR_SYMBOL
+ *
+ * R-DISTANCE-30 — RFC 1951 §3, DEFINITION:
+ *   Note that distance codes 30- 31 will never actually occur in the
+ *   compressed data.
+ */
+const clause_DISTANCE_31_EARLY = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e017e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[DISTANCE-31-EARLY] fixed distance symbol 31 with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-DISTANCE-30)", `${of.why}`);
+  }
+  return t.eqStr("[DISTANCE-31-EARLY] fixed distance symbol 31 with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-DISTANCE-30)", hexOrNull(o_r), "null");
 };
 
 /**
@@ -1846,7 +1910,7 @@ const clause_DISTANCE_UNDER = (t: Suite): boolean => {
  */
 const clause_LITERAL_OVER_15 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0def019224499224cb9e958845cd23ab67dfff973fc0272416358fac9e7dff030000000000000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0def019224499224cb9e9558d43cb27af6fdff2f7f00222416358fac9e7dff23"), 70000);
   if (of.why.length > 0) {
     return t.fail("[LITERAL-OVER-15] literal/length codes over-subscribed by one code of 15 bits: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
   }
@@ -1863,7 +1927,7 @@ const clause_LITERAL_OVER_15 = (t: Suite): boolean => {
  */
 const clause_LITERAL_UNDER_15 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0def019224499224cb9e958845cd23ab67dfed0ff0098945cd23ab67dfff0000000000000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0def019224499224cb9e9558d43cb27af6fddb1f80088945cd23ab67dfff08"), 70000);
   if (of.why.length > 0) {
     return t.fail("[LITERAL-UNDER-15] literal/length codes one code of 15 bits short of complete: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
   }
@@ -1880,7 +1944,7 @@ const clause_LITERAL_UNDER_15 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_OVER_15 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0df0019224499224cb9e958845cd23ab67df3ffd013e21b1a87964f5ecfbff030000000000000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0df0019224499224cb9e9558d43cb27af6fd7ffa031021b1a87964f5ecfbff23"), 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-OVER-15] distance codes over-subscribed by one code of 15 bits: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
   }
@@ -1897,7 +1961,7 @@ const clause_DISTANCE_OVER_15 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_UNDER_15 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0dee019224499224cb9e958845cd23ab67df3ffd013e21b1a87964f5ecfb0000000000000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0dee019224499224cb9e9558d43cb27af6fd7ffa031021b1a87964f5ecfb08"), 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-UNDER-15] distance codes one code of 15 bits short of complete: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
   }
@@ -3558,6 +3622,300 @@ const clause_P_ROUND_TRIP_ZEROS = (t: Suite): boolean => {
 };
 
 /**
+ * the same for a text that comes back with only the high bit of its last byte changed
+ *
+ * R-DEFLATE — rfc1951-deflate §3, MUST:
+ *   deflateCompress MUST write a raw DEFLATE stream that holds the window's
+ *   bytes, at every level from 0 to 9.
+ *
+ * R-INFLATE — rfc1951-deflate §5, MUST:
+ *   deflateDecompress MUST write the bytes a raw DEFLATE stream holds and
+ *   return the index one past the last of them.
+ */
+const clause_P_ROUND_TRIP_HIGH_BIT = (t: Suite): boolean => {
+  const table_s: string[] = [
+    "aggageehafha",
+    "fhb",
+    "fceh",
+    "affhccgbcabceaedegffhac",
+    "efchceaadgbffcfbgaahefba",
+    "fdce",
+    "cegadebhbfefabddheeecc",
+    "eahefchhbcgbedagadgd",
+    "fhageedeegbgbgebh",
+    "cchdacf",
+    "hdc",
+    "dcg",
+    "cabehag",
+    "hefddcbbec",
+    "gdfcgbfefagcfdafe",
+    "gafgdcbhfecgah",
+    "fdhc",
+    "dffhdbfabfhb",
+    "fahbheeeccddefcc",
+    "cefeeecabgeffbeddbcegga",
+    "hhdgghebdcggbf",
+    "haccggcbfc",
+    "geahhffcd",
+    "ggececffddbefhdddgeb",
+    "cegafcbcd",
+    "cacd",
+    "dcdbbbfeaeeeaef",
+    "cahadgafbagdbchdcffggdfa",
+    "dhb",
+    "ecbfhfche",
+    "eafecd",
+    "aafeaachefbfggdbccaaeec",
+    "daefebafgbgaaaefadfb",
+    "chde",
+    "egeegcbefgbcdhbcehab",
+    "ffbghdh",
+    "abhcfchdhadfaecdfg",
+    "ehhff",
+    "dheegfbef",
+    "edfabhb",
+    "eeechgcegeeg",
+    "ddbfhbhaa",
+    "cagbfadafcbb",
+    "hdcdabfchcfhehcagde",
+    "ffahghcaehebefdfeacdha",
+    "fdbfbceegh",
+    "gedhgghehddgfhddcafc",
+    "hgffcedegdebaddebgeaf",
+    "deabcd",
+    "gfecbbcdhdacefhfhc",
+    "gdgfcecghgefaghbgb",
+    "eagbehacdahhhbbbd",
+    "bgbggchbgbceccfbfdgfbbch",
+    "hbbccehghfhchdhcehd",
+    "gcaggdhfggchadbfbcedaedc",
+    "aeggdhadd",
+    "fdbfhfehgaebaaeadf",
+    "hbf",
+    "ghahfbecacdcgafhb",
+    "feadeag",
+    "gbgchagdeedfgfceaaeacgbg",
+    "ghgbeagchbedhfbh",
+    "gdhfgdcchhgfbabbdghag",
+    "cheggceebgcefahdefabfa",
+    "abbec",
+    "ehfbeddffdfcahhcd",
+    "dhhdbeehgddahcececbeg",
+    "hcefbceeafhhcdagefefgace",
+    "ccacgdhedfdacaf",
+    "fchhadhgbcdf",
+    "gbbchgach",
+    "cbfgbfhhcdfgedghheefecg",
+    "cbbb",
+    "caeac",
+    "cede",
+    "bdcbcbbghdffbgbcfdh",
+    "hhabf",
+    "acebbehfgcbccfcfe",
+    "edghefccd",
+    "hfhec",
+    "fhfaafhfefed",
+    "hbcfecbaebd",
+    "gaheagccddhhdhchc",
+    "gbcgahedgfd",
+    "ehdgfaedbfafc",
+    "hdhfb",
+    "aegehfhcfghebe",
+    "hdccehcfagbcbegdf",
+    "bfgdaghcdhhhcdf",
+    "cegcf",
+    "dfcbcdeehheadegagbcfbaec",
+    "hafbdahdecdeacah",
+    "eehhchebbfeecabehadaa",
+    "egggfgceadhafegfh",
+    "hhagbaabeadgdcdfa",
+    "cegagacbadeacbebccff",
+    "bggfbhge",
+    "hbccfddbaabb",
+    "eeaeheefgbdbecghdfbbbhh",
+    "edfaeggfbffghfgfdgccaagf",
+    "fhhaaechfeafccba",
+    "adbafcddhgfe",
+    "hfbaddgdacgfdbcghfhffebg",
+    "edbb",
+    "gfagffchheadcgfhbggdf",
+    "cchageddbbfhhddhag",
+    "ghdba",
+    "hgcgahcgbd",
+    "ehfcaecaca",
+    "cedcbdgbgh",
+    "dhdgegdgcecdefb",
+    "fghdahgdcd",
+    "ehc",
+    "daegdhbefaef",
+    "gddbc",
+    "bgbghhhhgadhabdgabb",
+    "geccafeecghaefedbce",
+    "ffhadfggedf",
+    "cgfhbhbgabcgcbhgagd",
+    "fbgfbggfacgddca",
+    "ebdgadedhggacdfgee",
+    "fbecdhfcbbdfgbfface",
+    "hgbhegfdcb",
+    "efahagafccfbdhheebhddha",
+    "dfgcdabhbbbchahgf",
+    "bfdbhedbfadabhhdhcgdd",
+    "aehhaacaeceafbbdggad",
+    "cfgcdcaeafc",
+    "cbfbdgbcahd",
+    "ccaa",
+    "dgbddgcdfchedcdcca",
+    "egcdcebdeedcdabdccchdec",
+    "ehbcfeaacbebahdhcdafa",
+    "accba",
+    "hacccaadagh",
+    "adfeddfgee",
+    "adchaecbaf",
+    "fbbdcebfecfdgdgg",
+    "cfbfafehdddfhcbheghhh",
+    "bebcbgeacehfcgb",
+    "hhdddhbbcdeffgabfhc",
+    "ehdfdd",
+    "edaadcg",
+    "fchebfbefaaeagbccbaf",
+    "gegheaahggaeba",
+    "cdafbgg",
+    "acahcfacbcbaae",
+    "gfdegedfahbccfd",
+    "aeea",
+    "cbaccbaeeecggecfefg",
+    "dhaghgfdabceehcbhgdaahhb",
+    "aabhaegcefabgdbhcb",
+    "behaffdh",
+    "dhbafbfdfgaehfffgegh",
+    "dbah",
+    "bbgbfadhchgcefgaabfc",
+    "hcadhfdfdeefagca",
+    "fggbdaeg",
+    "ghfffgeheb",
+    "gdfhcahdcceff",
+    "dhfbebbf",
+    "fcddbagdedebccghfbbehbaf",
+    "hacaeadb",
+    "bbdebdagfhadahe",
+    "aebfbbhafgagd",
+    "hebafafdfgacchee",
+    "bdcecdgfechghbdf",
+    "abdhc",
+    "bchccfacdebefcd",
+    "afgdeefcbfdabgaddgggaf",
+    "dhfdbebhdgcgbdce",
+    "addbdhdf",
+    "edgdaehcaaahdbfefeaeae",
+    "ehfgebfhgacdhcabghcfec",
+    "feafdfehehccacgcahbc",
+    "efchhbcfebbga",
+    "cehhggefdbgdeehafagadb",
+    "abda",
+    "fgbgdfdf",
+    "ddhahghefeagf",
+    "adeba",
+    "degfgahfhehbdadbf",
+    "faegcdedeffhfbbdbdh",
+    "dbddcbfaadhbadeggg",
+    "dcbefgdb",
+    "cfgdhcacgaeacdbggfha",
+    "ehechaha",
+    "eaafhgeeehegceddgdgae",
+    "hbb",
+    "deccea",
+    "hcagehhaacgc",
+    "bcgbcdgfffdcbhchffhh",
+    "adbeahfefeabhdgaa",
+    "edbbgdbffabfaeadfab",
+    "eeggechda",
+    "gfcfbhghfcdef",
+    "daafgffa",
+    "aeageabbgcggggbefh",
+    "bcdbgddaecdacgee",
+    "deafechdbdcggbebbgbg",
+  ];
+  const table_c: i32[] = [34, 18, 120, 3, 112, 0, 1, 126, 127, 9, 124, 118, 8, 5, 56, 14, 112, 10, 114, 8, 54, 4, 87, 12, 124, 5, 60, 13, 112, 118, 69, 13, 93, 8, 0, 115, 5, 16, 126, 6, 66, 1, 46, 118, 124, 55, 42, 125, 9, 9, 11, 10, 7, 118, 120, 77, 124, 89, 112, 74, 118, 2, 26, 6, 0, 120, 1, 124, 92, 111, 90, 118, 10, 114, 87, 10, 4, 123, 124, 47, 12, 64, 11, 121, 37, 6, 30, 0, 100, 126, 111, 122, 116, 127, 15, 9, 39, 111, 10, 71, 67, 38, 93, 54, 39, 114, 124, 48, 4, 113, 117, 120, 59, 111, 2, 13, 2, 127, 2, 122, 99, 31, 118, 120, 124, 122, 13, 0, 21, 114, 113, 31, 26, 40, 124, 125, 15, 2, 10, 113, 119, 34, 122, 8, 21, 126, 118, 119, 0, 16, 16, 8, 5, 124, 65, 75, 54, 113, 117, 57, 8, 0, 124, 114, 102, 32, 127, 11, 114, 1, 78, 124, 112, 122, 29, 2, 106, 115, 57, 14, 115, 77, 117, 2, 18, 12, 110, 111, 121, 119, 48, 5, 127, 9, 3, 11, 9, 36, 5, 14];
+  const table_level: i32[] = [7, 5, 6, 1, 8, 7, 8, 8, 5, 1, 2, 8, 9, 8, 6, 9, 1, 9, 1, 3, 6, 1, 9, 9, 5, 6, 9, 6, 1, 5, 4, 6, 5, 2, 3, 8, 9, 4, 2, 7, 4, 8, 7, 3, 6, 6, 1, 9, 5, 7, 1, 3, 8, 6, 8, 4, 1, 3, 2, 2, 4, 2, 8, 6, 5, 9, 6, 9, 8, 8, 9, 1, 4, 1, 9, 1, 9, 9, 2, 9, 5, 2, 6, 7, 3, 7, 5, 4, 1, 5, 8, 3, 8, 1, 5, 9, 4, 2, 7, 8, 8, 8, 6, 5, 9, 8, 3, 9, 2, 9, 4, 8, 5, 8, 1, 5, 4, 5, 3, 2, 3, 4, 6, 6, 1, 5, 5, 2, 7, 5, 4, 5, 5, 9, 7, 2, 5, 2, 7, 4, 1, 6, 2, 8, 6, 2, 6, 4, 3, 9, 1, 3, 5, 1, 9, 5, 2, 3, 4, 6, 3, 1, 5, 7, 3, 2, 7, 6, 2, 4, 5, 1, 7, 7, 2, 6, 9, 2, 8, 9, 3, 8, 9, 5, 7, 8, 2, 1, 5, 5, 6, 9, 8, 4, 4, 2, 8, 3, 2, 7];
+  for (let i: i32 = 0; i < 200 && i < table_s.length && i < table_c.length && i < table_level.length; i += 1) {
+    const r_s: string = table_s[i];
+    const r_c: i32 = table_c[i];
+    const r_level: i32 = table_level[i];
+    const v_s: string = r_s;
+    const v_c: i32 = r_c;
+    const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
+    const of: OutFault = new OutFault();
+    const v_x: u8[] = utf8Bytes(v_s);
+    const v_lo: u8[] = concatBytes(v_x, fillBytes(v_c, 1));
+    const v_hi: u8[] = concatBytes(v_x, fillBytes(wrappingAdd(v_c, 128), 1));
+    const v_d: u8[] = concatBytes(concatBytes(concatBytes(v_lo, v_hi), v_hi), v_lo);
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
+    if (of.why.length > 0) {
+      return t.fail("[P-ROUND-TRIP-HIGH-BIT] the same for a text that comes back with only the high bit of its last byte changed (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 200 (len(s) = ${toI32(v_s.length)}, c = ${v_c}, level = ${v_level}): ${of.why}`);
+    }
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-ROUND-TRIP-HIGH-BIT] the same for a text that comes back with only the high bit of its last byte changed (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 200 (len(s) = ${toI32(v_s.length)}, c = ${v_c}, level = ${v_level}): ${why}`);
+    }
+  }
+  return t.pass("[P-ROUND-TRIP-HIGH-BIT] the same for a text that comes back with only the high bit of its last byte changed (R-DEFLATE, R-INFLATE) — 200 samples");
+};
+
+/**
+ * the same for groups of four bytes that differ in the high bit of one byte and the low bit of the next
+ *
+ * R-DEFLATE — rfc1951-deflate §3, MUST:
+ *   deflateCompress MUST write a raw DEFLATE stream that holds the window's
+ *   bytes, at every level from 0 to 9.
+ *
+ * R-INFLATE — rfc1951-deflate §5, MUST:
+ *   deflateDecompress MUST write the bytes a raw DEFLATE stream holds and
+ *   return the index one past the last of them.
+ */
+const clause_P_ROUND_TRIP_NEAR = (t: Suite): boolean => {
+  const table_a: i32[] = [35, 2, 3, 126, 127, 2, 53, 96, 23, 118, 109, 116, 12, 21, 125, 17, 112, 104, 57, 14, 123, 29, 97, 111, 66, 67, 124, 119, 93, 2, 17, 5, 14, 126, 61, 117, 111, 113, 122, 77, 105, 64, 117, 115, 13, 118, 116, 48, 84, 23, 115, 46, 65, 122, 45, 37, 88, 9, 111, 17, 82, 105, 127, 68, 127, 65, 127, 23, 51, 85, 16, 108, 17, 125, 11, 76, 120, 8, 29, 13, 113, 118, 114, 22, 2, 18, 10, 126, 59, 8, 112, 29, 87, 80, 96, 12, 113, 111, 85, 118, 35, 114, 104, 65, 2, 118, 17, 116, 117, 19, 70, 8, 28, 4, 12, 89, 124, 18, 55, 112, 113, 119, 119, 104, 17, 80, 73, 63, 62, 94, 103, 116, 115, 20, 4, 53, 12, 45, 39, 8, 112, 117, 114, 15, 118, 49, 9, 127, 8, 2, 47, 17, 8, 104, 123, 116, 8, 60, 108, 113, 117, 112, 13, 31, 17, 122, 20, 31, 62, 9, 11, 116, 94, 32, 11, 125, 91, 44, 102, 53, 11, 14, 106, 18, 3, 93, 122, 23, 55, 121, 119, 110, 118, 114, 5, 90, 111, 35, 118, 118];
+  const table_b: i32[] = [9, 72, 14, 122, 85, 2, 3, 126, 127, 11, 121, 57, 14, 29, 50, 115, 127, 10, 47, 120, 126, 25, 9, 62, 114, 11, 127, 98, 14, 72, 14, 84, 2, 110, 71, 77, 117, 52, 118, 114, 28, 126, 122, 122, 48, 26, 79, 3, 126, 72, 119, 71, 108, 7, 116, 87, 122, 124, 118, 41, 38, 92, 39, 117, 107, 69, 119, 16, 10, 120, 105, 37, 14, 121, 13, 14, 124, 119, 71, 43, 126, 2, 15, 38, 103, 11, 41, 5, 112, 18, 123, 127, 14, 114, 30, 8, 118, 118, 103, 117, 14, 111, 117, 8, 5, 36, 44, 11, 107, 120, 55, 58, 117, 18, 120, 119, 5, 111, 18, 123, 70, 16, 126, 57, 70, 7, 31, 92, 61, 15, 44, 9, 124, 50, 3, 46, 6, 35, 6, 22, 113, 39, 55, 71, 46, 116, 12, 8, 120, 14, 18, 78, 11, 116, 124, 122, 2, 86, 17, 111, 111, 8, 118, 16, 124, 6, 127, 54, 3, 100, 118, 17, 14, 123, 125, 43, 100, 125, 5, 25, 80, 16, 18, 44, 101, 54, 88, 48, 125, 2, 123, 60, 17, 56, 112, 114, 124, 28, 115, 11];
+  const table_level: i32[] = [9, 8, 1, 2, 1, 1, 8, 2, 5, 1, 2, 8, 9, 1, 4, 9, 9, 6, 4, 8, 7, 4, 7, 9, 3, 9, 5, 8, 8, 1, 8, 4, 4, 6, 5, 4, 7, 6, 6, 9, 8, 7, 4, 9, 2, 2, 5, 9, 8, 6, 5, 4, 2, 9, 2, 6, 5, 5, 6, 8, 5, 4, 5, 7, 7, 4, 8, 4, 6, 8, 8, 4, 6, 3, 8, 7, 5, 8, 3, 9, 3, 2, 5, 1, 1, 5, 3, 1, 6, 4, 4, 5, 4, 2, 4, 1, 7, 9, 2, 9, 6, 3, 5, 3, 3, 3, 5, 1, 2, 5, 9, 6, 5, 7, 7, 5, 5, 1, 3, 2, 9, 4, 2, 9, 8, 7, 2, 4, 9, 6, 8, 3, 4, 1, 3, 3, 9, 4, 8, 8, 6, 1, 2, 3, 3, 2, 1, 5, 7, 5, 5, 8, 4, 3, 2, 9, 4, 2, 5, 7, 3, 3, 2, 4, 2, 4, 5, 9, 1, 2, 6, 1, 8, 8, 6, 2, 5, 4, 6, 7, 6, 3, 4, 3, 3, 4, 1, 5, 3, 2, 6, 5, 3, 7, 2, 1, 3, 6, 7, 4];
+  for (let i: i32 = 0; i < 200 && i < table_a.length && i < table_b.length && i < table_level.length; i += 1) {
+    const r_a: i32 = table_a[i];
+    const r_b: i32 = table_b[i];
+    const r_level: i32 = table_level[i];
+    const v_a: i32 = r_a;
+    const v_b: i32 = r_b;
+    const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
+    const of: OutFault = new OutFault();
+    const v_x: u8[] = fillBytes(v_a, 1);
+    const v_y: u8[] = fillBytes(v_b, 1);
+    const v_h: u8[] = concatBytes(fillBytes(128, 1), fillBytes(0, 1));
+    const v_l: u8[] = concatBytes(fillBytes(0, 1), fillBytes(1, 1));
+    const v_g: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(v_x, v_h), v_y), v_x), v_l), v_y);
+    const v_k: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(v_x, v_y), v_h), v_x), v_y), v_l);
+    const v_m: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(v_x, v_y), v_x), fillBytes(128, 1)), v_x), v_y), v_x), fillBytes(0, 1));
+    const v_n: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(v_h, v_x), v_y), v_l), v_x), v_y);
+    const v_d: u8[] = concatBytes(concatBytes(concatBytes(v_g, v_k), v_m), v_n);
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
+    if (of.why.length > 0) {
+      return t.fail("[P-ROUND-TRIP-NEAR] the same for groups of four bytes that differ in the high bit of one byte and the low bit of the next (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 200 (a = ${v_a}, b = ${v_b}, level = ${v_level}): ${of.why}`);
+    }
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-ROUND-TRIP-NEAR] the same for groups of four bytes that differ in the high bit of one byte and the low bit of the next (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 200 (a = ${v_a}, b = ${v_b}, level = ${v_level}): ${why}`);
+    }
+  }
+  return t.pass("[P-ROUND-TRIP-NEAR] the same for groups of four bytes that differ in the high bit of one byte and the low bit of the next (R-DEFLATE, R-INFLATE) — 200 samples");
+};
+
+/**
  * the same for data whose last match would go on into the bytes after the window: the checks put "ZZZ" there
  *
  * R-DEFLATE — rfc1951-deflate §3, MUST:
@@ -4457,8 +4815,12 @@ export const main = (): i32 => {
   ran = `${ran}${clause_NLEN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SYMBOL_286(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SYMBOL_287(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SYMBOL_286_EARLY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SYMBOL_287_EARLY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DISTANCE_30(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DISTANCE_31(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DISTANCE_30_EARLY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DISTANCE_31_EARLY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_UNUSED_DISTANCE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_NO_DISTANCE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_UNUSED_DISTANCE_LAST(t) ? "1" : "0"}`;
@@ -4497,6 +4859,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_ROUND_TRIP_RUNS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROUND_TRIP_EDIT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROUND_TRIP_ZEROS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_ROUND_TRIP_HIGH_BIT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_ROUND_TRIP_NEAR(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_WINDOW_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_CUT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_TRAILING(t) ? "1" : "0"}`;

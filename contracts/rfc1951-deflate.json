@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/deflate — raw DEFLATE",
     "main": "rfc1951-deflate",
-    "sha256": "fbe78f8d120d81571204904b0ec7cce14b216187d84d514ddee4f131d9342db5"
+    "sha256": "87085b09fd8f4b3b2ff8f78dbe22c5ec045d905ee044f7480c40c14e06a0f96e"
   },
   "sources": [
     {
@@ -2042,13 +2042,13 @@
       "title": "fixed literal/length symbol 286: DEFLATE_ERR_SYMBOL",
       "covers": ["R-SYMBOL-286"],
       "source": {
-        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1b03000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid literal/length code\\\" in str(e) else e)\")'"
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1b0300\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid literal/length code\\\" in str(e) else e)\")'"
       },
       "section": "12",
       "call": "deflateDecompress",
       "args": [
         {
-          "hex": "1b03000000"
+          "hex": "1b0300"
         },
         {
           "int": 70000
@@ -2064,13 +2064,57 @@
       "title": "fixed literal/length symbol 287: DEFLATE_ERR_SYMBOL",
       "covers": ["R-SYMBOL-286"],
       "source": {
-        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1b07000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid literal/length code\\\" in str(e) else e)\")'"
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1b0700\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid literal/length code\\\" in str(e) else e)\")'"
       },
       "section": "12",
       "call": "deflateDecompress",
       "args": [
         {
-          "hex": "1b07000000"
+          "hex": "1b0700"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SYMBOL-286-EARLY",
+      "title": "fixed literal/length symbol 286 with 64 bytes after it: DEFLATE_ERR_SYMBOL",
+      "covers": ["R-SYMBOL-286"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1b030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid literal/length code\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "1b030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SYMBOL-287-EARLY",
+      "title": "fixed literal/length symbol 287 with 64 bytes after it: DEFLATE_ERR_SYMBOL",
+      "covers": ["R-SYMBOL-286"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"1b070000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid literal/length code\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "1b070000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
         },
         {
           "int": 70000
@@ -2086,13 +2130,13 @@
       "title": "fixed distance symbol 30: DEFLATE_ERR_SYMBOL",
       "covers": ["R-DISTANCE-30"],
       "source": {
-        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b4c4a4e013e000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b4c4a4e013e00\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
       },
       "section": "12",
       "call": "deflateDecompress",
       "args": [
         {
-          "hex": "4b4c4a4e013e000000"
+          "hex": "4b4c4a4e013e00"
         },
         {
           "int": 70000
@@ -2108,13 +2152,57 @@
       "title": "fixed distance symbol 31: DEFLATE_ERR_SYMBOL",
       "covers": ["R-DISTANCE-30"],
       "source": {
-        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b4c4a4e017e000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b4c4a4e017e00\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
       },
       "section": "12",
       "call": "deflateDecompress",
       "args": [
         {
-          "hex": "4b4c4a4e017e000000"
+          "hex": "4b4c4a4e017e00"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-30-EARLY",
+      "title": "fixed distance symbol 30 with 64 bytes after it: DEFLATE_ERR_SYMBOL",
+      "covers": ["R-DISTANCE-30"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b4c4a4e013e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a4e013e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DISTANCE-31-EARLY",
+      "title": "fixed distance symbol 31 with 64 bytes after it: DEFLATE_ERR_SYMBOL",
+      "covers": ["R-DISTANCE-30"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"4b4c4a4e017e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4b4c4a4e017e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
         },
         {
           "int": 70000
@@ -2394,13 +2482,13 @@
       "title": "literal/length codes over-subscribed by one code of 15 bits: DEFLATE_ERR_HUFFMAN",
       "covers": ["R-CODE-SET"],
       "source": {
-        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0def019224499224cb9e958845cd23ab67dfff973fc0272416358fac9e7dff030000000000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid literal/lengths set\\\" in str(e) else e)\")'"
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0def019224499224cb9e9558d43cb27af6fdff2f7f00222416358fac9e7dff23\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid literal/lengths set\\\" in str(e) else e)\")'"
       },
       "section": "12",
       "call": "deflateDecompress",
       "args": [
         {
-          "hex": "0def019224499224cb9e958845cd23ab67dfff973fc0272416358fac9e7dff030000000000000000"
+          "hex": "0def019224499224cb9e9558d43cb27af6fdff2f7f00222416358fac9e7dff23"
         },
         {
           "int": 70000
@@ -2416,13 +2504,13 @@
       "title": "literal/length codes one code of 15 bits short of complete: DEFLATE_ERR_HUFFMAN",
       "covers": ["R-CODE-SET"],
       "source": {
-        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0def019224499224cb9e958845cd23ab67dfed0ff0098945cd23ab67dfff0000000000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid literal/lengths set\\\" in str(e) else e)\")'"
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0def019224499224cb9e9558d43cb27af6fddb1f80088945cd23ab67dfff08\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid literal/lengths set\\\" in str(e) else e)\")'"
       },
       "section": "12",
       "call": "deflateDecompress",
       "args": [
         {
-          "hex": "0def019224499224cb9e958845cd23ab67dfed0ff0098945cd23ab67dfff0000000000000000"
+          "hex": "0def019224499224cb9e9558d43cb27af6fddb1f80088945cd23ab67dfff08"
         },
         {
           "int": 70000
@@ -2438,13 +2526,13 @@
       "title": "distance codes over-subscribed by one code of 15 bits: DEFLATE_ERR_HUFFMAN",
       "covers": ["R-CODE-SET"],
       "source": {
-        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0df0019224499224cb9e958845cd23ab67df3ffd013e21b1a87964f5ecfbff030000000000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distances set\\\" in str(e) else e)\")'"
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0df0019224499224cb9e9558d43cb27af6fd7ffa031021b1a87964f5ecfbff23\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distances set\\\" in str(e) else e)\")'"
       },
       "section": "12",
       "call": "deflateDecompress",
       "args": [
         {
-          "hex": "0df0019224499224cb9e958845cd23ab67df3ffd013e21b1a87964f5ecfbff030000000000000000"
+          "hex": "0df0019224499224cb9e9558d43cb27af6fd7ffa031021b1a87964f5ecfbff23"
         },
         {
           "int": 70000
@@ -2460,13 +2548,13 @@
       "title": "distance codes one code of 15 bits short of complete: DEFLATE_ERR_HUFFMAN",
       "covers": ["R-CODE-SET"],
       "source": {
-        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0dee019224499224cb9e958845cd23ab67df3ffd013e21b1a87964f5ecfb0000000000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distances set\\\" in str(e) else e)\")'"
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0dee019224499224cb9e9558d43cb27af6fd7ffa031021b1a87964f5ecfb08\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distances set\\\" in str(e) else e)\")'"
       },
       "section": "12",
       "call": "deflateDecompress",
       "args": [
         {
-          "hex": "0dee019224499224cb9e958845cd23ab67df3ffd013e21b1a87964f5ecfb0000000000000000"
+          "hex": "0dee019224499224cb9e9558d43cb27af6fd7ffa031021b1a87964f5ecfb08"
         },
         {
           "int": 70000
@@ -4001,6 +4089,609 @@
                       "var": "m"
                     }
                   ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "e",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "var": "d"
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "d"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP-HIGH-BIT",
+      "title": "the same for a text that comes back with only the high bit of its last byte changed",
+      "covers": ["R-DEFLATE", "R-INFLATE"],
+      "forall": [
+        {
+          "name": "s",
+          "type": "string",
+          "minLen": 3,
+          "maxLen": 24,
+          "alphabet": ["a", "b", "c", "d", "e", "f", "g", "h"]
+        },
+        {
+          "name": "c",
+          "type": "i32",
+          "min": 0,
+          "max": 127
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 1,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "x",
+            "value": {
+              "op": "utf8",
+              "args": [
+                {
+                  "var": "s"
+                }
+              ]
+            }
+          },
+          {
+            "name": "lo",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "var": "x"
+                },
+                {
+                  "op": "fill",
+                  "args": [
+                    {
+                      "var": "c"
+                    },
+                    {
+                      "int": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "hi",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "var": "x"
+                },
+                {
+                  "op": "fill",
+                  "args": [
+                    {
+                      "op": "+",
+                      "args": [
+                        {
+                          "var": "c"
+                        },
+                        {
+                          "int": 128
+                        }
+                      ]
+                    },
+                    {
+                      "int": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "d",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "var": "lo"
+                        },
+                        {
+                          "var": "hi"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "hi"
+                    }
+                  ]
+                },
+                {
+                  "var": "lo"
+                }
+              ]
+            }
+          },
+          {
+            "name": "e",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "var": "d"
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "d"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP-NEAR",
+      "title": "the same for groups of four bytes that differ in the high bit of one byte and the low bit of the next",
+      "covers": ["R-DEFLATE", "R-INFLATE"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "i32",
+          "min": 2,
+          "max": 127
+        },
+        {
+          "name": "b",
+          "type": "i32",
+          "min": 2,
+          "max": 127
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 1,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "x",
+            "value": {
+              "op": "fill",
+              "args": [
+                {
+                  "var": "a"
+                },
+                {
+                  "int": 1
+                }
+              ]
+            }
+          },
+          {
+            "name": "y",
+            "value": {
+              "op": "fill",
+              "args": [
+                {
+                  "var": "b"
+                },
+                {
+                  "int": 1
+                }
+              ]
+            }
+          },
+          {
+            "name": "h",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "fill",
+                  "args": [
+                    {
+                      "int": 128
+                    },
+                    {
+                      "int": 1
+                    }
+                  ]
+                },
+                {
+                  "op": "zeros",
+                  "args": [
+                    {
+                      "int": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "l",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "zeros",
+                  "args": [
+                    {
+                      "int": 1
+                    }
+                  ]
+                },
+                {
+                  "op": "fill",
+                  "args": [
+                    {
+                      "int": 1
+                    },
+                    {
+                      "int": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "g",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "concat",
+                          "args": [
+                            {
+                              "op": "concat",
+                              "args": [
+                                {
+                                  "var": "x"
+                                },
+                                {
+                                  "var": "h"
+                                }
+                              ]
+                            },
+                            {
+                              "var": "y"
+                            }
+                          ]
+                        },
+                        {
+                          "var": "x"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "l"
+                    }
+                  ]
+                },
+                {
+                  "var": "y"
+                }
+              ]
+            }
+          },
+          {
+            "name": "k",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "concat",
+                          "args": [
+                            {
+                              "op": "concat",
+                              "args": [
+                                {
+                                  "var": "x"
+                                },
+                                {
+                                  "var": "y"
+                                }
+                              ]
+                            },
+                            {
+                              "var": "h"
+                            }
+                          ]
+                        },
+                        {
+                          "var": "x"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "y"
+                    }
+                  ]
+                },
+                {
+                  "var": "l"
+                }
+              ]
+            }
+          },
+          {
+            "name": "m",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "concat",
+                          "args": [
+                            {
+                              "op": "concat",
+                              "args": [
+                                {
+                                  "op": "concat",
+                                  "args": [
+                                    {
+                                      "op": "concat",
+                                      "args": [
+                                        {
+                                          "var": "x"
+                                        },
+                                        {
+                                          "var": "y"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "var": "x"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "op": "fill",
+                                  "args": [
+                                    {
+                                      "int": 128
+                                    },
+                                    {
+                                      "int": 1
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "var": "x"
+                            }
+                          ]
+                        },
+                        {
+                          "var": "y"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "x"
+                    }
+                  ]
+                },
+                {
+                  "op": "zeros",
+                  "args": [
+                    {
+                      "int": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "n",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "concat",
+                          "args": [
+                            {
+                              "op": "concat",
+                              "args": [
+                                {
+                                  "var": "h"
+                                },
+                                {
+                                  "var": "x"
+                                }
+                              ]
+                            },
+                            {
+                              "var": "y"
+                            }
+                          ]
+                        },
+                        {
+                          "var": "l"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "x"
+                    }
+                  ]
+                },
+                {
+                  "var": "y"
+                }
+              ]
+            }
+          },
+          {
+            "name": "d",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "var": "g"
+                        },
+                        {
+                          "var": "k"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "m"
+                    }
+                  ]
+                },
+                {
+                  "var": "n"
                 }
               ]
             }
