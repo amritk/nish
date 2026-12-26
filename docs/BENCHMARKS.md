@@ -9939,3 +9939,71 @@ index ac81ef5ea..152f53a05 100644
 ```
 
 </details>
+
+## WP112 S1: what each part of `nish/sound/parts` costs a sample
+
+`bench/sound-parts.ts` with any argument prints what each part of
+[`nish/sound/parts`](guide/using-nish/game-sound.md) costs in nanoseconds a
+sample, over 20,000 blocks of 128:
+
+```sh
+nish bench/sound-parts.ts --profile speed --allow-panics --link /tmp/sound-parts
+cp /tmp/sound-parts /tmp/sound-parts-copy
+taskset -c 2 /tmp/sound-parts time        # one round of one side
+```
+
+The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 threads, `taskset -c 2`, 7
+interleaved rounds after one that was thrown away. The second side is a
+byte-identical copy of the first, so A-vs-A is the gap between two medians of
+the same code. The bench code is the squash commit on `main` that adds this
+section, on top of `main` at `13b6352d5`.
+
+| part | median, ns a sample | spread | copy, median | copy, spread | A-vs-A |
+| --- | ---: | --- | ---: | --- | ---: |
+| `Sine.fill` | 3.85 | 3.74 to 3.88 | 3.86 | 3.80 to 3.89 | +0.3 % |
+| `Wave.saw` | 4.08 | 4.04 to 4.12 | 4.09 | 4.01 to 4.13 | +0.3 % |
+| `Wave.square` | 4.54 | 4.42 to 4.59 | 4.52 | 4.40 to 4.57 | -0.5 % |
+| `Wave.triangle` | 5.49 | 5.37 to 5.55 | 5.48 | 5.29 to 5.53 | -0.1 % |
+| `Fm.fill` | 11.03 | 10.81 to 11.19 | 11.01 | 10.96 to 11.12 | -0.1 % |
+| `Noise.white` | 2.24 | 2.16 to 2.25 | 2.25 | 2.17 to 2.28 | +0.4 % |
+| `Noise.pink` | 4.42 | 4.29 to 4.45 | 4.42 | 4.28 to 4.44 | -0.1 % |
+| `Noise.brown` | 4.15 | 3.92 to 4.21 | 4.11 | 4.01 to 4.25 | -1.1 % |
+| `Noise.crackle` | 2.49 | 2.44 to 2.51 | 2.49 | 2.43 to 2.50 | -0.1 % |
+| `Adsr.fill` | 5.99 | 5.91 to 6.03 | 5.98 | 5.87 to 6.01 | -0.1 % |
+| `Decay.fill` | 4.43 | 4.28 to 4.49 | 4.43 | 4.29 to 4.53 | -0.1 % |
+| `Blast.fill` | 4.44 | 4.33 to 4.45 | 4.43 | 4.28 to 4.50 | -0.1 % |
+| `Filter.run, held` | 3.93 | 3.82 to 3.94 | 3.94 | 3.69 to 4.00 | +0.3 % |
+| `Filter.run, moving` | 4.28 | 4.23 to 4.35 | 4.34 | 4.20 to 4.41 | +1.4 % |
+| `Modes.fill, 8 modes` | 6.40 | 6.23 to 6.54 | 6.49 | 6.45 to 6.58 | +1.4 % |
+| `Delay.run` | 9.10 | 8.92 to 9.43 | 9.19 | 9.02 to 9.27 | +0.9 % |
+| `Pluck.fill` | 6.03 | 5.87 to 6.17 | 6.15 | 5.94 to 6.21 | +2.0 % |
+| `resample` | 7.97 | 7.74 to 8.03 | 7.88 | 7.75 to 8.02 | -1.0 % |
+| `mixInto` | 0.62 | 0.62 to 0.63 | 0.62 | 0.60 to 0.63 | -0.3 % |
+| `multiplyInto` | 0.37 | 0.34 to 0.40 | 0.38 | 0.32 to 0.41 | +1.2 % |
+| `fade` | 0.40 | 0.40 to 0.40 | 0.40 | 0.39 to 0.41 | -0.3 % |
+| `softClip` | 0.55 | 0.54 to 0.59 | 0.56 | 0.53 to 0.57 | +1.1 % |
+| `normalise` | 1.31 | 1.30 to 1.31 | 1.30 | 1.26 to 1.33 | -0.6 % |
+
+Every figure includes reading a few samples of the block back, which keeps the
+work from being optimised away. `Filter.run`, `Delay.run`, `multiplyInto`, `fade`,
+`softClip` and `normalise` also include copying a block of noise in for them to
+change, and `mixInto` includes clearing the block it adds to. So the last five
+rows are upper bounds on small loops, not the loops alone.
+
+At 48,000 samples a second, 1 ns a sample is 0.0048 % of one core. The
+dearest row, `Fm.fill`, is 0.053 % of one core of this machine for as long as it
+sounds.
+
+What the module adds to a linked program, for a program that makes one block and
+sums it, built on the same machine. The last row runs every part, through the
+bench's own harness:
+
+| program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
+| --- | ---: | ---: | ---: |
+| no sound | 19,048 | 18,808 | 1,315 |
+| one `Sine` | 19,200 | 19,088 | 3,726 |
+| every part | 42,880 | 40,080 | 21,833 |
+
+These are file sizes, which are exact and have no band. The first row's three
+files are byte for byte what the compiler at `13b6352d5` builds, before the
+module existed.
