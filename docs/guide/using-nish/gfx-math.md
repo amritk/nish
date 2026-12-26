@@ -115,11 +115,13 @@ axis, counter-clockwise seen from the axis's tip.
 `mat4Multiply(out, a, b)` writes `a * b`: the matrix that applies `b` first,
 then `a`. A model matrix that scales a thing, turns it and then moves it is
 `translate * (rotate * scale)`. `out` must be a third array: it is written
-while `a` and `b` are still being read, so passing `a` or `b` as `out` gives
-a wrong product, and nothing reports it.
+while `a` and `b` are still being read, so passing one of them as `out` can
+give a wrong product, and nothing reports it.
 
 `mat4Invert(out, m)` writes the matrix that undoes `m`, and answers `false`,
-leaving `out` as it was, when there is none. Here `out` may be `m`.
+leaving `out` as it was, when the determinant comes out as exactly 0 or is not
+a finite number. A matrix that rounding leaves a hair away from flat is still
+inverted, into very large numbers. Here `out` may be `m`.
 
 ## Turns that blend
 

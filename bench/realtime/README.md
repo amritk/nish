@@ -567,10 +567,11 @@ it drops a box that the plain loop keeps. It kept a box more in 191 of them.
 `scene.ts` now takes the view's planes from `frustumPlanes` and asks
 `frustumSpheres4` in `nish/gfx/cull` about four boxes at a time, in place of its
 own loop. `node bench/realtime/run.mjs --only draw-data --rounds 9` with
-`NISH_BENCH_BASE` set to a checkout of `13a4cfdb`, whose scene is that of
-`5b49d877b` on `main`, three times over, on one Intel(R) Xeon(R) Processor @
-2.10GHz, 4 cores, Linux x64, Node v22.24.0. Each cell is the row's figure, then
-the medians of A and A′ with their spread in brackets, then the band, in µs:
+`NISH_BENCH_BASE` set to a checkout with the scene of `5b49d877b`, against the
+scene of the commit that added this section, three times over, on one Intel(R)
+Xeon(R) Processor @ 2.10GHz, 4 cores, Linux x64, Node v22.24.0. Each cell is the
+row's figure, then the medians of A and A′ with their spread in brackets, then
+the band, in µs:
 
 | Run | The library's cull | The scene's own cull |
 | --- | --- | --- |
