@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: f79a2fefb2561950ebd028048e225f82ebaf1f60061d9a9ccb219e59f9756910
+// vector-contract-sha256: 165d0dbf4f9988105ac7649b74ab52a108ba6f194b6963ade73d1e9756149020
 
 import { Suite } from "nish/testing";
 import { zlibCompress, zlibDecompress } from "nish/compress/zlib";
@@ -242,27 +242,28 @@ class OutFault {
   }
 }
 
-/** zlibCompress on plain bytes: a window is passed as (buf, off, len) between guard bytes; the out buffer is passed as (out, at) between guard bytes, and [at, end) is the result. */
-const plain_zlibCompress = (of: OutFault, a_src: u8[], a_level: i32): u8[] => {
-  const w_src: u8[] = concatBytes(concatBytes(fillBytes(0xa5, 3), a_src), fillBytes(0x5a, 3));
+/** zlibCompress on plain bytes: the out buffer is passed as (out, at) between guard bytes, and [at, end) is the result. */
+const plain_zlibCompress = (of: OutFault, a_src: u8[], a_off: i32, a_len: i32, a_level: i32): u8[] | null => {
   const o_cap: i32 = of.cap("zlibCompress", toF64(2) * toF64(a_src.length) + toF64(70));
   if (o_cap < 0 || o_cap > 1048576) {
     return fillBytes(0, 0);
   }
   const o_out: u8[] = fillBytes(0xa5, o_cap + 10);
-  const o_end: i32 = zlibCompress(w_src, 3, a_src.length, o_out, 5, a_level);
+  const o_end: i32 = zlibCompress(a_src, a_off, a_len, o_out, 5, a_level);
+  if (o_end < 0) {
+    return null;
+  }
   return of.take("zlibCompress", o_out, 5, o_end, o_cap);
 };
 
-/** zlibDecompress on plain bytes: a window is passed as (buf, off, len) between guard bytes; the out buffer is passed as (out, at) between guard bytes, and [at, end) is the result. */
-const plain_zlibDecompress = (of: OutFault, a_src: u8[], a_limit: i32): u8[] | null => {
-  const w_src: u8[] = concatBytes(concatBytes(fillBytes(0xa5, 3), a_src), fillBytes(0x5a, 3));
+/** zlibDecompress on plain bytes: the out buffer is passed as (out, at) between guard bytes, and [at, end) is the result. */
+const plain_zlibDecompress = (of: OutFault, a_src: u8[], a_off: i32, a_len: i32, a_limit: i32): u8[] | null => {
   const o_cap: i32 = of.cap("zlibDecompress", toF64(70000));
   if (o_cap < 0 || o_cap > 1048576) {
     return fillBytes(0, 0);
   }
   const o_out: u8[] = fillBytes(0xa5, o_cap + 10);
-  const o_end: i32 = zlibDecompress(w_src, 3, a_src.length, o_out, 5, a_limit);
+  const o_end: i32 = zlibDecompress(a_src, a_off, a_len, o_out, 5, a_limit);
   if (o_end < 0) {
     return null;
   }
@@ -286,11 +287,11 @@ const plain_zlibDecompress = (of: OutFault, a_src: u8[], a_limit: i32): u8[] | n
  */
 const clause_STORE_ONE = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibCompress(of, unhex("61"), 0);
+  const o_r = plain_zlibCompress(of, unhex("61"), 0, 1, 0);
   if (of.why.length > 0) {
     return t.fail("[STORE-ONE] one byte at level 0 (R-ZLIB, R-CORRECT, R-ADLER)", `${of.why}`);
   }
-  return t.eqStr("[STORE-ONE] one byte at level 0 (R-ZLIB, R-CORRECT, R-ADLER)", hexOf(o_r), "7801010100feff6100620062");
+  return t.eqStr("[STORE-ONE] one byte at level 0 (R-ZLIB, R-CORRECT, R-ADLER)", hexOrNull(o_r), "7801010100feff6100620062");
 };
 
 /**
@@ -310,11 +311,11 @@ const clause_STORE_ONE = (t: Suite): boolean => {
  */
 const clause_STORE_HELLO = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibCompress(of, unhex("68656c6c6f"), 0);
+  const o_r = plain_zlibCompress(of, unhex("68656c6c6f"), 0, 5, 0);
   if (of.why.length > 0) {
     return t.fail("[STORE-HELLO] five bytes at level 0 (R-ZLIB, R-CORRECT, R-ADLER)", `${of.why}`);
   }
-  return t.eqStr("[STORE-HELLO] five bytes at level 0 (R-ZLIB, R-CORRECT, R-ADLER)", hexOf(o_r), "7801010500faff68656c6c6f062c0215");
+  return t.eqStr("[STORE-HELLO] five bytes at level 0 (R-ZLIB, R-CORRECT, R-ADLER)", hexOrNull(o_r), "7801010500faff68656c6c6f062c0215");
 };
 
 /**
@@ -334,11 +335,11 @@ const clause_STORE_HELLO = (t: Suite): boolean => {
  */
 const clause_STORE_FF = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibCompress(of, unhex("ffffffffffffffffffffffffffffffffffffffff"), 0);
+  const o_r = plain_zlibCompress(of, unhex("ffffffffffffffffffffffffffffffffffffffff"), 0, 20, 0);
   if (of.why.length > 0) {
     return t.fail("[STORE-FF] twenty bytes of 0xff at level 0 (R-ZLIB, R-CORRECT, R-ADLER)", `${of.why}`);
   }
-  return t.eqStr("[STORE-FF] twenty bytes of 0xff at level 0 (R-ZLIB, R-CORRECT, R-ADLER)", hexOf(o_r), "7801011400ebffffffffffffffffffffffffffffffffffffffffffd14213ed");
+  return t.eqStr("[STORE-FF] twenty bytes of 0xff at level 0 (R-ZLIB, R-CORRECT, R-ADLER)", hexOrNull(o_r), "7801011400ebffffffffffffffffffffffffffffffffffffffffffd14213ed");
 };
 
 /**
@@ -354,7 +355,7 @@ const clause_STORE_FF = (t: Suite): boolean => {
  */
 const clause_HELLO = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680308b1"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680308b1"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[HELLO] a stream zlib wrote at level 6 (R-UNZLIB, R-CHECK)", `${of.why}`);
   }
@@ -374,7 +375,7 @@ const clause_HELLO = (t: Suite): boolean => {
  */
 const clause_EMPTY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("789c030000000001"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("789c030000000001"), 0, 8, 70000);
   if (of.why.length > 0) {
     return t.fail("[EMPTY] an empty stream (R-UNZLIB, R-CHECK)", `${of.why}`);
   }
@@ -394,7 +395,7 @@ const clause_EMPTY = (t: Suite): boolean => {
  */
 const clause_STORED = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("7801010500faff68656c6c6f062c0215"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("7801010500faff68656c6c6f062c0215"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[STORED] a stored block (R-UNZLIB, R-CHECK)", `${of.why}`);
   }
@@ -413,7 +414,7 @@ const clause_STORED = (t: Suite): boolean => {
  */
 const clause_FLEVEL_0 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("7801cb48cdc9c957c8402701680308b1"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("7801cb48cdc9c957c8402701680308b1"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[FLEVEL-0] FLEVEL 0 on the same data (R-UNZLIB, R-FLEVEL)", `${of.why}`);
   }
@@ -432,7 +433,7 @@ const clause_FLEVEL_0 = (t: Suite): boolean => {
  */
 const clause_FLEVEL_1 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("785ecb48cdc9c957c8402701680308b1"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("785ecb48cdc9c957c8402701680308b1"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[FLEVEL-1] FLEVEL 1 on the same data (R-UNZLIB, R-FLEVEL)", `${of.why}`);
   }
@@ -451,7 +452,7 @@ const clause_FLEVEL_1 = (t: Suite): boolean => {
  */
 const clause_FLEVEL_3 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("78dacb48cdc9c957c8402701680308b1"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("78dacb48cdc9c957c8402701680308b1"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[FLEVEL-3] FLEVEL 3 on the same data (R-UNZLIB, R-FLEVEL)", `${of.why}`);
   }
@@ -471,7 +472,7 @@ const clause_FLEVEL_3 = (t: Suite): boolean => {
  */
 const clause_WINDOW_256 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("081dcb48cdc9c957c8402701680308b1"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("081dcb48cdc9c957c8402701680308b1"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[WINDOW-256] CINFO 0, a window of 256 bytes (R-UNZLIB, R-CINFO)", `${of.why}`);
   }
@@ -495,11 +496,11 @@ const clause_WINDOW_256 = (t: Suite): boolean => {
  */
 const clause_STORE_ADLER_ZERO = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibCompress(of, unhex("f8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff10000000000000007"), 0);
+  const o_r = plain_zlibCompress(of, unhex("f8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff10000000000000007"), 0, 265, 0);
   if (of.why.length > 0) {
     return t.fail("[STORE-ADLER-ZERO] data whose Adler-32 is 0 at level 0 (R-ZLIB, R-CORRECT, R-ADLER)", `${of.why}`);
   }
-  return t.eqStr("[STORE-ADLER-ZERO] data whose Adler-32 is 0 at level 0 (R-ZLIB, R-CORRECT, R-ADLER)", hexOf(o_r), "7801010901f6fef8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff1000000000000000700000000");
+  return t.eqStr("[STORE-ADLER-ZERO] data whose Adler-32 is 0 at level 0 (R-ZLIB, R-CORRECT, R-ADLER)", hexOrNull(o_r), "7801010901f6fef8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff1000000000000000700000000");
 };
 
 /**
@@ -515,7 +516,7 @@ const clause_STORE_ADLER_ZERO = (t: Suite): boolean => {
  */
 const clause_ADLER_ZERO = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("78dafbf19f3cf0effff0001f1920801d0000000000"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("78dafbf19f3cf0effff0001f1920801d0000000000"), 0, 21, 70000);
   if (of.why.length > 0) {
     return t.fail("[ADLER-ZERO] a stream whose Adler-32 is 0 (R-UNZLIB, R-ADLER)", `${of.why}`);
   }
@@ -535,7 +536,7 @@ const clause_ADLER_ZERO = (t: Suite): boolean => {
  */
 const clause_ADLER_BLOCK = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("78daedc13101000000c2a0fea9670d0fa00000000000b8308e299c8b"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("78daedc13101000000c2a0fea9670d0fa00000000000b8308e299c8b"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[ADLER-BLOCK] 5553 bytes of 0xff, one past the run Adler-32 sums before it reduces (R-UNZLIB, R-ADLER)", `${of.why}`);
   }
@@ -556,7 +557,7 @@ const clause_ADLER_BLOCK = (t: Suite): boolean => {
  */
 const clause_FCHECK = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("789dcb48cdc9c957c8402701680308b1"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("789dcb48cdc9c957c8402701680308b1"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[FCHECK] FCHECK off by one bit: ZLIB_ERR_HEADER (R-FCHECK, R-CHECK)", `${of.why}`);
   }
@@ -577,7 +578,7 @@ const clause_FCHECK = (t: Suite): boolean => {
  */
 const clause_FCHECK_CMF = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("689ccb48cdc9c957c8402701680308b1"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("689ccb48cdc9c957c8402701680308b1"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[FCHECK-CMF] a CMF the FCHECK does not match: ZLIB_ERR_HEADER (R-FCHECK, R-CHECK)", `${of.why}`);
   }
@@ -596,7 +597,7 @@ const clause_FCHECK_CMF = (t: Suite): boolean => {
  */
 const clause_CM_7 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("7785cb48cdc9c957c8402701680308b1"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("7785cb48cdc9c957c8402701680308b1"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[CM-7] CM 7 with a good FCHECK: ZLIB_ERR_HEADER (R-CM-8)", `${of.why}`);
   }
@@ -611,7 +612,7 @@ const clause_CM_7 = (t: Suite): boolean => {
  */
 const clause_CM_15 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("7f83cb48cdc9c957c8402701680308b1"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("7f83cb48cdc9c957c8402701680308b1"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[CM-15] CM 15, reserved, with a good FCHECK: ZLIB_ERR_HEADER (R-CM)", `${of.why}`);
   }
@@ -630,7 +631,7 @@ const clause_CM_15 = (t: Suite): boolean => {
  */
 const clause_CM_0 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("709ecb48cdc9c957c8402701680308b1"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("709ecb48cdc9c957c8402701680308b1"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[CM-0] CM 0 with a good FCHECK: ZLIB_ERR_HEADER (R-CM-8)", `${of.why}`);
   }
@@ -649,7 +650,7 @@ const clause_CM_0 = (t: Suite): boolean => {
  */
 const clause_CM_9 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("7994cb48cdc9c957c8402701680308b1"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("7994cb48cdc9c957c8402701680308b1"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[CM-9] CM 9 with a good FCHECK: ZLIB_ERR_HEADER (R-CM-8)", `${of.why}`);
   }
@@ -665,7 +666,7 @@ const clause_CM_9 = (t: Suite): boolean => {
  */
 const clause_CINFO_8 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("8898cb48cdc9c957c8402701680308b1"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("8898cb48cdc9c957c8402701680308b1"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[CINFO-8] CINFO 8 with a good FCHECK: ZLIB_ERR_HEADER (R-CINFO)", `${of.why}`);
   }
@@ -681,7 +682,7 @@ const clause_CINFO_8 = (t: Suite): boolean => {
  */
 const clause_CINFO_15 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("f89bcb48cdc9c957c8402701680308b1"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("f89bcb48cdc9c957c8402701680308b1"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[CINFO-15] CINFO 15 with a good FCHECK: ZLIB_ERR_HEADER (R-CINFO)", `${of.why}`);
   }
@@ -697,7 +698,7 @@ const clause_CINFO_15 = (t: Suite): boolean => {
  */
 const clause_FDICT = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("78bb062c0215cb48cdc9c90700062c0215"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("78bb062c0215cb48cdc9c90700062c0215"), 0, 17, 70000);
   if (of.why.length > 0) {
     return t.fail("[FDICT] FDICT with a dictionary nish has no way to be given: ZLIB_ERR_DICTIONARY (R-FDICT)", `${of.why}`);
   }
@@ -717,7 +718,7 @@ const clause_FDICT = (t: Suite): boolean => {
  */
 const clause_ADLER_0 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701690308b1"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701690308b1"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[ADLER-0] byte 0 of the checksum off by one bit: ZLIB_ERR_ADLER (R-CHECK, R-ADLER)", `${of.why}`);
   }
@@ -737,7 +738,7 @@ const clause_ADLER_0 = (t: Suite): boolean => {
  */
 const clause_ADLER_1 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680208b1"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680208b1"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[ADLER-1] byte 1 of the checksum off by one bit: ZLIB_ERR_ADLER (R-CHECK, R-ADLER)", `${of.why}`);
   }
@@ -757,7 +758,7 @@ const clause_ADLER_1 = (t: Suite): boolean => {
  */
 const clause_ADLER_2 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680309b1"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680309b1"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[ADLER-2] byte 2 of the checksum off by one bit: ZLIB_ERR_ADLER (R-CHECK, R-ADLER)", `${of.why}`);
   }
@@ -777,7 +778,7 @@ const clause_ADLER_2 = (t: Suite): boolean => {
  */
 const clause_ADLER_3 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680308b0"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680308b0"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[ADLER-3] byte 3 of the checksum off by one bit: ZLIB_ERR_ADLER (R-CHECK, R-ADLER)", `${of.why}`);
   }
@@ -797,7 +798,7 @@ const clause_ADLER_3 = (t: Suite): boolean => {
  */
 const clause_ADLER_SWAPPED = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701b1080368"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701b1080368"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[ADLER-SWAPPED] the checksum least significant byte first: ZLIB_ERR_ADLER (R-CHECK, R-ADLER)", `${of.why}`);
   }
@@ -817,7 +818,7 @@ const clause_ADLER_SWAPPED = (t: Suite): boolean => {
  */
 const clause_ADLER_DATA = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("7801010500faff69656c6c6f062c0215"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("7801010500faff69656c6c6f062c0215"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[ADLER-DATA] a bit of the stored data flipped: ZLIB_ERR_ADLER (R-CHECK, R-ADLER)", `${of.why}`);
   }
@@ -833,7 +834,7 @@ const clause_ADLER_DATA = (t: Suite): boolean => {
  */
 const clause_CUT_EMPTY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex(""), 70000);
+  const o_r = plain_zlibDecompress(of, unhex(""), 0, 0, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-EMPTY] no bytes at all: DEFLATE_ERR_TRUNCATED (R-ZLIB-TRUNCATED)", `${of.why}`);
   }
@@ -849,7 +850,7 @@ const clause_CUT_EMPTY = (t: Suite): boolean => {
  */
 const clause_CUT_HEADER = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("78"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("78"), 0, 1, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-HEADER] a stream that ends after CMF: DEFLATE_ERR_TRUNCATED (R-ZLIB-TRUNCATED)", `${of.why}`);
   }
@@ -865,7 +866,7 @@ const clause_CUT_HEADER = (t: Suite): boolean => {
  */
 const clause_CUT_BODY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("789c"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("789c"), 0, 2, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-BODY] a stream that ends after the header: DEFLATE_ERR_TRUNCATED (R-ZLIB-TRUNCATED)", `${of.why}`);
   }
@@ -881,7 +882,7 @@ const clause_CUT_BODY = (t: Suite): boolean => {
  */
 const clause_CUT_BLOCK = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c84027"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c84027"), 0, 11, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-BLOCK] a stream that ends inside the last block: DEFLATE_ERR_TRUNCATED (R-ZLIB-TRUNCATED)", `${of.why}`);
   }
@@ -897,7 +898,7 @@ const clause_CUT_BLOCK = (t: Suite): boolean => {
  */
 const clause_CUT_TRAILER = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701"), 0, 12, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-TRAILER] a stream that ends before the checksum: DEFLATE_ERR_TRUNCATED (R-ZLIB-TRUNCATED)", `${of.why}`);
   }
@@ -913,7 +914,7 @@ const clause_CUT_TRAILER = (t: Suite): boolean => {
  */
 const clause_CUT_TRAILER_3 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680308"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680308"), 0, 15, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-TRAILER-3] a stream that ends one byte short of its checksum: DEFLATE_ERR_TRUNCATED (R-ZLIB-TRUNCATED)", `${of.why}`);
   }
@@ -929,7 +930,7 @@ const clause_CUT_TRAILER_3 = (t: Suite): boolean => {
  */
 const clause_TYPE_3 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("789c0700000001"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("789c0700000001"), 0, 7, 70000);
   if (of.why.length > 0) {
     return t.fail("[TYPE-3] block type 3: DEFLATE_ERR_BLOCK_TYPE (R-UNZLIB-MALFORMED)", `${of.why}`);
   }
@@ -945,7 +946,7 @@ const clause_TYPE_3 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_FAR = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("789c4b04420000000001"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("789c4b04420000000001"), 0, 10, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-FAR] a distance past the first byte: DEFLATE_ERR_DISTANCE (R-UNZLIB-MALFORMED)", `${of.why}`);
   }
@@ -965,7 +966,7 @@ const clause_DISTANCE_FAR = (t: Suite): boolean => {
  */
 const clause_LIMIT_EXACT = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("78daedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a000f0001"), 65536);
+  const o_r = plain_zlibDecompress(of, unhex("78daedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a000f0001"), 0, 84, 65536);
   if (of.why.length > 0) {
     return t.fail("[LIMIT-EXACT] 65536 zero bytes with room for exactly that many (R-UNZLIB, R-ZLIB-LIMIT)", `${of.why}`);
   }
@@ -981,7 +982,7 @@ const clause_LIMIT_EXACT = (t: Suite): boolean => {
  */
 const clause_LIMIT_1024 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("78daedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a000f0001"), 1024);
+  const o_r = plain_zlibDecompress(of, unhex("78daedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a000f0001"), 0, 84, 1024);
   if (of.why.length > 0) {
     return t.fail("[LIMIT-1024] 65536 zero bytes past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-ZLIB-LIMIT)", `${of.why}`);
   }
@@ -1001,7 +1002,7 @@ const clause_LIMIT_1024 = (t: Suite): boolean => {
  */
 const clause_LIMIT_MAX = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680308b1"), 2147483647);
+  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680308b1"), 0, 16, 2147483647);
   if (of.why.length > 0) {
     return t.fail("[LIMIT-MAX] the largest limit there is, past the end of the output buffer (R-UNZLIB, R-ZLIB-LIMIT)", `${of.why}`);
   }
@@ -1017,7 +1018,7 @@ const clause_LIMIT_MAX = (t: Suite): boolean => {
  */
 const clause_TRAILING = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680308b100"), 70000);
+  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680308b100"), 0, 17, 70000);
   if (of.why.length > 0) {
     return t.fail("[TRAILING] one byte after the checksum: DEFLATE_ERR_TRAILING (R-ZLIB-TRAILING)", `${of.why}`);
   }
@@ -1037,11 +1038,91 @@ const clause_TRAILING = (t: Suite): boolean => {
  */
 const clause_LIMIT_PAST_OUT = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680308b1"), 70010);
+  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680308b1"), 0, 16, 70010);
   if (of.why.length > 0) {
     return t.fail("[LIMIT-PAST-OUT] a limit ten bytes past the end of the output buffer (R-UNZLIB, R-ZLIB-LIMIT)", `${of.why}`);
   }
   return t.eqStr("[LIMIT-PAST-OUT] a limit ten bytes past the end of the output buffer (R-UNZLIB, R-ZLIB-LIMIT)", hexOrNull(o_r), "68656c6c6f2068656c6c6f2068656c6c6f2068656c6c6f");
+};
+
+/**
+ * the stream between other bytes
+ *
+ * R-UNZLIB — rfc1950-zlib §4, MUST:
+ *   zlibDecompress MUST write the bytes a zlib stream holds and return the
+ *   index one past the last of them.
+ */
+const clause_WINDOW = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_zlibDecompress(of, unhex("a5a5a5789ccb48cdc9c957c8402701680308b15a5a5a"), 3, 16, 70000);
+  if (of.why.length > 0) {
+    return t.fail("[WINDOW] the stream between other bytes (R-UNZLIB)", `${of.why}`);
+  }
+  return t.eqStr("[WINDOW] the stream between other bytes (R-UNZLIB)", hexOrNull(o_r), "68656c6c6f2068656c6c6f2068656c6c6f2068656c6c6f");
+};
+
+/**
+ * a window that leaves the last byte of the stream past its end: DEFLATE_ERR_TRUNCATED
+ *
+ * R-ZLIB-TRUNCATED — rfc1950-zlib §5, MUST:
+ *   zlibDecompress MUST return null for a stream that ends before its
+ *   checksum does.
+ */
+const clause_WINDOW_CUT_1 = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680308b1"), 0, 15, 70000);
+  if (of.why.length > 0) {
+    return t.fail("[WINDOW-CUT-1] a window that leaves the last byte of the stream past its end: DEFLATE_ERR_TRUNCATED (R-ZLIB-TRUNCATED)", `${of.why}`);
+  }
+  return t.eqStr("[WINDOW-CUT-1] a window that leaves the last byte of the stream past its end: DEFLATE_ERR_TRUNCATED (R-ZLIB-TRUNCATED)", hexOrNull(o_r), "null");
+};
+
+/**
+ * a window that leaves the last 2 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED
+ *
+ * R-ZLIB-TRUNCATED — rfc1950-zlib §5, MUST:
+ *   zlibDecompress MUST return null for a stream that ends before its
+ *   checksum does.
+ */
+const clause_WINDOW_CUT_2 = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680308b1"), 0, 14, 70000);
+  if (of.why.length > 0) {
+    return t.fail("[WINDOW-CUT-2] a window that leaves the last 2 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-ZLIB-TRUNCATED)", `${of.why}`);
+  }
+  return t.eqStr("[WINDOW-CUT-2] a window that leaves the last 2 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-ZLIB-TRUNCATED)", hexOrNull(o_r), "null");
+};
+
+/**
+ * a window that leaves the last 3 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED
+ *
+ * R-ZLIB-TRUNCATED — rfc1950-zlib §5, MUST:
+ *   zlibDecompress MUST return null for a stream that ends before its
+ *   checksum does.
+ */
+const clause_WINDOW_CUT_3 = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680308b1"), 0, 13, 70000);
+  if (of.why.length > 0) {
+    return t.fail("[WINDOW-CUT-3] a window that leaves the last 3 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-ZLIB-TRUNCATED)", `${of.why}`);
+  }
+  return t.eqStr("[WINDOW-CUT-3] a window that leaves the last 3 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-ZLIB-TRUNCATED)", hexOrNull(o_r), "null");
+};
+
+/**
+ * a window that leaves the last 4 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED
+ *
+ * R-ZLIB-TRUNCATED — rfc1950-zlib §5, MUST:
+ *   zlibDecompress MUST return null for a stream that ends before its
+ *   checksum does.
+ */
+const clause_WINDOW_CUT_4 = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680308b1"), 0, 12, 70000);
+  if (of.why.length > 0) {
+    return t.fail("[WINDOW-CUT-4] a window that leaves the last 4 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-ZLIB-TRUNCATED)", `${of.why}`);
+  }
+  return t.eqStr("[WINDOW-CUT-4] a window that leaves the last 4 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-ZLIB-TRUNCATED)", hexOrNull(o_r), "null");
 };
 
 /**
@@ -1096,13 +1177,18 @@ const clause_P_HEADER_0 = (t: Suite): boolean => {
     const r_level: i32 = table_level[i];
     const v_d: u8[] = unhex(r_d);
     const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = bytesEq(sliceBytes(plain_zlibCompress(of, v_d, v_level), 0, 2), intBytes(toU64(30721), 2, true));
+    const holds: boolean = bytesEq(sliceBytes(u.get(plain_zlibCompress(of, v_d, 0, toI32(v_d.length), v_level)), 0, 2), intBytes(toU64(30721), 2, true));
     if (of.why.length > 0) {
       return t.fail("[P-HEADER-0] levels 0 and 1 write 78 01 (R-HEADER, R-FCHECK)", `sample ${i + 1} of 31 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${of.why}`);
     }
-    if (!holds) {
-      return t.fail("[P-HEADER-0] levels 0 and 1 write 78 01 (R-HEADER, R-FCHECK)", `sample ${i + 1} of 31 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): the assertion is false`);
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-HEADER-0] levels 0 and 1 write 78 01 (R-HEADER, R-FCHECK)", `sample ${i + 1} of 31 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${why}`);
     }
   }
   return t.pass("[P-HEADER-0] levels 0 and 1 write 78 01 (R-HEADER, R-FCHECK) — 31 samples");
@@ -1162,13 +1248,18 @@ const clause_P_HEADER_1 = (t: Suite): boolean => {
     const r_level: i32 = table_level[i];
     const v_d: u8[] = unhex(r_d);
     const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = bytesEq(sliceBytes(plain_zlibCompress(of, v_d, v_level), 0, 2), intBytes(toU64(30814), 2, true));
+    const holds: boolean = bytesEq(sliceBytes(u.get(plain_zlibCompress(of, v_d, 0, toI32(v_d.length), v_level)), 0, 2), intBytes(toU64(30814), 2, true));
     if (of.why.length > 0) {
       return t.fail("[P-HEADER-1] levels 2 to 5 write 78 5e (R-HEADER, R-FCHECK)", `sample ${i + 1} of 33 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${of.why}`);
     }
-    if (!holds) {
-      return t.fail("[P-HEADER-1] levels 2 to 5 write 78 5e (R-HEADER, R-FCHECK)", `sample ${i + 1} of 33 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): the assertion is false`);
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-HEADER-1] levels 2 to 5 write 78 5e (R-HEADER, R-FCHECK)", `sample ${i + 1} of 33 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${why}`);
     }
   }
   return t.pass("[P-HEADER-1] levels 2 to 5 write 78 5e (R-HEADER, R-FCHECK) — 33 samples");
@@ -1225,13 +1316,18 @@ const clause_P_HEADER_2 = (t: Suite): boolean => {
     const r_level: i32 = table_level[i];
     const v_d: u8[] = unhex(r_d);
     const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = bytesEq(sliceBytes(plain_zlibCompress(of, v_d, v_level), 0, 2), intBytes(toU64(30876), 2, true));
+    const holds: boolean = bytesEq(sliceBytes(u.get(plain_zlibCompress(of, v_d, 0, toI32(v_d.length), v_level)), 0, 2), intBytes(toU64(30876), 2, true));
     if (of.why.length > 0) {
       return t.fail("[P-HEADER-2] level 6 writes 78 9c (R-HEADER, R-FCHECK)", `sample ${i + 1} of 30 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${of.why}`);
     }
-    if (!holds) {
-      return t.fail("[P-HEADER-2] level 6 writes 78 9c (R-HEADER, R-FCHECK)", `sample ${i + 1} of 30 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): the assertion is false`);
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-HEADER-2] level 6 writes 78 9c (R-HEADER, R-FCHECK)", `sample ${i + 1} of 30 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${why}`);
     }
   }
   return t.pass("[P-HEADER-2] level 6 writes 78 9c (R-HEADER, R-FCHECK) — 30 samples");
@@ -1290,13 +1386,18 @@ const clause_P_HEADER_3 = (t: Suite): boolean => {
     const r_level: i32 = table_level[i];
     const v_d: u8[] = unhex(r_d);
     const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = bytesEq(sliceBytes(plain_zlibCompress(of, v_d, v_level), 0, 2), intBytes(toU64(30938), 2, true));
+    const holds: boolean = bytesEq(sliceBytes(u.get(plain_zlibCompress(of, v_d, 0, toI32(v_d.length), v_level)), 0, 2), intBytes(toU64(30938), 2, true));
     if (of.why.length > 0) {
       return t.fail("[P-HEADER-3] levels 7 to 9 write 78 da (R-HEADER, R-FCHECK)", `sample ${i + 1} of 32 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${of.why}`);
     }
-    if (!holds) {
-      return t.fail("[P-HEADER-3] levels 7 to 9 write 78 da (R-HEADER, R-FCHECK)", `sample ${i + 1} of 32 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): the assertion is false`);
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-HEADER-3] levels 7 to 9 write 78 da (R-HEADER, R-FCHECK)", `sample ${i + 1} of 32 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${why}`);
     }
   }
   return t.pass("[P-HEADER-3] levels 7 to 9 write 78 da (R-HEADER, R-FCHECK) — 32 samples");
@@ -1320,7 +1421,8 @@ const clause_P_EMPTY = (t: Suite): boolean => {
     const v_level: i32 = r_level;
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = bytesEq(u.get(plain_zlibDecompress(of, plain_zlibCompress(of, fillBytes(0, 0), v_level), 0)), fillBytes(0, 0));
+    const v_e: u8[] = u.get(plain_zlibCompress(of, fillBytes(0, 0), 0, 0, v_level));
+    const holds: boolean = bytesEq(u.get(plain_zlibDecompress(of, v_e, 0, toI32(v_e.length), 0)), fillBytes(0, 0));
     if (of.why.length > 0) {
       return t.fail("[P-EMPTY] an empty window comes back empty at every level, whatever block type carries it (R-ZLIB, R-UNZLIB)", `sample ${i + 1} of 10 (level = ${v_level}): ${of.why}`);
     }
@@ -1557,7 +1659,8 @@ const clause_P_ROUND_TRIP = (t: Suite): boolean => {
     const v_level: i32 = r_level;
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = bytesEq(u.get(plain_zlibDecompress(of, plain_zlibCompress(of, v_d, v_level), toI32(v_d.length))), v_d);
+    const v_e: u8[] = u.get(plain_zlibCompress(of, v_d, 0, toI32(v_d.length), v_level));
+    const holds: boolean = bytesEq(u.get(plain_zlibDecompress(of, v_e, 0, toI32(v_e.length), toI32(v_d.length))), v_d);
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP] what zlibCompress writes at any level, zlibDecompress reads back within a limit of exactly its length (R-ZLIB, R-UNZLIB)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${of.why}`);
     }
@@ -1698,7 +1801,8 @@ const clause_P_ROUND_TRIP_MATCHES = (t: Suite): boolean => {
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
     const v_m: u8[] = concatBytes(concatBytes(v_d, fillBytes(remI32(toI32(v_d.length), 256), v_n)), v_d);
-    const holds: boolean = bytesEq(u.get(plain_zlibDecompress(of, plain_zlibCompress(of, v_m, v_level), toI32(v_m.length))), v_m);
+    const v_e: u8[] = u.get(plain_zlibCompress(of, v_m, 0, toI32(v_m.length), v_level));
+    const holds: boolean = bytesEq(u.get(plain_zlibDecompress(of, v_e, 0, toI32(v_e.length), toI32(v_m.length))), v_m);
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-MATCHES] the same for data that repeats (R-ZLIB, R-UNZLIB)", `sample ${i + 1} of 100 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${of.why}`);
     }
@@ -1711,6 +1815,354 @@ const clause_P_ROUND_TRIP_MATCHES = (t: Suite): boolean => {
     }
   }
   return t.pass("[P-ROUND-TRIP-MATCHES] the same for data that repeats (R-ZLIB, R-UNZLIB) — 100 samples");
+};
+
+/**
+ * the same for data and a stream that lie between other bytes
+ *
+ * R-ZLIB — rfc1950-zlib §3, MUST:
+ *   zlibCompress MUST write a zlib stream that holds the window's bytes, at
+ *   every level from 0 to 9.
+ *
+ * R-UNZLIB — rfc1950-zlib §4, MUST:
+ *   zlibDecompress MUST write the bytes a zlib stream holds and return the
+ *   index one past the last of them.
+ */
+const clause_P_WINDOW = (t: Suite): boolean => {
+  const table_d: string[] = [
+    "b89b04a80bff2173e8ca92671dfb71",
+    "",
+    "61",
+    "a890cb71390fdb7f0fbc0deb6d5a3f212baae9418dec80829712616bd911f47d48e157dd50336586ebdf03f2069a45ac35d4a5ec61b2505f9184b3e0db8e756d8c9fc6bf245cbd38d32dca0ae2b4628c3543f0b7b8de275426ba1808de8d46620c2b2e49eeec3bfa64bd98807ad8d39414a737a7a5a7cfd261134c665adb4f32662c461ebf62de760da1365cc47bbe188a35cc6356410943054cf22c55eacaacd2d45c9e41d6b667a93da6db4f047b1338d5381775aa4838cbc0ebe8e1ac3bca2b9339b000b8cdef59f56dd3f96d7b6e061c7b3086634f5bd9749ad619bd2c2fd003c96995226527037dae0b49c9606a00e7ba73b8c0b5bddac4398ceeaec5",
+    "ed616a42af2b6b6fdafac399a28fbe60863e0f40e617c2c228df70ba6fce1da04de48b38cad65baa281621086d7c88c80e64058ef981a1d9bf9bad1124249a5ad4d3786aadc90e7e45a0c747dcc0a619eacbe58c85ff061efd98176d01c2e980cf5037f9c8d0e24cf683273f02f41dedfb2de12eb90b1b55e182a7f9d9dd7d9f2e84c74c3ef778a0f99f4738d8c08c4bc218f7ec194db06b304903bb9b676f7a2383c4e754006b3237568faa0dafbeaaadbd21ba9f1f17629eca2c406db4e5aef2f6e5868ef761b5dd1c71515945c5dd8e711728ebf5c20be33d22925dfc7b8c3c127b623b6747f5f83704004a72a554f435b90c717a5ab5c77bd0cc196e43d5",
+    "2c0d4f58b4c74d9a5b889c8f80715ea81b55c57f7278eae36221ea5310f345cc0e7d21c0295906b33f7a9a2320167e07ad27d110dc6cdc369d1e0f1e7700c339597c235628926476652c021be6ccd73b653ee2dfe5ecfcbd955722fc83bc768fba2c35a5f00216f814837d2d8efa8489003937d444c825796615103b812fbf9d088cebec17446da14d0148899f7244689752c0b804f311ab3e78f89db8a3db97260fd565d0121cfc397f14c7102e383e45975ebe557856c78aef637bca7d3477f4a8f0aa35731765b0208a5346df90155e3154b1519ee86be0735ee9a78b63d0917838570ab9e08cfc0b62ce14055c20b1214550bce058ff",
+    "b4184be1641e",
+    "f9bf333cab4de65f0904bfcacbef6a20cc6116f6341c44deefc42a2f879185896fda4e1b5389d0787f6b262616ae154ea67a6338b75cbf0efe1c3a768c6a3dbdf323bd612211d54ed90270070af0baa471ff7345485792cd2dde14dcb8247b27b99c4451af9623114ac7b044e4ded412d23ef256c845ce713fe796bc2797ab0e761e",
+    "03b7e6f2aeadc51356bf9b358cd3397f8eeb8c6e20ed3c58c5076301be0883040e52d0676cf1fd0294eec991fe044f717f7288e22f79daf98b6d990d0bea0876db989af1a62c672da76e53e2969810c7e0da03c8dbb096a3ff4f508f663c9337c72410f998bb1e39b315a193832727bc23a42f0e8c65a600598e31cfd82c77b2d5c1de1760a20720b590fed7e2d651aef780db295d102939eca06f9f983960baec337064d0fdd6519873a52f7a792c8b2b2dbd2e7ca5bee5555a3d5bb7970dd3cbe1b773a282b82778dbf9c26829aa6e73be2b98ac20994af936d55664d7f33a9ed765b2b7ae921c9e4e8d9b4d5144a385698a1ffa276850930858c7",
+    "6742765dd9e538419f89ccb5bbfdac50b5254e71951f0d8086f2faeb38cd5d916885ff7492579ebd993793f45c7453fec5dc9daa9b9e572596eae5618952b0b5292a995b510b3d4710cb1ef3af04902658c1817aebd91bdd0fe52b36fc9b44d2",
+    "7d0716da5f3a15",
+    "4929c1e916",
+    "f48b4e31099ce0b4c7d1da605b02ecaaf653f4bbab9b712a33f264183353c6001070dc55f772319c1a13dd4c81a03c168cba776bc9967a8b68ce4a3cd906feedfcc0eff3f8cb29e10958e4c314b13df79a797dae96d6ca049b14e10abb7c4efa",
+    "a0a97109db1e001f940ea6991c3f702fba8179cf805f50af5b9d22aaea206918c98f9ebe0cf2ad182906fbee26f88c198e9d3433aaddbfe4f425d82e96b48da14ccaf9afa2e69576da61de42f73b733f0b1401a05f1358b12df702edb3428e48d64406655a6ff0175b06fb88364fef425c32e8aa970bddbb89df4128bf7c22558a398f0fc719453a8bb4958c17ed87f5f4c77a9d46e8c03c61cb802b7431dc155ea44e7d9e4f1869e12ffb541d8dafdf4b00c4f7b4dcf71f410af7032af928d590fc063fa5d6976f4d4d2abeb71d150ee5b4c0a603fb5f22794c07b1c6a6225c89beb16710847a5fcae264d02f1d6a299c8520",
+    "6d6bb87bbbedf0117f7f49756c91dce752736bf503b1f6b5785559f2f7bbaf37b1785a10f6b3a7b56867b294ebacd6a9571e1b0bebcb63cd4500d2b6882448ed09a78514020de0cab091c98dd2e37e91d539866b099b8ae43ed14ab455e19e5b6c5e5af0241664cdbe6e4bacb95bad18ac75fc2e6c6ea7b8d2cfcff5aa43991a544904fb977c6fed5d17b28c764bf6fd919f692000eb97ca66a9f035e5cdebe3979da7a2b2232aa8e2f37c8336575b3c8bbb819b01174520f209b1a3a74e9cdd6f284afae02cdaf7d274a89e7ffd2190dea72bdca49b1104f942438bdc1dc03bdbca4362ee1f22b196daf73edd86f543b4",
+    "3626",
+    "34988d56290fdb0531ef5d0aeee235d11e7614de54d2cc6cce051f1f5f99a79348d660fc1b8e87052d0e9bf148849f618ef16e2b809b9f96a138b98fd26b8f1be33a64d58505ba17765037a9fbffbed2be5ad28eb4239bcdfc1135d37491c538cf3750ff2dec2a9044574698b31e019eaa2ad32fa2f831d875125b03efc4347414bbb8c0ef03261c148563b84ae616a279802d1b8b35bec0d296a2fe17903890aa2eab28dbd1ec5f303c3a237fc18c538bf7c089c546b22d2a1de215d6a8a97404424c1954de10ab5d109502681d3498346af01857173c5dc96dcd38d4246eb7083f70d7a6fb4f44333faea673ce4972432fa8cca6755509d5f1182d5e50bc",
+    "ae5a6628be01dbe927ae474df1b5995277ca844937d112110195e65f979c8f9cbf9844806c72b41a3dfb5899e61a25944cf23ea61cdd6ce213a9fd216ae1aa3ef3a83130b17b6992656f37ccb12f1f5d445ac449e37de8298fe2151ccd11f6f8c0a45c55ebef5f9705ef25e4f633b7db217b0d56d8564cae60dbd6b4f1cfa649b3ceb371c60c1598ac3745c54f48403479c03c97eeff5aebfe36fd2858942b6b99871b69483d274d246e3e1df540165883a7769c4aa4b17647445c4e5a24dcf25f47069525d4f138603d955074f3876adbe7b87eaecfa47ae0b15ab2b99d",
+    "3274017fb68bf5b9b46d2f1fc1aafd31bd3cbe87aa1cba96e6f8bc8276c161119eddbff4f4bfc2e486f925d87a747d21702add6113fcfca8264560d72da337840ec36a341d9390dbd4368d91a76292c74873b5dab6508bc8767f8ccf614bc6946f956ad359a4617203eb702240717dd75be0ae4b36c6dfb6fa5c9b2804b2e8ff3db2112154bba607b039ec115ebf38060dca9eb50d01d8d154736bd062097fe08d1705028927c5132b26968e44b057d553fadfd70ed11c6e9a2a4ddac6ef33f34106c941e2f587251adc0b372ddbc19ff135039f5b810f4fdbf26cba71fbcab448c9dec4d257a305c0eb15f0dd1ae994",
+    "8dbbec967707ee1aefa1d6290a15c089c8ec179e3f5915a17d31d6c843c52e3004a9a702a2be34b59c5913c8e4a329c4130571752d6c4a0c2915f46e1a08e2cbf10622f4416d6c7c4a8398b99d22c1e419659eb202ce1aa1d57f2a2a4d514f77315e9023b897e6a0c778a2bd6384e5267dd4da10a1364aa3a307b38a4446e9de36cdf55cab6f63ea79bdeacad285b7879a4cb7607f0c23160dbd09688b6e359c3e4d6b5038a0093c3e018a41484b4e268264fb2127d8901568d63a56bfdadc5d61de25f349623de1de0434d2e470657d66cbb9890dc9987c8e471cbac10f4f29349960dba81c7b562015cada83331e9235",
+    "4e88f9e6e419d15349acdeea8d5a7d575104a2768b688fa374297e4749c6441e7b4a8de42a1affd7bc73230e48105764b8867a77c51e19e6d45274ccd74e734f33a7ef7682d30cd2ee8f72a248867adcd9d5bdeb09221566f9490ab203dd43be7406b84ff40a50ad93e9bcbba5e804fe8d90bdccb1d7876d1c9638d4ec13dfea4d07b5fe0547811ec7dd1d681f4d639eb04ff17170350f9a7998da56485a348a81eb09532d7e6ea1ad0f128493a2a81f69388fdb353d538ad0549754f58762a14e1931c05917796afffef68233493a223a6437d2acdd342bc823b3fbd914c27da8dd13c8a8e48a130be69bd64a41942d",
+    "4661f7df9c1a6c9cf532e443120df9b814e90c6cc487f91a8c1bb64960ddbced9b8f68ac7302acedf5b317ddcc19846c34aa7345f7cf5b990b985bba052129efb762f5cb80d70fd4f464fcd6bad928ab6f622e41948309483d1c87a548a1ea91d7239280c0c452a47c98abaa9c22757c1d3ba7f122dac48cf18ddb814d9a10651046fcb80374af047bf9121f4bfc9f528220397d09bb9cbdcb9d0206260f055d7832a2e3f0065176cdda52fd0aab17978e6bb2dac1336472705d550abf10943d26426c63100d651d710f6c746925a697b3f62c26628872",
+    "4953ca",
+    "88cd3aadcfccd076fe15379879424f5e5d5b59d4a11a34615d0e8fcc51f12a6a7e761a1c2cf0bbe03553af68c13210ddbdc9183acf6d9345325cf89bf66aba79c5c05312586911a2782967e2510cae1cd1feaa58d1427da29bf657abf61ca1c5162263e83ca41b00cfd20c425423a482705148f5773f9d91c52cd139160ec84118b59fcb04db9b40d307b49725af183e56db71dddd60ba3a2124a67be0db0fcc6933fe7bbb287c964a6717e6d439125c0938d84187d2789a0ab847010726c8271792efedcf0103167a169fd055235f9eb6e2cffc09f654cfcb0814f9ecc20cc0b92a793beeca862d049ae3fe4a94be5efd5af64db53cf38b7dc1",
+    "b034706dca837b1d5e0a520e274983d979ab3beca93c7fcaa9cc00289c90c62bcb0c07d7e908ac9d34547d912a1b2ff8dd6ccbed13a1f2a64d2652d2d709cac6ac051d7da5768284b80d0c07936ae0494ce756a5013a87205af47e29afdbf24fa575729e8f487cbf74bb397fd69a96130e3f4840ad6133d5f02e5b72aa12a031cc271e820828e5447a4677add6f3f243e6f4f7f998d2307d50ead32c991a89a48aaac70052e819ccbdac45890899530d9215f0405522680c3ccbb5a50daf2c55e2964959c25201e32cbabd6b8b382ec8f88e57ff7a39f90d80e5a3b05359dee875437e0ad483ac3cfab3321d3f6ac846e4136a5734ee61",
+    "921fb71386bfc7576ee1a83bb1b4e378a60d95567f980e2bf4237837796390faded1f3c78cb23985bce1309f6d9aeb6b8273819b4645d6a52d5c75dc51fba51c3de450d9a201ca6ea34cee9bf7f28d0fd86d9038060a7bf701c77c68cfeb1b298185a7ba184fc6538bcd76b2eb0fa1df5d9dd4575febaf2c26fe5ba1b5ad1215f71594a72b2ca6e79650101bde330b9632a722bd45628fcda8a5d1f0dca9c14defa02a55939f06290d7e8e6d8145d9322198d205f984a42685064f4332f06b552deb4639d69a70b6335889b9a3565b22a7a5fce0e9dd9162616f15ed36488b73e88fa2838fe29fd731756dc2fe20d0875a8889e057a403a93f08207b06ca42",
+    "1e7ba3b57350064b93ac4eab7d70a94bbe27606da2fd915d92e757266bfd019b1453f212dc25c5738cd242e02e6be706611948f16fd2de210a2d4cf3db73ed478b345893833bc0b79d6b9251948cc9c72d72910b69e9c3267160232e2547dfd490169431ba56748c47d36a63cd167d64a0b27a4576016023b85dc4aac3b200f00d676c3143ad46fd144bba4b28809acd609d1fe818ab7441242e0d3a79bc43adabdd6bed05add56c5bade6777f3a9180ed741e4f033d4ab6937cdf4ea861af5173e10cfb38ac4caa20d9124448371e6bb3a112b62c30b347da5dc09b097424806adaffe1170a",
+    "fbad1172bde2f24857f9501f249b018cfb8e4d920071321b426bf490f1c23135f51cfd5304848677a80d369bab2df7433410411ca80f7154f1e0ac6102bc2429b9369c26a61029554160f5643a77e66f656c94752ee423417c0d4462872390f4e29d8959c63542663f5b434de5a96aa8d152cc62762102592a8160620096693e40eb192131a0ab6cdab7366ec5d5eca08528e251953588f5132babf065f0c796659e33e7d2d1e8d320c83f2f13b02f61ac477ac4f04874378bb75a755d90bdd08e2f113da056fb4382c06b54cdc9f55385ff54a5070ef2016c333e790423fd05eb39d836528d9cb828fb704338246d3bed98ada596e6ce0cf2",
+    "1ff7f27a1369353224cd5496b3af727cc054103d1328a09bb88dac5025d4bb5245be5218414bca5bf429110705daae64a1537faa2e4bcf2203084949af03e30a14f8998e362552b1eb2f5eb2c0b701d43927151fc2d843a8a3414cee8d6a7a3d0451bbb6b3958984a5e631bea5c8cfe384075d5ec67611c712b56864bebcb97d343653bb98acc8605a4ad4e798e72c68f8fb9a4eaaf308b39c42041c6091847aeaaea4023bf36a8c4a681d23152903e4529106f25326f4e574425913538d84e31bb3980ecbb87e807b91dff68cf07111fc9ed0b845a8e793e09c2e700464bdc8b99a961fd3e33c1b7749cc543e4e501318db004b3ac0",
+    "c363396180f506f9a1a30333ef9e230cb1b5c106f1a89dfcf818ed924fd7ad30c045ea2c6db05b5bff0c76fb9b906b025a5f29639782bcac8450b3da4c78a508146582348de9371cad62c140e18528185d37a70a9e15317886bfc7",
+    "3773ef5b5e5d4941ff6af1a0daf3",
+    "80b131980763759c41c6b78230f195cbf4d50e25843931f492351c00a87a6ddd5a3791dc355585a0c5009bde64add33aa347a75304f4c7dd5440378c7ee5211bdff9e3b2802d26917ac15768c9f23c803b88451a1ee393079d68d909f448b3ebbfeb8dff17100bfc0fc9f011032d2880667d714bb52d4b803f06c2ba0d177b7602f6073302e05ef2ab6fe0f09336b7d72fe842ce08be6095a3ac3d81920f912c2fd9c828518369b2ceb6dbe6d843a05a69",
+    "cf583ad1219a4a8e2bf359b87fc3f92ef40b978e1da3dfc4e3184c2127d58f6524a17cef70712f09a4b2059a9cd1139a54c90216ff7cbb86d3f8cfde958a0412768cd3da2bf276b5d4de74401192279731c7e4ed4db26f115b0fd2a9c2012a63c9852b62afef16c3fca60e20ba",
+    "f07414e535ecc83d816b100136075b0f209506dd87bbef9414b2702749dd5d43be452fb7fad73a225daa439194898a07d06296befa8a556f75ee04d28309273c2416ef5cfe0db4f8c268814344cd2d1aaa16831d9f127fb60c230fa98186d448837a52bf74e00c99c7c000641bf99a5959f690649a72efc7ea4dbb0b773854594657e4dae4cf57576fbac02bdb710dc6c7e31562914fcadaea6594fe59fbcc0641ada691c3dba6e0bce1cad2cdfec81a1cb4a835fc096ccb83e8d0ba5a893e734d4b4cbe44ff320e6c1f10a30fbffe78cc9dbb75834600b331c01e744188518b042a4f7025c884f6ab792f15cfdfc66a76bde6458cc260c6bc79627fdc9b03b3",
+    "1461f416e1111751b9a245adf7d8bb9b3bf08b4d2a3b364458d61a4ab6ed70057ed31458f97eedab558c4196c75e2bfb7a8e7c42a5ebc9d7051127c84d170c7ee67a7d71a12aedc30bfdc1542f6d638bd7baa7b3a4034dbd3154e53bae5727be7a7c5fb0",
+    "fc5a84f3dcc2ce50800721cd4c5b2f3d4d9519824d3162d92b137a7fbbbe95071e0a824382424d9cdf95fedd17484cc3e0067094d0da27",
+    "2140a0a0a8d8c68ff8bd247d3eb336dd5193402623064d3220180374cb319d21e935bf4833edc4691a1750165befb99cb6ecbd2fc0f91f30f9970977301dd113dafe50418de20df3f10695f4207ff08c9c3fc3f7038591e6",
+    "6039129ec593a69114ff67bc9ad0c113b54219e1e2530da7cf9ab0950eea384bdd44e6c6d7c008c6c29391825819765b51edb3b5e344e1d533bf25f1aac23bda99c2abccf32f97166bdae95400caf0d4fcfdbe499c838bcac771e12bf22ec85eb0232f80d389d90b05a6376871aaffa3b92ede585c3ba4cf3349dd92db66d88c2b783778d6bc566b4f21a780934f8e17b083ae75b70017fbc096da06aa08d6871cf1c65369b5eef4d33898021a4fc59595a83ec1a23b6302b0bd63ffc4b1976bc038c20420b151068b394d47b98620c5db57c94840a3a95492b6d34c0714d8428ce02b38dbd26ae96c2d4ef07e740bd623",
+    "3daefafb1f00674ec8fcf08767f4e054129b296eb9971b411dbed5d68d938113764322d6733dfb883d5f1a0bca9cd190cb38315785f3399dad1e15fe9d7ed392a9a3a401c4d1c5415555b7359c7e122d30fb928db4f0cc183f12a248bfecd20a8dc1fea8a73aad60039e68d53ab2901550700a1d61699800aa54d4cfd6a5b88f3ccae5a1358b1aba01aa48a144fa32cdcfdc55e5093860075fa11b537b0b44a5224ec01b8f1299ca45906fa449851ddf0b0a4aad2c8f062cf08328a858699c616c87c6ab245467f92b13c65b0b6f1444be0abab45d1d7630b6fd7862b98fc352c480e6cb7dab8ea5ddb1c388f4e114e95b9799468a2fa4",
+    "",
+    "c3df5785d3dabc3be5430d708a408f5a651cb80ce0175c3257e1de740340731e959dfee136a194a12ef13f756efd5b04d24fa2ca99d93e437e36204046dddfda5e6882575eeab950c52ccc6f44661f9081fcb8f0cabd6377aa9e89010c44e0647bee0b09a74e5b46566449f851cd7a78f9c4be70a71ad9dcc5a7d70e97cd893e11204febc33ddc216342ab45467d227c3ef2c7e44884c29847544066c26f8ee2b13476b8126998a6ba291023a3058945ab4cbaabd7f44a01cb32372bd15cccdafb87fbd16003619b1c8eec70c905ea09f685eb049c692036152410c389face04ac5f3a29515925680607819b8a70c03e2ce92da757a68cc25c0c749f667dc7",
+    "bca42940b3452eff983475e618",
+    "d35b7fdd6ed8",
+    "008f0dd1cf2733cde111873ceb8cfd80a6cff082ec9b190e22a7713b0a35b620808538552681a95c56935d0ad9dea49e643e0b109af979af293bfc0a97c6aab13c4c689a144a90abf87c1f9a19add4a7b0384f98956c29e90ad12105f924823a22c6d3945439b3c5a8da6ae053da3fffa77354094ef6e3662b42883808b2c8f44d10ea3bbd3136e2892542861fe905901b31d6b1f1d29251edaad4ce62db073e98b8695411288f5879b87dbcb0b04f88ccd20e0e309ae8fb8ff00c6a45ffff58678a8cb90ca362e4d931a8539c4a278e25b4cb70e700d3b76dfb7b818e3c1bdd5003d360f32b91d019b17495501c7e4f7b",
+    "270ccb71f969ce4abb2fee759f6a96eba7725b180913a891cfe3a74e173d1ce1af522400cae7be971e47cc87196925c6e83a31a49d73d5c0187c56799ee933900c2dfb0eb5e9e4722198f22354fb5683fc07cc00f3d62be08bd0ff19f82105b1d9b8777bc98736732d1fa4983e1b48d65ee3eb9771200cdf9f8d49946feb909b547f04b534c91425bbac18c015a395f8ff5624dbe8fd3e1071dba2074bb0366fc4356e7878fb8349058f06cd0792727fcdea42f6e64e52ceab5543ce2c664598a86e2532261b8afed5981eb6293a9f0a20c660d973c446bd35952676a23250342507c51f1cf89cc1f7025feb1fe580d35269811ccc07c05177fd1fc14cd31a",
+    "72c48f9cdfc17576d9b82bee911d58a9a495c66320b317420e5c9ff91c8bb24794c0ceb44b71df1c721a13e6ecc4e641ebc70f1f2b7d27336be2f3bdf38a281a3d05995d8b904632a00d27e454d4b9b3dbe46f2e1f5f37ccd571d83a41687eccdc5ae836a3bfbd984806d0043a0ba6b7e677d0b75d69646c774040f34c2254c2856b665b3d141c1ebf4314bfc0a7588f31879ab92a8d76f1afb7e14a826ff11692ee0213f5e8a2f3917b3fec9c4cd9424308d079bf839f7fab3c54916c84be5cecc0047ccfc360a6f20a007664468182b1a13e81f8bca56864bb4aeceedde8b4684f1764",
+    "a5",
+    "6dfedd62114494f81ea66d81047cbeef7be2b8a451ab9c24c93d25303fa50ef099556eddc03f6d6e791c89e222a66c7b1270c3ca33fac1df71fda79bbccb03b2b1ae373c7bf72850db7535f1ea6d00f624a50264aff27ab3afab50326a37e403ced6aaced81773d98a6441d2d6f74541452920caabca830b5e90b1bf7f492776771ad980d301a5635032dbfdc58f0b2cadbd62ab9ce3cf1a2d34a476ceadc01795dd8cbba5fe0189c43ffaab547bb3048a9685084c732f3f227fc27af9d7d35d4c0dd442e835b4c51f3a19aee57a120d8e021c5ab6e98510712bd8a955d6da5a800c05f766aeeaaae31560f0912c",
+    "e315255cb55df51227ed98a62f7bffd133571584aecbefe9a8d4cd4552ef19c9b8ee459af18240a093ecb0eaf7af1a74cb002afa316e2e363d27519952d1f99646fe577d5423c326dfb460119419220d63317e74e7fcb8e82542d4b58ff2f40400df2be229d019f8201637f6b86c072118e450b1f80b7a40274e180133fc439dac9d601bdaba2bbbf86321575335a28e398ec1c7e7957b7fba688537c81e80af7a7bfd433fe1c2c0f3663f7a6586a6aec63b09697f564114a18a775d35c31652fbc20050e5c85e3fe10a89bcd8f69e45fea3ed4d2c9f42f08eb1c57e41bf578b4eacee13c8a44997eaa163bc3d0511e335966eca15",
+    "74b0cb8a537f299c7ad38335f26e5d14c4631541d73e4eb1c012ba0daf77ac59b3cfd9e4e5e3feec8a44c5e76aa9f0de272a26893646b439ac5481a62d1ef90d7b27576a4864408159bcdf90b4c89f582c8ba1f24f17f5b700cf90b5ecab2e35cdd9869d114ba172a8ba9a74925e00cdc4136625a8ac08b202560bb67f6fb637ecd61a462c2e7d6fd16aed5c4259b0fe78191a726df49ced2c2cdbd4b8638481b8e65d8e1ac4c37601d22af58dfe75e8c43d26ad1f1cb5d68dca63c4bcacb4691883c6b60d28ea61a3c9e4da2d13f8510f190e9ff5e0b4db1b7c104979f7697045c541fb83ea2194f63bd360b94d61a7b471c89c5a852ee7a2",
+    "5b57687988",
+    "ae17f05fc594ab6246ac4e74ef367ed634e16cae6149dccfe859e43597358f4652626f139f9fc44adb02031a491371ab65a3e46f9ebefdfa7bcd6e53c4a0a3011bc43bbf3218be0a0d0c20e83959c6c878749e49f3021c7c726db67f29208eed9d78de2f816b571f74ab073143b074bee427dbc4fa8cec7b941a94747b72ca3f15607762fc35b5b1dcb989c47804cfa78839e8f573b56ac56646180b70dc4d672e8fde2112a4480bfb829213f84124dc5fdc8f3e0d249935c8b11bab82ddfe757ac7803adb2249e6ec458e20b5225f50ff8950fe7da2fd5292791678cfe430da095863076333b1da8e6acee5801653f6024283308ada4dec8e42",
+    "afcb9315b0d8b8485df2c08a30547288",
+    "e61ac3685e7468",
+    "1a9cf5a3a74d4841a78eaa96fafcd4ef223c64cb6242b12d2f86345c81213e2b47eac8d01d29b266095c9c140a4aa25d983ea542b6ba069aabc2098ce29ae1dfe3b4c376d4add29169dd799b65a7e1533c7565f275a36c046f7bd48c371cb2d408aa9aec6e1f542728d164086119fc9d645575302ada7c31cdf94d4a41e8e2c8f1e861d26577dc15471aeaea5b49063019a404a9067ecbc455ce9b132aba0b7f8e887b95353cfdab2ba79b84e8b7107078bc73d802eabafe0ae2afacafd1b946114d7967dcb2e10b16853eaffee574f5097d69c9b7b59d797e6724dde736ab27c9451bbc14bb5b0d46295b602e82a14c",
+    "e6b29ea66b5aa2c190fd027f9437177bc96312574c83813cea29f1a227fee2d81315a32e8417c3352a5d4043e6474f2063a2f9efb1c874fd13b6c4a054a06bd5f4f5c9593db193d309394ea008ac16eeab9e07f735e66ac823b10550d50888397ad56b3e87a19ab2aa08a10d1974586eea74a065f5b0bcba4654e2e78404511162ac3c9f209b87057bf8bc4b164e6f7b7a08dbd91305f90340416706653e4fdcc870b24bfb5c2213b45fb4",
+    "fdc4b2e424930a329ca989871c3fac9b381c79a01cec079e8a4d96cf338704fb5fc65b43fc48150bdea6ebbc26ff4c88a42390d73916a752cbc18b97adee2a077614084e18a25994680bf21de4f61e008bd3c714ed523923f07461f3d6ad5aa1b301297a6d10c78ae8c6",
+    "c1b354effd77ae256245224d87761b40dfbd",
+    "dd6cdb4d7768c31daa782f6ba3392c92439466e44dbb011b2e0777d0907f318e91ae173674225dd5cf47cca7f274c94cdd2916b384b94b71632b90b4d4c4134a7f548b592561d93b64ebf5fef1a4a68b73828fa33a29d77a9d6cd283c4d6d807691e4fc3bf5a760fcbed2b2ecc376b1139351a",
+    "3ae57aa21a4be209da82408b7fec50",
+    "cd91de3056c1f3d88c62a55685337610ff6d996a402c0d899eaaf6df7166cf2c4aae43cc4f2e54ac26e0ed90080c5434a03ed0acd9b050ad10fc46e04af6c2bada4cb27af95f9462bc6fe52a9d5274a3ac36fa15ed4458b8fc5aa901281eb2bf9ae70bd17d5061c49a3de044af90e45fbf86209d8ed8ee1edfa3c4d36c5faba23849c261719da79e23d2594edff2cc84060eaac360826ac54ea55aba2a0a0dd9fea8ee54c8d303cf5963e5f254a27e2c5cf76e321a8ae51b2990debf106ac1aee885179c69aa6664283bb500a05a231392c62fbef3625478bb04b23707e8372f551e2b11cbedf0716fbd1159714d36d8cfebd81e2e57a99269cbc857b623aaa8",
+    "10d262cc613effdfb66dbb2680bfa03e35706d983dedc2ba8a1155462b49a3dfeaa307bcfcc3696eba3705ab9cacf31c6aa6522a7316a3d13651c725c73ab53433555a44934f114b3fd478ef33b6d53b3ee8515ff0d0bb2a628a617a9264c447a7456eb0e896736e1b1301c70bf109ec6ce8ba4763c57e588864a7cf9eb08a4ef6e508a254ac625084a02c711eb6e0b6a595b2c3bd51aaabaa4a5132362fb77e684925d4d05d18043abdaec3391cd1f12b78f33ff7fe9443ce2ce5bb553bd31ea9a1f65b70bf36ac53a649f69953e817ea6840194a6473961a",
+    "516f0c69be252dd01deea7ab5b7846d91cae9a48fd2697e0a5d410618ff0aa18fa8006e604a8dcbcbf8f8c9a5d5bdd7a3e2a197a8bc3852c08a6389df61bed0b",
+    "14b821463852c2643d0d0c462bf39348be498d23cf67f7f11a3bd2034c0e25b36414897c3427d5a4ad173e40ab3a0ab6f489032df8907e897761996bc9a6e3f0744b783752a190e9baf11358892c619032f51fb45dff343431810162472773f595b69a199041cdc201072b51814521391e6818f3b11e08818dcccf38719c8d5c1d5d50769221d7a44fec4907540538d83be8a076913f28cd0d2c7302d5a0a328382210ea1c5e6b207967685a16a59bc2e21d55d9c2665c0a9842e5f0fa21938a06ecda3aa5860e74fbf24abb28ad4293889764ba842f0a879014e9f84de139d68f72a142aa72939110806ab34c7e8b5ec0ea4f64ce5423e804cb26d0",
+    "30cc69a0df",
+    "8f1a304466cf31988ca27a1eeba513afb09fabd59e5ba434752ad78dedd958611a3480fad67db7cee451a1c503",
+    "9399db4d4d84e6c00c969e155c1a8aca46d76cb17f3b8b095cecd6b92cd3502d2e096b639b4498bbad3720cd6fd3851dad1a198f9c3a5306d650aec1f37d2e56788f507794baa752d4fd595ab162ad1edbad40235263892b4c4b228aaa768c1259eb3a8fc81453e8a6dde190b0af9d4a94e02cfedd6e2c231ef377f81e5f2c871a2162bc8f95ee6104104f03af0fa625c617876a972274d0a3954537f4ed79d1cbb4ee82be83003ae2b8db804c7227f336985ad58b990673ddbe089e9ecd994eed9761bb1cb4e25e7429b3f3f90bd94452cc93ea02066456fbbe76",
+    "3867f67380c7b636b36d14b5422d6c2d1dc4b223b7a40db18aa5c0e3dab6dedc1dfdf1c35cedf15860b430beedfec5d9edc4f7e5d192343efd400ef667912df57cc6074a54f2bc656a0a9adef5d5d70027cab3deb09c968b9ae5905ef29be8bd8e35a0cc3a64f2ae494dda8d75800a8a3cade8389b3d2fb2e8c812dfa0f37c898f9683a3bd91a48ab9756ac141df9dda3844c4a2fac7f24d216bee8c7eeecc5d1b0c29f92587c8efd8e3c803e71e7e0e7b7ab2f19d94a2b0704aa3e6046c98de7cabb55c86413cd1c1589e4ce6f17b306b4b49b758e315ab365782e7a9f58e8bb8492f6ca487449a321867d1451baded28956e5cdeaadd",
+    "573617dac1d671185a36cb243dade2b5",
+    "6ace327e585eb44b1b6e8416a6c57ffc0ae0b086be6f45bd877c424d7fb42e10f43a3c3fc1fc0c0c781df5c522939e997bda3f4ad97e474c30db76e4ef10f266479e2efcf4233052ac9cb581390401b27bdd77065c795ad0d2c8b3df54f3e2ec70301ca41b200a355a51ed667bab3a690751e82700a2071d064cb5ca0dab4f1c760c4cabc828a09bb2090fe773e13cff28f25ae6a0b5d55c789e5980651b4e211003f2f958b114ad82e0aa7af08b9c19edb129524b7dab0bf14062b9f14f7d2e99fd460b165d1129da19eea9fdc2abfce2300af0fa4fb0589026adfc34de1d1686548ad634bcd6afe95f0cdd56a00d599f3a5cb14d34c1f514ca70597892d1",
+    "2bb262b8391c8fbe8d857f154aa8470761d3e84c31c7148e15a39c78a1f729939e261fa23454c7dd950648f62846",
+    "f794e1ca162a81a14898fb1efa9f615fda88e0f8f939efd0b7137ca89ea315085293bed8b8905e44fea283eccd825478b3ac52d670388e8c031f2af89e59c1c15fa5dea4893f9ccfc6d6678728d18f297fdfa9a47642dcf2b7d564727ccd53ebdb45632f593453d624d52797a46220c97e3e924c26e133ce9bef036f48169a57f35f8d08aae45eeea2d134c88042d89b55e02da0143d14191cb0d286d0bc61f3bd8c77fc3028adfd68e54f1cb627d5a4d54eee444c0fad8fbec9164a764edffddebf7562f71f1f3f21386c9967e41b22097d73bb71a4e55dca6b796430dba82c932a53cc87c0488bb2fa6672032e1e",
+    "df4c291d71049b6151feefa684cf59e6f8a00ef0d110e9fd06ab6f225e38c9384c5f084c6fd65cb1fdfd999b2e5fbc25c3bdc20ce250472b1594c5b3e7b0353c62adce584096ad661381476c6e9b0ff386fe77045ba29bd8707cddd5dd59a3da4a1a0802323f24328962d32cf2277ea47ff9c6c38aea6f41dc1c073896e3598c45434af4774eb30d49aef5dcb44bbcda9177766f5b9456",
+    "cc7d185ba626f66267a8a182238c2e1cbe6d7b9547624f33e75f1114a1ca9955dc07862b859cdf1b1eb434a97dcde25a366380bf1da71dbc6084e7c648514ca7390a5450ca86e3ad4c34a2d7b08e6ac2cd0c53ae6bcd64ae6a5755b434368a6ac26e92fd750ae299997a158678569f5590b55332ff799115d60d8a77f6493e744651a86dbad8a42e9f153a4d5f2cb468f6a08b5c6335d3d9069647b989929ca5dd871eaabb983992c7c0e102fa01ae94ad2a42176d74674e23546679180aab7ac2cdc30c0df3f40b7a007fcafc9c231d6fd79955864c4df920aee2365e612b80dcd8cc94739c85b57b4f0131a3fdcad92267",
+    "67ac34eb0c0287f1c11a0f6d",
+    "98aa8e98c7a0479db7363e0ba2db4c1b6b1a8c4e8d03543ac49999031d5eb7b9cdfae6f79aff93aae9dbc99a0158a8f285ce203377d32d6d365e51fe59ff23c6a3cccd7c3e1e2f1ca731bb7bca2fa80d98c0a680158940cd207ff87c1da9b176eaa1696ecbaa07882b8280f054fb91fe0c14e3112d4c76a7f4818cc13e702981fd199da3a091e24c0106603241505d6855bc6550f9c374dd4989b1fafdddfa963545853b4da85a3d0d1eb934ed05c6c179df3916a0638bae01a54fdd19d4524f9ed17f8637ba978abe78ee877a5f",
+    "13596ffc95a51a2ff390f1c031d2c03402482a905a5a",
+    "7b72b4902f4e3e6c864cf1",
+    "8e426dc344ad59e344140dd982b22b4c8e147be00dedf1c1482613d9f1cfcf5571e51e807f441ac0ce543abf7f5e426c0a184434df7f29426fd68b55cc5e23aac49051cfb25c1132e64cb5d181e0a6bef25181ec385db97ce4900236b2bd4aa7ebcf05a1c78ac66385cc5cf734e0563bb73f824ceea9957c0b6debe2357bfb851d2c926d5038fdd914cebc21b9f0d2d0f916a5c6b9619ffacbe5073f755c3e2ee14005b4425062811e375b35cc00aabb9b976d1d4edf9352b319324584b541e92034b037c89c546fea3aa24859c0598aad626304d37f9e0c551f45ebf0628b8371e2",
+    "05409f4b15cfb47d627102121f095218caa53f0e0dc9ef177721c84c1076316740361ff129df57a53898b55d4d7b19951ecb856efc22219d9eb67fe3bffc46635bcb79f4028d5b40da4c085048c0c11dd693c652aeaaff7f65572172add4d219d2a8624b3459792352",
+    "93df1609e5cebf7c7e5b0d5a0730f4449e5d05be4182ddb6c0a586777c4625ebaf89719ca8d5e0946a71c463e9d2238d6193dac513c55ce25a70af5dcd4844e854c20d67f6474358234c",
+    "c02fecbc68a1535c7d87967e063f4f2099540ad8a5deb7e4787ad955976472a2607285d00fb62bea75de54355a68c3861751a72df874c250861ac3892ebcf35f6d8d254eb786f844ebcf97e6203d29cc07d12aa4f5508370dcd4bacdf15d038a656a3bf7fd2e94b35c0b9b8dcd0254f62c15a5fe6a4c36bc317ae67ec3541116a07511e650c3b933eda6b0f5f01efea4e465f256a5b2bef4ce0a439feeb22708a9f8105fa753c0b992ba737a33e2c628473a4ccc05c5a0b404fbd85d38352a337e01abc9514a549a877b122c853b346bf77d2de1f6c67bfa8ffbb3",
+    "a329",
+    "13ad8245ed42b17103c103c7665bfe",
+    "7451d77b06501f9df504c31d1074860f142794939a7ee2f929c3cbfab5ca968484cb842a9ed76d58106b1127b1dc7dc31c0efead03e7c60f78f5f93b5bd41b40c98695415af8d678ed5e5a5143cc835c6e904d200ecb573d53f7d275f74b7f0fa9525c39afff0a4faa6c7e6e90fc7a0cefc01d9c6e36201dd4df87494420e39a01d0d0330601faf3df13045bc15cefe7975170cb8a9d374c3f42b477507c9951fdc099bc9d91fd08cfbac5974895209e1bb7df1fcefd83bb90d0f6190c90a75f502fca1b282f25d96d8b5a8d1da07f83b41294f273222ad501081684b889daa7aa65ff0c84492cdbd10bf084caeb7311166930ed4722ac79a6fa525eb3",
+    "6829",
+    "4443c3",
+    "9663a9f4cb1d6bb6cf242509904759e04f7a1b30ff944c8fd97f2bb5e1da4286ee2e12ba128f4b31b6fe0434131fd8ed3f9027f9272e902ad69bb7fb1b16489c719ddbe449a4a09cc16604765cf94e193e8644b78c71edf73b5cd69a73e0e012594678e658585a06d9b137463297ceed414bf72810d47db1b6291e690901bab0ee94496b4b4c79899608e393f78a56759397aeb0ed7bda28d5c9a10ead2250a153b1239b7f16a6bf83ef3d17de2b540eff9ebe3e25baf5fc04a0fb522ca3a2725f8691e00ffd7f3cf8af030b",
+    "438d651d6f3067dbada193d7ddfde124cf085da20aa08aea6820c435ae",
+    "d69d33e070d8c328ec6ecdbf6e512c49e50044a1708093daa963d0edeaefc07660f94f63353bdd91e046cee2916cce2ef27cff2f948cc1a64fad56808364e6562cc3eac750878f7ec00fbe2c1d00c2c621eb8de39ac81bbed0ece531675e233d30b1dbc537efc55d05921158abf7f0330e26b35f2e5c95a7e9a68d653d57fad9690ccc0c9cf4017c",
+    "32231a27bcaae571ed02",
+    "017edcad8d5318122e6857ed7bab5ea4e7d437f18affaa75815e419ac01517d7eb79dddfaf00d6088b53416ef86ce709448b3fb856fcb109e3a7f16d9710a2be0ac718a117e081cc54456dbbc2b966b6b2cab0391ffe09e8b4e811d3643e1fac8448df12ce9593faef437ed8a1747cefdbf71c88492a479612bfadb05c01c0ca3a6cbaa348201f66091adc4f4869d976b83965a7631debd153196c3c524ca6bf2fd59bd0c3bfb82defe5dff67fb430e7134147c34d4d33ad2c8365c288ce8b6cba6058938a3d8165e01674ae88e15d6af73d811f9212c5f551c3227d512f5d9360ccc4e9a7ec9d8487e951513a8958bd43dec880",
+    "c2c0bc4c12c34644039f7e0064823ea454e0a9f113d9e72104ae330334c4320312961130c7efb3cef45b030178111bc0b7dab0c1f8e85dedc0f2589773d778f44cb98bb7121c5552afa6ed2b3b870979e38d783201a5bbbb573b0d358fa8c3a867b16ed22bfab450b527d4b21f3ad599359ab376eb3fe81437c3e3392b2580cd80e21b35db4905417d1cabad8a83dd8ad05a1c55cf9b83a8937552443a745f4e1cb59b8f6e4b72dde43e9407215cc3c921722ebae2de87f06cea94c35982a8f221ef86c3c831c7eb2697e8fe17c406f6b5b9308ca18064501d3b621be6faf3546c7286070812f6af76014ad589263fc1",
+    "35eb19bd853bc27ba881141b078b543f91fad3ac26679227d98be1b57edbcae6697c1565f2fa7c564ad47c9704e230c17e2e9c257dbf8e127fa75bcb61ff1ce8dbf27ed0afc0a28a9d62959d0fdade0cfe46bd18f6de9551271ea157a3b4a928405e8091b63b0d3ab84e3f96ecac710d5e2ce4134b47b3ff8ddd68fafc1f6296227c1645c7dd0ccfe89b328d73f6a1c1c294d4d3688e3c8e3fd3c25fc806e56b6f826b5279a12ac8ff550f34a1447dd28e23f7a188daf021259537e553df767f53659c19a4ee4c97bee44ef4f4ddc8a38751ecd7a9f1db413bef143c51012e477189bbdc0653ed0523b81500d49469d430",
+    "db762164c51a16",
+    "1358eda5fc5750",
+    "4cf92bdee2",
+    "43ebb4ea4fcbefffd496c0bbbbac9d42ded381a3215a67671008c36d99b0bcb6f5e33ee70c274274fcc115fff41bbeda6af4db4d23d1f9b64172b54b00f0632358469270cd373d5e6d231fd828c20cdfdf9955fe03332207885eaeaa14cbdbdae993fb9879a30d5f362f3075aeeac3bc650407fbc06fd6c56faf027506557d9b6d7df1cf087bdbcb3bbdf9915d57d0f0304c045c74930494ce0daa1118c70774aecc6adacaf3fa5907e16a401ffad94ac082edd2a0c5114935398929d166abfeb9da97cf8d68b60200955204d6b8ba6366dc81334d850300e5a36c16624398a7539b8bfa585c8be7e0c3e1029bac4ac207dd0f7deb1ab8ed06a012",
+    "8d2d2687e22729aa6a2c0f",
+    "fd06b74d0aa46667b1cfd2ecf82d2f10ce7aeb1b839fca63861264d16c54fdfd2a696384bf525b40de819498a74c4271a2c314cedeec5be691baa54d05461d5f7c15317afa361c415b7ff68410b5ea5f877e42d1fd2978875ba28d8230c3bcecdbce0218db9a88bb2ee04af4042b1bd187a90b1c2fd40b3f5c3038a5dcbf7ca8aac8f7c0727249f270296cb2aa6bf59e0995ecb06c715daa141b32f839fd889271af62f5e18882172cebcf8a59ee0d68160dfc56d74ba41bde1a7c61a9f3f5c187a066a02bc844a8693b810ff0a4aaa91fa8e0214624e2dbf48e74f7fcf14ec05e5f593b558b60147fc692af12f8527b4390ced48b",
+  ];
+  const table_a: string[] = [
+    "372f00ad33f505",
+    "",
+    "5743b4873254",
+    "c5",
+    "12d989e6fdb5",
+    "",
+    "4a",
+    "f23950ad4ea6dc",
+    "95a126ab3558fc9c",
+    "9014452af638cc7b",
+    "df",
+    "a5",
+    "",
+    "49aaefb1b467",
+    "3c4dc1c91494f138",
+    "",
+    "69f60d",
+    "b84940",
+    "406a",
+    "d2c8ca4d13",
+    "8bad1a5810d6fb",
+    "413315d6aad521",
+    "4af3ceb1a1c9ec",
+    "769735a6bb03171e",
+    "f4c8e526",
+    "30e8e4627c8cde",
+    "e00acc",
+    "",
+    "21ca",
+    "ae39214aeb",
+    "5648",
+    "87d9ce5b41",
+    "953cc2b6912faf",
+    "81fc24cdd8ec4095",
+    "7e68f29dfe",
+    "62efe8e8ce49",
+    "1c",
+    "b3aff80e5d",
+    "3c3a",
+    "32",
+    "70cb684d1ac55a16",
+    "68f18f",
+    "7b32affec0",
+    "ad1c",
+    "bc27a3c007",
+    "64b5",
+    "",
+    "6a294a812b12",
+    "a8465715",
+    "bdc1336d42a52518",
+    "72ca7e62ae",
+    "cc",
+    "23e318a1d7be",
+    "03b4beaa064060",
+    "f78024",
+    "c6a901",
+    "dc10",
+    "7bbd39fa3f",
+    "eae7f3",
+    "6dbe0c981c",
+    "c0",
+    "",
+    "c77cb075",
+    "9ef9",
+    "",
+    "ff1f",
+    "9ad245af536c43e3",
+    "",
+    "05",
+    "c14cc0f309b2d5",
+    "32abb9",
+    "bfaaa52b28e8",
+    "b6728c5c427b26b5",
+    "",
+    "",
+    "945801171dd7",
+    "",
+    "a0",
+    "",
+    "4f2b81edf19f20",
+    "58d6727b0974e5",
+    "5806e501914ead1a",
+    "37fa",
+    "c3727bd2d73b",
+    "",
+    "7935d8dcd53a3086",
+    "85979281a1",
+    "4cdcd684e969",
+    "f6554cb208e0",
+    "7dfacd8e68",
+    "09f4d7a2",
+    "2a",
+    "f70151",
+    "39e0934b70",
+    "f6",
+    "a3b72093",
+    "1a",
+    "8a4c1c821a86",
+    "",
+    "ea4aad",
+  ];
+  const table_b: string[] = [
+    "c02540abdd",
+    "9feec358ce",
+    "968b",
+    "fda2c1",
+    "4d831c7f842a",
+    "aea449e7",
+    "e3150dcf9f68",
+    "f52359",
+    "",
+    "",
+    "88",
+    "3b9c66ef4bffe8",
+    "c36a39fb95f9939e",
+    "1ee9ddc1db72",
+    "b8943a2da9cfec",
+    "",
+    "1931821b19cf8d",
+    "6a8f",
+    "c11f85",
+    "012aeff15704ae8c",
+    "87714329",
+    "18",
+    "b846a7",
+    "496b9f8dbbcf30a7",
+    "1b930a0a",
+    "70a2f390ff7c98",
+    "b4acfe",
+    "8551f4eaf1d8",
+    "6e",
+    "2ed703c771046c",
+    "",
+    "35c2e8",
+    "26",
+    "62c59f4ece1d6f03",
+    "",
+    "7ee0a0d8d5550918",
+    "264b17",
+    "4e67ecea",
+    "8c42bb",
+    "165b7643a899",
+    "a3c432a23f124bce",
+    "b2b4",
+    "",
+    "00502e66b8",
+    "868e50ec9b7a",
+    "5f3b44",
+    "ff",
+    "2e2061bf2c102e",
+    "c2",
+    "3f2cc9781d798296",
+    "3e5d77",
+    "eb3d2bfa31f3",
+    "2e667811d5",
+    "d640915cab",
+    "f87e36",
+    "39ef00260d9526",
+    "",
+    "96ae360c",
+    "fa9b62e5c35877",
+    "59e609cc2220ccec",
+    "a4",
+    "dbe3",
+    "564a8558",
+    "",
+    "706c0baa05bf33",
+    "bdc9c9ccbe2f7b",
+    "39",
+    "",
+    "92f6ee62",
+    "",
+    "dfbc",
+    "8c031bab",
+    "ef",
+    "9f03485f",
+    "",
+    "e5f206727ba23a39",
+    "31be2cf3",
+    "553251d5a995f68f",
+    "",
+    "754f44",
+    "50519781e2b805ea",
+    "fdd89e",
+    "43014e",
+    "2e6495",
+    "238363",
+    "c5",
+    "b5b0feaffdf10d0b",
+    "453d3093",
+    "792103c8",
+    "",
+    "6a6590e8d76d81",
+    "31eecec2bf",
+    "ffbb9c9b02",
+    "323fcacf4e79e115",
+    "b2020888035590",
+    "",
+    "3d99e65e",
+    "4748da9be162d4",
+    "",
+    "7e4745f409",
+  ];
+  const table_level: i32[] = [7, 3, 5, 1, 2, 2, 8, 0, 4, 3, 7, 0, 1, 0, 1, 8, 9, 3, 2, 3, 4, 2, 6, 5, 1, 6, 8, 3, 4, 6, 1, 1, 5, 6, 2, 5, 1, 3, 1, 2, 4, 3, 2, 5, 1, 6, 2, 6, 4, 5, 0, 8, 1, 8, 0, 0, 5, 5, 8, 1, 7, 2, 2, 7, 7, 4, 7, 5, 9, 2, 8, 7, 7, 5, 2, 3, 4, 6, 0, 1, 2, 6, 2, 8, 8, 4, 4, 8, 3, 6, 0, 0, 0, 0, 7, 8, 7, 2, 8, 9];
+  for (let i: i32 = 0; i < 100 && i < table_d.length && i < table_a.length && i < table_b.length && i < table_level.length; i += 1) {
+    const r_d: string = table_d[i];
+    const r_a: string = table_a[i];
+    const r_b: string = table_b[i];
+    const r_level: i32 = table_level[i];
+    const v_d: u8[] = unhex(r_d);
+    const v_a: u8[] = unhex(r_a);
+    const v_b: u8[] = unhex(r_b);
+    const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
+    const of: OutFault = new OutFault();
+    const v_s: u8[] = concatBytes(concatBytes(v_a, v_d), v_b);
+    const v_e: u8[] = u.get(plain_zlibCompress(of, v_s, toI32(v_a.length), toI32(v_d.length), v_level));
+    const v_t: u8[] = concatBytes(concatBytes(v_b, v_e), v_a);
+    const holds: boolean = bytesEq(u.get(plain_zlibDecompress(of, v_t, toI32(v_b.length), toI32(v_e.length), toI32(v_d.length))), v_d);
+    if (of.why.length > 0) {
+      return t.fail("[P-WINDOW] the same for data and a stream that lie between other bytes (R-ZLIB, R-UNZLIB)", `sample ${i + 1} of 100 (len(d) = ${toI32(v_d.length)}, len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, level = ${v_level}): ${of.why}`);
+    }
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-WINDOW] the same for data and a stream that lie between other bytes (R-ZLIB, R-UNZLIB)", `sample ${i + 1} of 100 (len(d) = ${toI32(v_d.length)}, len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, level = ${v_level}): ${why}`);
+    }
+  }
+  return t.pass("[P-WINDOW] the same for data and a stream that lie between other bytes (R-ZLIB, R-UNZLIB) — 100 samples");
 };
 
 /**
@@ -1774,13 +2226,19 @@ const clause_P_FLIP_HEADER = (t: Suite): boolean => {
     const v_d: u8[] = unhex(r_d);
     const v_bit: i32 = r_bit;
     const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = isNullBytes(plain_zlibDecompress(of, flipBit(plain_zlibCompress(of, v_d, v_level), v_bit), 70000));
+    const v_e: u8[] = u.get(plain_zlibCompress(of, v_d, 0, toI32(v_d.length), v_level));
+    const holds: boolean = isNullBytes(plain_zlibDecompress(of, flipBit(v_e, v_bit), 0, toI32(v_e.length), 70000));
     if (of.why.length > 0) {
       return t.fail("[P-FLIP-HEADER] any one bit of the header flipped is refused, since no power of two is a multiple of 31 (R-CHECK, R-FCHECK)", `sample ${i + 1} of 37 (len(d) = ${toI32(v_d.length)}, bit = ${v_bit}, level = ${v_level}): ${of.why}`);
     }
-    if (!holds) {
-      return t.fail("[P-FLIP-HEADER] any one bit of the header flipped is refused, since no power of two is a multiple of 31 (R-CHECK, R-FCHECK)", `sample ${i + 1} of 37 (len(d) = ${toI32(v_d.length)}, bit = ${v_bit}, level = ${v_level}): the assertion is false`);
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-FLIP-HEADER] any one bit of the header flipped is refused, since no power of two is a multiple of 31 (R-CHECK, R-FCHECK)", `sample ${i + 1} of 37 (len(d) = ${toI32(v_d.length)}, bit = ${v_bit}, level = ${v_level}): ${why}`);
     }
   }
   return t.pass("[P-FLIP-HEADER] any one bit of the header flipped is refused, since no power of two is a multiple of 31 (R-CHECK, R-FCHECK) — 37 samples");
@@ -2006,21 +2464,26 @@ const clause_P_FLIP_DATA = (t: Suite): boolean => {
     const r_n: i32 = table_n[i];
     const v_d: u8[] = unhex(r_d);
     const v_n: i32 = r_n;
+    const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const v_e: u8[] = plain_zlibCompress(of, v_d, 0);
-    const holds: boolean = isNullBytes(plain_zlibDecompress(of, flipBit(v_e, wrappingAdd(56, remI32(v_n, wrappingSub(wrappingMul(8, toI32(v_e.length)), 56)))), 70000));
+    const v_e: u8[] = u.get(plain_zlibCompress(of, v_d, 0, toI32(v_d.length), 0));
+    const holds: boolean = isNullBytes(plain_zlibDecompress(of, flipBit(v_e, wrappingAdd(56, remI32(v_n, wrappingSub(wrappingMul(8, toI32(v_e.length)), 56)))), 0, toI32(v_e.length), 70000));
     if (of.why.length > 0) {
       return t.fail("[P-FLIP-DATA] any one bit of stored data or of its checksum flipped is refused (R-CHECK, R-ADLER)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}): ${of.why}`);
     }
-    if (!holds) {
-      return t.fail("[P-FLIP-DATA] any one bit of stored data or of its checksum flipped is refused (R-CHECK, R-ADLER)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}): the assertion is false`);
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-FLIP-DATA] any one bit of stored data or of its checksum flipped is refused (R-CHECK, R-ADLER)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}): ${why}`);
     }
   }
   return t.pass("[P-FLIP-DATA] any one bit of stored data or of its checksum flipped is refused (R-CHECK, R-ADLER) — 200 samples");
 };
 
 /**
- * every proper prefix of a stream is refused
+ * every proper prefix of a stream is refused, whether the array ends there or holds the rest past the window
  *
  * R-ZLIB-TRUNCATED — rfc1950-zlib §5, MUST:
  *   zlibDecompress MUST return null for a stream that ends before its
@@ -2238,17 +2701,23 @@ const clause_P_CUT = (t: Suite): boolean => {
     const v_d: u8[] = unhex(r_d);
     const v_n: i32 = r_n;
     const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const v_e: u8[] = plain_zlibCompress(of, v_d, v_level);
-    const holds: boolean = isNullBytes(plain_zlibDecompress(of, sliceBytes(v_e, 0, remI32(v_n, toI32(v_e.length))), 70000));
+    const v_e: u8[] = u.get(plain_zlibCompress(of, v_d, 0, toI32(v_d.length), v_level));
+    const v_k: i32 = remI32(v_n, toI32(v_e.length));
+    const holds: boolean = (isNullBytes(plain_zlibDecompress(of, sliceBytes(v_e, 0, v_k), 0, v_k, 70000)) && isNullBytes(plain_zlibDecompress(of, v_e, 0, v_k, 70000)));
     if (of.why.length > 0) {
-      return t.fail("[P-CUT] every proper prefix of a stream is refused (R-ZLIB-TRUNCATED)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${of.why}`);
+      return t.fail("[P-CUT] every proper prefix of a stream is refused, whether the array ends there or holds the rest past the window (R-ZLIB-TRUNCATED)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${of.why}`);
     }
-    if (!holds) {
-      return t.fail("[P-CUT] every proper prefix of a stream is refused (R-ZLIB-TRUNCATED)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): the assertion is false`);
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-CUT] every proper prefix of a stream is refused, whether the array ends there or holds the rest past the window (R-ZLIB-TRUNCATED)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${why}`);
     }
   }
-  return t.pass("[P-CUT] every proper prefix of a stream is refused (R-ZLIB-TRUNCATED) — 200 samples");
+  return t.pass("[P-CUT] every proper prefix of a stream is refused, whether the array ends there or holds the rest past the window (R-ZLIB-TRUNCATED) — 200 samples");
 };
 
 /**
@@ -2348,13 +2817,19 @@ const clause_P_TRAILING = (t: Suite): boolean => {
     const v_d: u8[] = unhex(r_d);
     const v_t: u8[] = unhex(r_t);
     const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = isNullBytes(plain_zlibDecompress(of, concatBytes(plain_zlibCompress(of, v_d, v_level), v_t), 70000));
+    const v_e: u8[] = concatBytes(u.get(plain_zlibCompress(of, v_d, 0, toI32(v_d.length), v_level)), v_t);
+    const holds: boolean = isNullBytes(plain_zlibDecompress(of, v_e, 0, toI32(v_e.length), 70000));
     if (of.why.length > 0) {
       return t.fail("[P-TRAILING] any bytes after the checksum are refused (R-ZLIB-TRAILING, R-APPENDED)", `sample ${i + 1} of 37 (len(d) = ${toI32(v_d.length)}, len(t) = ${toI32(v_t.length)}, level = ${v_level}): ${of.why}`);
     }
-    if (!holds) {
-      return t.fail("[P-TRAILING] any bytes after the checksum are refused (R-ZLIB-TRAILING, R-APPENDED)", `sample ${i + 1} of 37 (len(d) = ${toI32(v_d.length)}, len(t) = ${toI32(v_t.length)}, level = ${v_level}): the assertion is false`);
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-TRAILING] any bytes after the checksum are refused (R-ZLIB-TRAILING, R-APPENDED)", `sample ${i + 1} of 37 (len(d) = ${toI32(v_d.length)}, len(t) = ${toI32(v_t.length)}, level = ${v_level}): ${why}`);
     }
   }
   return t.pass("[P-TRAILING] any bytes after the checksum are refused (R-ZLIB-TRAILING, R-APPENDED) — 37 samples");
@@ -2579,13 +3054,19 @@ const clause_P_LIMIT = (t: Suite): boolean => {
     const v_d: u8[] = unhex(r_d);
     const v_n: i32 = r_n;
     const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = isNullBytes(plain_zlibDecompress(of, plain_zlibCompress(of, v_d, v_level), remI32(v_n, toI32(v_d.length))));
+    const v_e: u8[] = u.get(plain_zlibCompress(of, v_d, 0, toI32(v_d.length), v_level));
+    const holds: boolean = isNullBytes(plain_zlibDecompress(of, v_e, 0, toI32(v_e.length), remI32(v_n, toI32(v_d.length))));
     if (of.why.length > 0) {
       return t.fail("[P-LIMIT] a limit any amount short of the data is refused (R-ZLIB-LIMIT)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${of.why}`);
     }
-    if (!holds) {
-      return t.fail("[P-LIMIT] a limit any amount short of the data is refused (R-ZLIB-LIMIT)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): the assertion is false`);
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-LIMIT] a limit any amount short of the data is refused (R-ZLIB-LIMIT)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${why}`);
     }
   }
   return t.pass("[P-LIMIT] a limit any amount short of the data is refused (R-ZLIB-LIMIT) — 200 samples");
@@ -2635,6 +3116,11 @@ export const main = (): i32 => {
   ran = `${ran}${clause_LIMIT_MAX(t) ? "1" : "0"}`;
   ran = `${ran}${clause_TRAILING(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_PAST_OUT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_WINDOW(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_WINDOW_CUT_1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_WINDOW_CUT_2(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_WINDOW_CUT_3(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_WINDOW_CUT_4(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_HEADER_0(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_HEADER_1(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_HEADER_2(t) ? "1" : "0"}`;
@@ -2642,6 +3128,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROUND_TRIP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROUND_TRIP_MATCHES(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_WINDOW(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_FLIP_HEADER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_FLIP_DATA(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_CUT(t) ? "1" : "0"}`;

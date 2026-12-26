@@ -55,15 +55,15 @@ must hold whatever it picks.</t>
       <name>Interface</name>
       <sourcecode type="ts-interface"><![CDATA[
 // module: nish/compress/deflate
-export const deflateCompress = (src: u8[] /* window */, out: u8[] /* out 2 * src.length + 64 */, level: i32): u8[] | null
-export const deflateDecompress = (src: u8[] /* window */, out: u8[] /* out 70000 */, limit: i32): u8[] | null
+export const deflateCompress = (src: u8[], off: i32, len: i32, out: u8[] /* out 2 * src.length + 64 */, level: i32): u8[] | null
+export const deflateDecompress = (src: u8[], off: i32, len: i32, out: u8[] /* out 70000 + 4 * src.length */, limit: i32): u8[] | null
 ]]></sourcecode>
       <t>Each function answers the index one past the last byte it wrote, or a
 negative code. The contract reads every negative code as <tt>null</tt>; the title of
 a row names the code nish answers. tests/link/std_compress and
-tests/link/compress_compress_window compare answers with the constants by
-name, so they hold which code is answered and not the number it stands for;
-DEFLATE_ERR_SYMBOL is the one std_compress compares as a number, -6.</t>
+tests/link/compress_compress_window hold which code is answered, by the
+constants' names, and tests/link/std_compress_sweep prints a sum over the
+numbers.</t>
     </section>
     <section anchor="compress">
       <name>Compressing</name>
@@ -83,23 +83,23 @@ bytes in fewer bytes than the run has.</t>
 // samples: 31
 forall (n: i32 /* 65520..65550 */) =>
   {
-    const e = deflateCompress(zeros(n), 0)
+    const e = deflateCompress(zeros(n), 0, n, 0)
     const size = unwrap(e).length
-    return e !== null && ((n <= 65535 && size === n + 5) || (n > 65535 && size === n + 10)) && unwrap(deflateDecompress(unwrap(e), n)) === zeros(n)
+    return e !== null && ((n <= 65535 && size === n + 5) || (n > 65535 && size === n + 10)) && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, n)) === zeros(n)
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
 // P-STORED-LARGE covers R-DEFLATE-STORED — the same framing at the third block
 // samples: 8
-forall (n: i32 /* 131071..131078 */) => unwrap(deflateCompress(zeros(n), 0)).length === n + 15
+forall (n: i32 /* 131071..131078 */) => unwrap(deflateCompress(zeros(n), 0, n, 0)).length === n + 15
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
 // P-RUN covers R-DEFLATE, R-DEFLATE-RUN — a run shrinks at every level above 0, and comes back
 forall (c: i32 /* 0..255 */, n: i32 /* 64..20000 */, level: i32 /* 1..9 */) =>
   {
     const d = fill(c, n)
-    const e = deflateCompress(d, level)
-    return e !== null && unwrap(e).length < n && unwrap(deflateDecompress(unwrap(e), n)) === d
+    const e = deflateCompress(d, 0, d.length, level)
+    return e !== null && unwrap(e).length < n && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, n)) === d
   }
 ]]></sourcecode>
     </section>
@@ -108,7 +108,7 @@ forall (c: i32 /* 0..255 */, n: i32 /* 64..20000 */, level: i32 /* 1..9 */) =>
       <t anchor="R-DEFLATE-LEVEL">deflateCompress <bcp14>MUST</bcp14> return null for a level outside 0 to 9.</t>
       <sourcecode type="ts-property"><![CDATA[
 // P-LEVEL covers R-DEFLATE-LEVEL — every level outside 0 to 9 is refused
-forall (d: u8[] /* 0..64 */, level: i32 /* -2147483648..2147483647 */) => deflateCompress(d, level) === null where level < 0 || level > 9
+forall (d: u8[] /* 0..64 */, level: i32 /* -2147483648..2147483647 */) => deflateCompress(d, 0, d.length, level) === null where level < 0 || level > 9
 ]]></sourcecode>
     </section>
     <section anchor="decompress">
@@ -145,15 +145,19 @@ the length of its data.</t>
       <sourcecode type="ts-property"><![CDATA[
 // P-EMPTY covers R-DEFLATE, R-INFLATE — an empty window comes back empty at every level, whatever block type carries it
 // samples: 10
-forall (level: i32 /* 0..9 */) => unwrap(deflateDecompress(unwrap(deflateCompress(zeros(0), level)), 0)) === zeros(0)
+forall (level: i32 /* 0..9 */) =>
+  {
+    const e = unwrap(deflateCompress(zeros(0), 0, 0, level))
+    return unwrap(deflateDecompress(e, 0, e.length, 0)) === zeros(0)
+  }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
 // P-ROUND-TRIP covers R-DEFLATE, R-INFLATE, R-FULL-RANGE — what deflateCompress writes at any level, deflateDecompress reads back within a limit of exactly its length
 // samples: 200
 forall (d: u8[] /* 0..2048 */, level: i32 /* 0..9 */) =>
   {
-    const e = deflateCompress(d, level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+    const e = deflateCompress(d, 0, d.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, d.length)) === d
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -162,8 +166,8 @@ forall (d: u8[] /* 0..2048 */, level: i32 /* 0..9 */) =>
 forall (d: u8[] /* 1..2048 */, n: i32 /* 0..32000 */, level: i32 /* 0..9 */) =>
   {
     const m = d.concat(fill(d.length % 256, n)).concat(d).concat(d.slice(0, d.length % 97))
-    const e = deflateCompress(m, level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), m.length)) === m
+    const e = deflateCompress(m, 0, m.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, m.length)) === m
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -171,8 +175,8 @@ forall (d: u8[] /* 1..2048 */, n: i32 /* 0..32000 */, level: i32 /* 0..9 */) =>
 // samples: 200
 forall (t: string /* 0..4096 "aaaabbcd e" */, level: i32 /* 0..9 */) =>
   {
-    const e = deflateCompress(utf8(t), level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), t.length)) === utf8(t)
+    const e = deflateCompress(utf8(t), 0, t.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, t.length)) === utf8(t)
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -181,8 +185,8 @@ forall (t: string /* 0..4096 "aaaabbcd e" */, level: i32 /* 0..9 */) =>
 forall (a: i32 /* 0..2 */, b: i32 /* 3..4 */, n: i32 /* 1..40 */, m: i32 /* 1..600 */, level: i32 /* 1..9 */) =>
   {
     const d = fill(a, n).concat(fill(b, 1)).concat(fill(a, m))
-    const e = deflateCompress(d, level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+    const e = deflateCompress(d, 0, d.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, d.length)) === d
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -194,8 +198,8 @@ forall (s: string /* 10..14 "abcdefgh" */, u: string /* 4..60 "abcdefgh" */, c: 
     const y = utf8(u)
     const z = fill(c, 1)
     const d = x.concat(y).concat(x).concat(z).concat(y).concat(x).concat(z).concat(x).concat(y).concat(zeros(300))
-    const e = deflateCompress(d, level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+    const e = deflateCompress(d, 0, d.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, d.length)) === d
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -206,8 +210,8 @@ forall (a: i32 /* 1..15 */, b: i32 /* 1..15 */, c: i32 /* 1..255 */, n: i32 /* 3
     const x = zeros(n).concat(fill(a, 1)).concat(fill(c, 2))
     const y = zeros(n).concat(fill(b * 16, 1)).concat(fill(c, 2))
     const d = x.concat(y).concat(y).concat(x).concat(y).concat(zeros(300))
-    const e = deflateCompress(d, level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+    const e = deflateCompress(d, 0, d.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, d.length)) === d
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -216,8 +220,8 @@ forall (a: i32 /* 1..15 */, b: i32 /* 1..15 */, c: i32 /* 1..255 */, n: i32 /* 3
 forall (s: string /* 4000..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, t: string /* 4000..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, u: string /* 4000..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, v: string /* 4000..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, w: string /* 4000..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, level: i32 /* 1..9 */) =>
   {
     const d = utf8(s).concat(utf8(t)).concat(utf8(u)).concat(utf8(v)).concat(utf8(w))
-    const e = deflateCompress(d, level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+    const e = deflateCompress(d, 0, d.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, d.length)) === d
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -227,22 +231,22 @@ forall (s: string /* 4096..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTU
   {
     const p = utf8(s).concat(utf8(t)).concat(zeros(24600))
     const d = p.concat(p).concat(r)
-    const e0 = deflateCompress(d, level)
-    const e1 = deflateCompress(d.slice(1, d.length), level)
-    const e2 = deflateCompress(d.slice(2, d.length), level)
-    const e3 = deflateCompress(d.slice(3, d.length), level)
-    const e4 = deflateCompress(d.slice(4, d.length), level)
-    const e5 = deflateCompress(d.slice(5, d.length), level)
-    const e6 = deflateCompress(d.slice(13, d.length), level)
-    const e7 = deflateCompress(d.slice(14, d.length), level)
-    return e0 !== null && unwrap(deflateDecompress(unwrap(e0), d.length)) === d &&
-      e1 !== null && unwrap(deflateDecompress(unwrap(e1), d.length)) === d.slice(1, d.length) &&
-      e2 !== null && unwrap(deflateDecompress(unwrap(e2), d.length)) === d.slice(2, d.length) &&
-      e3 !== null && unwrap(deflateDecompress(unwrap(e3), d.length)) === d.slice(3, d.length) &&
-      e4 !== null && unwrap(deflateDecompress(unwrap(e4), d.length)) === d.slice(4, d.length) &&
-      e5 !== null && unwrap(deflateDecompress(unwrap(e5), d.length)) === d.slice(5, d.length) &&
-      e6 !== null && unwrap(deflateDecompress(unwrap(e6), d.length)) === d.slice(13, d.length) &&
-      e7 !== null && unwrap(deflateDecompress(unwrap(e7), d.length)) === d.slice(14, d.length)
+    const e0 = deflateCompress(d, 0, d.length, level)
+    const e1 = deflateCompress(d, 1, d.length - 1, level)
+    const e2 = deflateCompress(d, 2, d.length - 2, level)
+    const e3 = deflateCompress(d, 3, d.length - 3, level)
+    const e4 = deflateCompress(d, 4, d.length - 4, level)
+    const e5 = deflateCompress(d, 5, d.length - 5, level)
+    const e6 = deflateCompress(d, 13, d.length - 13, level)
+    const e7 = deflateCompress(d, 14, d.length - 14, level)
+    return e0 !== null && unwrap(deflateDecompress(unwrap(e0), 0, unwrap(e0).length, d.length)) === d &&
+      e1 !== null && unwrap(deflateDecompress(unwrap(e1), 0, unwrap(e1).length, d.length)) === d.slice(1, d.length) &&
+      e2 !== null && unwrap(deflateDecompress(unwrap(e2), 0, unwrap(e2).length, d.length)) === d.slice(2, d.length) &&
+      e3 !== null && unwrap(deflateDecompress(unwrap(e3), 0, unwrap(e3).length, d.length)) === d.slice(3, d.length) &&
+      e4 !== null && unwrap(deflateDecompress(unwrap(e4), 0, unwrap(e4).length, d.length)) === d.slice(4, d.length) &&
+      e5 !== null && unwrap(deflateDecompress(unwrap(e5), 0, unwrap(e5).length, d.length)) === d.slice(5, d.length) &&
+      e6 !== null && unwrap(deflateDecompress(unwrap(e6), 0, unwrap(e6).length, d.length)) === d.slice(13, d.length) &&
+      e7 !== null && unwrap(deflateDecompress(unwrap(e7), 0, unwrap(e7).length, d.length)) === d.slice(14, d.length)
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -251,8 +255,8 @@ forall (s: string /* 4096..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTU
 forall (s: string /* 400..400 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, level: i32 /* 1..9 */) =>
   {
     const d = utf8(s).concat(zeros(24600)).concat(utf8(s))
-    const e = deflateCompress(d, level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+    const e = deflateCompress(d, 0, d.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, d.length)) === d
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -261,8 +265,8 @@ forall (s: string /* 400..400 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVW
 forall (s: string /* 4096..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, t: string /* 4096..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, u: string /* 4096..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" */, level: i32 /* 4..9 */) =>
   {
     const d = utf8(s).concat(utf8("d;m<I,6<a;0.0<H,v:R(H;4<p<i<x;F.a;i;I.h<p;g.D<n<Z;d,N<n;O.y:v.N<P.2;z;5;7&T;H<G;X.6;R<k)G:g;1<0:j;O;9<l;y;t<v)B<j<B.i<z.u<t;Z<g<J;g;E<r<s;H.W,F.r<o;A;S&i.S;J;Q;b.M<J<W;m(n,m<z<L<c<P<O<b<V;q,S<U:E<I<d:V<X<3<0;o,1<j;M:u<c;S:m<g:i<S<I*6<l:W;9%f(R<5;3:D;O:s.9:n.k;0;u<S;0:r<2;5.H<K<e;A<5<A.Q:U,c;D<Q;3,h<O:S*U:r*8<6;b;n<A<v<q,I<U,z:L<H;V:7<5:m:B*X;i<k<Y<3,C,3*D<w<y:N<q<N;L<E.C:W<E<K;v<t<k;x<M;O*3.E.o:X;N<Q<K)4<i.R<7:t<3:n<1,0;t;a;Y,3;b<m;d<u;I<0<C:e<A,E<1;T<s<L.K;j<M<X;y<U!e.O.L;C<r;P;f;F;E.Z;Y<6(p;j;K:2<9;2<o:T<7;3<N<S*z(A;p<n.J:d;q;Q*p<8<N:U<B<h:z;z<9<s:p<o<d,H<4<f<M.8<R<d;y:T.B;o<G<x<8;F<e<T<D&V<u<p.I<W<g;P:J<I:f<d<8.w:W.v;R)7<M:x<Y:w;x(Y:8<8,O;r;Z:E.5<b;c<v.1;a.w;Q<l<k:N;c,b<W.9<0,w:R<3;K<z:e;6,x)h;7;M<6<e:o<m<a,S:z<f*G;2;r*L;o;d;H:H;6.z;B<6,Y<D<V.x;9;l<H<C<8:B;8:0.3;P,C:k:F<i:2;w;j)b:q;O<1<7<E;q<2<h<G:5<V<y<Z<F<T,U:Z<A;u,K<P;T:Y:q<Q,u<Q:a;z.L*c<a<U<n<Q.c%1<v;B;7.F<P:w<H:9)h:Q;8<y;X;W;V<o.O:I<b<2:9<B<H<6<Z:5;y.Y<h;f<f<r&N:h:0;e;j*K,p<g<4:M<g)5;M;U<6<F<W:M;8;8.a<7<Y;6<K:R;J<u:v<E<B;p;R(V.p*U.I;X<X(4*h*m.e<B<t<7.D:3;6;k<T.K<P<b<q;5<1:Q,F:n,5<r:T:d<X<L:j<5.Z:B<Z.C*9:C<Y.O)t;s;k;P<t.E;a<N<k<C<Q<d<D<s.4;p.b:Y<X:m;4;J*7<C<q<D)k<R;U;J.C;X%F*9.2:O*l;n#K<q:t:i.m;l;A)7*4)5,G.p,Z<q<9:g<U;0,M*a<s,e:I:t;W<a<t<c:Q<f;z*T<l,L.f:O&z;U,C;g<O<A:k;V;7<G<t<U<i<O;L;r<0<1<x:A<w:H<y<1<n<I;e<i<3<u<y<r<C;G<a:c<J<w;o:a<4;S;S<H<A<z;s<V:k<8<i;0<0<N.T:u;f:v)z:2:8:D<p:6<z<D;N;h<T;7)Y<L;w<j<c<F;1<R;N<B<B:l<N*E<J:O<T:J;m<f:A;M,W.V,")).concat(utf8(t)).concat(utf8(u))
-    const e = deflateCompress(d, level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+    const e = deflateCompress(d, 0, d.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, d.length)) === d
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -271,8 +275,34 @@ forall (s: string /* 4096..4096 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTU
 forall (p: string /* 2734..2734 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrst" */, q: string /* 2699..2699 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrs" */, r: string /* 2664..2664 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqr" */, s: string /* 2663..2663 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqr" */, t: string /* 1882..1882 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTmnopqr" */, u: string /* 1811..1811 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTmnop" */, v: string /* 1740..1740 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTnp" */, w: string /* 107..107 "n" */, level: i32 /* 4..9 */) =>
   {
     const d = utf8(p).concat(utf8(q)).concat(utf8(r)).concat(utf8(s)).concat(utf8(t)).concat(utf8(u)).concat(utf8(v)).concat(utf8(w)).concat(xor(utf8("#%&')*+-./1235679:;=>?ABCEFGIJKMNOQRSUVWYZ[]^_abcefgi"), fill(128, 53)))
-    const e = deflateCompress(d, level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+    const e = deflateCompress(d, 0, d.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, d.length)) === d
+  }
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-ROUND-TRIP-MANY-LONG-AGAIN covers R-DEFLATE, R-INFLATE — the same for eight of those texts, each too far from the last to match it: the codes of one block are not counted in the next
+// samples: 2
+forall (p: string /* 2734..2734 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrst" */, q: string /* 2699..2699 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrs" */, r: string /* 2664..2664 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqr" */, s: string /* 2663..2663 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqr" */, t: string /* 1882..1882 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTmnopqr" */, u: string /* 1811..1811 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTmnop" */, v: string /* 1740..1740 "#%&()+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTnp" */, w: string /* 107..107 "n" */, level: i32 /* 4..9 */) =>
+  {
+    const m = utf8(p).concat(utf8(q)).concat(utf8(r)).concat(utf8(s)).concat(utf8(t)).concat(utf8(u)).concat(utf8(v)).concat(utf8(w)).concat(xor(utf8("#%&')*+-./1235679:;=>?ABCEFGIJKMNOQRSUVWYZ[]^_abcefgi"), fill(128, 53)))
+    const h = m.concat(zeros(33000))
+    const f = h.concat(h).concat(h).concat(h)
+    const d = f.concat(f)
+    const e = deflateCompress(d, 0, d.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, d.length)) === d
+  }
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-ROUND-TRIP-MANY-BLOCKS covers R-DEFLATE, R-INFLATE — the same for a text of sixteen letters long enough for several blocks, which must not add up one another's symbols
+// samples: 2
+forall (a: string /* 4096..4096 "abcdefghijklmnop" */, b: string /* 4096..4096 "abcdefghijklmnop" */, c: string /* 4096..4096 "abcdefghijklmnop" */, f: string /* 4096..4096 "abcdefghijklmnop" */, g: string /* 4096..4096 "abcdefghijklmnop" */, h: string /* 4096..4096 "abcdefghijklmnop" */, i: string /* 4096..4096 "abcdefghijklmnop" */, j: string /* 4096..4096 "abcdefghijklmnop" */, k: string /* 4096..4096 "abcdefghijklmnop" */, level: i32 /* 1..3 */) =>
+  {
+    const p = utf8(a).concat(utf8(b)).concat(utf8(c)).concat(utf8(f)).concat(utf8(g)).concat(utf8(h)).concat(utf8(i)).concat(utf8(j)).concat(utf8(k))
+    const d = p.concat(p).concat(p).concat(p).concat(p)
+    const e = deflateCompress(d, 0, d.length, level)
+    const l = deflateCompress(d, 0, d.length, level + 3)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, d.length)) === d &&
+      l !== null && unwrap(deflateDecompress(unwrap(l), 0, unwrap(l).length, d.length)) === d
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -284,8 +314,8 @@ forall (s: string /* 3..24 "abcdefgh" */, c: i32 /* 0..127 */, level: i32 /* 1..
     const lo = x.concat(fill(c, 1))
     const hi = x.concat(fill(c + 128, 1))
     const d = lo.concat(hi).concat(hi).concat(lo)
-    const e = deflateCompress(d, level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+    const e = deflateCompress(d, 0, d.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, d.length)) === d
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -297,8 +327,8 @@ forall (r: u8[] /* 4096..4096 */, level: i32 /* 4..9 */) =>
     const m1 = m0.concat(r.slice(2525, 2556)).concat(r.slice(2497, 2524)).concat(r.slice(2473, 2496)).concat(r.slice(2453, 2472)).concat(r.slice(2435, 2452)).concat(r.slice(2419, 2434)).concat(r.slice(2405, 2418)).concat(r.slice(2393, 2404))
     const m2 = m1.concat(r.slice(3001, 3116)).concat(r.slice(2901, 3000)).concat(r.slice(2817, 2900)).concat(r.slice(2749, 2816)).concat(r.slice(2689, 2748)).concat(r.slice(2637, 2688)).concat(r.slice(2593, 2636)).concat(r.slice(2557, 2592))
     const m3 = m2.concat(r.slice(3837, 4095)).concat(r.slice(3609, 3836)).concat(r.slice(3413, 3608)).concat(r.slice(3249, 3412)).concat(r.slice(3117, 3248))
-    const e = deflateCompress(m3, level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), m3.length)) === m3
+    const e = deflateCompress(m3, 0, m3.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, m3.length)) === m3
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -315,8 +345,8 @@ forall (r: u8[] /* 4096..4096 */, level: i32 /* 1..9 */) =>
     const m6 = m5.concat(r.slice(307, 1076)).concat(r.slice(307, 327)).concat(r.slice(404, 1428)).concat(r.slice(404, 424)).concat(r.slice(501, 1526)).concat(r.slice(501, 521)).concat(r.slice(598, 2134)).concat(r.slice(598, 618)).concat(r.slice(695, 2232)).concat(r.slice(695, 715))
     const m7 = m6.concat(r.slice(792, 2840)).concat(r.slice(792, 812)).concat(r.slice(889, 2938)).concat(r.slice(889, 909)).concat(r.slice(86, 3158)).concat(r.slice(86, 106)).concat(r.slice(183, 3256)).concat(r.slice(183, 203))
     const x = m7.concat(zeros(300))
-    const e = deflateCompress(x, level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), x.length)) === x
+    const e = deflateCompress(x, 0, x.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, x.length)) === x
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -325,8 +355,8 @@ forall (r: u8[] /* 4096..4096 */, level: i32 /* 1..9 */) =>
 forall (s: string /* 600..600 "789:;<=>?@ABCDEF" */, c: i32 /* 206..211 */, level: i32 /* 1..9 */) =>
   {
     const x = utf8(s).concat(fill(c, 1))
-    const e = deflateCompress(x, level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), x.length)) === x
+    const e = deflateCompress(x, 0, x.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, x.length)) === x
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -336,8 +366,8 @@ forall (s: string /* 258..258 "abcdefghijklmnop" */, n: i32 /* 256..258 */, leve
   {
     const r = utf8(s)
     const x = r.slice(0, n).concat(r.slice(0, 20)).concat(zeros(300))
-    const e = deflateCompress(x, level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), x.length)) === x
+    const e = deflateCompress(x, 0, x.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, x.length)) === x
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -347,8 +377,8 @@ forall (s: string /* 4..24 "abcdefgh" */, level: i32 /* 1..9 */) =>
   {
     const x = utf8(s)
     const d = x.concat(zeros(32768 - x.length)).concat(x).concat(fill(1, 300))
-    const e = deflateCompress(d, level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+    const e = deflateCompress(d, 0, d.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, d.length)) === d
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -358,8 +388,8 @@ forall (s: string /* 4..12 "abcdefgh" */, c: i32 /* 0..255 */, level: i32 /* 1..
   {
     const x = utf8(s)
     const d = x.concat(fill(c, 8)).concat(x).concat(fill(255 - c, 8)).concat(zeros(300))
-    const e = deflateCompress(d, level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+    const e = deflateCompress(d, 0, d.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, d.length)) === d
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -376,19 +406,58 @@ forall (a: i32 /* 2..127 */, b: i32 /* 2..127 */, level: i32 /* 1..9 */) =>
     const m = x.concat(y).concat(x).concat(fill(128, 1)).concat(x).concat(y).concat(x).concat(zeros(1))
     const n = h.concat(x).concat(y).concat(l).concat(x).concat(y)
     const d = g.concat(k).concat(m).concat(n)
-    const e = deflateCompress(d, level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+    const e = deflateCompress(d, 0, d.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, d.length)) === d
   }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
-// P-WINDOW-END covers R-DEFLATE, R-INFLATE — the same for data whose last match would go on into the bytes after the window: the checks put "ZZZ" there
+// P-WINDOW-END covers R-DEFLATE, R-INFLATE — the same for data whose last match would go on into the bytes after the window
 // samples: 200
 forall (t: string /* 0..40 "abZ" */, n: i32 /* 1..12 */, level: i32 /* 0..9 */) =>
   {
     const s = fill(120, n).concat(utf8(t))
     const d = s.concat(utf8("ZZZ")).concat(s)
-    const e = deflateCompress(d, level)
-    return e !== null && unwrap(deflateDecompress(unwrap(e), d.length)) === d
+    const e = deflateCompress(d.concat(utf8("ZZZ")), 0, d.length, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), 0, unwrap(e).length, d.length)) === d
+  }
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-WINDOW covers R-DEFLATE, R-INFLATE — the same for data and a stream that lie between other bytes
+// samples: 100
+forall (d: u8[] /* 0..256 */, a: u8[] /* 0..8 */, b: u8[] /* 0..8 */, level: i32 /* 0..9 */) =>
+  {
+    const s = a.concat(d).concat(b)
+    const e = unwrap(deflateCompress(s, a.length, d.length, level))
+    const t = b.concat(e).concat(a)
+    return unwrap(deflateDecompress(t, b.length, e.length, d.length)) === d
+  }
+]]></sourcecode>
+      <t anchor="R-DEFLATE-WINDOW">deflateCompress and deflateDecompress <bcp14>MUST</bcp14> return null for a window that does not lie
+inside <tt>src</tt>.</t>
+      <sourcecode type="ts-property"><![CDATA[
+// P-WINDOW-OUTSIDE covers R-DEFLATE-WINDOW — a window that starts before the array, ends after it, or has a negative length is refused
+// samples: 40
+forall (d: u8[] /* 1..256 */, n: i32 /* 1..2147483647 */, level: i32 /* 0..9 */) =>
+  {
+    const e = unwrap(deflateCompress(d, 0, d.length, level))
+    const c = deflateCompress(d, 0 - n, d.length, level) === null &&
+      deflateCompress(d, -1, d.length, level) === null &&
+      deflateCompress(d, 0, d.length + 1, level) === null &&
+      deflateCompress(d, 1, d.length, level) === null &&
+      deflateCompress(d, 0, 0 - n, level) === null &&
+      deflateCompress(d, 0, -1, level) === null &&
+      deflateCompress(d, d.length + 1, 0, level) === null &&
+      deflateCompress(d, 1, 2147483647, level) === null &&
+      deflateCompress(d, 2147483647, 2147483647, level) === null
+    return c && deflateDecompress(e, 0 - n, e.length, 70000) === null &&
+      deflateDecompress(e, -1, e.length, 70000) === null &&
+      deflateDecompress(e, 0, e.length + 1, 70000) === null &&
+      deflateDecompress(e, 1, e.length, 70000) === null &&
+      deflateDecompress(e, 0, 0 - n, 70000) === null &&
+      deflateDecompress(e, 0, -1, 70000) === null &&
+      deflateDecompress(e, e.length + 1, 0, 70000) === null &&
+      deflateDecompress(e, 1, 2147483647, 70000) === null &&
+      deflateDecompress(e, 2147483647, 2147483647, 70000) === null
   }
 ]]></sourcecode>
     </section>
@@ -427,12 +496,14 @@ literal/length codes or more than 30 distance codes.</t>
       <t anchor="R-INFLATE-TRUNCATED">deflateDecompress <bcp14>MUST</bcp14> return null for a stream that ends before its final
 block does.</t>
       <sourcecode type="ts-property"><![CDATA[
-// P-CUT covers R-INFLATE-TRUNCATED — every proper prefix of a stream is refused
+// P-CUT covers R-INFLATE-TRUNCATED — every proper prefix of a stream is refused, whether the array ends there or holds the rest past the window
 // samples: 200
 forall (d: u8[] /* 0..256 */, n: i32 /* 0..4095 */, level: i32 /* 0..9 */) =>
   {
-    const e = unwrap(deflateCompress(d.concat(d), level))
-    return deflateDecompress(e.slice(0, n % e.length), 70000) === null
+    const x = d.concat(d)
+    const e = unwrap(deflateCompress(x, 0, x.length, level))
+    const k = n % e.length
+    return deflateDecompress(e.slice(0, k), 0, k, 70000) === null && deflateDecompress(e, 0, k, 70000) === null
   }
 ]]></sourcecode>
     </section>
@@ -445,7 +516,11 @@ are any.</t>
 block.</t>
       <sourcecode type="ts-property"><![CDATA[
 // P-TRAILING covers R-INFLATE-TRAILING — any bytes after the final block are refused
-forall (d: u8[] /* 0..256 */, t: u8[] /* 1..16 */, level: i32 /* 0..9 */) => deflateDecompress(unwrap(deflateCompress(d, level)).concat(t), 70000) === null
+forall (d: u8[] /* 0..256 */, t: u8[] /* 1..16 */, level: i32 /* 0..9 */) =>
+  {
+    const e = unwrap(deflateCompress(d, 0, d.length, level)).concat(t)
+    return deflateDecompress(e, 0, e.length, 70000) === null
+  }
 ]]></sourcecode>
     </section>
     <section anchor="limit">
@@ -458,7 +533,8 @@ its limit. Every stream holds more than a negative limit.</t>
 forall (d: u8[] /* 1..1024 */, n: i32 /* 0..4095 */, level: i32 /* 0..9 */) =>
   {
     const m = d.concat(d)
-    return deflateDecompress(unwrap(deflateCompress(m, level)), n % m.length) === null
+    const e = unwrap(deflateCompress(m, 0, m.length, level))
+    return deflateDecompress(e, 0, e.length, n % m.length) === null
   }
 ]]></sourcecode>
     </section>
@@ -470,12 +546,10 @@ forall (d: u8[] /* 1..1024 */, n: i32 /* 0..4095 */, level: i32 /* 0..9 */) =>
     <section anchor="out-of-scope">
       <name>Out of Scope</name>
       <t>This contract tests deflateCompress and deflateDecompress; every other export
-of nish/compress/deflate is declared out of scope below. Three answers are
+of nish/compress/deflate is declared out of scope below. Two answers are
 out of its reach. The <tt>/* out */</tt> form always gives an output with room to
-spare, and the <tt>/* window */</tt> form always gives a window inside its array, so
-DEFLATE_NO_ROOM, DEFLATE_ERR_WINDOW for a bad window and the end of <tt>out</tt>
-as a limit are left to tests/link/std_compress, tests/link/compress_compress_window and
-tests/link/compress_decompress_window.</t>
+spare, so DEFLATE_NO_ROOM and the end of <tt>out</tt> as a limit are left to
+tests/link/std_compress and tests/link/compress_decompress_window.</t>
       <t>Out of scope: DEFLATE_STORE, a constant a vector or property cannot call; it is the level 0 of the STORE rows</t>
       <t>Out of scope: DEFLATE_FAST, a constant a vector or property cannot call; it is level 1, which P-RUN and P-ROUND-TRIP draw</t>
       <t>Out of scope: DEFLATE_DEFAULT, a constant a vector or property cannot call; it is level 6, which P-RUN and P-ROUND-TRIP draw</t>
@@ -489,7 +563,7 @@ tests/link/compress_decompress_window.</t>
       <t>Out of scope: DEFLATE_ERR_DISTANCE, a constant a vector or property cannot call; the DISTANCE-FAR rows name it</t>
       <t>Out of scope: DEFLATE_ERR_OUTPUT_LIMIT, a constant a vector or property cannot call; the LIMIT rows name it</t>
       <t>Out of scope: DEFLATE_ERR_TRAILING, a constant a vector or property cannot call; row TRAILING names it</t>
-      <t>Out of scope: DEFLATE_ERR_WINDOW, a constant a vector or property cannot call; row LIMIT-NEG names it, and the window form never passes a bad window</t>
+      <t>Out of scope: DEFLATE_ERR_WINDOW, a constant a vector or property cannot call; row LIMIT-NEG names it, and P-WINDOW-OUTSIDE meets it</t>
       <t>Out of scope: DEFLATE_ERR_LEVEL, a constant a vector or property cannot call; the LEVEL rows name it</t>
       <t>Out of scope: INFLATE_DONE, a constant a vector or property cannot call; an answer of Inflater.inflate</t>
       <t>Out of scope: INFLATE_NEED_INPUT, a constant a vector or property cannot call; an answer of Inflater.inflate</t>
@@ -524,7 +598,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">STORE-ONE</td>
             <td align="left">
-              <tt>deflateCompress("a", 0)</tt></td>
+              <tt>deflateCompress("a", 0, 1, 0)</tt></td>
             <td align="left">
               <tt>[01 01 00 fe ff 61]</tt></td>
             <td align="left">R-DEFLATE, R-DEFLATE-STORED, R-LEN</td>
@@ -535,7 +609,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">STORE-HELLO</td>
             <td align="left">
-              <tt>deflateCompress("hello", 0)</tt></td>
+              <tt>deflateCompress("hello", 0, 5, 0)</tt></td>
             <td align="left">
               <tt>[01 05 00 fa ff 68 65 6c 6c 6f]</tt></td>
             <td align="left">R-DEFLATE, R-DEFLATE-STORED, R-LEN</td>
@@ -546,7 +620,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">STORE-ZEROES</td>
             <td align="left">
-              <tt>deflateCompress([00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 0)</tt></td>
+              <tt>deflateCompress([00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 0, 20, 0)</tt></td>
             <td align="left">
               <tt>[01 14 00 eb ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00]</tt></td>
             <td align="left">R-DEFLATE-STORED</td>
@@ -557,7 +631,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LEVEL-NEG</td>
             <td align="left">
-              <tt>deflateCompress("hello", Level = -1)</tt></td>
+              <tt>deflateCompress("hello", 0, 5, Level = -1)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-DEFLATE-LEVEL</td>
@@ -568,7 +642,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LEVEL-10</td>
             <td align="left">
-              <tt>deflateCompress("hello", Level = 10)</tt></td>
+              <tt>deflateCompress("hello", 0, 5, Level = 10)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-DEFLATE-LEVEL</td>
@@ -579,7 +653,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">STORED</td>
             <td align="left">
-              <tt>deflateDecompress([01 05 00 fa ff 68 65 6c 6c 6f], 70000)</tt></td>
+              <tt>deflateDecompress([01 05 00 fa ff 68 65 6c 6c 6f], 0, 10, 70000)</tt></td>
             <td align="left">
               <tt>"hello"</tt></td>
             <td align="left">R-INFLATE, R-LEN</td>
@@ -590,7 +664,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">STORED-EMPTY</td>
             <td align="left">
-              <tt>deflateDecompress([01 00 00 ff ff], 70000)</tt></td>
+              <tt>deflateDecompress([01 00 00 ff ff], 0, 5, 70000)</tt></td>
             <td align="left">
               <tt>[]</tt></td>
             <td align="left">R-INFLATE, R-LEN</td>
@@ -601,7 +675,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">STORED-TWO</td>
             <td align="left">
-              <tt>deflateDecompress([00 01 00 fe ff 61 01 01 00 fe ff 62], 70000)</tt></td>
+              <tt>deflateDecompress([00 01 00 fe ff 61 01 01 00 fe ff 62], 0, 12, 70000)</tt></td>
             <td align="left">
               <tt>"ab"</tt></td>
             <td align="left">R-INFLATE, R-FINAL</td>
@@ -612,7 +686,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">STORED-AFTER-FIXED</td>
             <td align="left">
-              <tt>deflateDecompress([4a 04 04 01 00 fe ff 62], 70000)</tt></td>
+              <tt>deflateDecompress([4a 04 04 01 00 fe ff 62], 0, 8, 70000)</tt></td>
             <td align="left">
               <tt>"ab"</tt></td>
             <td align="left">R-INFLATE, R-FINAL</td>
@@ -623,7 +697,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">STORED-PADDING</td>
             <td align="left">
-              <tt>deflateDecompress([f9 01 00 fe ff 62], 70000)</tt></td>
+              <tt>deflateDecompress([f9 01 00 fe ff 62], 0, 6, 70000)</tt></td>
             <td align="left">
               <tt>"b"</tt></td>
             <td align="left">R-INFLATE</td>
@@ -634,7 +708,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">FIXED-EMPTY</td>
             <td align="left">
-              <tt>deflateDecompress([03 00], 70000)</tt></td>
+              <tt>deflateDecompress([03 00], 0, 2, 70000)</tt></td>
             <td align="left">
               <tt>[]</tt></td>
             <td align="left">R-INFLATE</td>
@@ -645,7 +719,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">FIXED-HELLO</td>
             <td align="left">
-              <tt>deflateDecompress([cb 48 cd c9 c9 57 c8 40 27 01], 70000)</tt></td>
+              <tt>deflateDecompress([cb 48 cd c9 c9 57 c8 40 27 01], 0, 10, 70000)</tt></td>
             <td align="left">
               <tt>"hello hello hello hello"</tt></td>
             <td align="left">R-INFLATE, R-OVERLAP</td>
@@ -656,7 +730,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">FIXED-LITERALS</td>
             <td align="left">
-              <tt>deflateDecompress([63 e8 9f f0 1f 00], 70000)</tt></td>
+              <tt>deflateDecompress([63 e8 9f f0 1f 00], 0, 6, 70000)</tt></td>
             <td align="left">
               <tt>[00 8f 90 ff]</tt></td>
             <td align="left">R-INFLATE</td>
@@ -667,7 +741,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">OVERLAP-1</td>
             <td align="left">
-              <tt>deflateDecompress([4b 04 02 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 04 02 00], 0, 4, 70000)</tt></td>
             <td align="left">
               <tt>"aaaa"</tt></td>
             <td align="left">R-INFLATE, R-OVERLAP</td>
@@ -678,7 +752,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LEN-258</td>
             <td align="left">
-              <tt>deflateDecompress([4b 1c 05 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 1c 05 00], 0, 4, 70000)</tt></td>
             <td align="left">
               <tt>259 × 61</tt></td>
             <td align="left">R-INFLATE, R-OVERLAP</td>
@@ -689,7 +763,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LEN-257</td>
             <td align="left">
-              <tt>deflateDecompress([4b 1c f1 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 1c f1 00 00], 0, 5, 70000)</tt></td>
             <td align="left">
               <tt>258 × 61</tt></td>
             <td align="left">R-INFLATE, R-OVERLAP</td>
@@ -700,7 +774,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LEN-10-11</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 42 40 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 42 40 00], 0, 5, 70000)</tt></td>
             <td align="left">
               <tt>"abababababab"</tt></td>
             <td align="left">R-INFLATE</td>
@@ -711,7 +785,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LEN-11</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 42 82 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 42 82 00], 0, 5, 70000)</tt></td>
             <td align="left">
               <tt>"ababababababa"</tt></td>
             <td align="left">R-INFLATE</td>
@@ -722,7 +796,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DIST-5</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 4e 49 4d 03 12 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 4e 49 4d 03 12 00], 0, 9, 70000)</tt></td>
             <td align="left">
               <tt>"abcdefbcd"</tt></td>
             <td align="left">R-INFLATE</td>
@@ -733,7 +807,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DIST-6</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 4e 49 4d 03 92 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 4e 49 4d 03 92 00], 0, 9, 70000)</tt></td>
             <td align="left">
               <tt>"abcdefabc"</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE</td>
@@ -744,7 +818,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DIST-32768</td>
             <td align="left">
-              <tt>deflateDecompress([4b 64 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 f0 fe 7f 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 64 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 f0 fe 7f 00], 0, 213, 70000)</tt></td>
             <td align="left">
               <tt>concat([61], 32767 × 00, [61 00 00])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE</td>
@@ -755,7 +829,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LENGTHS</td>
             <td align="left">
-              <tt>deflateDecompress([4b 04 82 24 10 48 06 83 14 08 48 85 82 34 18 48 87 83 0c 04 c8 44 02 59 28 20 1b 0d e4 60 80 5c 2c 20 0f 07 c8 c7 03 0a 08 80 42 22 40 11 09 a0 98 0c 50 42 01 28 a5 02 28 a3 01 28 a7 03 a8 18 00 50 39 08 40 d5 10 00 89 c3 00 24 8d 00 90 3c 0a 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 04 82 24 10 48 06 83 14 08 48 85 82 34 18 48 87 83 0c 04 c8 44 02 59 28 20 1b 0d e4 60 80 5c 2c 20 0f 07 c8 c7 03 0a 08 80 42 22 40 11 09 a0 98 0c 50 42 01 28 a5 02 28 a3 01 28 a7 03 a8 18 00 50 39 08 40 d5 10 00 89 c3 00 24 8d 00 90 3c 0a 00], 0, 82, 70000)</tt></td>
             <td align="left">
               <tt>concat(4 × 61, 5 × 62, 6 × 63, 7 × 64, 8 × 65, 9 × 66, 10 × 67, 11 × 68, 12 × 69, 14 × 6a, 16 × 6b, 18 × 6c, 20 × 6d, 24 × 6e, 28 × 6f, 32 × 70, 36 × 71, 44 × 72, 52 × 73, 60 × 74, 68 × 75, 84 × 76, 100 × 77, 116 × 78, 132 × 79, 164 × 7a, 196 × 61, 228 × 62, 259 × 63)</tt></td>
             <td align="left">R-INFLATE, R-OVERLAP, R-FULL-RANGE</td>
@@ -766,7 +840,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-33</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 2a 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 2a 00 00], 0, 37, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 30 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -777,7 +851,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-49</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 6a 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 6a 00 00], 0, 53, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 46 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -788,7 +862,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-65</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 1a 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 1a 00 00], 0, 69, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 62 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -799,7 +873,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-97</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 5a 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 5a 00 00], 0, 101, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 94 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -810,7 +884,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-129</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 3a 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 3a 00 00], 0, 133, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 126 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -821,7 +895,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-193</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 7a 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 7a 00 00], 0, 197, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 190 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -832,7 +906,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-257</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 06 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 60 00 06 00 00], 0, 261, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 254 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -843,7 +917,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-385</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 18 05 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c c0 08 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c c0 08 00 00], 0, 133, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 382 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -854,7 +928,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-513</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 18 05 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c c0 04 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 0c c0 04 00 00], 0, 261, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 510 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -865,7 +939,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-769</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 80 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 01 98 01 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 80 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 81 01 98 01 00], 0, 260, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 766 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -876,7 +950,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-1025</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 00 0b 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 00 0b 00 00], 0, 260, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 1022 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -887,7 +961,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-1537</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 00 ac 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 c0 00 ac 00 00], 0, 259, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 1534 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -898,7 +972,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-2049</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 b0 01 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 b0 01 00 00], 0, 259, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 2046 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -909,7 +983,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-3073</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 00 3b 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 00 3b 00 00], 0, 257, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 3070 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -920,7 +994,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-4097</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 70 00 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 70 00 00 00], 0, 256, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 4094 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -931,7 +1005,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-6145</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 70 02 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 70 02 00 00], 0, 253, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 6142 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -942,7 +1016,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-8193</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 70 01 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 70 01 00 00], 0, 250, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 8190 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -953,7 +1027,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-12289</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 70 03 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 70 03 00 00], 0, 244, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 12286 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -964,7 +1038,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-16385</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 f0 00 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 f0 00 00 00], 0, 238, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 16382 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -975,7 +1049,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-24577</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 f0 02 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 66 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 01 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 03 f0 02 00 00], 0, 226, 70000)</tt></td>
             <td align="left">
               <tt>concat([61 62 63], 24574 × 00, [61 62 63])</tt></td>
             <td align="left">R-INFLATE, R-DISTANCE, R-FULL-RANGE</td>
@@ -986,7 +1060,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCES-2-TO-16</td>
             <td align="left">
-              <tt>deflateDecompress([f3 0a 25 02 e6 57 b5 12 81 58 f8 a5 54 89 c0 9a 26 f6 5e a1 44 10 7e 91 29 f9 55 ad 44 90 c5 75 9d 2c fc 52 aa 44 50 1c c2 72 9a 26 f6 5e a1 44 d0 ba 16 ce 7e 91 29 f9 55 ad 44 30 82 62 33 8a eb 3a 59 f8 a5 54 89 60 95 37 f5 72 08 cb 69 9a d8 7b 85 12 c1 e4 11 57 d2 b5 70 f6 8b 4c c9 af 6a 25 82 6d 68 e3 1e 14 9b 51 5c d7 c9 c2 2f a5 4a 04 27 2c 31 a7 bc a9 97 43 58 4e d3 c4 de 2b 94 08 5e 75 1b 23 8f b8 92 ae 85 b3 5f 64 4a 7e 55 2b 11 5c 01 69 35 43 1b f7 a0 d8 8c e2 ba 4e 16 7e 29 55 22 f8 06 86 46 c6 26 a6 66 e6 16 96 00], 70000)</tt></td>
+              <tt>deflateDecompress([f3 0a 25 02 e6 57 b5 12 81 58 f8 a5 54 89 c0 9a 26 f6 5e a1 44 10 7e 91 29 f9 55 ad 44 90 c5 75 9d 2c fc 52 aa 44 50 1c c2 72 9a 26 f6 5e a1 44 d0 ba 16 ce 7e 91 29 f9 55 ad 44 30 82 62 33 8a eb 3a 59 f8 a5 54 89 60 95 37 f5 72 08 cb 69 9a d8 7b 85 12 c1 e4 11 57 d2 b5 70 f6 8b 4c c9 af 6a 25 82 6d 68 e3 1e 14 9b 51 5c d7 c9 c2 2f a5 4a 04 27 2c 31 a7 bc a9 97 43 58 4e d3 c4 de 2b 94 08 5e 75 1b 23 8f b8 92 ae 85 b3 5f 64 4a 7e 55 2b 11 5c 01 69 35 43 1b f7 a0 d8 8c e2 ba 4e 16 7e 29 55 22 f8 06 86 46 c6 26 a6 66 e6 16 96 00], 0, 177, 70000)</tt></td>
             <td align="left">
               <tt>[4a 55 4a 55 4a 55 4a 55 4a 55 4a 55 4a 55 4a 55 4a 55 4a 55 4a 55 4a 55 4a 55 4a 55 4a 55 4a 55 4a 55 4a 55 4a 6f 7a 85 6f 7a 85 6f 7a 85 6f 7a 85 6f 7a 85 6f 7a 85 6f 7a 85 6f 7a 85 6f 7a 85 6f 7a 85 6f 7a 85 6f 7a 85 6f 7a 04 0f 1a 25 04 0f 1a 25 04 0f 1a 25 04 0f 1a 25 04 0f 1a 25 04 0f 1a 25 04 0f 1a 25 04 0f 1a 25 04 0f 1a 25 04 0f 1a 29 34 3f 4a 55 29 34 3f 4a 55 29 34 3f 4a 55 29 34 3f 4a 55 29 34 3f 4a 55 29 34 3f 4a 55 29 34 3f 4a 55 29 34 3f 4a 55 4e 59 64 6f 7a 85 4e 59 64 6f 7a 85 4e 59 64 6f 7a 85 4e 59 64 6f 7a 85 4e 59 64 6f 7a 85 4e 59 64 6f 7a 85 4e 59 64 6f 7a 73 7e 89 04 0f 1a 25 73 7e 89 04 0f 1a 25 73 7e 89 04 0f 1a 25 73 7e 89 04 0f 1a 25 73 7e 89 04 0f 1a 25 73 7e 89 04 0f 1a 25 08 13 1e 29 34 3f 4a 55 08 13 1e 29 34 3f 4a 55 08 13 1e 29 34 3f 4a 55 08 13 1e 29 34 3f 4a 55 08 13 1e 29 34 3f 4a 55 08 13 1e 2d 38 43 4e 59 64 6f 7a 85 2d 38 43 4e 59 64 6f 7a 85 2d 38 43 4e 59 64 6f 7a 85 2d 38 43 4e 59 64 6f 7a 85 2d 38 43 4e 59 64 6f 7a 52 5d 68 73 7e 89 04 0f 1a 25 52 5d 68 73 7e 89 04 0f 1a 25 52 5d 68 73 7e 89 04 0f 1a 25 52 5d 68 73 7e 89 04 0f 1a 25 52 5d 68 73 7e 77 82 8d 08 13 1e 29 34 3f 4a 55 77 82 8d 08 13 1e 29 34 3f 4a 55 77 82 8d 08 13 1e 29 34 3f 4a 55 77 82 8d 08 13 1e 29 34 3f 4a 55 77 82 0c 17 22 2d 38 43 4e 59 64 6f 7a 85 0c 17 22 2d 38 43 4e 59 64 6f 7a 85 0c 17 22 2d 38 43 4e 59 64 6f 7a 85 0c 17 22 2d 38 43 4e 59 64 6f 7a 31 3c 47 52 5d 68 73 7e 89 04 0f 1a 25 31 3c 47 52 5d 68 73 7e 89 04 0f 1a 25 31 3c 47 52 5d 68 73 7e 89 04 0f 1a 25 31 3c 47 52 5d 68 73 7e 89 56 61 6c 77 82 8d 08 13 1e 29 34 3f 4a 55 56 61 6c 77 82 8d 08 13 1e 29 34 3f 4a 55 56 61 6c 77 82 8d 08 13 1e 29 34 3f 4a 55 56 61 6c 77 82 8d 08 7b 86 01 0c 17 22 2d 38 43 4e 59 64 6f 7a 85 7b 86 01 0c 17 22 2d 38 43 4e 59 64 6f 7a 85 7b 86 01 0c 17 22 2d 38 43 4e 59 64 6f 7a 85 7b 86 01 0c 17 10 1b 26 31 3c 47 52 5d 68 73 7e 89 04 0f 1a 25 10 1b 26 31 3c 47 52 5d 68 73 7e 89 04 0f 1a 25 10 1b 26 31 3c 47 52 5d 68 73 7e 89 04 0f 1a 25 10 1b 26 30 31 32 33 34 35 36 37 38 39]</tt></td>
             <td align="left">R-INFLATE, R-OVERLAP, R-DISTANCE</td>
@@ -997,7 +1071,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DYNAMIC-TEXT</td>
             <td align="left">
-              <tt>deflateDecompress([6d 8e 31 0e c0 30 08 03 bf c2 d7 18 2c 65 40 aa 14 d4 a1 bf 6f 12 20 21 6d 06 06 1b e3 43 0b 44 48 0b 48 ef 0a 79 48 9b d6 66 5c 15 66 67 0d 5e 31 b6 59 11 5f 58 32 a5 c2 1f a0 bd 3d d0 e6 ee 75 01 70 95 11 23 98 2a fe 14 fe fc d1 6b 37 e3 f4 14 62 ba 97 51 f3 cf c3 ca af 5f], 70000)</tt></td>
+              <tt>deflateDecompress([6d 8e 31 0e c0 30 08 03 bf c2 d7 18 2c 65 40 aa 14 d4 a1 bf 6f 12 20 21 6d 06 06 1b e3 43 0b 44 48 0b 48 ef 0a 79 48 9b d6 66 5c 15 66 67 0d 5e 31 b6 59 11 5f 58 32 a5 c2 1f a0 bd 3d d0 e6 ee 75 01 70 95 11 23 98 2a fe 14 fe fc d1 6b 37 e3 f4 14 62 ba 97 51 f3 cf c3 ca af 5f], 0, 92, 70000)</tt></td>
             <td align="left">
               <tt>"shell she surely sells shore she sells shore sea surely sea sea she sells surely shore surely sea surely shell sells shore shell she sells sea she sells sea sea sells sells surely sea shore shell sea surely shell sea shore surely she shore surely surely shell sells she she shell surely sea shell she shell surely sea she sells "</tt></td>
             <td align="left">R-INFLATE</td>
@@ -1008,7 +1082,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DYNAMIC-AFTER-FIXED</td>
             <td align="left">
-              <tt>deflateDecompress([4a 06 34 0c 16 24 00 00 00 00 da aa ff 47 98 b8 01], 70000)</tt></td>
+              <tt>deflateDecompress([4a 06 34 0c 16 24 00 00 00 00 da aa ff 47 98 b8 01], 0, 17, 70000)</tt></td>
             <td align="left">
               <tt>"cababa"</tt></td>
             <td align="left">R-INFLATE, R-FINAL</td>
@@ -1019,7 +1093,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">FIXED-AFTER-DYNAMIC</td>
             <td align="left">
-              <tt>deflateDecompress([0c 83 05 09 00 00 00 80 b6 ea ff 11 26 6e 4b 06 00], 70000)</tt></td>
+              <tt>deflateDecompress([0c 83 05 09 00 00 00 80 b6 ea ff 11 26 6e 4b 06 00], 0, 17, 70000)</tt></td>
             <td align="left">
               <tt>"ababac"</tt></td>
             <td align="left">R-INFLATE, R-FINAL</td>
@@ -1030,7 +1104,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">STORED-EMPTY-AT-LIMIT</td>
             <td align="left">
-              <tt>deflateDecompress([4a 04 04 00 00 ff ff], 1)</tt></td>
+              <tt>deflateDecompress([4a 04 04 00 00 ff ff], 0, 7, 1)</tt></td>
             <td align="left">
               <tt>"a"</tt></td>
             <td align="left">R-INFLATE, R-FINAL, R-INFLATE-LIMIT</td>
@@ -1041,7 +1115,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DYNAMIC-15-BITS</td>
             <td align="left">
-              <tt>deflateDecompress([0d ef 01 92 24 49 92 24 cb 9e 95 88 45 cd 23 ab 67 df 3f fd 01 3e 21 b1 a8 79 64 f5 ec fb 1f 77 ef fb fd fd fb ef 7f ff f7 ff fe bf ff 1f ee de f7 fb fb f7 df ff fe ef ff fd 7f ff 3f dc bd ef f7 f7 ef bf ff fd df ff fb ff fe 7f b8 7b df ef ef df 7f ff fb bf ff f7 ff fd ff 70 f7 be df df bf ff fe f7 7f ff ef ff fb ff e1 ee 7d bf bf 7f ff fd ef ff fe df ff f7 ff c3 dd fb 7e 7f ff fe fb df ff fd bf ff ef ff 87 bb f7 fd fe fe fd f7 bf ff fb 7f ff df ff 0f 77 ef fb fd fd fb ef 7f ff f7 ff fe bf ff 1f ee de f7 fb fb f7 df ff fe ef ff fd 7f ff 3f dc bd ef f7 f7 ef bf ff fd df ff fb ff fe 7f b8 7b df ef ef df 7f ff fb bf ff f7 ff fd ff 70 f7 be df df bf ff fe f7 7f ff ef ff fb ff e1 ee 7d bf bf 7f ff fd ef ff fe df ff f7 ff c3 dd fb 7e 7f ff fe fb df ff fd bf ff ef ff 87 bb f7 fd fe fe fd f7 bf ff fb 7f ff df ff 0f 77 ef fb fd fd fb ef 7f ff f7 ff fe bf ff 1f ee de f7 fb fb f7 df ff fe ef ff fd 7f ff 3f 62 ad 5d f7 7a be 3e bf 7e fc f5 c7 bf fe e1 bf fe c3 ff fa 1f fc 5f ff 07 ff af ff 07 fe bf fe 3f f0 ff eb ff 07 d0 ff 1f f8 ff 03], 334)</tt></td>
+              <tt>deflateDecompress([0d ef 01 92 24 49 92 24 cb 9e 95 88 45 cd 23 ab 67 df 3f fd 01 3e 21 b1 a8 79 64 f5 ec fb 1f 77 ef fb fd fd fb ef 7f ff f7 ff fe bf ff 1f ee de f7 fb fb f7 df ff fe ef ff fd 7f ff 3f dc bd ef f7 f7 ef bf ff fd df ff fb ff fe 7f b8 7b df ef ef df 7f ff fb bf ff f7 ff fd ff 70 f7 be df df bf ff fe f7 7f ff ef ff fb ff e1 ee 7d bf bf 7f ff fd ef ff fe df ff f7 ff c3 dd fb 7e 7f ff fe fb df ff fd bf ff ef ff 87 bb f7 fd fe fe fd f7 bf ff fb 7f ff df ff 0f 77 ef fb fd fd fb ef 7f ff f7 ff fe bf ff 1f ee de f7 fb fb f7 df ff fe ef ff fd 7f ff 3f dc bd ef f7 f7 ef bf ff fd df ff fb ff fe 7f b8 7b df ef ef df 7f ff fb bf ff f7 ff fd ff 70 f7 be df df bf ff fe f7 7f ff ef ff fb ff e1 ee 7d bf bf 7f ff fd ef ff fe df ff f7 ff c3 dd fb 7e 7f ff fe fb df ff fd bf ff ef ff 87 bb f7 fd fe fe fd f7 bf ff fb 7f ff df ff 0f 77 ef fb fd fd fb ef 7f ff f7 ff fe bf ff 1f ee de f7 fb fb f7 df ff fe ef ff fd 7f ff 3f 62 ad 5d f7 7a be 3e bf 7e fc f5 c7 bf fe e1 bf fe c3 ff fa 1f fc 5f ff 07 ff af ff 07 fe bf fe 3f f0 ff eb ff 07 d0 ff 1f f8 ff 03], 0, 347, 334)</tt></td>
             <td align="left">
               <tt>"abcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoabcdefghijklmnoaaaababacbacdbacedbafacegedbhedbiedbjdbakcballmnmoabnbcdodefadef"</tt></td>
             <td align="left">R-INFLATE, R-FULL-RANGE</td>
@@ -1052,7 +1126,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DYNAMIC-9-TO-14-BITS</td>
             <td align="left">
-              <tt>deflateDecompress([0d e0 01 92 24 49 92 24 cb 9e 95 58 d4 3c 33 ab 67 df 3b fd 01 88 90 dd fb 7e 7f fe fe fb ef 7f ff f7 ff fe bf ff 3f ec de f7 fb f3 f7 df 7f ff fb bf ff f7 ff fd ff 61 f7 be df 9f bf ff fe fb df ff fd bf ff ef ff 0f bb f7 fd fe fc fd f7 df ff fe ef ff fd 7f ff 7f d8 bd ef f7 e7 ef bf ff fe f7 7f ff ef ff fb ff c3 ee 7d bf 3f 7f ff fd f7 bf ff fb 7f ff df ff 1f 76 ef fb fd f9 fb ef bf ff fd df ff fb ff fe ff b0 7b df ef cf df 7f ff fd ef ff fe df ff f7 ff e7 ff ff ff fe df ff fd ef bf 7f 7f ff fc be 77 43], 70000)</tt></td>
+              <tt>deflateDecompress([0d e0 01 92 24 49 92 24 cb 9e 95 58 d4 3c 33 ab 67 df 3b fd 01 88 90 dd fb 7e 7f fe fe fb ef 7f ff f7 ff fe bf ff 3f ec de f7 fb f3 f7 df 7f ff fb bf ff f7 ff fd ff 61 f7 be df 9f bf ff fe fb df ff fd bf ff ef ff 0f bb f7 fd fe fc fd f7 df ff fe ef ff fd 7f ff 7f d8 bd ef f7 e7 ef bf ff fe f7 7f ff ef ff fb ff c3 ee 7d bf 3f 7f ff fd f7 bf ff fb 7f ff df ff 1f 76 ef fb fd f9 fb ef bf ff fd df ff fb ff fe ff b0 7b df ef cf df 7f ff fd ef ff fe df ff f7 ff e7 ff ff ff fe df ff fd ef bf 7f 7f ff fc be 77 43], 0, 170, 70000)</tt></td>
             <td align="left">
               <tt>"abcdefghijklmnooooabcdefghijklmnooooabcdefghijklmnooooabcdefghijklmnooooabcdefghijklmnooooabcdefghijklmnooooabcdefghijklmnooooabcdefghijklmnooooonmlkjihgfedcba"</tt></td>
             <td align="left">R-INFLATE, R-FULL-RANGE</td>
@@ -1063,7 +1137,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DYNAMIC-NO-DISTANCE</td>
             <td align="left">
-              <tt>deflateDecompress([05 c0 01 09 00 00 00 80 a0 ad fe 3f 21 02], 70000)</tt></td>
+              <tt>deflateDecompress([05 c0 01 09 00 00 00 80 a0 ad fe 3f 21 02], 0, 14, 70000)</tt></td>
             <td align="left">
               <tt>"a"</tt></td>
             <td align="left">R-INFLATE, R-NO-DISTANCE</td>
@@ -1074,7 +1148,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DYNAMIC-ONE-DISTANCE</td>
             <td align="left">
-              <tt>deflateDecompress([0d c0 01 09 00 00 00 80 a0 ad fe 3f 51 5a], 70000)</tt></td>
+              <tt>deflateDecompress([0d c0 01 09 00 00 00 80 a0 ad fe 3f 51 5a], 0, 14, 70000)</tt></td>
             <td align="left">
               <tt>"aaaa"</tt></td>
             <td align="left">R-INFLATE, R-ONE-DISTANCE</td>
@@ -1085,7 +1159,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DYNAMIC-CROSS</td>
             <td align="left">
-              <tt>deflateDecompress([0d 83 05 09 00 00 00 80 b6 ea ff 11 26 6e], 70000)</tt></td>
+              <tt>deflateDecompress([0d 83 05 09 00 00 00 80 b6 ea ff 11 26 6e], 0, 14, 70000)</tt></td>
             <td align="left">
               <tt>"ababa"</tt></td>
             <td align="left">R-INFLATE, R-REPEAT-CROSSES</td>
@@ -1096,7 +1170,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DYNAMIC-MAX</td>
             <td align="left">
-              <tt>deflateDecompress([ed dd 01 09 00 00 00 80 a0 ad fe 3f 51 47 04 00 00 00 00 00 00 c0 02], 70000)</tt></td>
+              <tt>deflateDecompress([ed dd 01 09 00 00 00 80 a0 ad fe 3f 51 47 04 00 00 00 00 00 00 c0 02], 0, 23, 70000)</tt></td>
             <td align="left">
               <tt>"aaaa"</tt></td>
             <td align="left">R-INFLATE, R-CODE-COUNT</td>
@@ -1107,7 +1181,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DYNAMIC-ONLY-END</td>
             <td align="left">
-              <tt>deflateDecompress([05 e0 81 08 00 00 00 00 20 f8 5b 1f], 70000)</tt></td>
+              <tt>deflateDecompress([05 e0 81 08 00 00 00 00 20 f8 5b 1f], 0, 12, 70000)</tt></td>
             <td align="left">
               <tt>[]</tt></td>
             <td align="left">R-INFLATE, R-CODE-SET</td>
@@ -1118,7 +1192,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DYNAMIC-TWICE</td>
             <td align="left">
-              <tt>deflateDecompress([04 e0 01 90 24 49 92 24 49 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 b1 a8 79 64 f5 ec fd 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 20 b6 7b df ef ef df 7f ff fb bf ff f7 ff fd ff fe ff 0a 06 03 08 00 00 00 80 00 00 00 00 00 00 00 00 00 00 00 00 38 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 7c 6c], 70000)</tt></td>
+              <tt>deflateDecompress([04 e0 01 90 24 49 92 24 49 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 b1 a8 79 64 f5 ec fd 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 20 b6 7b df ef ef df 7f ff fb bf ff f7 ff fd ff fe ff 0a 06 03 08 00 00 00 80 00 00 00 00 00 00 00 00 00 00 00 00 38 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 7c 6c], 0, 197, 70000)</tt></td>
             <td align="left">
               <tt>"abcdefghijklmnoabc"</tt></td>
             <td align="left">R-INFLATE, R-FINAL, R-CODE-SET</td>
@@ -1129,7 +1203,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LIMIT-EXACT</td>
             <td align="left">
-              <tt>deflateDecompress([ed c1 01 01 00 00 00 80 90 fe af ee 08 0a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6a], 65536)</tt></td>
+              <tt>deflateDecompress([ed c1 01 01 00 00 00 80 90 fe af ee 08 0a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6a], 0, 78, 65536)</tt></td>
             <td align="left">
               <tt>65536 × 00</tt></td>
             <td align="left">R-INFLATE-LIMIT</td>
@@ -1140,7 +1214,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LIMIT-1024</td>
             <td align="left">
-              <tt>deflateDecompress([ed c1 01 01 00 00 00 80 90 fe af ee 08 0a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6a], 1024)</tt></td>
+              <tt>deflateDecompress([ed c1 01 01 00 00 00 80 90 fe af ee 08 0a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6a], 0, 78, 1024)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-LIMIT</td>
@@ -1151,7 +1225,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LIMIT-MAX</td>
             <td align="left">
-              <tt>deflateDecompress([4b 04 02 00], 2147483647)</tt></td>
+              <tt>deflateDecompress([4b 04 02 00], 0, 4, 2147483647)</tt></td>
             <td align="left">
               <tt>"aaaa"</tt></td>
             <td align="left">R-INFLATE-LIMIT</td>
@@ -1162,7 +1236,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LIMIT-STORED</td>
             <td align="left">
-              <tt>deflateDecompress([01 05 00 fa ff 68 65 6c 6c 6f], 4)</tt></td>
+              <tt>deflateDecompress([01 05 00 fa ff 68 65 6c 6c 6f], 0, 10, 4)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-LIMIT</td>
@@ -1173,7 +1247,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LIMIT-LITERAL</td>
             <td align="left">
-              <tt>deflateDecompress([cb 48 cd c9 c9 07 00], 4)</tt></td>
+              <tt>deflateDecompress([cb 48 cd c9 c9 07 00], 0, 7, 4)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-LIMIT</td>
@@ -1184,7 +1258,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LIMIT-MATCH</td>
             <td align="left">
-              <tt>deflateDecompress([4b 04 02 00], 3)</tt></td>
+              <tt>deflateDecompress([4b 04 02 00], 0, 4, 3)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-LIMIT</td>
@@ -1195,7 +1269,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LIMIT-NEG</td>
             <td align="left">
-              <tt>deflateDecompress([03 00], -1)</tt></td>
+              <tt>deflateDecompress([03 00], 0, 2, -1)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-LIMIT</td>
@@ -1206,7 +1280,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">CUT-EMPTY</td>
             <td align="left">
-              <tt>deflateDecompress([], 70000)</tt></td>
+              <tt>deflateDecompress([], 0, 0, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-TRUNCATED</td>
@@ -1217,7 +1291,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">CUT-STORED-LEN</td>
             <td align="left">
-              <tt>deflateDecompress([01 05 00 fa], 70000)</tt></td>
+              <tt>deflateDecompress([01 05 00 fa], 0, 4, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-TRUNCATED</td>
@@ -1228,7 +1302,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">CUT-STORED-DATA</td>
             <td align="left">
-              <tt>deflateDecompress([01 05 00 fa ff 68 65], 70000)</tt></td>
+              <tt>deflateDecompress([01 05 00 fa ff 68 65], 0, 7, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-TRUNCATED</td>
@@ -1239,7 +1313,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">CUT-STORED-LAST</td>
             <td align="left">
-              <tt>deflateDecompress([01 05 00 fa ff 68 65 6c 6c], 70000)</tt></td>
+              <tt>deflateDecompress([01 05 00 fa ff 68 65 6c 6c], 0, 9, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-TRUNCATED</td>
@@ -1250,7 +1324,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">CUT-FIXED</td>
             <td align="left">
-              <tt>deflateDecompress([cb 00], 70000)</tt></td>
+              <tt>deflateDecompress([cb 00], 0, 2, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-TRUNCATED</td>
@@ -1261,7 +1335,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">CUT-END</td>
             <td align="left">
-              <tt>deflateDecompress([3b 71 e2 c4 89 13 27 4e 00], 70000)</tt></td>
+              <tt>deflateDecompress([3b 71 e2 c4 89 13 27 4e 00], 0, 9, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-TRUNCATED</td>
@@ -1272,7 +1346,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">CUT-LENGTH-BITS</td>
             <td align="left">
-              <tt>deflateDecompress([3b 31 02], 70000)</tt></td>
+              <tt>deflateDecompress([3b 31 02], 0, 3, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-TRUNCATED</td>
@@ -1283,7 +1357,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">CUT-LENGTH-EXTRA</td>
             <td align="left">
-              <tt>deflateDecompress([4b 1c 01], 70000)</tt></td>
+              <tt>deflateDecompress([4b 1c 01], 0, 3, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-TRUNCATED</td>
@@ -1294,7 +1368,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">CUT-DISTANCE-EXTRA</td>
             <td align="left">
-              <tt>deflateDecompress([4b 04 16], 70000)</tt></td>
+              <tt>deflateDecompress([4b 04 16], 0, 3, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-TRUNCATED</td>
@@ -1305,7 +1379,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">CUT-NO-FINAL</td>
             <td align="left">
-              <tt>deflateDecompress([ca 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([ca 00 00], 0, 3, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-TRUNCATED</td>
@@ -1316,7 +1390,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">CUT-DYNAMIC-COUNTS</td>
             <td align="left">
-              <tt>deflateDecompress([0d 83 05], 70000)</tt></td>
+              <tt>deflateDecompress([0d 83 05], 0, 3, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-TRUNCATED</td>
@@ -1327,7 +1401,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">CUT-DYNAMIC-LENGTHS</td>
             <td align="left">
-              <tt>deflateDecompress([0d 83 05 09 00 00 00 80], 70000)</tt></td>
+              <tt>deflateDecompress([0d 83 05 09 00 00 00 80], 0, 8, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-TRUNCATED</td>
@@ -1338,7 +1412,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">CUT-DYNAMIC-DATA</td>
             <td align="left">
-              <tt>deflateDecompress([0d 83 05 09 00 00 00 80 b6 ea ff 11 26], 70000)</tt></td>
+              <tt>deflateDecompress([0d 83 05 09 00 00 00 80 b6 ea ff 11 26], 0, 13, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-TRUNCATED</td>
@@ -1349,7 +1423,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">TYPE-3</td>
             <td align="left">
-              <tt>deflateDecompress([07], 70000)</tt></td>
+              <tt>deflateDecompress([07], 0, 1, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-RESERVED</td>
@@ -1360,7 +1434,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">TYPE-3-SECOND</td>
             <td align="left">
-              <tt>deflateDecompress([ca 00 1c], 70000)</tt></td>
+              <tt>deflateDecompress([ca 00 1c], 0, 3, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-RESERVED</td>
@@ -1371,7 +1445,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">NLEN</td>
             <td align="left">
-              <tt>deflateDecompress([01 05 00 fb ff 68 65 6c 6c 6f], 70000)</tt></td>
+              <tt>deflateDecompress([01 05 00 fb ff 68 65 6c 6c 6f], 0, 10, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-LEN</td>
@@ -1382,7 +1456,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">SYMBOL-286</td>
             <td align="left">
-              <tt>deflateDecompress([1b 03 00], 70000)</tt></td>
+              <tt>deflateDecompress([1b 03 00], 0, 3, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-SYMBOL-286</td>
@@ -1393,7 +1467,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">SYMBOL-287</td>
             <td align="left">
-              <tt>deflateDecompress([1b 07 00], 70000)</tt></td>
+              <tt>deflateDecompress([1b 07 00], 0, 3, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-SYMBOL-286</td>
@@ -1404,7 +1478,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">SYMBOL-286-EARLY</td>
             <td align="left">
-              <tt>deflateDecompress([1b 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([1b 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 0, 67, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-SYMBOL-286</td>
@@ -1415,7 +1489,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">SYMBOL-287-EARLY</td>
             <td align="left">
-              <tt>deflateDecompress([1b 07 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([1b 07 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 0, 67, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-SYMBOL-286</td>
@@ -1426,7 +1500,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-30</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 4e 01 3e 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 4e 01 3e 00 00], 0, 8, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-DISTANCE-30</td>
@@ -1437,7 +1511,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-31</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 4e 01 7e 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 4e 01 7e 00 00], 0, 8, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-DISTANCE-30</td>
@@ -1448,7 +1522,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-30-EARLY</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 4e 01 3e 48 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 04 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 4e 01 3e 48 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 04 00], 0, 72, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-DISTANCE-30</td>
@@ -1459,7 +1533,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-31-EARLY</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 4e 01 7e 48 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 04 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 4e 01 7e 48 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 4c 04 00], 0, 72, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-DISTANCE-30</td>
@@ -1470,7 +1544,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-30-NEXT</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 4e 01 be c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 44 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 4e 01 be c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 44 00], 0, 71, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-DISTANCE-30</td>
@@ -1481,7 +1555,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-31-NEXT</td>
             <td align="left">
-              <tt>deflateDecompress([4b 4c 4a 4e 01 fe c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 44 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 4c 4a 4e 01 fe c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 44 00], 0, 71, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-DISTANCE-30</td>
@@ -1492,7 +1566,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">UNUSED-DISTANCE</td>
             <td align="left">
-              <tt>deflateDecompress([0d c0 01 09 00 00 00 80 a0 ad fe 3f 51 7a 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([0d c0 01 09 00 00 00 80 a0 ad fe 3f 51 7a 00 00], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-ONE-DISTANCE</td>
@@ -1503,7 +1577,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">NO-DISTANCE</td>
             <td align="left">
-              <tt>deflateDecompress([0d c0 01 09 00 00 00 80 a0 ad fe 3f 51 18 00 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([0d c0 01 09 00 00 00 80 a0 ad fe 3f 51 18 00 00 00], 0, 17, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-NO-DISTANCE</td>
@@ -1514,7 +1588,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">UNUSED-DISTANCE-LAST</td>
             <td align="left">
-              <tt>deflateDecompress([0d c0 01 09 00 00 00 80 a0 ad fe 3f 51 7a], 70000)</tt></td>
+              <tt>deflateDecompress([0d c0 01 09 00 00 00 80 a0 ad fe 3f 51 7a], 0, 14, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-ONE-DISTANCE</td>
@@ -1525,7 +1599,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">UNUSED-DISTANCE-EARLY</td>
             <td align="left">
-              <tt>deflateDecompress([0d c0 01 09 00 00 00 80 a0 ad fe 3f 51 7a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([0d c0 01 09 00 00 00 80 a0 ad fe 3f 51 7a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 0, 78, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-ONE-DISTANCE</td>
@@ -1536,7 +1610,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">NO-DISTANCE-LAST</td>
             <td align="left">
-              <tt>deflateDecompress([0d c0 01 09 00 00 00 80 a0 ad fe 3f 51 58], 70000)</tt></td>
+              <tt>deflateDecompress([0d c0 01 09 00 00 00 80 a0 ad fe 3f 51 58], 0, 14, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-NO-DISTANCE</td>
@@ -1547,7 +1621,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">NO-DISTANCE-EARLY</td>
             <td align="left">
-              <tt>deflateDecompress([0d c0 01 09 00 00 00 80 a0 ad fe 3f 51 58 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([0d c0 01 09 00 00 00 80 a0 ad fe 3f 51 58 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 0, 78, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-NO-DISTANCE</td>
@@ -1558,7 +1632,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-FAR-0</td>
             <td align="left">
-              <tt>deflateDecompress([03 02 00], 70000)</tt></td>
+              <tt>deflateDecompress([03 02 00], 0, 3, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-DISTANCE</td>
@@ -1569,7 +1643,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-FAR</td>
             <td align="left">
-              <tt>deflateDecompress([4b 04 42 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 04 42 00], 0, 4, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-DISTANCE</td>
@@ -1580,7 +1654,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-FAR-EARLY</td>
             <td align="left">
-              <tt>deflateDecompress([4b 04 c2 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 44 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 04 c2 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 c4 44 00], 0, 68, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-DISTANCE</td>
@@ -1591,7 +1665,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LITERAL-OVER</td>
             <td align="left">
-              <tt>deflateDecompress([05 c0 01 09 00 00 00 80 20 f5 ff 68 01 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([05 c0 01 09 00 00 00 80 20 f5 ff 68 01 00 00], 0, 15, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CODE-SET</td>
@@ -1602,7 +1676,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LITERAL-UNDER</td>
             <td align="left">
-              <tt>deflateDecompress([05 c0 01 09 00 00 00 80 a0 f8 7f 3a 00 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([05 c0 01 09 00 00 00 80 a0 f8 7f 3a 00 00 00], 0, 15, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CODE-SET</td>
@@ -1613,7 +1687,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-OVER</td>
             <td align="left">
-              <tt>deflateDecompress([05 c2 01 09 00 00 00 80 a0 ad fe 3f a1 0a 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([05 c2 01 09 00 00 00 80 a0 ad fe 3f a1 0a 00 00], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CODE-SET</td>
@@ -1624,7 +1698,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-UNDER</td>
             <td align="left">
-              <tt>deflateDecompress([05 c1 01 09 00 00 00 80 a0 ad fe 3f 61 01 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([05 c1 01 09 00 00 00 80 a0 ad fe 3f 61 01 00 00], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CODE-SET</td>
@@ -1635,7 +1709,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LITERAL-OVER-15</td>
             <td align="left">
-              <tt>deflateDecompress([0d ef 01 92 24 49 92 24 cb 9e 95 58 d4 3c b2 7a f6 fd ff 2f 7f 00 22 24 16 35 8f ac 9e 7d ff 23], 70000)</tt></td>
+              <tt>deflateDecompress([0d ef 01 92 24 49 92 24 cb 9e 95 58 d4 3c b2 7a f6 fd ff 2f 7f 00 22 24 16 35 8f ac 9e 7d ff 23], 0, 32, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CODE-SET</td>
@@ -1646,7 +1720,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LITERAL-UNDER-15</td>
             <td align="left">
-              <tt>deflateDecompress([0d ef 01 92 24 49 92 24 cb 9e 95 58 d4 3c b2 7a f6 fd db 1f 80 08 89 45 cd 23 ab 67 df ff 08], 70000)</tt></td>
+              <tt>deflateDecompress([0d ef 01 92 24 49 92 24 cb 9e 95 58 d4 3c b2 7a f6 fd db 1f 80 08 89 45 cd 23 ab 67 df ff 08], 0, 31, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CODE-SET</td>
@@ -1657,7 +1731,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-OVER-15</td>
             <td align="left">
-              <tt>deflateDecompress([0d f0 01 92 24 49 92 24 cb 9e 95 58 d4 3c b2 7a f6 fd 7f fa 03 10 21 b1 a8 79 64 f5 ec fb ff 23], 70000)</tt></td>
+              <tt>deflateDecompress([0d f0 01 92 24 49 92 24 cb 9e 95 58 d4 3c b2 7a f6 fd 7f fa 03 10 21 b1 a8 79 64 f5 ec fb ff 23], 0, 32, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CODE-SET</td>
@@ -1668,7 +1742,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-UNDER-15</td>
             <td align="left">
-              <tt>deflateDecompress([0d ee 01 92 24 49 92 24 cb 9e 95 58 d4 3c b2 7a f6 fd 7f fa 03 10 21 b1 a8 79 64 f5 ec fb 08], 70000)</tt></td>
+              <tt>deflateDecompress([0d ee 01 92 24 49 92 24 cb 9e 95 58 d4 3c b2 7a f6 fd 7f fa 03 10 21 b1 a8 79 64 f5 ec fb 08], 0, 31, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CODE-SET</td>
@@ -1679,7 +1753,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LENGTHS-OVER</td>
             <td align="left">
-              <tt>deflateDecompress([05 c0 01 04 00 00 00 40 10 00 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([05 c0 01 04 00 00 00 40 10 00 00 00], 0, 12, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CODE-SET</td>
@@ -1690,7 +1764,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LENGTHS-UNDER</td>
             <td align="left">
-              <tt>deflateDecompress([05 e0 01 09 00 00 00 00 20 64 b3 7f 29 11], 70000)</tt></td>
+              <tt>deflateDecompress([05 e0 01 09 00 00 00 00 20 64 b3 7f 29 11], 0, 14, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CODE-SET</td>
@@ -1701,7 +1775,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">LENGTHS-NONE</td>
             <td align="left">
-              <tt>deflateDecompress([05 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([05 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 0, 44, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CODE-SET</td>
@@ -1712,7 +1786,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">NO-END</td>
             <td align="left">
-              <tt>deflateDecompress([05 c0 01 09 00 00 00 80 20 fd 7f 1a 00 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([05 c0 01 09 00 00 00 80 20 fd 7f 1a 00 00 00], 0, 15, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CODE-SET</td>
@@ -1723,7 +1797,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">REPEAT-FIRST</td>
             <td align="left">
-              <tt>deflateDecompress([05 e0 05 09 00 00 00 00 20 c4 33 ff 9f 12 01], 70000)</tt></td>
+              <tt>deflateDecompress([05 e0 05 09 00 00 00 00 20 c4 33 ff 9f 12 01], 0, 15, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-REPEAT</td>
@@ -1734,7 +1808,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">REPEAT-PAST</td>
             <td align="left">
-              <tt>deflateDecompress([05 e1 05 09 00 00 00 00 20 6c f3 ff 29 43], 70000)</tt></td>
+              <tt>deflateDecompress([05 e1 05 09 00 00 00 00 20 6c f3 ff 29 43], 0, 14, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-REPEAT</td>
@@ -1745,7 +1819,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">REPEAT-ZERO-PAST</td>
             <td align="left">
-              <tt>deflateDecompress([05 e0 81 08 00 00 00 00 20 b0 ed 2f 35 80], 70000)</tt></td>
+              <tt>deflateDecompress([05 e0 81 08 00 00 00 00 20 b0 ed 2f 35 80], 0, 14, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-REPEAT</td>
@@ -1756,7 +1830,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">HLIT-287</td>
             <td align="left">
-              <tt>deflateDecompress([f5 c0 01 09 00 00 00 80 a0 ad fe 3f e1 13 04], 70000)</tt></td>
+              <tt>deflateDecompress([f5 c0 01 09 00 00 00 80 a0 ad fe 3f e1 13 04], 0, 15, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CODE-COUNT</td>
@@ -1767,7 +1841,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">HLIT-288</td>
             <td align="left">
-              <tt>deflateDecompress([fd c0 01 09 00 00 00 80 a0 ad fe 3f e1 14 04], 70000)</tt></td>
+              <tt>deflateDecompress([fd c0 01 09 00 00 00 80 a0 ad fe 3f e1 14 04], 0, 15, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CODE-COUNT</td>
@@ -1778,7 +1852,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">HDIST-31</td>
             <td align="left">
-              <tt>deflateDecompress([05 de 01 09 00 00 00 80 a0 ad fe 3f 21 00 00 00 00 00 00 00 20], 70000)</tt></td>
+              <tt>deflateDecompress([05 de 01 09 00 00 00 80 a0 ad fe 3f 21 00 00 00 00 00 00 00 20], 0, 21, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CODE-COUNT</td>
@@ -1789,7 +1863,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">HDIST-32</td>
             <td align="left">
-              <tt>deflateDecompress([05 df 01 09 00 00 00 80 a0 ad fe 3f 21 00 00 00 00 00 00 00 80], 70000)</tt></td>
+              <tt>deflateDecompress([05 df 01 09 00 00 00 80 a0 ad fe 3f 21 00 00 00 00 00 00 00 80], 0, 21, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CODE-COUNT</td>
@@ -1800,7 +1874,7 @@ tests/link/compress_decompress_window.</t>
           <tr>
             <td align="left">DISTANCE-FAR-32768</td>
             <td align="left">
-              <tt>deflateDecompress([4b 64 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 80 f7 ff 03 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 64 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 46 c1 28 18 05 a3 60 14 8c 82 51 30 0a 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 18 80 f7 ff 03 00], 0, 469, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-DISTANCE</td>
@@ -1809,9 +1883,31 @@ tests/link/compress_decompress_window.</t>
             <td align="left">distance 32768 after 32767 bytes: DEFLATE_ERR_DISTANCE</td>
           </tr>
           <tr>
+            <td align="left">DISTANCE-ONE-OF-TWO</td>
+            <td align="left">
+              <tt>deflateDecompress([05 e0 01 08 00 00 00 82 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 98], 0, 74, 70000)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-CODE-SET</td>
+            <td align="left">
+              <tt>python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"05e0010800000082200000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000000000000000000098\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid distances set\" in str(e) else e)")'</tt></td>
+            <td align="left">a distance set of one code of two bits: DEFLATE_ERR_HUFFMAN</td>
+          </tr>
+          <tr>
+            <td align="left">LITERAL-ONE-OF-TWO</td>
+            <td align="left">
+              <tt>deflateDecompress([05 e0 01 08 00 00 00 82 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 04], 0, 74, 70000)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-CODE-SET</td>
+            <td align="left">
+              <tt>python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"05e0010800000082200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004\"), -15).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid literal/lengths set\" in str(e) else e)")'</tt></td>
+            <td align="left">a literal/length set of one code of two bits: DEFLATE_ERR_HUFFMAN</td>
+          </tr>
+          <tr>
             <td align="left">TRAILING</td>
             <td align="left">
-              <tt>deflateDecompress([4b 04 02 00 00], 70000)</tt></td>
+              <tt>deflateDecompress([4b 04 02 00 00], 0, 5, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-INFLATE-TRAILING</td>
@@ -1867,381 +1963,403 @@ tests/link/compress_decompress_window.</t>
     </references>
   </back>
   <!-- ##markdown-source:
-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
-QQcfd1mx9tk5n0CfMTrLGNHSb5ERb7bwaDIwzRQ9S4tqKS0OFtOiEOeyqk8J
-dCTjQZJpkGaPckRJF1JlnFEqyhgPdaUMCRa9K895V17wrjLnXWXBu+qcd9UF
-72pz3tUWvKvPg9WiRhvzXi5tdSI76GrCgxZID3iRF0kQ6SuVJhWUVkAimQrk
-1SqQyyuQiytQVqtAKa9AKa5AXa0CtbwCtbgCbbUKtPIKtOIK9NUq0OcguQRG
-xmo1GHNqyAJpeTX3bOd4Hf0mht1Cw2Xc7rKGLkUxhMGuRMnq7GTt5ljMdcWz
-ssnIhk9qTE1A4XLOEof8tBmKSoTeu0GUUzo5zTR8+FbPwVHzeXX3aG92YcwS
-3hcxnvVhtOr6I3w5wuml2JGCs25gAkHWZGIRBp7ejP/kb2DajG+z8GWtozJL
-fTOwu85+RXdcm9ao86LyqX689cJWnYHTdi7tZzXXbtv7tXNnYJ/V9pye884O
-Kk2nZx/Vruqfak3nZU22P9uabfyzZb9wnttvarp97Hzcfl4/syWH1n+zj2zL
-6dhX9sj5tP3U+c15Wms7n2tjZ2S/c86cH+wzu+FEztB+UXtdeVaLnL69Y5/8
-s107sX+wf7K92qHzg/Pa7m71Kl3ns3Pg+M5L58jxnFf275UT57TecPadoP7K
-eeMoDrX7Fcn5zT6sjx3fPql3nbN62zlx9p/oTqf+2rb+EW4dO5qt1Pfso/qw
-ZtV7tY82tcfOiU3rkSPbWu2F86PD7B1Hc3ZqP9VPK7695/xkK5Vz56h+8uS0
-Hj0xHd327J6z43xyfq/sO6eVz/UD54X9qm44Wr1bf/rkjd12PjpvHaWyW1Ge
-7DkXzlW96fzuNO0Dp1Hbrb92Gs6P9idn5Hy0L51D++iJUmvU+vU3dtP5yflx
-W3XatWPHqI8cpd5zpAq1R7Zrv60otud07cAZ2/sOdXbrzNmpNBzJbjlD56D2
-o/2bc+i8sa+c0/9gtaPagb3rRPZLO7Sf2Y3aO/uto28N7N/sH+uyY9my06+3
-HMNWnKZz8uTz1o49cHq1H+qB/bv905OBYzrN+qnz1Dmvf7Y/O5YzrA+cvhNU
-XjiqEzqHNdM5dgL7qt6qPbX7znPn0jHtZw5zWs7eP185Y2dQ23deO2f2y/oP
-zn49dALHrF3UX9c+2cfbhnNYv3Te1i/sy623ddMxK0d2ZL+rN2qa49m+86km
-2W7twv7J6Tgf603br3jO65rl0MpF/dhR7B+dz3Vm65XL7XPbsA8d3WH1vtN1
-3MpJ/bMTPnluy3b05MDu24H9ov7C1muf7aeOXnnr7Dmvape2ZXecF86uY9af
-2mad1hT7ZWW3/rH+zGnXZfvC/m3bq/9uHzmSYzgN+3dHds6d53XNeeVcOe+c
-Z06rclp/5+zY48qPzku7VX9b/935qTJ2fqq79ufawRPfcZ1T4Jafav4/JOeT
-/dQ2as+cl/UL50Xd2j6v/2SbzpX9xn5tv3L6taP6PtCzXLcA2i+gL+/qmn1V
-e+uc2yFAOvpns35epzazf3vyY2UAPKPWD52zbc0+tE8h9zPndf3QNm2z5kJr
-39q682P92P7BGdc/AZU9tQf28dar2uDJaW3ffuO82VKfnD/p1hjUNXKM2l5d
-sXX7o9OqQU+gFb/bmiPVf6o8q/cqmhPVW/UAOOug/puj1d7VnzrvartPrPqu
-87Z2tD2yh/ZH+6UzqjVsF6joI0D0J8DznjOsqfag5tXfOm/qXVu1f3hiQNrv
-zt72R+fYPrV/qO3ab/7x7IlVk+tHTzp275sfnd/ro3q71rU79s628UTd1irP
-a4PKO3jLqp85pzatHD5xnWGF1ffrI/s1QHjk+PWfnND+/KTldCoHtbB+9M/P
-9mll1z4DCbFT/2i/sg2gzBHgou0c2Qd2BFwjOZf1Heei/gJwKQGO9m0GqQpQ
-7BXIoV37uePWfZA5F3a/7jqqfWKfAFZ2nM/20HlV/wh80bYplNOstepjO6x/
-2v5cl+tmfc8Z1HWQUHt20z53Wrax/dY5sC9A4vnOM5CFx8DbT52n9Y7TfNJw
-fqgfOa36DyB9w/qOfVh5XXtV2dxe6EZ56AbD4U7zLbcarm8wDPtgFvauhLWQ
-sR7iGZeg/5n10vXhS9gQGQtxkFXFsqHgClX4Jpvf/OOfW9v/rlRr304UbN12
-vvv+P/9buS7++df//r5IhwvN/HuuLt2yoC74vtm6UudJtiq+8Ba+b7QqUdNw
-qiaF16TcQk05k0wyTblWw++Va8qWOc6XKeFsB3xfq8wCF69kqDirB98rl9gb
-FHh1JWpAcdQgm71rGnuDvPz4fUqeRLMDknXduOlsSj+KDUyAxL+2n/wbIAGA
-ADgAGAAKAASAAYAAIAAAAHpIyQGoob0JQojP40iyWSGasv3wJd+L/ecvqk+v
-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
-tG9+soYAljgYs+d2isO/Jt3a+P/DpNfr65gBAA==
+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
+L8ZB0INZyN0zsVzoM/823wWETlDm1qOd0zN0VM8qv2VT1dRucarebOXhxMjO
+VD1LrUoptQ4XUysXCZKiTQkFJPRhUmiYFg9zZEtWo9v4LbH4LTFjvtfwr9k3
+peI3pdybUtGbcvGbcu5NuehNpfhNJfemUvSmWvymmntTLXpTK4FQvrtiYX/1
+knfzHRaVQo5CVmMpJM9TSDlTgepYQwKif6U2xHwbYnkbsRsoQ0dbmWal1ZqV
+8s1KC5uVipuVV2tWzjcrL2xWLm5WWa1ZJd+ssrBZpbhZdbVm1Xyz6sJm1eJm
+tdWa1fLNaotJqgTK+mrt6vl29cXtZsG8vFx+tn20jkDm3ggukjNrKZKK/lxu
+t+EAw2SDfrJ9d8wXMOOl9sScYytVU6uKuKO3ZJVlWrNGqUfuXcfLScmcKI2+
+BkVu/7D1vLZzuDu7iWoJtxU38z0w4h1vhC+HuKoYe6BwsRW0OiiarCeDPe7O
+OJ6+Am1tfJuVL6vwlZknG77Vs/eqmu1YpE7sF9VPjaPNF5ZiD+2OfWk9qztW
+x9qrn9lD67S+a/ftd5Zfbdl967B+1fhUb9kv65L12VIt/du29cJ+br2pa9aR
+fb71vHFqiTZp/G4dWqbdta6skf1p66n9u/203rE/18f2yHpnn9o/WadW0w7t
+yHpRf119Vg/tgbVtHX/bqR9bP1m/WG79wP7Jfm31NvvVnv3Z3rc9+6V9aLv2
+K+uP6rF90mjae7bfeGW/sWWbWIOqaP9uHTTGtmcdN3r2aaNjH9t7TzS723ht
+mf8KNo9s1ZIbu9ZhI6qbjX793CLW2D62SCO0JUutv7B/tqm1bav2dv2XxknV
+s3btXyy5emYfNo6fnDTCJ4atWa7Vt7ftT/Yf1T37pPq5sW+/sF41dFtt9BpP
+n7yxOva5/daWqztV+cmufWFfNVr2H3bL2reb9Z3Ga7tp/2x9skf2uXVpH1iH
+T+R6sz5ovLFa9i/2z1uK3akf2XpjZMuNvi1WiTWyHOttVbZcu2f59tjas4m9
+06D2drVpi1bbjuz9+s/W7/aB/ca6sk/+g9YP6/vWjh1aL63AemY16++st7a2
+ObR+t35uSLZpSfag0bZ1S7Zb9vGTz5vb1tDu139q+NYf1i9PhrZhtxon9lP7
+rPHZ+mybdtQY2gPbr76wFTuwD+qGfWT71lWjXX9qDezn9qVtWM9sarft3W9f
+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
 
 -->
 

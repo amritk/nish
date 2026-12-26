@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/zlib — the zlib format",
     "main": "rfc1950-zlib",
-    "sha256": "8f71379fd4f70b527f02d3fb89ae4b2bc0e04d89f6931aba8e8c9b5561b8bb36"
+    "sha256": "8d6bb5096e54bf5ad026591c6a023d2d00b8d5d996b8ff0ff60f42bff6f327cc"
   },
   "sources": [
     {
@@ -143,17 +143,24 @@
       "params": [
         {
           "name": "src",
-          "type": "bytes",
-          "form": "window"
+          "type": "bytes"
+        },
+        {
+          "name": "off",
+          "type": "i32"
+        },
+        {
+          "name": "len",
+          "type": "i32"
         },
         {
           "name": "level",
           "type": "i32"
         }
       ],
-      "returns": "bytes",
+      "returns": "bytes?",
       "out": {
-        "at": 1,
+        "at": 3,
         "capacity": "2 * src.length + 70"
       }
     },
@@ -162,8 +169,15 @@
       "params": [
         {
           "name": "src",
-          "type": "bytes",
-          "form": "window"
+          "type": "bytes"
+        },
+        {
+          "name": "off",
+          "type": "i32"
+        },
+        {
+          "name": "len",
+          "type": "i32"
         },
         {
           "name": "limit",
@@ -172,7 +186,7 @@
       ],
       "returns": "bytes?",
       "out": {
-        "at": 1,
+        "at": 3,
         "capacity": "70000"
       }
     }
@@ -191,6 +205,12 @@
       "args": [
         {
           "ascii": "a"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
         },
         {
           "int": 0
@@ -216,6 +236,12 @@
         },
         {
           "int": 0
+        },
+        {
+          "int": 5
+        },
+        {
+          "int": 0
         }
       ],
       "expect": {
@@ -235,6 +261,12 @@
       "args": [
         {
           "hex": "ffffffffffffffffffffffffffffffffffffffff"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 20
         },
         {
           "int": 0
@@ -259,6 +291,12 @@
           "hex": "789ccb48cdc9c957c8402701680308b1"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 16
+        },
+        {
           "int": 70000
         }
       ],
@@ -279,6 +317,12 @@
       "args": [
         {
           "hex": "789c030000000001"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 8
         },
         {
           "int": 70000
@@ -303,6 +347,12 @@
           "hex": "7801010500faff68656c6c6f062c0215"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 16
+        },
+        {
           "int": 70000
         }
       ],
@@ -323,6 +373,12 @@
       "args": [
         {
           "hex": "7801cb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 16
         },
         {
           "int": 70000
@@ -347,6 +403,12 @@
           "hex": "785ecb48cdc9c957c8402701680308b1"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 16
+        },
+        {
           "int": 70000
         }
       ],
@@ -369,6 +431,12 @@
           "hex": "78dacb48cdc9c957c8402701680308b1"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 16
+        },
+        {
           "int": 70000
         }
       ],
@@ -389,6 +457,12 @@
       "args": [
         {
           "hex": "081dcb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 16
         },
         {
           "int": 70000
@@ -414,6 +488,12 @@
         },
         {
           "int": 0
+        },
+        {
+          "int": 265
+        },
+        {
+          "int": 0
         }
       ],
       "expect": {
@@ -433,6 +513,12 @@
       "args": [
         {
           "hex": "78dafbf19f3cf0effff0001f1920801d0000000000"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 21
         },
         {
           "int": 70000
@@ -455,6 +541,12 @@
       "args": [
         {
           "hex": "78daedc13101000000c2a0fea9670d0fa00000000000b8308e299c8b"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 28
         },
         {
           "int": 70000
@@ -480,6 +572,12 @@
           "hex": "789dcb48cdc9c957c8402701680308b1"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 16
+        },
+        {
           "int": 70000
         }
       ],
@@ -500,6 +598,12 @@
       "args": [
         {
           "hex": "689ccb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 16
         },
         {
           "int": 70000
@@ -524,6 +628,12 @@
           "hex": "7785cb48cdc9c957c8402701680308b1"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 16
+        },
+        {
           "int": 70000
         }
       ],
@@ -544,6 +654,12 @@
       "args": [
         {
           "hex": "7f83cb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 16
         },
         {
           "int": 70000
@@ -568,6 +684,12 @@
           "hex": "709ecb48cdc9c957c8402701680308b1"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 16
+        },
+        {
           "int": 70000
         }
       ],
@@ -588,6 +710,12 @@
       "args": [
         {
           "hex": "7994cb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 16
         },
         {
           "int": 70000
@@ -612,6 +740,12 @@
           "hex": "8898cb48cdc9c957c8402701680308b1"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 16
+        },
+        {
           "int": 70000
         }
       ],
@@ -632,6 +766,12 @@
       "args": [
         {
           "hex": "f89bcb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 16
         },
         {
           "int": 70000
@@ -656,6 +796,12 @@
           "hex": "78bb062c0215cb48cdc9c90700062c0215"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 17
+        },
+        {
           "int": 70000
         }
       ],
@@ -676,6 +822,12 @@
       "args": [
         {
           "hex": "789ccb48cdc9c957c8402701690308b1"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 16
         },
         {
           "int": 70000
@@ -700,6 +852,12 @@
           "hex": "789ccb48cdc9c957c8402701680208b1"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 16
+        },
+        {
           "int": 70000
         }
       ],
@@ -720,6 +878,12 @@
       "args": [
         {
           "hex": "789ccb48cdc9c957c8402701680309b1"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 16
         },
         {
           "int": 70000
@@ -744,6 +908,12 @@
           "hex": "789ccb48cdc9c957c8402701680308b0"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 16
+        },
+        {
           "int": 70000
         }
       ],
@@ -764,6 +934,12 @@
       "args": [
         {
           "hex": "789ccb48cdc9c957c8402701b1080368"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 16
         },
         {
           "int": 70000
@@ -788,6 +964,12 @@
           "hex": "7801010500faff69656c6c6f062c0215"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 16
+        },
+        {
           "int": 70000
         }
       ],
@@ -808,6 +990,12 @@
       "args": [
         {
           "hex": ""
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
         },
         {
           "int": 70000
@@ -832,6 +1020,12 @@
           "hex": "78"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 1
+        },
+        {
           "int": 70000
         }
       ],
@@ -852,6 +1046,12 @@
       "args": [
         {
           "hex": "789c"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 2
         },
         {
           "int": 70000
@@ -876,6 +1076,12 @@
           "hex": "789ccb48cdc9c957c84027"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 11
+        },
+        {
           "int": 70000
         }
       ],
@@ -896,6 +1102,12 @@
       "args": [
         {
           "hex": "789ccb48cdc9c957c8402701"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 12
         },
         {
           "int": 70000
@@ -920,6 +1132,12 @@
           "hex": "789ccb48cdc9c957c8402701680308"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 15
+        },
+        {
           "int": 70000
         }
       ],
@@ -940,6 +1158,12 @@
       "args": [
         {
           "hex": "789c0700000001"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 7
         },
         {
           "int": 70000
@@ -964,6 +1188,12 @@
           "hex": "789c4b04420000000001"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 10
+        },
+        {
           "int": 70000
         }
       ],
@@ -984,6 +1214,12 @@
       "args": [
         {
           "hex": "78daedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a000f0001"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 84
         },
         {
           "int": 65536
@@ -1009,6 +1245,12 @@
           "hex": "78daedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a000f0001"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 84
+        },
+        {
           "int": 1024
         }
       ],
@@ -1029,6 +1271,12 @@
       "args": [
         {
           "hex": "789ccb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 16
         },
         {
           "int": 2147483647
@@ -1053,6 +1301,12 @@
           "hex": "789ccb48cdc9c957c8402701680308b100"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 17
+        },
+        {
           "int": 70000
         }
       ],
@@ -1075,11 +1329,157 @@
           "hex": "789ccb48cdc9c957c8402701680308b1"
         },
         {
+          "int": 0
+        },
+        {
+          "int": 16
+        },
+        {
           "int": 70010
         }
       ],
       "expect": {
         "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "WINDOW",
+      "title": "the stream between other bytes",
+      "covers": ["R-UNZLIB"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"a5a5a5789ccb48cdc9c957c8402701680308b15a5a5a\")[3:19], 15).hex())'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "a5a5a5789ccb48cdc9c957c8402701680308b15a5a5a"
+        },
+        {
+          "int": 3
+        },
+        {
+          "int": 16
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "hello hello hello hello"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "WINDOW-CUT-1",
+      "title": "a window that leaves the last byte of the stream past its end: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-ZLIB-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"789ccb48cdc9c957c8402701680308b1\\\")[:15], 15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789ccb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 15
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "WINDOW-CUT-2",
+      "title": "a window that leaves the last 2 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-ZLIB-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"789ccb48cdc9c957c8402701680308b1\\\")[:14], 15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789ccb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 14
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "WINDOW-CUT-3",
+      "title": "a window that leaves the last 3 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-ZLIB-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"789ccb48cdc9c957c8402701680308b1\\\")[:13], 15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789ccb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 13
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "WINDOW-CUT-4",
+      "title": "a window that leaves the last 4 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED",
+      "covers": ["R-ZLIB-TRUNCATED"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"789ccb48cdc9c957c8402701680308b1\\\")[:12], 15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"incomplete or truncated stream\\\" in str(e) else e)\")'"
+      },
+      "section": "10",
+      "call": "zlibDecompress",
+      "args": [
+        {
+          "hex": "789ccb48cdc9c957c8402701680308b1"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 12
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
       }
     },
     {
@@ -1108,13 +1508,29 @@
             "op": "slice",
             "args": [
               {
-                "call": "zlibCompress",
+                "op": "unwrap",
                 "args": [
                   {
-                    "var": "d"
-                  },
-                  {
-                    "var": "level"
+                    "call": "zlibCompress",
+                    "args": [
+                      {
+                        "var": "d"
+                      },
+                      {
+                        "int": 0
+                      },
+                      {
+                        "op": "len",
+                        "args": [
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "level"
+                      }
+                    ]
                   }
                 ]
               },
@@ -1163,13 +1579,29 @@
             "op": "slice",
             "args": [
               {
-                "call": "zlibCompress",
+                "op": "unwrap",
                 "args": [
                   {
-                    "var": "d"
-                  },
-                  {
-                    "var": "level"
+                    "call": "zlibCompress",
+                    "args": [
+                      {
+                        "var": "d"
+                      },
+                      {
+                        "int": 0
+                      },
+                      {
+                        "op": "len",
+                        "args": [
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "level"
+                      }
+                    ]
                   }
                 ]
               },
@@ -1218,13 +1650,29 @@
             "op": "slice",
             "args": [
               {
-                "call": "zlibCompress",
+                "op": "unwrap",
                 "args": [
                   {
-                    "var": "d"
-                  },
-                  {
-                    "var": "level"
+                    "call": "zlibCompress",
+                    "args": [
+                      {
+                        "var": "d"
+                      },
+                      {
+                        "int": 0
+                      },
+                      {
+                        "op": "len",
+                        "args": [
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "level"
+                      }
+                    ]
                   }
                 ]
               },
@@ -1273,13 +1721,29 @@
             "op": "slice",
             "args": [
               {
-                "call": "zlibCompress",
+                "op": "unwrap",
                 "args": [
                   {
-                    "var": "d"
-                  },
-                  {
-                    "var": "level"
+                    "call": "zlibCompress",
+                    "args": [
+                      {
+                        "var": "d"
+                      },
+                      {
+                        "int": 0
+                      },
+                      {
+                        "op": "len",
+                        "args": [
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "level"
+                      }
+                    ]
                   }
                 ]
               },
@@ -1316,46 +1780,78 @@
         }
       ],
       "assert": {
-        "op": "==",
-        "args": [
+        "let": [
           {
-            "op": "unwrap",
-            "args": [
-              {
-                "call": "zlibDecompress",
-                "args": [
-                  {
-                    "call": "zlibCompress",
-                    "args": [
-                      {
-                        "op": "zeros",
-                        "args": [
-                          {
-                            "int": 0
-                          }
-                        ]
-                      },
-                      {
-                        "var": "level"
-                      }
-                    ]
-                  },
-                  {
-                    "int": 0
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "op": "zeros",
-            "args": [
-              {
-                "int": 0
-              }
-            ]
+            "name": "e",
+            "value": {
+              "op": "unwrap",
+              "args": [
+                {
+                  "call": "zlibCompress",
+                  "args": [
+                    {
+                      "op": "zeros",
+                      "args": [
+                        {
+                          "int": 0
+                        }
+                      ]
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "var": "level"
+                    }
+                  ]
+                }
+              ]
+            }
           }
-        ]
+        ],
+        "in": {
+          "op": "==",
+          "args": [
+            {
+              "op": "unwrap",
+              "args": [
+                {
+                  "call": "zlibDecompress",
+                  "args": [
+                    {
+                      "var": "e"
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "e"
+                        }
+                      ]
+                    },
+                    {
+                      "int": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "zeros",
+              "args": [
+                {
+                  "int": 0
+                }
+              ]
+            }
+          ]
+        }
       },
       "samples": 10
     },
@@ -1379,41 +1875,78 @@
         }
       ],
       "assert": {
-        "op": "==",
-        "args": [
+        "let": [
           {
-            "op": "unwrap",
-            "args": [
-              {
-                "call": "zlibDecompress",
-                "args": [
-                  {
-                    "call": "zlibCompress",
-                    "args": [
-                      {
-                        "var": "d"
-                      },
-                      {
-                        "var": "level"
-                      }
-                    ]
-                  },
-                  {
-                    "op": "len",
-                    "args": [
-                      {
-                        "var": "d"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "var": "d"
+            "name": "e",
+            "value": {
+              "op": "unwrap",
+              "args": [
+                {
+                  "call": "zlibCompress",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "level"
+                    }
+                  ]
+                }
+              ]
+            }
           }
-        ]
+        ],
+        "in": {
+          "op": "==",
+          "args": [
+            {
+              "op": "unwrap",
+              "args": [
+                {
+                  "call": "zlibDecompress",
+                  "args": [
+                    {
+                      "var": "e"
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "e"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "var": "d"
+            }
+          ]
+        }
       },
       "samples": 200
     },
@@ -1486,6 +2019,36 @@
                 }
               ]
             }
+          },
+          {
+            "name": "e",
+            "value": {
+              "op": "unwrap",
+              "args": [
+                {
+                  "call": "zlibCompress",
+                  "args": [
+                    {
+                      "var": "m"
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "m"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "level"
+                    }
+                  ]
+                }
+              ]
+            }
           }
         ],
         "in": {
@@ -1498,13 +2061,16 @@
                   "call": "zlibDecompress",
                   "args": [
                     {
-                      "call": "zlibCompress",
+                      "var": "e"
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "op": "len",
                       "args": [
                         {
-                          "var": "m"
-                        },
-                        {
-                          "var": "level"
+                          "var": "e"
                         }
                       ]
                     },
@@ -1522,6 +2088,167 @@
             },
             {
               "var": "m"
+            }
+          ]
+        }
+      },
+      "samples": 100
+    },
+    {
+      "kind": "property",
+      "id": "P-WINDOW",
+      "title": "the same for data and a stream that lie between other bytes",
+      "covers": ["R-ZLIB", "R-UNZLIB"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 256
+        },
+        {
+          "name": "a",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 8
+        },
+        {
+          "name": "b",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 8
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 0,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "s",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "var": "a"
+                    },
+                    {
+                      "var": "d"
+                    }
+                  ]
+                },
+                {
+                  "var": "b"
+                }
+              ]
+            }
+          },
+          {
+            "name": "e",
+            "value": {
+              "op": "unwrap",
+              "args": [
+                {
+                  "call": "zlibCompress",
+                  "args": [
+                    {
+                      "var": "s"
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "a"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "level"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "t",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "var": "b"
+                    },
+                    {
+                      "var": "e"
+                    }
+                  ]
+                },
+                {
+                  "var": "a"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "==",
+          "args": [
+            {
+              "op": "unwrap",
+              "args": [
+                {
+                  "call": "zlibDecompress",
+                  "args": [
+                    {
+                      "var": "t"
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "b"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "e"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "var": "d"
             }
           ]
         }
@@ -1554,36 +2281,73 @@
         }
       ],
       "assert": {
-        "op": "isNull",
-        "args": [
+        "let": [
           {
-            "call": "zlibDecompress",
-            "args": [
-              {
-                "op": "flipBit",
-                "args": [
-                  {
-                    "call": "zlibCompress",
-                    "args": [
-                      {
-                        "var": "d"
-                      },
-                      {
-                        "var": "level"
-                      }
-                    ]
-                  },
-                  {
-                    "var": "bit"
-                  }
-                ]
-              },
-              {
-                "int": 70000
-              }
-            ]
+            "name": "e",
+            "value": {
+              "op": "unwrap",
+              "args": [
+                {
+                  "call": "zlibCompress",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "level"
+                    }
+                  ]
+                }
+              ]
+            }
           }
-        ]
+        ],
+        "in": {
+          "op": "isNull",
+          "args": [
+            {
+              "call": "zlibDecompress",
+              "args": [
+                {
+                  "op": "flipBit",
+                  "args": [
+                    {
+                      "var": "e"
+                    },
+                    {
+                      "var": "bit"
+                    }
+                  ]
+                },
+                {
+                  "int": 0
+                },
+                {
+                  "op": "len",
+                  "args": [
+                    {
+                      "var": "e"
+                    }
+                  ]
+                },
+                {
+                  "int": 70000
+                }
+              ]
+            }
+          ]
+        }
       }
     },
     {
@@ -1610,13 +2374,29 @@
           {
             "name": "e",
             "value": {
-              "call": "zlibCompress",
+              "op": "unwrap",
               "args": [
                 {
-                  "var": "d"
-                },
-                {
-                  "int": 0
+                  "call": "zlibCompress",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    },
+                    {
+                      "int": 0
+                    }
+                  ]
                 }
               ]
             }
@@ -1677,6 +2457,17 @@
                   ]
                 },
                 {
+                  "int": 0
+                },
+                {
+                  "op": "len",
+                  "args": [
+                    {
+                      "var": "e"
+                    }
+                  ]
+                },
+                {
                   "int": 70000
                 }
               ]
@@ -1689,7 +2480,7 @@
     {
       "kind": "property",
       "id": "P-CUT",
-      "title": "every proper prefix of a stream is refused",
+      "title": "every proper prefix of a stream is refused, whether the array ends there or holds the rest past the window",
       "covers": ["R-ZLIB-TRUNCATED"],
       "forall": [
         {
@@ -1716,26 +2507,94 @@
           {
             "name": "e",
             "value": {
-              "call": "zlibCompress",
+              "op": "unwrap",
               "args": [
                 {
-                  "var": "d"
+                  "call": "zlibCompress",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "level"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "k",
+            "value": {
+              "op": "%",
+              "args": [
+                {
+                  "var": "n"
                 },
                 {
-                  "var": "level"
+                  "op": "len",
+                  "args": [
+                    {
+                      "var": "e"
+                    }
+                  ]
                 }
               ]
             }
           }
         ],
         "in": {
-          "op": "isNull",
+          "op": "and",
           "args": [
             {
-              "call": "zlibDecompress",
+              "op": "isNull",
               "args": [
                 {
-                  "op": "slice",
+                  "call": "zlibDecompress",
+                  "args": [
+                    {
+                      "op": "slice",
+                      "args": [
+                        {
+                          "var": "e"
+                        },
+                        {
+                          "int": 0
+                        },
+                        {
+                          "var": "k"
+                        }
+                      ]
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "var": "k"
+                    },
+                    {
+                      "int": 70000
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "isNull",
+              "args": [
+                {
+                  "call": "zlibDecompress",
                   "args": [
                     {
                       "var": "e"
@@ -1744,25 +2603,12 @@
                       "int": 0
                     },
                     {
-                      "op": "%",
-                      "args": [
-                        {
-                          "var": "n"
-                        },
-                        {
-                          "op": "len",
-                          "args": [
-                            {
-                              "var": "e"
-                            }
-                          ]
-                        }
-                      ]
+                      "var": "k"
+                    },
+                    {
+                      "int": 70000
                     }
                   ]
-                },
-                {
-                  "int": 70000
                 }
               ]
             }
@@ -1797,36 +2643,73 @@
         }
       ],
       "assert": {
-        "op": "isNull",
-        "args": [
+        "let": [
           {
-            "call": "zlibDecompress",
-            "args": [
-              {
-                "op": "concat",
-                "args": [
-                  {
-                    "call": "zlibCompress",
-                    "args": [
-                      {
-                        "var": "d"
-                      },
-                      {
-                        "var": "level"
-                      }
-                    ]
-                  },
-                  {
-                    "var": "t"
-                  }
-                ]
-              },
-              {
-                "int": 70000
-              }
-            ]
+            "name": "e",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "zlibCompress",
+                      "args": [
+                        {
+                          "var": "d"
+                        },
+                        {
+                          "int": 0
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        },
+                        {
+                          "var": "level"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "t"
+                }
+              ]
+            }
           }
-        ]
+        ],
+        "in": {
+          "op": "isNull",
+          "args": [
+            {
+              "call": "zlibDecompress",
+              "args": [
+                {
+                  "var": "e"
+                },
+                {
+                  "int": 0
+                },
+                {
+                  "op": "len",
+                  "args": [
+                    {
+                      "var": "e"
+                    }
+                  ]
+                },
+                {
+                  "int": 70000
+                }
+              ]
+            }
+          ]
+        }
       }
     },
     {
@@ -1855,41 +2738,78 @@
         }
       ],
       "assert": {
-        "op": "isNull",
-        "args": [
+        "let": [
           {
-            "call": "zlibDecompress",
-            "args": [
-              {
-                "call": "zlibCompress",
-                "args": [
-                  {
-                    "var": "d"
-                  },
-                  {
-                    "var": "level"
-                  }
-                ]
-              },
-              {
-                "op": "%",
-                "args": [
-                  {
-                    "var": "n"
-                  },
-                  {
-                    "op": "len",
-                    "args": [
-                      {
-                        "var": "d"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
+            "name": "e",
+            "value": {
+              "op": "unwrap",
+              "args": [
+                {
+                  "call": "zlibCompress",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "level"
+                    }
+                  ]
+                }
+              ]
+            }
           }
-        ]
+        ],
+        "in": {
+          "op": "isNull",
+          "args": [
+            {
+              "call": "zlibDecompress",
+              "args": [
+                {
+                  "var": "e"
+                },
+                {
+                  "int": 0
+                },
+                {
+                  "op": "len",
+                  "args": [
+                    {
+                      "var": "e"
+                    }
+                  ]
+                },
+                {
+                  "op": "%",
+                  "args": [
+                    {
+                      "var": "n"
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "d"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
       },
       "samples": 200
     }

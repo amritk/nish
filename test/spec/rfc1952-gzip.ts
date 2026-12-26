@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: b358ec67403e08172817fad4ff1aeb205153c39d335537b1dd045e1ba6fc1caa
+// vector-contract-sha256: eeb92747eb66ddd20c1325db0cdcc38f3f2962a2d3e71f215741a9affa30b98d
 
 import { Suite } from "nish/testing";
 import { gzipCompress, gzipDecompress } from "nish/compress/gzip";
@@ -174,6 +174,16 @@ const intBytes = (n: u64, w: i32, be: boolean): u8[] => {
   return out;
 };
 
+/** The bytes of `s`. */
+const utf8Bytes = (s: string): u8[] => {
+  const out: u8[] = [];
+  const n: i32 = toI32(s.length);
+  for (let i: i32 = 0; i < n; i += 1) {
+    out.push(toU8(toI32(s.charCodeAt(i))));
+  }
+  return out;
+};
+
 /**
  * `unwrap` without exceptions: a null is recorded and stands in as no bytes,
  * and the sample that saw it fails.
@@ -242,27 +252,28 @@ class OutFault {
   }
 }
 
-/** gzipCompress on plain bytes: a window is passed as (buf, off, len) between guard bytes; the out buffer is passed as (out, at) between guard bytes, and [at, end) is the result. */
-const plain_gzipCompress = (of: OutFault, a_src: u8[], a_level: i32): u8[] => {
-  const w_src: u8[] = concatBytes(concatBytes(fillBytes(0xa5, 3), a_src), fillBytes(0x5a, 3));
+/** gzipCompress on plain bytes: the out buffer is passed as (out, at) between guard bytes, and [at, end) is the result. */
+const plain_gzipCompress = (of: OutFault, a_src: u8[], a_off: i32, a_len: i32, a_level: i32): u8[] | null => {
   const o_cap: i32 = of.cap("gzipCompress", toF64(2) * toF64(a_src.length) + toF64(82));
   if (o_cap < 0 || o_cap > 1048576) {
     return fillBytes(0, 0);
   }
   const o_out: u8[] = fillBytes(0xa5, o_cap + 10);
-  const o_end: i32 = gzipCompress(w_src, 3, a_src.length, o_out, 5, a_level);
+  const o_end: i32 = gzipCompress(a_src, a_off, a_len, o_out, 5, a_level);
+  if (o_end < 0) {
+    return null;
+  }
   return of.take("gzipCompress", o_out, 5, o_end, o_cap);
 };
 
-/** gzipDecompress on plain bytes: a window is passed as (buf, off, len) between guard bytes; the out buffer is passed as (out, at) between guard bytes, and [at, end) is the result. */
-const plain_gzipDecompress = (of: OutFault, a_src: u8[], a_limit: i32): u8[] | null => {
-  const w_src: u8[] = concatBytes(concatBytes(fillBytes(0xa5, 3), a_src), fillBytes(0x5a, 3));
+/** gzipDecompress on plain bytes: the out buffer is passed as (out, at) between guard bytes, and [at, end) is the result. */
+const plain_gzipDecompress = (of: OutFault, a_src: u8[], a_off: i32, a_len: i32, a_limit: i32): u8[] | null => {
   const o_cap: i32 = of.cap("gzipDecompress", toF64(70000));
   if (o_cap < 0 || o_cap > 1048576) {
     return fillBytes(0, 0);
   }
   const o_out: u8[] = fillBytes(0xa5, o_cap + 10);
-  const o_end: i32 = gzipDecompress(w_src, 3, a_src.length, o_out, 5, a_limit);
+  const o_end: i32 = gzipDecompress(a_src, a_off, a_len, o_out, 5, a_limit);
   if (o_end < 0) {
     return null;
   }
@@ -287,11 +298,11 @@ const plain_gzipDecompress = (of: OutFault, a_src: u8[], a_limit: i32): u8[] | n
  */
 const clause_STORE_ONE = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipCompress(of, unhex("61"), 0);
+  const o_r = plain_gzipCompress(of, unhex("61"), 0, 1, 0);
   if (of.why.length > 0) {
     return t.fail("[STORE-ONE] one byte at level 0 (R-GZIP, R-CORRECT, R-ISIZE)", `${of.why}`);
   }
-  return t.eqStr("[STORE-ONE] one byte at level 0 (R-GZIP, R-CORRECT, R-ISIZE)", hexOf(o_r), "1f8b08000000000000ff010100feff6143beb7e801000000");
+  return t.eqStr("[STORE-ONE] one byte at level 0 (R-GZIP, R-CORRECT, R-ISIZE)", hexOrNull(o_r), "1f8b08000000000000ff010100feff6143beb7e801000000");
 };
 
 /**
@@ -312,11 +323,11 @@ const clause_STORE_ONE = (t: Suite): boolean => {
  */
 const clause_STORE_HELLO = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipCompress(of, unhex("68656c6c6f"), 0);
+  const o_r = plain_gzipCompress(of, unhex("68656c6c6f"), 0, 5, 0);
   if (of.why.length > 0) {
     return t.fail("[STORE-HELLO] five bytes at level 0 (R-GZIP, R-CORRECT, R-ISIZE)", `${of.why}`);
   }
-  return t.eqStr("[STORE-HELLO] five bytes at level 0 (R-GZIP, R-CORRECT, R-ISIZE)", hexOf(o_r), "1f8b08000000000000ff010500faff68656c6c6f86a6103605000000");
+  return t.eqStr("[STORE-HELLO] five bytes at level 0 (R-GZIP, R-CORRECT, R-ISIZE)", hexOrNull(o_r), "1f8b08000000000000ff010500faff68656c6c6f86a6103605000000");
 };
 
 /**
@@ -337,11 +348,11 @@ const clause_STORE_HELLO = (t: Suite): boolean => {
  */
 const clause_STORE_FF = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipCompress(of, unhex("ffffffffffffffffffffffffffffffffffffffff"), 0);
+  const o_r = plain_gzipCompress(of, unhex("ffffffffffffffffffffffffffffffffffffffff"), 0, 20, 0);
   if (of.why.length > 0) {
     return t.fail("[STORE-FF] twenty bytes of 0xff at level 0 (R-GZIP, R-CORRECT, R-ISIZE)", `${of.why}`);
   }
-  return t.eqStr("[STORE-FF] twenty bytes of 0xff at level 0 (R-GZIP, R-CORRECT, R-ISIZE)", hexOf(o_r), "1f8b08000000000000ff011400ebffffffffffffffffffffffffffffffffffffffffffb072f72c14000000");
+  return t.eqStr("[STORE-FF] twenty bytes of 0xff at level 0 (R-GZIP, R-CORRECT, R-ISIZE)", hexOrNull(o_r), "1f8b08000000000000ff011400ebffffffffffffffffffffffffffffffffffffffffffb072f72c14000000");
 };
 
 /**
@@ -353,7 +364,7 @@ const clause_STORE_FF = (t: Suite): boolean => {
  */
 const clause_HELLO = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[HELLO] a member with no optional fields (R-GUNZIP)", `${of.why}`);
   }
@@ -369,7 +380,7 @@ const clause_HELLO = (t: Suite): boolean => {
  */
 const clause_EMPTY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff03000000000000000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff03000000000000000000"), 0, 20, 70000);
   if (of.why.length > 0) {
     return t.fail("[EMPTY] a member that holds nothing (R-GUNZIP)", `${of.why}`);
   }
@@ -385,7 +396,7 @@ const clause_EMPTY = (t: Suite): boolean => {
  */
 const clause_STORED = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff010500faff68656c6c6f86a6103605000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff010500faff68656c6c6f86a6103605000000"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[STORED] a stored block (R-GUNZIP)", `${of.why}`);
   }
@@ -406,7 +417,7 @@ const clause_STORED = (t: Suite): boolean => {
  */
 const clause_MTIME_XFL_OS = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b080000105e5f0203cb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b080000105e5f0203cb48cdc9c957c8402701e3513d8d17000000"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[MTIME-XFL-OS] MTIME, XFL and OS set, and passed over (R-GUNZIP, R-IGNORED)", `${of.why}`);
   }
@@ -427,7 +438,7 @@ const clause_MTIME_XFL_OS = (t: Suite): boolean => {
  */
 const clause_FTEXT = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08010000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08010000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[FTEXT] FTEXT set, and passed over (R-GUNZIP, R-IGNORED)", `${of.why}`);
   }
@@ -447,7 +458,7 @@ const clause_FTEXT = (t: Suite): boolean => {
  */
 const clause_FEXTRA = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08040000000000ff0600414202000007cb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08040000000000ff0600414202000007cb48cdc9c957c8402701e3513d8d17000000"), 0, 36, 70000);
   if (of.why.length > 0) {
     return t.fail("[FEXTRA] an extra field of six bytes (R-GUNZIP, R-FIELDS)", `${of.why}`);
   }
@@ -467,7 +478,7 @@ const clause_FEXTRA = (t: Suite): boolean => {
  */
 const clause_FEXTRA_EMPTY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08040000000000ff0000cb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08040000000000ff0000cb48cdc9c957c8402701e3513d8d17000000"), 0, 30, 70000);
   if (of.why.length > 0) {
     return t.fail("[FEXTRA-EMPTY] an extra field of no bytes (R-GUNZIP, R-FIELDS)", `${of.why}`);
   }
@@ -487,7 +498,7 @@ const clause_FEXTRA_EMPTY = (t: Suite): boolean => {
  */
 const clause_FEXTRA_256 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08040000000000ff000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08040000000000ff000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cb48cdc9c957c8402701e3513d8d17000000"), 0, 286, 70000);
   if (of.why.length > 0) {
     return t.fail("[FEXTRA-256] an extra field of 256 bytes: XLEN is least significant byte first (R-GUNZIP, R-FIELDS)", `${of.why}`);
   }
@@ -507,7 +518,7 @@ const clause_FEXTRA_256 = (t: Suite): boolean => {
  */
 const clause_FEXTRA_ODD = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08040000000000ff070041420300010203cb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08040000000000ff070041420300010203cb48cdc9c957c8402701e3513d8d17000000"), 0, 37, 70000);
   if (of.why.length > 0) {
     return t.fail("[FEXTRA-ODD] an extra field of seven bytes: XLEN is odd (R-GUNZIP, R-FIELDS)", `${of.why}`);
   }
@@ -527,7 +538,7 @@ const clause_FEXTRA_ODD = (t: Suite): boolean => {
  */
 const clause_FNAME = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08080000000000ff612e74787400cb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08080000000000ff612e74787400cb48cdc9c957c8402701e3513d8d17000000"), 0, 34, 70000);
   if (of.why.length > 0) {
     return t.fail("[FNAME] a file name (R-GUNZIP, R-FIELDS)", `${of.why}`);
   }
@@ -547,7 +558,7 @@ const clause_FNAME = (t: Suite): boolean => {
  */
 const clause_FNAME_EMPTY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08080000000000ff00cb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08080000000000ff00cb48cdc9c957c8402701e3513d8d17000000"), 0, 29, 70000);
   if (of.why.length > 0) {
     return t.fail("[FNAME-EMPTY] an empty file name (R-GUNZIP, R-FIELDS)", `${of.why}`);
   }
@@ -567,7 +578,7 @@ const clause_FNAME_EMPTY = (t: Suite): boolean => {
  */
 const clause_FNAME_LATIN1 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08080000000000ffe9ff00cb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08080000000000ffe9ff00cb48cdc9c957c8402701e3513d8d17000000"), 0, 31, 70000);
   if (of.why.length > 0) {
     return t.fail("[FNAME-LATIN1] a file name of bytes above 0x7f (R-GUNZIP, R-FIELDS)", `${of.why}`);
   }
@@ -587,7 +598,7 @@ const clause_FNAME_LATIN1 = (t: Suite): boolean => {
  */
 const clause_FNAME_CONTROL = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08080000000000ff61016200cb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08080000000000ff61016200cb48cdc9c957c8402701e3513d8d17000000"), 0, 32, 70000);
   if (of.why.length > 0) {
     return t.fail("[FNAME-CONTROL] a file name holding the byte 0x01: only a zero ends it (R-GUNZIP, R-FIELDS)", `${of.why}`);
   }
@@ -607,7 +618,7 @@ const clause_FNAME_CONTROL = (t: Suite): boolean => {
  */
 const clause_FCOMMENT = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08100000000000ff6e6f746500cb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08100000000000ff6e6f746500cb48cdc9c957c8402701e3513d8d17000000"), 0, 33, 70000);
   if (of.why.length > 0) {
     return t.fail("[FCOMMENT] a comment (R-GUNZIP, R-FIELDS)", `${of.why}`);
   }
@@ -631,7 +642,7 @@ const clause_FCOMMENT = (t: Suite): boolean => {
  */
 const clause_FHCRC = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08020000000000ff90c9cb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08020000000000ff90c9cb48cdc9c957c8402701e3513d8d17000000"), 0, 30, 70000);
   if (of.why.length > 0) {
     return t.fail("[FHCRC] a header CRC (R-GUNZIP, R-FIELDS, R-CRC16)", `${of.why}`);
   }
@@ -655,7 +666,7 @@ const clause_FHCRC = (t: Suite): boolean => {
  */
 const clause_FHCRC_ZERO_LOW = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08021200000000ff006acb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08021200000000ff006acb48cdc9c957c8402701e3513d8d17000000"), 0, 30, 70000);
   if (of.why.length > 0) {
     return t.fail("[FHCRC-ZERO-LOW] an MTIME that makes the low byte of the header CRC zero (R-GUNZIP, R-FIELDS, R-CRC16)", `${of.why}`);
   }
@@ -679,7 +690,7 @@ const clause_FHCRC_ZERO_LOW = (t: Suite): boolean => {
  */
 const clause_FHCRC_ZERO_HIGH = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08020808000000ff3c00cb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08020808000000ff3c00cb48cdc9c957c8402701e3513d8d17000000"), 0, 30, 70000);
   if (of.why.length > 0) {
     return t.fail("[FHCRC-ZERO-HIGH] an MTIME that makes the high byte of the header CRC zero (R-GUNZIP, R-FIELDS, R-CRC16)", `${of.why}`);
   }
@@ -703,7 +714,7 @@ const clause_FHCRC_ZERO_HIGH = (t: Suite): boolean => {
  */
 const clause_FHCRC_ZERO = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08023008b3d800ff0000cb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08023008b3d800ff0000cb48cdc9c957c8402701e3513d8d17000000"), 0, 30, 70000);
   if (of.why.length > 0) {
     return t.fail("[FHCRC-ZERO] an MTIME that makes the whole CRC-32 of the header zero (R-GUNZIP, R-FIELDS, R-CRC16)", `${of.why}`);
   }
@@ -727,7 +738,7 @@ const clause_FHCRC_ZERO = (t: Suite): boolean => {
  */
 const clause_ALL_FIELDS = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b081f0100000004030600414202000007612e747874006e6f7465000f2ecb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b081f0100000004030600414202000007612e747874006e6f7465000f2ecb48cdc9c957c8402701e3513d8d17000000"), 0, 49, 70000);
   if (of.why.length > 0) {
     return t.fail("[ALL-FIELDS] every optional field, in order (R-GUNZIP, R-FIELDS, R-CRC16)", `${of.why}`);
   }
@@ -747,7 +758,7 @@ const clause_ALL_FIELDS = (t: Suite): boolean => {
  */
 const clause_ID1 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1e8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1e8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[ID1] ID1 off by one bit: GZIP_ERR_HEADER (R-ID, R-CHECK)", `${of.why}`);
   }
@@ -767,7 +778,7 @@ const clause_ID1 = (t: Suite): boolean => {
  */
 const clause_ID2 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8a08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8a08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[ID2] ID2 off by one bit: GZIP_ERR_HEADER (R-ID, R-CHECK)", `${of.why}`);
   }
@@ -787,7 +798,7 @@ const clause_ID2 = (t: Suite): boolean => {
  */
 const clause_ID_SHORT = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8a"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8a"), 0, 2, 70000);
   if (of.why.length > 0) {
     return t.fail("[ID-SHORT] two bytes, the second not ID2: GZIP_ERR_HEADER (R-ID, R-CHECK)", `${of.why}`);
   }
@@ -807,7 +818,7 @@ const clause_ID_SHORT = (t: Suite): boolean => {
  */
 const clause_ID_ZLIB = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("789ccb48cdc9c957c8402701680308b1"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("789ccb48cdc9c957c8402701680308b1"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[ID-ZLIB] a zlib stream: GZIP_ERR_HEADER (R-ID, R-CHECK)", `${of.why}`);
   }
@@ -823,7 +834,7 @@ const clause_ID_ZLIB = (t: Suite): boolean => {
  */
 const clause_CM_7 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b07000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b07000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[CM-7] CM 7: GZIP_ERR_HEADER (R-CHECK)", `${of.why}`);
   }
@@ -839,7 +850,7 @@ const clause_CM_7 = (t: Suite): boolean => {
  */
 const clause_CM_9 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b09000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b09000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[CM-9] CM 9: GZIP_ERR_HEADER (R-CHECK)", `${of.why}`);
   }
@@ -856,7 +867,7 @@ const clause_CM_9 = (t: Suite): boolean => {
  */
 const clause_RESERVED_5 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08200000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08200000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[RESERVED-5] reserved flag bit 5: GZIP_ERR_HEADER (R-RESERVED)", `${of.why}`);
   }
@@ -873,7 +884,7 @@ const clause_RESERVED_5 = (t: Suite): boolean => {
  */
 const clause_RESERVED_6 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08400000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08400000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[RESERVED-6] reserved flag bit 6: GZIP_ERR_HEADER (R-RESERVED)", `${of.why}`);
   }
@@ -890,7 +901,7 @@ const clause_RESERVED_6 = (t: Suite): boolean => {
  */
 const clause_RESERVED_7 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08800000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08800000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[RESERVED-7] reserved flag bit 7: GZIP_ERR_HEADER (R-RESERVED)", `${of.why}`);
   }
@@ -906,7 +917,7 @@ const clause_RESERVED_7 = (t: Suite): boolean => {
  */
 const clause_FHCRC_LOW = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08020000000000ff91c9cb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08020000000000ff91c9cb48cdc9c957c8402701e3513d8d17000000"), 0, 30, 70000);
   if (of.why.length > 0) {
     return t.fail("[FHCRC-LOW] a header CRC with a wrong low byte: GZIP_ERR_HEADER (R-CRC16)", `${of.why}`);
   }
@@ -922,7 +933,7 @@ const clause_FHCRC_LOW = (t: Suite): boolean => {
  */
 const clause_FHCRC_HIGH = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08020000000000ff90cacb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08020000000000ff90cacb48cdc9c957c8402701e3513d8d17000000"), 0, 30, 70000);
   if (of.why.length > 0) {
     return t.fail("[FHCRC-HIGH] a header CRC with a wrong high byte: GZIP_ERR_HEADER (R-CRC16)", `${of.why}`);
   }
@@ -938,7 +949,7 @@ const clause_FHCRC_HIGH = (t: Suite): boolean => {
  */
 const clause_FHCRC_NAME = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b081f0100000004030600414202000007612e747974006e6f7465000f2ecb48cdc9c957c8402701e3513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b081f0100000004030600414202000007612e747974006e6f7465000f2ecb48cdc9c957c8402701e3513d8d17000000"), 0, 49, 70000);
   if (of.why.length > 0) {
     return t.fail("[FHCRC-NAME] a bit of the file name flipped under a header CRC: GZIP_ERR_HEADER (R-CRC16)", `${of.why}`);
   }
@@ -954,7 +965,7 @@ const clause_FHCRC_NAME = (t: Suite): boolean => {
  */
 const clause_CRC_0 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e2513d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e2513d8d17000000"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[CRC-0] byte 0 of CRC32 off by one bit: GZIP_ERR_CRC (R-CHECK)", `${of.why}`);
   }
@@ -970,7 +981,7 @@ const clause_CRC_0 = (t: Suite): boolean => {
  */
 const clause_CRC_1 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3503d8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3503d8d17000000"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[CRC-1] byte 1 of CRC32 off by one bit: GZIP_ERR_CRC (R-CHECK)", `${of.why}`);
   }
@@ -986,7 +997,7 @@ const clause_CRC_1 = (t: Suite): boolean => {
  */
 const clause_CRC_2 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513c8d17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513c8d17000000"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[CRC-2] byte 2 of CRC32 off by one bit: GZIP_ERR_CRC (R-CHECK)", `${of.why}`);
   }
@@ -1002,7 +1013,7 @@ const clause_CRC_2 = (t: Suite): boolean => {
  */
 const clause_CRC_3 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8c17000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8c17000000"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[CRC-3] byte 3 of CRC32 off by one bit: GZIP_ERR_CRC (R-CHECK)", `${of.why}`);
   }
@@ -1018,7 +1029,7 @@ const clause_CRC_3 = (t: Suite): boolean => {
  */
 const clause_CRC_DATA = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff010500faff69656c6c6f86a6103605000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff010500faff69656c6c6f86a6103605000000"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[CRC-DATA] a bit of the stored data flipped: GZIP_ERR_CRC (R-CHECK)", `${of.why}`);
   }
@@ -1038,7 +1049,7 @@ const clause_CRC_DATA = (t: Suite): boolean => {
  */
 const clause_ISIZE_0 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d16000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d16000000"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[ISIZE-0] byte 0 of ISIZE off by one bit: GZIP_ERR_SIZE (R-ISIZE, R-CHECK)", `${of.why}`);
   }
@@ -1058,7 +1069,7 @@ const clause_ISIZE_0 = (t: Suite): boolean => {
  */
 const clause_ISIZE_1 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17010000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17010000"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[ISIZE-1] byte 1 of ISIZE off by one bit: GZIP_ERR_SIZE (R-ISIZE, R-CHECK)", `${of.why}`);
   }
@@ -1078,7 +1089,7 @@ const clause_ISIZE_1 = (t: Suite): boolean => {
  */
 const clause_ISIZE_2 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000100"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000100"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[ISIZE-2] byte 2 of ISIZE off by one bit: GZIP_ERR_SIZE (R-ISIZE, R-CHECK)", `${of.why}`);
   }
@@ -1098,7 +1109,7 @@ const clause_ISIZE_2 = (t: Suite): boolean => {
  */
 const clause_ISIZE_3 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000001"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000001"), 0, 28, 70000);
   if (of.why.length > 0) {
     return t.fail("[ISIZE-3] byte 3 of ISIZE off by one bit: GZIP_ERR_SIZE (R-ISIZE, R-CHECK)", `${of.why}`);
   }
@@ -1114,7 +1125,7 @@ const clause_ISIZE_3 = (t: Suite): boolean => {
  */
 const clause_CUT_EMPTY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex(""), 70000);
+  const o_r = plain_gzipDecompress(of, unhex(""), 0, 0, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-EMPTY] no bytes at all: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
   }
@@ -1130,7 +1141,7 @@ const clause_CUT_EMPTY = (t: Suite): boolean => {
  */
 const clause_CUT_MAGIC = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b"), 0, 2, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-MAGIC] a member that ends after ID2: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
   }
@@ -1146,7 +1157,7 @@ const clause_CUT_MAGIC = (t: Suite): boolean => {
  */
 const clause_CUT_HEADER = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000"), 0, 9, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-HEADER] a member that ends before OS: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
   }
@@ -1162,7 +1173,7 @@ const clause_CUT_HEADER = (t: Suite): boolean => {
  */
 const clause_CUT_BODY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff"), 0, 10, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-BODY] a member that ends after the fixed header: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
   }
@@ -1178,7 +1189,7 @@ const clause_CUT_BODY = (t: Suite): boolean => {
  */
 const clause_CUT_XLEN = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08040000000000ff06"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08040000000000ff06"), 0, 11, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-XLEN] a member that ends inside XLEN: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
   }
@@ -1194,7 +1205,7 @@ const clause_CUT_XLEN = (t: Suite): boolean => {
  */
 const clause_CUT_EXTRA = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08040000000000ff06004142020000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08040000000000ff06004142020000"), 0, 17, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-EXTRA] a member that ends inside the extra field: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
   }
@@ -1210,7 +1221,7 @@ const clause_CUT_EXTRA = (t: Suite): boolean => {
  */
 const clause_CUT_NAME = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08080000000000ff612e747874"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08080000000000ff612e747874"), 0, 15, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-NAME] a member that ends inside the file name: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
   }
@@ -1226,7 +1237,7 @@ const clause_CUT_NAME = (t: Suite): boolean => {
  */
 const clause_CUT_COMMENT = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08100000000000ff6e6f7465"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08100000000000ff6e6f7465"), 0, 14, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-COMMENT] a member that ends inside the comment: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
   }
@@ -1242,7 +1253,7 @@ const clause_CUT_COMMENT = (t: Suite): boolean => {
  */
 const clause_CUT_HCRC = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08020000000000ff90"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08020000000000ff90"), 0, 11, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-HCRC] a member that ends inside the header CRC: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
   }
@@ -1258,7 +1269,7 @@ const clause_CUT_HCRC = (t: Suite): boolean => {
  */
 const clause_CUT_BLOCK = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c84027"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c84027"), 0, 19, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-BLOCK] a member that ends inside the last block: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
   }
@@ -1274,7 +1285,7 @@ const clause_CUT_BLOCK = (t: Suite): boolean => {
  */
 const clause_CUT_TRAILER = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701"), 0, 20, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-TRAILER] a member that ends before CRC32: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
   }
@@ -1290,7 +1301,7 @@ const clause_CUT_TRAILER = (t: Suite): boolean => {
  */
 const clause_CUT_CRC = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d"), 0, 24, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-CRC] a member that ends before ISIZE: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
   }
@@ -1306,7 +1317,7 @@ const clause_CUT_CRC = (t: Suite): boolean => {
  */
 const clause_CUT_ISIZE = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d170000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d170000"), 0, 27, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-ISIZE] a member that ends one byte short of its ISIZE: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
   }
@@ -1322,7 +1333,7 @@ const clause_CUT_ISIZE = (t: Suite): boolean => {
  */
 const clause_TYPE_3 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff070000000000000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff070000000000000000"), 0, 19, 70000);
   if (of.why.length > 0) {
     return t.fail("[TYPE-3] block type 3: DEFLATE_ERR_BLOCK_TYPE (R-GUNZIP-MALFORMED)", `${of.why}`);
   }
@@ -1338,7 +1349,7 @@ const clause_TYPE_3 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_FAR = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff4b0442000000000000000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff4b0442000000000000000000"), 0, 22, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-FAR] a distance past the first byte: DEFLATE_ERR_DISTANCE (R-GUNZIP-MALFORMED)", `${of.why}`);
   }
@@ -1354,7 +1365,7 @@ const clause_DISTANCE_FAR = (t: Suite): boolean => {
  */
 const clause_MEMBERS_2 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000ff4b4a2c0200aa8cff7603000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000ff4b4a2c0200aa8cff7603000000"), 0, 46, 70000);
   if (of.why.length > 0) {
     return t.fail("[MEMBERS-2] two members give their data joined (R-MEMBERS)", `${of.why}`);
   }
@@ -1370,7 +1381,7 @@ const clause_MEMBERS_2 = (t: Suite): boolean => {
  */
 const clause_MEMBERS_3 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000ff030000000000000000001f8b08080000000000ff6e004b4a2c0200aa8cff7603000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000ff030000000000000000001f8b08080000000000ff6e004b4a2c0200aa8cff7603000000"), 0, 68, 70000);
   if (of.why.length > 0) {
     return t.fail("[MEMBERS-3] an empty member and a named one after the first (R-MEMBERS)", `${of.why}`);
   }
@@ -1390,7 +1401,7 @@ const clause_MEMBERS_3 = (t: Suite): boolean => {
  */
 const clause_MEMBERS_NAMED = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08080000000000ff6669727374004bcbcf07002165738c030000001f8b08080000000000ff62004b4a2c0200aa8cff7603000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08080000000000ff6669727374004bcbcf07002165738c030000001f8b08080000000000ff62004b4a2c0200aa8cff7603000000"), 0, 54, 70000);
   if (of.why.length > 0) {
     return t.fail("[MEMBERS-NAMED] two members, each with a file name of its own length (R-MEMBERS, R-FIELDS)", `${of.why}`);
   }
@@ -1410,7 +1421,7 @@ const clause_MEMBERS_NAMED = (t: Suite): boolean => {
  */
 const clause_MEMBERS_NAME_FIRST = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08080000000000ff6669727374004bcbcf07002165738c030000001f8b08000000000000ff4b4a2c0200aa8cff7603000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08080000000000ff6669727374004bcbcf07002165738c030000001f8b08000000000000ff4b4a2c0200aa8cff7603000000"), 0, 52, 70000);
   if (of.why.length > 0) {
     return t.fail("[MEMBERS-NAME-FIRST] a member with a file name, then one without (R-MEMBERS, R-FIELDS)", `${of.why}`);
   }
@@ -1430,7 +1441,7 @@ const clause_MEMBERS_NAME_FIRST = (t: Suite): boolean => {
  */
 const clause_MEMBERS_CRC = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000ff4b4a2c02000000000003000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000ff4b4a2c02000000000003000000"), 0, 46, 70000);
   if (of.why.length > 0) {
     return t.fail("[MEMBERS-CRC] a wrong CRC32 in the second member: GZIP_ERR_CRC (R-MEMBERS, R-CHECK)", `${of.why}`);
   }
@@ -1450,7 +1461,7 @@ const clause_MEMBERS_CRC = (t: Suite): boolean => {
  */
 const clause_MEMBERS_GARBAGE = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff4bcbcf07002165738c03000000666f6f"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff4bcbcf07002165738c03000000666f6f"), 0, 26, 70000);
   if (of.why.length > 0) {
     return t.fail("[MEMBERS-GARBAGE] bytes after a member that start no other: GZIP_ERR_HEADER (R-MEMBERS, R-CHECK)", `${of.why}`);
   }
@@ -1470,7 +1481,7 @@ const clause_MEMBERS_GARBAGE = (t: Suite): boolean => {
  */
 const clause_MEMBERS_CUT = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000"), 70000);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000"), 0, 32, 70000);
   if (of.why.length > 0) {
     return t.fail("[MEMBERS-CUT] a second member cut inside its header: DEFLATE_ERR_TRUNCATED (R-MEMBERS, R-GZIP-TRUNCATED)", `${of.why}`);
   }
@@ -1490,7 +1501,7 @@ const clause_MEMBERS_CUT = (t: Suite): boolean => {
  */
 const clause_MEMBERS_LIMIT = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000ff4b4a2c0200aa8cff7603000000"), 5);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000ff4b4a2c0200aa8cff7603000000"), 0, 46, 5);
   if (of.why.length > 0) {
     return t.fail("[MEMBERS-LIMIT] the limit covers both members, not each: DEFLATE_ERR_OUTPUT_LIMIT (R-MEMBERS, R-GZIP-LIMIT)", `${of.why}`);
   }
@@ -1510,7 +1521,7 @@ const clause_MEMBERS_LIMIT = (t: Suite): boolean => {
  */
 const clause_LIMIT_EXACT = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006aeb8e97d700000100"), 65536);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006aeb8e97d700000100"), 0, 96, 65536);
   if (of.why.length > 0) {
     return t.fail("[LIMIT-EXACT] 65536 zero bytes with room for exactly that many (R-GUNZIP, R-GZIP-LIMIT)", `${of.why}`);
   }
@@ -1526,7 +1537,7 @@ const clause_LIMIT_EXACT = (t: Suite): boolean => {
  */
 const clause_LIMIT_1024 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006aeb8e97d700000100"), 1024);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006aeb8e97d700000100"), 0, 96, 1024);
   if (of.why.length > 0) {
     return t.fail("[LIMIT-1024] 65536 zero bytes past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-GZIP-LIMIT)", `${of.why}`);
   }
@@ -1546,7 +1557,7 @@ const clause_LIMIT_1024 = (t: Suite): boolean => {
  */
 const clause_LIMIT_MAX = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 2147483647);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 28, 2147483647);
   if (of.why.length > 0) {
     return t.fail("[LIMIT-MAX] the largest limit there is, past the end of the output buffer (R-GUNZIP, R-GZIP-LIMIT)", `${of.why}`);
   }
@@ -1566,11 +1577,171 @@ const clause_LIMIT_MAX = (t: Suite): boolean => {
  */
 const clause_LIMIT_PAST_OUT = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 70008);
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 28, 70008);
   if (of.why.length > 0) {
     return t.fail("[LIMIT-PAST-OUT] a limit eight bytes past the end of the output buffer (R-GUNZIP, R-GZIP-LIMIT)", `${of.why}`);
   }
   return t.eqStr("[LIMIT-PAST-OUT] a limit eight bytes past the end of the output buffer (R-GUNZIP, R-GZIP-LIMIT)", hexOrNull(o_r), "68656c6c6f2068656c6c6f2068656c6c6f2068656c6c6f");
+};
+
+/**
+ * the stream between other bytes
+ *
+ * R-GUNZIP — rfc1952-gzip §4, MUST:
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
+ */
+const clause_WINDOW = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("a5a5a51f8b08000000000000ffcb48cdc9c957c8402701e3513d8d170000005a5a5a"), 3, 28, 70000);
+  if (of.why.length > 0) {
+    return t.fail("[WINDOW] the stream between other bytes (R-GUNZIP)", `${of.why}`);
+  }
+  return t.eqStr("[WINDOW] the stream between other bytes (R-GUNZIP)", hexOrNull(o_r), "68656c6c6f2068656c6c6f2068656c6c6f2068656c6c6f");
+};
+
+/**
+ * a window that leaves the last byte of the stream past its end: DEFLATE_ERR_TRUNCATED
+ *
+ * R-GZIP-TRUNCATED — rfc1952-gzip §6, MUST:
+ *   gzipDecompress MUST return null for a member that ends before its ISIZE
+ *   does.
+ */
+const clause_WINDOW_CUT_1 = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 27, 70000);
+  if (of.why.length > 0) {
+    return t.fail("[WINDOW-CUT-1] a window that leaves the last byte of the stream past its end: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
+  }
+  return t.eqStr("[WINDOW-CUT-1] a window that leaves the last byte of the stream past its end: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", hexOrNull(o_r), "null");
+};
+
+/**
+ * a window that leaves the last 2 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED
+ *
+ * R-GZIP-TRUNCATED — rfc1952-gzip §6, MUST:
+ *   gzipDecompress MUST return null for a member that ends before its ISIZE
+ *   does.
+ */
+const clause_WINDOW_CUT_2 = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 26, 70000);
+  if (of.why.length > 0) {
+    return t.fail("[WINDOW-CUT-2] a window that leaves the last 2 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
+  }
+  return t.eqStr("[WINDOW-CUT-2] a window that leaves the last 2 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", hexOrNull(o_r), "null");
+};
+
+/**
+ * a window that leaves the last 3 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED
+ *
+ * R-GZIP-TRUNCATED — rfc1952-gzip §6, MUST:
+ *   gzipDecompress MUST return null for a member that ends before its ISIZE
+ *   does.
+ */
+const clause_WINDOW_CUT_3 = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 25, 70000);
+  if (of.why.length > 0) {
+    return t.fail("[WINDOW-CUT-3] a window that leaves the last 3 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
+  }
+  return t.eqStr("[WINDOW-CUT-3] a window that leaves the last 3 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", hexOrNull(o_r), "null");
+};
+
+/**
+ * a window that leaves the last 4 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED
+ *
+ * R-GZIP-TRUNCATED — rfc1952-gzip §6, MUST:
+ *   gzipDecompress MUST return null for a member that ends before its ISIZE
+ *   does.
+ */
+const clause_WINDOW_CUT_4 = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 24, 70000);
+  if (of.why.length > 0) {
+    return t.fail("[WINDOW-CUT-4] a window that leaves the last 4 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
+  }
+  return t.eqStr("[WINDOW-CUT-4] a window that leaves the last 4 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", hexOrNull(o_r), "null");
+};
+
+/**
+ * a window that leaves the last 5 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED
+ *
+ * R-GZIP-TRUNCATED — rfc1952-gzip §6, MUST:
+ *   gzipDecompress MUST return null for a member that ends before its ISIZE
+ *   does.
+ */
+const clause_WINDOW_CUT_5 = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 23, 70000);
+  if (of.why.length > 0) {
+    return t.fail("[WINDOW-CUT-5] a window that leaves the last 5 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
+  }
+  return t.eqStr("[WINDOW-CUT-5] a window that leaves the last 5 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", hexOrNull(o_r), "null");
+};
+
+/**
+ * a window that leaves the last 6 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED
+ *
+ * R-GZIP-TRUNCATED — rfc1952-gzip §6, MUST:
+ *   gzipDecompress MUST return null for a member that ends before its ISIZE
+ *   does.
+ */
+const clause_WINDOW_CUT_6 = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 22, 70000);
+  if (of.why.length > 0) {
+    return t.fail("[WINDOW-CUT-6] a window that leaves the last 6 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
+  }
+  return t.eqStr("[WINDOW-CUT-6] a window that leaves the last 6 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", hexOrNull(o_r), "null");
+};
+
+/**
+ * a window that leaves the last 7 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED
+ *
+ * R-GZIP-TRUNCATED — rfc1952-gzip §6, MUST:
+ *   gzipDecompress MUST return null for a member that ends before its ISIZE
+ *   does.
+ */
+const clause_WINDOW_CUT_7 = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 21, 70000);
+  if (of.why.length > 0) {
+    return t.fail("[WINDOW-CUT-7] a window that leaves the last 7 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
+  }
+  return t.eqStr("[WINDOW-CUT-7] a window that leaves the last 7 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", hexOrNull(o_r), "null");
+};
+
+/**
+ * a window that leaves the last 8 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED
+ *
+ * R-GZIP-TRUNCATED — rfc1952-gzip §6, MUST:
+ *   gzipDecompress MUST return null for a member that ends before its ISIZE
+ *   does.
+ */
+const clause_WINDOW_CUT_8 = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 0, 20, 70000);
+  if (of.why.length > 0) {
+    return t.fail("[WINDOW-CUT-8] a window that leaves the last 8 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", `${of.why}`);
+  }
+  return t.eqStr("[WINDOW-CUT-8] a window that leaves the last 8 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED (R-GZIP-TRUNCATED)", hexOrNull(o_r), "null");
+};
+
+/**
+ * a window that ends after the first of two members
+ *
+ * R-MEMBERS — RFC 1952 §2, DEFINITION:
+ *   The members simply appear one after another in the file, with no
+ *   additional information before, between, or after them.
+ */
+const clause_WINDOW_MEMBER = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ff4bcbcf07002165738c030000001f8b08000000000000ff4b4a2c0200aa8cff7603000000"), 0, 23, 70000);
+  if (of.why.length > 0) {
+    return t.fail("[WINDOW-MEMBER] a window that ends after the first of two members (R-MEMBERS)", `${of.why}`);
+  }
+  return t.eqStr("[WINDOW-MEMBER] a window that ends after the first of two members (R-MEMBERS)", hexOrNull(o_r), "666f6f");
 };
 
 /**
@@ -1631,13 +1802,18 @@ const clause_P_HEADER_PLAIN = (t: Suite): boolean => {
     const r_level: i32 = table_level[i];
     const v_d: u8[] = unhex(r_d);
     const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = bytesEq(sliceBytes(plain_gzipCompress(of, v_d, v_level), 0, 10), concatBytes(concatBytes(intBytes(toU64(559903), 4, false), fillBytes(0, 4)), intBytes(toU64(65280), 2, false)));
+    const holds: boolean = bytesEq(sliceBytes(u.get(plain_gzipCompress(of, v_d, 0, toI32(v_d.length), v_level)), 0, 10), concatBytes(concatBytes(intBytes(toU64(559903), 4, false), fillBytes(0, 4)), intBytes(toU64(65280), 2, false)));
     if (of.why.length > 0) {
       return t.fail("[P-HEADER-PLAIN] the ten header bytes at levels 0 and 2 to 8 (R-HEADER, R-XFL, R-ID)", `sample ${i + 1} of 34 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${of.why}`);
     }
-    if (!holds) {
-      return t.fail("[P-HEADER-PLAIN] the ten header bytes at levels 0 and 2 to 8 (R-HEADER, R-XFL, R-ID)", `sample ${i + 1} of 34 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): the assertion is false`);
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-HEADER-PLAIN] the ten header bytes at levels 0 and 2 to 8 (R-HEADER, R-XFL, R-ID)", `sample ${i + 1} of 34 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${why}`);
     }
   }
   return t.pass("[P-HEADER-PLAIN] the ten header bytes at levels 0 and 2 to 8 (R-HEADER, R-XFL, R-ID) — 34 samples");
@@ -1697,13 +1873,18 @@ const clause_P_HEADER_FAST = (t: Suite): boolean => {
     const r_level: i32 = table_level[i];
     const v_d: u8[] = unhex(r_d);
     const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = bytesEq(sliceBytes(plain_gzipCompress(of, v_d, v_level), 0, 10), concatBytes(concatBytes(intBytes(toU64(559903), 4, false), fillBytes(0, 4)), intBytes(toU64(65284), 2, false)));
+    const holds: boolean = bytesEq(sliceBytes(u.get(plain_gzipCompress(of, v_d, 0, toI32(v_d.length), v_level)), 0, 10), concatBytes(concatBytes(intBytes(toU64(559903), 4, false), fillBytes(0, 4)), intBytes(toU64(65284), 2, false)));
     if (of.why.length > 0) {
       return t.fail("[P-HEADER-FAST] the ten header bytes at level 1 (R-HEADER, R-XFL, R-ID)", `sample ${i + 1} of 30 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${of.why}`);
     }
-    if (!holds) {
-      return t.fail("[P-HEADER-FAST] the ten header bytes at level 1 (R-HEADER, R-XFL, R-ID)", `sample ${i + 1} of 30 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): the assertion is false`);
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-HEADER-FAST] the ten header bytes at level 1 (R-HEADER, R-XFL, R-ID)", `sample ${i + 1} of 30 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${why}`);
     }
   }
   return t.pass("[P-HEADER-FAST] the ten header bytes at level 1 (R-HEADER, R-XFL, R-ID) — 30 samples");
@@ -1763,13 +1944,18 @@ const clause_P_HEADER_BEST = (t: Suite): boolean => {
     const r_level: i32 = table_level[i];
     const v_d: u8[] = unhex(r_d);
     const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = bytesEq(sliceBytes(plain_gzipCompress(of, v_d, v_level), 0, 10), concatBytes(concatBytes(intBytes(toU64(559903), 4, false), fillBytes(0, 4)), intBytes(toU64(65282), 2, false)));
+    const holds: boolean = bytesEq(sliceBytes(u.get(plain_gzipCompress(of, v_d, 0, toI32(v_d.length), v_level)), 0, 10), concatBytes(concatBytes(intBytes(toU64(559903), 4, false), fillBytes(0, 4)), intBytes(toU64(65282), 2, false)));
     if (of.why.length > 0) {
       return t.fail("[P-HEADER-BEST] the ten header bytes at level 9 (R-HEADER, R-XFL, R-ID)", `sample ${i + 1} of 30 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${of.why}`);
     }
-    if (!holds) {
-      return t.fail("[P-HEADER-BEST] the ten header bytes at level 9 (R-HEADER, R-XFL, R-ID)", `sample ${i + 1} of 30 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): the assertion is false`);
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-HEADER-BEST] the ten header bytes at level 9 (R-HEADER, R-XFL, R-ID)", `sample ${i + 1} of 30 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${why}`);
     }
   }
   return t.pass("[P-HEADER-BEST] the ten header bytes at level 9 (R-HEADER, R-XFL, R-ID) — 30 samples");
@@ -1829,14 +2015,19 @@ const clause_P_ISIZE = (t: Suite): boolean => {
     const r_level: i32 = table_level[i];
     const v_d: u8[] = unhex(r_d);
     const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const v_e: u8[] = plain_gzipCompress(of, v_d, v_level);
+    const v_e: u8[] = u.get(plain_gzipCompress(of, v_d, 0, toI32(v_d.length), v_level));
     const holds: boolean = bytesEq(sliceBytes(v_e, wrappingSub(toI32(v_e.length), 4), toI32(v_e.length)), intBytes(toU64(toI32(v_d.length)), 4, false));
     if (of.why.length > 0) {
       return t.fail("[P-ISIZE] the last four bytes are the length of the data (R-ISIZE, R-CORRECT)", `sample ${i + 1} of 33 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${of.why}`);
     }
-    if (!holds) {
-      return t.fail("[P-ISIZE] the last four bytes are the length of the data (R-ISIZE, R-CORRECT)", `sample ${i + 1} of 33 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): the assertion is false`);
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-ISIZE] the last four bytes are the length of the data (R-ISIZE, R-CORRECT)", `sample ${i + 1} of 33 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${why}`);
     }
   }
   return t.pass("[P-ISIZE] the last four bytes are the length of the data (R-ISIZE, R-CORRECT) — 33 samples");
@@ -1860,7 +2051,8 @@ const clause_P_EMPTY = (t: Suite): boolean => {
     const v_level: i32 = r_level;
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = bytesEq(u.get(plain_gzipDecompress(of, plain_gzipCompress(of, fillBytes(0, 0), v_level), 0)), fillBytes(0, 0));
+    const v_e: u8[] = u.get(plain_gzipCompress(of, fillBytes(0, 0), 0, 0, v_level));
+    const holds: boolean = bytesEq(u.get(plain_gzipDecompress(of, v_e, 0, toI32(v_e.length), 0)), fillBytes(0, 0));
     if (of.why.length > 0) {
       return t.fail("[P-EMPTY] an empty window comes back empty at every level, whatever block type carries it (R-GZIP, R-GUNZIP)", `sample ${i + 1} of 10 (level = ${v_level}): ${of.why}`);
     }
@@ -2097,7 +2289,8 @@ const clause_P_ROUND_TRIP = (t: Suite): boolean => {
     const v_level: i32 = r_level;
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = bytesEq(u.get(plain_gzipDecompress(of, plain_gzipCompress(of, v_d, v_level), toI32(v_d.length))), v_d);
+    const v_e: u8[] = u.get(plain_gzipCompress(of, v_d, 0, toI32(v_d.length), v_level));
+    const holds: boolean = bytesEq(u.get(plain_gzipDecompress(of, v_e, 0, toI32(v_e.length), toI32(v_d.length))), v_d);
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP] what gzipCompress writes at any level, gzipDecompress reads back within a limit of exactly its length (R-GZIP, R-GUNZIP)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${of.why}`);
     }
@@ -2238,7 +2431,8 @@ const clause_P_ROUND_TRIP_MATCHES = (t: Suite): boolean => {
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
     const v_m: u8[] = concatBytes(concatBytes(v_d, fillBytes(remI32(toI32(v_d.length), 256), v_n)), v_d);
-    const holds: boolean = bytesEq(u.get(plain_gzipDecompress(of, plain_gzipCompress(of, v_m, v_level), toI32(v_m.length))), v_m);
+    const v_e: u8[] = u.get(plain_gzipCompress(of, v_m, 0, toI32(v_m.length), v_level));
+    const holds: boolean = bytesEq(u.get(plain_gzipDecompress(of, v_e, 0, toI32(v_e.length), toI32(v_m.length))), v_m);
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-MATCHES] the same for data that repeats (R-GZIP, R-GUNZIP)", `sample ${i + 1} of 100 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${of.why}`);
     }
@@ -2251,6 +2445,431 @@ const clause_P_ROUND_TRIP_MATCHES = (t: Suite): boolean => {
     }
   }
   return t.pass("[P-ROUND-TRIP-MATCHES] the same for data that repeats (R-GZIP, R-GUNZIP) — 100 samples");
+};
+
+/**
+ * the same for data and a stream that lie between other bytes
+ *
+ * R-GZIP — rfc1952-gzip §3, MUST:
+ *   gzipCompress MUST write one gzip member that holds the window's bytes,
+ *   at every level from 0 to 9.
+ *
+ * R-GUNZIP — rfc1952-gzip §4, MUST:
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
+ */
+const clause_P_WINDOW = (t: Suite): boolean => {
+  const table_d: string[] = [
+    "09a49073f1b870ab8b74e2",
+    "",
+    "e8",
+    "aaea5939acc38e902680398f321362676bcf01b6151d30ee97ea590391ad1a70a333ef50ace6f6427b7c86c837cdbcdbaa4a010950b109ef76702bf522c3115dbf1cb7e987dda7f41832182b005e1874ad252dcb6d5d09712a11ab4b883af6c1496589d329231dc6289ecc64bce94c32429d0822d0e2eff83267cc734bdcd550dfc3464a6a9b4c50cc9acbfff4ff5cd453a2e2df39f2d3e2f366ae9931a518bd259528ed432f7b11efb4f7cb91ee6f241ae2d5c2cf56386b3fe6df6511f5a2c82539849f9ab9b1b47132a02c083d2e6dc0e79d118f0d42f05a123207785530720ba1dea16e5d65c0025f47ed7ed17667a9606a7358171e3276767dada41d7c",
+    "c618a5deb1416ae47d0ff036025ded84342b7609f9e729c2a12ba39ba89d99807875aa203738d6cc95c68d06d8f2f3d1b949c22b0e76ba59232754e565a49c95e46d6bf0b08a0cde639258df3cfb745aa16516818f3da78fd08d94e7fde12f136d33b5e44701918032caa99bf6632670fd359d8d71a12598c7c0c7b5d3bc643bb98669b4d1a99d95014c95e73f4ffa4071919047329cf5286be98adba7d9979c9314c36c0736ffb20f25a3fdf18ce1e220609b317fb59336c179aed282150ff7f003a6f8e2d495381a548dc14461954374faa20085d82a7986238a1d1c9c0fe4a097b55994f7e0bb3eb3475c6cd1f479831ab6fead5fe2d6b2609654a436db6f",
+    "4153b5ac83832987da6dcd95df8bf76c2783940ff5670c2d0c74ceedf0",
+    "5eb12b725fcf11b4e9601d1bb65df687fb5eb004df1b198e9d2bfddc6c8eed2c7c63bb6559bff8292c6b6c235608fffe7a2d5bdbee9e4b6fcf7db4f36b4f271e2e5da95d3927e5df184843023ade62e4a8c384776b3bd8f79b90089b6fbbdb815863493e84220a35becb17909be728c89964745e65c64bca17f41ebe143eeb8014dab488bac0b9678865328d1101a0a72f90fa2c2fea52090ca523c23fbf930c0f09e5ef02065f3676e50068f97faaddb51e6ca023e6e686b3751eec1b236664041478e62707cae66e01e47b245a6a0b7e30277c92352c21878542abcc5dd94c74e1e0db277de3ff5d3d667bb8ab591df8471d724e4bb49810593d",
+    "3eaf00ddf283ef497723a99c41255389726c6ef161a51d2090d952ece7e47d40e18babb3593e732a0391",
+    "64ab",
+    "33f77a846f702d9b0999f1547db4d3ab042160d4adf40e0e74e21268db9b1be04969807a165137e34aa6a3d210afa1e3203fabab490e68fed80a82bfa8b62391f18b7d795516e099dfe10be3ec7d36df183bf9258a0d72f07a70fe94a36fd45d1a4ee97c48401a7d0de306d74141aa7d84d9575dfe509a7f80f005b2d012aeb38e7703a3abfb6e749d6c819abf717217d493",
+    "249e9ed3aeeef8a907e5",
+    "80b5115bea99afe9cdd8612ffb4f13a425d8af177b1a9241066123a93add2941ac77d20a7b8840bcf73f07e160688b5ccaa2db412a0eed483f03f3d1b5986b4ef9a189767cf867f945b70cc7d47649422320786fc4f168d3a0ca89f29d25368a33d7d5a3c98a779da0a4be8fb8af8a5de0ed6e08cdf7b7d0e3fe040e3e9bbe9812603dbce68753836a2b2024fb9bc37184b4b059bd552c4d626b0fc5adeb9d5637fb1210e2e44a9bc5b3e161b70ca89a187096b6050beff29f1293624aed21fb55b37df58cf31334bf5cc35414e14742c5d1e8258f4f4d2b5a4ad6554c367c107d460ed44874b67538fbe52ecaab86f8bed726f02b1bf5a5c12727aa",
+    "4a75f8395222709165b6e5de4ca010f41630e2bd26edd1272563fe1ec1e88ce81e74a7011d9cc4916b2b79d1db1397dffab264",
+    "",
+    "a645fe0a8cb511ef8ee0e5eb9a0a9b80f5c7fb32aa61078f06d40ad52ef6a216678cd8",
+    "8a525febc1a2d86ee6a0ea36767e814026bbc6f67c00879b2346fbe5cfbdaa46ae11c3b2a9f8ef0e6ca252646905ccb698b2ffe30e852604f819b15a82e02bfd05d11c5cb79ac5841dfecb9cdc28b039c6a517de0e2b83163ad3582c94b26dec3c7549cb2fe11e3a880645c9e057b576841d01636ac940cdbbd8f54fbc36094c4b81db78a2d5c9bed3981bbfd240ee5421b920c695d804c165d42013dce3be83f91515eaf00080053ff65c0d0e293c091ab0e44030b0467614e6c868ee2db7cde8b031925ae075668c08",
+    "3cf1398a5925ba651cf89014f910831f2b5a69b329b7e1a48ebffe4a383ad8b7bb29450d03aec8ddf95db05c608fbeafbd476705046d438e67cfb41486b246b139f22beaa9ba3b8066eb1349d92b44368e6db6416cf014b85ea03a18c4264394165671654a12da3f3ec5668eb6d9ce574c961a7126eca0b6e3aa42308199e44c0f2eae7a6ec243c17350b8d8f5a919010e8b9201c50cfac0d00b9f97be0f6018d7dfb727d999bdb25d6e0fad4b1ee3aa22da5bf60b3118e1607e82049f4505e6626100afedb77d2b0474a0244d97a0f113843585596cdb6ab2e205296f7687bd7cd423c35d88418ece2444c585d67ca1cc6bbb2feea46cc7cb60b26e2bc557b3",
+    "5cc7c9aae151aa22f7aa36ac122138",
+    "54a41e95c2473a1687f32ee3b4020bb58addee811ac5892beb89cf0462a11583de784034431e48c7aca6bb3f457efd7ff4431df6d754b27b7b067f4d17f8162dcf1535b3602b5418ca11f5e2f9967b25b9c1f80e",
+    "1de3391e630677124af4b13bfc247b000dc98d6ade",
+    "22fa9c",
+    "4efaf33916184da83f4db4f77a1f890731d30ccdb8b61c548b82bbf9690c20cf59a886744ec680ce6ef637d328181716f2cd96f85b78ce9094910719088211a0e51855bbf42508a4a02073b214f03b583c41d4006094464e4893ef3d10094a1e79209b3c357ec27c4d833b051ca7fd6bfb8910cc25e1e377e2c642715618ce695ea5de0b86dd139a02f07d335ea2be05124f9929c390f8ecd66a77986fbcf39df797a1cebc6ea7db0147b2bdfbca5c508af7f4b9d048a19d91b7acc4080e7088f3b687457eae7be7742121fc1d36d6a2f5a5719474028da10f9a90c13d0dec1625fc40c7f2aa1ec5568db58be0dfc0ebd71294eb7ccd",
+    "ea4e17dba16ecbf1eea745e51a7554a78c03cee94be45dda572620c8a00c2d78afd0a8d546d0abe341707017841782fca045cde5764056a246404af09479b21b5919f9a24f6b129599129dfa576d09ba3a619f623bc68cb46bdfd981c920e34a99f143ac089700ec327b517fc74a27d7aeed45e51b667d48b8656a265153543d2be96a3f5050b6276896550a4cf491ccaf6ae494d774327c02272727a14343db300cf26ec5af17674f3ecd2a5ddaf7244cc867f16307a90697900c5b38902fa53b290d0bcae3f6805d80afdabcb59c6d4710293fed0cacde7c4cae258b220b0835c726c2a01c",
+    "09bc012c9b18726c46",
+    "f514173dec0660002e301581748aea6006505d76332dd4f6d41797045d6751f04f042f15c9529310f72571a46b842f9024f22b0582b1ce230adb1713d9c15aca15bbb105e32f68485c3fa9f5cea870d46d798e10b335e56edb41834189ab2d5d03f7c9ee6afff5a151c3d66d0430d115e9",
+    "f4b73d0e3236a2637ad60df4434c812c59",
+    "f16d45bbe6e9d05a03094e2a12cd3f10c8aba0fc3a576439ffa4f3ac736dadcbb31e6c87194c7e609b0bd5c948c763d8914b6eb2fb6d35e0febdb80d29b6fd4af0d6ab54516e6e96ccaeb7aec0cad2468de0c26fca9e4359b7ea526854",
+    "37e2562202c74881cb47d38d",
+    "467a4577de3733e03355acd2e8ee9aee5a6dc7f4787ae958f5ede6fe0156e9098fd431297cf962fb6a4b92ffc8116bf678be959404a8e8bc7d458d922d3a4ec0401dc700265d847c52355b953fe3fe00688d9d1c68bde91dc7",
+    "8bcc439149ea19e6b24eb2e7067566f20e0e97ed46ddcd47085aae2f906b3bc1f3c773cd1af0861b962d",
+    "6e9f353e779a494261db0054f8e0ca635818097e11ed68cef6e390ee2d87e197673f380e54ba5b8176e78adf3b1d2376fcc49ae80688222b58543ae89bd4269de30621f900f9d806c4baf764543cf416c3b7ac80a80044bc2e64771dca7029567510ef98808f6509ac17c6b9ad10971eb656ed37262ce25d16beb02de0ae3ce270e50847d61fcd392c237e88f3f7bb02e89316ebcff96cf6786d97fc9404030205f105756463e02169ab6489e710dfcad529811767c0d8f4b3864076fb78a853a018aa0c07ffe3821163c0cba1119f4dfa9bf536c7330b6d8c7fc5c0c87f50d6d67d3f74f4b5fd7da1c93911b4c10664002149ffd25cacdcfbfe81b1bac4",
+    "79f391d2ed2b557bf810f380d99bbc58275daf41ca1ec8687c76f26b3a21f55b7e015cd1d19710735bba0c7ba341bfe7a8adda737e4b7452d428c2319cc51f83d92defaf78da7e572a8eb7ce651dc752ad0d8b2ec0af5a671f01e6177d1f51041069228ada03e6aeefa1c0b8751b373d6904e7ce29249e1f07830f064fbfc4cf26ac7a42accd0fa52016ae616d13d67acf8b6848c47dc6d0833e25b2be2a58156e2dba4a6b5ce84870788805c743c7808acc7c206969a42d9cf5ea8b898ba4006ff6bc1eb7170dbab1c0374ab00e64f22f50491725af52062892eb12149bde4a601b5912a3a6d98954b1e5f3b48733d2cf8ad6b573",
+    "b7e697b81473455c98f3060a174438a1e02a1fe2891707a54b650d980b28f707002239b3684f09401d3b09a704c9b4f674e361af1ffd2b9edddd7a5ced77ce6bdb9edcfd778de666ce8489063a012e2a1fb4a48853674854610fd6b93a186bc7fce6acbd603da5fd7179440d2821bb2715a4c08b7f8271d8e67f4300c3f16aae2a84fc8f8a9a68dd78aa924edd0d3ee4493921ad24aa5dea4799714313d0f29450d96d4f4dcb65fd5e3ca4192f7e73b8110d2299558bd2ad9b935663cb1c777a65b19c581131c9752a2ec054c574157d78f7c4d780452207b60d6218c26bf5825fc0f33199c0d8731502f185d3f892ba03a65f470534486560",
+    "abe2a0502bd951",
+    "9ec4f216c33785c5e76e955a3316be2ca087f1de54209fa8fe7600",
+    "9cdc8fb9c7",
+    "db2083136c5fcff985deb7b4b1706abd5cb4392288f13032a41ffdef7c497fc8bc05cdac5150e9478852c25992a2510012e69c1ecf2b037c20b7ff613f0145991a8274693896dae48a9ed8db70892987114317d36e8f4b60f5196f8398573eee77df481c858fbec9d75535bc2ca6d08eaa9718217ccf848e4ee60fbe60cd2df720a1efed3c5983c3a630c9076f7bf4cf258c044e121fa991ad93968d1e751e2cd22a7eb482cb43b9950a75790053e97e2c9d9dfc41e4bbc913b3680dad6a4e08f6416ad59d0127b53e9140d7ff73268e1f286d2c04864850ca8e75497953d67158956d50d8f2c052dab77bfe8cf93dacd32b",
+    "96a625fa749ed9b1154641ae86484b",
+    "48d76419fc221e8c4c72c154fbddb30957a22b3d2c571f0ea2f8a8564cf049ec638ae2e98f97472de86a3dcc1d2475a2082aa5a669c1b8854b57e094d3304f38beb09fde310949189ec669dffa1795eecb6e10e6fe2b25d1a23c8507fd4859c6a29b46f189d8d29cc3d008955b68c5b478aa8038b5c1501665c322754cb09087c56513a03b619727f989c8debe0a48857a9e1b65bd0cf8a125",
+    "e3406ec50d0a",
+    "f74b7b0f6791caa998008b4d440e0b794eebc345d0b223b82945d9f71b37b3032286161bfb45f7cad9af0381132b1b55adeefaf22139b429c5489d837b0fc8ef1ebd020dc621b2cd84071f2d55cb70f46ebdc3c1c06d68f24770726c0e18d958991033f1f12cf057f664b4ce23c85a7582b0a43d2375b79d848023f8e1a7dbebe5718f662813b8246b00b95ffc19dbc625af4fd6ddee0ffbadbdbc13d4af16319be0d2",
+    "6be023ac08978d1d8b2120f0fa93abddfe61c07137ef7243d2564042447b5bd1688e53bd1a9911255b33781fbc7e83fd960c93c95defc124071fd8068eb0dc929c5e374ea8cafe1755f174fe3dc9e802f87cd21aa7461d6b92a116b066224728f00516fcec63f2d98a675f8fdbd653969caee28c83bf26579bea7dac31f780d164ed1bae38b9f1524bff7fe31beb847106d326e1e91cb4da91908e26cbaef3ab689a8df45b5463bf121513a858611560018f1b7ea16050d0cde874d69316f015f237deeba4b08b128e0f92f57a50da803205b12e7aa7",
+    "6fb5cf8c6c56db5cbc6745e527c3cce66e1e76eefdfb2d626eefc7cd7c57e1f25377072a7fb0f175aaef7dafa055f0ee582484dfa1b8d14fd8cea5367c53f394affe2836d418d034389c5ee898a61bc72899d0c1ca7dde71231e521c20852b7fd7f4921bea95240f543fd9947ef1dbacbdd6abc5763e4ff9f7084e08986395e622c62b88dd7481c83a9e73b02b1b",
+    "198a275896c4a54e1aafefe4f5942f9e4d4bc1ac0c8906153757458093a748c30edb8139f0d91c509547bc7599a66586934d8d846fef52ee40e47e012c6fb390e7919250b324e3134710f9b1710e82e388dfa41224b01f54d549882c7546258726d814586cf653dd37ca6e9b84b7115ec9a155489f2a722543be968382b3b065d3882384696f2a09af8dbb02760075eb5384ff63d5d4331592ab64999d7a26f8f0e2bb41c0c66a21df99a068e76adb270c0c1a3a6c14db3928444ea9e9ad4c2dc5aa24044fed672bf1b4d4260e1504bb60b707476a04517bde34f8532c77fa938510c34734338a9de11b1acd2c99a38ce358",
+    "27f36bc97bf22cbf73e8399536c7bdb0433d4905b8592202c49c56d52dc0a8b31f957725842e62d6ef26c839829681ac654cec46ace05015b5508b2622f31dbefdcd0f273682da675a42c5a57980d37f2d208c790d891bcbaccdf71fa221476ec99548b2dc599fe9b2b27ed12bc0088ddb267654291901612a6362c5f4f6800bfd9e35ed09edd9f38f",
+    "fc886eeec53b5f046a680157d2ac4d9bde91356ce469e919607efd20c462c3fb9fca2c36048fd94931e61d8e13541dc367eafe7ad927d7a0fd0ce63205f042c3e9bfde64579948a01481ef2bb982a4550a51ca98b06f39f83b44f578b04073411af98b31a272e0a9a848ca683b2753e247dcf109de1d36fe6686fa55ea4e43dcd3a7dd401bc7c62c3be4a4704c2f6586ef99d5a5a7acbc13eed6739497944eabd6e33b8dd7c22ef09ac2e04056af0a919d6d230bc72987d6544377c2116ff44c0b394d6076fe117772790120e7db1d558a0a7a2aedf785915cebe5a819ab75bb0746f5b27a412bf9e0eb9d3f1aab5af4a0435f5a146b0f4ad1c5",
+    "84c24a4bfe20db2538",
+    "3592f10ce75275447a228a713d2c3ab690ff513ff83a1fb7d3c637a115746f5de8c6e3b72d7de68312685b07d01987724d1a5dd6dc711b8414f04be8f171b05a41d52957854fa2c1978155464e23dac526f5cf8e9a40081b8c7f165b519337053c7284c634e19750b4ce16f27e325485cb7a59a7b062d5bdac77eb7db55e2a62a55d5d53f164ab40fcf379d9d47b6ed1e40a404aa75ac10abf6f73f73e08da03a98bb1e298a596e9928e3a82438c904b4fd80545ab5290382fdd9527f4dc8124ac8b1c5ac9f3d7289aaa0487d5edb63cf3b48dc1eb4f9fa0dfb5348118c05756249c4d204771806b1cc5dd1a45d7d7a3d98a15742f4efc8663c3d87c1e3064",
+    "0b93cdc7c4bb3c534e5d95013936f406e0c744a2091fa880a09cec126226bda776ff134375ecdfe579f283de81bb39b1d23984ef60df53e142d4a49e9b649a7a4338dc57c24b63cf73fa25e97c8cacc8856f8b170125a14994684b6fb165ba1c2553161d5d184704860e495376acc87667a19cfcbfe3b3cc8e09b89d1159f9cf6261bd081fbe029d",
+    "bedefbb1ca",
+    "609193c3b2c9944b9cbefdc5a1638ef5120a36429b60449e9655cea284392ee7d1107ea0675616d4bbaeb130a404bac9eb1945dbc7f9df9d8307259c18b22fd345ec638d9459d5be0d95b465b37e93ad4fb431760defb526652d8e408d25fbfc0a09ceac16d923ff05ff7f891a6cd824235c5ec94edac3e676ce87b70613d3361a1ee3c0f75dc39db9c362a405b03ea19ebdbb86105e2532e38b722ea4fbf9693b1eaa6534e0e1bf55691b3a84dfd158668cbedabe7d8fbd9d4f3e66a0cbf61b22182082ae71694a6b4b8dafb4d673bdc6138552518440896a0f1114582c69ba07e99e6cf0391c8d5213f9c0f1daf53637959580af53d3384ed1299ffd695334",
+    "277417",
+    "7b459b978d04df0d352c91f78c2a45e50d66d63254f2593cb8f33b41e057acb7c9bcb26825",
+    "81bb4a1cc76fbadf6ff9e64d12f00e87657f7874d511e3c6eabe0f64b4dbe638c8816aa638d29cf56ed2523f8cc9fbd85f28d14ee6ca02eaa4b7cadc96d19a75a0900ca0b32171c93b9e809f29792436a15925045fab4e2edcfb558df7aeddcf03bb4c843a0ed1cd7fee206876b1bc4a775c4d6469f1efe23b29ed53166c7dc92ca0786e0e43e87f9a02017ecc94b39297289997db74c92ebb5089b91223f970ddd0f1178551072f607cecca760f87183c269357d20ce3af2e88a80adb15cb311a083209c9da0bd53558a041a4a60860095fad683ee736e12dc2774b84d56e7b7891cecfe814d1e5ea3256d7695c03bd8108aff0468c",
+    "176ff6ff5416ec4f0023463e8c16",
+    "d854c7487feeb5cec165529f9d1344f49f9ef5a19602aabce33871e90197d52d56c7060312aa9c1247224c1d78b0447b05437e7fe6182270741177567e7229547b9ef59fe14deec22f99f24e6dd75d34ef7270d3fb683b22dd546755925e5f64f787918e34a34c7231e151b685fca5a18fb99ae36e97701e0e9974d41c3dd1dc6e3ed8f9171aa46dd7f472e0b41823327f3951f96977833cf388884f19cb06fadec3c490bf68398fb3b066ded99c1c1fc8bf982b010835213feef5feaf3887cf20aaed4ae12f791c222f330039959253b258d3b8afec21c0667f720491e636c9c1fdca5097fe82d79f4f8de4c94f17f4a2e612318711af372044f13245109b",
+    "",
+    "ea",
+    "4a463a922a794acc9d1f1003e6b67e90e9710318c611b697cbf804f9559c33f5c06dd91102fec08728196c4ac372540258f99881ecde555b78930d83d91f3111dff83e22dc7218088af883da3d4f911696cb54b9247d77376cd3ffa0d8b9c393bacd8fb63b3aa10829afe5d01b9f823e64011ed3a696bcd69fa9113dd5",
+    "721357daa193eae8d9738f8ac2d83548dc8097f824837f5a0fa92e28e8e0b3eb19b54cf20c658c67b38af6e1933cc0b742dda97f3bee34f1159250e1f06e75199e8f3112f7a7f6c14e7c5c7393c102aaf1e237713f2ba17156c493a270a0dc7df2ead52b8a0cb5243476469b02c61d42b9025c823fed90c03f048899f6d6033edb8aa0d00c70acb9cfdcd691bd551562decf14696566a4d3625afaa9a9719c255f7a250c21539bafb2f74743826878",
+    "aa212948a222902eea8c9518b9da32d16530738324305785c23649d6914ac5ca297fea8ff5140cf6f860b0b2afc1bd089aac5717c60d118dd1b7468991c1ee259fa3af22eb68897dec25ab3eaca8083594fecef5e6bd90dc284b73fbe37ea71271e090080f8b3b785459ed94c2034136a20b0af38ab3cc0c69d4c849632804a6c1cc67dae2779d003c6397d5",
+    "224a99e382449aeae61ff2d52f735516b49f4f9454ecd1ac271547220f9bb2dceae8e838018c23fae02197a779ba4de2c3c1bbcee947365bab9a9fefafe93dfd81b34a3444694e4a35d74febd068ad95ee0d5b25ccf68bc5b8bfff82d35ee72fa8e92befcc7428d5d223f39f169541f0709f85f577dcb94a659cff8a452e011a7604db438b457fbe18170dd06dbf24b4de333af789ac75c4612722eddb2ee547bbff9212aad33d848fd5c57054d847eb99bcc4839312dc82dd56ba2e253347fdf2b30a3b05d0033fc9863c08437e9cc8249dcf13126f20034e79ab8b28a35685d6d60e58717bbe269e57ec1938f13846bf4087e3c47990db3ccedca7",
+    "e8b62d0653d0fa352c11120c1be69193081def86cd163fd0be852d000fcf52b1ab48c4fdef4f84babf6b83094fa260703f4989d4e799dba8a2663a933594c53fa9d830d79242e18f78242b1a92865478e9a5044535f079ff2be50be4b926f0705f0339df479209ae40d1c4799facf4b04eff94c60f16091f756efe13ca6fda32940d5e06b91a8dc82dba73e631e4a25642cc655f4e846306d1a12e48860db2640e44e730fc14ff2c591196034feb0616474d6fe4bff825eca2e46046ccb17c62b14e9c6baefbafc069c517cc991ca8b6a9e1e0fe50a92ff6dae4d9ffb56432075bf1b478d4157693c4fb3e01633cd21448fd84be46ed",
+    "ed807d8330a4029ec1ff4eaf11cc49f12dace56e98c6e9ab6d413638c344239262190edc1b63a7bfdb7790c11b8159b9c140ac682e6f2077026a26b5d434037fbbc0390bd07106c7ec8a73433c74daf51f3ba5ca094b531deee226445dd6c3e4685875edd140e1278222c0522e7761132ee61231f091e70fd06422ec80a8b94455e99c3eac4dbe2c8edee4431b88b8141ebcbe75af9e85b5688a8039dddd1685614bae175846bca88e89b7ed02d447cef559a80a294de9246e8dbe3e072924fdcf73f7527cba40683a91667326e8330ec51e001c71a4f5ae84ff7aa457d9661e316a858f87eade0594fc1680452475b4cb3733d650",
+    "4ac86d0680d03129c2d33d602b92",
+    "a2cd0b8516c9bfd6a7",
+    "a101c38026de94696848ae8f775f3e29bafb515b6d7a4474298e6e937812b745f7d234090b3affa4efa9fb9eef7f1fcae3ac7baf70d2fba0eec36a5c6c56bb967ac01afb335f2a9a571bb74c8a0bbbb7b154292aa67bf7f0a769055883d89e19d77d3e848fadf0f5bb07d5870f47a86948a09b1294ac77d28b96e734f77fd3dafe1c",
+    "",
+    "ac06c2ee7438e61ea28514f4fc4d32f7893491dc63197a51da18dd7b56bba05d44f30a65c7864e3f3a70e70ce79798b493a68332dee9a6a460669f69b6d01db7e85f1e9e90dee1f0a5ccdc4da9fd288c947791fd6c5d35ad42d951907eb18472575909f69433b4e7d2d8861b777fe44cf54e94b646fdc7fcba4350e6a70e576e06972a022867faf40aa7e1e579dae5b99c4bba6b258c8ca79c21d968c7604ef8bb59ddeb5f674d86dbb43010f5e1d0ab9445db09db4ec21040fd7902407be4efa806a8187afb0376746b3cdd11be26c1aadce62bcf0085c29e684c2f4ad8721e067aa496b8611c3e46dc730a80113ca3cda2abea",
+    "815a6fe4a0c4f02bedc83e0eb7ed18bd0bffaf370277e6cd24a1da8d54c76c462191fcb74e91bb023914a7e68f74bdc94b9052bfa1ec9be8c7ea39558d05b39f29c9b8f47b827b3de10f0d2409f45b69584e5bfa1f3406d75b5478d6f624b4c2a3f3ab0d708066d6d3f617e323c313c705590ba3318d9078808626e3beb8be7613988744b72e730d8218774db725ab62e44a3395c50fd0c9837536",
+    "b4e849f32e8e187056b2385b2c64bd439b150bc975d85d1404e13893f9ade9dceb26e73768b6dc6a57583424890139c9534680d2a16b1ef89211c50649e75de95bfa86d6b35ea3d616b2bb95e1c2a40f8359535064e8d76e70c34016e2921514d96df0e9efb8301c7309cf474ad21f2806cf644a542b450b5f883d3b94097693aca0f0e5cb3d5c3ef9e5215193e2af960d3b38eb075344f2f705e5bdddc290a3c9ba7b76d36c4d1f0c0ebed206a4823186b2e7ad1cd124989497cafa73c98cbbdf7679889e0f1d578e1a3fed7387e320ea1995fe1639a851d3d33a4b64ab268b0d9ccf55462d4d904af84ee63dc9c3440d807a3cb3857c2fd6f2289e7d",
+    "22860be374bd5478c0b8525cab87b7a318658df6c543b30537f46f8a254413582bc57c97e50eef96f0fb376a04567e3b408389a3b8a38c2d389fbdbed610aaca78800691524648a9e13166d5dd7c8a4dd0d5959721c81caca0830f54fca4b5480c9509cd847296482ad49d6b8325100930050f64b594c5648853f517fdd1cba3bf7e408fcd5f3813155a63a36bf4782b2e01e40a9e306521029554e2522aaf0b1819a326e68bb6e572e393f4af046f15415af09a2fc6066e9b4c98b055bdca3c4f5b2d9efc1ff352",
+    "6a15a1cd52437a500801101944f6fb61613536e64e0018de3531896ab4181e0411d3ae7c75a07570dd34f9715a9567c478cfb70e7bee90f9f72f81e6f28d8be97f336da25101bcb16d2ec12736254e6eccc503c5428bf5b7140c159d0c6a3b864172ee36aa8cafe2d4975f7d12ac19e9fdffe00c71a361dfe67b8c91a03438f226559b7c388efa1ea8ec7fdd9daa289670818da0583e9ba2131038c2e23a42f8408d2965330d9e9418decfaaca5d0ab7d8aa29918691e4f7941e423d54a76e2d622031cffeeda12412a0068e4f9c8b75859d867812091d7af9de38025ffc9a4888bc7d5769a080bc72ac183061f1f27002ef3292cb",
+    "0f11d18c",
+    "409dc48cc623e7a97c95810e901b4e640e3b68b390966c7ff028d20568a3f6",
+    "",
+    "2f6d62530dea6dca34b8b7c3173f77c0a6d2ae92219aaa78b7b2565c0539c3a9d604b8e21e611d90970ec843c5fc2af8d32acee9494c6651973e915580082303eb0cf83f606ecd809f",
+    "3e9be1683ccf32e6389c53a173ec17c4bb04b00dad9a39c3b14d9099956337d363090c2bd525a3b44d7f4da87bf34e8a7b0845f936b079864a7ea07aeb48bcf14120c84df023fae2416f89d4fa7bc09fb71a827f635536ba99aea0962b29fb7335ef28c4c12c",
+    "88a1992de316c64fac3ecc2c9c791c2f259f970c7ea3084a5948a8418e978db941b75a22d2398659fb02c19b65b037b1692dd7251f70dd5e2fa67baaaf16b89fee987da2e164d7e1b82883aed7d7702b2422afaf39c6b9d2d13f6cb0b226a3f4a891ede0bbd3018f5c1ae3f3d50a43fb2ec66a967daab7c6d6e90db7e9e37e852120b7872b93fb50a294b2f361b0d1af7bad8a57431e32f47514083dce9c19ae2ec02105e2d025c17343c3271b3cb0e463b66b4577cb4d90bdbbaee5520f433be975fec8a4f5c3374fbc5c04279e79f16996ef4482cddf176d9b8eb6e444b7f7cb4edd6bbe5e9b6acfd4c297646ebfb18b0b702d023d484f",
+    "0d4c24b5b62bf05e76d9820a3e36404903d8024e07bbaec0538a5f19d37c08a9a4a10698b2a6f5f25b158ed79d2db119301ab81f8588b8dac31c2325657dedb4bcce9b2cac0ab7b3a20cc82cb66664406c6a4f4d81123be40b5d2b5d3f6d554eff3f9869ec1a7eba483e3b4089d265cf406368bf1694ae3c308b9ed992269da91c58b861041fff3b72042a14563474fd4e70761b153437bb3e45a95613508eeca03a85cedeb5be41152cad3895f4de015440162317abbfdd5014377ff1f5950cb92959388f5188d3e53a7ce8b8fbd852f9d66f1d14a6dafcf3ca30de939781acb7b6e6b3945ff5906639199c5cd8b2d5bcb515",
+    "3efa87cfcdc9e3e3d8c5b8164fe4ceb85901827ab505fa6ed5c5ee7d1b770d7bc876811e2dbf1e4e0744a60b79656ee5d621ebcbc91a075bccd0074c5d46ab363f040f68472e09f7dc9ffd1c2e9baa6314fbe8e96091609e967d22de69a783391c07dc015087581a322f78da5fbbd33faa073808ba0b19f151812e8552171eab77f75fb88014300ed663ba4815cc4c23b4163a529223",
+    "1b0b2c76a386e39f0943d9d953a77bc3ec841ff8090c85be9b1daa983498617501180509f72bbd40550c9d293f1339f601a98d85f6815afa63b2653583a84a8dc96c3d09ea3de7093cb4a71851bd8f445d7d45e54d09c49659c6825696e343fe3a7f483a9817b25b3f31b691f6093228248a129dfa1007b95a874ec46f5bd2c618e09d8e3e0e2ef1536cf810fb4dd980d34a92d6ab958d0f526b7c0ea3bea510d1404530e231dff6e713122378184bc91f96d9ca185f1688f547e494686c60ccdc695cf0528f551cd9a774b68cf150cc835aea9ece09abbf907cc90fd62f0cdd2c916c1f6c46b6f032dc82856e5a3a01bb08fd",
+    "f3c0793aa91a14280cc9400b88ad9a01f612ca6c3533545334d56190fa6795f218ea2e8860112aec3e366d4deb2aeb16b08396689d23372cfb2b829b7f3ac1b28dbe323da8ec59e3e6d383454d362d5d80060a3cb36b0778777f7d6633f683e1f197732a9734b7c2ffcd2acac6ca043a7654e607bbb4cc4da0d5a7e6423efccc3907a8e453b5f3a0ef61deed48e1662ff99657e0617a585243cbd91f",
+    "cc9077",
+    "90b3f226",
+    "55921ec42ccea9e065ee745b8fa3e8b412cfb98013d9c75e777cc6e60de04ab211d813",
+    "085619f305aff668a3c0a24ed0",
+    "0719418ad2f70c3139886a8784b44d85e390d0fff6afb7179eb90f6d4d57a4c383bee2ee9369128e6aa0f213451e02393d344a88208afeb4dad4da7a60b53f7eaf585824e7f5a2edcd072672604ad2b8699c7ef13c990c022db606fa10a8aa0b960e1aebf868d041d48f18e630d0d8bbd388485301193c095ff525e937c7913499b2866b8309ec825e3a1e2cfdfaf7474051a1fd0b57ab21febc8ae66cf5ced6801567c27693ff70e55e5a0428a8d518a968872f35957e8ce855d5c55e528366dbb3dfe19cbcc3c490880cd6eaf3faa2db8312b8d6ced666d4d3ddaeb8d6ab2ec809ec38ecb8536a2634f16c40d091a30db451d8eae6d433c38e8fa767",
+    "a90d4165a6e7682341862d1b178929f84eea97b65bde64ee204e75c27bb31b2c1cf3c5b8e84233acd4572abffe0e18d80e868d2e6c1851f85281604c2ad12b07e81a2609cc0b8a549fb83106ed896bed0f31a5a735fc57ec1bcc9d6f91d93dffbc4a33664bc2933ae9150493578cc2c9e27ab4d0ac24bc3a71e42109f188a70b8706b3a9a497cdb7125a4669ed851a3b90d820a428a61e6cbf58a1dd6f7f91ef2e6e0a6413ce0fbacbe5386b8d186d500b57000dfde69cba124722bd0c31c5eba3139b5ab8fcf94b6ec1997c3f0f1b4699fe3ae91a0d4b5a5269a195f4742b7e2d1683b9cf336cf145e19fbce7135a8ab5d7851756",
+    "27518257f763060d64ef5730d924ed7104f7a0f0ca3688065390bad72ee25823661973f307da0a0d5bc4068d216fb6007698f952d36d6a762562a81069528c0b5e1f55c96e0192d4534499a7d396ecaf98445896a7e13466245bc680127aec71bf551416",
+    "27dc5bdbcffdd03e19a3c0ecebf9750a39fed9c558234d3eee0e4dd5ad913679bfa596524c5574d88b01543cb2adcc78992bc9cc94dda7e18d28806d904f25d0a58ca6b05b113ccfa6da944db850fd24b822bf03a6f1ba7e2fd4ba76ca471f409391e91e75a66ca52f773457ab48ba67b85f7440ef1b1e9cb9ef4f5df1c4a1a8faca958328",
+    "2424335ab3f06ec45132202180c657cafd682b400cda6a266315cdf5973f31642168017701c809b3b38ed96d695720bbdc89941833888ec83dd314d98523da66b98cad703615e46e31b0fc1016264bd7ebf90b7f26059747cfe41535c9b91e5e90f404eea133d728f6e704a10676955d98897240f34f5babaa65a4a5b5b8a68d78af928d6342bb9b306775cccd5036e03b4787851ff9e1774c6946faf87cae26e66e90a9fcfbb9b9e124d2d2b3e390852fbf36cab7dcf492e0dc",
+    "d41a589872be7f3a",
+    "cb3bf5cb90ca9f905a2d16ba833ec9095394b1de3691d5cd699f7ef95458b0a01725137c5c1ad4a26d19fffb6bc7288185474903106d38ebba05309895ec2ab532a5f80873e36011c96e0aac9ec5eafb329fbaa080187527f2cc3753619e64cb86b3b5e8648c288eb2e02511cf9805b6df1caba6c1b43ed0000e496b498710bf7e455bf0b12ea7697de2615af0561d946dfea15453292c97b70526130229c5997cfc2e375011ab1ffbe66e297faa5573b455d30460b7380e1082486d5d502f3d230b35cba74e65a00b3c1dbf74b1acb664289daa5899d00a1eafa5a5afa9817241b38b496aa374973c38dccfe7ae2ab956a940a293ba50ac26cc",
+    "1233279acd6e8c5f98159739314b0ac6d4170d6334dce08d6ba29766ef56c5d8d305b80da7f94c8da078d952feaa1206fbb43937b13624397ab1d798e2126fec8ff7e44028f8ce1708b42e7d8e2ba647c2410d6f317cd775b7191bd6e90f9e1ca0122d30064c2c57f085c9d0b5cec09266c473167fc6962c20ca07cd0ec75c90176fb3c42a0b375d712502f22d916baf9d40958233787eac967115f6b047d3784b41b82a71e36147026bb51224ea5e6b145c7257e3fcea524fa522960dfebe2cbc1894feb2d4ee83bf9cf87a13b7a901d5d30adc0d4354ced5c024a54b6aa9a93c7a8a844e1042f2547ebd63df918cfd59170795a8772fdaec9b1507e9c3",
+    "db7a716ad0a26e823cd692c499842887bfeebbb21186248f49c6a42a99fab9e3995571aad525f2d87925cc0af1a3e27b52677cbbafcc74f97dff95c5b9492ba33b0133bfae51bac4b042de218f98a184f7a9ac6308a5a7f17a12b19af2203e3ecdfffadfe7e6923f993f87eb98c4237bcb21aebd414fba9d2cd9c0b313cfa3495e6cb71beb790b684b04e50478aaa106f0ff9c2c52530039a950c64581f1958ae4a96646cf9d973773a19a65d0",
+    "c10efac1a696bb80251647defc7cc578fb88e1e19810cc211c0c0a6c9ad6d0791501d99bd1772ba2bad6caa62314951b0787dd370f29560395d74eda4235691ed9c0bc48c70c67a517c8bce4420cb61a3b95e228226d0f7632b86eac026b71ec67eeb1d636d59c9f5cd9a454a5cbd7140fc0857d13779fb7c6601b7fff4f3dc289803769ea290c770d943c0e536b61c3034e2361e0ba76f7ab83ac3259e0794eeeff6ed0ee71fa17f392ca404c92414a0dbf319ed711b71cafe99292ab109926f31a0377a969dfb52c7dc642cba2163c817dee472469f0fbdd3cbeac51a6d5a074b6dada810c05d64484acb9393a3bbb8c02",
+    "cc9ffb5f74a5f199b039fcfb46ad50b7fcba5aae66a2d358fc6cfea95681f7db4d115cf4a3a70cd18cba6579290841dfa32515105358c3bbcb9326642e203f379430ac4086189138db1e528871e43b2075eea4efd09a367ba8f79864e91a03b17a51fd5f645bb6c5a5c6a937904be729e781a1d464b505",
+    "1b3688bef337a51354742c13e8ce4acd3bad0a376ccee2b295bd1d8f2046dc9d3b50c3d735447ef6bfef315aaa7b4e00f83eba039bc107ebcc633394c676a55ad2bde3e9c758222b4d9c4da4cf2d39f7e78d9332222df96c9554271e7b04ad3279f0100350dbea9b9e6c618a4d9c83684dc5717217f8d8c5d0b7927a84c91336cc6dc007758edbba06320a56347124987ef60e5c0a52dc922a20e8602413614cf27022253b068b04bc5cd323ff1ce533a95173ba89ea362a12f23e4043492101499e85be5dd7f879715f7e1b73e3eee00c09f62b33d9fec0937a54210c5df6deda392cca7d0dc1a83a8edfd2eca3d21cfc6f2bb98d",
+    "f5597f73f42e6ea8586ccd1f46c69b75f0433626b89e674e391af6aa68b341dbbc71de7e2dce69e3b159a68edcd97fd42012d71e032f7ecd00fb4d9029bf47ae94a7403f892f994f318b4937e92903a670ed870196",
+  ];
+  const table_a: string[] = [
+    "0067147e",
+    "c0fa178fbf41",
+    "178981a789",
+    "81",
+    "",
+    "",
+    "16",
+    "56515cbe6e15be",
+    "3a7cf70ea5e267a4",
+    "af45488687e470",
+    "1f6ef4",
+    "5056dc3f65",
+    "d72375b28e9cbf",
+    "",
+    "06fc9d",
+    "fdb717",
+    "2a",
+    "bd",
+    "d85b084d4d61d9ce",
+    "dcebb5c71d38033f",
+    "4e74ff2341",
+    "6a4f",
+    "9d61ea2a5b",
+    "26239ebad1",
+    "9f35",
+    "a0",
+    "f32f78b12d18",
+    "79a52caed576059c",
+    "2a69",
+    "b4c3a4d29113",
+    "9affc8b7d03971",
+    "40",
+    "e5d852f6",
+    "23a9fe84bc",
+    "6da1e19f99",
+    "29d7bf6dae1d32f4",
+    "b9caff51",
+    "262bb105",
+    "18b313d4638aae",
+    "8548",
+    "9b",
+    "7b23dd9cf0171a",
+    "b759de4d51340e",
+    "",
+    "3c",
+    "8bd2f3c3dd5abbc9",
+    "d03b7f13501867",
+    "",
+    "cd68ae4f27fa0a",
+    "54dec93c2562",
+    "4603f46f1413",
+    "dcc83c0c1e28",
+    "3269787e9a6a",
+    "88",
+    "e7b648e0003e16",
+    "4b45dd",
+    "eff8ca",
+    "05",
+    "dbea",
+    "521809cb0a7317",
+    "a24bbed2c0e0",
+    "93",
+    "6954f2",
+    "",
+    "2d3979",
+    "d74d27bf6af4",
+    "06f0035a4def",
+    "a1",
+    "",
+    "d07a6e",
+    "c52acdb4",
+    "aa677f1b2c5f3d",
+    "",
+    "421d12788470a457",
+    "197032",
+    "cf23",
+    "7d64593ed2",
+    "03c0dee2cf497c",
+    "538a71",
+    "a1c3edd2ebc0",
+    "9c",
+    "d9",
+    "cd98328a9a",
+    "58ac3cd103dce4",
+    "36077595",
+    "a6c1696ff2abf174",
+    "6216",
+    "645dcd50de02",
+    "20",
+    "b326eb",
+    "7f6655",
+    "92d67b",
+    "e86b8bee7683df",
+    "8d",
+    "17ea5b",
+    "0aba1903628b",
+    "42b9ccf7",
+    "1c0a",
+    "",
+    "6de7",
+  ];
+  const table_b: string[] = [
+    "17010d0dcffd",
+    "07b9",
+    "dcad66a5",
+    "82477f147fad41",
+    "5d02",
+    "3604f9bbc9e7bbcd",
+    "",
+    "d088b3eea1f2ff",
+    "a8e6",
+    "",
+    "26",
+    "c2e9d26395ba58",
+    "5bf5b01e762f57ed",
+    "53",
+    "7e7b",
+    "0f946e5ad62718",
+    "",
+    "cfb9",
+    "a0fdedea6184978a",
+    "6b82",
+    "d90b",
+    "d0c78f669b7b",
+    "e8ae",
+    "b008b6fa",
+    "5e",
+    "7f",
+    "a5f0b877411a",
+    "",
+    "1be2",
+    "7b45",
+    "215a6c2da3bfb151",
+    "b6",
+    "26f1",
+    "",
+    "15e88701ebd4",
+    "2b1e1e83d7d3412c",
+    "f769788878df48a7",
+    "c6fd38ffac4505fc",
+    "",
+    "3182166e4fddaf",
+    "af843d9f34a2d6",
+    "42d364a30d",
+    "e6fd57691e",
+    "f47769",
+    "d81229e632f5",
+    "4d3845",
+    "371cde0158",
+    "0cc53425c0d2",
+    "dc7ba53533",
+    "",
+    "14122e75962dca24",
+    "475743befd3f",
+    "",
+    "0d83c57f",
+    "733184f521ad6bda",
+    "2861",
+    "c5d632de1a61e63c",
+    "e2",
+    "ef80a53917be",
+    "427efeccc709",
+    "60614b",
+    "d0cb65",
+    "53c2",
+    "76fe7fef",
+    "1277",
+    "43",
+    "7b00c995",
+    "a16bd3c54ef7",
+    "e530d302d96a",
+    "6d4c42f5",
+    "345a449a1aa20681",
+    "51cabec248",
+    "",
+    "f231da3031",
+    "",
+    "a2f5",
+    "f3124be5afcd23d8",
+    "",
+    "05",
+    "24df55d3d4214e",
+    "5fd153214a647a",
+    "df2eb0e69fda75",
+    "74cb90ce72",
+    "c74e3d26",
+    "b7bb833f84",
+    "9c",
+    "bd8a",
+    "f4b2c1",
+    "0948694d",
+    "",
+    "445c89",
+    "",
+    "ff00a4",
+    "a172daac",
+    "f9",
+    "c5b954f6085da789",
+    "206544f882",
+    "a6b95e",
+    "",
+    "df6ff1e7",
+  ];
+  const table_level: i32[] = [0, 0, 8, 9, 2, 8, 2, 1, 8, 4, 0, 9, 4, 0, 1, 8, 9, 9, 0, 2, 1, 3, 0, 5, 7, 3, 6, 2, 9, 0, 5, 9, 4, 1, 5, 5, 1, 6, 0, 0, 9, 6, 9, 8, 6, 7, 1, 2, 0, 8, 0, 4, 2, 6, 7, 1, 2, 4, 5, 0, 2, 5, 2, 6, 4, 1, 9, 7, 8, 0, 2, 4, 9, 7, 8, 9, 4, 6, 1, 9, 1, 8, 3, 0, 2, 7, 9, 1, 7, 1, 5, 9, 7, 8, 3, 9, 7, 8, 7, 7];
+  for (let i: i32 = 0; i < 100 && i < table_d.length && i < table_a.length && i < table_b.length && i < table_level.length; i += 1) {
+    const r_d: string = table_d[i];
+    const r_a: string = table_a[i];
+    const r_b: string = table_b[i];
+    const r_level: i32 = table_level[i];
+    const v_d: u8[] = unhex(r_d);
+    const v_a: u8[] = unhex(r_a);
+    const v_b: u8[] = unhex(r_b);
+    const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
+    const of: OutFault = new OutFault();
+    const v_s: u8[] = concatBytes(concatBytes(v_a, v_d), v_b);
+    const v_e: u8[] = u.get(plain_gzipCompress(of, v_s, toI32(v_a.length), toI32(v_d.length), v_level));
+    const v_t: u8[] = concatBytes(concatBytes(v_b, v_e), v_a);
+    const holds: boolean = bytesEq(u.get(plain_gzipDecompress(of, v_t, toI32(v_b.length), toI32(v_e.length), toI32(v_d.length))), v_d);
+    if (of.why.length > 0) {
+      return t.fail("[P-WINDOW] the same for data and a stream that lie between other bytes (R-GZIP, R-GUNZIP)", `sample ${i + 1} of 100 (len(d) = ${toI32(v_d.length)}, len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, level = ${v_level}): ${of.why}`);
+    }
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-WINDOW] the same for data and a stream that lie between other bytes (R-GZIP, R-GUNZIP)", `sample ${i + 1} of 100 (len(d) = ${toI32(v_d.length)}, len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, level = ${v_level}): ${why}`);
+    }
+  }
+  return t.pass("[P-WINDOW] the same for data and a stream that lie between other bytes (R-GZIP, R-GUNZIP) — 100 samples");
+};
+
+/**
+ * a window that starts before the array, ends after it, or has a negative length is refused
+ *
+ * R-GZIP-WINDOW — rfc1952-gzip §4, MUST:
+ *   gzipDecompress MUST return null for a window that does not lie inside
+ *   src.
+ */
+const clause_P_WINDOW_OUTSIDE = (t: Suite): boolean => {
+  const table_d: string[] = [
+    "6275c13ce8259e01fad6d07ff317d1d2fca846e8fe2de7f7927af04d1c5671259d0dcc9d67360548b6b1a1e8d5f633b1c05a6cca18f9818b19a23aa0c73c43db40d907c3718912451770152923d52800c9176e56f408df38dcd1ecf3fb4d814d03584eb12bef232d6702af774b686512fa29df590027d7e261171acd4f596f06b5ae5268b693fd9df021baaedeeaf29200054225a95f9d9ef065c889395a07ddfecab78dc67ee9683fe3fc9555e4e2590d14e5e2c3341da8f846766dd1510a5de32ab404568aaf2cf1d2ca",
+    "ec",
+    "678c",
+    "ffca4678c3481a1be74e7083e2efc86c59c05682c5b8ce713074107734bb4472d8bd6a9eba918fa9675e257dd6447af8505b40b6f344a2afe43a8fad14d3721a173f8197aa25ae9cc0c5cba920f6736cde2f863f539bd28df1ed0205315eb7c3a078cbed19dd5328882c03fec5f23259539d848d808e3ac2f6cfdca61b4c29cbc55e5beb7d300dcb725bb0a2a73704a188e03788aa6f2756dd102593f796567f2e3b523f8cba42d3e19e4a2b2fc18d6f806d4124c4a7394299913447447d45abe414e520d93361c565ce2577e91e33e958a5e67af4eede55629fc06d11ea5542b3aa633c87543f3dda7c5878bab2a17ccb63ec88d7fd99a656e0b1df63c46d",
+    "6de3e826c0401700f432d5161bdd6d94d45ff214b06a5dee6e9bf2519fddc143bdb3850e169e121356d8f722e7c0671ef6a474279314f050b07bf48c09921b166aaedbe4fb903c12fdebdb801e548a4e8f18c25b55d02d51a3702d85d77699443a9f9024ae7135d2786cad3c69c99b1583c41a7a10d9bec1ac466f2ba3094b026d92c3a78fa260d25b8624b4e595aad89f45bd1df42026040fbeb215361c5c39a26b507ac05744d95aa13eff4212270c091a937fc964f57b139972e73ff1cead849a62fe47348e6a42a7faa41128130ba37e18c74af1299c1a15b3c363304af867154eb8b8d3bb62cd7b37b430d76da65bf0608ea48fe2b835f39c72e75bcf06",
+    "177127b7b4c01536",
+    "907f518a654e87bb24c4c61f93",
+    "d234b4491737630b5baa9ed489d79f50355c2970b5e73ff1b9e8f86887550e6222cda005c11ed7465039098c1066ebcbd4df66d78215ae9cfc7b604742e68153e92b4aa6b5c32a62d3579609a1211ea97c3ca7d71ffdb10861d0b4bf095546ab4f006e06967ded2630974e9f77ff50ed5b08a0deb30e6d90af270026e5ba1fa8e1bea9487df216737bfe5ceef672b74e806dd3541cc5c26f1c7491eb972e3e4ecad673704709eb0789060d96d61290f02b85b9ff",
+    "14785841",
+    "b49f7510dd7dfae3b797e8157e0883a2e585a482cd90c3c94cc5f38c3021d16cc945b86f178d2b0e3d264f2ed49b33ef9198b114e233f208cb64bf7c9b9360a3ecb99a4aff992f49a5cebbdb005927fc9712bc2f7d1d4d3455eb18b3347a5ce5902399dfa908c6a7e94eca31493dd88049f73578761e6a561d18d5b17a6964664ff830a2ae67abd3b62478b61853d72a60423aa190973ae6af4570e61c31ebaab287fe0e4c6bb3b7afc405319e9f3f796ff961a2235bf95db55533c34bcfd3d8c59e40313775fe7e3a163a9541ee238619492644c2c196",
+    "cea37aef13bf0aa3f2a27ff3c7ae7f25c1c7cfc4e9ba7399f7fd25d44da34c3828168b47e750ec4d4d7eea1f3cfb4a1c34517e2955bc15d6c9520b9ec169827b",
+    "d2cda92697252830eb5146cd83183c37b7dbefbcebd92241ac319102c8d9871c7b09c6417023fe20949a37b29885d6f4a21c3440c2e9faa980195913d9ba5dc7224e6788382882b3442f7272b0f8a86e46ca0e420cde87e40c41441931a8a1b1bbd616493e8c908ba715c458db4592334fe9ff96415958197a58cdd12a6a4b444e8835456ce1041afd1aec6815e78ace3e6379801e2eba6ca32434ecbf3e943589f90b9250b6713ca183efa6cc237869dc33e37f5e3a1342e27f0cd2fc22bb40426161a9d3289eb24b6eff21004e8b87e7094930ffed914313dff90a87a100429ce05d34b4c7c60d6d0d234cb4657608b321ed973dd5e83a",
+    "d21b62b3a01793776ad0043f40a853bbb51ef43ef805d5a5dc6a765df8c20ebb1baf9052fe29e1cf60c8c9a4ae5b6fcd7c5fc30ea699d5b5ec2b711b9f4c84b281fa3eb7ad7ce7a6237c108c",
+    "18ec00eacd57666f4b9db6adb9440024d749cb06fc0a5edff612e3a7024d5ae7a60bd90b1698b83d73f395e79d5b477c83806c93ad302dc65db787a68c78d5edade14e8d841eac17c496c49004e7b8eb96be494873d034430b994ff74e9cad932ace9172c6ce7ad375f02a1555c0925449fd7ab551c91217dfb316d12dceb1b97a8a3f99fd0093fdcd9c491ea8acedb6ee505078b4ec3bc9b0fb1ec0c9ee646c6febab4df535562fbc2c9b6ed691a38b7d6cbd2f97dc442e897c108b6c36bbfd21120affba50422aba77ed1ad43f48ef3b5c005915e02308bd6ea5a4c9d1588810dedfb77ad71f7a7e19a9651bae0fe5e966f04d5728b59138113f10a4eb",
+    "55cd0b4b86385ccefbd245b917be4e4ca54561138b84528cca9fe255750a2345f199f17968c73ab281f368f5d6d6c8dd00749f267dab3ebd905edb2eaaf70a3fd186730dfb8865bead304a86020d30734f860882dce54d2cea9cdbfb7e85c61fd16b48d3e19511a728bdf469fa4631d2a3046eedec57b0cef19c912336c2468bfa892865935434672ce447be9650cbb31288e455d2f013f0cf66ab9aafb38c5ba9eee081a72e51818e417c8d191aafd82c0147c26d0aa89e0204c083ae0a6add3017f14884c8861ff95e9bd36cfdddc9042d8f2b46043d9efaa0dbdab849d20247815a697f81807a80adb196e28cdd2b48e4321dc0",
+    "9fd74dccd4f556bfbb531e4822cb64",
+    "a049116bc0704d11191e0f2024cfceedf982b1b5b6966587f4470cb1bb34e7640340933b9e7906ff183e5a58fa54e7420813eda30b5e0cb3517e1f46a6d252e0af01b5f7612d1cdb577af7d559d1eb40d75972238516a2cf6e08ff3d09c84739ff21ed8a111b7e31aa31fe2828854d09c40d7d0418f6a030eaa85553c305df2dc26b361ecc10636420a7e3796bd07645148a5a36cb2c0ab50a516f024b94cf8484fb014431c0afc69b754906a5cf4f0d577014667bc08a47c54bf2a37da7ef05fd",
+    "ede2af3bb51350db61c3dc2f3f0799",
+    "4d09c2d044fd8511d438f07df5d166246b289ee509a7471766dc16156eb9175b1c45e21a05809d852fd7538e3d622465eac7740005c2021d8d99a8b160ea416629cb307c11c83855b81bbfa7c3fa7997bbfb8c10872375a2d9ac395dca7a16c0e5f23dd468e78e843c9bb4acaa33b259bd24d47c3ae453265d8502eb70007cbf4ab1c996d76857c26f8fd6e0862a48cfd7994d82d77e22a9d43f24f669e20f5f19559c581410ff52287c05fad6ed3bd16e41284e91645d7e1ee5756d5f9ef177cee1b47cf36269f0d007063c3c88729f4fb8a0e013f2ff51de8775b44c6eae5883b036cab6dc97d57e1c8ad30ece6d97c6ba4f",
+    "f8c2fb5674fb4cfb6d3a81cf2d0980ee3c7f952ff3f89fa4c466fc26dfa919a18f4b822a895995e5dafa4c17942ffeb6930c8937b5edf65309488c56d5c0248a6e235385adb982d4b050536cf0bef60b290a8e8eea9eb775cc941d7e7160b33a50a477e628240efeba184e79a7ce4f02a98e663bb0cc3e6798a96e0d2315e4996d5dd500c07054754b3ff2cb616b5e7bf5e6e01a978ae6c934525a5957c4ff96c290915c4b8d1aa7443f456bba7c2c47fb2e636829aba258d62cb0778d1d18c324320e5a92b17771bb53be1abf8fccdf817c1fa86dd0713b12fdfe48a7e194a0ebdb26f7bdcaf6ec15d7c895c94ae1e77bf5a8bcda088bce",
+    "586d6746aeebca9c93f4f2a9cb563bb59055ceaf3dbd07645810cfa7aa5744ef263e0e585b4b49186f85edf24c1813153a8472938cc2520b88f20001c34218c903092eae0c01b4457edaff7593ba13ec34d85d69d02b9d653ef082dada2127fe6a88f98a760f32b2211665f355b873cea5e1910557e5073cb2a3ae6ce8f24b7d913cefa6eab2791ff32ea371",
+    "66f02d67f3a913d725ef2d99284b0342ae8df3b19b1362a7b047270a9972b1edff4248e13c6e801ebefc0e19e69693efbc04a36dd40952260b302281964430d0629eaedb1eb15478a32eccee7d8634642498d0b8803143331095b4eb4a1d7b75c01ec7",
+    "146e60",
+    "c64a2c7e39173c88bb95e8fcdebb0a23ba2d29d7f8bb8ad7f7380e3afbc84a995d6329f816cb41b6d7438aabe4e7898fbac821b1a8dd63f5b505048ece5323de935e7228a5028fc3e576ebcc2f4ad755ef99710f9ce230cb501d8c7ff2f21e9738366cd225238fd24a3f4b31e51e10",
+    "da5fbb5236cd8fd1b785c467864be3028055799e8381ea2e1a658370ec961f77dec4a7eb8eda6a1aa54dd7e8fc247eb8c5aa723e3423e3a18cb869bec67e1f8e5db668f322191edc034964f006cd04f692067e6431e3396baa9554a49a1de9163c0f12beb11b9c5178da764325abd49e24d95978de9ac6b78e5ecf9eaaf31c70c7d192d4bddf0a344d84ee56e97f4035571947bed67bcfa5d95c3483dd70925b1c9bb3c9eaac5d3f90dba59c66c019802b59e7e93b923d864f5e6812539ad9cf75dbd8bd8e695da3240cffad29aa338df43b9cb7dc9acd28a1d33723217c8e3f656efdb61799663ff418d5c729d1c35529376ef630408324488da72939a083e1",
+    "6d998573faf57022848f40b93c46069be7",
+    "92f0d99e9d2a54bc0c33264dd2c2430085b5d8358471a968f14402f25841f9da76192b3cc17e6ffadeec31657caff4f60c2028e9a8394e74313045b672b7f9f2b8bdfd85eb9a8ff62fa7919687ff3bb0bf6a6c1a3b65bd69d7ddecbbee7163889c18286300d8e3f1c81be0f1a294dc3632cecafe75dd70ad33f4488c92eed41ff8a115cc2168cdf1f20c86a4902396696b6daa790f33ab8403d31f699e81aa3e6c1bce2a0315c768ccb3a82496ce3046e0a89947cb9169e716928f166a4a3bd32d598dfadf773dfcdae9a02ad3d09710995af5f7e929afa88b4c7c66bd7c564dddf0298fb6da77b0fefe7c2c6d2ca73d2e2bdac0f06bfda3f1c5ea8191",
+    "2ec1e7fef9b1f87bd86a6259d78ca1a7845e8ca5dcb2cabd6016bce5de54908f540ec59465b5945c461183bf04b3a405f1daec4bd5340f3ce2dac67658835aa7e9deb3eb624f2e5e2156a968598ef0e8f74f824d446e318bde1e4f9bac6eae4fc1816a48caa85b1874de644de5f7e2b8aef22a994b148f125585e01563e58f5fc39218bcd2ba5bd807cdef7f82a1adc6bbce2b24b18cf3ceefd1ec4d00bb404ef6afdf5190e54f9212fb30390ada20cada2edcfa0f6336e78d73e36013613845c295ea280b562c708ec78a394568ef9316e7311b11ff55a995b64fed36f60b2300a148e3a03046662f41477aa6cb6f81929b9ab0b3eb91f212ad15ad9346232d",
+    "753ce05a0db3e8bc52ddff9ca6196b4c676e4934ae9701f71c8af42d96e9739a9e7f5d89f85cdd8ffb8e10b548304de753",
+    "e62fd31c2762225045d702b9d73fdff991db979d366dd6eb99268f17f7ec0fbd5f57032f2417540dcafac2ce0e20dd1722ec9923463b81cc041cec94f1ca675902682317885e287c4a01eb73c4622b3cc904e7427d1261a9b40c186ffd",
+    "b05374b7facd7f941cfce14ff4b18912f95f65199dd1d79ce41f4f2316f7bee295",
+    "80d321343d0f5de262955d7db4689896e2ef43132ee4e8689c5970b88f1e386ff9cb0a0ea5de1988a1479c3b0c10818fd9536e693149c124c9d7699250e4ddd67c7386a9abbef13d0e37b3f4d1aa914d47639400c98f0f06ec2dd5646ec05591548ea0e096495b48e4e066076026ce590fb6db0583e4d58ec9d70256e9",
+    "c67fb1f2e8709587905ecb500d890809c909f137ccb42a1bda3008fb8d81853ab5d3e437183ba50f49eaa57aca714fd394f8241bdf4e1d33a3cee4a6e191fb42875d86c38c3165e7408e334616b450ec5b656222416553d350075295963835f16840207a0b9530a9771c3fcb3fdc9a4d268cdbcd57c5082df68405a3d0632433eb59eebca9f88a91ce825f6dbe80b6e9a5c9e1ede2b8f380c0008cd8145501cd72014864c5ec3abb949e6ccb259dd86968296acc5872e76a21063b989a1d72ac94992248ccfc3f6d96e5492227610674639c83f91ad67ba3d62da5bcfd468754a8d630f0cdf0f8634e543bef0b80ca0e1d254094d0788d23d38651e0fb0c87",
+    "af4910d983376b4f9edc95446a276326da3521dc1677f16f8d09b5bcb00decc6c5215e6ffe7e3371af41",
+    "b1c72a148d7a6f04f85521357660419af8298d3ccae1dacb1f99e767d929a89bd813dfd40eb766b9ec439ad822d9fdd17111dfd8597578b65a3752765a17c1bab2318a688dd8b8c0aaa67af4758e8d18c11540aa8b389fb5d776799197c58c8511c60004359e0c076e6037b4188d25",
+    "772e2730ede0d043ec5d0bd85650b9baa3256cd9fa054487da2830e19a3a1a018f4fdd4a9f03ab06272668f2c5c56db67bc08ac443fa53bf1de05bbcd93246311c0a070fd53ae262c6b44b4479",
+    "94e8aa8faff5e14cc6880a74a51cdc9654427787909f67c915f3da931d13ac7f8d2ecbab4e5f8ab367ef6532c7683dff4fb6bac821a413090c07faa7af2ad76d18a3423834d823514c99ac544a6e4babe735dd80fedf5627ae64592b1d1a2038c898a991",
+    "ca7f0612a5ce7efe4c3d3cbcd93c4ddbc2c7106471f2f4433ccf625e4e70633c8276f8f4b5c51dc4aa4a9d1fccf10f2daaf1a289fd041cd10f2bb28f1b0fe5cb69b3ec98ebf70cee56f02a19189cfbdf7b5fa19e68faf20aabfd8310fd72fc9e74aa2b5415c324b8dfd08015e1b131f8c0956939804e518c95cd5423ce496eeb5966853d5c33abff147d71d33b63c9405701eee3f37f110f04ccbd6e7a6869706343fc827c90e35b24002782eda9514672bc54e2eff3dd64bdf241fca8bdd8e105657cefc8f9e2cb13879682f4bb5720a46af8875e4b8c9845072a478a20b5d8b060fe2410044563d3fc96",
+    "a7ca",
+    "c91ba3ff8d803e082960d7acdff884e1c19cd2cb7b94a4a1ce4077c12d916cae3de965951b730bc6a4598752ca81beec4bed8ebf4dbe4dafa669bb8e0a589683707ef948fb5f6b86ee10447cc5a0a123c488e75261a405087993ebb09a983ba3439ba32977acebdb2eeb98b87b78602beca03929f007794787b3a7164555adf1ab41313b077ef6c5554f070b0c45ccd00dd22687cd29a025267692572c13974282d8f6fd565de1d86c14fd540ba5759bb572b6bf725cfa57dbb051c9136fd96d26be870ec549e6200f0a668ae93c1e5f13e0d42921fbf63e502af5ee4b9b103acb029600f6706ccf26f312c9694cc39189e2",
+  ];
+  const table_n: i32[] = [480450220, 2147483640, 113072370, 1406394639, 149641334, 1, 2, 2147483646, 2147483647, 798811762, 321347225, 16, 3, 119188411, 1908633416, 9, 1469729501, 2070637644, 1014647161, 159664665, 16, 2147483644, 830039550, 9, 2147483637, 2147483637, 9, 1023566802, 2147483644, 2, 1864791258, 134470073, 2147483633, 2147483631, 3, 935056165, 1676227, 1633748713, 1499689917, 2147483640];
+  const table_level: i32[] = [4, 6, 7, 8, 0, 7, 6, 1, 0, 0, 1, 8, 9, 0, 2, 1, 9, 0, 8, 1, 0, 4, 9, 2, 7, 0, 0, 3, 1, 4, 8, 3, 5, 8, 3, 9, 3, 9, 5, 5];
+  for (let i: i32 = 0; i < 40 && i < table_d.length && i < table_n.length && i < table_level.length; i += 1) {
+    const r_d: string = table_d[i];
+    const r_n: i32 = table_n[i];
+    const r_level: i32 = table_level[i];
+    const v_d: u8[] = unhex(r_d);
+    const v_n: i32 = r_n;
+    const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
+    const of: OutFault = new OutFault();
+    const v_e: u8[] = u.get(plain_gzipCompress(of, v_d, 0, toI32(v_d.length), v_level));
+    const holds: boolean = (isNullBytes(plain_gzipDecompress(of, v_e, wrappingSub(0, v_n), toI32(v_e.length), 70000)) && isNullBytes(plain_gzipDecompress(of, v_e, (-1), toI32(v_e.length), 70000)) && isNullBytes(plain_gzipDecompress(of, v_e, 0, wrappingAdd(toI32(v_e.length), 1), 70000)) && isNullBytes(plain_gzipDecompress(of, v_e, 1, toI32(v_e.length), 70000)) && isNullBytes(plain_gzipDecompress(of, v_e, 0, wrappingSub(0, v_n), 70000)) && isNullBytes(plain_gzipDecompress(of, v_e, 0, (-1), 70000)) && isNullBytes(plain_gzipDecompress(of, v_e, wrappingAdd(toI32(v_e.length), 1), 0, 70000)) && isNullBytes(plain_gzipDecompress(of, v_e, 1, 2147483647, 70000)) && isNullBytes(plain_gzipDecompress(of, v_e, 2147483647, 2147483647, 70000)));
+    if (of.why.length > 0) {
+      return t.fail("[P-WINDOW-OUTSIDE] a window that starts before the array, ends after it, or has a negative length is refused (R-GZIP-WINDOW)", `sample ${i + 1} of 40 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${of.why}`);
+    }
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-WINDOW-OUTSIDE] a window that starts before the array, ends after it, or has a negative length is refused (R-GZIP-WINDOW)", `sample ${i + 1} of 40 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${why}`);
+    }
+  }
+  return t.pass("[P-WINDOW-OUTSIDE] a window that starts before the array, ends after it, or has a negative length is refused (R-GZIP-WINDOW) — 40 samples");
 };
 
 /**
@@ -2476,14 +3095,19 @@ const clause_P_FLIP = (t: Suite): boolean => {
     const v_d: u8[] = unhex(r_d);
     const v_bit: i32 = r_bit;
     const v_n: i32 = r_n;
+    const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const v_e: u8[] = plain_gzipCompress(of, v_d, 0);
-    const holds: boolean = (isNullBytes(plain_gzipDecompress(of, flipBit(v_e, v_bit), 70000)) && isNullBytes(plain_gzipDecompress(of, flipBit(v_e, wrappingAdd(120, remI32(v_n, wrappingSub(wrappingMul(8, toI32(v_e.length)), 120)))), 70000)));
+    const v_e: u8[] = u.get(plain_gzipCompress(of, v_d, 0, toI32(v_d.length), 0));
+    const holds: boolean = (isNullBytes(plain_gzipDecompress(of, flipBit(v_e, v_bit), 0, toI32(v_e.length), 70000)) && isNullBytes(plain_gzipDecompress(of, flipBit(v_e, wrappingAdd(120, remI32(v_n, wrappingSub(wrappingMul(8, toI32(v_e.length)), 120)))), 0, toI32(v_e.length), 70000)));
     if (of.why.length > 0) {
       return t.fail("[P-FLIP] any one bit of ID1, ID2 or CM flipped, or of stored data, its CRC32 or its ISIZE, is refused (R-TRAILER, R-CHECK)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, bit = ${v_bit}, n = ${v_n}): ${of.why}`);
     }
-    if (!holds) {
-      return t.fail("[P-FLIP] any one bit of ID1, ID2 or CM flipped, or of stored data, its CRC32 or its ISIZE, is refused (R-TRAILER, R-CHECK)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, bit = ${v_bit}, n = ${v_n}): the assertion is false`);
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-FLIP] any one bit of ID1, ID2 or CM flipped, or of stored data, its CRC32 or its ISIZE, is refused (R-TRAILER, R-CHECK)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, bit = ${v_bit}, n = ${v_n}): ${why}`);
     }
   }
   return t.pass("[P-FLIP] any one bit of ID1, ID2 or CM flipped, or of stored data, its CRC32 or its ISIZE, is refused (R-TRAILER, R-CHECK) — 200 samples");
@@ -2585,7 +3209,8 @@ const clause_P_MEMBERS = (t: Suite): boolean => {
     const v_level: i32 = r_level;
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = bytesEq(u.get(plain_gzipDecompress(of, concatBytes(plain_gzipCompress(of, v_a, v_level), plain_gzipCompress(of, v_b, wrappingSub(9, v_level))), wrappingAdd(toI32(v_a.length), toI32(v_b.length)))), concatBytes(v_a, v_b));
+    const v_e: u8[] = concatBytes(u.get(plain_gzipCompress(of, v_a, 0, toI32(v_a.length), v_level)), u.get(plain_gzipCompress(of, v_b, 0, toI32(v_b.length), wrappingSub(9, v_level))));
+    const holds: boolean = bytesEq(u.get(plain_gzipDecompress(of, v_e, 0, toI32(v_e.length), wrappingAdd(toI32(v_a.length), toI32(v_b.length)))), concatBytes(v_a, v_b));
     if (of.why.length > 0) {
       return t.fail("[P-MEMBERS] two members give their data joined (R-MEMBERS)", `sample ${i + 1} of 37 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, level = ${v_level}): ${of.why}`);
     }
@@ -2694,20 +3319,26 @@ const clause_P_TRAILING = (t: Suite): boolean => {
     const v_d: u8[] = unhex(r_d);
     const v_t: u8[] = unhex(r_t);
     const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = isNullBytes(plain_gzipDecompress(of, concatBytes(plain_gzipCompress(of, v_d, v_level), v_t), 70000));
+    const v_e: u8[] = concatBytes(u.get(plain_gzipCompress(of, v_d, 0, toI32(v_d.length), v_level)), v_t);
+    const holds: boolean = isNullBytes(plain_gzipDecompress(of, v_e, 0, toI32(v_e.length), 70000));
     if (of.why.length > 0) {
       return t.fail("[P-TRAILING] up to nine bytes after a member are too few for another, and are refused (R-MEMBERS)", `sample ${i + 1} of 37 (len(d) = ${toI32(v_d.length)}, len(t) = ${toI32(v_t.length)}, level = ${v_level}): ${of.why}`);
     }
-    if (!holds) {
-      return t.fail("[P-TRAILING] up to nine bytes after a member are too few for another, and are refused (R-MEMBERS)", `sample ${i + 1} of 37 (len(d) = ${toI32(v_d.length)}, len(t) = ${toI32(v_t.length)}, level = ${v_level}): the assertion is false`);
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-TRAILING] up to nine bytes after a member are too few for another, and are refused (R-MEMBERS)", `sample ${i + 1} of 37 (len(d) = ${toI32(v_d.length)}, len(t) = ${toI32(v_t.length)}, level = ${v_level}): ${why}`);
     }
   }
   return t.pass("[P-TRAILING] up to nine bytes after a member are too few for another, and are refused (R-MEMBERS) — 37 samples");
 };
 
 /**
- * every proper prefix of a stream is refused
+ * every proper prefix of a stream is refused, whether the array ends there or holds the rest past the window
  *
  * R-GZIP-TRUNCATED — rfc1952-gzip §6, MUST:
  *   gzipDecompress MUST return null for a member that ends before its ISIZE
@@ -2925,17 +3556,1405 @@ const clause_P_CUT = (t: Suite): boolean => {
     const v_d: u8[] = unhex(r_d);
     const v_n: i32 = r_n;
     const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const v_e: u8[] = plain_gzipCompress(of, v_d, v_level);
-    const holds: boolean = isNullBytes(plain_gzipDecompress(of, sliceBytes(v_e, 0, remI32(v_n, toI32(v_e.length))), 70000));
+    const v_e: u8[] = u.get(plain_gzipCompress(of, v_d, 0, toI32(v_d.length), v_level));
+    const v_k: i32 = remI32(v_n, toI32(v_e.length));
+    const holds: boolean = (isNullBytes(plain_gzipDecompress(of, sliceBytes(v_e, 0, v_k), 0, v_k, 70000)) && isNullBytes(plain_gzipDecompress(of, v_e, 0, v_k, 70000)));
     if (of.why.length > 0) {
-      return t.fail("[P-CUT] every proper prefix of a stream is refused (R-GZIP-TRUNCATED)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${of.why}`);
+      return t.fail("[P-CUT] every proper prefix of a stream is refused, whether the array ends there or holds the rest past the window (R-GZIP-TRUNCATED)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${of.why}`);
     }
-    if (!holds) {
-      return t.fail("[P-CUT] every proper prefix of a stream is refused (R-GZIP-TRUNCATED)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): the assertion is false`);
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-CUT] every proper prefix of a stream is refused, whether the array ends there or holds the rest past the window (R-GZIP-TRUNCATED)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${why}`);
     }
   }
-  return t.pass("[P-CUT] every proper prefix of a stream is refused (R-GZIP-TRUNCATED) — 200 samples");
+  return t.pass("[P-CUT] every proper prefix of a stream is refused, whether the array ends there or holds the rest past the window (R-GZIP-TRUNCATED) — 200 samples");
+};
+
+/**
+ * the same for a member with an extra field, a file name and a comment, which is read back when it is whole
+ *
+ * R-GZIP-TRUNCATED — rfc1952-gzip §6, MUST:
+ *   gzipDecompress MUST return null for a member that ends before its ISIZE
+ *   does.
+ *
+ * R-GUNZIP — rfc1952-gzip §4, MUST:
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
+ *
+ * R-FIELDS — RFC 1952 §2, DEFINITION:
+ *   It must examine FEXTRA/XLEN, FNAME, FCOMMENT and FHCRC at least so it
+ *   can skip over the optional fields if they are present.
+ */
+const clause_P_CUT_FIELDS = (t: Suite): boolean => {
+  const table_x: string[] = [
+    "4624",
+    "",
+    "bc",
+    "cb4dbc787455af59d3f0a4",
+    "576fa705de3c0de0d62ee16b",
+    "0999e71cbf",
+    "25",
+    "75e908720315b639",
+    "0f4212281b46",
+    "503e",
+    "e2a464e6d47bc4e1cc",
+    "30b6e2b3dee595babf",
+    "a694e53eb5",
+    "8b0d4f02215a2771",
+    "300f598cee763bd36a",
+    "3e69a880919c928b",
+    "3e34c8",
+    "160819a32cf77b",
+    "a96662a4c66afb98f8692bbb",
+    "7ceaae1f00347613e372",
+    "02",
+    "00",
+    "3c86",
+    "8958",
+    "90ef6bc45b5a868fd950eb7e",
+    "9162af79a3",
+    "ff473a907a19",
+    "7d47e9d1b3873b05",
+    "f43e4ef05ff70ec870a2",
+    "22",
+    "557ae47dffec1b77daa0d6de",
+    "cd866b22dbcbf4418f5c0f",
+    "c407a33a7204a9",
+    "231f5689223b8fb9",
+    "be4b63bc",
+    "7267c542c8ccce77",
+    "163c87635fe522e385",
+    "d4667a05adba",
+    "6218a0",
+    "3b23e93b2ae91f6636",
+    "",
+    "ba359e6c8067e756790b8ac8",
+    "144f4ef480784c1b6e",
+    "bb2d",
+    "43406c2d0bd19f",
+    "de8a",
+    "c1",
+    "5fd9b53b42",
+    "35aa",
+    "420edd51226aa3",
+    "a560c1a90a9d9afb58d473ea",
+    "",
+    "40e86a7c2a1b2a1bba048ee1",
+    "4b",
+    "fca9cd94a92102",
+    "6a",
+    "2b81139d5fa03539593800",
+    "5e840968f8fce142d21dfd80",
+    "40",
+    "ecb1cace2894d63b",
+    "2b6812a5af4890",
+    "",
+    "d4eeb3b25f5e34e81fa5",
+    "302d5e84b9d2e54fbc",
+    "",
+    "733a68be",
+    "d14e52d4e52e59464c14",
+    "6fc4fd8a0164",
+    "7a39a217cd4a16e3c64d2de8",
+    "1bd5236f85fe5a",
+    "119d5dda1f4b2c232fb0c1",
+    "142c132dd0e05df49335",
+    "2f3cc6fdaff585",
+    "cebb70ad95346f6d088434",
+    "32998dc927446a",
+    "436dd39b89d2b32c",
+    "57d62cd76eec14dd9bd2eb88",
+    "f4538180dbf95e",
+    "d6a0e052ad820a9b",
+    "1710ad9a9cb2b252",
+    "5bc7315cae",
+    "36fe13976f0a",
+    "480a9fa2eacc1177",
+    "6a349a189f80e0b837f50517",
+    "ce13",
+    "95d88fc53eb3",
+    "e4",
+    "e89306e87d",
+    "3cfc7451b571c15fca26",
+    "0662e953",
+    "abe46cd50d67c941bd",
+    "3f168d",
+    "32488e4dfccc51",
+    "7e645805",
+    "835e1e21ac8d2df914111575",
+    "729d0bb33ab214c628",
+    "3820dc6fd05cc6405c",
+    "81991b96108ee18c916e053f",
+    "e7",
+    "6cacd669372e06459f731200",
+    "",
+    "4f071cbc04f5b086c6",
+    "5dde94cc206c",
+    "",
+    "b5",
+    "2602f15ba83778fcd2",
+    "d99674",
+    "e1",
+    "00f9f434e95ccd165ffc",
+    "026d80dc1e4ae2c32fb0b6",
+    "933a89e962dae9aa",
+    "7caf5c2872e2c42fac6e90",
+    "93c90489f67b633bdba32f98",
+    "ea",
+    "",
+    "8871932499e5f1dc",
+    "65a6a40e",
+    "aefdf7c7505b",
+    "483003fac59a87",
+    "03adba3bc927",
+    "2e91f5c671a926fe5060e0",
+    "e616",
+    "f4ab1aaa0d3d7df5f088105e",
+    "f63d964924",
+    "8781094e30e7",
+    "",
+    "961dd23ec1cbea225b276825",
+    "262471",
+    "5464d6ec537a",
+    "972ad9e16b",
+    "67c49e88",
+    "d2da387632fc5839",
+    "3adb34b346020a9f5cafa2",
+    "21db7523",
+    "366f",
+    "91e320c4b66e0dbf8bf672",
+    "0b1344",
+    "4328c4d38e4a78b4de",
+    "5bcad2506442",
+    "",
+    "94b1ca461ef49b13a5bb",
+    "9ec273e7419be1b9cce206",
+    "544fc9e341ebee77b25545",
+    "4a342cd9d8867f6026",
+    "3ca9cf7565b35504e24260",
+    "facf187ac138d3",
+    "bb41",
+    "f59a455a0140e5",
+    "a8949f00d6e317df1b9ae7",
+    "79bb15a35e23983f1e",
+    "9243a7016f66ecf3ad",
+    "aff0c8e88f",
+    "6759",
+    "",
+    "2be0ecbb",
+    "cf2accf1e42d9d8494bf",
+    "fc159e",
+    "",
+    "ddf7f5cfc43dcf5225be32",
+    "2b264f08",
+    "afd4b33702cf9fe9",
+    "b7b3a5437c",
+    "da",
+    "",
+    "cf73e44508e47f",
+    "2e50c6",
+    "f871c195b2393bee0f54",
+    "0ee5",
+    "5beec2e4",
+    "cd8bfecb",
+    "b4c107168412",
+    "671e177c9149",
+    "4f",
+    "e1b8988e0e676bf4",
+    "e997beae4b70",
+    "73709d",
+    "f6e66e155388e2db69",
+    "c2629786b8c09da96dc2b1",
+    "d1f8d00630d298d717c2",
+    "1a",
+    "20",
+    "a20c90",
+    "88b1808fe8dd01b0632e",
+    "8e79db0ac4f2",
+    "be5fb6666311a544",
+    "f7966581da46b3f8244c",
+    "3eda30f91f5699afb2a3",
+    "837694b6d4914ddc2db17c17",
+    "5ce3",
+    "d0eb0e56c98b",
+    "8b0acdcca9cfbf584e0e82",
+    "76fea27d",
+    "7ae09faa",
+    "384e1755fbf60430318a",
+    "043729627f1175052976ca62",
+    "c9c23f",
+    "dbcf",
+    "065bf3b46b0a",
+    "f30b40ab56f9",
+    "63e186",
+    "22342b3f",
+    "bc537f8fc168f347e4",
+    "d171d6d5a05ddf44336aa4fe",
+    "0fb0c8",
+    "5dccc52a6a",
+    "43806c37fae43378",
+    "6ccad22d26c46c825e12",
+    "ddb4784d53fa6a08e8477392",
+    "c49c86d6409ff9079b",
+    "e225",
+    "14",
+    "4e",
+    "90c5caded6c89d0981",
+    "d4838b20b60273b1",
+    "0779bd3ce15c837689",
+    "9a",
+    "8ea89d881c5054fc",
+    "551c325edc32aa4d",
+    "0d88dc70ef5dfcf3fb1c",
+    "e4c64bebf29e77321f",
+    "a3ff",
+    "debe386d",
+    "b32178",
+    "acd0e380cfd631ebcec0f869",
+    "",
+    "2ffd53ff5ad96cbfdb",
+    "76113bdf4656a83c368f",
+    "3a1df4c34e7e5f51",
+    "3bb4aa7d",
+    "adcfe86ef296cf9d9c",
+    "ff1955d6ebb0b6e6201e",
+    "2fdd99c7c7dacd",
+    "c63d",
+    "3e",
+    "a8a3479aaeba4e2b0df1",
+    "127c",
+    "b3ac9194f02d3ef278ad",
+    "7cbc",
+    "75886cb019",
+    "430f24846b65203a8b92de43",
+    "8023",
+    "a391fbcd71abe096",
+    "016abba9",
+    "ea414799f9bd2d",
+    "c4ae715e8ce5e396d52fe3a1",
+    "9e49e2ae4c64a0",
+    "",
+    "609aceb44ac710f1f6b611",
+    "f44b9a",
+    "71cd5c8909",
+    "495ca3a007e219b801b3",
+    "0218b6779012",
+    "1b50b4825561af4390b5804b",
+    "d16274",
+    "4627",
+    "9108e5f2d04b",
+  ];
+  const table_s: string[] = [
+    "bc",
+    "abcacc",
+    "b",
+    "cbacbca",
+    "abcbb",
+    "",
+    "c",
+    "cabaabc",
+    "cbbccaac",
+    "",
+    "",
+    "c",
+    "",
+    "ac",
+    "bacbab",
+    "accaa",
+    "acaac",
+    "cc",
+    "cacc",
+    "ba",
+    "baacb",
+    "ccc",
+    "bcccca",
+    "aabcbbb",
+    "",
+    "bbbccb",
+    "ca",
+    "ccb",
+    "ca",
+    "cccabcc",
+    "abcaabc",
+    "bba",
+    "bbcbbb",
+    "",
+    "aaacc",
+    "bbc",
+    "bcbc",
+    "baababb",
+    "bc",
+    "bccaaca",
+    "babaccbb",
+    "",
+    "ac",
+    "aabc",
+    "accccca",
+    "bbc",
+    "ababaaba",
+    "abacc",
+    "aacc",
+    "bcca",
+    "abacb",
+    "b",
+    "bccbc",
+    "a",
+    "acac",
+    "a",
+    "ccaa",
+    "c",
+    "cb",
+    "ccc",
+    "aab",
+    "cbbb",
+    "aacc",
+    "acccc",
+    "aaac",
+    "abacb",
+    "ba",
+    "bbacca",
+    "bcc",
+    "cc",
+    "",
+    "bacb",
+    "bbcbb",
+    "abbacaa",
+    "a",
+    "bcbb",
+    "aa",
+    "caaa",
+    "a",
+    "cbaaa",
+    "abbab",
+    "caba",
+    "acabaab",
+    "bbcaba",
+    "cbccaa",
+    "aabbccc",
+    "cc",
+    "bc",
+    "abbbcb",
+    "a",
+    "aaaaacb",
+    "ba",
+    "b",
+    "ccab",
+    "caac",
+    "aaba",
+    "b",
+    "",
+    "ab",
+    "ba",
+    "b",
+    "accaac",
+    "abacb",
+    "ca",
+    "baccc",
+    "",
+    "cabcc",
+    "aa",
+    "baaaccbc",
+    "aac",
+    "bccaabc",
+    "bcccc",
+    "",
+    "acccaa",
+    "bbaac",
+    "abccab",
+    "bcabcc",
+    "ababaaab",
+    "acbc",
+    "abab",
+    "ab",
+    "",
+    "",
+    "ccb",
+    "cbabbab",
+    "aaccbaaa",
+    "a",
+    "acacc",
+    "ccabbcac",
+    "",
+    "abc",
+    "cabbabca",
+    "cabba",
+    "c",
+    "",
+    "",
+    "c",
+    "acbcbca",
+    "",
+    "aabc",
+    "baacb",
+    "aabbab",
+    "bbbb",
+    "aabccba",
+    "c",
+    "babab",
+    "acabc",
+    "bcacbbc",
+    "bbbaccc",
+    "aa",
+    "aab",
+    "",
+    "acab",
+    "",
+    "cccab",
+    "aaacba",
+    "bbcccbc",
+    "accabb",
+    "",
+    "bcbb",
+    "",
+    "a",
+    "caa",
+    "baa",
+    "bcbca",
+    "caabcabb",
+    "caaa",
+    "b",
+    "abaabaab",
+    "cabcc",
+    "bcabcac",
+    "cb",
+    "",
+    "bcccbaac",
+    "cbbcaac",
+    "aaacbac",
+    "cc",
+    "c",
+    "bcb",
+    "baaccb",
+    "bacaba",
+    "caabcbb",
+    "a",
+    "cacac",
+    "",
+    "cccccb",
+    "cbcc",
+    "acbacccc",
+    "aaaccc",
+    "caacaa",
+    "cbbaab",
+    "bac",
+    "",
+    "aaaaaaa",
+    "cc",
+    "",
+    "bbab",
+    "",
+    "c",
+    "",
+    "ab",
+    "bcca",
+    "bab",
+    "cbbaa",
+    "",
+    "aacaaa",
+    "bc",
+    "cabaaaaa",
+    "bcacc",
+    "aac",
+    "cacbc",
+    "bacba",
+    "bbbbaca",
+    "bacaaca",
+    "a",
+    "",
+    "cbacac",
+    "caca",
+    "acc",
+    "aabbb",
+    "bcccac",
+    "bcaccbb",
+    "acaacbb",
+    "ccbbcc",
+    "baabaccb",
+    "",
+    "abbbb",
+    "",
+    "",
+    "b",
+    "",
+    "abacba",
+    "",
+    "abaa",
+    "cab",
+    "aacaba",
+    "aac",
+    "cb",
+    "bccaaa",
+    "baaaaa",
+    "aaba",
+    "cbacbab",
+    "bcaccc",
+    "abbca",
+    "ccbacb",
+    "abac",
+    "bcccbbaa",
+    "cbcacaa",
+    "aaca",
+    "bacbab",
+    "ccbabcbc",
+    "cbca",
+    "abb",
+    "",
+    "baccac",
+    "",
+  ];
+  const table_t: string[] = [
+    "bcbca",
+    "c",
+    "ababa",
+    "acbabbb",
+    "ba",
+    "c",
+    "cbbcacba",
+    "ac",
+    "",
+    "",
+    "b",
+    "bccccbb",
+    "aababbbc",
+    "abccbbb",
+    "bba",
+    "",
+    "b",
+    "a",
+    "abbbbac",
+    "cabbc",
+    "aacac",
+    "aacaacbb",
+    "bacc",
+    "cba",
+    "ab",
+    "aabcac",
+    "bcacaaab",
+    "bbccac",
+    "",
+    "baaaca",
+    "cbbabab",
+    "bbaaacba",
+    "ac",
+    "bcbcbcb",
+    "abcacbba",
+    "",
+    "bbc",
+    "ccbaab",
+    "a",
+    "cccbaaa",
+    "bbbabac",
+    "cba",
+    "abacc",
+    "c",
+    "a",
+    "aabbb",
+    "",
+    "caac",
+    "accbc",
+    "aaccc",
+    "aa",
+    "cbaccacb",
+    "baabb",
+    "",
+    "cc",
+    "baac",
+    "bacbaac",
+    "baa",
+    "a",
+    "c",
+    "baccccbb",
+    "bacbacaa",
+    "abccc",
+    "baaabb",
+    "ccbb",
+    "acab",
+    "",
+    "aaabaab",
+    "cbaa",
+    "ccaa",
+    "cacbcca",
+    "bcac",
+    "babbbcc",
+    "cbaacbb",
+    "bca",
+    "cb",
+    "bbaab",
+    "accac",
+    "cccb",
+    "b",
+    "",
+    "accbb",
+    "ab",
+    "ba",
+    "a",
+    "aabcc",
+    "ccb",
+    "",
+    "",
+    "accbcaa",
+    "acaa",
+    "cab",
+    "abccac",
+    "babaab",
+    "bcb",
+    "ab",
+    "",
+    "babac",
+    "acbacc",
+    "caba",
+    "",
+    "",
+    "",
+    "ac",
+    "bbc",
+    "babb",
+    "bb",
+    "bcbcb",
+    "ababab",
+    "accaab",
+    "ccabcc",
+    "abcba",
+    "cb",
+    "acb",
+    "aaab",
+    "cbcaac",
+    "aac",
+    "bcaccaba",
+    "bccbbca",
+    "b",
+    "cca",
+    "aabcaa",
+    "cacbab",
+    "babc",
+    "cbccaba",
+    "cabacab",
+    "ccac",
+    "bcbbb",
+    "aab",
+    "b",
+    "bacab",
+    "acbba",
+    "baca",
+    "cbca",
+    "bccba",
+    "a",
+    "c",
+    "cabacb",
+    "",
+    "bbcccab",
+    "cbabc",
+    "aaaac",
+    "bb",
+    "bbcbc",
+    "",
+    "bbaab",
+    "",
+    "a",
+    "abaccc",
+    "aaba",
+    "",
+    "abbc",
+    "bcca",
+    "",
+    "baac",
+    "a",
+    "cacbccba",
+    "bacbb",
+    "bababa",
+    "aac",
+    "acbc",
+    "bbccaa",
+    "ca",
+    "bbc",
+    "aaabcb",
+    "ccabcc",
+    "cba",
+    "ccbcba",
+    "b",
+    "ab",
+    "b",
+    "abbccac",
+    "cba",
+    "",
+    "cab",
+    "ccc",
+    "cbccaa",
+    "a",
+    "aaab",
+    "bcbbab",
+    "",
+    "cabbbbc",
+    "bcacbbc",
+    "bbbaabac",
+    "ccba",
+    "bcababa",
+    "",
+    "abbbbabb",
+    "b",
+    "",
+    "bcbb",
+    "bbbcacb",
+    "acba",
+    "b",
+    "cccbaac",
+    "cccbaab",
+    "aabaa",
+    "bbacbaca",
+    "",
+    "cba",
+    "abccc",
+    "abbbccbc",
+    "bbacaca",
+    "ababbcca",
+    "",
+    "abbbca",
+    "accc",
+    "cbbccc",
+    "aabca",
+    "baaacc",
+    "cacbc",
+    "ab",
+    "acac",
+    "",
+    "acac",
+    "a",
+    "bcccbbba",
+    "bacc",
+    "",
+    "cbcbabcc",
+    "baac",
+    "",
+    "",
+    "bacbc",
+    "bbbaabab",
+    "",
+    "aca",
+    "ababcc",
+    "accabbc",
+    "abb",
+    "bc",
+    "b",
+    "bbbcbab",
+    "cbab",
+    "ccbba",
+    "cbcaba",
+    "cacb",
+    "cc",
+    "bbcacac",
+    "bcbabba",
+    "bbacbb",
+    "bbaccbca",
+    "bcbccabb",
+    "",
+    "ab",
+    "babbacb",
+    "baca",
+    "aaacccbb",
+    "bbcbbbbc",
+    "",
+    "cac",
+    "aaab",
+    "ba",
+    "acaccba",
+    "bacac",
+    "bcba",
+  ];
+  const table_d: string[] = [
+    "3e1328505053572ac785f1c588",
+    "580de628b5d12909c72750",
+    "394c322419862781",
+    "43f42ad8eae965bb6ee1dd823ab0",
+    "ec5bcb5a974ffdba85d9c8d357",
+    "a60397cb0a2dbb1183cd4aadcf",
+    "2329cbacd21155fbd6c4",
+    "78970e26cefa288a625c0a2f6d",
+    "3fe03898622bab5c0cc225",
+    "54523fc08b8a901aac2bf52c84",
+    "009433912d5b2551863d791a",
+    "5311cf195424bf96",
+    "",
+    "",
+    "0e",
+    "c51fe1da94e59a8e83596f1ac8a0f1",
+    "71467d3d89a55005934bcefa13b674a3",
+    "c29f59e6312550b25fb6530954916a",
+    "164c320d12c05a031af0ec",
+    "d367897e3c930ebb5e8977",
+    "596224",
+    "279304b88689ef",
+    "2392363ff36d058dea251ab68e01",
+    "e240f5bd24e0ab2db98860",
+    "49c6ed680a46f71dcd",
+    "09674565b48a74",
+    "76ce05610f79e33fbf3d8466ac1cebaa",
+    "b937c21d33b3a9",
+    "02223d89bdbabc163eafbf92",
+    "e4bd039153944c56e134633cf4",
+    "86406cc0f7",
+    "96e4542faf9c42cdca5ee878f236",
+    "11ce0f93d4c0ccda00",
+    "ed",
+    "0879d58eb59c1e",
+    "301c2231d7c05008ff36402e82714858",
+    "d7176067c674690b63325ad4ba",
+    "97f02622bc220983817c784aae2eb124",
+    "050081",
+    "7884ea6cec3a3b57806f",
+    "b4efe5c3c6abed2dd63924f375286125",
+    "7328",
+    "93a66479261566749b",
+    "8f1608517793e2",
+    "54df3f6a5a14d4d01fc531177f47",
+    "26",
+    "422dfc30db98a0a600ce03b409",
+    "34b5a8930d3618235bcb7ef0203c",
+    "a4cc182ae3e0c1a030ea6371ebf2",
+    "d27e0562f66521197809cc",
+    "c921e5bc23ca9596bf27bb",
+    "0525208caf74eea9c4e2137d87",
+    "2dafcd4afa433aef36b2a8c2e2dc",
+    "e3",
+    "54ed03",
+    "55d5681673071f34cbedad6c9408c5",
+    "12",
+    "b386970aeec096",
+    "93ec56e6",
+    "6e935734575475794b850576",
+    "8bc27b3c10d46014ec649847",
+    "ec7b7d5e81a0ccd8e7",
+    "9517a6e33f68",
+    "c4cdbbc82d858b1ba0b92a",
+    "c5f2153dc2456dd8e1c54a",
+    "1d6c",
+    "4d0688257cb82b22",
+    "52366d340d5dee",
+    "57",
+    "33023eac0a8134",
+    "d078df76cb216ee94787",
+    "92abffcbf5ce7ced57a2909508ed",
+    "7362",
+    "07701159ae47165263a2b66a4d67",
+    "ee996009c4b6d3",
+    "14e83af67b18bb",
+    "f7950226830d5e28fcb8c8b68722c1a3",
+    "fb4788083564bc",
+    "abd2c2c9e566a07bef8b7162706849",
+    "6dc48e51",
+    "217b647396b8efe2601051392f",
+    "3304",
+    "b12b29798904bf",
+    "61d6bd5bbf40e98b3bfff77876fcaf",
+    "9c6fad26bfcf85e1e23b9077d058",
+    "7a2500cc9cda",
+    "fe36a8fecc61c3a599ce1eef",
+    "bbb09f",
+    "c7",
+    "bc12873a79",
+    "621b",
+    "9455408d1aa4079ad4",
+    "b9d73f61",
+    "0390b5ba28705321207bfd5dc12ab3",
+    "f241233832199a6d",
+    "0e7be83b69fea075dab5ac30f04f7345",
+    "3b1f040788da16d5c858afc97b18",
+    "64d5e03421399bcbcbb5d2",
+    "b3e5f709e172532826af09",
+    "3840",
+    "ebde",
+    "09e44d",
+    "4870d0277a",
+    "28065c5f914bc7c51ed64974b6",
+    "ee70266d70c7798d05ec52b4b7",
+    "081b17bc08748a1e",
+    "0a6cffca",
+    "09",
+    "bb019ea697df",
+    "e60109132453",
+    "be0285408c84cc361cef6656a78730f9",
+    "553a1dc5aee40eb90849",
+    "b9c2db1e0f8740f070173e67290783",
+    "e7a97f0ea49adece4ed0f0",
+    "b48cc9d6217894284cfa8aadfaa15f",
+    "d475283e74a690eee5dd1b06",
+    "7da9894a",
+    "a9d8c0d2c6",
+    "378f684146422c7e7645153722be6955",
+    "cc62d5b7a3987e5759cc9b43",
+    "149746",
+    "130e5246616b3218d6f92635",
+    "633aef45b7c855dcff55264c49f07418",
+    "0a1d64bd51675025ef",
+    "a2f3ac61fe046fcb72651bec98cc2e2e",
+    "bb9c992dc64dac0b9ec409cba1050f7b",
+    "2528aa3d4330344dba18",
+    "7aa4",
+    "1b7f58cc7172403db8e027e5f2",
+    "b1ca019d9c52d1da513e7e",
+    "a4933c",
+    "bd7ea5567f83",
+    "5ba0a930c8e78363e3add9ec",
+    "5a1c95eec97dacc8ad7719",
+    "bb59eb10dfe8facfb456d04fe3",
+    "91b31ec2cbd7b7dfdd9a0120dfeda5f4",
+    "19f262dba08f",
+    "c847755c83ee5514ed7e344bf57b6f",
+    "fb",
+    "290b",
+    "efe8409e8c5c010b06198b649be2c131",
+    "0e5e19cdbb43cecf",
+    "bdcd461775e4c31014cb",
+    "2c828edfa15be0322a5dd914cb12e3",
+    "",
+    "959f60dc262cf4bf2c0bfcf3176e6595",
+    "6e0b0050edc308db8acb",
+    "793f",
+    "8886df",
+    "2c70",
+    "3fee231f",
+    "ad945226",
+    "79961cd0bfdf3807",
+    "e6cb7ac110431b",
+    "f305a3cd228f43465925fe",
+    "8e955e179a8c72",
+    "",
+    "f4c9",
+    "c15af98c492d71406c781607795730",
+    "e3f8203a0d68e9a1a4c84eda57",
+    "b0eb38ef",
+    "e15ef332a5def08057",
+    "1838c542845314448b53ef0c4813f585",
+    "09192cc457851a3452197f",
+    "ad7114599b806a44857d72518e63e1",
+    "440ff2c0fa3652af03",
+    "35b048c0",
+    "c8501e51bd6e6ca9194a3a1c",
+    "3acb212058cb",
+    "7378",
+    "ecb19acf59f8a4dd3ec808b8",
+    "dbe830ec43195daaaa79",
+    "3795aeac462758724f89e4c5",
+    "d67ff68bca0d9b3a5e5eb7a3",
+    "d094",
+    "3bd2",
+    "a084a3652931238d30ba",
+    "0db705fda856f78d1c287b9c",
+    "37f7117c1e82ce58ec3bb1e502225f",
+    "0cc0cb2b38fb35fe752c96874d",
+    "3f6a18c66d1b604c4ca5d3",
+    "ad8214cbbaacd09fcf790187b398b0",
+    "c7f477b3e57d3dad2933c55c",
+    "d3f32036879fac88c1401c472b",
+    "74b67310",
+    "0921f2296f383e0891",
+    "b19b3385d36ce2d469978a",
+    "31d9f302c1621370",
+    "39eedacaee2de7bb",
+    "8e25444b3d82b0",
+    "c60f9ac8dd431ff69097931a59fa",
+    "517d57a00bc324c21b",
+    "44",
+    "919dd7fceb44",
+    "ef19bae4a2",
+    "da8bc7d7f8516edc9de43d7c9531",
+    "3f52f56f9295b3",
+    "2ac48a5786aa20dcd1428190978a",
+    "f72a5b8887f7ffda09b0bbb28d788507",
+    "",
+    "",
+    "75b0",
+    "7fbde2c01522e31a",
+    "ee82f55ef28cfdb6cfe46cdbb2770e",
+    "22449194fb21",
+    "",
+    "bbcf",
+    "ce06d65fe0058ebbd6cfb7",
+    "8a",
+    "2b",
+    "d8618048740043ed",
+    "d5089b16bb24",
+    "baf7b3ebbec2767271",
+    "ab56ecce",
+    "aef8",
+    "4435b28ac05cb7637ccb3d391610a0",
+    "567bd655fb68530517ce56292983",
+    "46c9a707fdca",
+    "5716b34f83",
+    "ae29",
+    "",
+    "6517ee9c263a67c2098913",
+    "70014eac407e9493e3e5c41c6f",
+    "018d",
+    "5c9b81e91b",
+    "4bcf12ba08736d4167adee40a31687",
+    "aeaad5ee69410ca16e66f8",
+    "ceb2",
+    "703b7a8e2c2336c6a4cdae",
+    "0cb3",
+    "",
+    "ad",
+    "4c54596f1b2657803af7a65754",
+    "8d4c6bd06b",
+    "cc177c73fcc68a",
+    "47f809f1a51625e018459f",
+    "b011",
+    "94",
+    "ad76563912b3bc8590a7",
+    "78881e",
+    "d922605f00f91e8c",
+    "ca222b92cf8843489e",
+    "d8110829ad",
+    "00",
+    "1a71f07b9ad0f8cc2e",
+    "33ceaa4067b754338c01d4c13094",
+    "f48d6de57479b01515928c7ef717",
+    "",
+    "849d65cbc7cc17ebf2179cfb1044f7",
+    "",
+    "8b",
+    "54d68c",
+    "7a97e0",
+    "a43ec53382c86ba964060eef83",
+    "9a81ba48d0dab9",
+    "505c65c0d5b3",
+  ];
+  const table_n: i32[] = [2, 741, 1282, 4091, 409, 42, 660, 408, 2653, 1270, 2055, 14, 3579, 4093, 2900, 3467, 2, 0, 1, 4094, 4095, 13, 2473, 3382, 3092, 338, 427, 1291, 2749, 9, 13, 1, 2599, 1729, 1919, 2636, 692, 2434, 15, 11, 4092, 4084, 2749, 7, 4093, 1100, 9, 15, 4093, 447, 3587, 3183, 9, 1564, 3676, 4085, 10, 3383, 765, 4081, 370, 2, 1982, 732, 9, 3, 4, 4083, 4083, 1778, 1130, 2905, 2777, 3433, 3077, 2, 3249, 1162, 1093, 1361, 3942, 4089, 4092, 930, 2635, 1631, 60, 11, 4083, 2699, 10, 4092, 1819, 13, 4093, 4091, 6, 3729, 4085, 3795, 526, 2750, 2240, 10, 8, 4082, 1813, 4094, 1699, 433, 3325, 2312, 3167, 1735, 757, 4020, 0, 12, 3007, 159, 529, 2053, 2691, 8, 4, 7, 4095, 3, 4092, 3213, 3, 16, 4095, 4079, 2675, 378, 9, 1559, 3550, 3608, 4091, 8, 2726, 1778, 4086, 3526, 408, 1778, 4083, 3561, 4084, 1220, 1540, 1251, 16, 4086, 3526, 4092, 5, 4094, 1259, 5, 2116, 11, 2, 8, 4093, 4084, 13, 3690, 2525, 2806, 6, 2813, 2389, 3728, 1907, 14, 1665, 2792, 2634, 3687, 4087, 4014, 384, 0, 309, 6, 2014, 16, 4091, 1559, 3021, 4082, 3964, 2265, 1220, 1557, 4088, 6, 1071, 956, 4084, 356, 4079, 4092, 3389, 0, 761, 3600, 3803, 1445, 14, 4090, 6, 16, 2509, 9, 10, 4, 1025, 4092, 5, 3188, 4089, 4084, 15, 4088, 593, 5, 948, 4092, 1555, 4082, 4086, 16, 4079, 4016, 4, 4088, 2562, 2224, 1876, 4091, 808, 12, 3093, 2, 5, 3529, 16, 3182, 4081, 3649, 3593, 3964];
+  for (let i: i32 = 0; i < 256 && i < table_x.length && i < table_s.length && i < table_t.length && i < table_d.length && i < table_n.length; i += 1) {
+    const r_x: string = table_x[i];
+    const r_s: string = table_s[i];
+    const r_t: string = table_t[i];
+    const r_d: string = table_d[i];
+    const r_n: i32 = table_n[i];
+    const v_x: u8[] = unhex(r_x);
+    const v_s: string = r_s;
+    const v_t: string = r_t;
+    const v_d: u8[] = unhex(r_d);
+    const v_n: i32 = r_n;
+    const u: Unwrap = new Unwrap();
+    const of: OutFault = new OutFault();
+    const v_h: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(intBytes(toU64(487099167), 4, false), intBytes(toU64(0), 4, false)), intBytes(toU64(65280), 2, false)), sliceBytes(intBytes(toU64(toI32(v_x.length)), 4, false), 0, 2)), v_x);
+    const v_e: u8[] = u.get(plain_gzipCompress(of, v_d, 0, toI32(v_d.length), 6));
+    const v_m: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(v_h, utf8Bytes(v_s)), fillBytes(0, 1)), utf8Bytes(v_t)), fillBytes(0, 1)), sliceBytes(v_e, 10, toI32(v_e.length)));
+    const v_k: i32 = remI32(v_n, toI32(v_m.length));
+    const holds: boolean = (bytesEq(u.get(plain_gzipDecompress(of, v_m, 0, toI32(v_m.length), 16)), v_d) && isNullBytes(plain_gzipDecompress(of, sliceBytes(v_m, 0, v_k), 0, v_k, 70000)) && isNullBytes(plain_gzipDecompress(of, v_m, 0, v_k, 70000)));
+    if (of.why.length > 0) {
+      return t.fail("[P-CUT-FIELDS] the same for a member with an extra field, a file name and a comment, which is read back when it is whole (R-GZIP-TRUNCATED, R-GUNZIP, R-FIELDS)", `sample ${i + 1} of 256 (len(x) = ${toI32(v_x.length)}, len(s) = ${toI32(v_s.length)}, len(t) = ${toI32(v_t.length)}, len(d) = ${toI32(v_d.length)}, n = ${v_n}): ${of.why}`);
+    }
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-CUT-FIELDS] the same for a member with an extra field, a file name and a comment, which is read back when it is whole (R-GZIP-TRUNCATED, R-GUNZIP, R-FIELDS)", `sample ${i + 1} of 256 (len(x) = ${toI32(v_x.length)}, len(s) = ${toI32(v_s.length)}, len(t) = ${toI32(v_t.length)}, len(d) = ${toI32(v_d.length)}, n = ${v_n}): ${why}`);
+    }
+  }
+  return t.pass("[P-CUT-FIELDS] the same for a member with an extra field, a file name and a comment, which is read back when it is whole (R-GZIP-TRUNCATED, R-GUNZIP, R-FIELDS) — 256 samples");
+};
+
+/**
+ * the same for the header of row ALL-FIELDS, which has a header CRC as well
+ *
+ * R-GZIP-TRUNCATED — rfc1952-gzip §6, MUST:
+ *   gzipDecompress MUST return null for a member that ends before its ISIZE
+ *   does.
+ *
+ * R-GUNZIP — rfc1952-gzip §4, MUST:
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
+ *
+ * R-CRC16 — RFC 1952 §2, DEFINITION:
+ *   The CRC16 consists of the two least significant bytes of the CRC32 for
+ *   all bytes of the gzip header up to and not including the CRC16.
+ */
+const clause_P_CUT_FHCRC = (t: Suite): boolean => {
+  const table_d: string[] = [
+    "14b91a6bd56578",
+    "",
+    "be",
+    "beaeef728a85753d0e2adc81c31be2",
+    "f7bcd219fba49bbf22ecbbf6d392acf1",
+    "551c4745f1ae4d8a524413505e",
+    "5258f8b99a38295de9c9a91aec6e7729",
+    "a3742fc38cb2de07697f4d",
+    "cc5518539b",
+    "7005bbf3b176b07f374834ac0b36",
+    "3fc53e55e4c4dbacccc3",
+    "66180aae03",
+    "0a023c0c4ffb44bf",
+    "668921f73f1ad85e007735beb5ca",
+    "9745c84cc0a4da6e",
+    "8df5f98b4b499254e654f059d067ac",
+    "71",
+    "006db02fa8ff5adea581",
+    "3932c21dd9",
+    "e5861b3f61ad5f40",
+    "d9245f60395aa48bd4",
+    "5caf7fcb1b1a617e86",
+    "cc99331a9bc79869",
+    "1c6c51fda1",
+    "1d2184bd3408578de5",
+    "7aab",
+    "5ac631681a",
+    "e6fe6041a27def82df",
+    "",
+    "5c81e0303f74",
+    "6c20d89135",
+    "5b4d",
+    "",
+    "a9abcac14d46d6",
+    "c67ff3caa36a",
+    "03cbf15f0d08f17d85",
+    "af795b16cc4ca4f58dcef2",
+    "238bf565e507087b0bbcd8",
+    "23",
+    "ed441e085a99b113c3",
+    "fddbc58adcdef6617d8e55",
+    "f1",
+    "965ef90af8dc",
+    "d14f9f0e33ca5ada6bd057ae9a3f",
+    "1b7d8ea6579aed6422cc25609e4275",
+    "da",
+    "",
+    "014dd4fe33f16b",
+    "d3d1fecd1b24",
+    "",
+    "2460b497e8",
+    "b0c82f575801b6",
+    "f68550597f4e9c459c2fe1",
+    "734cef6657f18009211cba",
+    "f6ddb956",
+    "770fbc5a648527400b61b5dd",
+    "bb3366ace6e668",
+    "66ada7d29a77",
+    "33e1febdc50b71eed99748380438517d",
+    "4361f1eb",
+    "64d72c0f1899ef7e2d79b5bf87",
+    "abfa76",
+    "",
+    "2684ced232cc22fa4525cea3e6",
+    "",
+    "9acffe39a10c",
+    "ef51059cf5a733352d432b8ab6c8",
+    "19480f52d59ac39f2ba41eecda",
+    "",
+    "",
+    "3b89b3cb5ef24d1604",
+    "017d41b8581c3102",
+    "fd",
+    "a1b9231a0cc761",
+    "5af922fa151608f09f874b52",
+    "0db86a23",
+    "2a5a",
+    "ffdc9a3ee099b24cef2683478489",
+    "7990f73f8966",
+    "b5d2f484708768b545",
+    "c2",
+    "41fecb32",
+    "f88e16184bb8",
+    "386e7f69bb9b9601053244021205",
+    "97ad351545436716b62e2ea7862d7f",
+    "d133c07391d7b0f189f9",
+    "",
+    "b66b33ce92a0d9",
+    "bf4e5e4e6975a2295f",
+    "47",
+    "d16ba3bffe8f67dc7abf5c6fae19e1",
+    "204d",
+    "4d62f80aff2c",
+    "57dd915a5a30b0",
+    "",
+    "bd0e20ad60",
+    "",
+    "7225ac419d82f1dc4aabbe9c08",
+    "4e724b1e",
+    "871337",
+    "8c078a2512",
+    "85e4318371b60fe73c58dfe935",
+    "8bba1878f5c71a0e3362b23f",
+    "1e391cef",
+    "b70affb1e618f9a2229deb217cc71d",
+    "95105fb436ab7c9061",
+    "e82d47c88553e14b89",
+    "3174fbb576dfa409e74993b0c22e5a29",
+    "72053ea39de9",
+    "8c340f43",
+    "898942e3dea2f7500d63524ac6c5f0",
+    "2b53e97e6513",
+    "57344d",
+    "638e9132ec66",
+    "1ced9393e05acf7ff578394bc101223c",
+    "",
+    "98a21aa2c9320cd96dd4c044917a4f",
+    "227993b0b8f6fe7193e38a7495d786",
+    "5504f15fa4182acbcede398597681d",
+    "bdb19deb494d151260f586",
+    "16fdf791eee89d85890eecb7aeac",
+    "e97f7dfa469eb75aca47a2e2c8a2",
+    "9782da05d989ee86321673c45499bb",
+    "1cbf3480381df43e72",
+    "6b8ddaf0cc7884b231e2",
+    "b7efdcc16bd1",
+    "dc962cc92c00aa6387",
+    "45cd",
+    "8c223d9ecfa3",
+    "1dfe2406f6a8373d41",
+    "",
+    "5b163bd779",
+    "4614375a16a0",
+    "fb1a",
+    "b242a13eaf009f972fe7bbb81e4657c9",
+    "355c6d23cc",
+    "2e2dcf24",
+    "e87971db",
+    "f846",
+    "8f5e",
+    "760ba8c0c71beee82efdefd1f2",
+    "e2",
+    "21d2a99076083fdb1f3448d115",
+    "7b49e71d23",
+    "26cbbaca365f81f9618413bb451719",
+    "",
+    "dd5c2140dbeee4cfcc2ddbb3ec",
+    "eaef",
+    "6059",
+    "6b",
+    "ffa73d116600d1d9b7755eee",
+    "70ac069bff",
+    "397038d185",
+    "47c21b30da2f9ac55c3722988d60e3d7",
+    "cef56d6959064014cf7f0e27c35c",
+    "6a",
+    "b6919c",
+    "767c8b4232663724171a596635c7",
+    "903541",
+    "e85261993aa623fcb2a1",
+    "d6bd1d31f5e9be0dfeddc5bf07c209",
+    "b8c12d74a5244dd2",
+    "4129f90e24020dd56e",
+    "3fe466f452e5b100c6c47d20",
+    "a08fd1d285182f859f77",
+    "dafb2e15",
+    "",
+    "d638297417",
+    "898fbf80cee58d",
+    "ceb6faeed045d23a9b2e20",
+    "9c11062259b1550ef0a30b7a36",
+    "9c097bf9377143484d58a5502880",
+    "0cee79d3f93937a4",
+    "26f5200d723cc8c9e35186",
+    "95cc55fd620ec926",
+    "ed18b1b9e0d84892",
+    "ad65f3948be2c4b7dbb8d037fe",
+    "498f8ac98a10f046aeb4180120127c04",
+    "98752113",
+    "a5e9044467312c03c791",
+    "b4079d74",
+    "d5e15c990d37f32c4c1d18b4f3b18982",
+    "3d46e8f8909eb445d503",
+    "fdc264",
+    "42c0ad0307fe59",
+    "f579c65ffebf12db",
+    "e0d54b48948886",
+    "ddf7b105e5d40648d4",
+    "243cf45dcb65fc063d8538ada45d2d",
+    "a3",
+    "7e8e42dd17cff8cc74bfab08bb",
+    "daeaf310bac7c47ff3a2bfe5d21c8b41",
+    "d7d08a27555e6fef3f23d9b3",
+    "761e",
+    "1359e18ad3aa47dfaa509c5e8f8f",
+    "1e89f819429cd8c2b8c6cf299cfa4e98",
+    "4db0f2ebf87c",
+    "adf8b38f992bb5e5542f35",
+    "1b5085",
+    "dc70c7e45ff3e3c4",
+    "064f443741ae84b7eab3d01c1f1027",
+    "38b3214e95d28014bec7a27e",
+    "e287296c41c142dbaa33",
+    "55fc27e8",
+    "5169dc4b5c85f14e286665b8d3a605",
+    "173dda237b77",
+    "120fb0b1d1f08d4b",
+    "506a419a",
+    "328fa37559869d73",
+    "c4909016f5766084db8cdfa8e40953",
+    "24d5e7fcfb32481d8de5c05711ef",
+    "9e5069",
+    "21a866a595e8d946c040bcf85db1df",
+    "2ee4a1",
+    "c620ffcc1eb55e8c",
+    "14b152c019",
+    "d2e9d6b8db218774b32bb28ce8ca",
+    "ef513ea917b1b0cbfa",
+    "a0fe1dd6f5563eba",
+    "b1c9c1d3ed05",
+    "ab90d84d9362b6e55e463d097029dcdb",
+    "9873485274ed984b4da5b743b399d59f",
+    "523a37",
+    "baedc5a922d18a",
+    "6de99c6218cc2177d701c9ece3",
+    "c8654ac3",
+    "4c972c",
+    "f9cb",
+    "29cf6c948d756a5b9da44c4479",
+    "8318495c4ef8344fddf4",
+    "264c8d09b1714e",
+    "b9bd718b43eceea0b725a07abc",
+    "e5cb588117dda42077000f8c06",
+    "94b5",
+    "a4dd3f",
+    "b0",
+    "2cf83c573b3ed5af",
+    "15a90d0817a81d",
+    "8dbfdd0ac4",
+    "ea1578",
+    "df00",
+    "53",
+    "6863dde98234b6a660a9",
+    "05d73d1e71",
+    "43c03861e2",
+    "e58957ea8a6e",
+    "c5ab9e31d8d1",
+    "02",
+    "71e72347",
+    "e79079361d7ea803cde5ba",
+    "a70044",
+    "433dc1158f9d6a2e",
+    "89383570681f01b6",
+    "",
+    "7f68",
+    "e72c5b",
+  ];
+  const table_n: i32[] = [16, 1208, 8, 4086, 10, 0, 1, 4094, 4095, 4083, 3298, 3533, 4080, 4079, 4089, 4081, 4092, 6, 16, 1, 4079, 12, 2853, 10, 1930, 7, 3439, 846, 2394, 4, 3440, 4079, 284, 8, 3665, 6, 3902, 3111, 2753, 4085, 16, 9, 193, 4080, 3777, 1633, 7, 4087, 2446, 3879, 10, 2412, 505, 2051, 13, 7, 1319, 1900, 4088, 7, 4089, 605, 1189, 4086, 881, 164, 1531, 2780, 1236, 3922, 2, 4081, 2713, 2174, 4091, 4005, 3961, 1219, 2186, 4091, 4082, 4085, 3096, 3, 4088, 2465, 1379, 11, 4091, 4093, 3719, 587, 1349, 491, 15, 2965, 4084, 4094, 12, 2, 29, 2648, 2785, 2098, 559, 4084, 6, 1253, 2492, 3271, 4088, 1071, 1103, 482, 4082, 3, 2851, 4094, 4089, 4094, 1933, 3799, 4085, 13, 2372, 3132, 3630, 2025, 15, 754, 1326, 4095, 10, 5, 423, 9, 1632, 3442, 2939, 4089, 4091, 7, 382, 4081, 10, 1729, 3105, 3029, 207, 3863, 3571, 15, 1220, 13, 599, 2593, 11, 3472, 4090, 719, 274, 2660, 4082, 1370, 8, 0, 14, 4080, 513, 2, 4094, 640, 2699, 2872, 12, 15, 5, 1572, 3166, 4085, 2226, 2892, 806, 3039, 4082, 1504, 4094, 3864, 4091, 3756, 8, 4086, 13, 4089, 418, 2140, 4095, 0, 4091, 10, 9, 4089, 467, 4080, 4089, 14, 1277, 2846, 4084, 409, 1883, 42, 4082, 12, 4091, 4086, 4095, 2137, 4082, 1175, 814, 4, 15, 829, 2, 7, 4092, 4087, 0, 3631, 3052, 1070, 4095, 1682, 3041, 2336, 4095, 3697, 1726, 2821, 10, 4092, 4084, 0, 4094, 3, 585, 1808, 4089, 4084, 12, 1903, 13, 491, 4081, 1829];
+  for (let i: i32 = 0; i < 256 && i < table_d.length && i < table_n.length; i += 1) {
+    const r_d: string = table_d[i];
+    const r_n: i32 = table_n[i];
+    const v_d: u8[] = unhex(r_d);
+    const v_n: i32 = r_n;
+    const u: Unwrap = new Unwrap();
+    const of: OutFault = new OutFault();
+    const v_h: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(intBytes(toU64(520653599), 4, false), intBytes(toU64(1), 4, false)), intBytes(toU64(393988), 4, false)), intBytes(toU64(148033), 4, false)), intBytes(toU64(778110720), 4, false)), intBytes(toU64(7633012), 4, false)), intBytes(toU64(1702129518), 4, false)), intBytes(toU64(3840), 2, false)), sliceBytes(intBytes(toU64(46), 2, false), 0, 1));
+    const v_e: u8[] = u.get(plain_gzipCompress(of, v_d, 0, toI32(v_d.length), 6));
+    const v_m: u8[] = concatBytes(v_h, sliceBytes(v_e, 10, toI32(v_e.length)));
+    const v_k: i32 = remI32(v_n, toI32(v_m.length));
+    const holds: boolean = (bytesEq(u.get(plain_gzipDecompress(of, v_m, 0, toI32(v_m.length), 16)), v_d) && isNullBytes(plain_gzipDecompress(of, sliceBytes(v_m, 0, v_k), 0, v_k, 70000)) && isNullBytes(plain_gzipDecompress(of, v_m, 0, v_k, 70000)));
+    if (of.why.length > 0) {
+      return t.fail("[P-CUT-FHCRC] the same for the header of row ALL-FIELDS, which has a header CRC as well (R-GZIP-TRUNCATED, R-GUNZIP, R-CRC16)", `sample ${i + 1} of 256 (len(d) = ${toI32(v_d.length)}, n = ${v_n}): ${of.why}`);
+    }
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-CUT-FHCRC] the same for the header of row ALL-FIELDS, which has a header CRC as well (R-GZIP-TRUNCATED, R-GUNZIP, R-CRC16)", `sample ${i + 1} of 256 (len(d) = ${toI32(v_d.length)}, n = ${v_n}): ${why}`);
+    }
+  }
+  return t.pass("[P-CUT-FHCRC] the same for the header of row ALL-FIELDS, which has a header CRC as well (R-GZIP-TRUNCATED, R-GUNZIP, R-CRC16) — 256 samples");
 };
 
 /**
@@ -3157,13 +5176,19 @@ const clause_P_LIMIT = (t: Suite): boolean => {
     const v_d: u8[] = unhex(r_d);
     const v_n: i32 = r_n;
     const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = isNullBytes(plain_gzipDecompress(of, plain_gzipCompress(of, v_d, v_level), remI32(v_n, toI32(v_d.length))));
+    const v_e: u8[] = u.get(plain_gzipCompress(of, v_d, 0, toI32(v_d.length), v_level));
+    const holds: boolean = isNullBytes(plain_gzipDecompress(of, v_e, 0, toI32(v_e.length), remI32(v_n, toI32(v_d.length))));
     if (of.why.length > 0) {
       return t.fail("[P-LIMIT] a limit any amount short of the data is refused (R-GZIP-LIMIT)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${of.why}`);
     }
-    if (!holds) {
-      return t.fail("[P-LIMIT] a limit any amount short of the data is refused (R-GZIP-LIMIT)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): the assertion is false`);
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-LIMIT] a limit any amount short of the data is refused (R-GZIP-LIMIT)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${why}`);
     }
   }
   return t.pass("[P-LIMIT] a limit any amount short of the data is refused (R-GZIP-LIMIT) — 200 samples");
@@ -3242,6 +5267,16 @@ export const main = (): i32 => {
   ran = `${ran}${clause_LIMIT_1024(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_MAX(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_PAST_OUT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_WINDOW(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_WINDOW_CUT_1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_WINDOW_CUT_2(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_WINDOW_CUT_3(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_WINDOW_CUT_4(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_WINDOW_CUT_5(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_WINDOW_CUT_6(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_WINDOW_CUT_7(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_WINDOW_CUT_8(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_WINDOW_MEMBER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_HEADER_PLAIN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_HEADER_FAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_HEADER_BEST(t) ? "1" : "0"}`;
@@ -3249,10 +5284,14 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROUND_TRIP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROUND_TRIP_MATCHES(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_WINDOW(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_WINDOW_OUTSIDE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_FLIP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_MEMBERS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_TRAILING(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_CUT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_CUT_FIELDS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_CUT_FHCRC(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_LIMIT(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;

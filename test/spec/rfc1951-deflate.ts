@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: c55f1283d368bc74bb54dc37d9916093c00d355addb45dd23158605d8e221d65
+// vector-contract-sha256: 340b4dfc6f51ab5f4478740e609f3ba23bd18c090dd35c0c68683a0101cbfa9e
 
 import { Suite } from "nish/testing";
 import { deflateCompress, deflateDecompress } from "nish/compress/deflate";
@@ -255,30 +255,28 @@ class OutFault {
   }
 }
 
-/** deflateCompress on plain bytes: a window is passed as (buf, off, len) between guard bytes; the out buffer is passed as (out, at) between guard bytes, and [at, end) is the result. */
-const plain_deflateCompress = (of: OutFault, a_src: u8[], a_level: i32): u8[] | null => {
-  const w_src: u8[] = concatBytes(concatBytes(fillBytes(0xa5, 3), a_src), fillBytes(0x5a, 3));
+/** deflateCompress on plain bytes: the out buffer is passed as (out, at) between guard bytes, and [at, end) is the result. */
+const plain_deflateCompress = (of: OutFault, a_src: u8[], a_off: i32, a_len: i32, a_level: i32): u8[] | null => {
   const o_cap: i32 = of.cap("deflateCompress", toF64(2) * toF64(a_src.length) + toF64(64));
   if (o_cap < 0 || o_cap > 1048576) {
     return fillBytes(0, 0);
   }
   const o_out: u8[] = fillBytes(0xa5, o_cap + 10);
-  const o_end: i32 = deflateCompress(w_src, 3, a_src.length, o_out, 5, a_level);
+  const o_end: i32 = deflateCompress(a_src, a_off, a_len, o_out, 5, a_level);
   if (o_end < 0) {
     return null;
   }
   return of.take("deflateCompress", o_out, 5, o_end, o_cap);
 };
 
-/** deflateDecompress on plain bytes: a window is passed as (buf, off, len) between guard bytes; the out buffer is passed as (out, at) between guard bytes, and [at, end) is the result. */
-const plain_deflateDecompress = (of: OutFault, a_src: u8[], a_limit: i32): u8[] | null => {
-  const w_src: u8[] = concatBytes(concatBytes(fillBytes(0xa5, 3), a_src), fillBytes(0x5a, 3));
-  const o_cap: i32 = of.cap("deflateDecompress", toF64(70000));
+/** deflateDecompress on plain bytes: the out buffer is passed as (out, at) between guard bytes, and [at, end) is the result. */
+const plain_deflateDecompress = (of: OutFault, a_src: u8[], a_off: i32, a_len: i32, a_limit: i32): u8[] | null => {
+  const o_cap: i32 = of.cap("deflateDecompress", toF64(70000) + toF64(4) * toF64(a_src.length));
   if (o_cap < 0 || o_cap > 1048576) {
     return fillBytes(0, 0);
   }
   const o_out: u8[] = fillBytes(0xa5, o_cap + 10);
-  const o_end: i32 = deflateDecompress(w_src, 3, a_src.length, o_out, 5, a_limit);
+  const o_end: i32 = deflateDecompress(a_src, a_off, a_len, o_out, 5, a_limit);
   if (o_end < 0) {
     return null;
   }
@@ -302,7 +300,7 @@ const plain_deflateDecompress = (of: OutFault, a_src: u8[], a_limit: i32): u8[] 
  */
 const clause_STORE_ONE = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateCompress(of, unhex("61"), 0);
+  const o_r = plain_deflateCompress(of, unhex("61"), 0, 1, 0);
   if (of.why.length > 0) {
     return t.fail("[STORE-ONE] one byte at level 0 (R-DEFLATE, R-DEFLATE-STORED, R-LEN)", `${of.why}`);
   }
@@ -326,7 +324,7 @@ const clause_STORE_ONE = (t: Suite): boolean => {
  */
 const clause_STORE_HELLO = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateCompress(of, unhex("68656c6c6f"), 0);
+  const o_r = plain_deflateCompress(of, unhex("68656c6c6f"), 0, 5, 0);
   if (of.why.length > 0) {
     return t.fail("[STORE-HELLO] five bytes at level 0 (R-DEFLATE, R-DEFLATE-STORED, R-LEN)", `${of.why}`);
   }
@@ -342,7 +340,7 @@ const clause_STORE_HELLO = (t: Suite): boolean => {
  */
 const clause_STORE_ZEROES = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateCompress(of, unhex("0000000000000000000000000000000000000000"), 0);
+  const o_r = plain_deflateCompress(of, unhex("0000000000000000000000000000000000000000"), 0, 20, 0);
   if (of.why.length > 0) {
     return t.fail("[STORE-ZEROES] a run is stored too, not matched (R-DEFLATE-STORED)", `${of.why}`);
   }
@@ -357,7 +355,7 @@ const clause_STORE_ZEROES = (t: Suite): boolean => {
  */
 const clause_LEVEL_NEG = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateCompress(of, unhex("68656c6c6f"), (-1));
+  const o_r = plain_deflateCompress(of, unhex("68656c6c6f"), 0, 5, (-1));
   if (of.why.length > 0) {
     return t.fail("[LEVEL-NEG] level -1 is refused: DEFLATE_ERR_LEVEL (R-DEFLATE-LEVEL)", `${of.why}`);
   }
@@ -372,7 +370,7 @@ const clause_LEVEL_NEG = (t: Suite): boolean => {
  */
 const clause_LEVEL_10 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateCompress(of, unhex("68656c6c6f"), 10);
+  const o_r = plain_deflateCompress(of, unhex("68656c6c6f"), 0, 5, 10);
   if (of.why.length > 0) {
     return t.fail("[LEVEL-10] level 10 is refused: DEFLATE_ERR_LEVEL (R-DEFLATE-LEVEL)", `${of.why}`);
   }
@@ -392,7 +390,7 @@ const clause_LEVEL_10 = (t: Suite): boolean => {
  */
 const clause_STORED = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("010500faff68656c6c6f"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("010500faff68656c6c6f"), 0, 10, 70000);
   if (of.why.length > 0) {
     return t.fail("[STORED] one stored block (R-INFLATE, R-LEN)", `${of.why}`);
   }
@@ -412,7 +410,7 @@ const clause_STORED = (t: Suite): boolean => {
  */
 const clause_STORED_EMPTY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("010000ffff"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("010000ffff"), 0, 5, 70000);
   if (of.why.length > 0) {
     return t.fail("[STORED-EMPTY] an empty stored block (R-INFLATE, R-LEN)", `${of.why}`);
   }
@@ -432,7 +430,7 @@ const clause_STORED_EMPTY = (t: Suite): boolean => {
  */
 const clause_STORED_TWO = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("000100feff61010100feff62"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("000100feff61010100feff62"), 0, 12, 70000);
   if (of.why.length > 0) {
     return t.fail("[STORED-TWO] two stored blocks, the first without BFINAL (R-INFLATE, R-FINAL)", `${of.why}`);
   }
@@ -452,7 +450,7 @@ const clause_STORED_TWO = (t: Suite): boolean => {
  */
 const clause_STORED_AFTER_FIXED = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4a04040100feff62"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4a04040100feff62"), 0, 8, 70000);
   if (of.why.length > 0) {
     return t.fail("[STORED-AFTER-FIXED] a fixed block, then a stored one: the bits up to the byte boundary are skipped (R-INFLATE, R-FINAL)", `${of.why}`);
   }
@@ -468,7 +466,7 @@ const clause_STORED_AFTER_FIXED = (t: Suite): boolean => {
  */
 const clause_STORED_PADDING = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("f90100feff62"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("f90100feff62"), 0, 6, 70000);
   if (of.why.length > 0) {
     return t.fail("[STORED-PADDING] the padding bits before LEN may be 1s (R-INFLATE)", `${of.why}`);
   }
@@ -484,7 +482,7 @@ const clause_STORED_PADDING = (t: Suite): boolean => {
  */
 const clause_FIXED_EMPTY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0300"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0300"), 0, 2, 70000);
   if (of.why.length > 0) {
     return t.fail("[FIXED-EMPTY] a fixed block that holds only the end of block (R-INFLATE)", `${of.why}`);
   }
@@ -506,7 +504,7 @@ const clause_FIXED_EMPTY = (t: Suite): boolean => {
  */
 const clause_FIXED_HELLO = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("cb48cdc9c957c8402701"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("cb48cdc9c957c8402701"), 0, 10, 70000);
   if (of.why.length > 0) {
     return t.fail("[FIXED-HELLO] literals and a match, fixed codes (R-INFLATE, R-OVERLAP)", `${of.why}`);
   }
@@ -522,7 +520,7 @@ const clause_FIXED_HELLO = (t: Suite): boolean => {
  */
 const clause_FIXED_LITERALS = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("63e89ff01f00"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("63e89ff01f00"), 0, 6, 70000);
   if (of.why.length > 0) {
     return t.fail("[FIXED-LITERALS] the literals at the ends of the 8 and 9 bit fixed codes (R-INFLATE)", `${of.why}`);
   }
@@ -544,7 +542,7 @@ const clause_FIXED_LITERALS = (t: Suite): boolean => {
  */
 const clause_OVERLAP_1 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b040200"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b040200"), 0, 4, 70000);
   if (of.why.length > 0) {
     return t.fail("[OVERLAP-1] distance 1, length 3: the match reads bytes it wrote (R-INFLATE, R-OVERLAP)", `${of.why}`);
   }
@@ -566,7 +564,7 @@ const clause_OVERLAP_1 = (t: Suite): boolean => {
  */
 const clause_LEN_258 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b1c0500"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b1c0500"), 0, 4, 70000);
   if (of.why.length > 0) {
     return t.fail("[LEN-258] length 258, code 285 (R-INFLATE, R-OVERLAP)", `${of.why}`);
   }
@@ -588,7 +586,7 @@ const clause_LEN_258 = (t: Suite): boolean => {
  */
 const clause_LEN_257 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b1cf10000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b1cf10000"), 0, 5, 70000);
   if (of.why.length > 0) {
     return t.fail("[LEN-257] length 257, code 284 and extra bits 30 (R-INFLATE, R-OVERLAP)", `${of.why}`);
   }
@@ -604,7 +602,7 @@ const clause_LEN_257 = (t: Suite): boolean => {
  */
 const clause_LEN_10_11 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c424000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c424000"), 0, 5, 70000);
   if (of.why.length > 0) {
     return t.fail("[LEN-10-11] length 10, the last code with no extra bits (R-INFLATE)", `${of.why}`);
   }
@@ -620,7 +618,7 @@ const clause_LEN_10_11 = (t: Suite): boolean => {
  */
 const clause_LEN_11 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c428200"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c428200"), 0, 5, 70000);
   if (of.why.length > 0) {
     return t.fail("[LEN-11] length 11, the first code with an extra bit (R-INFLATE)", `${of.why}`);
   }
@@ -636,7 +634,7 @@ const clause_LEN_11 = (t: Suite): boolean => {
  */
 const clause_DIST_5 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e494d031200"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e494d031200"), 0, 9, 70000);
   if (of.why.length > 0) {
     return t.fail("[DIST-5] distance 5, the first code with an extra bit (R-INFLATE)", `${of.why}`);
   }
@@ -655,7 +653,7 @@ const clause_DIST_5 = (t: Suite): boolean => {
  */
 const clause_DIST_6 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e494d039200"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e494d039200"), 0, 9, 70000);
   if (of.why.length > 0) {
     return t.fail("[DIST-6] distance 6: the whole output so far (R-INFLATE, R-DISTANCE)", `${of.why}`);
   }
@@ -674,7 +672,7 @@ const clause_DIST_6 = (t: Suite): boolean => {
  */
 const clause_DIST_32768 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b641805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a4601f0fe7f00"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b641805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a4601f0fe7f00"), 0, 213, 70000);
   if (of.why.length > 0) {
     return t.fail("[DIST-32768] distance 32768, the farthest a match reaches, back to the first byte (R-INFLATE, R-DISTANCE)", `${of.why}`);
   }
@@ -701,7 +699,7 @@ const clause_DIST_32768 = (t: Suite): boolean => {
  */
 const clause_LENGTHS = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b04822410480683140848858234184887830c04c844025928201b0de460805c2c200f07c8c7030a08804222401109a0980c50420128a50228a30128a703a8180050390840d5100089c300248d00903c0a00"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b04822410480683140848858234184887830c04c844025928201b0de460805c2c200f07c8c7030a08804222401109a0980c50420128a50228a30128a703a8180050390840d5100089c300248d00903c0a00"), 0, 82, 70000);
   if (of.why.length > 0) {
     return t.fail("[LENGTHS] every length code from 257 to 285 with extra bits of 0, each after a byte of its own (R-INFLATE, R-OVERLAP, R-FULL-RANGE)", `${of.why}`);
   }
@@ -725,7 +723,7 @@ const clause_LENGTHS = (t: Suite): boolean => {
  */
 const clause_DISTANCE_33 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a666060606060606060606060606060606060606060606060606060606060002a0000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a666060606060606060606060606060606060606060606060606060606060002a0000"), 0, 37, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-33] distance 33, code 10 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -749,7 +747,7 @@ const clause_DISTANCE_33 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_49 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a66606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060006a0000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a66606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060006a0000"), 0, 53, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-49] distance 49, code 11 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -773,7 +771,7 @@ const clause_DISTANCE_49 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_65 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a6660606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060001a0000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a6660606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060001a0000"), 0, 69, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-65] distance 65, code 12 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -797,7 +795,7 @@ const clause_DISTANCE_65 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_97 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a66606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060005a0000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a66606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060005a0000"), 0, 101, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-97] distance 97, code 13 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -821,7 +819,7 @@ const clause_DISTANCE_97 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_129 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a666060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060003a0000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a666060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060003a0000"), 0, 133, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-129] distance 129, code 14 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -845,7 +843,7 @@ const clause_DISTANCE_129 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_193 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a66606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060007a0000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a66606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060007a0000"), 0, 197, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-193] distance 193, code 15 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -869,7 +867,7 @@ const clause_DISTANCE_193 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_257 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a666060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606000060000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a666060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606060606000060000"), 0, 261, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-257] distance 257, code 16 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -893,7 +891,7 @@ const clause_DISTANCE_257 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_385 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a6618050c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0cc0080000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a6618050c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0cc0080000"), 0, 133, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-385] distance 385, code 17 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -917,7 +915,7 @@ const clause_DISTANCE_385 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_513 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a6618050c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0cc0040000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a6618050c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0cc0040000"), 0, 261, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-513] distance 513, code 18 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -941,7 +939,7 @@ const clause_DISTANCE_513 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_769 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a380818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818101980100"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a380818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818101980100"), 0, 260, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-769] distance 769, code 19 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -965,7 +963,7 @@ const clause_DISTANCE_769 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_1025 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a3601430303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030000b0000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a3601430303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030000b0000"), 0, 260, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-1025] distance 1025, code 20 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -989,7 +987,7 @@ const clause_DISTANCE_1025 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_1537 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a360148c8251c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c000ac0000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a360148c8251c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c000ac0000"), 0, 259, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-1537] distance 1537, code 21 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -1013,7 +1011,7 @@ const clause_DISTANCE_1537 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_2049 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a360148c8251300a46010303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303b0010000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a360148c8251300a46010303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303b0010000"), 0, 259, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-2049] distance 2049, code 22 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -1037,7 +1035,7 @@ const clause_DISTANCE_2049 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_3073 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a360148c8251300a46c1281805a36014303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030003b0000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a360148c8251300a46c1281805a36014303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030003b0000"), 0, 257, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-3073] distance 3073, code 23 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -1061,7 +1059,7 @@ const clause_DISTANCE_3073 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_4097 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46010303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46010303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370000000"), 0, 256, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-4097] distance 4097, code 24 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -1085,7 +1083,7 @@ const clause_DISTANCE_4097 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_6145 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a460103030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370020000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a460103030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370020000"), 0, 253, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-6145] distance 6145, code 25 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -1109,7 +1107,7 @@ const clause_DISTANCE_6145 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_8193 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a4601030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370010000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a4601030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370010000"), 0, 250, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-8193] distance 8193, code 26 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -1133,7 +1131,7 @@ const clause_DISTANCE_8193 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_12289 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a460103030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370030000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a460103030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030370030000"), 0, 244, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-12289] distance 12289, code 27 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -1157,7 +1155,7 @@ const clause_DISTANCE_12289 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_16385 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a460103030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303f0000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a460103030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303f0000000"), 0, 238, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-16385] distance 16385, code 28 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -1181,7 +1179,7 @@ const clause_DISTANCE_16385 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_24577 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a4601030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303f0020000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a661805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a4601030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303f0020000"), 0, 226, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-24577] distance 24577, code 29 with extra bits of 0, back to the first byte (R-INFLATE, R-DISTANCE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -1206,7 +1204,7 @@ const clause_DISTANCE_24577 = (t: Suite): boolean => {
  */
 const clause_DISTANCES_2_TO_16 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("f30a2502e657b5128158f8a55489c09a26f65ea144107e9129f955ad4490c5759d2cfc52aa44501cc2729a26f65ea144d0ba16ce7e9129f955ad44308262338aeb3a59f8a55489609537f57208cb699ad87b8512c1e41157d2b570f68b4cc9af6a25826d68e31e149b515cd7c9c22fa54a04272c31a7bca99743584ed3c4de2b94085e751b238fb892ae85b35f644a7e552b115c016935431bf7a0d88ce2ba4e167e295522f8068646c626a666e6169600"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("f30a2502e657b5128158f8a55489c09a26f65ea144107e9129f955ad4490c5759d2cfc52aa44501cc2729a26f65ea144d0ba16ce7e9129f955ad44308262338aeb3a59f8a55489609537f57208cb699ad87b8512c1e41157d2b570f68b4cc9af6a25826d68e31e149b515cd7c9c22fa54a04272c31a7bca99743584ed3c4de2b94085e751b238fb892ae85b35f644a7e552b115c016935431bf7a0d88ce2ba4e167e295522f8068646c626a666e6169600"), 0, 177, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCES-2-TO-16] 35 bytes copied from each distance from 2 to 16, longer than the distance, with input left over after them (R-INFLATE, R-OVERLAP, R-DISTANCE)", `${of.why}`);
   }
@@ -1222,7 +1220,7 @@ const clause_DISTANCES_2_TO_16 = (t: Suite): boolean => {
  */
 const clause_DYNAMIC_TEXT = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("6d8e310ec0300803bfc2d7182c6540aa14d4a1bf6f1220216d06061be3430b44480b48ef0a79489bd6665c1566670d5e31b659115f5832a5c21fa0bd3dd0e6ee750170951123982afe14fefcd16b37e3f41462ba9751f3cfc3caaf5f"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("6d8e310ec0300803bfc2d7182c6540aa14d4a1bf6f1220216d06061be3430b44480b48ef0a79489bd6665c1566670d5e31b659115f5832a5c21fa0bd3dd0e6ee750170951123982afe14fefcd16b37e3f41462ba9751f3cfc3caaf5f"), 0, 92, 70000);
   if (of.why.length > 0) {
     return t.fail("[DYNAMIC-TEXT] a dynamic block zlib wrote (R-INFLATE)", `${of.why}`);
   }
@@ -1242,7 +1240,7 @@ const clause_DYNAMIC_TEXT = (t: Suite): boolean => {
  */
 const clause_DYNAMIC_AFTER_FIXED = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4a06340c162400000000daaaff4798b801"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4a06340c162400000000daaaff4798b801"), 0, 17, 70000);
   if (of.why.length > 0) {
     return t.fail("[DYNAMIC-AFTER-FIXED] a fixed block, then a dynamic one, which has codes of its own (R-INFLATE, R-FINAL)", `${of.why}`);
   }
@@ -1262,7 +1260,7 @@ const clause_DYNAMIC_AFTER_FIXED = (t: Suite): boolean => {
  */
 const clause_FIXED_AFTER_DYNAMIC = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0c83050900000080b6eaff11266e4b0600"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0c83050900000080b6eaff11266e4b0600"), 0, 17, 70000);
   if (of.why.length > 0) {
     return t.fail("[FIXED-AFTER-DYNAMIC] a dynamic block without BFINAL, then a fixed one (R-INFLATE, R-FINAL)", `${of.why}`);
   }
@@ -1286,7 +1284,7 @@ const clause_FIXED_AFTER_DYNAMIC = (t: Suite): boolean => {
  */
 const clause_STORED_EMPTY_AT_LIMIT = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4a04040000ffff"), 1);
+  const o_r = plain_deflateDecompress(of, unhex("4a04040000ffff"), 0, 7, 1);
   if (of.why.length > 0) {
     return t.fail("[STORED-EMPTY-AT-LIMIT] an empty stored block once the data fills the limit (R-INFLATE, R-FINAL, R-INFLATE-LIMIT)", `${of.why}`);
   }
@@ -1307,7 +1305,7 @@ const clause_STORED_EMPTY_AT_LIMIT = (t: Suite): boolean => {
  */
 const clause_DYNAMIC_15_BITS = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0def019224499224cb9e958845cd23ab67df3ffd013e21b1a87964f5ecfb1f77effbfdfdfbef7ffff7fffebfff1feedef7fbfbf7dffffeeffffd7fff3fdcbdeff7f7efbffffddffffbfffe7fb87bdfefefdf7ffffbbffff7fffdff70f7bedfdfbffffef77fffeffffbffe1ee7dbfbf7ffffdeffffedffff7ffc3ddfb7e7ffffefbdffffdbfffefff87bbf7fdfefefdf7bffffb7fffdfff0f77effbfdfdfbef7ffff7fffebfff1feedef7fbfbf7dffffeeffffd7fff3fdcbdeff7f7efbffffddffffbfffe7fb87bdfefefdf7ffffbbffff7fffdff70f7bedfdfbffffef77fffeffffbffe1ee7dbfbf7ffffdeffffedffff7ffc3ddfb7e7ffffefbdffffdbfffefff87bbf7fdfefefdf7bffffb7fffdfff0f77effbfdfdfbef7ffff7fffebfff1feedef7fbfbf7dffffeeffffd7fff3f62ad5df77abe3ebf7efcf5c7bffee1bffec3fffa1ffc5fff07ffafff07febffe3ff0ffebff07d0ff1ff8ff03"), 334);
+  const o_r = plain_deflateDecompress(of, unhex("0def019224499224cb9e958845cd23ab67df3ffd013e21b1a87964f5ecfb1f77effbfdfdfbef7ffff7fffebfff1feedef7fbfbf7dffffeeffffd7fff3fdcbdeff7f7efbffffddffffbfffe7fb87bdfefefdf7ffffbbffff7fffdff70f7bedfdfbffffef77fffeffffbffe1ee7dbfbf7ffffdeffffedffff7ffc3ddfb7e7ffffefbdffffdbfffefff87bbf7fdfefefdf7bffffb7fffdfff0f77effbfdfdfbef7ffff7fffebfff1feedef7fbfbf7dffffeeffffd7fff3fdcbdeff7f7efbffffddffffbfffe7fb87bdfefefdf7ffffbbffff7fffdff70f7bedfdfbffffef77fffeffffbffe1ee7dbfbf7ffffdeffffedffff7ffc3ddfb7e7ffffefbdffffdbfffefff87bbf7fdfefefdf7bffffb7fffdfff0f77effbfdfdfbef7ffff7fffebfff1feedef7fbfbf7dffffeeffffd7fff3f62ad5df77abe3ebf7efcf5c7bffee1bffec3fffa1ffc5fff07ffafff07febffe3ff0ffebff07d0ff1ff8ff03"), 0, 347, 334);
   if (of.why.length > 0) {
     return t.fail("[DYNAMIC-15-BITS] code lengths of every size from 1 to 15 bits, each code used, with room for exactly the data (R-INFLATE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -1328,7 +1326,7 @@ const clause_DYNAMIC_15_BITS = (t: Suite): boolean => {
  */
 const clause_DYNAMIC_9_TO_14_BITS = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0de0019224499224cb9e9558d43c33ab67df3bfd018890ddfb7e7ffefefbef7ffff7fffebfff3fecdef7fbf3f7df7ffffbbffff7fffdff61f7bedf9fbffffefbdffffdbfffefff0fbbf7fdfefcfdf7dffffeeffffd7fff7fd8bdeff7e7efbffffef77fffeffffbffc3ee7dbf3f7ffffdf7bffffb7fffdfff1f76effbfdf9fbefbffffddffffbfffeffb07bdfefcfdf7ffffdeffffedffff7ffe7fffffffedffffdefbf7f7ffffcbe7743"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0de0019224499224cb9e9558d43c33ab67df3bfd018890ddfb7e7ffefefbef7ffff7fffebfff3fecdef7fbf3f7df7ffffbbffff7fffdff61f7bedf9fbffffefbdffffdbfffefff0fbbf7fdfefcfdf7dffffeeffffd7fff7fd8bdeff7e7efbffffef77fffeffffbffc3ee7dbf3f7ffffdf7bffffb7fffdfff1f76effbfdf9fbefbffffddffffbfffeffb07bdfefcfdf7ffffdeffffedffff7ffe7fffffffedffffdefbf7f7ffffcbe7743"), 0, 170, 70000);
   if (of.why.length > 0) {
     return t.fail("[DYNAMIC-9-TO-14-BITS] five codes of 11 to 14 bits that share their first 11 bits, beside three codes of 9 bits (R-INFLATE, R-FULL-RANGE)", `${of.why}`);
   }
@@ -1348,7 +1346,7 @@ const clause_DYNAMIC_9_TO_14_BITS = (t: Suite): boolean => {
  */
 const clause_DYNAMIC_NO_DISTANCE = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("05c0010900000080a0adfe3f2102"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05c0010900000080a0adfe3f2102"), 0, 14, 70000);
   if (of.why.length > 0) {
     return t.fail("[DYNAMIC-NO-DISTANCE] one distance code of zero bits: all literals (R-INFLATE, R-NO-DISTANCE)", `${of.why}`);
   }
@@ -1369,7 +1367,7 @@ const clause_DYNAMIC_NO_DISTANCE = (t: Suite): boolean => {
  */
 const clause_DYNAMIC_ONE_DISTANCE = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f515a"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f515a"), 0, 14, 70000);
   if (of.why.length > 0) {
     return t.fail("[DYNAMIC-ONE-DISTANCE] one distance code of one bit (R-INFLATE, R-ONE-DISTANCE)", `${of.why}`);
   }
@@ -1389,7 +1387,7 @@ const clause_DYNAMIC_ONE_DISTANCE = (t: Suite): boolean => {
  */
 const clause_DYNAMIC_CROSS = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0d83050900000080b6eaff11266e"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0d83050900000080b6eaff11266e"), 0, 14, 70000);
   if (of.why.length > 0) {
     return t.fail("[DYNAMIC-CROSS] a repeat that starts in the literal lengths and ends in the distance lengths (R-INFLATE, R-REPEAT-CROSSES)", `${of.why}`);
   }
@@ -1409,7 +1407,7 @@ const clause_DYNAMIC_CROSS = (t: Suite): boolean => {
  */
 const clause_DYNAMIC_MAX = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("eddd010900000080a0adfe3f514704000000000000c002"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("eddd010900000080a0adfe3f514704000000000000c002"), 0, 23, 70000);
   if (of.why.length > 0) {
     return t.fail("[DYNAMIC-MAX] 286 literal/length and 30 distance code lengths, the most accepted (R-INFLATE, R-CODE-COUNT)", `${of.why}`);
   }
@@ -1430,7 +1428,7 @@ const clause_DYNAMIC_MAX = (t: Suite): boolean => {
  */
 const clause_DYNAMIC_ONLY_END = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("05e081080000000020f85b1f"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05e081080000000020f85b1f"), 0, 12, 70000);
   if (of.why.length > 0) {
     return t.fail("[DYNAMIC-ONLY-END] the literal/length set may be incomplete when it is one code of one bit, here the end of block (R-INFLATE, R-CODE-SET)", `${of.why}`);
   }
@@ -1455,7 +1453,7 @@ const clause_DYNAMIC_ONLY_END = (t: Suite): boolean => {
  */
 const clause_DYNAMIC_TWICE = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("04e00190244992244902000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000b1a87964f5ecfd03000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020b67bdfefefdf7ffffbbffff7fffdfffeff0a0603080000008000000000000000000000000038000000000000000000000000000000000000007c6c"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("04e00190244992244902000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000b1a87964f5ecfd03000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020b67bdfefefdf7ffffbbffff7fffdfffeff0a0603080000008000000000000000000000000038000000000000000000000000000000000000007c6c"), 0, 197, 70000);
   if (of.why.length > 0) {
     return t.fail("[DYNAMIC-TWICE] two dynamic blocks: the second leaves out code lengths and distances the first one used (R-INFLATE, R-FINAL, R-CODE-SET)", `${of.why}`);
   }
@@ -1471,7 +1469,7 @@ const clause_DYNAMIC_TWICE = (t: Suite): boolean => {
  */
 const clause_LIMIT_EXACT = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("edc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a"), 65536);
+  const o_r = plain_deflateDecompress(of, unhex("edc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a"), 0, 78, 65536);
   if (of.why.length > 0) {
     return t.fail("[LIMIT-EXACT] 65536 zero bytes with room for exactly that many (R-INFLATE-LIMIT)", `${of.why}`);
   }
@@ -1487,7 +1485,7 @@ const clause_LIMIT_EXACT = (t: Suite): boolean => {
  */
 const clause_LIMIT_1024 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("edc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a"), 1024);
+  const o_r = plain_deflateDecompress(of, unhex("edc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a"), 0, 78, 1024);
   if (of.why.length > 0) {
     return t.fail("[LIMIT-1024] 65536 zero bytes past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT (R-INFLATE-LIMIT)", `${of.why}`);
   }
@@ -1503,7 +1501,7 @@ const clause_LIMIT_1024 = (t: Suite): boolean => {
  */
 const clause_LIMIT_MAX = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b040200"), 2147483647);
+  const o_r = plain_deflateDecompress(of, unhex("4b040200"), 0, 4, 2147483647);
   if (of.why.length > 0) {
     return t.fail("[LIMIT-MAX] the largest limit there is, past the end of the output buffer (R-INFLATE-LIMIT)", `${of.why}`);
   }
@@ -1519,7 +1517,7 @@ const clause_LIMIT_MAX = (t: Suite): boolean => {
  */
 const clause_LIMIT_STORED = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("010500faff68656c6c6f"), 4);
+  const o_r = plain_deflateDecompress(of, unhex("010500faff68656c6c6f"), 0, 10, 4);
   if (of.why.length > 0) {
     return t.fail("[LIMIT-STORED] a stored block one byte past the limit: DEFLATE_ERR_OUTPUT_LIMIT (R-INFLATE-LIMIT)", `${of.why}`);
   }
@@ -1535,7 +1533,7 @@ const clause_LIMIT_STORED = (t: Suite): boolean => {
  */
 const clause_LIMIT_LITERAL = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("cb48cdc9c90700"), 4);
+  const o_r = plain_deflateDecompress(of, unhex("cb48cdc9c90700"), 0, 7, 4);
   if (of.why.length > 0) {
     return t.fail("[LIMIT-LITERAL] a literal one byte past the limit: DEFLATE_ERR_OUTPUT_LIMIT (R-INFLATE-LIMIT)", `${of.why}`);
   }
@@ -1551,7 +1549,7 @@ const clause_LIMIT_LITERAL = (t: Suite): boolean => {
  */
 const clause_LIMIT_MATCH = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b040200"), 3);
+  const o_r = plain_deflateDecompress(of, unhex("4b040200"), 0, 4, 3);
   if (of.why.length > 0) {
     return t.fail("[LIMIT-MATCH] a match one byte past the limit: DEFLATE_ERR_OUTPUT_LIMIT (R-INFLATE-LIMIT)", `${of.why}`);
   }
@@ -1567,7 +1565,7 @@ const clause_LIMIT_MATCH = (t: Suite): boolean => {
  */
 const clause_LIMIT_NEG = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0300"), (-1));
+  const o_r = plain_deflateDecompress(of, unhex("0300"), 0, 2, (-1));
   if (of.why.length > 0) {
     return t.fail("[LIMIT-NEG] a negative limit is refused, even for a stream that holds nothing: DEFLATE_ERR_WINDOW (R-INFLATE-LIMIT)", `${of.why}`);
   }
@@ -1583,7 +1581,7 @@ const clause_LIMIT_NEG = (t: Suite): boolean => {
  */
 const clause_CUT_EMPTY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex(""), 70000);
+  const o_r = plain_deflateDecompress(of, unhex(""), 0, 0, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-EMPTY] no bytes at all: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", `${of.why}`);
   }
@@ -1599,7 +1597,7 @@ const clause_CUT_EMPTY = (t: Suite): boolean => {
  */
 const clause_CUT_STORED_LEN = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("010500fa"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("010500fa"), 0, 4, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-STORED-LEN] a stream that ends inside NLEN: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", `${of.why}`);
   }
@@ -1615,7 +1613,7 @@ const clause_CUT_STORED_LEN = (t: Suite): boolean => {
  */
 const clause_CUT_STORED_DATA = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("010500faff6865"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("010500faff6865"), 0, 7, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-STORED-DATA] a stream that ends inside a stored block: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", `${of.why}`);
   }
@@ -1631,7 +1629,7 @@ const clause_CUT_STORED_DATA = (t: Suite): boolean => {
  */
 const clause_CUT_STORED_LAST = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("010500faff68656c6c"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("010500faff68656c6c"), 0, 9, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-STORED-LAST] a stream that ends one byte before the end of a stored block: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", `${of.why}`);
   }
@@ -1647,7 +1645,7 @@ const clause_CUT_STORED_LAST = (t: Suite): boolean => {
  */
 const clause_CUT_FIXED = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("cb00"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("cb00"), 0, 2, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-FIXED] a stream that ends before the end of block: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", `${of.why}`);
   }
@@ -1663,7 +1661,7 @@ const clause_CUT_FIXED = (t: Suite): boolean => {
  */
 const clause_CUT_END = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("3b71e2c48913274e00"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("3b71e2c48913274e00"), 0, 9, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-END] a stream that ends one bit before the end of the end of block code: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", `${of.why}`);
   }
@@ -1679,7 +1677,7 @@ const clause_CUT_END = (t: Suite): boolean => {
  */
 const clause_CUT_LENGTH_BITS = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("3b3102"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("3b3102"), 0, 3, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-LENGTH-BITS] a stream that ends inside the extra bits of a length: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", `${of.why}`);
   }
@@ -1695,7 +1693,7 @@ const clause_CUT_LENGTH_BITS = (t: Suite): boolean => {
  */
 const clause_CUT_LENGTH_EXTRA = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b1c01"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b1c01"), 0, 3, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-LENGTH-EXTRA] a stream that ends at the distance code of a match: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", `${of.why}`);
   }
@@ -1711,7 +1709,7 @@ const clause_CUT_LENGTH_EXTRA = (t: Suite): boolean => {
  */
 const clause_CUT_DISTANCE_EXTRA = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b0416"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b0416"), 0, 3, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-DISTANCE-EXTRA] a stream that ends inside the extra bits of a distance: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", `${of.why}`);
   }
@@ -1727,7 +1725,7 @@ const clause_CUT_DISTANCE_EXTRA = (t: Suite): boolean => {
  */
 const clause_CUT_NO_FINAL = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("ca0000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("ca0000"), 0, 3, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-NO-FINAL] a stream that ends after a block without BFINAL: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", `${of.why}`);
   }
@@ -1743,7 +1741,7 @@ const clause_CUT_NO_FINAL = (t: Suite): boolean => {
  */
 const clause_CUT_DYNAMIC_COUNTS = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0d8305"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0d8305"), 0, 3, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-DYNAMIC-COUNTS] a stream that ends inside the code length code: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", `${of.why}`);
   }
@@ -1759,7 +1757,7 @@ const clause_CUT_DYNAMIC_COUNTS = (t: Suite): boolean => {
  */
 const clause_CUT_DYNAMIC_LENGTHS = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0d83050900000080"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0d83050900000080"), 0, 8, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-DYNAMIC-LENGTHS] a stream that ends inside the code lengths: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", `${of.why}`);
   }
@@ -1775,7 +1773,7 @@ const clause_CUT_DYNAMIC_LENGTHS = (t: Suite): boolean => {
  */
 const clause_CUT_DYNAMIC_DATA = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0d83050900000080b6eaff1126"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0d83050900000080b6eaff1126"), 0, 13, 70000);
   if (of.why.length > 0) {
     return t.fail("[CUT-DYNAMIC-DATA] a stream that ends before the end of a dynamic block: DEFLATE_ERR_TRUNCATED (R-INFLATE-TRUNCATED)", `${of.why}`);
   }
@@ -1790,7 +1788,7 @@ const clause_CUT_DYNAMIC_DATA = (t: Suite): boolean => {
  */
 const clause_TYPE_3 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("07"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("07"), 0, 1, 70000);
   if (of.why.length > 0) {
     return t.fail("[TYPE-3] block type 3: DEFLATE_ERR_BLOCK_TYPE (R-RESERVED)", `${of.why}`);
   }
@@ -1805,7 +1803,7 @@ const clause_TYPE_3 = (t: Suite): boolean => {
  */
 const clause_TYPE_3_SECOND = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("ca001c"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("ca001c"), 0, 3, 70000);
   if (of.why.length > 0) {
     return t.fail("[TYPE-3-SECOND] block type 3 after a good block: DEFLATE_ERR_BLOCK_TYPE (R-RESERVED)", `${of.why}`);
   }
@@ -1821,7 +1819,7 @@ const clause_TYPE_3_SECOND = (t: Suite): boolean => {
  */
 const clause_NLEN = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("010500fbff68656c6c6f"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("010500fbff68656c6c6f"), 0, 10, 70000);
   if (of.why.length > 0) {
     return t.fail("[NLEN] NLEN that is not LEN's complement: DEFLATE_ERR_STORED_LENGTH (R-LEN)", `${of.why}`);
   }
@@ -1837,7 +1835,7 @@ const clause_NLEN = (t: Suite): boolean => {
  */
 const clause_SYMBOL_286 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("1b0300"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("1b0300"), 0, 3, 70000);
   if (of.why.length > 0) {
     return t.fail("[SYMBOL-286] fixed literal/length symbol 286: DEFLATE_ERR_SYMBOL (R-SYMBOL-286)", `${of.why}`);
   }
@@ -1853,7 +1851,7 @@ const clause_SYMBOL_286 = (t: Suite): boolean => {
  */
 const clause_SYMBOL_287 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("1b0700"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("1b0700"), 0, 3, 70000);
   if (of.why.length > 0) {
     return t.fail("[SYMBOL-287] fixed literal/length symbol 287: DEFLATE_ERR_SYMBOL (R-SYMBOL-286)", `${of.why}`);
   }
@@ -1869,7 +1867,7 @@ const clause_SYMBOL_287 = (t: Suite): boolean => {
  */
 const clause_SYMBOL_286_EARLY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("1b030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("1b030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 0, 67, 70000);
   if (of.why.length > 0) {
     return t.fail("[SYMBOL-286-EARLY] fixed literal/length symbol 286 with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-SYMBOL-286)", `${of.why}`);
   }
@@ -1885,7 +1883,7 @@ const clause_SYMBOL_286_EARLY = (t: Suite): boolean => {
  */
 const clause_SYMBOL_287_EARLY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("1b070000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("1b070000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 0, 67, 70000);
   if (of.why.length > 0) {
     return t.fail("[SYMBOL-287-EARLY] fixed literal/length symbol 287 with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-SYMBOL-286)", `${of.why}`);
   }
@@ -1901,7 +1899,7 @@ const clause_SYMBOL_287_EARLY = (t: Suite): boolean => {
  */
 const clause_DISTANCE_30 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e013e0000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e013e0000"), 0, 8, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-30] fixed distance symbol 30: DEFLATE_ERR_SYMBOL (R-DISTANCE-30)", `${of.why}`);
   }
@@ -1917,7 +1915,7 @@ const clause_DISTANCE_30 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_31 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e017e0000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e017e0000"), 0, 8, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-31] fixed distance symbol 31: DEFLATE_ERR_SYMBOL (R-DISTANCE-30)", `${of.why}`);
   }
@@ -1933,7 +1931,7 @@ const clause_DISTANCE_31 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_30_EARLY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e013e484c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c0400"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e013e484c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c0400"), 0, 72, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-30-EARLY] fixed distance symbol 30 with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-DISTANCE-30)", `${of.why}`);
   }
@@ -1949,7 +1947,7 @@ const clause_DISTANCE_30_EARLY = (t: Suite): boolean => {
  */
 const clause_DISTANCE_31_EARLY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e017e484c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c0400"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e017e484c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c0400"), 0, 72, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-31-EARLY] fixed distance symbol 31 with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-DISTANCE-30)", `${of.why}`);
   }
@@ -1965,7 +1963,7 @@ const clause_DISTANCE_31_EARLY = (t: Suite): boolean => {
  */
 const clause_DISTANCE_30_NEXT = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e01bec4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c44400"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e01bec4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c44400"), 0, 71, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-30-NEXT] fixed distance symbol 30 with 64 literals right after it: DEFLATE_ERR_SYMBOL (R-DISTANCE-30)", `${of.why}`);
   }
@@ -1981,7 +1979,7 @@ const clause_DISTANCE_30_NEXT = (t: Suite): boolean => {
  */
 const clause_DISTANCE_31_NEXT = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e01fec4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c44400"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b4c4a4e01fec4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c44400"), 0, 71, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-31-NEXT] fixed distance symbol 31 with 64 literals right after it: DEFLATE_ERR_SYMBOL (R-DISTANCE-30)", `${of.why}`);
   }
@@ -1998,7 +1996,7 @@ const clause_DISTANCE_31_NEXT = (t: Suite): boolean => {
  */
 const clause_UNUSED_DISTANCE = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f517a0000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f517a0000"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[UNUSED-DISTANCE] the unused code beside a single distance code: DEFLATE_ERR_SYMBOL (R-ONE-DISTANCE)", `${of.why}`);
   }
@@ -2014,7 +2012,7 @@ const clause_UNUSED_DISTANCE = (t: Suite): boolean => {
  */
 const clause_NO_DISTANCE = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f5118000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f5118000000"), 0, 17, 70000);
   if (of.why.length > 0) {
     return t.fail("[NO-DISTANCE] a match in a block with no distance codes: DEFLATE_ERR_SYMBOL (R-NO-DISTANCE)", `${of.why}`);
   }
@@ -2031,7 +2029,7 @@ const clause_NO_DISTANCE = (t: Suite): boolean => {
  */
 const clause_UNUSED_DISTANCE_LAST = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f517a"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f517a"), 0, 14, 70000);
   if (of.why.length > 0) {
     return t.fail("[UNUSED-DISTANCE-LAST] the unused code beside a single distance code, in the last bits of the stream: DEFLATE_ERR_TRUNCATED (R-ONE-DISTANCE)", `${of.why}`);
   }
@@ -2048,7 +2046,7 @@ const clause_UNUSED_DISTANCE_LAST = (t: Suite): boolean => {
  */
 const clause_UNUSED_DISTANCE_EARLY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f517a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f517a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 0, 78, 70000);
   if (of.why.length > 0) {
     return t.fail("[UNUSED-DISTANCE-EARLY] the unused code beside a single distance code, with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-ONE-DISTANCE)", `${of.why}`);
   }
@@ -2064,7 +2062,7 @@ const clause_UNUSED_DISTANCE_EARLY = (t: Suite): boolean => {
  */
 const clause_NO_DISTANCE_LAST = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f5158"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f5158"), 0, 14, 70000);
   if (of.why.length > 0) {
     return t.fail("[NO-DISTANCE-LAST] a match in a block with no distance codes, in the last bits of the stream: DEFLATE_ERR_TRUNCATED (R-NO-DISTANCE)", `${of.why}`);
   }
@@ -2080,7 +2078,7 @@ const clause_NO_DISTANCE_LAST = (t: Suite): boolean => {
  */
 const clause_NO_DISTANCE_EARLY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f515800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f515800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 0, 78, 70000);
   if (of.why.length > 0) {
     return t.fail("[NO-DISTANCE-EARLY] a match in a block with no distance codes, with 64 bytes after it: DEFLATE_ERR_SYMBOL (R-NO-DISTANCE)", `${of.why}`);
   }
@@ -2095,7 +2093,7 @@ const clause_NO_DISTANCE_EARLY = (t: Suite): boolean => {
  */
 const clause_DISTANCE_FAR_0 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("030200"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("030200"), 0, 3, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-FAR-0] a match before any output: DEFLATE_ERR_DISTANCE (R-DISTANCE)", `${of.why}`);
   }
@@ -2110,7 +2108,7 @@ const clause_DISTANCE_FAR_0 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_FAR = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b044200"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b044200"), 0, 4, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-FAR] distance 2 after one byte: DEFLATE_ERR_DISTANCE (R-DISTANCE)", `${of.why}`);
   }
@@ -2125,7 +2123,7 @@ const clause_DISTANCE_FAR = (t: Suite): boolean => {
  */
 const clause_DISTANCE_FAR_EARLY = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b04c2c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c44400"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b04c2c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c44400"), 0, 68, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-FAR-EARLY] distance 2 after one byte, with 64 bytes after it: DEFLATE_ERR_DISTANCE (R-DISTANCE)", `${of.why}`);
   }
@@ -2142,7 +2140,7 @@ const clause_DISTANCE_FAR_EARLY = (t: Suite): boolean => {
  */
 const clause_LITERAL_OVER = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("05c001090000008020f5ff68010000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05c001090000008020f5ff68010000"), 0, 15, 70000);
   if (of.why.length > 0) {
     return t.fail("[LITERAL-OVER] over-subscribed literal/length codes: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
   }
@@ -2159,7 +2157,7 @@ const clause_LITERAL_OVER = (t: Suite): boolean => {
  */
 const clause_LITERAL_UNDER = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("05c0010900000080a0f87f3a000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05c0010900000080a0f87f3a000000"), 0, 15, 70000);
   if (of.why.length > 0) {
     return t.fail("[LITERAL-UNDER] incomplete literal/length codes: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
   }
@@ -2176,7 +2174,7 @@ const clause_LITERAL_UNDER = (t: Suite): boolean => {
  */
 const clause_DISTANCE_OVER = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("05c2010900000080a0adfe3fa10a0000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05c2010900000080a0adfe3fa10a0000"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-OVER] over-subscribed distance codes: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
   }
@@ -2193,7 +2191,7 @@ const clause_DISTANCE_OVER = (t: Suite): boolean => {
  */
 const clause_DISTANCE_UNDER = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("05c1010900000080a0adfe3f61010000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05c1010900000080a0adfe3f61010000"), 0, 16, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-UNDER] incomplete distance codes: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
   }
@@ -2210,7 +2208,7 @@ const clause_DISTANCE_UNDER = (t: Suite): boolean => {
  */
 const clause_LITERAL_OVER_15 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0def019224499224cb9e9558d43cb27af6fdff2f7f00222416358fac9e7dff23"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0def019224499224cb9e9558d43cb27af6fdff2f7f00222416358fac9e7dff23"), 0, 32, 70000);
   if (of.why.length > 0) {
     return t.fail("[LITERAL-OVER-15] literal/length codes over-subscribed by one code of 15 bits: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
   }
@@ -2227,7 +2225,7 @@ const clause_LITERAL_OVER_15 = (t: Suite): boolean => {
  */
 const clause_LITERAL_UNDER_15 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0def019224499224cb9e9558d43cb27af6fddb1f80088945cd23ab67dfff08"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0def019224499224cb9e9558d43cb27af6fddb1f80088945cd23ab67dfff08"), 0, 31, 70000);
   if (of.why.length > 0) {
     return t.fail("[LITERAL-UNDER-15] literal/length codes one code of 15 bits short of complete: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
   }
@@ -2244,7 +2242,7 @@ const clause_LITERAL_UNDER_15 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_OVER_15 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0df0019224499224cb9e9558d43cb27af6fd7ffa031021b1a87964f5ecfbff23"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0df0019224499224cb9e9558d43cb27af6fd7ffa031021b1a87964f5ecfbff23"), 0, 32, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-OVER-15] distance codes over-subscribed by one code of 15 bits: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
   }
@@ -2261,7 +2259,7 @@ const clause_DISTANCE_OVER_15 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_UNDER_15 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0dee019224499224cb9e9558d43cb27af6fd7ffa031021b1a87964f5ecfb08"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0dee019224499224cb9e9558d43cb27af6fd7ffa031021b1a87964f5ecfb08"), 0, 31, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-UNDER-15] distance codes one code of 15 bits short of complete: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
   }
@@ -2278,7 +2276,7 @@ const clause_DISTANCE_UNDER_15 = (t: Suite): boolean => {
  */
 const clause_LENGTHS_OVER = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("05c001040000004010000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05c001040000004010000000"), 0, 12, 70000);
   if (of.why.length > 0) {
     return t.fail("[LENGTHS-OVER] an over-subscribed code length code: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
   }
@@ -2295,7 +2293,7 @@ const clause_LENGTHS_OVER = (t: Suite): boolean => {
  */
 const clause_LENGTHS_UNDER = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("05e00109000000002064b37f2911"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05e00109000000002064b37f2911"), 0, 14, 70000);
   if (of.why.length > 0) {
     return t.fail("[LENGTHS-UNDER] an incomplete code length code: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
   }
@@ -2312,7 +2310,7 @@ const clause_LENGTHS_UNDER = (t: Suite): boolean => {
  */
 const clause_LENGTHS_NONE = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("0500000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("0500000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 0, 44, 70000);
   if (of.why.length > 0) {
     return t.fail("[LENGTHS-NONE] a code length code with no codes, so no end of block: DEFLATE_ERR_SYMBOL (R-CODE-SET)", `${of.why}`);
   }
@@ -2329,7 +2327,7 @@ const clause_LENGTHS_NONE = (t: Suite): boolean => {
  */
 const clause_NO_END = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("05c001090000008020fd7f1a000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05c001090000008020fd7f1a000000"), 0, 15, 70000);
   if (of.why.length > 0) {
     return t.fail("[NO-END] no code for the end of block: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
   }
@@ -2345,7 +2343,7 @@ const clause_NO_END = (t: Suite): boolean => {
  */
 const clause_REPEAT_FIRST = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("05e005090000000020c433ff9f1201"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05e005090000000020c433ff9f1201"), 0, 15, 70000);
   if (of.why.length > 0) {
     return t.fail("[REPEAT-FIRST] a repeat with no length before it: DEFLATE_ERR_HUFFMAN (R-REPEAT)", `${of.why}`);
   }
@@ -2361,7 +2359,7 @@ const clause_REPEAT_FIRST = (t: Suite): boolean => {
  */
 const clause_REPEAT_PAST = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("05e1050900000000206cf3ff2943"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05e1050900000000206cf3ff2943"), 0, 14, 70000);
   if (of.why.length > 0) {
     return t.fail("[REPEAT-PAST] code 16 past the last code length: DEFLATE_ERR_HUFFMAN (R-REPEAT)", `${of.why}`);
   }
@@ -2377,7 +2375,7 @@ const clause_REPEAT_PAST = (t: Suite): boolean => {
  */
 const clause_REPEAT_ZERO_PAST = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("05e081080000000020b0ed2f3580"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05e081080000000020b0ed2f3580"), 0, 14, 70000);
   if (of.why.length > 0) {
     return t.fail("[REPEAT-ZERO-PAST] code 18 past the last code length: DEFLATE_ERR_HUFFMAN (R-REPEAT)", `${of.why}`);
   }
@@ -2393,7 +2391,7 @@ const clause_REPEAT_ZERO_PAST = (t: Suite): boolean => {
  */
 const clause_HLIT_287 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("f5c0010900000080a0adfe3fe11304"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("f5c0010900000080a0adfe3fe11304"), 0, 15, 70000);
   if (of.why.length > 0) {
     return t.fail("[HLIT-287] 287 literal/length codes: DEFLATE_ERR_HUFFMAN (R-CODE-COUNT)", `${of.why}`);
   }
@@ -2409,7 +2407,7 @@ const clause_HLIT_287 = (t: Suite): boolean => {
  */
 const clause_HLIT_288 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("fdc0010900000080a0adfe3fe11404"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("fdc0010900000080a0adfe3fe11404"), 0, 15, 70000);
   if (of.why.length > 0) {
     return t.fail("[HLIT-288] 288 literal/length codes: DEFLATE_ERR_HUFFMAN (R-CODE-COUNT)", `${of.why}`);
   }
@@ -2425,7 +2423,7 @@ const clause_HLIT_288 = (t: Suite): boolean => {
  */
 const clause_HDIST_31 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("05de010900000080a0adfe3f210000000000000020"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05de010900000080a0adfe3f210000000000000020"), 0, 21, 70000);
   if (of.why.length > 0) {
     return t.fail("[HDIST-31] 31 distance codes: DEFLATE_ERR_HUFFMAN (R-CODE-COUNT)", `${of.why}`);
   }
@@ -2441,7 +2439,7 @@ const clause_HDIST_31 = (t: Suite): boolean => {
  */
 const clause_HDIST_32 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("05df010900000080a0adfe3f210000000000000080"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05df010900000080a0adfe3f210000000000000080"), 0, 21, 70000);
   if (of.why.length > 0) {
     return t.fail("[HDIST-32] 32 distance codes: DEFLATE_ERR_HUFFMAN (R-CODE-COUNT)", `${of.why}`);
   }
@@ -2456,11 +2454,45 @@ const clause_HDIST_32 = (t: Suite): boolean => {
  */
 const clause_DISTANCE_FAR_32768 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b641805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181880f7ff0300"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b641805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a46c1281805a360148c8251300a181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181880f7ff0300"), 0, 469, 70000);
   if (of.why.length > 0) {
     return t.fail("[DISTANCE-FAR-32768] distance 32768 after 32767 bytes: DEFLATE_ERR_DISTANCE (R-DISTANCE)", `${of.why}`);
   }
   return t.eqStr("[DISTANCE-FAR-32768] distance 32768 after 32767 bytes: DEFLATE_ERR_DISTANCE (R-DISTANCE)", hexOrNull(o_r), "null");
+};
+
+/**
+ * a distance set of one code of two bits: DEFLATE_ERR_HUFFMAN
+ *
+ * R-CODE-SET — rfc1951-deflate §6, MUST:
+ *   deflateDecompress MUST return null for a dynamic block with an
+ *   over-subscribed set of code lengths, with an incomplete one, or with no
+ *   code for the end of block.
+ */
+const clause_DISTANCE_ONE_OF_TWO = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("05e0010800000082200000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000000000000000000098"), 0, 74, 70000);
+  if (of.why.length > 0) {
+    return t.fail("[DISTANCE-ONE-OF-TWO] a distance set of one code of two bits: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
+  }
+  return t.eqStr("[DISTANCE-ONE-OF-TWO] a distance set of one code of two bits: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", hexOrNull(o_r), "null");
+};
+
+/**
+ * a literal/length set of one code of two bits: DEFLATE_ERR_HUFFMAN
+ *
+ * R-CODE-SET — rfc1951-deflate §6, MUST:
+ *   deflateDecompress MUST return null for a dynamic block with an
+ *   over-subscribed set of code lengths, with an incomplete one, or with no
+ *   code for the end of block.
+ */
+const clause_LITERAL_ONE_OF_TWO = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("05e0010800000082200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004"), 0, 74, 70000);
+  if (of.why.length > 0) {
+    return t.fail("[LITERAL-ONE-OF-TWO] a literal/length set of one code of two bits: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
+  }
+  return t.eqStr("[LITERAL-ONE-OF-TWO] a literal/length set of one code of two bits: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", hexOrNull(o_r), "null");
 };
 
 /**
@@ -2472,7 +2504,7 @@ const clause_DISTANCE_FAR_32768 = (t: Suite): boolean => {
  */
 const clause_TRAILING = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("4b04020000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("4b04020000"), 0, 5, 70000);
   if (of.why.length > 0) {
     return t.fail("[TRAILING] one byte after the final block: DEFLATE_ERR_TRAILING (R-INFLATE-TRAILING)", `${of.why}`);
   }
@@ -2497,9 +2529,9 @@ const clause_P_STORED_SIZE = (t: Suite): boolean => {
     const v_n: i32 = r_n;
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const v_e: u8[] | null = plain_deflateCompress(of, fillBytes(0, v_n), 0);
+    const v_e: u8[] | null = plain_deflateCompress(of, fillBytes(0, v_n), 0, v_n, 0);
     const v_size: i32 = toI32(u.get(v_e).length);
-    const holds: boolean = (!isNullBytes(v_e) && (((v_n <= 65535) && (v_size === wrappingAdd(v_n, 5))) || ((v_n > 65535) && (v_size === wrappingAdd(v_n, 10)))) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), v_n)), fillBytes(0, v_n)));
+    const holds: boolean = (!isNullBytes(v_e) && (((v_n <= 65535) && (v_size === wrappingAdd(v_n, 5))) || ((v_n > 65535) && (v_size === wrappingAdd(v_n, 10)))) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), v_n)), fillBytes(0, v_n)));
     if (of.why.length > 0) {
       return t.fail("[P-STORED-SIZE] stored data takes five bytes of framing for each block of up to 65535 bytes, and comes back (R-DEFLATE-STORED, R-LEN)", `sample ${i + 1} of 31 (n = ${v_n}): ${of.why}`);
     }
@@ -2528,7 +2560,7 @@ const clause_P_STORED_LARGE = (t: Suite): boolean => {
     const v_n: i32 = r_n;
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = (toI32(u.get(plain_deflateCompress(of, fillBytes(0, v_n), 0)).length) === wrappingAdd(v_n, 15));
+    const holds: boolean = (toI32(u.get(plain_deflateCompress(of, fillBytes(0, v_n), 0, v_n, 0)).length) === wrappingAdd(v_n, 15));
     if (of.why.length > 0) {
       return t.fail("[P-STORED-LARGE] the same framing at the third block (R-DEFLATE-STORED)", `sample ${i + 1} of 8 (n = ${v_n}): ${of.why}`);
     }
@@ -2568,8 +2600,8 @@ const clause_P_RUN = (t: Suite): boolean => {
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
     const v_d: u8[] = fillBytes(v_c, v_n);
-    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && (toI32(u.get(v_e).length) < v_n) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), v_n)), v_d));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && (toI32(u.get(v_e).length) < v_n) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), v_n)), v_d));
     if (of.why.length > 0) {
       return t.fail("[P-RUN] a run shrinks at every level above 0, and comes back (R-DEFLATE, R-DEFLATE-RUN)", `sample ${i + 1} of 37 (c = ${v_c}, n = ${v_n}, level = ${v_level}): ${of.why}`);
     }
@@ -2635,7 +2667,7 @@ const clause_P_LEVEL = (t: Suite): boolean => {
     const v_d: u8[] = unhex(r_d);
     const v_level: i32 = r_level;
     const of: OutFault = new OutFault();
-    const holds: boolean = isNullBytes(plain_deflateCompress(of, v_d, v_level));
+    const holds: boolean = isNullBytes(plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level));
     if (of.why.length > 0) {
       return t.fail("[P-LEVEL] every level outside 0 to 9 is refused (R-DEFLATE-LEVEL)", `sample ${i + 1} of 35 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${of.why}`);
     }
@@ -2664,7 +2696,8 @@ const clause_P_EMPTY = (t: Suite): boolean => {
     const v_level: i32 = r_level;
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = bytesEq(u.get(plain_deflateDecompress(of, u.get(plain_deflateCompress(of, fillBytes(0, 0), v_level)), 0)), fillBytes(0, 0));
+    const v_e: u8[] = u.get(plain_deflateCompress(of, fillBytes(0, 0), 0, 0, v_level));
+    const holds: boolean = bytesEq(u.get(plain_deflateDecompress(of, v_e, 0, toI32(v_e.length), 0)), fillBytes(0, 0));
     if (of.why.length > 0) {
       return t.fail("[P-EMPTY] an empty window comes back empty at every level, whatever block type carries it (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 10 (level = ${v_level}): ${of.why}`);
     }
@@ -2906,8 +2939,8 @@ const clause_P_ROUND_TRIP = (t: Suite): boolean => {
     const v_level: i32 = r_level;
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_d.length))), v_d));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP] what deflateCompress writes at any level, deflateDecompress reads back within a limit of exactly its length (R-DEFLATE, R-INFLATE, R-FULL-RANGE)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, level = ${v_level}): ${of.why}`);
     }
@@ -3159,8 +3192,8 @@ const clause_P_ROUND_TRIP_MATCHES = (t: Suite): boolean => {
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
     const v_m: u8[] = concatBytes(concatBytes(concatBytes(v_d, fillBytes(remI32(toI32(v_d.length), 256), v_n)), v_d), sliceBytes(v_d, 0, remI32(toI32(v_d.length), 97)));
-    const v_e: u8[] | null = plain_deflateCompress(of, v_m, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_m.length))), v_m));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_m, 0, toI32(v_m.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_m.length))), v_m));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-MATCHES] the same for data that repeats at a distance of up to 34048 bytes (R-DEFLATE, R-INFLATE, R-OVERLAP, R-FULL-RANGE)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${of.why}`);
     }
@@ -3402,8 +3435,8 @@ const clause_P_ROUND_TRIP_TEXT = (t: Suite): boolean => {
     const v_level: i32 = r_level;
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const v_e: u8[] | null = plain_deflateCompress(of, utf8Bytes(v_t), v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_t.length))), utf8Bytes(v_t)));
+    const v_e: u8[] | null = plain_deflateCompress(of, utf8Bytes(v_t), 0, toI32(v_t.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_t.length))), utf8Bytes(v_t)));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-TEXT] the same for bytes of a small alphabet, which repeat often (R-DEFLATE, R-INFLATE, R-FULL-RANGE)", `sample ${i + 1} of 200 (len(t) = ${toI32(v_t.length)}, level = ${v_level}): ${of.why}`);
     }
@@ -3455,8 +3488,8 @@ const clause_P_ROUND_TRIP_RUNS = (t: Suite): boolean => {
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
     const v_d: u8[] = concatBytes(concatBytes(fillBytes(v_a, v_n), fillBytes(v_b, 1)), fillBytes(v_a, v_m));
-    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_d.length))), v_d));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-RUNS] the same for two runs of one byte with another byte between them, where a match stops short or restarts (R-DEFLATE, R-INFLATE, R-OVERLAP)", `sample ${i + 1} of 200 (a = ${v_a}, b = ${v_b}, n = ${v_n}, m = ${v_m}, level = ${v_level}): ${of.why}`);
     }
@@ -3904,8 +3937,8 @@ const clause_P_ROUND_TRIP_EDIT = (t: Suite): boolean => {
     const v_y: u8[] = utf8Bytes(v_u);
     const v_z: u8[] = fillBytes(v_c, 1);
     const v_d: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(v_x, v_y), v_x), v_z), v_y), v_x), v_z), v_x), v_y), fillBytes(0, 300));
-    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_d.length))), v_d));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-EDIT] the same for a text, then the text again with a byte put in and its halves swapped, and zeros enough after it that a longest match fits (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 200 (len(s) = ${toI32(v_s.length)}, len(u) = ${toI32(v_u.length)}, c = ${v_c}, level = ${v_level}): ${of.why}`);
     }
@@ -3953,8 +3986,8 @@ const clause_P_ROUND_TRIP_ZEROS = (t: Suite): boolean => {
     const v_x: u8[] = concatBytes(concatBytes(fillBytes(0, v_n), fillBytes(v_a, 1)), fillBytes(v_c, 2));
     const v_y: u8[] = concatBytes(concatBytes(fillBytes(0, v_n), fillBytes(wrappingMul(v_b, 16), 1)), fillBytes(v_c, 2));
     const v_d: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(v_x, v_y), v_y), v_x), v_y), fillBytes(0, 300));
-    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_d.length))), v_d));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-ZEROS] the same for runs of zeros that end in bytes with no bit in common, then bytes they share, and the same zeros after them (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 200 (a = ${v_a}, b = ${v_b}, c = ${v_c}, n = ${v_n}, level = ${v_level}): ${of.why}`);
     }
@@ -4043,8 +4076,8 @@ const clause_P_ROUND_TRIP_BLOCKS = (t: Suite): boolean => {
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
     const v_d: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(utf8Bytes(v_s), utf8Bytes(v_t)), utf8Bytes(v_u)), utf8Bytes(v_v)), utf8Bytes(v_w));
-    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_d.length))), v_d));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-BLOCKS] the same for data that takes more than one block (R-DEFLATE, R-INFLATE, R-FULL-RANGE)", `sample ${i + 1} of 6 (len(s) = ${toI32(v_s.length)}, len(t) = ${toI32(v_t.length)}, len(u) = ${toI32(v_u.length)}, len(v) = ${toI32(v_v.length)}, len(w) = ${toI32(v_w.length)}, level = ${v_level}): ${of.why}`);
     }
@@ -4102,15 +4135,15 @@ const clause_P_ROUND_TRIP_TWO_BLOCKS = (t: Suite): boolean => {
     const of: OutFault = new OutFault();
     const v_p: u8[] = concatBytes(concatBytes(utf8Bytes(v_s), utf8Bytes(v_t)), fillBytes(0, 24600));
     const v_d: u8[] = concatBytes(concatBytes(v_p, v_p), v_r);
-    const v_e0: u8[] | null = plain_deflateCompress(of, v_d, v_level);
-    const v_e1: u8[] | null = plain_deflateCompress(of, sliceBytes(v_d, 1, toI32(v_d.length)), v_level);
-    const v_e2: u8[] | null = plain_deflateCompress(of, sliceBytes(v_d, 2, toI32(v_d.length)), v_level);
-    const v_e3: u8[] | null = plain_deflateCompress(of, sliceBytes(v_d, 3, toI32(v_d.length)), v_level);
-    const v_e4: u8[] | null = plain_deflateCompress(of, sliceBytes(v_d, 4, toI32(v_d.length)), v_level);
-    const v_e5: u8[] | null = plain_deflateCompress(of, sliceBytes(v_d, 5, toI32(v_d.length)), v_level);
-    const v_e6: u8[] | null = plain_deflateCompress(of, sliceBytes(v_d, 13, toI32(v_d.length)), v_level);
-    const v_e7: u8[] | null = plain_deflateCompress(of, sliceBytes(v_d, 14, toI32(v_d.length)), v_level);
-    const holds: boolean = (!isNullBytes(v_e0) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e0), toI32(v_d.length))), v_d) && !isNullBytes(v_e1) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e1), toI32(v_d.length))), sliceBytes(v_d, 1, toI32(v_d.length))) && !isNullBytes(v_e2) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e2), toI32(v_d.length))), sliceBytes(v_d, 2, toI32(v_d.length))) && !isNullBytes(v_e3) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e3), toI32(v_d.length))), sliceBytes(v_d, 3, toI32(v_d.length))) && !isNullBytes(v_e4) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e4), toI32(v_d.length))), sliceBytes(v_d, 4, toI32(v_d.length))) && !isNullBytes(v_e5) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e5), toI32(v_d.length))), sliceBytes(v_d, 5, toI32(v_d.length))) && !isNullBytes(v_e6) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e6), toI32(v_d.length))), sliceBytes(v_d, 13, toI32(v_d.length))) && !isNullBytes(v_e7) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e7), toI32(v_d.length))), sliceBytes(v_d, 14, toI32(v_d.length))));
+    const v_e0: u8[] | null = plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level);
+    const v_e1: u8[] | null = plain_deflateCompress(of, v_d, 1, wrappingSub(toI32(v_d.length), 1), v_level);
+    const v_e2: u8[] | null = plain_deflateCompress(of, v_d, 2, wrappingSub(toI32(v_d.length), 2), v_level);
+    const v_e3: u8[] | null = plain_deflateCompress(of, v_d, 3, wrappingSub(toI32(v_d.length), 3), v_level);
+    const v_e4: u8[] | null = plain_deflateCompress(of, v_d, 4, wrappingSub(toI32(v_d.length), 4), v_level);
+    const v_e5: u8[] | null = plain_deflateCompress(of, v_d, 5, wrappingSub(toI32(v_d.length), 5), v_level);
+    const v_e6: u8[] | null = plain_deflateCompress(of, v_d, 13, wrappingSub(toI32(v_d.length), 13), v_level);
+    const v_e7: u8[] | null = plain_deflateCompress(of, v_d, 14, wrappingSub(toI32(v_d.length), 14), v_level);
+    const holds: boolean = (!isNullBytes(v_e0) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e0), 0, toI32(u.get(v_e0).length), toI32(v_d.length))), v_d) && !isNullBytes(v_e1) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e1), 0, toI32(u.get(v_e1).length), toI32(v_d.length))), sliceBytes(v_d, 1, toI32(v_d.length))) && !isNullBytes(v_e2) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e2), 0, toI32(u.get(v_e2).length), toI32(v_d.length))), sliceBytes(v_d, 2, toI32(v_d.length))) && !isNullBytes(v_e3) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e3), 0, toI32(u.get(v_e3).length), toI32(v_d.length))), sliceBytes(v_d, 3, toI32(v_d.length))) && !isNullBytes(v_e4) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e4), 0, toI32(u.get(v_e4).length), toI32(v_d.length))), sliceBytes(v_d, 4, toI32(v_d.length))) && !isNullBytes(v_e5) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e5), 0, toI32(u.get(v_e5).length), toI32(v_d.length))), sliceBytes(v_d, 5, toI32(v_d.length))) && !isNullBytes(v_e6) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e6), 0, toI32(u.get(v_e6).length), toI32(v_d.length))), sliceBytes(v_d, 13, toI32(v_d.length))) && !isNullBytes(v_e7) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e7), 0, toI32(u.get(v_e7).length), toI32(v_d.length))), sliceBytes(v_d, 14, toI32(v_d.length))));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-TWO-BLOCKS] the same for data that takes a Huffman block and then a stored one, from eight starts (R-DEFLATE, R-INFLATE, R-FULL-RANGE)", `sample ${i + 1} of 2 (len(s) = ${toI32(v_s.length)}, len(t) = ${toI32(v_t.length)}, len(r) = ${toI32(v_r.length)}, level = ${v_level}): ${of.why}`);
     }
@@ -4163,8 +4196,8 @@ const clause_P_ROUND_TRIP_FAR = (t: Suite): boolean => {
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
     const v_d: u8[] = concatBytes(concatBytes(utf8Bytes(v_s), fillBytes(0, 24600)), utf8Bytes(v_s));
-    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_d.length))), v_d));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-FAR] the same for a text that comes back 25000 bytes later, whose matches use the first and the last distance code only (R-DEFLATE, R-INFLATE, R-FULL-RANGE)", `sample ${i + 1} of 10 (len(s) = ${toI32(v_s.length)}, level = ${v_level}): ${of.why}`);
     }
@@ -4216,8 +4249,8 @@ const clause_P_ROUND_TRIP_LONG_CODE = (t: Suite): boolean => {
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
     const v_d: u8[] = concatBytes(concatBytes(concatBytes(utf8Bytes(v_s), utf8Bytes("d;m<I,6<a;0.0<H,v:R(H;4<p<i<x;F.a;i;I.h<p;g.D<n<Z;d,N<n;O.y:v.N<P.2;z;5;7&T;H<G;X.6;R<k)G:g;1<0:j;O;9<l;y;t<v)B<j<B.i<z.u<t;Z<g<J;g;E<r<s;H.W,F.r<o;A;S&i.S;J;Q;b.M<J<W;m(n,m<z<L<c<P<O<b<V;q,S<U:E<I<d:V<X<3<0;o,1<j;M:u<c;S:m<g:i<S<I*6<l:W;9%f(R<5;3:D;O:s.9:n.k;0;u<S;0:r<2;5.H<K<e;A<5<A.Q:U,c;D<Q;3,h<O:S*U:r*8<6;b;n<A<v<q,I<U,z:L<H;V:7<5:m:B*X;i<k<Y<3,C,3*D<w<y:N<q<N;L<E.C:W<E<K;v<t<k;x<M;O*3.E.o:X;N<Q<K)4<i.R<7:t<3:n<1,0;t;a;Y,3;b<m;d<u;I<0<C:e<A,E<1;T<s<L.K;j<M<X;y<U!e.O.L;C<r;P;f;F;E.Z;Y<6(p;j;K:2<9;2<o:T<7;3<N<S*z(A;p<n.J:d;q;Q*p<8<N:U<B<h:z;z<9<s:p<o<d,H<4<f<M.8<R<d;y:T.B;o<G<x<8;F<e<T<D&V<u<p.I<W<g;P:J<I:f<d<8.w:W.v;R)7<M:x<Y:w;x(Y:8<8,O;r;Z:E.5<b;c<v.1;a.w;Q<l<k:N;c,b<W.9<0,w:R<3;K<z:e;6,x)h;7;M<6<e:o<m<a,S:z<f*G;2;r*L;o;d;H:H;6.z;B<6,Y<D<V.x;9;l<H<C<8:B;8:0.3;P,C:k:F<i:2;w;j)b:q;O<1<7<E;q<2<h<G:5<V<y<Z<F<T,U:Z<A;u,K<P;T:Y:q<Q,u<Q:a;z.L*c<a<U<n<Q.c%1<v;B;7.F<P:w<H:9)h:Q;8<y;X;W;V<o.O:I<b<2:9<B<H<6<Z:5;y.Y<h;f<f<r&N:h:0;e;j*K,p<g<4:M<g)5;M;U<6<F<W:M;8;8.a<7<Y;6<K:R;J<u:v<E<B;p;R(V.p*U.I;X<X(4*h*m.e<B<t<7.D:3;6;k<T.K<P<b<q;5<1:Q,F:n,5<r:T:d<X<L:j<5.Z:B<Z.C*9:C<Y.O)t;s;k;P<t.E;a<N<k<C<Q<d<D<s.4;p.b:Y<X:m;4;J*7<C<q<D)k<R;U;J.C;X%F*9.2:O*l;n#K<q:t:i.m;l;A)7*4)5,G.p,Z<q<9:g<U;0,M*a<s,e:I:t;W<a<t<c:Q<f;z*T<l,L.f:O&z;U,C;g<O<A:k;V;7<G<t<U<i<O;L;r<0<1<x:A<w:H<y<1<n<I;e<i<3<u<y<r<C;G<a:c<J<w;o:a<4;S;S<H<A<z;s<V:k<8<i;0<0<N.T:u;f:v)z:2:8:D<p:6<z<D;N;h<T;7)Y<L;w<j<c<F;1<R;N<B<B:l<N*E<J:O<T:J;m<f:A;M,W.V,")), utf8Bytes(v_t)), utf8Bytes(v_u));
-    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_d.length))), v_d));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-LONG-CODE] the same for a text with characters rare enough to take a code of 15 bits (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 2 (len(s) = ${toI32(v_s.length)}, len(t) = ${toI32(v_t.length)}, len(u) = ${toI32(v_u.length)}, level = ${v_level}): ${of.why}`);
     }
@@ -4363,8 +4396,8 @@ const clause_P_ROUND_TRIP_MANY_LONG = (t: Suite): boolean => {
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
     const v_d: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(utf8Bytes(v_p), utf8Bytes(v_q)), utf8Bytes(v_r)), utf8Bytes(v_s)), utf8Bytes(v_t)), utf8Bytes(v_u)), utf8Bytes(v_v)), utf8Bytes(v_w)), bitwiseBytes(utf8Bytes("#%&')*+-./1235679:;=>?ABCEFGIJKMNOQRSUVWYZ[]^_abcefgi"), fillBytes(128, 53), 0));
-    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_d.length))), v_d));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-MANY-LONG] the same for a text with so many rare characters that a dozen or more take a code of 15 bits (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 10 (len(p) = ${toI32(v_p.length)}, len(q) = ${toI32(v_q.length)}, len(r) = ${toI32(v_r.length)}, len(s) = ${toI32(v_s.length)}, len(t) = ${toI32(v_t.length)}, len(u) = ${toI32(v_u.length)}, len(v) = ${toI32(v_v.length)}, len(w) = ${toI32(v_w.length)}, level = ${v_level}): ${of.why}`);
     }
@@ -4377,6 +4410,183 @@ const clause_P_ROUND_TRIP_MANY_LONG = (t: Suite): boolean => {
     }
   }
   return t.pass("[P-ROUND-TRIP-MANY-LONG] the same for a text with so many rare characters that a dozen or more take a code of 15 bits (R-DEFLATE, R-INFLATE) — 10 samples");
+};
+
+/**
+ * the same for eight of those texts, each too far from the last to match it: the codes of one block are not counted in the next
+ *
+ * R-DEFLATE — rfc1951-deflate §3, MUST:
+ *   deflateCompress MUST write a raw DEFLATE stream that holds the window's
+ *   bytes, at every level from 0 to 9.
+ *
+ * R-INFLATE — rfc1951-deflate §5, MUST:
+ *   deflateDecompress MUST write the bytes a raw DEFLATE stream holds and
+ *   return the index one past the last of them.
+ */
+const clause_P_ROUND_TRIP_MANY_LONG_AGAIN = (t: Suite): boolean => {
+  const table_p: string[] = [
+    "BA5eH.]CNVe1.WW8Y]86?IThc^am6]GmSi/c7/eafO;@V@D8sltN8EUrIlO,6IC:BK9?d4h/DacK5.P0A).,O27L&M[<8&#?:Lh)2EXE;]:aqO&Oo;GNDrgLY1mOUM:h(c(qeIR(3e(%0^H53q.+.<70[@oPlRDXKSt%hHS+5HW-IT4kO#+3pjXClIBD-h[WG1E)]f4L5FrLmH?br8>&+RM81;rm#KrW3pZm-]i3?@9(mi8/&&8kSD4Ghe5chEI300B;ifFZU8/Q0jq?%eH[D5hte^Zo</=Yj04^6A_3>RLWq7j#TYFLqKNXT>l-ctWGF^[CYp^K+))2KG531@0]?(:t0-<=:cWr^clRO350MsngZe+jPQt;c[jL=CqGN(<NHQ(gc)4SX_jY84hNaZ<n[WP&cE1NILph<iPN;U^DV82PF+&>l,=R9.Wg?f3V/CcE=OIU,>E93rNMX/Wje(Q2gt?dPKBhPKdGLjqM0oHlWMEabZ>=>YpCf2(3s?#bK0U6:Pb0Lt11Dc-@lI9IS/n=g(kkI8<3ssd1lOW4fC[=k>9%XIa@>+6<V?5LS)Aq8Qi=he@Ca%FG<s5r,X(_5iH7%A(9?qEi+Z#OjL+G(LW&IUoYi?D7R;sO%:m./Hc(b+0Y7eI<MHX[((_&I/cT+3RbLrZ,DhS#DMXJUNm7QMn)pVId0>@>J6a6%chDOEX4S73h<DpaZA:SlpMhhI9O7fDt90DalK@h).7UA]3JlGW#JdTf3UXUHT9t4,iK%/HLa(Bi9bTh1A8@1?Vb-ib??c+Nlin0cg.:;Hs,GG^]aS<h?%CQ?4DE0r1?&0bZn<J_f;fdrll7gL&XAj7Z9YR8+pionWoZcKRLb_F)<UdV.g?bTV]lSV)2Y4.nm4bsCE&@n,_4/:oJCJK8b70+0bS61<6;0aac_hB@&5f@FkkSL>a6?9ZgfX_qroNW@;+IOO6p;]USjSV_^h=]gf.LeRK1_qs83B1TUH><_#q[<57^[UbR_<@-tJYL2pUXIMAs5+(.3SgNnP@Rg&lBCl<YE.WMAKC8@)]<[56MlBC,^&U1tic(GA,Gano3cTB.987C_rD7cqU4Qd7k;hr5s^h6O2jhIk_S6T[..H0(QMc2VbDIUQC,CT0+)8C6QKS-QIJT=2X8V_I5<.dAN4@d)2_gtAdcl_@B5&.ILn6jbhql4Oh/5e<>Un-)Be[Kbp]K>hemnOLLOrojJs=AglXZ8h<%hQZp,f?NDd[2>?=pG0>?En/jABAR6jZP#j+0=/T(P,W):^o-<hdkR467#W%4?AK:9=h7@%+>@_p?KC<:OBk(tc;,qQ)sP,Cn073CU#Z;nBUa,sJA>UcC=IQ%jn/IG84RDGhTl75iPd#sJ>@W,tO]-D[%Fda]G^TYJs4jcrKIRKi;CeKBRK[=RGg<ZbTqL&^Sao#t9E(@tC93kZ0SKs]-GLjIQnqB=]V#pK9U2)&Fs]0kic?&A1G&dK4<5pJ^ko>i+40PALR-5[%CP[P;Yl2]&o47Ii9Q^:QrX,SP<>sM;OmS,^H>M^)<9WJ)ElS;&o8V:bfAfs=TqBXTF)KNF4Q0PT/]L9]9G+QZ:Epq&)-VHM%R,1<teq<<pAcr@</3F1%V_OZK8,&5^:mAJfN@N6%>F(ZJhJ_p_V/70G)R6?,A:MtB9f=EZT^EKUG9iVKG%n#+aTgeFbW;bk/itV8K^PW]>FGUE7e32V^,i:4po#kf&i^]tkV./&ebE]N(^b11fY,@80t^mZb_A[(><T3Rhf)0T(+b+=Z&[3Bsm+Ym[BdRsJ#EFd(>CYr@P^@b@@ai9@bOa6q/fCfPHA.Y^0=H+N]q86H)J.J#s;i^F]#saK>Aj]X)lJECF4o<[YCQt.:ibW)[NJi@tSO<e0/nqI8O?/Ur5:-0:S>2ZiOSm%jbOfeoUJBpppj%m/fY[-Es-H_CGM#)^3qj_0L=a2jr<I5S4ks0@d6qC+tBWcEO1mq.#4dWoASosr&5C%bSCTS)cfS42PAt-O0%I2((Xf8WUkqNjc7Nog>h2)/lD@gg9]qZ-SRahkVQo3,a<;3eA(lm[lY-KK4&OYFcSt@6igUn@6^2lrsk=qFn4g4i?&o@t8;eWO0UknH:]T0<gJf+:0GZg+@nM4ro4A)9(GY:)^?HiH=t-5d.:D2G:L=fmeetD_^ts?tKU4/l_[==NgT%QCgd<MG5-@jK=DocB2neCR(sG&S=%^j39G#(ZgOsQP<(g,F8<VgU20)XsDJ.[(tdlgW5RZjXn/(WNLYqOn9en/To;,.bWRTX,4T;t-Hd9lU:RaF?lRf@QQMP+FNU]RHc2R92ErN@Is4ZSXs0N%&((^.8,9JnJpC3+YUJ/hIF-E7QM9Nge0oj+#.QXMKB&Hj);-c<)X91gT]pCf(6^Mh+2ca(Mt><SeJt)#;+-B#[loVPg5d#oTAj]rf2E9V2IdSnZFcrJ)s/T&U%t1i_MYW^EUkKnS7WIUYPK(Tf@7%J1o^Q#W29rr>TLlE-=N_O&8PjNF<&<922HqJf,0@:>ih)QHs[()(IomQOIqPg?l])Yc4-GK-g[XkHLZ^/YD/lVm@a5IS0n#21cQBW9]+C.6QLSV)l.s2i@r(Cb4pP-3iY1sJ9B]rI2Q&lI3BloHdc4BJHTZko3%#Rm95OVeH9V@KRc@%3?Y^.,QUfL=@b.e.#2Z]MCp#(.b4T5GXr35fisM^WOHBcoY1g^4G3eI.enXqqG1n%KoHKCe)8IsS^]#AYdkApPp",
+    "BX_P?&>3a^tHl%%]8?N]+tOVC&GnYNG9mbo=bNboSH??ZgHkn5t?fD&EMH@/dontI+.Q@97ac9YAgQ]iFfXLl&Bml4HF>%aZjEt4<X#3VOJD>bnOL#WXb6@7t=Gh76bCOD_J>a#PF#+Gm8^0pl=&0dU)D7;7LURKLG1HplEr:]%sSNHq.q/MGQWMkr.D83W97tG,frJIbkUAWRqXn<Elc)V9RMYECq26La:1(GB@5cl>+4j<CXc))LX^Rh0(6_T..%@f=&pOd%nd--i.t43TKinlX#oq[dZ#P1;R]T;bVd[6M>SVJ0p/8)Cm-#34d>:WG%31LP.I>mUYiknnP)&(Z-8qGTo5GOI+9[e(JX2DSYIXYqBLE^18X)OAmgt;tC9?_76%XX((GYK7)L=fmr%mCh=Kg6Z+a4j5ZIYE<UbRCiGPq^t0_qK_:DGGbKfSHJTJEUbQs2<3J]b@/Sq=2(U=//@ij3i9tqZlD@YLMTeqAI05XOdn2&/oER@OW6rh<%&hT%I8pJpUZPP@]XeZH<R;K5bq537,Qmm7?dtI.O&bF5%d[Ge^M:822pq-Km<%e&1AT9Ol__i&j&XX[C-He2[hIIKB#[GH+A<3[d&;NVt.1UL52FO=_ohp,;W]1[5/r-?M;TJ31%i@6cIhH<lGb.bgKg+#6%(+ssb_:0ORT+WqSW>0W6HD@1(#7hhF-sNb@gB2br2O?DX2X=Kte6nB8smWN_1+<%EO(2bQRAe9dZttHg/MleXDm^Z^WM2bq>[idM@4gZ<s18%Fn0T1:XUKr)4Ir%hY2GSU1&9T_f(?C+brH3OZOpP.,r6Y)V85,80dZeE-WM&<lFM-5.N_hqZN=cCC9%o/rrs,-aY6)s/,aORR/cMr^7MrB:OI6L8sE^3E8mK[K@6%amo6q6p@I93DXE(4@^k/c2>tbAR,r_UoP&.>,M,DoQTP5oFZ]9;OAjp^WU8,EXd]]F2O#GC;0=b3LKCW0:sR=2A=)q-nBk;iIQ6=Me:&H4Qt%6cl2B.Z<QV]H>HLg:#g[UF+6Lj?V1oB_A^p8VSAd,&.%Z=^>?sMYYdILllJ>/[,1>VI+N8]@e+ALM+f(-EI7H>Zn)h4[VTHgtSsZ7q^#;;5t>Xst;30SQ.jj<2gd;OaL-jVDbsDK?fgD)b_@_8R__%@&G0Bn;dJtV1^rca)>m=cOKVqHeklaWVm6pd^U@KoP?I16^6l9I)U#a<#5KegtIBhhU+YkYo+joq3n(=%l_rdTIFES@Vgp2pEFYPbgQ;8/Q1pID[bOjf8&<#ge4AY;rV5GlkBTb.3dCn0(KS/3?PT)m<j]O1V##1VHEiR3FO4b%RRTUl+lA[<W7f6Es:(Jr)8%CeSFco0Pkl_iS[,(lpjNsO:(1Vn&[YI6b9=#TK^#1_kbCMAATS8%(dits:)&K,a&LI71-97]M<0?Ijo?MTC1#?:(s-FSPl4d/@:G-kaBnYar@2ZjQg1I:T0/bhn6HLk5KqQ]HZ2(nfa#A._rW8itU?gg#gbTL/)?qhcM0E@<LOnCT%X-Mb1?HTPD78T[+2#U4rlpn?gqb0AL_p5@kFOP2VKn#mEc=e@7VT3fc5&VJ7]#rt37Q77:jH8S:lBJjFmonle9q0LNiBKUA6f_DM4l%lKdMT:S3F^cKiRfrca?k+<F_Z5/RTd.Rtm%r)RlBRa;f[]TTBoE1NohYf2=XO&S5SnU)E]pW#LJI1G)S6g3J9t?L649.)Z,ghb]&m=/>RKo]k(3]j?XDLk&:D(Sic?n+I2rl:BL@t<G2<G72pgKjN(<1&ItLKVLB6ikgHTfVradVQh#&Qe;FpA7ee:4E%6GBOMLEKZ+pBK&Z&Fp9[dp5Z:&LYlYOIMhEq4c89ZHk8QB-7EGFre#P9emLQGMXp/oB[VNV17OmVo[pkiOirS>Za+U7C1he00,O-fi_Tko.91-<3j>c=3B2C&X+_kNV?S)6i56NXI2ah+)UVNGt<YKVr+#(.Fg><c8+7AMQIcLiqINhE+VbRRfZ>dK;oT@3CX)Jpa[iHk^-N03MTPbD7+aDJAU#BniqsXo)?m=DB3&;.Q9bd#e;Me>Ra(]Wf4[^>?gBZ;2)4,bkN-ZgbKc[V8+P@[iWU+0LJE8(=K79V/tBXTJSRhBSr7b7/#lVh;)C07-2@Zlq6<7/LUl0ZJkG[Bnpbs-87[.2WU;)#m4PlT+IC43M=2gL)j=ShMF/&aLI52lVsSXt]he?MD#8I%e?G=[H=??_k/[&rgIkcCJ:C;o?@e.Pd6XDtW[G7oM.?F[</_f+8Z8ALp@W+):cZoMhAX]Ok<3JQYs=?STL(aFf?-ib19^Q7N[aco6,GaeCY@eF:h<ggW<m<lHDF8i5_1T6__^%jEJnf(6@J8.HBY^ol7)O]WCfDnX3gnZWkO2DPcXUo(V-(@eR+a>,Xn(]KQ4.j2PWil,)AI6;hdGhqdB@2ppEERdI&ET)MGeaIl>[%jj6&IgasQN#]+XRe=gBheY_PUr^YmV@<NhP#_iHqlCHh588T5GF@P,[hrSNn<[].W+-:H+l9GS#/T^RUd>cXmJ3A1aS;)R.HUIRUlgL=dMFR<MY3[=e%IOM?cW.1kN%KZ6)[N&A&ONAp/2??1/2jOb5<kJ:R87nJ_(Hodei_a?;s+01Fi<8:<eJOc1]=+(Z?G(oDLsF53aBbdJ+]ps#4N_2DDtLgia+sZ)q=nCM>rX1A6gYkd7bO>Fjd7gr-&2s2FP4o+&9tUCQ%a[laP;&scZX",
+  ];
+  const table_q: string[] = [
+    "B5^URJH?2M#SHl1QgK.MbNC[X+5eA2X>CHaPB;OZr/B;=i0Gs#@fmWd66H7Nf<SoKBo_%M&(6c[Uc]hZ<qTaD5B9-s)9aQ6agCV8-/TZ1^k9o9Fo0oU#aa(3G<pGs-.mXn;G;;=VJ/DPN[sAmWH7aA6?Hsj&UXi,BX4Y_i4c>&q(RmU<b+-JZoT8I_>9OB7?1fSjY+ZAi4%a-)>BA,n<BdBGNFp7r7Ao-J<>b_?[(4K&Vp4(Ib=@EDU&XPSOZU7N@8a,V4BF8Pfb)Cpb+#lDD1lb-(gpq]LleSb@cl(NHk//T(CRFmi5o]2^a^Y8Klci+lKc2>IP[1V7G+,(<MA8iphm9+2bZ?CC/WKh<)YFJDfC+D+KsajR6l?+BJHN33m[36Zl:VH/)@:d>DGISCK;/d&o6Z2Q4ra9dH+^0,3aI7sp@iMkcb-m_a(0&9/=GXsKjei3;3/7B/E8a;C3TYNK7%_=nZaBAr^HJZqN-,E&mrO8m7-LaEdo(q/<54)<8+ns@MGcDUrEl7kZU)2SRPT7Ln]s[Z079p.=pcCpEmRVVi>5EUseoBjpoiagd:kA&nZGK1fY@^+XhI[O6gsBi8(/^k;.F1Q%QOg4#1sfb:h@]8@/o+M0f[CFk:<?-WQ;?6@Z9c%IOM:^l@N:A&#RQKo7,1ns4JDCgp.k=Fpo584g&NF1+%=EkZZ]MsI4PkD7.1R-#+=?(diS=^W.@9LFfK]oQfdD2a(4d^6^NFmqi-]J0/EaQai)NRq??U6ggLgGQCm?dbqR_E^D@91iQ?,)VrJP6?aDDK%ERGN&@?;8VR;+;EoK6l^J:r:YmEmLh1/_ds(6QJec_1sC7W[1n]MVjasI(FiDInIqEf[dCiZW4YqD;csB1^OXsO^MokXPWMc4r#f^[c+mHoV)GPoK@k3=(Y4MCR,%4]0Z-AfKXUb>6f/K;@(5&<Mq/r6hL@ia5Z_#0%=+(#N6KI17SKfWKUo0Aq#9WD[qM:=NiIZjr9eDS7VR.^MWBaBC85-c?)dYBb5SNdPPRi9qp;?jsp)0O^omW;Jd&ITe&1Vp)fV6kbZ?>+],I;8@[.KAh@03:S+r7Fj9P#UUcK43YFNQ)XnI-WDe(NFd@U@hqFe>Yn)sl=THe>EEf,IX)<RDqMm_f:THknBGd-J.dE_#-jYrlIDoicmR/59YOi_%S+-H,oY4lr1OB)_iIc8ISbM%_,7b,)._snn/Gf56UC=),X5?61WkhRg(MW,oGK:8+]WLL<qOVn+a@_b@2n#D+jc0BQX9AXIVhl3FBYrkF%>p<[)b(/NK%&3@Y^)/k#O2OETP=?)9,5Jb0(?<lZ(GZ#D3_qOU4JC-YDVVK(VkI/?NqM)j1=dQ[qh[pPifT3@?fUa;>5O@nC(a-jiMpK6WBq4rk;Mph?r-ba0^CVkMXsZMrEdGWJofA@D.kCT0c/S07sF?2e1&sTKEe85eqD%/eU^X]YGH#.SN/826oX)+ZnjdSq<=piSK@IV^)a<fmAjY,4aETk2M,kVqHqIaKeg)^iIk_=S.@bN-p3Q;PQPmBhp/_k9V5+f1_Eq5A?NJ1/CWRn:6aVDY6s%4_lFZ1MP&3ld.M)4sdoQqIP_Hq.UT;iZ?I:<O0U2?:WHr0>;V=_3WNN5VSK(I]hDccZEdqUSY^#)1BJ?f>WVgG:Tf^p%DD662H5.0XnLigkQX062aI-9Lh:kNYE=&57J4SgckWq[l;55Lsa9g<j-Q<KMjq5e5&UbZE[b^sI]/[/hB;h-FZMR]4MJ2IT)<UJK>crD7UVO:G_gbrIrC_K]s<VC^12W/k+V(_I-J?E_MDTm1kac<ZOQk?H4Xk%JcCpJ+JbZ,jVkY0[s?CHn7]&<JBS14.Y?&TeaE0BBKB_o+Q.+L]34q<n/f1]RWleRVAnqZ?ZhD2YkQ#:6OWOQ#3A)kO+@^lW#XLLr%_&BS40VR_<>G&H5,q4#G&B9XpaJk9T:=q.kkr>2h,XWRrc)I?+)c[d2jQk[miQmgbXNM(1CLOn^^KN@W>;?#=RmVZ9&scBJoH+]fQ0>THGK[7XEj&?U-O:lbF3O)2QK9XNZbVW/Eigf-HiG_sXgR7oAE#UTU]?qdCQZe1MJo,X.[&^PGB<]0b)V8Frq+gG=iDAWZWKJ@iFE9I;X^qWo2#^#FcMgGJS/2&iKENEYB2gNc-?[=JP4hPF&eBfO@AYT38>+c_O%(-NA8)B)-S>3T720-T(@seOsn(qQq)Q9^O?]@Qgmd7rOBNZi;FcZf;YKEolQP6hkRsfBV3=asXMD7Eg5abCm(0W?CMU_k&B4h%I51)Y4lS_7cG;;ZH=VnZD]Zd?m@b(B3P,(6+D,J5Pa(eP%^ebWhmGROV<aVjCeAEj7Ui>MD1@rOGV?E>fEEdbb@:Zc7BqU/_cSTpW,E<[+VD.-K]Ln-TcZjLe%kLAYf&@d3To%d=.DQ9SS_^+eB5kakK3T>iT1MZ+,f=R<3i6O&-DE_bnT<W3XNR2HEc[O0hapX+VQ1_0kTPk0#:7g]mWXa)UHYkqIUi1a^p/@1dBc0K+?HVJSLpF&=[cFXVf6f0VUZ2YNf&T::k7H/Sf?nhq?_Gd8MK1%pg,=jKlUn3+.lTH:gqL.Y(&@&C7-biYOl_BB/Q9i<Do,#jmXp5JK:qKT?_FG-<5[6ok45Sq(-.ocHD/5:J34&_3J5aCpj(-N%9YE:GofUPM5KNS<T:DHR.%kp2MT6_&8",
+    "P5M@5UWCM/j%YPSrh.K685-8Xsk1;/(JPp8_=amm#8]3<%_gcJ<;Yng(i5A_%,10qfe1+@KHf7+h&X,cPQ4+sh#,N<pQAB;ZG:ho:l%3TZd&-O2lA<O0F>:Q<VhVdf-?RVBrj+3>+BVK@1a?GU1UXSO]78AIpm,L%aF3)DNmrepGI5mjlThB@PPo>i;i^J3Gl&=^0,8pFBJ00(@iM^1b&))&)Fg8=TeaMD/+q<oYKgF<p@jKosqOGVpo0s1Ae)%Ss?O#KYkc@QC55T>4-(L-c#;5;M]8MS8g06T9/:oL-eCo+P44GgF[R:kYK#WIGF<3DW[qE@%+>%6hAII&CT?(=B_I&G)i#g)_JP1p0fFJX9Xa;+#8pC84sDA8@H>;O%lda9&Dj?bKB]f?JS)5k;1I/^K]XTIX.R+KlmTHJ)ZDF[NH)<0?OraD4RjFg&O]P]dEZL^mSJ+]A54YJrS0j&=c.(=N]/q%jgI0j/i3:,V9csNchb4C=%UAK0?^N:/HgO?)h<QR;#O5L462oR7I>M>@Yq^R2eZZ[#q,-<0(ZVq^3RRW.DVk]N3Z,iLSBdo7.iBK-XAqVp3DFG1Q^i_qMqKJH4-E/c&@nVVdf-8cXB/nqSQ7HZQf=h0nrU;D822fg,X4E?IYUVUCF6[WX/]9TY)ddeM6)lh@U/UMdBL<RC%E.p16qJO#0=Z5;MojkTI3cIlef9+K@e8lrhI1c?SYHi<ZL:JM]&Vh-Ap+%T;4<D.ormXIToH%J8+Z66<W2KLE&2&>@Y;.C(W4@2=W2p]l8oG2KoH]bmpLW?_sd^n+QfnT^7&]S)m]4A?fVs%+Z3C8aJh4cjLJa=>hr5TBdbAjk/.O8C%5j_sdSWX/^X+lGbX<6mglFm6?j]>GLK0X4C4/6RFQR3J?1f)]pKf@3kC=B,fA0V;FmBVd-3K6Ia4c=6[Dli[(@i^1]XCE.j3WpbJJ9IrgNa,V>S<o9oRK33PY;/d.mU<(rk%@C_0.#NMWTRV%JD97BQBUo<h%En84@#6Z1/.hL3e1LIkmkQb%InHh^hJLaHIfEYNnq)k^Vp%gc:OfPcVjpk,QmIR4c52fp+gN)o?7Ik]pRsZU)fmhp^pR7]7r>m%XTYan,=XAX?4.I0Ns1I+d.9IIb8<r;RDKbDfEYgB>rjVICUVap[OU;l&hZEbp8-,R2/,)lF>Z8@XnsB/Tmc^;I^6qEGGeHNf<hTkT1@n)6iNXC7jJ>nQ^RkdoEDC%?7Af:WGA.qHnl)]j7nBc.AO3HC1g7YV>3sQ^npfI+pGZ5f9;SFhaHhoiN<c?mpPa&3PCW2VK?>m0Oc+>IPJ%J1(lSf,Y1TR&;iVN]ULK.eZ4)9<R(k]G9[hJIl[hJPH+AhMK.[c-pe?sqGS#=@)sDp#T-rT&e5COn1<,6hT[9fnel#TndccXMMpi-L^MAg[ThOG;CS[[dcW].RE>35jlL_c^=/4U.]Q&kJB^3P,ejidhJHgcNB;:f(CP44Yo<[X]spb6RLL>fYiH0kWmG5F<S95T4pMY7cB-(pX)R=d&j0i+q_T-e-Cga)KjFj%CO#Pgqr>s<&TFhM48E<&K-lmGHkR[9rpOK,Db2m59(WLI=W3W=;+e+Hq+#C<lsake=ac(a06F(qpAN%?bn+QE7j::R+P7J9:HkO#NOBZZjmM[@VqfY(##U:rnc(HRXk-<M]h]0[4)D-^LG1_OLc(D)2gHZ%Bf=Vd]pPO&X%GK5T_NUhnikn9+SdL?B[@BHKG;A3-o%gaWMloebBca;lF8AYL1e?@c9hIm);,2ibkL:ANsa82rN%mTWbAjPVksIOqNS/E4g;=i:@d&Nlg+_fLa)^-#L2fh)Gp+qK1=bT]Qod?EdkN%N]i&0+6EOiCeT?p-dAR9l,L+h@oWA5/XE=QJ9)f]3&bpj[08AURI0E[jQh4fc1i;UFbbD(Y3_Td;1DoNYKe_/hs[E7MUH;fWlE;,[8iJJ&%Fln=P.Sh#+VOMc5gC[o(1,Gq11JG2MFi8S7@Q98:d7I:%hcnYnr_)lqfiET%moLs,<>^f.Kin&J-[r^%SjA,FG2X-STN=%,:EpP7s4qARF;2dZSi:=9I:UeQ=),Xkb&RYO;AWH^E6WsnNJgs;0%,_8Mj9ol.sbK2o8#6hIdi9(s4(3f%+^PANdi]?a6DJlXLG.6L#iAPH-iUDe:V+fI&#i,eGLq0(>?R0h-6oVbFNQCJmSA(lk0+<l)3[g2o#]V5gPDA)4Yr)Y,mR_oP%6Q+#SDJ#elD-:__K-AY+)IpeG1>?n@g^2,Mi5VcH++5h+a1HK[UrCi+2V)Np,)9.%5NeVnE12Vmfn3>DR2hXq%dnEar+ihP<%peBZ]+62S.a0=iBD?VJ%Pds/g.gT^kH]V[2L+9TQj09ST2IDbnZ77kRMogL-I7j0Qdi)P_SUmf:.63^eC3/pg;j/]jIM6i?c%n)j_o%W<KQ]RrQV?1NO,lWjC4)Fmq+.7:3P9Br;ZOEPXGZ8/&4AbnH24#N_+=^Z<-oHI)^n4mbqY=9SOa+EPPT;A37B_YA+:N(7+^_]p.OO8%.ir,FKpUsi1Cs3Z1kW2^_s(or^?J%BXPib0G=--nE@b2G)Q/K=SHFj;QjD0h=bBaTk(M+eKe(HTWW>.I@V<nkXsGh0a#L=&[U%KSpcYDQ1k0nk3B/Z)L3L>EKiqL9]lJUBgI,X[:oVU-%:qp1-#Bg+SQBIIV:67H",
+  ];
+  const table_r: string[] = [
+    "9@==F&2#bMY,5#^Hg]ob1oF236U.cI-_Jr]15gX9?Y#5kI#Sd8Ul#6W+B0#UM9MCA&qA,fRlZhbZKjeV[Yo9AO-RX+?fgeT7UIL]+5^39pBiV<l;6Q?qE,@9(^OPSMq1ek7,[5_Dl#6#7Lg]=lL8?pIkPL=Se7+?[Vo0Nl7.AmqZ:&.dci>D+34J.H@RAWXV/oQiq+H7Lm5;iebp))7+??T=:YTX,MVA;rT]<#D>+;GR0^nNE4)T5=GX[Vp2M;I3XTJ&gNS+2L%1FeL?/rK.4W&_GK;g=ea>)6hj#5O(h.V;[Y6VOHai>;QXndTrGU]9WbHIk<NA)>U%34%mUM<;f9S=%:/EN;#_h)a_mMhA_4_ik%Z6cD&36LI<mdfhC.538rN#=(;SePB(%?dHqV)XlmgWnf3.H<]9;@Dq@G3B(&d=.DKg6bYkO%l5KIL%K;MjYr:C>h>#00h@I1B0Or8jl:(2^27g1.%qc<Qe:YooV:%PIT2Q1WaRZ5@hbDrL/B+,dGg3XC_OU/1#%DDN4/8(62:YF2&aU5)Do&lZ7BX0WoqR%88@CE)RZ<5]I2h1=L7nmgoT&WCPRC.qhr%#R?^)RmVB/N8qijg=YHi_2S=>_cnfUSGQT5/007QOUkgd^R:UM?,<[^GgO_6TTHjSiaOinC:7=6p&&,+gB[6EnUKp6)NAoK2Y2BLfF4[PGeH7AICA8@lE@oUoZJa4b#1MnQ,>CC)VYZ_=+:dfphU])o>4;O<dbghN-A,eWOajK24C^---i5RZOXk/f(1Rap-N3:F0cOP-jXceKP+%nPNOVo&qp(o3T%,WTW7_Ai^ReRLpY@8>E9&BZiplpfj)^J.Z6XdmfGVa+7>KopZOgJ^TGeb=-e@E4q6P^Z65Z,<)6I()TplcFTf@HO0-Imb84W65E?m=(M=c=@SGDFZF<G4g/<ri:G/k0Ufki?R@QC?%%iS#m&cp0_cNRD0^]]9j&e>mY?Yq(8CV:._8Eh_KG4N[iS4d9N,NiA1g(NZUX?W5iD7PUYf1gT,H:P[+90,Z.1dPn4DHS/(^AaSE,(SArF]0A;,NMX5]q]8XNHamKo?.pdnWY).i5_Ai%-0#%NN8hV/:lC683Ppm%/?HV8]qo3lCePJ,Udf,31k8jO6>Zf99R?HkkfpI#4k@]^SGT4)DKE=127]/f(pN-KZcZ>QC1EX@d0^mK5OKk,NRcP65pRO9HT=?0qOfGML[E/B2#dePdYR.8ZH?P_)M,ocjXq4@I/np,7Xqnrf@LSl,O165<Lm(glo#;+-@X0Y_]Zp,XR63B1EK2U+[=BI%(@VQ%kO3[4b,q@,nB.U/]E:i+6XrN)RdaFrApYeGHCRMo&MpcmphH>6Y(aq#=a.#/U0UPTd/S+gYc;kOWDCEIHrhpm6XZWE/ER1GFmp69cfb;NY.W9YemQ3J2Pg]c_mdIl.&WVbp8J2pZVrAfSN6CKeS1/U>510Gr?/8-.fP_SF>X@,NY<IXnO)2MITU6+Yk@N)6jejercd22OCmdD8G8I0^_(83IV[;.-G=PmVn2?=g%NfL/B1r7Q.,[1FlE1657;&7cNrSon^o^-Z@<OR?%.QgP8dbJV7-iMHeYS1N9KU56aS4,oYP#GEgADb#MRT2g]MgWFDa;_[UB/Y2gD0/8qHiHdfKf1])+5k>8HDJFk%<=U7rTp1Fb02H1BGU>/(@#-0Gn;F-)OjGS>8268)mrP-[n0S5DHh<GM&:;_,OO.5O7]7HVQAH[Y43I_JCRO/_Ca?e4;SRFd_&rJlA&N<Kc6Z;(o57/bNp+p.8Q9N#J6k0b7r1&)2D/SrAQYrL#[j-%dbIFK[9e[c3SbWK)-PYh8&c8W?p>/]LIeNVZPHY.%6C[Nm=WkYK9]clGeD80i0.3eZ#%0Rk]FZRf(:bVX@DRS8TpNlcdmG?SOT<TQLLAcKZ^U<]=d#>^29a]()neKhGQQ3;;RPSL%10M8)jeBlL9DpG_mXV[ZFJKBn#kF;ln^5f_Lj<0_L?3Xd^CdmbF3RF,_-anR(Z=rMY-Vg>3Xk1?oAZ/=7&)@VYN4](gqj2YZ5mn0a[@,b<RZ4Tjl7(F&-Rg9:Y17.H,]77-XjVY_BAW^_)i;;<<aej3l=DElk=)?^H0.V,SX>fC+U37=NX9oqlXL9XBgqF=mj;N%#W[T4cHVU?Y8[2ZfIq=VJU<pMk+oBJ@FP[(AViB6XZhKil0Z;lPSO7mDZ#4(SR5Hq#ScL@EaO.BUBWop+@TZ=lk?-O.?Y(#M7D,I-6(i0V(.4#=.J.AeWM%aU->E>I(U6ng,?G&[]+j=rFVl(mhC-ppXBB]m&eVq=R..d%13^k?e,25HI@q(<&oa>Men-&l5UhrXH8hCI6E5YK+&pPB=r&-f>46nE6(&cbO4g.9%-aPr);f#qGmFr4rA;QMg9Up930A8U+egQ#J5Z^E>cG8Q@bo:@1Ch[(g)4+.ai4YS0(fOM:@:6q1ogSR17%&OGL14n^K/npJ-YmZR5A,XB2Z4W6/rb0&5cL(.0Apf%](41ok1f:T==c@SLePeW?MDkSZ.21F3&Ya/53S^Z8k@oK.(p2g+FNrQYi/m9_Q%/T&7-:.V0E@2q;coa5C/;h8-+^PD2L-?C+5749W5H%CkF?NSJ:[5,MKjYc<p36cfH9BrG6n(HGWaAR<E=?,%bN_blhk4IB",
+    "qQUXm(g,^h6]#+6=0GO53bc@#L:QU0&b+[9b4(/e)3flo8i7q^p,fM-r+<m8PB-TY?k3L.O[/X4e4:O&i#9#k0#M%FKEpdR:af)D6iHVhWM4Gm%C2N9Gf)(p]Y)+)LMB5fF,;nfC.k>901N5--nOfpq6=:YHa<]5:d;l-b</FZBF:V=lTnV-&Ec01/BO<oB#IrZWdU#VkEJ8(%^3G)>SVEO6.PLWFBU4c_=c(man47NaGGeA6)@3IH5UfY?fiI,i-IUU^j_(+PY/6>l8c(DRFOH1I[gY/ld:lhV)+37T,d.m%CibEC:DBa1PC#&Qf0f:Tc_0>MU@Q:9RFLmq:0-,E&bC&3_DQe@+>/mC]7MR(<iOg;<C,q0bV0%b<gC0Fj5p37D#S#NRVZhHVHBp1WbG[_Iq/XK+fll,1>L+.h#5Q(GiOWFdo,g<Hq_DkK8%o?hONj&N%kZ&OY@K;f^-hAb0l<pR__HlpRH5)c0pJ-AhmH^+48^L=H0Fa1YG1_S3/rcl97dD#1;hF8Xg=jgdP.%#7AdISMqnf#>ebGbI@rQ=573b5SZ]j,h<dp1lT.KJUVdqI+KSkh@;Tnd@>+RehlP%1ZaDZ]XVS3Y<-Y=)dP4_(g+#NRogBYYLC71d3kLK&7AeYJrELER<Xl._L))DgA_b(@)DAnVFN;+#pE;3i9qPQ3<5GodT3kK&hldLH;O.;ONg])G/_Nf0cO=V=7oO@cT##=mqa>P7:l>IlU8&-jccA<eaJqk>kXXF=V^CGX_KPofpRnRPG@-;FSARg6nNQXZNc>>HOB/+V8ki+?%7YpC9<r/#kq1e>[T=ZPB:jT8YanS64(F,aN^&&jikJ[>+.jfVF;2&/O6SIlN]=EPpZ=O11QK6&aR9<gU;P),3/ZYbP)@</V2:bBMD)po(,GR@5nQN027nAiV1=7>D020%kfTgIZFkCR()2j?06kl;7XMTS,]kH0knl8J@Kq.@[ErAhLX@oD1p#ONi<2W5&GC/]L:A4c,dU,Wno1BXD08OD:4cgdkDTMlY6TN56Z87V2YbF2Urh2acLOVS,#daL0#(N:l7SI^/-XSm(P1VVZ,LcMe@<-UU2/%5>#F@(8dW]Zb#[SO4I9:AH&LHN3F6^dj]&KFFfFU5LmheYdMFO]%fH27-oq:?^Y%;7YY21@]9L@j,R[oc[]Qe7#j98fSK6>:_UgWG[3Bn.V%:74DO<pM]oeeYZ:1IOJrWi@PB1C<pdW:PYP1JJ)Zhd6iI1pT&E?-mk^pDSW;U74Td8h,In8cKL.RSI:mX)^0Q[E_]qMe]L8C%onIF8k1/9W1?c/G)<hqnX,&XU8BogPn&Wpe[1+[d?RbZ,]fAqrZ?NKP=fE2O_n>1jVHMgp=(_=]:;LDif;^<gI6UlK?I4.3oT#D^d+EnkGe6]U3CJ1;:Y0#%^P&akOO4g2+7=^<M_9FJIKBARYJeA(ESj,crWdj;.Jb_eGkj7,i7d0@M2?.LT^&82F]WjM=N05<=ZK2<fCE-gajTj=CBi=SFdq:=RMZ6DK2m^%NYD^h+=VLF_&6(PF362Shg:2oRP)oTKO.e9[TX37ZVf#R4#9r&YYQ^XLRlE]<iMC:p,3pE8-%0imNSj.,Tq/a_)4:IBpKZR>=J;9%EB8Sh<E^6^++SW@Y/Y1MpTI0H0c7irOngBdYZBebjL08M0cG0</rEFEc=D_;0HF?0>MqmWaF,dOJD9<0]io8X1AlhU=nX?;S4KUG5NG+lNWkeR[.RdTUfm2cak:P^F495o&-=^c2cLgjcbAToSqMWo>ie?eRP,rPXf#TD--Fmph;Z+4831X#NZi1^aLXccKJ4059CWf8%+=qAdgB5,_A9.lI@m(Cl;=hCS/hq2gM^]3i#U@:kJT%%>JV<>BaZ.TgC&EbID5R,q)[HcTae0DoB^:14BTjHrEa+&L3#gYk0VI:hW7^[^<rfn[OJ9Y-WY:Ma,[</FFKCb1EZ1.G1Jal4I1iF[mjW=m<(II8Io(TPPC63EWaOo%F3190.BN;LQnA&C8gkFjjJJdg?r%@P/Bi[T1Nd>j/JAa0hYcQJX(-hD/WcpRa&Xl;J&<(rY&/87cA.(/EOd&911VLRBTUbBfT+YIPd>JBk)H6pV<(c/,0%<Mbn/:I^eZBaeoMQ?q&]ncghl^LMp.S8[0[q<XF9(N<G]9dBOTl=ZZegi_W9b-937^i(c]Qb4]iASJRmK61XPaCFr(>rQhUQOh]6(a_nigF0/)Wk#_WmTFKXX52g=JB=-.jfb2Y>YGrE69RilYr2Y4a<TS)h#Elr;Fd1kA0H]VKli+/QmSMaUW#]R04NWTFb1@8&%@UaEWU=hKIoJa@]kR0IkVQO&Qf3Xpq:q0DF(g.1Ahd56^T/mB)-%K0-F5)c>&K7p0BceRYSe_=_N%Q7QDVP7ZO>7e/2E3/(+Q<9Q9)DHIpOCbkEj&0rQ8iNTUqq/k@JC_iLdV?oTer5iO,<;^ZA62O7jpGhGrG8%]%ITN/>nFH._7-.O2Y:Tj&fAhdMeMN3kT&,=W=iF#N@7;]Nf[(:P:hD=#Y%O9<BY_F,>BYkACQO0^cc=cn[%4nEVmP:a98c_1UDn_Q=Bim@5lb-VDE;D1Q>6mD;CT&V#S%?K0+3QV^ef^jY2X%LMn_VI^g)XInfa@16V]XkcqI5JBE@/h6.SLM%UW6BR.+^",
+  ];
+  const table_s: string[] = [
+    "an(@,]=<Q;^^bEK/O]U^O1pl..5ZfPi[AeP.Sn#NqN?fS+=6X3kNeJPUqH/FrY?6M/76g/Y^7r:%QdQMR:0b<6GlJS-9ZlO9SLGAbCN@67f(j3j/1D+W&O5LP2e_?f%k5kE>h9:O:ri^dAT[jUlH8ZXb%33G9pqg)<j&K+-mb9R_3K7RK%GhC[0J^?MULN/VVR/7#5-bjFZ7Z:+B,g4(C-@Sb?>o&3mfpmfeZ+_bJ8[>>4D-K4:JWALD&.^NDcoAchbng3^]:UHa1NOnZ:_UXR:ceMZYqWAn-oW<2V[[LKZPdi]@Ekm2T2X2-^fq<lUR&7hj;q00=5UD.GYm#Wb_7cZYZTpD.5bb3GQLj>pkX+3d^G0Ae5%60@Pb(^K%li/GI[4]J)fN/JV2IOCa&@G_DqcE8BGUCM[aaQS0E8aB>pb(q0=h<Sb4.K2VrmqSli=S6rAcE[?M&NpGejD=e7T21HYe94f&Fple=P?2A[=nKV8K%6In)?7=C0Z3=ZK2Bm-=]_pc[lSe3XVgO]L234N1rUD,gU5o7EW5l/hLcJhf;nqe/)RP>pqoDQ%C;E0>q>OMh.meg.9>GG4N1[a,ni>-4+Ch63bC%:+QN)fT6Xkq^;S>VA9H8b>Zh6j&#F2n>k<klgQ&nRfqF0,FNPi&Qkf54#WCF:<.dXVYlb;pcSg%dLoQl=mo-9k49,r)L?rmC[((9b5mlYaQi=ph9168)e:AHM.SX9ihHkd./=3B_pD&pDJA/NW0C%#B-hUJ,>1-)-)kRbMq3X3J/2cGh;=]R@]l44LjDaC8h,U@QXHOoP,O_?]Iljc&E(5=_&Z.%i2B.e66d^2%<d8rii>4mN^;U4OY(AUhEL#/-5[[:b%+L]#;7B<TI5O]WlUFrbNEM-1GbX@R_1G]f0_ZA1Ajea6h%r]W+6oD1#oqkAANf[X>4UDCXP7EX%NA76.1d-NA@fU0==4JLF.%[@gcC-Se2<7X]1Ge62:k@+9J%Mi7EUmCKfFoED[P/EaOP3ZM7E+:MdBQR/k+lLj&qUoT9A]O=?B/LNh.H1qR.q@-7#?O<0b%>?e>3]kaQ[=VXoUAfKJG,@&=PbJQh1c)7>0DLq.7fM:PQe70PXNHkV]P;6Q<R-:HkF-2XbVOok(a0f6Ii=Ckk8Q]B]BP?N=J]i;YYGo[AEcYcG6CKc<LSMGgiNoEed&AQf1c;LM2H,DH2lM:f4[.GDJT39V@-KK8,A)e:q574Q%dEBV=SdbL8M>cmD^H1nXXAjc]?M@g%2&%Md9QkJoN9lTQFdf#>ckj]CngGNT_CQYV,SVZ@-Fpp&iEN6qW^U=:m0Sa_drVE+<rnO5R=2T:qhQ(J)<X1NG?NFMX[WXVU,BG[FYD1E%Oji7hQM9@ba];JV05+1cWChCa:>gKd2;]En:4S]rib;@l5Q/=k(X6Fmc=e9LiP@=l6Bm_a12%KT>hc(&[F///NY+3WgS5odJH2^r#UI%9PIc?YiEJ558M,:aD+BHqe:E3K0_hcACLcrWYC8k9C<)Cn1+eo2aZ0^Td@B/pRUg2-Lh06+(SQ%2pq>@G?)lfSeddMiG6hZV=?4kBq[:oPFCMCCpp,U523qBqKE>RomB/cIVhTQDD?=jF9X8Q:q)3/+fZNPK?#:p#f+pHeX>BT8/BO)BTgVb)TEB.P:ag%m2+V;i/lL7daGSTp[Aka^(dUG?]#I48DaVVUlAgfOJ-J-@6.81R)Q%Jf#,4mZlH4VZKcIhI#fl]0ZOX[4,dnQ__TgG&8S0qH01qd2b?K2)D3OBcHOY,;H/9>)8r_WK6:84M@-VYk=-.q,L[(A,<ZkY?Cf@_Cb;,cp][a.5UXT4ABVB#WG90]BdBC_C]Tnp3]1D/PJ<JJbQ8iMjn2e(0Rc?nUe^[Kh6jnC@G8iVY8j%=qBUcp5UNE#NIV1gafd(L.:&UJE:jrCY-EEDM=njkA,Hg#THn%mH<U_SO22_1;7S@O;Zq;lH40Pp<nAc>D>DVL)[QkJ:(h)9;J=O,rBj8_%Gm&Y<F75H8;P%rn#]gcr:<3)JISQ]cUGnDIDaH6InT/c,a7[J8F3TYXB@64&>I3RVii6:[r(6XHm4qB#(TDJ=X;Jqq(XbQNARrEqmjCIkf0heZZ2Q&>ARq:,ZH?Y)61ZkO.p.&hr0T]h?5dWkRd,;746+eVJG,m4BZISd:TWop_SXqmng&>2kkIYLWVMP-_Rk?KV:[;X>ll^pBG)4VK71)ljfda2UbpX]C9@);)CN-b2qpS,a#Q8VC_&6Yl6T&++i)jED_X[R[(Ia5Tao:c7(.a&_4QD&FAAl,fflPVa^7_f<^3aXjTFY@.E5JFVX6Uam#C9+K>J@/OMY,[OVJidBRnKiPL^U;jQdiMpTc+ka#JcK%m4iTC&g)3Z4hLlDe_p5ZH&l=)f5>e[KgofLe%ofMd^3M#rKf#1)5fB,FoHKLX4>(%N;A;mSU%R]-9dJo=TO,C_JBSG@%=L?..0m;)9TooT@,HeP^#YR:Q.GnQ/VFjSEDAQVS<bbdU]e<ZEfMeP16boc@19hdO600.M>hIhEn/[0f0>5^3JE7o(CDV8JBim_5eDdWaa#1EYq+)U6boM(3p>-#Ucn6ZXHVfGknA;mfrqVl9[_]ITDaP-a7Cl(1@BQ;Z9>eZ?q:Y@ljV_rS)&LX/0A::bB#Z8>)IW90Q@_",
+    "S@>I]?q.#e[JV1ZE0i1&K99gObT7(]JHrhf>V-RpF3i4Z,P2lQ)&&#ZkUn;7d#OZdpi%[;K-gI8p%67X89NWf4<OrBgL/bD;c9,AP4Vq;jMmG7Q4bb,8CC8:4SSU#7BFJH]:<Ff<hY6&agkMYbWf[4:L_(lTHMOpKf#mIZd_?Y=m##Y(61+6J;dJoo.K2_^kq2>OK@V.:/%T;J5b8eoZ+nYBFNNjOU.9[_f%^c&oNP:/=<oJB;ZadC^hc(8fcMk<gHpf?iO67.>YEB1Ma@&P[cZ%<&i69jhq8f6Gl#0..r]LUD)?GTUraR)JT+i#I1:R/b)IS%-87n&Z4-?EB227rmd+[C%Q+8.BC]b]?N69fPTSMW27M0o/C)nDYI>H/kA%brNp3=e5^-EJWA@L::?7BRqOe6C%acNrk/H<p,.KH&d3]g:[5^cqKo0;Ic[aM&MJA2@rJ8^m1_l(6R/)SZkL,Z-@[<#obrirTN?,?B(cfn;aG3H01Ue5.UOJ+l@Pkj;p##UXPX/V;#%2U5&JDm%[]HCmLiij:M_i@=Dlo.9ORk[3->^<ZZTlbcHm1r[#B-2:o,iaP4UjGXFnjclOLaC6;NeO)a>4=jb0p22Jpn]VJk;+b,_(<j2f,?AVXpiD_lR0%XO+J@,LV&4/)H@n0%-]<OdnR7Q88ZImWq=PmO2pG;6cY=S^L42BeHer+7@&2M0S8%e5i=XaO]R&?9c(rYB(UlO;VOXM_@PnP&41?lGaFNj[Tm?g%)c]_8L#l:gm9:?5c4<G_C1rphR+e0racW2b6,M)M2G=_S3o3HIFeGi(-@kg9ZO<bGAnn(mZ)YZP??-5BfLeNS03H12p[4PIHnOb)5+k20]/NRb8P3(LZ(D]Qo[9o_[13HNKe+F_Q@DHqK.P?Wn[05.HkPB%,(YA.#X=lD>S1)kRSW08,)2aDodXDmc;V5m]Y#Fj;d1p&.bc/#IfaZ)aMgCjqqfZ<U1F)5f&O[omefEfj5CZ<IHcnT0>i<hrBiF&Cna4fE8SqhEr-cQ)lnbQ0n?.^0ngLl(^3Y,aZ1J37pq;oLQQ/KFZG-QMPgA5c8er=3880Q#/&,ci7LGY4N+Z<R%DSZlT<gHo%3rbZ3:D4L=o[@q_<[iY9l.@&Z0Qko^<Y(C(dEMNX[fcorE4Zp:8d2BE&F<9^V81k3PN.ACd:2cMMDFTD@n9.T[T1DK/m=WQi%Z78EI0J<TAeQQ%=B+a0c[GE5I8A<bI?Q#8X;=ZFEc<D_XQ;?M%%JqiY32?mmCZ/qJVJd3LI<JQb3m9(@Yr409hhYQGY/JW[E;q9?Y<Jkj<@48eaq<R/>ACrWOrWH+A:58De^GV+=<nr(XOM0Z2/>.(7U+?l@)eTSpH?nOp&l0(S>((lJqJ,/9WB&J3pB@mj>nmSd[KfOT(=I(I<ESCG8DPUO%X3[o]6a/1^(7?@N4lG)#,,REJ54oe:<T[aOM>1m;dH8Pg-e9Q/lTI7BHWi1Z79D-=[>>/fq@qG,;gi;Kk%GE8N4pTi5>;9Llo;r=&U-^fY=9@;F)B[BhV6OC(YoCm+NpBW6nP?XJ?,AFmeIl_p@H4b+Oa2(O%)7h++AO3-j=oF2KpC.F2>V]hd]Y8R?-I4_._55DNl;DcN7ei-lZMo%k=FfmT:,Ao?TZI8jZ<LbimA+BfA]qqI&FlY+#g^f+MEFqbkpq_N@ca71+ZGVT0IH<R?i[rNTJ.5mZn3L&f;JWT[+=l13Q,TR,C&H#o]q]OKoa#8f,U#4XH,-%ES),0c3gdm:@llqB4.(/L)lJb-c<aMGqPeC/E,e^Eja9D63bXINc7.<4PdpG4(m7M+K.e35>_:i867[/C()5fH9jE>dGW@BL>mFM7^%7Yo.MrR/,-ZbnR8b(la##R+OE@[7(a-L,m7agW8),lW(Y>_3(K3TQ[<8U?ijTJPAY#GD./1U_pkl)5fUi_2;N7BQ<HcZAb=@)DEdr]BGAOeVY5ei?++&5e9oEdT1o#B6hCZ=I&RJdG8/>:3G^(;:[YN>cDNC.35hZcnEq@qj4Y/LS5d<e/)FXEh7aVIC):Q3;794alp@Y:%Uk/g,H%pCmGLMC0(@8?GP6D[Rp:89Wd,P^DHJa+?)iLXEq^7Z3N#M9_10XZj?/LV2OcE:F8^orj4)ZZfk@2KCZ?jDW+en<]kp[kZ77[M5UH]L:mJ@N5^#r9n%@nn<((]+:_LMe^N/U%C+rE3mEbIMWn5T5+D[P.5[7b8f,_3W#4..B9[?jR%imFeUPXnmLIfJ(eSP4)m:.N-OFpcic@m5[6=0ma;AfcXK8ScR<IhS3EV+,k3D=LmU08+Lnh?E_:k=dlD>.1bjE(r]^5N@q.Xc542Dn/eNT@Z?PqL^;D=R9=3M5/EJJ/jUTZ-/#VRF592;TIjPb;rE+qDQf86#<%V(&,-..e92eL()I5r::]83=MB5e<.-JBWR+RHqeA?i09?K2(&>6q5JRg+B2ObJkXdKb6V#;N[^4?-[ndDGY=Y8BlX>B(WVE&MC)5%Eai]^p(AaG-M6Up]AOR^Np./4@46J:^f<dmpo<g?+6e+Ag)q&-JG6.L<;,38aJE8gS:%83#-AVB<+W;m-O08#0GOTS7e;a.C]GX?++T@n2T-F0g?q4c%Dl9%79E<RRd8=137^0iNCb[a<5-5f<VhpA^F1pr^VfEVM+cPTG",
+  ];
+  const table_t: string[] = [
+    "n8=7K9n+>n;)A<m:?r7NnG1n#.FN1NFS1+1:mGRKJLTQLF#6L%B5#nrQ0Fo7#R>9Ho@qn0C7K<>qI#&C(.+0,OK#9Qop.)9NrRqpFH@p%n:;&2,T-;7.O=SML+TGKO+KNp4C92AO:Cn19649?3oT.6M,pL>7&/qKDJ4PHLO)6+@m/2R,<05SSE+BC/MF7#JD2,(r76H3G57@+MHH9#H)T3QG.r29A41;>8S-6&<#KH/F%?C7:&E0Tn:,#<);q49N3rBQ5F+FO#O#Q1rC&KGTB8;(R2K>F#9TM6T+F7oFT5p--n)N@O)2#=)BKK5ICJ@/3<-9.>o;H;+C6J,oR),H)(RI?r%Dr#3/?QB/OK3<O+J8p>99--?1rCI5.+)PoD+,(G8(?)QQKFo597&%#8EG+om;?AoB;7<#7Q9N%,7>4QBm42?C%:>FES+7GB<R,pMO#m8K@B8:SN=HQ7P%06TM4MDLO.4C9CIBCEMHTQL@/T:rEHG27.O1P/@TKGK9#.qq(mA,qLM;)E>1BN0(O&I;>7BB1<<>JpDBSr=?H-3+I2<PrpERHAB>-qR&>BJB&C+9=HK#n@(A??4:q50>m#:/p;?0Q6O4#IB8?P#JFOP?OHKmPS>--+0Br:6A,H:=/F@N>Q(R0;@;<<)G(,(GOSK7p,>>@-.SI<+4626&=15%p1S%>OR(%K=5#L?-;C4>T)<J;DCI4opFP2K,o7G<C5oq#=@IEqQ2Pp<?M18FDEQH/?@R@LT-0BSEq#7HqR>;:SNBPSqKKLI32>Qm>->/1LFC.75,;61,CK6.6RH8-O&nEILKp8pB<>QJ-JOB?>/E+o27p+6)T,96-SP4CQ.@F&)@+m>ALF)1m2J#KIL.4rr6HE::n?+95SnP>/%#55Dm?CS8PEF>/C(0/7OT8>N5LBC;RED%#Q9=o1RF6ITKC8>A#N=/pFSKGI3;(rO6-:=pNm4@MO3N0@R6%3@GR%38RA)R8?r:#L#+1(2An#E.#Kp;pI5%mo&).HRp@N+FLP1<T?;m5Ro=)OrH5-n%?%HFN/2?FC=+(MBO:pH.JT%&21J08HC1-/Sq:@-O?GE4M2:(,K8Q<T>Ip>,>RH,D&K59TqH0RT8)DoA+>MLqA#,HEBp#QL-Mo=2SF9m;RK#4@4+,#GSNS14<87JH1:o8#Qm7Ar7NR4LFOKE2C,SR>qTq9+?Ap5p&TS6%(mE8D0=TH9DNI?LBm:m(5Inn=9(0K&PMT(M&o9%,8DC679>p(7+q?Nr-8RR56L%n81/o0/HFJ3<,p;o?4Q;;N9E40TKL.T,B=RJ+7&H31&F%nPGr(90D=SE,PT.;)SpA7,8n75/m/J/rQ&S%03%nGT3=FCMSonHBF10=O8MLTFNF-S#qICm;=LR:G3E(,76Q,JPIrF)Nq>2OD?o7S>qp&7SBRPLOPC6H(JIK#P:%4?3rA6D(QBJpO/Mno>M61CBLOS.7(<,I8C%0?+Q5&<62=36?Mn9?:(:;&1%4om@2KG11967#:J3RIq@-7(NB%Bn8I7E2G&O&:GP.<L4?I9oB:=2PSIO@1SO:+J6EHDGN%@F=%Q(Ho7oOA?FSJ@8Q8FBq+<6&:9QGR5LR(Q8=Jr?6),m:m-2;.=BP7IF4&n96SQ><mJ=R00rJ3%QT.(TCE-5L;46p;M<6M(-6<2,-K/mMJ1C6O&O4S7AG9S9DQH39(q4K%.6FnO6;62B(/rCN9@;/7&%?QR@0(S#K4T+J8TA>ECEm?3L<P,M=r;NLL+@BS;/A17-+=69nO?H:K?F2(3FGJGD:@911Qp+#I@Io?)4/#%DL)n<Mn=<C)3C5@0A:AIF(mG;QOFA62&F@G9D(R1=A@PK@Tp85?#P.,.=@OqTF?-9TNQL>+GK241E9,15?=H",
+    "mKP&=FC,A->)L%KmENKHq)=4MT3Q7qHT&+I(RDQR5Gp2.HC,7(..Q#oIP0#oSTD?/0B0,35-:ono?0F4/r4)oD5C9KDL?<@/E&nqM?&=/DI6,o+?+p6(-%FrM6QIK.pr@ONEH#KJ@<pC:NM-B<qF;@D-/079P;KLQ0-mTSIQ<6n@39(KK;;SSL8L0<=QM/M@MrrQ7/SIA:L=.=,I+mJNQ1>#FT)N;;KG+m@+@E7,,%q98(OHnQ15%8QDOAmGM#06?+>,:OCmpLpnM9=%O&RG,IpT,.F#@FOF.HCMr)5A-6FI6T.T=-525OrqnTp2T??Rr)(Ko+P>#59MN8rm4@TM>RI#%AJ(D7?;,<TAFo=A2LQP-.,n@&SmC1?M<CBP3AIK%)HnJ,S,M%74P+&o(BqM)+>I1FMBF30AKQH0((p1@F%FGC=;@)>FDr-?637&+>oLN1?8AR;FPS41.M%-@G8>?B;JJFBTqK<,7JoHOq@BqEO6SR=OD6SnED+T2(N7&6SHoFM/:5T?9-O61%9(E/nNL@%mQEq;)mN,oFQ1p<@>E/E8<BqQ,q#>pBnB;LET&.rG+(;o+oL<S(QJpo2L9,0HMK,2L3-BKC&R81)Sq2,)30#A7:%NH24L-81%Sn.04M=oo>3&nP?,2=8O-5#OQI)n+<>J0&2BGIQ3L5PnRT#GqDG,-&-D@N,)7%<2,p/pI8LR;I4,G927o-m%<5)o1PED20;5:SCK<n2NMM<P9<&3IJ@HNJ2,:IrD=3?+8#L4<O/nSBGrK@B65mF-NSIN<,>+2+?R+m=P)T&.&T%;Io@@F)8HKNSS=0RA%<=2</J6T3%<Q#OIB&OENK9D((T@6+&rE&#DRq-<oI9DM&<<GBp8B-5P6LNPQQ1QMRP3r+0J@=&E;M5rEORNLBEpp2=PNHoTB-K=@II1TFG4J0q><,1B9PPG=R8RPrQE31F<009:S284=?0CJQJIHE3SI1M#>JCDROq>(p;1?S-SKI/o)D4oRGMNS/n5#%4/&9A)P;Q6P%A:<&A1L6EqG.4/3RB)4L8G51Mmr41->IF;n&OBE/>M=>HL;(nMNID@306NK#:D1C3#P--qPn+KDKrAnN8qT<-;K@G%B<(@92B:85F/GFBLo.qQ.;)EG)#L0NAAI?r2I&O2K1GQ@?4#JP:128G(%HS35NM/BC@:G&>8+2#S>I@GSmAN6NPnHFpP3H5oEG4</D42#.=&#B6HE(DG6?,oIDO<4G=Fr+GSE8q/4)G>ER5/#JM3C,B%J?8GH<<-Q?):D&TC#EH%RL;QT61(;2C#0;G>&K2DOrT4LDNGS6/2HAR%DL:G.Ln/AG(8)6H2=MBmK,6R<P526L>nLF)ORS?8DN047p/1/,p1=297#q+9>KJFGO9EP2<p-rpO+r>0#34LO<%JpoDmD-G1?J3nTL?mG-E#39NCTRqKA@N?2TRR&Q>5PD9CT+5>2ER>o+Tqm>.MR7%/,085;6P6oPrm+0E4/rA9GD,9r>/qKSAIM0TpKnCG1R2+P%##SC>D2K=,BK+8nN%qEJ1Br=8MoS,=m4;.&@,5+o1R40QHGHH-.rGS(HH#I1D=7rIED/B165p?7<P7qFC)I6=nIR)/?BITr1/##NFF1p8C,30S&mLS@r1Tp2LSm#+IK1q(5GrI.Sqr7Q4PM#R.@LBS7>-1#?p&I3H-L1-D0)H/Mp1A=:N,mTFr3-@+DmoGqJADEOJI-roSO?/ErrRp#;m5DL(p<S/n(%,&ANKD;o8K@T4B1?OE7Er@ILm<76O7q3,S7Ip0T&AnH6<E:<8OHSB(0,+qNIp);pFTEBE9EP)GTMC#1/#C9?.:p-ERn;9/=?G76P<;,0T=6/R0KQ4-L@1LKEMmS6+&:M5<oRKQH>24N%",
+  ];
+  const table_u: string[] = [
+    "@6JTJ<nGQ3RR>CB&6F=E1-=2F8O69n8(Q(=65LA-<I3SG2HnD#o(DC=?6Ro.;BIC;A.9%.K3=4&HS4#K5MJ?/7.>;4J1TH0-NE-&,T>@2AJC4,67633&7IpNJEN+G@?6Q1%Hp3F0?(Q5GOOI?(K5?@L:A-o%#62:N3L0K&/2/+61P&%7%#JLQCN,0J@#.,pKQDAB%8N25Q-3ASBB96.nOJ6I>=,JM?/>m9T(REO81&0H,,G&P?IN#G,F94AO83JpG72A2K9?L;C.7HC?F1IF2/pP/mJFR+613L@I.-H7M)A/N(J91J.1T<SE#/&(F3oA,p<&NS&/7CA9@LF0C0HN)Gn165CKB7FAD2=/#o4),9T-o-8?#5m=p5M0M<+72@%..o18%A+(m9N5+mmNIHPIF=)I,M29%&?8TD8PNRODF>3T?EC3053<.+pH;:F##AEOO6-S97-0TD%(.-;,2OC>/m?GD1&&5TBQO6&AN@D.:N96n7nAC(ON>pQB5@-o7;&@8A@7m7)6;7M9n(O.D9SOLm)<4+:@pL(4OnR,m;o1>A?D@5).DA3-(-QG>E#F-S&=T4=/9%-#1>L8,mS/S0?3G57?;N;=%#PSH=FS-:9Ep&A7/81/D+=Q4S2L1A6+KI=,8?E,ToMP)((1O:HL1@HAm5mNGAF?mCDJ8:@O@1<BOFCND5BT9nBT;1nQKARS/mPO@47G#2C6QNGIKoP%4IMm=Eo,D>&-7B7>220T()REE@</L)2#L5P)?&9n@0C>+K1?47R%HH%:m?nK#T,)o0-;Qnm/0H9<-E=%-L4;oS50AL6D>C@:%R>%TDE6&9?:JB4.HoLPC&NHpEI<#?4P>/A,GnR37Q22D=9.?-%oN#DmS6A=)N70>@?pG;..M+%(3:-EI6m4/BT(RADoMTF>7HmS<222p#.-)Q8M2mS<+92@;(T2BJ,n:H6n1/T<FP+.+JLn0F6#.NNoAp##nD47)+Op:J6&<B2/>/%1-9/IB0H34GA-?7%.C79)Lo/<()M-2%=)7,M3-QpC;-NoCNNR>5GKO5PM(A%T,3<o+>JLQ)+n+4@R)=70mm35R><7RI2Cn6mP+/0m<&<6#I+HFTpS)7p%E#:0RL>PJL?G&H)02(+03=,%6?)((%&PM;/OIpS?I%B)F+GDMTF()(#FP&D=AHS+EmSMRL9;&.FQ)C5+@,P007@LK.8E->E-0C8T8@A7E-7T%7PGAH@5@>8A@3,6JJ4HD8-#R8>9I&-@RI(7=L>>%2p/<RM?M)Q)7E#9CN-2GTm.D9R6L8C2o.G#1KL%,:TF)PF.6;8poEQ+>+F)D()/3RRDop%n5KoNm6>6#ENMT:P#n1LBRFP:/%>mC7m,p:AnK;/+G0;9-9O9RP(TMP;/RQ0n=M#LN/CII?LApCm<RBF77.ABMQF:<?%#.nQ7MDQ<P(0CDB6PDnn(<Fmp-%HJD,6,C4n6Bp=<%OE:O<KG3,D<+DC=4mK>5%DnG>&SAS%#5C@+899P4D;/40@>M0RH3BpCO,34&@=-)168%F-?OS@=I.AO8&B3HH#,4%#?LI)E%pD08Gm9=M.=0#@7I)JBRTC+N33Q@MJ/:NT#65A6pR>E>L5:A.MD8J/M(.>46IE0FJGLQ3.>pH2/KB&GoK=6oQI;=1HAT4G;8ES2FID4ACKFB#6MB.M@.(D7C&FDR2B,3TM<DMLEAKSI=GRH8TpO>#H)A8p#(Co)Gp6GP:<2)AN0P&4H@6oAKpM5%,F,Q>,m.Nm#o9+>;6>M>2JJLF%42Do,OR4M?12;#J)J(/o#oG,+.1>&)HT9I?O@S>m4MB-",
+    "pR27L64M21+p%%A#)8>SBH5(QT?&O%NAD1RS-GFRSnL,p4-.(O)&A#SE(3PPI#6C,9%0Lm,/AA2SII#2oH:(-+1%;;8<QBRKK;6N2-.SIR#E%/S5%P)n9)-QCN=(T(K1No6E:p9ppA83m,M#n4NPRQ6D5%7pK=J;)26>2+2<5H=I>HM8.4161OQPFL2/<,DoG69;=.;N(>?.F%F8C4%;G+3D;9DpK%QPR3R)mCT2DMP&T+N,FP>)n7&DO((2IOLo7RC?&FpO/P2F=46%RL-?o/nD+P7nR6o65Q,-DA&,LQ)nB@3oO-(MQ@D@NI.o830OR&17DQD,8OoBJ33:=;9&J&JKMS(NCBP9??:nE;@,HQ)Q%CC%O):KOFD>FE5IEOR4:AA=npGI.IT&=FB+>(9LRLK)o)BKM0o;m7B02LT4LJ.7.5&N:=J.J8K-p86M@C65F9QHEM,<,ON/PP-ECR5K%:5JOE3DIB&D=>Hpp58opH-SMoFCJ3Pm2#2P0moPC8L72o?A4TQAT2?H5@=+A<2oE=o<8J>3(1D&/)?JLDB>PMIL-=o+;o4>5R.#>)Q:9.Ro5,%3o;O+>H?,TSMTEK8-<AC:TmRpA(KO,+?n0FOG,<OO&&%5P(GG,2-o,omFE&T9H:T0;mpA?SSpEDQ)6@715GHn<CBP><mLTMS<(KS%Lp-N-1PJ?47DG61R99Tp8F,24MEo;%Cn#SM(Q7#M12NGT8#J9Q;LDD:mm6K,14L6pn?3O@:F433QP8p?T0p4D=K0D0@>PoCP=I8HECApPp87BpDMImH6<3-2o1OF&H99B?1815GK%MO86)4.>#1B4p>KKFKFE8226oO6R2H/I;3=TB#O/E>p=HQ@6@:+JnC=L<pC4p@<++ILm5DnH6HEPnQ9EHQo%(H.L(ES5o=1RO@6&NE4oF#E#R7-)HCENB)SQ+8R#@&H/@Q79KT3K+1FP-D%&8I,G#5EmH#m@:5pm&nBP6#--moD47==R@JM.EJ?E%DQ3n1=<61RBI+?;,956+M7Do8H+AD%>A4-QSJRHQJM(ID#HD+&:H+E@/>RQI>D&%%Eo#)Q3=o)B(%DHp0D#O95N?@:Tm#LP7L8+mAMN<Lnn4#&IN7Hp>OSoo?n2@SF3%S8Q%TN97139C6nJ&9L18<C;K0p4#TN06F1?CL9=93G0NOMK8L>/5p127m;8S#-K,+3,>FoT6/01:Mp=R-;#GG4KK..<HOBF+OPE&4T+)4:H7&JB&AL4N50/DA;B&o--Fn/3CE.M(MN.,;#o,M<19N>A.G<6K/&;#ON?5T6=+?P=oKI2n#M.QpCG;R/8SQNJ-)Km+)/12J.Q3pAR53?41BoN<A@=MP-3T@,6@o&?A4&.<D+OBnP1TPOOCL/RIAR##6n5<9G>HF:-;&K9#MI&;#QN#;IRO5MD7J.LQ+1K&TC0n8oE:3KT=PO?>Q593-<9Q72Om1)p3F<5F&,/)HnQR8?)/><nI7,25-M75.GBMnp4S=o6+7:,STNT&+E..7N7-R)8?QQ-F<+#(KP=SQAMDM/DPR<M7I?3.Hn2%68&#8TD18/BJ;p-QR0CBmS6-5%#.A@-).S%,.1=DoHp,Q%PRmHP@n0#D+n7S30M&%A@31K3K9mSCAR9o(:82O9,F/3D=P/m@;06P>%CK0+,?15;D+ML6N44I=To42E-)7I0@(&+<GK1D:pmD64%C=?DT9NH6%(RK=1&6:QRN;C;==K#<>KSn5m>(OMF5KCBF)-):04E)o(7Q%K(n9G%PI;@:25?R72?#I=KKR93/QM.G3)<O4E-B2+.mL(.,1FCGoK7E@",
+  ];
+  const table_v: string[] = [
+    ".124O6K=,4H>>@J5)DSC0%R(HG83.SID7A&>O&J=0=2D3E-&3%p>1n9/N/:P/T42Q%O/G3CK6P&-F2AN5DH;OCn-07RAI#F=5%<:4)K=#I+R?60>L6E&JpH8/1%43,81nH;.=LO(6S9</)85TT,9(7M951;HET;%R#Nn,;=?ROEJ%nP=3LNAK1B#B#1>RP>/JI-5>GJp0E.%-EP6n-@K;N<8T>nC&/8;%;S?KH7-LL?2?pQCANn;-p44Op6Gp41n/MKS73QL9>#CFK:>1S)(86DJ?-R%5n10Dp7MN:BM1SD6DCJ&(HD1p-3JJR:<;82?:AC.4:91KIF:8,p,E&=.<7P&MJ(.DK2>HBDOD-,;:B-(.MOM></@,:P?Q9<;1M9Q2-84@PGLRB,nOP#MDBF,4OQ++A,<=P@5E/4+B);N():51.+nC1ETpF3BJ)4:@1?A<%<,%/N;%+n2n)1L?H<PPD2O?pGBn3N5&&7>SK5,1PF1HG7TL<S3D-(PA=S705&:=<D=FK7S%7;I&P2#+6+JC0(@p54KQ4<5KM2)C=?#T?ELBCn-B3J=nF5R,%C4OK3=%8#4LRL)7>KA&C1B8@Mn1/KO,-O0O6LE5(?pM=K=D&:9=nF+Q2G04J,1D>J-=BNAO+I34=Gn@9A&I,O)M7I.<:Bn&<n/HP;J>A;=8NHI7J&p7/6pGL5)&33O3&7CN<3J?0PFQA(?TE>;;TR;7QP@K&/#S@L9SQ9EF6PCB7/5PBH6-DI@MPGO%S>1(OTB,A;#AQ:#::<;B,O9<<G.+F;93N3G%2)LG0QQN=Q(PFMA=FM.L<.87T0=)#Q(731T-0B+05I@OFOFA,/?<Q;S75K%578?IRJ:=3N23H#)SA)RpOp(K=D8(%C@DTn,:#KRJ78-B7;6OTOFQMK?@,;#E67+:D.7=(:P(%QMN;:8-JI@F%-.4>(?S1?#D=LR7);HE=)J1F6?/n>/3CI3,N6/pN?R&#71+LK74P=IE-:En)TNS?@/+2?2>85;:K2>#nR.JHDpM/H4.O85.Q02#p#(=M)Q@/GF:G35,B,S<#.-@N9/=Q=%55B1O>BN+M1C/R9:73,E.BR;G42/R&6E-n6QMC4CL2T0DRI1-BPS&F13--R).EHp0+/(+3G;/@&n&N:%.)4ISI28pIp.S/<-GFED>nGpJSN9pNp(+BKM<6.PR2::..48T)5Ep9@%=9%+3@B8NM5PP.;NRn3BT#n::CE?.CI)n//(E((HQ<F+PJA?+CDQM&&+G,;42+P3H(HPA;F;-EN6:<@K-p+<R@H=-ISGHA=4<G4%2+M(%JPB0p3%,QI>A;:8RNR?%AR#L<N>#=QF(,>:0<KOR1O(#<..L33AR<59PnDPT<MA&pI@HSp<=KTI5-2SRK&4D<E3E2Q8>CAAC>=H2T#&.+QK8PA;)=4PE/?R<8?@7>N=+I058I?Cn(NSS):IN%(&nSO5=DJHIF%?7MIG4@O@2(2HM4+QP.;01@GQ:&R5G2G.<-A&DCCK3%&AHG.G6-#%@/;4D/p)-%BR=B>8T.>T6CT<1A@46Q)A3pT2I&0@GM>:KN?GpD1BQI,<p=:D6,(,N&nM/):5BN6QCC%;O5)+OOS),)J5:CF#H/,5EO(7I994OI0F)?C#37QH-T.QLG2/JD<)58O<;)B,4?<D9(B35RN+(;P-9B?TFRnER@.8C,R52@R,,PKKDD=7R5P%NNEF@FL>P<CCG/Q%<&<#>>H7JB5PIIJG",
+    "R=C@(K=%74@G,3?(P>TC-HNB/R(ECF1;DETE0MJ27&,+=)/CT99QNCH##:0.BH,QOJ5p==R5)GP+.SM&#QN7F(S;,;NF#p;2.nLp4=E=0)?6<9JnS0=0C0KT<QD>8)SH;O+-NS?280@;(L((DC0S0@n%.>:>?-G;RAC047>@7H12%?83K=)QJMFI470nE-4p+8SL9+T68OS7#/E1:QQ5TJ-LI0/%2A#H7P;)-08MA@E126pI=2PTE.9HN?=D)n#-+KEMTS)56@@FAp;QG#(5#;:0)3nn;28+T%J:H)KJOn+F.OIL+OF/L=-5H5%SSK9%,5MO:90:&5Q73FQ&S=7)PI%6PCTG@2Gp8/RQ;87ODp6?&,4A6L)67@12K-45N1nD:P(DA87//&:7%D4;60C#)S.R+0N.JM@E)K.LMQ(FC@pF@M#I0T8DQ46n/SK/n(C;:p1DM#.,PCH6S(S80</;H1(K..K->7OR:RNI1BJnJP-2BB(<;EE9-&IMR=QLNCNp/P1:M)QE?54=F#C;04+9p&/nL5;CM+?.FSPHC0A;MCPOKJH@BAA9Kp/:+(6)E,&MH6R5<.BR+0ICJ07E5MD%/.%=S5-45&H0#:LI.MIP.0CCSEM%?pEAL/79GT%6FC+S%,n&EA2BJD33LT2:1HL5%I29;2G:HMS%>,M&-#@R;;9T?S8#G13MN?-D@T#4J)S52GFI,49GL,JBn,ARpS?+RS9F,@F%S;N@7pDKH/L-A412#G@n+%GB>9A>FCE+pHL?8T7K?A<H#4/#9#.<9<=;-G0&=??#n(<@-:%@FSKC#=:n<F7+@R2p+?(=%//#3pLI0-0:,R;n43LK&2<=;<#KEDBpSGS>2M:6pB/T?K2.nT-K35TSpOJBO9?PDD(L600J6<>?K4QG8FET)n/P?O-742MJL:AE%2@PA?D,CIOP?>1&Q;(pM;5-NRRJ9EHCD#H>(%.MA%-1?24F+2()>/5p<MPH:(%498n+L%I/-BFL9<A<FPK1pEO2M;CEMQK(RQDBn&=n9,InM07)4O-&,2O+MnnH>7&nNppD6/1#L+&L?.H:BL.p%(G(NFn&(-?C>O2O#23B?9LEJA;JONHA9MHT=H/ICC:HQ(C9:M01#L&N-)SNK&E;44nRE?#-<)PPDBK.n5(N5-/+6#;DF5K#:AFTR>O0SR/G3@),DES>K&5TTp7K522,P.n)NB?+2K+9,%)@5ATA6,E+GpKL02O@,J#E.H);KF973:=0F+O%+p(pS/4BO:T/,@>F/P(>3P08G/L,N0)BDnLR.I>(J:SCJ315H;,5?-,78DE0/E4+,,2>I+6D+CDn@4HF<S;)=89MTQR;+7,,.15A;:QTS6G%JH0?826p?()E>NE?#2S5E0OH,J?Q,DLL=Ep3;Dp?#I/FFM1>@64/?D)&M3<:=BL3T8G5MI.pN>C70L-KSG1:0KI<OQ2ME.G/62C+T&CKEHS)n-/G<27;T2Np>JG)50GpQ2KAP,=,?/H4(n7QO>n8%:8/%#(>S@n&&/G;9nn5@SEB9JRCN+N>CPN+80@A?+99<I?n+#FHG7@SQSn3EN5+7GG8.)LQE-7P#(<8-7F7AIJR.&AG3-4@CppFP(2)E(,?;3&K4,6&DD<A@GTN)CGHJ@E:5T##0J0<:@(75TR6)BL4D,/OTAHKL,7#G(RA5<+/M%8>30p2KF,?J>?N,%LB#=61E@73(7:P06H@9-9n&;8RG8p/4,EIO.MS;9G)",
+  ];
+  const table_w: string[] = [
+    "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+    "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+  ];
+  const table_level: i32[] = [6, 4];
+  for (let i: i32 = 0; i < 2 && i < table_p.length && i < table_q.length && i < table_r.length && i < table_s.length && i < table_t.length && i < table_u.length && i < table_v.length && i < table_w.length && i < table_level.length; i += 1) {
+    const r_p: string = table_p[i];
+    const r_q: string = table_q[i];
+    const r_r: string = table_r[i];
+    const r_s: string = table_s[i];
+    const r_t: string = table_t[i];
+    const r_u: string = table_u[i];
+    const r_v: string = table_v[i];
+    const r_w: string = table_w[i];
+    const r_level: i32 = table_level[i];
+    const v_p: string = r_p;
+    const v_q: string = r_q;
+    const v_r: string = r_r;
+    const v_s: string = r_s;
+    const v_t: string = r_t;
+    const v_u: string = r_u;
+    const v_v: string = r_v;
+    const v_w: string = r_w;
+    const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
+    const of: OutFault = new OutFault();
+    const v_m: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(utf8Bytes(v_p), utf8Bytes(v_q)), utf8Bytes(v_r)), utf8Bytes(v_s)), utf8Bytes(v_t)), utf8Bytes(v_u)), utf8Bytes(v_v)), utf8Bytes(v_w)), bitwiseBytes(utf8Bytes("#%&')*+-./1235679:;=>?ABCEFGIJKMNOQRSUVWYZ[]^_abcefgi"), fillBytes(128, 53), 0));
+    const v_h: u8[] = concatBytes(v_m, fillBytes(0, 33000));
+    const v_f: u8[] = concatBytes(concatBytes(concatBytes(v_h, v_h), v_h), v_h);
+    const v_d: u8[] = concatBytes(v_f, v_f);
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_d.length))), v_d));
+    if (of.why.length > 0) {
+      return t.fail("[P-ROUND-TRIP-MANY-LONG-AGAIN] the same for eight of those texts, each too far from the last to match it: the codes of one block are not counted in the next (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 2 (len(p) = ${toI32(v_p.length)}, len(q) = ${toI32(v_q.length)}, len(r) = ${toI32(v_r.length)}, len(s) = ${toI32(v_s.length)}, len(t) = ${toI32(v_t.length)}, len(u) = ${toI32(v_u.length)}, len(v) = ${toI32(v_v.length)}, len(w) = ${toI32(v_w.length)}, level = ${v_level}): ${of.why}`);
+    }
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-ROUND-TRIP-MANY-LONG-AGAIN] the same for eight of those texts, each too far from the last to match it: the codes of one block are not counted in the next (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 2 (len(p) = ${toI32(v_p.length)}, len(q) = ${toI32(v_q.length)}, len(r) = ${toI32(v_r.length)}, len(s) = ${toI32(v_s.length)}, len(t) = ${toI32(v_t.length)}, len(u) = ${toI32(v_u.length)}, len(v) = ${toI32(v_v.length)}, len(w) = ${toI32(v_w.length)}, level = ${v_level}): ${why}`);
+    }
+  }
+  return t.pass("[P-ROUND-TRIP-MANY-LONG-AGAIN] the same for eight of those texts, each too far from the last to match it: the codes of one block are not counted in the next (R-DEFLATE, R-INFLATE) — 2 samples");
+};
+
+/**
+ * the same for a text of sixteen letters long enough for several blocks, which must not add up one another's symbols
+ *
+ * R-DEFLATE — rfc1951-deflate §3, MUST:
+ *   deflateCompress MUST write a raw DEFLATE stream that holds the window's
+ *   bytes, at every level from 0 to 9.
+ *
+ * R-INFLATE — rfc1951-deflate §5, MUST:
+ *   deflateDecompress MUST write the bytes a raw DEFLATE stream holds and
+ *   return the index one past the last of them.
+ */
+const clause_P_ROUND_TRIP_MANY_BLOCKS = (t: Suite): boolean => {
+  const table_a: string[] = [
+    "hpkpkfmehnjdmlincbiigiidohjlgdmdbjdbemcfpfoijkfclajpfhbbjhmolgpcigieckgpeeniepmifgmlfbhamkfabaddpgjbpaffakcglfafeakkhdilbbencegcfkaabopbiejabmhbhpladneolodjelcklaboppjndkjcigieabckknokpddhniijidhhfiacllckpmjbiocoigebcjodcnfajcdcmelfoaindcejnnajdcdohomjeleadigcdgljiknenemgbcfdjcnckjgliaokibffanjbocgplnafanljgaalbadekfbalolmdhaociklbhfnjokddnhmflichnljljjlcphfahjffgpohfmakmcoognnhejgfdbchbjcafpjmfgahakfocjljaklpngjjpnglkaffnbfegaeonfdgikdpgpolengjigdmddimcpokjbpldbcbdghngpncdaienoenddfggeonncjmdacmiohifbinfiedfpfljgahdlnildeikofikijmkgepnoghhkfoibenlophcchlfphbbibfaenagogghfklmmkcfkmojdlnbhfcoijhaehpfhnkhejmpihdngjjejplnckfbkjdgaddbaaddgaoahhicjfbihifemnfaeijdbcnbjmioajmokdfpkeppcnhklfjgbgdlcnbmmngijlldlmagmdfmpngcmdikmmocoinljklejnagfcjijcpjondibcignmmpdgejpdaegfldegebpaonbgihahbfncljhmflibnfifkgjedhhojephoaoohfgbndjpfmaekhnejmmfiiaifpajpemfofpkbdlejjkgjcfgffppdojcgoemfleajjkjlfoigcjdecgacncecenkhhglekhnlcdhagjjmmfgfekchamkajncfpejhhmkipbaplgceagfccjpgigffjiagjmlalgadcomcmlamhlknjenblkojhgabjfpcfjghommhfmaciledjgpgphhbgngnlcemfjcjjnhomnfdnlkieglcckokckahkdiapidcncakcljenaolfnjmmioicjcndojnfklnfpajkogooooiadglajlgedclegffnnhjkpchmegdbmpgoaekeojmplnkeijmjmljaocphfbddobnipimplbgjhfolddpobgfojbhfbocgejfiahjokfopfbgnigcfkgepoidhjfoiopekgbiodmbolcgaebaaidegafjifdhobdjkpncmnfhjnbljknjmgegjpmbgdibdoaeafjkklelnbohjjjdcgdnnakkgnemlgegedijeepcllkgcomgnbdcejnlgjlpopdclnllgalihjjjocoheblcjnldijofdlallapapglmmnmgnldmgnokagmdjahfmcoghbcgfgbfbnmhjfjmkbfmdflfjmgeijkohaikapilokghbejlcapmknlncblbcnnnegkjbhbeipidpmillabeakdellnmoeemomkknhoemhimhipeaelibbmcokfacdjienmjhjeapamnbgnpnchfbmhiafgpoljbkpdloapdjfelnffeppgdaioiipkihgpmfpaeeamkhgoliiddmkbceclgmmokfmagncgfjdakcaabobogjoapkmklkdoalgiomomebajekcbamhhpcobcflcmejooohpbfdcohmfjfpdcejjiieifmknjnaiakgkjgdkoocelfngmacnjgnbnklgphbphmlgcloaabighabeceaofboehpapmdaeiaggcfelgoejmfpollcpgcaflgaalocppmjldpkohljballkjldkldchajchaaeejblidlbbddpeddjofolkiolmnfkbphhgpdjhdclljboepgennbbbkalhanmmglofdmijmbfpnkkehhibiplbgmbdpfhfpeblidjhhnkahahfcbhnhaefegjgfeomadmainifhiphkhhkmaginebiipkcjefhohphggdflifchmioamichkdmaflikkopbmfclpplkefdhjlciologacddkkbhiijlocmfbfhekbhbcldiicmeacnebcfhfjainjdkbijjglpefnablmbilnaigboigajghmdejfjpnjcadllkclofakpbdancilmpllkicdbibglplanpocdnapondbeedcjclolnljagednklheejnjanogmmfpbhaoiadjhcllchiocebjegkkagjpokepmggoapoaoddknpmadapgepeggdpmhpngfjljbdkndchaiedlckohekamjmiickdhgcaikndnpcpfoegecaklbcpdlheenaobjjdcneoekpmcamlffhjjmbcmhbohpkbkepkongchjplfpkpbdmmfdagldnaemlhbkebblelfcdaanioejdhdenhfcnpobjijofageofdnmehobmoecdojogehdjdpaalbhoeleopodcmecppoodlhenlapefcclnjgedgnbpdjbcfdpeknbnaaoijbopgbokohnhaknnccbafkacodkiommhnkllgjkfjoccciebjncjkmeeakacplnkicfdpkinplhhokdiidhpneglggomipjabmkckjgcodboganalmbblfahephbnpmkfjjlnhelcmkjkfdcpkoemkambaccbfldfpanfiiplmnpkekaikfifnlbocimhkofafmminnmjekblggpeegokjmjenpbdkmjcbfnfdhhjiglknmmaoalfibidlhhhfnnlaigldnhplnfpmipbkakdafkfigpniaagjhjkjjpdmejhhjebbhonnggmmjblohhkmchdecpjfmmljmfglnblioapgledehckaljjggilkemndhonpihihcmdgbjibblodboimdiphjdecjjnlbpbfhblpjnkomjpihamcodkafhgjefipgnhhlddbfcbnmhjppfdjhmengphmlhobghclpcpaoacmakapldeaccddlpegkagandjlhfgenfpblklapdcbffbkppcabmmbabkgnmmindfdjmngkdeholkcdkfgfilljnanepmemjacbhipjogpnpjlflpgkbpanlgbbndjojjmakafnccbbgfcjjbgmnkfknmbgkhhccomkknoncadmgcjedkkjlafcolclojgjcnkppnipahpociojkepnkkpjcegklhfppbnpimjghehggmihmodkldahgiehdjiljdigikadgbnmigfjokmbhbnjpeljlcgdfeoplkliamnkoocdjolhaalhknddfdnlcicbhdhamiobnbmbgghaegdnnogapoieofmdaojalhpgjdledfdlkgmchieonilnmppanobkkoendgifjdpkoamimkhmcmccghgbgafkoejkfedogfaihgbgjcemdcodpfecooenmbhichbkhacjilbemfompfphpmdgiblnoiiliokhaipmkgnbhplikfkkdkpdkhoeplnccciloknmoilkmecopaalklfcdgknpoaaaokdfbokokpmhickapnepnapojcnhjhabdnhhbaengkkfcdnmmodklambpelbhmmfmiomefaiagfaiicaccemipmblgmbjhffhlmpgfpgcbohcfmjbinnkohclpjjcjnlmgagmdechkpklphkfimllbipninfjmojhmapjdpekkcejoanjlioocncheiekpfnlehgfmgfoenfgfdeiepaiajmlekefneephioipkjfnjieomkegkgpoglmacgioealnplgcffbjgklblnhococjhbjcbjlkjjmljoolljohaamngcahhgnnmkhjcldagkkcmfkgdkddmniajlgigbjlakkoajfbdnhlllnfjknjmcnnbcheombcnbmgmjfhooahoejiggahlelddhoddpodcipkchfckcaleeipcknfaiphmekdmnpjfjadflplnnmbakdhmpeheabingigielmgaogfjmdcnbiebekelclpj",
+    "eakhjoepommemeaafjdognaaeeahgjkhimccfbmdmkcoaalhbmhpiajelemhfcfpfhaldgbeodhijgmfecfebiecgnnpfblnhmpeombojnagbcobdaejhjfoahinclpdmnlpgpjcnncdaaionplhpldngpfmlmfnhepapacogpkonlpjeljlmhmkkjfnpocmpkdecjkcpjinecppipbdaheaeoajmcjmafboihkmlaegilbobmkanjebakkgffpchdmaibkoonaefifhlenbbkniblhelfijcdclblngobclfepkeicifimmepahfooahhgpbcomlllenaecfidlbefkgohpekpndjpikldjpliobondomopogcolfhgohfecphhdebljdgplhmhocamomdanikjpoioheipkbolfbopcchbifglophmnbmlhjdneddadpppaohbmblefcbajcnaaaimhaaidkhabpkbdagjlbilegmeokkbfpkjiimaijcnaabpoehdfdmckipefkkeplfinkbbocddphedjmcpmpgogdlmfkielienpajcjekcfcjbggdhbljhdomjmaeppganpifcohdmklgoemipnnlnlhcdghadadlnlcgpndkahaedaaeihghjkijgibgbmlmdpmhbjibejnfaljmfnlhlkkahadnbbjbbojgidcfaanplmndojaplabdijnblpeaadgnbngihnbpboomoboaolkfcpjfpnghjidbbbipehjegpgbkelmbcmkedobidephpicplbackoffeeeaojdgaohabhofgngkmimbgnhlahjbeljndlenjdadfopebkhgldhajkcafjahamokpmdhbfpnmhjelenehpfajpcglinmofbnhcgebgcfdbadlfaoojdlmfkkggephofjpfmonmemjjbjncnekeejjijljhmippoddomhiahhohafhldmpgflmibfogpdiilnomkabfkbfdkkfbhbjanlgkedpjgoohgbamibookpbepbfmajddogchbfpfoijmmhgjjfdbhooghfpcdmfhhgaonggobknjfkccedbmkhecdffmkhlhclfbijbdanhmohpppniggdolfegiagjnpaecgijnangaemienfochiebofjhghejahkkofnakkejmbljaonikbdcfgaejmgkbgajfhjimldhpjhgkhiaaoifdlapimjicgfjddelafeidlpceofjbcfomcncaabghfkoimjbnpcfkoepcmgenlfbmamnaemobdfgcjjhgaoljamjeklilpnlfgpfmhgfhefehojdhnpgckcanfpnlehiifbpfpeofimhkjnnijibllodbfnopabnimpemlpockiaojaogjbdfkodjdhboaipbibpboimbalhfanjbhdfhlbionbbimeaaofpapgjhanmnledocageelpplnflgabmoolkeanpcaeoodojfimljliaimaklpajeeojaehllbfdgmmniegeblejdegajfifgimmciaocmgpcbfoleakpkmimboiicamfigckkikeaimepdanedgbncgdkhabjkcgnppggcihdmlajhifhgfhnfafeecnaiihmoapeglhefpjolpggjmhepbepaglfmdpcjniniacggdnpkhioaemomljimlfjmclhjmpfbcpkhkmfjmigfccdofojjhofcfhknhpkegfobligjekmllijephhnhobeigadkbndbkecdmijgaaobdbpejbfgnolebehpkcinaphpgmbhclinmaokofnikgnefoaolfdpeljddckcjjedkfggaflnlhabndehibijlbhoilnakhajepfoalhdcoafijecpiomadcmmocbdnckkkbglkdinnolhejnpgioaekhajohilcpjnikddoicmmgbidbeognjpllhiapgnccngbdhjcgbniiokkddjiampkmiijhjmngifdmgokglnfccjpkhijemfdfbnkcnjknhcjmilikdmknmjgnohoaojohdnjdfjjkpebhchidfgdnnemhoejibcindldljanppidiblebpipmmdbgeidgcdeahpecjdgmbfmkaipdmmpobghcfkfokhcbfflojhjpjlfbokflcdlcbmglfianpjpkklfeoaldgamogakmeffifjenkfipmnojhfeblfbnhdhjbpkjmmfajeogbdncaheilkleghhjcbjagobalpjilkpmcafikpnldkpehicgbkdghijjlonjfgacmhjoepijcjndkgogmknkckabbokieldnleamhfghacfmcgfeealhecedkbehbikhmdgnhnmfgpnnjeijamfnielgegpoihffmfdkplfmjkbabcchoajfheinnhijdnhijaenjijnlgfghjclikkefjhjlhfkcdiknoedliepcmijefjcakklpjcolocakfgodfgdajbhkdagcoigjbdchmdhalahbbeecpnlecnhmkncgahgnojpmpkmijommajdmkfioiogcdnkhimddnkckledkfmahenhopcpdlpoendpemalahgjjeoagiggmbmoicpgcjbfecocjkhknobndeceoolfdgdbjmjgneejllmnikgoiacojjmbfcmjbppcglpddmajfnggcibnabpoeijbfohfkjpadmdmlnpfppdeonjfgpboahefkebdnmgdkoogjpdpmabkplgeegapopcdebmlhcilpoclohdhidmefijpcemapjnjeeigimgfcaifilfjimfdccjmhipkgnakcnkmgnabjkceldjcjchholledhbenacogpfeabiboljliloljnjodgpmpkkdekncaiecjiokeedmfdjjfmokjgphacgjfbbeiognhobdgilhgbpkeighcielogknamehoemikompocleenliagdknmlpdnhkkohbbfdkgleicmanojniladccabhoiicgikbecbabpkmncgpocoeaegamfiejfnfomlcanddgmbhkllbneciljcinpbepackljlpakoojglnplijcggmpdcnfllcmjpbdildcdibiagcefhajogcpehfjmiiiacckgbbgaanfbnefbchfkokcebamjelccialgdblficbpehondfagihelmgapdagjaicfpnfnmpndpckpkilllleejbdajffeifmmdiekjnbljjnialhkhomnfdfgjnldbghjkhcdcneomlijhlicgiklgkifpliikbjnohchepkkplmmhldbnddphgoemnmccmgmoimnmencbenoddfoaibpghahnkkehhmpnhaljlmpbmgdlmpegplkfjjmbbalibidjcllomcmblkcapjbafkkjjnadmljoakojeihbmlhfdenmpoaaampggbfbajebfmenepdiaompdpinajinaafmleepkblkhklplhamgbgpcpbohnliloaamcabcefeiehhokjpejcddiamelnjofdinnchnnklckdkhgpdbnmhgfogndeehpafklhhpifnknnpiegcmapnpjjchlfdoabllgfoilbapefdhkbfccmgmkfccbghbfaminciahfnnmpemhakfmobgkdbdjppcdninhcdgbkiingpmpphfiplpgophlmaabbpomheliommlbegobgdmalcphihijceilomlnidhlfdlpelccgbjlpokklhjoidmkojpippochjjjobjfkjkhlimceigmochhiijhcadgonapidampmmlilhghfhlieagloikmiabjldigpfpefcgdjiaobflagfaoimcmnilninlnhnjkbnkincbmjjelkgclhbgikbaeigickpiafilepifonhfkjmcdgcmnecgcfkamnebnhnnlhikndipmfbglnliopmohakfijoffecpgnceciebbeafcgcckeplkcpcaikpfaegpbeogihacmhingplmlkmhoenklcpdnnincjmjpp",
+  ];
+  const table_b: string[] = [
+    "edihafpeinkmmmfdpooifgblfkklcaleiobeinoapekepmmpmcijokomeobcoceplnibnbajlhaljodejnlogaehibbjijiccncfkjdcelhhlebdkdmocgijdlbahmgfbilocpodigfbjjfbphkbhamjgkgjhjnmchejefhmakldgbljkdlhpnlhichjbfbjmbnapdfjpokdggmfinphcjbejdkagjjoflndheajjmaheimkakpanojohfhhkigimfbinjlbjcempendpoeilmcjhniiknffleggnbflannfahcblaamojkkiijalcjjnmiaeefnmacapkabfmcdjakkinmcdhcfflcaolfmkfjijhjpeinhibbbdkinfohlhdjcmbinookhaoaloiaaopjfkeihpjmlocceocihgoakpeglkfgaofagpgcladmkmahabppegjiplnbapefgcfgildpjecgkpeehdgcdjbmgbpoeahhkbglddjeehafdbidojhhankohlclkhncmamhkfbopdnmbkofiphboclcknobgocmnplaknefclefngijcklaknnfcgfanjkfiaopmbhdlboghnclaicklcmjinmgopihedppelnjcaeciknnlofimkjklijdddclfeobmnkakbkjmdonpnpanjoikndoijcgfphoeagahmoiahifnecnppchkbiipfandfjjolpgooanidkamfoijnoadoigeaehbnhbagaifihaobhkglmjmoliblkjplboobphkcfbkdlbbocdgjkjpmojdnjoaapahlckmmefhfdmpncoplgdkbahbjghffbegjlaelpdlcjkkjfmikbincmblhkkkahpfpmmidonlhcnnaflcmblmgkaccjjgofmpnjdpohkponghekpmhbefoiakbdjddoagahjoaepffpoemjnpccmcgcembdiplpabbgoljgdbinijlcmdidbhklhohgmkpciccjdkolpgjihlgjhnndihcdpnbbhkpidhoinhkpplhippalbfdgccjmafgdcfdmmnbpjjhkkgmbbjlinnkllmcbdgohphipbndjldbnjabignpkabcfpcledlfjngmdmccccgkbiacekmbldleclngacpipkblcppkfbpemplecgbfbdnfhapcbbjccfbffnfefjfgkdcjmddkakjjgplflddcpnlmhcanmbebjphednmkanihojfmghoiieehcajmingedpjkcoaaogadpigebaglgoafgihpbofdgfpihblfconpfdceimdniakencbkegdoagpohhebmiikhdhejdegigofolamiknfcdfajamcaijdmfmiocmnepnikellanhoieabpiimpkppoildhkomofklielekdecdijgdaghokmiimmfjbkojpbalcoplaebciaghadndmobmkdbgcpbgcmahfdccabdhcaidiplefmlobdmipafgmggnoddaidhemjkolhidhefadedobplgnlbblepcabhploboanaokcllidlocfomedemieblnfagjgambgkamenclioegkbabcgnfchgeigcfnaiibdoncmhcdbnamaihodajkcpnmapkhdhekkkldlleoaaddiggpnjhbnodmhjjimajemnbddimddejodiglbmopmlbilbhkkickifemhmflllegbjbkofngahecceilopjnojokldcgcninojmnjcgaghkibbonemjlghacmapbkfppgokhgflhhdhdnddadkkokpbbfmakioglkgmelohklhenhkblfhepjidgmgocifngogmkehnldadhdieneidionbahcfgbaijdkgenoakcjdnpijaamigmfjdoocjcdginopoejjbbfimfphamgafofeoamckhknedcgchhoncddehlkccjioehgehhggkcghemajnggbehabkpiiihejjmciidnanafjoljhfbcpalpifnolhlpndnncieelfjjecakafhilahnjhghfjkhpgmkepddnhimeoofbbgajmailgpciobiaommhppjcbafkombeielbbmpeonfkmkecfhjnlfgnplfhnmmepahkampjpefepbhpnodoonailbnnlgpbgifnkhljhbmcjlkjofdhjaahihbnfpfigjgfkhicagapjoljpegdkichkiibhljaapbkofcjkaldnklofpngjbpdjecneleeepaedfmohghhfdejihibomakhefpobngcmonnhhpfkpeppanhjjjhijknbbhmjmhdohjaookmnehnbcfpmlmmedjjllmolnjncdifoenbdbmknhephnmhpggfjlkjdejdcofhepojmgidnpnfkbkhfdnpmlpaglhfgmlmeaodnicchihajpchfofjniecnippifbjnfkbcoklmlfldgjdadfgnpiicjhnmkcbphbpcbbbjihoceheeckeegdhokfnmpmopohnligkajgcnhpefbeoaignfcomahbpoalbdjidjhejpnndnicmekdehcdodpaeafploemjmcpohngngaadmpdeaajllbkopcmdhchokemmejpdjchbkiehkcmbpmhodcmeicfpjnnbkgiklfhpbbpgpdchboglchpnckbckajnmdojkbgeiebgpnejjcoilnledbiibbokgnclineaakhjcbdamlohnhndijdglloiilgackkdpompclioinplikhideoengjanhfcndjkhhfafoekjaigilmbfeglcpfloflbbefmfkmecmcaacgndcphkkilbchpkpmfmjjepgdhccfpoghagifdjphoegnigomjkaimmjbkjjnjckaidiagpiabkblbbpccfbkfdlbjoikjnfgnljmlophfeapjiicbdblcppjjpflgoakbchhmeikbocbkhkohbnmbhidonpdfmbdknhckjnipmflppnapjgolflgkanemikiankohejbaaeggnighjncnogaaffeoldalhnlklfckhhhhaekdikmaakfalkjnfibhkcnccdkkaikmoceblecbmoelebkmbbmpdadadknfjlhmchhccmcndegncogmljfdnndceoieeaonacoldoafnjnodbnfijgappffhbhmoinmldbmmdmgdbnfdnodfepnpfmlicdcmpkjjmjlakfkkljpaebfiickhlgdockahhpfpkfaegpeiilmjmkbjcdmicjkehodcbhmneponlgmhipdkdidbkoochnlolcldgcnonomnfeniaipcidibbmnegmfjgomlfjjkdolojjekekelhacdpihllfibkemlcondnkkjbkonfkieoeooaleokciigmfllallmjgpbjmjkhhoofolfhilmcagfpaieffblhjenjkdooepdademhefkfimllbhoncbgmlklegcgenolfgoekidplnhcffimocojopaooelckccilafamefphnfkkinnoanjhcaakjibbnohepabanhekjbailepagiianmlhkbppffoldpofmdjhbcindmbacjepcfcklikdegfpeegpcomangmnolglpadhaamjbabglpplpekjcdglhjhnleccoafifaimdnppgoncpdllbejfmehgndgibdfofokblcfkfkleonhjneffjdmejclniolcngikmoelaogddoekgcgiofglnnphkbdclogijohdiabappdbcdcnhghepdlcfeomehkljngcgdmeiccdbdapncehokjhmnehgddmclopfeklieldoheciliooeohajedhihhonmfakbpklbbbgoebjfloofcogmoeanjdfngjieedfcobnmohpdgmkamlbfcepngolijefajlclnkegpenmnjnlecbnkmlompfpcafoafifhhhphefaciacefejgjkoapniljdndjeggkdnhmldolhddobidncjjpmkdeodblgjjppehahbclhhc",
+    "hhahkmbledfcbefomoehopladhlgijjddhpgfhbpfnooahkfigbkfalpmkcoimephgndnmelilepklgkjamkddcbimelebphdegojbhbkpckddaklpnjijabdphfpocafepjdomjnmbmhndoamhdbollffofkcanhmfmkbaljfopoijdfliekdabangiifhmdegoijfakdcmlpeomgkbjmfgdncdmjcpkjpjllapflgppcaogbfndojobnndeapocppjpaocodjliahpdaigcojdjddbkmgafbbmnblcfnmdaofdbkkggfcpgpcggofdaoebklhjgonfoiaoenbaoophilahpemdhbanogdcemnkomhcoolcdackgldjlponcpbfpghgejkbkdbfahomceanfpjikebdpoahnlpkdcnhddnkcnpjjpandoclolcpcnigbibgaiabddeniojngcoklgagcbiedekohecbhhliclofhpoaiecdilifejinagjagoeeignenjdnpiekinmkcbbodnnaadfhhiidcnjeieacjbonmmhidklgnjamhjichghpjdmjonhejkkogdpaejefmlalnlakaadonakkieapmboahmindmdjafghbnmfigklnonjjmgonjfjgfhpnilagbbmlfeghhjpcapmjckhiibkoogadiihidpmbgkfhnhinokinhekgnnfnjahkbkioobjmjalkhjpladcpfidfhcmciecbggmcdgphhlbifdgbkkblgfloaempmgmddocjbibdhmcoldlmlikfanhknnacjhcejpeoanieaidnblkkkjieogfkffobmmbihadbabcghpafckmifkkjibamnkcancgihpiahoaffgngioclhnonbglpjelhhabdjgdkhgnedejmlbgjlehkeoepaaopdhgkmdagabpabhidfbdaoejcchbihmbgnchceokgdnkjnpefcndchapchkknlobieflcjahikcclcpmemcjadbpgahkgojohbonamhkheoppfgfhnjmknjebdlongpblhihhglmjhianlgeimmmkcfdcnefiaiejhogfkegcaljichebonmobofgjnkodlgaibafbijjklppncchekioedfabipclnckdnbbojkddikcdbepiogehfdkflippnlcibcddbgajmihfklafljnaadplgmpaglmkndlmgegfbbllnebdfdpoffmpfiablackhkagfaokcoejfffgcbfhakcikgdfkfnleeohljnmhjiicjilgndhajemniohedfgepkamneapkfjkfecdehchfkkbjofepnamjahjnbchoefdlhibdjdbchhbegbbbigbefgkmcpdagmlcbblboppngjanjiadejihkpdncohijmfbifihdjpifpnepllbghhookfkgeambaagnjappjcggiffhcloojefocbiplfbeoclaabojnjcjjjjjdgloohomkcjchgdaoaeaddhcnfpanhldhpghpbgmncenhhcfpikkfbhfofnejgghkkehfhjdmemnhfjefjghjhjbjhjebckpkmpnldoloomlopmjfffpboeilmbadmcnmmbgodgifbogjaanlimfaidmmhglaoapijlcjkhhbhdbbniphklbegleiplbjhbhjbgcepgkjjbcndbgfapgkmkabilbjlgeiejbajiicjkocaioagdcbkebpnnamimkckdebdnjhlmagdjfndhgeogfeahpgkdohcenhfcfmffcaecfbfiekdnkaangigajfefimhobdofgjiajncchbnighglodblodlmpmmkjlcnlkamgppcmnifkcblpbeilkgilbpepgpphknpoklbpijcpalffmfenoeabhgkogbnchbofcnkfdkflieekfbehpepafchgjoofelkobegcnhcmdmakehjakpgpbiffendchhfgaoboabldggnnpdlcfililjjojbbceckcffhnmokpakeihjklcoomommmcdbebhpmjbfdobjmmagicpikdeimpkkjblfnmalngkidgkhlemnalckmfokjdhnhkpbgjbfnjepabckeaddhnlmkhkapffcmmjcjnbnbjndppfhohhongkoiinapjpoedaklljdgkhobcagniokcolpjomjjlpenpfkkjdkoablnjapnkmmlmcnhcmhgfbdeknehdckjdanehokikmmnjdeaccppfkeclkbdlflnenpfapmmgchljmdkhilmfpdbjimfddnpommohhhlhmpkpjnikehfojalohhemegkaojljldlhfjfjggebddhjmebjnffamnlnhhjljgpfhigomgfkmdijmmlnaanganmchohieccopdaebenkongddcmoehfoggjgpnbdnjecfdelboacamgbkkekdgjimdheeilgdfdljeicebflmdlleokhfnlkkmnnijgphcgpbhcehplepdcfnfkhnkifcaceflegejdacgcepiipikebfefdjaefamoiedglhecjlghjpodliopmhcooiecklnclhgboendmnpcaadkckfmmpmeimmofpdcjhoeioedcackcockmpgahmnfoonjohlholakocohnenfaikflhokjnagphfaofamkmpeomcnneplfdgmapkllpilejcbjoiiocmlfnkjbdjiemmkmkcodmgpodnbjfoilknoebaknpmkfemcdhafpeflmbcfccnfldfjfaapmppaomodakfnlanokidnmpchopdopkgfncnjdcinlhaobibikgoidejaaakdoicjhdkeangcombgcgmbaeifghbbnhclkkdaopkfaehobmnjadgcphjacojfhhjfdddlhlflmbieblmncpopmnehbegoopjinhkocjmkflfmldingenggaffeghcmkilkjdhkcaejfiofmacepblhgkbgheaeibogilibaojfaamjjknmmbhpojfnapeomnbnfemehjjckcppeocfmbceonebpbckehnmhkakpmbnifllhahamaacpifbkhmkakpkmmmpgglcdeailedfgjlecebfnpefdflpilflicgmkpnbdalaocbdebgodddiallmaknlagmlakgibehpbmdcmecjcpbphlmlppkladlakhcmfegeiomiahkellikaeidahnikiilpeidblcgglmonklepbcmmgaolidaijkanmmabgakhiajbejgbnlcnnhimblokgmenllkippmjpbiknoehaakmmojknidilfellnfbbjjfehgfcioglfdfodahaefadlnmbkcdeibnmaboepkladgnmdhmoklbcaiigcmbkibdojflbeielgjnajlodllkojhlnchhdnfjdkhaecepcdpflkkijcbgdmfmliejmapekhafppmiideaokcackfdmahlchibmoldoeokffbfnocnoafflcbahifejjighdhgflbpigoooofjbpfhcalkddimnpmnaiadchofpoficmhijnadnhmgpbplbnjmoliiflcfdcocmnodjjjkmmnfpaalphkdfphbfbfpdgggphnjdclecdjodcfnfpdkmeggnnnmdjkfaegodplhhgalnmhghegfohjegiibnoicbljhpkchcgfmnlbfoiipnllbgjbkhpmfphbdfbheanpnkmobongkegnliffboicehknnaakhhifcipjdmcfpmbefbcenlpkbpbmndmafgpolkgflflfofbhkdldedkniobabdlcgdeehpibpoaiopdkgaeafpeeehbmibjkkdekfdehehcohmieoejodmoedaedainmlggjjhiaeldgjginjlhlfenjdffknjjhoafahjgnnbgbgjojgkmemjnaaiplnjinncjcmlpenlhkbomldccccbckoocnjldbmijnomnfaadbdlceonalinggpomoadkpfnjkdmomfgdpabbeehjomndnll",
+  ];
+  const table_c: string[] = [
+    "jkcononbgkkjiepamgbajdggeajhfjnijiafihipagpalnihkccdkopffjccegbekojnccnjhffkekckogcinbdglafgfnchpabkpjmhnagniibidmdmjodhligphknieondbcklmfkolghpajmlkhleikaecoojdaamihmfebdbbodfefokahabpabiacpbanmpnpmlamibhnodoonndgjjlfnjhggkdalglklkjjfnefbhkhneiocgjobgmppemmldacjpbmifoikknhhkimaogodkiihdpbbedcnaonbghmoggjhmbgjdgdnikhbcnkdjiccopiakppopplfpmoakkbekdcpfmkhbhomkkhcphkjpdjecmebaalappndmmlhnjjiplfpdepbjimkacgodjcjgaiaokgbldfmniihmfbmnemlcioihpnnfcbbkmekhllddhgleagllfnpaadkjjlamooegblmeiejimjbeailemggkchcchiggboedbhbankfcimblodmmlbafjoemhphlpebbkpcbpoamdmgconcbeccniibklklmjahibhljeljflafjdklljpkaclccealhinnhnnbjdlanikmnenmbbihdaiklcohikpleamccflihkieeogdfhllkcagadeeppjmgckplbnlaofdnjofegdbhfnhinipjphpldeabbodnpamacaoebknaagecfejodmbipicbabmfggfkalpllpombgaijdklmllphckhojinaalkapgmhacijoblmilocnpkgjcmbpimnmhjedmgpckmmdbealkndifkjplnieaahijedhgjeabjhldpbgeboncapmegdfefbeiijbfmlghhchpcemojfihdhkkfnihhfplakliichaknfheagbkgmmmjcaaflfggcegfobpcedgmccjbiceoeighegjogbhgbaohknfoeopfajbepdlglmdidjidlcaihnafbjmomfdgkkinipdjaopccipdeiinbhhcecfpppknidddonpgehbcnogamkhbfabigeokfhpaojobjagnnpfjmjfelojhchckdaaihkkkamflmgboahlommlmnngkgefomkakocoheacahoaohpflbgmnbnilhpkbjojbdioobjbgegmhaiihbfgmnjomaafjpajigeipanicabkelgapkbplhaiffaedjhahcgnkclnmbhnpimgjpngaciemignobjofkalofiphhmdpjgmihiohpklnfphipmhigjmndggcbdbegnjhknfpecpiggihhcgpkjcpamcbggblhkjnfeacfbhidkaojcfdbpgabaahlilajbohlofbjhgcokdehboijinmedjcdmfiojbnkdfmmicpgfngpahcmdjoledeeobfeogbilfiafajhgklgfpbhppkeafbnmoopfcjaagfghlnbencpinpakhknhehkojhghaelenggofkpneblnbhkkjonpmeehofjhaphabfdfibmmgmjfjjojlaapmbpgbkmdekelakmghkdpcpnedngbhngiggmojaikonahfgaejdnggaejajlnejefeackmfpgdmplokdmecbfbcggmhbieipikhaepkfjnfmdnildgibpfabhcbodapnejfflelbgpfklklkkkdhglnhjjlpgpjidcmafoddjkceacbdfgfilaobppkkaamcpgfodbfjgjhgdodclokcdoffnggofjjalaiagdlmolffpnnfnaajpdfnpflidggmladdhfkiafogpocefjdgkdncficfndpebjdgdebjhndmmihlaffcimehdabinaeddbodfgopphgjhfipbggggkpccmjicmlioinnpmaepgpkijdnmbocpioajnffcncdleigoifcgfnhbgpdccofgbknfihgchngdmmheijkephidblpfebnhoogddeegobclegidfgnejidbmjabnljdhkkdlekmckneigkgjcgcdpijladlcmahjmaibcdnlgpbkplgdgmbijinbengljlifelgcdhpgejodbmdpbmdfacgcnkmkeajdeheciacdcplkpehkdkalpalibkjbejdpcmikabmjmnhaabnmnimmlbnlpinofmjmhbbmndchajnbndbfgafbbiflephpcpndnpldnkfjendiachabcbhmjlocejbcdoolnofklijfiggdopmifidfjieajhlgjfcodkbkbblhcokljhlpfkneonjjonbdmaemljgnbhnonhgkohehnlegdfdlgggnjbdmhklpehilninhacnciihcckeegenakmcbalimcfjnomcggmiomlhkngnmgioaaaafmgmlgagiamcdbifnpkfifkfcedijibjgapnmiapedhlkbaiglacgclpkdmcdoehfofibandcapkiloojjoolnoimoonplnanmkgimfpnfebgmchdblmigldiilgkkemfahmfeffedaihcghiecabaghofalabihhfgeihhoelfkgehinhlheadpicpelkbbiaafmbieefmhbfpeplcnlhbkifdehhbogpbamngaghfloejnhdlmccanbhfojgiakmeceofgjookhnggebgkabeendblbbdockeakabibpgglpibcbnapnnmojmlfbolbkmjakcechhdhelffemihnbeimjkbhcbiknhhkjhijibihcjneklgealiibnpplgpfflmkcggajdcoifmjgngfljfkmpmpfehemkojckfpkpeelkeegjhpidcdgemefcdddkkachemaffefmajbkpkegjoahchdcbicjcdjagpehgfhlmlokiomabnegjheppkgamibgelpghnnillafjmkfhjlgoanlcjmcmgjbilppkjggobkjfeobepcddegihelenebnhdeilmccjdodhoefiaeanokfljnjiagbbkcfafpimehgajllmmelcojnipiofjapedoohebanihmlakbkofcfoadihmpbmihlbfdoghfeilnljhbmjibkengpoelngkmnegbnddfdkdnlcihdokacbielamkaoihpomfemaabojepajhgnkmcgmnjglpmikmnkhbkammgonbplknhkdlblneeifmkpgbfpnhpilidobjajllfpkincmfjbkipcllcidfebfeemplamojcakimehjgbccgfdmmjdfahokjeleipobpanldgcaddnlaecfediaiikcbfbopgbalpkbcjoogappmhpmbdkajffabonleecfkbbkhbbncolieoeoekkkdlnbgcndkggabkjkmligcgjlfapelcinhmpnhplhghdepiaonpfnjehiiagocgngploeaecffdgcbfdgbihplbijkjngnhhkaohbkfdamcnmjhgpfcaeciebplkdacpejhglloaflclklpkpbepmeedobgocmccmnlaajlnbimgbbahgnnjdplkngekmemnckhfieppdoniamlbalijkoiemcobnhoepdlnkajjokgpapjdhgkmcbcdmdgfgkchfkdgifpbpnkgnjiimcjpojifmijgckidekplhcnpcggliijkeomndiejadgocgplcppnmobbcapgfnmcmjekcjgeachkfhbgmeodpjmnppfefeaecddefdoekmccamjbjilphphcanojebjappioljngbnbciafppahjiceegeoibeneknmjcnfildcpnagkkgejhbcmjmoafalkhcofbbhgbmndebkcjaiomgblhjlmhifamladjjhcjmokjjnigomkdidmmlcmdnmomeldbfcngaibikjigmlinkkoaplndbpmmmmkemcgjoehddklghiadaefipilolhaaaacmifjoegcakhkheenljhmjkfbmklkffhmgdichebdfpnepadjbjbobojnchjdjeahblllfnnapnklkihnfingkihhakfkhkgicjpnojkcjgdmppoegcnmk",
+    "bimealhpoliikdffboaffblopihdnajdmaajanbbadpljmcemhdknaghicnojcagfkildlcnbfmgnlbfgeogpmalgfjmghhbammgkopekhlbjnbjdnbdmaeofcghelbgononfbfcfdakpaecpinkjgcekppiiicmgnmdmghgckceohgnimicfcfbemogfjcecdnmbadfdeajjcbekpbefhapkkemfdejnagmklbglgeofhfnaedpnjojiffadnnkhebckallmdppkfhkflnehnomklpoeodnjjgohnbidangbhipajlcbghnhondjooejocpofgdnckfahgbcdgnlccbpfhldbgjclcgphkncodedomknaedaipdcoaalnkechcfdmgnlailednbenpllimklebikiegkjejinbjhdcdjllggiofmjmegohjalepapndhjlonmmibkhmkealednegoangpahkdaoecahiakccbhgfpebnncdffpbocihfnldlnfjlieiidajmmdakbmjjpjfjckhglaikigpdpfehkgmhmbfagoogdglacofmcjajepdhmgkgcoeknakdojabmiliicjkopecpbgjkblcbopmcdpgkglkndaindfaienmfingkmkionjkgklamfhmfdfmgkeoafpkihieonkkgoflablhnnbdlfeljeoobhgdjangcdjdhbieiaafggdolcebjfimbpfcpjibonbembidaabkhabibdmmeahdpgfphfggjihhcjhnfpnoegbapocilmeiphfddkmfhahgcljngbagolpilfhikoejdfajkofephnnbfjfcpnhgkiaogmcibffpkpjbkkpfbkjfgijpilinnckoaneeaifkifoijdmgiondggffkceehpimcnalmhjhifcppgcdkkpiijflbldpocphhcmhjhkgikpkljgkaopkmacploicjmmmeojocinebbhbpgiofaphmmeknchfjhjpkgokdjdbfponajpafgalfbhjpblkomdbldpghpdkpjkhlmfgkplpehjjmhamgpkbfbiaajanempedkjdmdpgffnkjmkkkjndiphcclcgglakafhcnbcdjalpfojlblmaclbhboklahkajbffdoohojnodhmlggopjobdcikmcbagojmgjbebgaebmgaagaebeckfcfkpimgnkiimplhjjodjfcjdieolngbfefnkiagjnniicfkjpfpgpjpbhleepkhiipiklaghangcibeefgfnihblmlklipomnihbopecbmonfajdcakmomphgnlgjekllbnpifbaemmbckjmeaaehhddipcpmggebakigeomlhbjdpaanbglaecpbhommmeljhjkcdmkhkhpahhndpblidomigoflkdbkeaglneblebiebmmpncadjmpbemginjnpbempjalopkijmfeejennjolghepncddmoipcibbjkcbfadbhfjffhaacpijigccdoeaglbeonokgamaogfiafhicheplkgkbnfiacomnhniaanmpededogkolfdlcbogdnplcnjahdjfnhdgndbifhonhkclfdadehcdifegjhifpeljmcmlbmemiaamlcpnbpnolbglcpdapcmadgaelogonpiadonppdoamkcddnepgnpcdcbkhkcocaenenhemahefifoelgokkjbbhgmghklgjmpncnlakiafcaeebbpmiadkffnpnnmkbdofhjnnnjhhhoffhemclfijokbbeiabjngmnkioealgheaedkkieboiacjnekddcjilocehpgihahjnhdhphmidakemdecggbbpajheggbafhgdfjbbmfjjhakeoeiccobdfggcmoaiempabejgkkpndjgoemaokkfgaijdbgkdjnolnafgpjljbjlknbfbfdocnebppoicoekbpieikdgjickpfkopjpmpcceaboecbodfepdopimemfgcfdhaimmebdfopahoaoplgkkamffnbbheaceembcchhmabjlbbgfijgmhpgldjbphbnjeplbifigkfhjfeiehcfgkkplcmdkmpeddaohmbkkeknhlbpeilbdaamjnhnolggdpjnaalhmhegghfmjnijnejpmmmoonlckifmcandohppnjaefhlllakbhigfpgcmmkipmbnomfkgcbedlkbfmnebbbkofjngjghdaopemnjbgbjfffjiaednhendbdcgioopdiclppkkkpjlglkahimbafmjlpkjbkalhbmgpdnbecpbbjmkpahojgjiomcgapdniiapoaollegmaaoddofngmckelmmnjdjplcghhodhlbnfjilopmjjfllebnandigmknnmlgboclkedkegjcpnfilbnihpgnlodhkgogfmnhdfkjabfebndpgmhkfmhgpgabhbpnjdfnpmeclkmjdiliolfbfbngjbemhnifmckkifmhmfamlgifcfomednbkmbogilfmplkngpfdcehdglcfdjggkkoonekpdgggajkfbmlndfafdpjnkglhiejgomfniedogbpgcicdbpmgjlkbfjccaefijcmoapjgiifdcikmpekhpnhllfjcapkpkkdjlaggahdcoaceendeflhdfcampnhlfgakgcacpdndhecjgcmnnpjmjcpakjbbfcmeiimfngieojkbmlbjikmgmcjnjgjaagjhoojkijpjjhleppbdlfkheegcfpcmgnaojiobpiljclkpkmibhhgnhkeoalbnmjgaofjkohlobgemancgjpkdnpillheelneaflnfpdjjlohljabmgcplafkpbnjoocjfkhhgpehkcpmlcafiajlkbomnainbjcnnigmmhikejekojgfkjddiddfhhfhnbjilbpfbbkgmkmdgmniejeojfohnjigpehgbceajgpffcnnnncdljobhfgdfpeeokjnlcnkedmdaepfebkhbbgbohgmbdibbjnglcedoliamdbdoalfmkdhaejdgbnkbcaoafihbohljaimjdfimfgbdbjjjpbppogkodlojhmngbekejomgcdcnpnnfcikfcmhkndejomkkblcmmmahmgfoajgbcmjkkkegbgobldoenfcmeglpekgicphmofjjpjniennalddgimccoflbmakfihnmhcpanaobancdiolmmjapegheolcgncmagfadaglnhcgkipejnochndlhlihidnjneppjibbgphnjihknghgdpgpaebcaeampppcfbjfekobipoeglemahmdddnedkojhejphlfeldnhfbmncagpojjfhohnfcfljnjdbdegddpipdjimdjoflehbbccmfnjgfoopfldcojjolkmejjihafmbbpolopegmdfnhjjdniiibpioongohbfjneohmimnaababaophmidgmijocejaekomnckjlpdmbehlakhnnjanbnjeinnpdjmgdkdlfknmeddehojjonldcifmhfafoeieodoncpppaccbnfeobjfopfnhnhajbnmbckohnpfmmamlibdknpnkendkclejmfbhdjgcnlcmhjjhiadmdngbgolheeemanfnenjnpfcbnlohnegmhimcbdkhnekaopkjecikemmoihegneekkahdncmpbcmhbnbodnipbadodlkfkmbbmppgebbhjplapdfnocmiglooaaeofandgmakmioegbcbkhnjphbdcfddnbjepeakkiigepdidkclbgmeinjjamkpclodcobhbabdodnojeahbaioiadnpieickeljanncddmlclklfcpnolbljdddaphpjafjaindbikcldpoilgkbbjpnmknhjikapjemjiijppdopoknhpjbmjembencjpfbojdndhhfmkogoefalkepdejlacjncdfdmdfmjkmloidjkldeiifihelddefkaccleaocajlohhephgfkhdahpbakgfjmkgbffacdlkk",
+  ];
+  const table_f: string[] = [
+    "hokfialpebdchjcagkkaipaibkgkpgmpnicmjcnleomlbcalcffhnagpklbcknaebhafjmkkddjbmoddepkedgijbecnmcelekdajodghgdkgifebpfdeeigcfkgoliobopbahnlgecadjbpobcpdpccndncocfgkcbbgpbmkamgpoojmebdemepflmfeinljndgdpkkcdfkgaohpalchnmhgpepafoljkfmoplcajjihcpnnejnlbdaikpfikpmcoidbamclbpbpcfpknibedacidgonagpjjbdboijknieoipljppamhklhjbfhdgbefjjkahkhhjojjgifnoioiagoahhhgafnnmcgaidendjmefdbgfcjkcbbfmbhfoacdjiifnmnncolekcojjcpiegcocbambdcfebjaplkecjmidbjeahcgbhmhhndphpcafjajklcdamkibeplbdnifbaeanomajfggfakiijnidnmpldfcidpiomnkmcfpfalbebbijpfghmhgffieoblmjhpabeimmmehmmnjdgpojglphhhemealnfmilmhncmplkgpplffieocjppfffmgallmecldnioadekmmkpadcbogekefmgccibgkagpgnghifekpeflinhplenkjnlmjbfegjfenjghhcddcffpcmenpnokoinjpgijenmdfgeebigifnjmphhmiomihgboiljkclgghljfipimefdlibkgbnincbicgfgikflilkomcekhgabeblcfgggknbacedfccpnpfflnjnmgadgllhldnbbapioiclohppbjkpmpnadhfndaghieffdnnlpaemllooabhijjpkddomppgbanlmcfdijiphdjipkfkdbeellannnigpmjnhcdnmjdgapglgkphomcgablliahjgfnphfcallgdndocghbblgamkjcgglbclfhccddkgnppjopepfaihiaeaefjbidcaaoelgcnlllphdadljmiapankogcheedhjlpmlefcafnnekokgdhjlklafpjocgafncilpcmkbokemekfinkckebeachfdjkmcgcgcmjejpkligaibdkeoldhanjjlmenembabgbojaaoppcobofellbnpgeobampclmbdedeajpheaginbgipmndjdmodbooinjlclhnoeeffeaffmmclpmbbgehjjjngbcdbmalehcpnnnkanahgicedgceflahkbipddihcdibmkomhcpighgehengnpkcminkbbghoioijhdpbnplhhkgoamoejiobapijfnoiilefelmffjjainlnfhmiofknfppkidadgojimjmfokheaoakgafpijncpnjbhdpmpbpbncplbdllddnioibiffmpnadeplmgoafmealjddmlgkapobniefidajopdeallpanekmemfjohcadehkjnjjalijobifalcpokoolkcbonahggiihjpcdcpjldbjhenmoheaolebgkedfdnldpdpddjjhgcgnpjhpeohkjdaldhaiiapnhfhadolahbmnhcamcfanahpcbcpbonlmgjmdcjbhdfmclcngoideamodpjgolbfcocjhopodhkfgcmodfolgejhkbcpcphbiopainfanapeedbcedaeilmndphohkepmcoigollhjfdjbhdjlapddbanakapolmlfpiekkoigfkabbabpcjkjfgkoiagebjeekjnnjmpejjepfaebnffdipidelchjadicppgimnfopdmhmehcfohlblkchecfimlfkcjpnjnlklaomehlcbglcddpingbdheljojgoddhkfhhpmlcmoomokpjfknmpgipojbbcnfbbncdelhnhflhkmebgjgphmfbokfakljjfhkkoknpaiedhlmmpcimikjkclhiiaadfjagkjjpbikmekgfkjcckgaihmgkkfchjkbnaaomhhkdpebmndkdignjlcpblbmffnopkahbdmppabmhfblmofconaecfkkmdaimehoielcekoaghmephbcelciaokppiannlghgklbegfhfbgnjlodlmkonlldoimjhohpikdoajnogcgbnkkmhjlbbfoamlmikkpbcjjhopkdonbjcjggppgkkapncfbinlhfefcbjoaoopbnpioebofmffnfngolmfbgfomjpklclimbgjjjbhkhkhlikjbaihhepohijecfomcpngmkgeagifaciefngdbnbgihbpojplnbemhdjdjkfiajjnedeijllllpncgoionckojocddbfibeecdacophholglllgjoonlekloconindgmhgodgjdkeghcnokhdbabjdnjoafboenbhadmcbkpbjhbiimabidmailhkmojoodohcfkbmogmnldnjholjpchnogclbeimhlifnidlhhlolkjifabcnpebnlnacickngmojjhkieelkcpdliccdfkdkdgjmmdnkpclfchkdfeknhlnhiegojojhohhbfpjlgbjpahdkhbpbnmnkpbionjobjcknehlkhpfdglbhdpiejkfgfbhoapnopdhmpfclhmldkpmcbealfmogcmaimlehjjbnconhepaocmlmggifmkknnnjiccanmefchhcfppjhfhbaldeanoenoojacfdafdkhjkajjdoppnnndglfgdcjfjkdnmabckphcpngkfkfkhifeacbodnnnfbffliogdikglmbejhlhkglijaihcjkknpehhgkgmjonnipikaaofpecmcjfihepefnnnpkkipiacoecoddnnbipnhfhahhieijnmfhmmfpfpcbbnklegogblnbijlflcalfnpidkcjcogbcibpnlaodcabimfljkflgejeocbmahpimphojehnlnfgaeapokeihhgblkkmbgmibjpnifgdhlfpkhgmdffnhfnjbolbfdfhapcdfmjobjapoclkcacpcnhgigajgfcfeieidmlefeahopkjcoebbomhonahdchihaaffbcedjfhajiodlfglacfkncdopnbflphbkhknnnffgpeagcagfladgepikgbebngndnnjlemimeiboeaggnebbjecfgnbabfcoiohgkoajbdjjanlcmjkcjikmokgofodlpefikoobicgmcfjlenphigalbdchmmlphaebhbikhppnmiaaopdhlponchlbiklopnnbneaifflmcddodbofmphmipmcodghdnbjelmkeeklegadkcdgfcpmomimgjddbahmnmdgienpneajclihfbjalkdlfechmmanecodfdlgeogkjebjcabkpnkkpinhdmobbehgkmomlkblnfehjhmmchkklphmbdkmkdlokgldjbeocgnlcpfadajldjagmpgfhkeibjagaahflfohkdpbhapnlbfbfdkcmpnbobjjmdggfpfjmlbleggenngglphljdpdidhgddmnmbbnbhmcmpkkfpgfloioipkjidfacmocmmdpmllledefjjlndghnkcajmomkdehoheacdbhinjfalccelonheniiladmadmakkepedpabbjfnfigffphfehogoembblbfbkllpbkpdfiiofejabdpekeijncpflbcfmfnancockpfklamnfopbokdjkegilcochmedneklilimdhelpaoikjcecmfoopdmfpofpfppecpbkffbekhhbeboldcanhnhhfhfdppdplajanbpnmpkmgpojpefhhdpcildmcljlnfkcmkppnklkbfkdnlkpofhkcimeibcchgebpojhekljddekdidfhphigflddjhncomilcjbhpapbplokonpejpimfnnkiehgpdaokokdpgkaifenhegcfhlijihopefejgmjonpkcaokcpageppbbpagfiidjbnlapfojbeekpdhncjhdlimeakaoniokjcllmdglhakfmpcnipkjefploolmdkolgmdophjkopkkkpj",
+    "khgeccedoogfmgpcfcjhinaacidnelgilgehbfkgfggmojahlogincbbhjmidnfofkeoepgmgeenhbklnffbnapmfajedboapmpjhobpiglhdokpdplpimfhkhlopahfnlkopkfdcgaieihpdohefcmmefimcpgjpffeiioihplkancnglidcchdabmnpiibjcdgmdjokgonbdjleaddcdggjnladkaabdgpibmeeaeelijieblfgbdkllbaikhhamldceccmohkomgdpeiekfknhlckkednoaloikbohponhmeiooobfciipdgglkgfkoaachfbimgencmkcomkjfooajoiahdkjecdhfcdbllllpbkkbaffemecgoplholoinbdfojegppeggggigbfhhhbpmfclcnlfimdjnlmjlbmgbbeglmfadekbekhnipkhfgcibplbpacgimimoakjhmfdbjkehdfmlnfnpbnjcfbmmnghncjcpciciaekbgfdplejlajelcnjgdiapnbmiccnkfejbjbncgcfiecmpdhmgigiffjmbkcghcjmbgbkcmdfdjlnlchbkcepgjdapghmadkdfopbbkilefmbojhfmhedndbojncgblfiinnnldhkphjfikkhplgbddhfmlbekpmeakkhgabkpffcmojcjloplanigfcfmcjaocbgmklimiegikigdemfcpjlhalcbmngoilopipjanjmoeofancedapgapppdnbmiopigohhcbpeocmcaffaelkljhjdannehfhbmkhkoppbmchmcigciiedlicbdnafokobajjgkofomgcjcfplaginplcajlebpejndibcmaeifdanibddiipplgnfeloefljifbdbkgbmlipffaicggafekbldcmgfpcjklcbcfhgnaiadcbinmpnkimdmblifgkedejajocgkmmlgjjogpjjehcajgpfbkkfbdchiklengeniodkmbciagmndoakbneohobbkdhgkiefagieboflaghfejpknhjmihagokgneceojmeoeieodnfolccjpblfgkldlkpogadkjjlfkfdmipcaamebmijpkkoeihheidfgkmnkioeklmjpifkhdohkfikilfaiiggghkignlbdmgdmlmnainfmbfkimgabjommpdbkoenneadhhjdjdhjgbbcfeiiomdiiddldbfkdkgckmlgckjnoohiacffiacgfhjliciodknekonjlfhephjgfadehdlaadfaigclabkkaggmginlcgcihchhidlibkfcdiffbghdclfdkmpjlkocgkccjlalifdmdojijicpedfmgcdbllebefcokmnohmpagpcbpgdpanoophgbjjaomacahflbnkdphlogfomneemejepfbfeelflgmhkclnbjeigimcgemmjlchcbmolmchjondodcjdmnbaehcfcpibhddgeneabbakpjikjchjnmogppoalniemnnpamiipmbaiafadijaadiklcimddlodihfkjcjlabfnedhplbnlijoabejgbncpjefdbnddpdoeljmiammcmlgnofhpmjjcamflcaijpacniokfkiilglcaagchbloabegklkgpeakbbonmlkpafohomkijmlchcdomnkcobnckpghfcplehimgamhkecefhggcmebeecmbbejhmikjlkhlokjdpcoadebfmlafchebholdedofpobennpeggjbmlifcgndbghkppkaafcjbbafoofcmhckbkinfjndpbkkehfnmgngfafndebfjckpnkehanombjbiofgeccdhcljnipcnigengiccoiikihjodhjgeodpjbdcdcinopchpogfbimealiijkmfhpnmoleimokjiljfckdjgedogkjdipljgiglfcefnijfakaaajigfbgobgnioennjejbmofadglhhhcnekfhdahibhhlennodedoagbgdkjemagjfgceklpgkacncbmkpcpjgfmjepokamaifikhoknnlkkbgljpgjeopcbphmgkocojnjomcihifkbgklfkigefhjlcficpfkjbmpmmneajchodlhfhoopdbnaanijkhpefiaicjphagldkdcjdbphgpfdonednnjpccfjkgcgnbdfonnbjnogdclnongganpccoflbmhdjciadgjgpadegaianbohndajkokifldomlomockalkifbanjafjnfeijjlnpaddihajbgmceoneaciihalcjbhmimdolpggbdbkjfllppjkcmjnddjpnbpdlkafmpoklnikebbjlopmepmomibjhkkkmkbmamnfebemdpiekepklhgmodlkfcbokmcfhpoceobiakhjpegheaapmhbkbmbgkalgcejdfphldkhbmchjlhapiaocmaghpieahdkldohomicfcedhfkhljchdfcefmibebmdjejcodbjndhjeipajnimbbcejiomelhlejadmpmopjlehnhepichbgpnhgjfamdfgnakncnkajikkpaffncamhjjnhakmbkedjejhdlnbnohleipololcajihmoecgngahajfhjgbegbhjpdbhlfagcapknmhgahhbkmcnhnniemjjijojmdpihfpjjomphgclmcnhhkgjkfnhcbafccomckgnihophbccmlgllleadfahjnojmbheckmpninehjhioenedpagmigblplecmpafoeamjeicpmaohmjngokfgkmcgnambjglblggkhnifeoknioafmbcbhbaaahflhmgigdjhdpadhdcoblpgkhemmkbbgoofmalbmogfohennjdcdcfgkdpbdkombcgahcofnpnpmdakjmokfojpngpcfmldnbllhjhngamdjkcilfkklikpcpnclgampncfhkdgfldfpjljbihgpafmjnicdijieblnghfnbjjpjlpihbhnipdhmppamifabcgnochjfjfgmlaaogkfmfgpeimnbboiljplkiknihpaiilhaapaioenggabblpahnbogonopnmnkdejoidhooojbpcblhidmifhmebhoakalmnhbfdikjecmbjplhfkfokjcechngljgeelddaeibkfbpimdndkekppbocdeebdbndmlkcnkmmcoijfjlgaebmppbboelbgnepfkdbccpancefpcippfokmpcfkgbckhdgdmbkgmnieikaicclindfogbffnonfhfplhnnnhnfnmnmaclemkhbhkokadlbaffmlainogojcbcolehjgmnlcdphcomendkinokoppdnlomknpldlgejepfbclppldechdonmnhgfaaepndckafpeipbedcjnkcclhcidcibieinnnfogmkifdbhmemaopnkmmibkejncfihagalbpdhhbdchohedejlbiidplpbdhlpcobnmekmbokamdijejnaglfklffifcnohffbhmjffppphebgcpglnfonlmpohfchpldhcfgkellmhmgiglehojnnncciiennpiocldoigpijkjmoeliombfngbembedhjnncelpomadjdkknfgiceoopmmnmnfniodljbiepeemhpiicghnomefemohcjjegkghokphnljopknakpcagpmcafeiogfcekmofpbcfdgiiidlcodkdddfekpgeajacpkomponkjnljpfdffoljffohhaahphemojkjlnkldnmigjponnmkhnkomhfdjfgpoefokbgnjikbbamofhdcdcfcimkcngajebelphblgjlhdfdahaailobafnklhbmfpnnjnigcocgeccobmodafpjbiidpgmhehickpojbihbbbonhfagmimdimipmdiojnadijnjialpaeekkjgdfbfiplmmplbgioagimkmacfgammfdjmnlflakfggpdbgmhiclmipopbihjpgkjgkamcgpncagmhjdfncpmhkhjiciamhokhb",
+  ];
+  const table_g: string[] = [
+    "aoodnanliaibgnhdnffebojjogoablnpieglbbjdllpgngbkkimggiofdgfcnkigbglfeepojknngbjnkgafbiiechecjbfbkeebmeblejmggdlfdalbpjlldipfglalncbpmffmhdaemnojefcakfbaamdamejkbmohhcedofkoeldhdldceagfjbefdhielgobdhembndbnglhhbeecohbllmflknieapecolcmofgebhmnhcbgimmljhnfhjamaghgoefenneolkolfeoahcdnhfjbhhddnfdgdcomahhlijccopgjinkmlggnlicbkhibcbpipkmlheglheacfaggbfocflbhonjjiicclpmpckfaoelnkeokmclcilmoilidpngmigibiapopdachbnnlnjpffmjkcbbdjcghffdnglibcaljgofbmbkbmbmnmbibkhjmbfndkmojkmclfebdapbcihmnneclppinbnobkoaeaopmonlhnfkkhbcehccckbdjnliaofejlkillbefmlpjhahhogbfpacmhmnpijepddldnakepocmceklflgpinbnmbooifoahidfgmmlmhoheehpkojomcgeddcdmbippfohgpmmpcbocdhcjdbelgbmeolclopgbhhhhoobcggklpeepodgllmihkenklodipbjagigpbdhbcdkleelnflcjamjlmhfdheppfkmhhhecedjkahnimkepcjbfadmapnplfoeeeklealklklkinenjlggmogiafekebfkjhlbiacbefeaackgihgeeiagnmodnhpbafmjhekgoojeajopampmjnmdgaffaagdhleejacnogdnfcepmebjdoelnigicibphcnnfmlfclhokijcldfphgdmoofnhopgdbogjkpeigdecmnogcajpcodnmebeedpfbeenemimpplgdobpaapogeodoiknkigblhghaoelcdnibelannobgogdofceiapecphjgnjbooppkgeigjopnnejpikakcoepcoahiakfokcondbehjegligegincihkjnbplkeadjkbmknigjifbkepkmbkpgcigodbclmogjfnflcccgfaidokafbjenimgefebcbmbbcamkncpbpffgdkcoejkbefeeeibjibobfholejdmhbakoondjflccpndgmcaoikhokfopfimoaijopjbmdhbcddpedmhekcaipohdhfapcjgmeofliolingfhiglcahhcbehilgnmgknaddmcahlmoafcjgjljpaekkccfanahmdliiokodallbpiogikgfkpbphgofklgglpchjndliigiglklemneflnndepjjhfaeagboghfljiohccpeigiccicadhlghehmndmkfggmegkbgfmbdegobjdpipeaciieadmknenhpfccmmbldijlbfphipphjlhbebgbbfjaenphaimnkneoooomglbbnmlmbcajmbkfpiakdpamnfahngikpjmdchnoihjlaadghhdakbeidpdelcdgclhbaekibjjodhigolkkkbaflgnhapgnpbmcdlncnmadcemghgegmngacnoggdmbmofmfeofdjlplleffdikhggkmnhdmdcokmkpoejceimlfnclcccbdjfiidfbhliniljgipahpfilbdmahiklpcmcohlfhndnjiaeimnbahkcdidibmgomjloccchfmhogaclbniinccmojhggnfbdfhgonhgpkaholpnbkdpfmhbofnjgmkdbpagbgijgjekbmkgnboebhbkkhopdigjkmckfbockplgfpmmbimkkoocaadmindiplbnpbpiegjhhfjpelkldhodjlpofocmlbeaodpokklfmejifedoegpajilgedlhpmbbdhgledekplokiaoongoclhpeimnkgidbooomoaoembnkggdafgdeppoilcnjcelhkkadgoeaekhblfkeipkodeehggaadnofkomehpggodjkemmcfehdgeakjepmhibomcabkobjmiianodjkohfambjgpjlaanpbpjlhmolfbecolholhohdbnhfoojgnkpcffdljeampenkdmmjgokbcidjhcbeaeedlacmblbcekkdmnmnhjniiiomiknebhhkipjgbpiipbgiehfbeaeljmmmnpmnehapihnglfdblohoghommmhhboabmiighlcmfpfgbgbmklllmgnncakjfbkmajalpdlpmmgloiipagendoljpgbldjmcidncckijcpimegimjkodfdaccafbnlkkkkpjfnmnonfmoihopmdihbggdlkbjhhmbojblnjiiijmfgefhfcjdfkdlnecdgokcmnjnihpgcdhgmggmkhailmfdkfnjfmdbniniglcdnomoebfdmkdnnddijibkpmpkgdchalagkdgeepefgbamanbmaiaaonimfijdpagjnekfbfkndmdflgfnpdccaacachijnnaoipadjmmmpabnbjnngfcfpieohneoofigcpkjlfgfonclhclfjbdijpmbmghgaklacabmoiojdbpnpadlagaldgdacmalfmimfaoooecfgokfnjimamadimafpnicmbodheogbjanjfebhjgcidddobnbkbmnfnddlgppcapnmafeiphnooaaiediepgcephbbafikfffhaeiomgbbihljfpkafkddifkdmbkpapcpbpcgafneflgbdkciimcneeeideopmplphoagccglilikejnccjpboeeaifgocckpeblnmaiinejbojfgnejpminfdamhaokjoenhgldoijcpcabjkbgmlpeapcaendmbfipolboebfajikjkjhmkbnmjnffakhblocoggamkaljkajgejjacdondhooejhiamjkllnjfgjapkfmmepbopoebgijampgbllhhjodkglebhmninoldhpcdpgeniplpebccnnbdceicelpfagfedomepjnfpipfeckajcimpcbiogkpgiopaejpbpnpppbdhohkgcobnhngclmjkajjdmicdhlkbehjahigphbaacmgplhnlpnacfcmoliplabhedmfboclgkhcjjpomhbjgggdledpjmjhmdpkfimhnpaknigcfeddciajofciniopenbnknddebnafpndmcbdndcbhaohcacjmcijhopgclajecmggllcalndpenliekllcpbmnajnbmgohekldfaefhopjphkghbnjhbgokcmncpfcpgaahnbenbfdmnafjjlgcibkeiddefnlmcnolmjdppggpppkbliofnpmpdjfdnjgjmkfmgljalgmdniipejfkkkhhkpcghbifeicofafkhlhjagkgjpclegcifabfmlhifbhingiejcjlggbfimndgkndjpcohnlnpkhlnnbceifjhfabhlemfgjoklikkmicdbfmcflojbldlbflphhfdanajoonaadkomjddjdagaodpiaifdaagammfkldfcjkelephomioghmhindmjbhcginghonbpemhhkagjdbcmhjghjhfogejglajiefklobjdfokcjighhgimdblnlnlhmglkannepfedjclmicfgdaeapdjdbbmncjegflkggdmhgkfilljopplbkkooplaifplhnmlbobjjllblnhfpfkllcgflbchndngeahmohiihamgggfbddmfffkigekmienpcdneobaleehjnecmnpcaepdegcigjlddbocndppkfmldacjdhphhbfhmkhkmhgdpdjmjelcklhblkccemonocbeddopghihkoepldldfpnlnkalnfddgaoebpnkjajmoabmfgjphbihnlemkoeoolphdfhcmnkbepfcdmpjmiiahfphofhpeaapmgmnfjpmbfbamedgicdejdmfjgcdpaaialbdkmpabokjdehjmbjahleegipbmnihofeehooakkdpklcilgmkn",
+    "jehgmemgocajagalhajpniijmfpjkpjgcolnlhhoeiemhiebhaikdblfohkiehjiehhafkhdbkklglahgjikcbhfbloellhckgkoebkgeihofbhgfmbgpfaafcifgljiloallmbjbclnnoeofboehcdlggheiphonhojblicfnnafojecaijkiogomlddkjleeacjmpnkbnekdgnjdecpjefaojpikhcfgnplnlddeacchhelnaakhlgahaeglmlddegacagalkpdcljomcohnogidngnldemhebcpafgfgekioddkikghglammoipaighflhnebgcgbeplepeemcjebifjjllnjbajklnhbbdfebcophfenklmehkaadgjijeodopnfdllaidlpcchccjldaphclofeemciloacmgeknbkcmafmjcjlanlgibmefokbcbiahnhfcpmmkpfonmmdlhbdfnjplbffhkijaciicbafdbmocnnhafieojlopcbkmlkicapamhidamiomjdfgdfphjnpdcjagchienpjnpokgilldmkdhcnmmicmmkpknbgdodklmcaeminacibjkcmmkabilnpcbdahmehjbpjlmhcibhjpcmiceoklpjhdggjomejcjlefbfafjbdifnhdbfmhpelmigeionhnhboppfaklnkkfhapjefcjdokejfhjlhfgdbgdnaeplbgmkkakcgapijhemnbeboniogfajekkmohkbcemfddfgccjelngehacmgkoekklennggibcleajlbkapldoikjgchocgkleejffodjhiahkhglmaggelofbcjfjmgmghicldaldmaonailpbjfcogecjebhlllncbndcmplecbfamnjoheehijbadmakebpiembbgddmoogbaiddfcnbanodpmobmmglcdampihbenenablpceglfmimbgibpilobjbkhgcfiaiohcgnekkodhgnmobabgkpnljefjebbghamjkepgggdfnffndncoelgnoopagbbnjdnflifhefellkmmdabdabbljpblbebdnonbfcbooicihmomjgfenjagfmohkgajkcmjofialkknobkkginncdchlaikfgjlikkcbfomifclemjlelfdbpgcdmkppcombdoiepekdnioodiifcgggjnfgmpmbbkapneaokaeoakelcpnodcmofacjpfoddfmminolndnjijaldocdplpbfjjpmbojpohkkbklkllnaeiplpgebdnhoecaacgoaaobcabpplhiejjhgaanbfdfegfmncojhnmkgecegaegagjoeibmgcfdigbllonobkdbebonnhdpkbddcfanodhkpkcebggenbkbghoemeekgaleemhbkohcmpboammhkfbdbdgapbeenofajpjddhkgcfgajednmoehllbggjigcafdeadgmnkpihedikfookdegoglfealhblfdebhpldpkdhocmhcpmbieingmlnpbeingafaejphlcpbjciaianjdlkcgecjonklienhodchicgcllfjccfimcblgcgakjeknnceabnknbapngcelagbclgkodaoglalpdnefijoikmdmeonieepehbgajhenepggkplnikhkbcccobknpdbnccmidlminkmijpgaembjfmghokenpdabhpmlimobiogdbofmlmfcadjaglbedfpjaadfhpfnmkgeiacfaonoadiabcbffjcfhgmpajjmcekhakdjodcaccfdjgjopnigongfkjjajgookpffeegaekkeojngcfaoficlohhpoclbcanpdhiiafhonobnmhmmhlcmoegolceonghhonpjkicbmddgflbongdfhkhhhoanoeajgokilgclnajmmogaamamogfdifegfdkonnehlknhomjbfbppeanmeofhbnmdphagejgcaanckbklpplpomnkkhejkepbfkhcgpifnnichkookdhkfeeajmdgpaliolchhmdcjdkmbfkjopimgemakkfmlhncakkmiojnimjhlbhfmjampofgkeikakedbopbhpobgcmllachlnhooahgfgidlcgfmjjomdchmjpoalhknjhlnoahfglbeddiooedilmjmncloiplpikpfcalghlbjbhjaiaedignjijpoknhabejaabilnjkcmgeimaffbalcmgdhnlikgghekmdjbbidflkbcgagighelkliilppniklngeegbfahekajflmgjbdcbpojfkmdlmconnnhekcndhhdfglomlodgoggfmdiahjaeclpioiilckimonebcgkfbefghlikphgonfiogkfaehioddmoejbfbnaboeodjompfgecnkdnbefbcbaccfkmjeilmnbpaeclpeeigmnofbahmfecpoidhcampokmepjhkkddjghnjjpdejaolkiooadmbefpjimfdnboghpnboolmmmiehgajhkmoglnjcdjgjccjlnlekkclhomihfhpnkcmphljnladkbapcfgnghedpfpanklfoboaomcdpjlbfaekfbnloioigbahemkljbdlmlknclmkniikhbopngokhiklppfcakbokohckggiichjpkbpnkfmhglbkebhggpgomofnacbkmplegbllnoabgipicfpbecdginihfhbgocjmpflkkbibmcbapejkepjokcnkmpigdmjjcmgiadjlaejkdpofihbhkdhinijnhjpgfkobembhifheabfeacjmfjcljkmbpamemjpicdgigfimncodbmnodaefigakhkohhlehbjcnidmillcdbjcgnadhhnifmcfnepidbpoelollmklocojhoieaooffandkedooamkikcgkfeobkiciekjgdojdecdjminlcponhfkhmidngelljfgaogfeokgbdhbcniofdlomenoaochegoehmfmgkjebaphdfbkgdaebbnnikncbjemoilchadkdeifgimdefiapdddkdmfpihnpahipffcfbdcdfegmejmnaolmlafnbfmbnolmpjlpcgdggplnffjkaoicajlfampmldgghjnohgilbcgopogfcdjfcccknldkmgifdomjhobdaakalkgfpkjinjobcpognnhpbcoaclblafnpfecckakhkkgoamjgldhkdggcjdhamjlajcdmghlbpnkndcjjcfikaincdlhibockheilgiohhggcdgkbblanbgacjchelgiijlhjbjpdgbcoecbinkngjplidggghafbiihpddgkikihpijiaamgbbagpejjdkpefdokepcgnffinijhkmfdcigjpeffpnipcmfedfcdnoiimgdhpjaodlnkpcbkkgdgldebohlfacmanmhfgniblekjmelgljppiadeojgbppoaoifckfdoajaeljchmdoadkkjgjaodidncophkgkjjlhcmldjhffjhgilgpnabocgoceooadbdchpbbiilpifdefhhcjjibhpegaanhkhgndfooemclaefccmkpcjpjciejbfahlaicdglklokdmhepaomaeciabjoplngljpplahfjdekmkolhlpjkkliicjbikifkinccgadnamalnemhhcfjpnjoglnjhpadpbabhdjaedghmnahmpghjgmkjnkgjlkfccckakpgfafpknoadbickcjmmohgagmjhohmjpikbfmodpiibdgnfiligeebkjnoeagjlfbkakahadpofhmkpipjnickbbabeoookgfjeakkcojhfcmlnbmajbjgkefhemehkabafhjlfblfjgbfaagahdopnagkafpmnpkjnpkeapicpoknleohfbojpfnhkmaoijmfghaaaeldpmfdjgmpgogjhddlknlmfnemkifljimnohomafmpieakkdbegmhijeflcofecgbegednjlkaokbffdinhnmhkjcnkjeeiljlemndkamlgac",
+  ];
+  const table_h: string[] = [
+    "mdpjcdagakmhldjjgmakccaboacimgekdhhmepdecnnogiamnnophehdccjaemkinnbpbibipbjhnbpbbmcmjflpmfapcjmnamibanmoinadnbobbhhjabdjgkbkcpijamibibambcpmhbcneddjjjngcikojmohhhhfgnnhaekdmmhppiidigbekgohpmlnkebcbjhmfcecapijnlgllemmhdgedldoegklcpkjmlplodgcflloejogbcdcggnhmaekmmbigjolmopocefdfpchfojgfbgpnnkiohbelpblhhekjcafbkfaicialdbchfjnpefehaccepkhiamjgbdoniahfnbeigpfebmegoegfdlaooanbnfanofhkbebppmaajogcgknjkkpaghbgopaemlbencdedngegmmelpmlhmfghdoaiabdgbjohggobgcmbekojifkopkachoohhdmglnliobijjkaijbceklihmlilpmbgpdplgakbclcloipbglfmcokdgiljnpoplkpbkkokhkglhfoobebkhccoaljfkaklnikcecfanaplmdffhdifeenjdemjemlfnmgjionhkdkdlconeekgbdmnghokpcgkeklfbnngmdkphkjlnoeegnnaogimhejchaobapfebadcgbmakfhnecenenejopmhgbkeknaddpfoofhghpnhcfaefckmllhekoglckklejblnchhfkikkdigkngfnjaddhnknjmimdcccbdbpplpgdhhnlbolpokjmcchfacbockjcojghcldpfocakeeobpahilhfcaiknpbgcmgfageeomphppfckefiaakfibkdbafinhgclcbhhjndibpgmmigmonohacelkbdacjpdbmamighbeepeepalkcnjakgabelfooinninhjcgbekhlbeodnnelalkbpjbapnhapnbfmeifjmgdpbapfjdiolnlkhfoemmknjojchffagjjhoboafchompflbbbimdnfldhdnneieiolfjlonmjcdiildolladionfnmmmpmcpbgafnebafflggpmiffecddagmciccnljkbiiijcbgpppmhndekfppocclbojemiibjmmgebghhdhlolnlomhngfaigkdlnjldmidcjljikhmlnkdhgjkkoebfppndchfnogcipoljlbpelkbbdldmkmgcjjgocheifpcoclhfdfcocjmdagfcnhgoeemiihpdigcpocfaedillmnomibphniheikmpnpgmbapannokkpaodhoohoenbmljkpfiklcfhlknomkpdbmnnhippfkjkknhokknoocpongkialkcaambiokafmllcggifgnnjhpalcfpnhpijiielljbgnkdhjmjdibelicfjcmfadjgkpjebgdhkeakejmcaahkfmnchkopmgofcfpaajghmcijdlipdglpppohjfeikfihfhenjfgnjafonaiddenhhebbgodbndpecmdhgcalbacdenbjhjbmbfljioiacmgehodpagindgnlkeikcnfhhihemgakdgfbhkcponffelabbhlalpccjajdcpfagkjdgbpmecoljialgfghmhhckcnphhmofifljclincgmjlpiimbkoanliljpneiaffjpdamjgkbibjompbkocjkledlfmaeejadnkacnggbhjkmmnopjimkadpakinbkipmbepkemmopeacgfbnlcahiflekeffbbgoabgiopfmifjejfpebobblpoldkdkcbbidhdohnedicmdfchldpfnmambpmnhnnljfjepcemigjigmmacamkgmlohbdjfciiclakkmdpjnfeeachiclgifibogpdmomoeeneomccccdnakcnenlfpdcipocgjcflpadldlaalbdijjmclahlhbadholdidpeeeigpjolambnkjalnhcibhbfkalobchchpeibenlfnncpmgibfadcfmokdlplkhfimabgepbijpglpajimlfehphogofnnfoekmdncekmjjeeooejhkkohhhkncgjenpeofkelablfdaefdplengjmiceomjogbaipaoahcgkjaggojajcfnkbaododlnkacgamplbkmgnmecljcmjiafgckihmbpnfdipagidhdoibchbinjdfbphkinjbiioikjdghmnnfkpneekfgmajomiocpgkpdcpconoimpmhamfdfkkpffdaknkippipdchhjbmphhldbgemdoghkioopadbpfigimllgflmkhcjhdmfnjilmkbfpidhoelaobobegbicmlcdhmhombcafifoepmbmcmgfbdjpdhefijbgfnfabjhkcgjfipmebcgaedjcggidkgkhjhncngnccbjeembcodcjpiicfhgbbgadcohefoiabgkdjifmpokmaihlpalfmdfmhmbdfiicbpmgdlnmbhkhiclhdpgfajipedpjfhhanbgenmgilfgdehhllbigfkmpolokheggbknphfgabgfbamoagncgjehhmiekpnbgcgdjbaehlfeafilcaodmodjnimbomhoancahigdjikpijdnlogojelckmpbffehgaogmbceokgheeanpgegikdldbofamiehgpmlmbadlcpdbnjdageoehkdllbceldhheibigncnpacgjggplhjjgpfikmpapkmkhnhkmomkofjcbgebonhecooddkefgpobjajjphfgbjpdmjacenallknepjppnfgbkhaiommakenfngknapfkdlidddchmnmaklkegkabgmdgabkikjahindnkckbmkpebcipgpkhkioihncbobfmflffckcgaceinihkldocndhmokffkpobofpkgbapmfcoogaenmlohcbacodnmdafikdaffmepmeephdgefnmfmemdfbejgdhjelnhhpfbgffomefhniffagipeplidnhebdchlokfdalodmpjdijlplckdhinglkghapilihegcppdddccebhijgcbdbacaplcdinenkbjepfaidihiamfdpmipigcammgknhcaaegcfgmonilkkahihbnelgfjncaombjdpjoiaeinbfdaelhkcfgifhidfenpgkpbgddappfehepgoffjlfbdpbleiopakbmgjebidihcmojgihgbpnoolfolgceajkpcndflebcldidibiibchoahdfkccpmbeobomgeekkcohldalnbhjkchifdemjifeigncdkjfabdcpdbdelminhokdiacpdmpdialfchdnifappacplnfhfgcnkpgkheegojfdmedfaokiiknpkpgfeggikahjlgbmlidemcpmbidboannnkhegompiomdcmpgpjcpffgigocclboepcadddmlhjpikodidlgidmadbbedojghkfjjknnkgklbkjmbcfjnfbmdicfmgapmifemmhdkpobojibapffefonofjilnjfabafgmggnfijalpkjknmheedoihlicegbkhelfaaedgbbhfpncfienkidkogikgppgikdmhpeiekhedcppomafpgpfcopdghebdhccmolojmehakkakphhfebflpjfdhmnbohodcinijemjbcgloanmpbjgchjllpdkjoblpcgpgjplfnapndmojjnifcmeannpapomodelnaemidmcomoglmjdjpengadbgfoldlmpmglnenjnlmlggahfhbibladiamdlgpgnanahpobjkoabcfggnahfkgglnnbcbgmhlplbjapcpiicmijleolchkoibemamoijefbjjpknnndflchhlidlfdoehlmfjecnjcdojdfmnjklhljihnmejcehhdjndopgekhogkfconpjopjniibofdekabndhcdppfbipipbfdllankcalanfeagegglkfpilfbmoojdeodlkcfhcikphacgpgcfjlfkejkmgmkompmoncldfflkajjcjojn",
+    "alfaoaojeppfmggkgncomcbahfadcpchhelogghlmmnmegafdpdiedhgedmkjbhdcgkmmblkkicikgdipkhnploedcghecfeakkcikklhbjiliojedaflhgoknekjacfiljhcbbklhoaommgngmfcdgonmhoegieflimgcehipmofmafjbpneaojmdggeifddkoedobhkkdbjdheiekilkkchbldolagjdpjdenicomiaaclkndhennnpjlakdgfgdpjmdbaoccloblannpmljlofhapmbgfphbcaeegedjjchcagfeehmoiolfhhhkeghbpjhehkdmfceiliahdmpdlagllglffjldfilkcdiamkbaljgaclfmigfjdifmdelpdefchpacdincancemcaejnejbficlcafocoppdlfjkblekjejhiajbcdppnpognbaddnoegeaedenagkehplhjbkkhljohemmkghhnopfkphlhibfboodknlopmgaipfkjhimddklamhmkanbionmaeedeonedljfckhlbaebnopkaobabefmcdclooakokblpefeaemamlmkmcgklopgmmhhgdkigcheelkknockgekgjdffdlbakaflmignliekmgmdajdmhjhkinjblgpajmmoacnonhdhikdekpfiagfooebchoiknaaiklcjajbkgoalmpifcabhikmlgbkjgikecmfbaafdmclmpjcollkacplpjfedgepfkelbabfbgfpdioiceghpeccciieaegbmikmeahddmllbkicmplacbjoohfabpmmpmgcbdjnfcaghfhhokgijhehcjkmbkncfaljnpfdligckclhonmlfecgglfhmjmihbkgnmibcegpnjeeobijmbigcedgfgpaeigecmdhlakfghkidlelpkknjpibjbmkpcibmhdekffpihmhnmiigjdddgcgjloahjenklkcnoijjibokhmcilmemnedikfjglhmfdgbgmgoopcgfgoobbdaalbjhokiiljjkflogdehcllabkhbejhpjodbkmmpeebjlkadmfnfaehkogbojdgjlphknknlekohdoghoonffmioicjcphcnmokbjbfcalnlghijhdopbepglcmlchjjfcjhfcpcepgbmldbeeiipiddiodkngnlbmmibppdiejkekilbhkemfkhlbnipddaonfijkeealcimalhpobcgdnfgnbmcoicbgplgceonobajbffcgginpihjolabagmbhdnjlgjbenakogeooflgcbfmkgigcffcfedebfginijgjbokmlhbchjklopibdapaolobfpcfdbkdcldcichlafmnbhhelmknhnpkkecimiddcejbejnbfjcghlgbojfikakhmiapkhlcppbekodilkngkjdninhhpoeippgbbdodpaiiogicjmncnecafgabcbjpfccmkmhfmjaijikhmoailclgjkbljbemhedlneehjamhaabbdaemoojjnhljnkgmcikkgopacfnhgkkdjagpmolcnkihocdboiehclaomkmkdcjfgibnhjppakfboddkhchdnjldjggddknefgpkmigkdkjmccbajinomekglancgomnccejamblmoaapcacfeohgmiabdfedokeoohpknfondhbpadcndoohfikcpkbhmhmdaebmaepdnepcaogmpdfhoeeendkkildjjhifkkcdladeplagfcmlghgmcaekfodpmafnajdncdpmacinhofgpcolhbhbnifdndifoeholbgnjjknljnjkdhbdjfffjfpbldjimnmccdopjknfemfbocoefpnbkojihglmcdngjmicoccoklllcdeffenhhoghleopebppnoogafddeccnnnelhalinnmeickemipjmhknlkiiddnadchnoifbkjooiakhdgofkjoonmmhjefnfjinabekmaeohkiafnggchpdildbnmaaofgilefnbhhpecloekbimcehgiggepcnkfnddakkfhmeadfngmphcmeioafjfohkcolnflhpdidkfmilkjgkhpinegbedbnmjmakhkeaalnleeodlpccfmcgacgeiinbidmlenfjnehmejgkpnbklnpgdcbamgfjgkbldmlmfpmpbhpkinepbkjjgaophlcpcebdgbbihmmhghcpoeacaoncapinignfolhkppeliogodoigegnpdoghklagmcnaopobcijokefoojkjgopjalpeinkjmohogpbefconeedjpohhnpfjognhmcpoldlbcgbjnpggdoilonimkfcnhehmpkbmkiafonnegfhmngkkpjpnakjckepeljkihdklajbljihhcdfmkphmmjaffejefbbnkekdklfpgihbnaljimibbidcofcdndgcdceadhplfnpkojiieejgicoieninhgecfgbmmjgapmpfnnepglhllfnpnbcohnndjalbbkeinlccghjcijkaclhamaamdcmbimdimenhpdgnagjedopoiflpkeeelkbgfgjdbgfebhkpbkcngiigchhkgjgghicaaobebphpiminapodmpaoipcahelbpgmaicgaigebacnfpjpchigiobjlmkahijapejfebcldomocipdppdiiahgcmfnkieljdgeeljkcenpohffdnmdhmloafonkcfccahlibcofcdeofhngoliihameefnkpffhbbmncpngdeiaegghmihjpnpnhogkdpeacanjmhcmffigclckjjdffphgjomlbolgloiikleppanimgaemdpfcbkmpflhhgcomebpfkhlmoofadonmpmppifjikbepoccbepcgdajgfngangflimcnfpmphdnoakigfoibdkppblhehjakmpflhfngigfemcapbnheklknegheabflonhaonbdfmkfihndhdcmgbiehaaokifmdpfcohefpidohenbpbgnklclohljhdalmakiinbcadfkgpefdhgkeaondkjhgicdpaonmlmekciccmgecdoefmnmhbephkdfiimpgefepgdflncpfcndifihojiogamlpjlndhldjadhoimglkhoefbihmbkokiocidighgfnplpebdfknibkbnpcchhndeecnpnaimfnhicmjlncjamgebaeiehbahgnmcljahkncnmjpidcdojhckppppgaaijbkollnbpakjkhjhbfafjagbkjffhfnclcfaglnegidjhmapmekpcfnpillgbfcdmcdpiccpaehcehcdeldpfcknlegnepmpebdfdcjpmnagdiiiclffghcpbhinpclhlmgcndndnafpccpkabpdmmofcdcmnkchkiemmbkpegdgnpmajbbmfkaahilmgimaihfmcecgehjnflldjfmbdlhkabkekhklofldaeimpnlpidppjnhkingjmjdpbbhngloidopodpecikecmnmbhajnlidapidgiclhkjmekjhcaoomkpboajfhhalakljmhbefnddfeeidopjjpppfakfeommhbldfenehimlhhidbkmdbnmcefbhddlbkffkmohhdmacifhoojmobecnpcejpnfkhobjhnhojdokikglckoakopgadlmmocchdbmjmhedbhedlphihbcjfolfdiihjigoehnebhdpkaommkacdohhpaiahhgimfmpcijpnmckgkjdhmjmnblhjpilmpnhnfpgmmbfioplogpflemnfbmipojbandmlgppakjhpiedhifbiffmhocjkjejfmeajioegpeceaganjmnmnhdblecomlfcinfbknfcemflfiajedbinecidfnoniaenkingecenlmaffgeehielfnbhpipeilkelnnifaloikkjnmdbojkkhhgijdgcifggojnjlhpjelimpkgkcjhbfnjagchepmjpaepaldpnkbindiappmnoojmldnpfepd",
+  ];
+  const table_i: string[] = [
+    "okgefbndipcmhdpgfafjagmffeafdialcelgbpdpnddgdfjificmaebadmllkepkiabiaambenkcpjbljlnlfiabdcnhfbbobmmkdooigkbdggihaioeockfpobjikcadnecglkeefcimanlnajnidcckfpjijpjlefkdmidbjmhnagdjahmehpkfonlldacalcafimcaagaicahbpfilbniafagkahcplaphalneanbeklpjmcelhcclgjcclccoomemopfcfdlknfhakooccdfcjeelkiapfijbnadbibcgdmlheiebplfpdfppokhmmgcnknbjaajgignojnodaegmpjhhkljkjhajelnmifleebofkbeeknkjbfggekeohpjmmcelhbldcdnpabmkalmhcogmcmniaopdnmdicopdnjikokigloganmhccmcfknmgmfjddegkmjniomhlmkicahllddfpbnmaokbcieoancmadoppjnjgcmajcjbgocgopichphadcffnfnemmcaipljiioneeedhpcmlelmnapnaljcanadkaompjoleebmikemjclngjjjdmefdhogcjneaekohmlckkcfjbpjoflaicdkbnlkcjfpphindlgaajadiflohcimlcfbeaejlaenpbhclhinhjmlkjkgmdhihnpojkpnokojlopfbibbicokjpcbpaoobclaffnbffpoghjplbojmkjkjghcnicjcnckbkbkkdckpadfloammaifbbfoehmnecdmchhcdnkncdofggblgcdpjlfjekjnhgjochlpakellhbcmknldfjgicknlhheohabcnjfldildhpohnagepnpgjjbpnkjelmmkopccmaafladbglmkeaebipnnikooehdfbhdjpimnbcmikkgccddneonjblndbmcoehcdccgeihbjamaebogbabcpnamdjineeapglkdcfegahemifllnacgkhagdejnlopfjkkdmaclnjahnjcdlgedecdehbnapkmghgdofhibdddbjeokfflndgcecheodfdlhjcacgndhegejfmfmlceoocdllfnjhgeoleekpmhiahochndmlpjjahbnpfdofoieckpmkmcnipmgglpoilmlieffbplohollhdnjpomgadnoalckjggbijcnknakggpkemfnckcpdaagefcglcboeeopenfoacmifhhdkiocekmdiiaikmbihdannhbfgopfopinhkalgjbmkgbealdbegohjcfmeoimaciicffjcdmpidcjigedbmldnhhgeohidobbipnmhaakcbebclmnpjoooggdkdnpjjbcbjpnopagfjchhofkdkknneaacjhplgcimmlpopmajflbdcbnjbeggklcbjlmphmdjennfpeklgghgmgpiokldfgejjmmhkjgmggpifhcpkknabplgnhhiikecjldhncpamiigpaeacjhnkideoopjjjimnfanngkcionidijdlpefibfnokglodnhkecefjlbhdlejlephmbanlldnigbljiemldemblaijebhdkhekojimccnjcjompjgaljaolkhkakopkhjgamddalkpghlmdhmpjellonachmdacbfchfdfehannofjckomgbdiljbkjcnggdbekkmninghoeiljokjlibjmfnnhmjgmbbmlgbebinfkfjoghnkjafpmbhebkojpanlagjfoecfkcbolbbdiknglkdkoodcgofifebfjpomjjhdefocfcoaggefcnpndibgbhijhmiepgimdphglfdamdomlblepcaofekebcifebpfohinoakloigaoaamjdodnaicjekljojgnipkedecgokjiilifemccmbfkndidbjffikfaoefjkbdccbndnboglgffllhoiidkmfhomhhhoeibdhngmjghnmlpalhjgblejjklddpajhjiklkhbgmmlnopmjdbeaeibijilgolaomnoamkegcoolajlegpohnnmfaagklkllnepjgeckjlelimionfbfipijmnooknglaodjjmgmegbaapjoceggajbahlnnefodobbkagjdhmobindbbkkkaibolpmioimflcfnmhkhnfhllpebigpddakndhomnohbjmangefopeofpbhellellgbabjmnhiajhigpekmhjhhnldnbhofgnnkbgkfgljakegpmmlpcplblekgbpgjjnkacjhfneeinifmdjnboepjcnplgcodnjcooedonmomlbkpdgcphifdipepciflkhgehnemhdjjnfniececnpimkfjmefcfjpdmplpmnnimkfbebhheofeannjclcbppagbklbbhfeomghafmmnfhcehklmnacifiaacdjeofbmndahpgjapjachppniedheenlmlecknijfbpppoodponnknnodflegnpfioafndhjboeepenldcligfkbebjjlncbeadiohmanejilodgkngmhnopcecabodglbaclpgdcblhaknemkljjladapeockejkaidmbbafimkdemanopkajbbaimkipdelbpplikgapgiaoaihdocakoeklphmefomhillagcemlneflcnkohpiacngkclcidgifnpdipdfifdgiekbeecbdghpfboejnojnmgpifiocafhfekchejbpikilbpifihbcimkcanbfnmpdecmhcifcnkinchfmhefjnohjkkhgfonkcedkjfelgangiocodnbmjigpamnkcihdipfjjafjeiadpekkdpomdkbpledkiigpofpmhfenpckmhnhidpjhhjnfhnciiadfmohlbemggfmlnlocmbmpagpngkmhogiolkjkdbnbfnglmjlfikbcckfmbkkgahehkgbjpamdmdcbfinglggamdmbnlglgkigpdaajnahemjfnpjjalaambejopgpndfnlemgmapiikifngdmceepcpedbgcohabbdmldiicihfkkbffheiaafbfoipddobciomokldnlgiemokniedpcfggacibcdlhkihlkghpmlaalddkpgnglegkbngmkiaiokfbfkacmedebbohgllclijmfigfgiiddbacbnbhefdodoihnknkenijphhmhkindebogejjhlpkmbppemgocmhnididhdipcmkphibogmiefnnginlhapdabggmgeogpjefeobgpafdhedofgmbjdbjfhmccemecbhfahhgkmdoeiklifhgfljcfnkhgiomelebcjnlmjjcbpconjffaoakmncgmicgkdhifoeghamphogfmefcbbmeffcfamoonedfhippmehccdeceoldabgoijlicibeeakkacgdeohmhchcodjifhhlgmcfccckmnacgeedlnccfemjekjcjdkhmdencnpkpmaneliomlmfboombbobcnadnnbdbmmickafkhgnlaeoigdikkiieemikiajagkapejdnnjddpmaeglpopifhejeimpnnnhnjlgpglfbfhnaimefoopboclflempnmdccpjblcbdcpadoicnmaniafikjkdnogijmhanhblmlhdpjinegaehanghcgoainmmjaeakigmkllpbgbioglcnionihjjbnahghealibgnllgfonhgldgnpabfkbdaclnmhkobomdioljahipndlppkmhliofdmpfeljkemfalpebopimmgfgchbgcjhemjmhdkpajnogkanheendfanpfheoachjiogemdolnjbnkemgnghjhgcmmpjgflgilccbgkcdeocpddjanlkplkdoopmlbjdnhkjbmmngglmmpkmehdmgkjlhmlcbmcdgihcahnpdbbgffpgelbjjldgmpiobjckbegcpgfkelabdbkljiaajbncgihbkgakifbddimffmlcadhejlhepefcfcpgijhjdhfgbgjaelcjngghaoeeighehfdcgakpk",
+    "pnndfkdidnfjeegadgbeacndgkajmlkkkhdaokcbgemoeehlbeaceacpemjcpcflnfhcipcballhmlolbheonkcjikagjgjbiehnmhmcinmhocchmncfhcegcgbgaahakelbhhojdkjlgaomkhljjoccelmmgcjbgdmlghhnfkhaobijaibbimbkdkedlnlfmjpaidclkcgcfjeeenmokhbbahhijlfaoanoppmdecnehdapckplkpkdgepkojohbbbollnidbbffhchnckdjhiifnpkloedckibhpdgeakpmfnjnflolbiglacobfcbaekghlafblohnphljaedkfeejooiinknijnkcocdpmemkeedpmojeeeccbghjpbgepokifkbmplcficmdjppggllnahfommmdepichbhfkkfnalophoikllpfplhpplninbiocmgjpbdecjcockmmjakpjeeooojlkdoaolfnoekjpijajjmgecedejcmdfdkmakmlejbkfllghdmobmpahnkbhcdnlpinmdgkmdgfjelkddlbamejjibmjgebncoopbandojllkkhfmaknjcpdpbiccpafpdhoengpjeahaiedljijiianmpfgngckbgnlbombfompiellcdkdgckebpnlillplmmcaefhdgjighdladploohcpbmablibafkoimfndoefkkgagfflbdhapfebblabdhnelpjfkaajdbokebdfhemkkmcppokcchmpfmhggjgjcehlknkhhifonbpineegjdlklfcjjbnndpilknbiipacffcihifnjefheecbcileadabkeddggcnfeokahcaipnjkbffaiefkjbffpocfgecnnlfcecllaoockhnpjolginmmbjobbgghloppjanknafomoekgggfmogemfjlhmibeijgghnnjpebgogfekgkclfbikaojlgedfhejgpppmiipkabjmdgmoiomehahakpmicbfbailfbagnkihockdhendkchomjapeidjbkalccfffamcmijofnfhmoegadcdgamicocpnkfodliomepjnghllpiababajolpdelkoklbclgnlalgjdncjkghjheikehknddlgjkgjpedlnfhmdjnkockflgklilghjejklaaaignfekkambfhlnlakefblckeplmcdaoikaemnjmgfhdlnoanpdnplihjgbjmjhgcaadhddafpmfpaiackildllgighlhcfapahfjnnpcdmmkhcbefpjapklfidpjllfpkollfmjbhojegiohlkpeefkollibgdbnolfidgimbbnbjaikehnfenkfdibjhnomplohofeeomphainhfbbdhbibjhifdokikebbfbpfloilfllheninbpopiahmchkbchnpcnfifikeegnpbnokjpnmpofpmanlibekbdcfefihnmkffabfhipdnpmicikjeojfeajhfobbkpgpaadondhgleoebhinflnbkgccbhbimpbahdegbkllkfdchimmienhiakichcanbapjhophlgmjamffmkbbaincbbpiblclpclgiodpjapcdgjbcclcdlhabmgflcegpaiifnocpdbfdjcceaoinmlpafomjgbknjciohhaapkbofgghpallampgfbloohledfmdhbehlfmjndbmfkfjglaidbmlplfpfdiibgcngcdmmiibikoicmeaiodphhdhbnppmfobpjegihkjimlncceeniamakcehhljabbddffmnobnpgoiakfhalbmifeohbllbilmpobkfdmaifagoclcpnfflbnecflkmhfplabhlgbbndmdpaikjefedgopefdfgfpflngdhmbpcaapgckcigeoajeonkimednfkjbbimcclhjbcojfjhmblfkclniacfmpndegblkeoblainimgbokiefdfndnfgmcnldpfdpmehlhdlkhkfkbecbbeanapgojfchchfpniockegpkceccgdocmmgkchomgmkneblalicffmfgajmimdnknflgdhphclepepjocgddgncicjbailhpfcmjicidglodmfjjfgkcjcbfiaedbhhhnkfbcomdilmficodhpdhnmjabepglfimbfmbpibcpifgajfpmblommdlebabfmmeibldmfffajfbacmdbdlnhgnbdpkgjapkhckdajpgklnfhocdfobicceoaacflngafojeonfbnpnkimggdbmhlnkbloeibohabnfjogdkonbhcckjhhakjfpagcifdpjaeeboeghmnaggeoojhjgcfojhicngiepghjcphhmmpakpaobnmphplnedhnabbkiioflllfboklgcnbfegbpnigfdmnekdfcplagplehpobnapadjlgfkikbikceehndmidnoiikmpfajjeaekeaimojohheamjejbmhijbmabimdgnbchlchjbdfndbnlflnjjijaloclaedihilddngpinhpajkhlapccljgcpnkldflocihlecalpihopniejikehhokgdhmhccgiphaplenepgkbdiimbkbldlikijljcaophpnakkbgloijabhaohjkhllnkcdceklmeekeohfidfbaialjbgpimpgnjllmchmaghkidjdkeolmiebabckcabhilfkdgkbbnffcndemakbmlplckfgdpmpjdnbokofpbnejnkdidefbiaojadbbjilhpfkdblocjkjeeohpjhmenafojfofchmlelhfacippoidokghmeaadgfaejlfenbjanbhdlgakhmcfjbbfhcilbcjmmbpabhhfoepafcomcncmegmndgelhlfhccpgflpgpkchlnofmcoidpaepdgjchdeeleifemdnfbbkikjimhhbmaolefcpadanhkfmmdjnmohjgnldecjlgnbcplfijojlpinogcgeoaldhmkdhjpjdfgjhhbfmkmfdkdjgmdbaakblnoeelpnmfkciebfoigmeekfpfegjbjdlknkcfbpnkmmfadongknlpdflpafpoceajjghgfcgdpchfoppclljknchmdbnhjnkpcbpfhlfhjhjpobgiogdbbeolaknalhabndjdgifpkdadlekjclbkfnlnfoocephgklkmhailmfdgnnagnpobilljcblepgajplomeaebmlofihekgadchfajfieggigangelmjjdnccahhdcelkdhgfgbobebgoppkodlepoanokgmghehnlihanmgbhjlomkhegemcckcnopnngplnhmomaldjcgpkfcdigdeejgedhmhajhongmlofpajajdplacofhgdclloknlpgkfijbgeblfglomkdajdnadlmeomjljofcohfplgfdlgedbjjjfhheeppcbomafjgilahffcccbodnhpkdllhkpfmakhnpddaaemfobmnflfabafgfmilopdfpihgnoflialpolnlkgklgnghlecifbodbnolieahmhehbfohhpgmlaickjjpoddeocpghlhlglekmmhpgcomogecomoninmgkddahpmdmbmmaimjoniengdmmiijabhmooaflfhhbpodkljldfilfdbijodielpnpghochdebfigajbcegochahpjfmoioefjlpahmjobmkfopdolgkhacomeblbnidkiboglpacdpmbebcmcpcbpimlefmclgapbfekkoigkpllbcflgmmmdkejnkaempkboehomlihkipidlggenpagcjjhlajenpknnmfbabdjgenjdfccfcankjgfeloahnamkcjcangalheiebfnfhangbdenfbpjccgipnkdhoefmmacndaglkbllpnjfbmjdfkbhnpkijpbocliicfpkmjlggmmbcpbcihpcmlldohddegefgiklgfcnkgmligphkcagmcpnilimoalfjjdncmokplmhjbolgmhhoanakmhoifaaldmhbd",
+  ];
+  const table_j: string[] = [
+    "adpiopenbfjfadcdakffpaaibcgcimbpceefhiajegcadhloijkkjdhpbagbhgcopodilcobnbaikmhmcnkopdlfodkopggehheeaepbfdkhgohcfageobkfgnknbkfjgemehcolffhkajkpljmcoaopdnlompeohbhphbdlpalliccjmcgfbjokoeibokghfeajafhlnkgpolbciimdjolnglmjeodnohilmagphgicfaibdpkbihgnjkopdmegclnofajecpmkmgeajecpfidkcbcmhpldnkdmdaochgbhmkffohfphakdfeihninleipfifmifmkodfdjiflakmpfkpnlmlodmdpkhnmiejaabfpbebnnaaojbhnlkgcgnfgiidpbhgpmlaebldiibdgcdlbblhfegigmpdbjdhlfnoinnljbklobljnieaofgoknajfhhhmigahkeedmmkojloflhbpcpmhaffcblnlbliemkninbdhgcelcneljkfjmmdjoemgeaooojdlbinamjmmbjkoinimidbjjghnnnljnfpngnpclldkccnlplhdgoofapocdpadhphbcdpmhlkinkdepdgafkgndlbkokhhbmgjgnncaaiefgjciifbmeollbkiljkbepdjnpnnjnefglkcbdacldneagpicdgnjejgpdpohjfegiomabjakilgbmeegdphnmdbfalkpionifidjbbfnkgnoopalinmkfmhkpbmamekmibiejncafmjadkjjechicgdlijffoeejpeghplmifmmkloioiipmdecgbfbkonfhlpohepgkpijeeepnphpofdbmddoeokmbhjlpjmapdalgipijllkcpiphkppbohgamhellmgpajojjjelflehbnengdfoojfihcfebiiepmfnglhdfddlpdpeimiipgodipmakgblcmomcdfgdnocicfaocklpbkpeipigaolcmmgcdcekbfijcbhlilakaejpipcmndhbgaodeidkhhdnmfbnlincefhciadgcjiaaichinpgjbpdiekbhdondihaolepgcbmnlnjaneagjnbiobeeblklhlfhhdjooficpeplcfljjdmepcagdaoaojoomdmaaeodepakkpgggfmcbgdjfjfplalplopmofpoohbddekjemeophokbdffjgfhbkdclpdebfjgkiepkifnfoopoeoombkjbnolfcadbfhekpaikjnjlnjadplhiamaocdnpjgpbpjaknbfhcjapjgppmihhblalncnkffnnmomoopepigedbdnacbjhemabbdfbinnlmnbecegcfiickaadppfhlknffdekbmadaciojmlfgfnpljhcjbfodonalhnggpoaiillnblbalgghjlifphafehjohjjdhbjegabacdojbmdjjhjblgggldongpfjhnonaclmioohapohpddjanikmogkmoanbkganecadcoekfnahhjhlnnhjapdjgnbpaijglfgoljillnbepjdnfokoipedgjdhbihbillbomhjpillikdpdhdhinohaclfglbjjhhekkmpbikpoldifondiabhiinhhhcdgdnfjkpjmffnnchipnbcakainhaligdhnhajablaoiankcpoebjgcokcmjampdaenldkjlejjapaclindpbcdeijnmhleenmmhnigimjcdimdjcicdambhndfaonhokhilfibfeffnaonnachjghfjnknbbbilhmleepibnknnhijbpenjaodmfdekklejocadmcedmmiclhpinfbgnmbpgajfknnhjnjicfdafbjkkealajhcedefdicgianjbcdaomfabbkcjcgfgdgkngnkkjhhancmjgfephadpegkfgfhmjncifaienkemgckmjddkcjcmfjopbphnenhbklfnoceameiaendeghfjnoedpmfoplngngbifmfgcnodbjejjahjfngadnbobmnobghlcapiloahnbooojdlmdabhbighjkpkmmjeemjnmkefngjkphhpafajfafbnfpbngcemdbeleikjiilflnaiklffjlmndaacleopdhjcfekhapnbdeokfpapondmpahhhjgeolgnpafijhieiaicjpofigidjfkochinigbpodolcbpbemnbdidpehocohhbhhjihdnnpbmcfiefmfdlacfgokfgdjkijffbahonnnocbfoaehhjalobfgjahocmjbdhilfkcencfbhadkjfbfeiimogkdkekghhnaofiflaimelijjilldgfdkcfamnbgifnnokejnhmhpabmbkkkjpicmiihjkbhcjkdojeboddkbgcjnjdopaloheknfdhcdeiedopmlfoalfbbjbdahbnjoeplknfkpakegnnhpkgkfcfbfnlnmofbkgcmnnjnnoolbgfjnomincdhaloibjanlgefgbbdmakenkcfnncmeebfdfbpdcpjfplelfdbbjcehfjjilfbgmhkhceccgfcfhdcnpihdfakccednlbfgcggeijgebpjheimnppgdnmgamhdhpdaohonmemhldpjjaklagnljeegpeligdjmkpobhehhidfifbgammfpdfadajdopificplfjlmlelpcckfbbaioocjdkfddiekbopjkdaiffnjliahcdboggfgekpfmaeikfnbmdjidgabgkapckkapjmehhfabkpidcaadjdmkbpblmjnmlfbljnbbbokkpgpiedeikppbdlmdlngailedcmeiflejojlikjcngolhjobklhdljhgbehnjldpdapoodhjecomhmpdbphojefncjjoafgfhpeleejnpaagembpadbpmfooaofegmbloeaficbfdcahfihbehbenoenkaonflkpoejamomcmekcelmimfofkoppgokoojfhpchkhbnidppplkigchhhmofalkfaepjpkflnalkkkfhjakehjnnjpjiihoebhipncoilmhijcckhcdmmljojaadgcceinanccfekegkjgbclhfpehdifnfmdhcghmcmimkcdaakoekededpapibniiegpakjlppkchpmmjjfedopecdlegklkikpnmlgpgcoolajkdeggcppioaccmeoliljmgnfpinchkkifjpbfndkjjebjhooclffadklbljombbahmjabjfimhbmcccjlbiegmkcgdcffbkiffffnpdckojdkpijabhnacbobgaicfhfnkgnponjfaglodgcfbablpcdkpfeaedibklimfflhaonmbeoeodplkfpohdihjjnfhmjddcjomhmpldfbpaljoceehgdenklfeoldeiabhijehihpgjfhaaljbkblmoiddfhnbaeofablfhfpnanmbbakknnlnfplekikcoapmnjpafdhhggjbblkkmkheaohimdfaanennhmcjongkecokmbjbpckhjikcpfmoehpmjgmggfnafegkjipajedcjgkghlcjedcbaldgmdnedlpdachpijkhmgiaklnjjlcjpplokfjjcmkdokmnodjpnddkpkljoenlonpocnifkpoglajohbcigajkdnmmnkldmbhgdbhjmmchjggfbbjdegabolofndfhicmflgbpebjmklcgabgkdpojpgniabnlbfkniabfobjcdmpmflmlcoofflhckglimijdpoabeajmaaikmmjlpehpaofekpjpggdlclpkajifecogbgfkhfgmpfpmbiclhodkgkpbjocdhlfjlbkkobdddmidfedihijbllflibdeejepnijibfibklimecalokjaojmpijddilfbapmajmnppcljghjlkegkemclbbdofmjihbodoehfjcfmabgaolhgdbakagbclffdnboidikchkaifeeoknakefljcopihkbmbfdldjimndlmboeefhjeecjlhkellcjldcipamiloceoakgfodfahflkfa",
+    "ecmmkcpmmfmfonmnkackjddbeemekiphojjgboldhkmmejoimnegllfeldhgbedommjjalcoidficajehbdnkjkhdgkdedhbidleplbmpmlggmkjoniodigjikafokpninkbjogecnnfofaplbddhlkmhdmmocakcbhlocfbiiimddhgplcklmgffbhndcacbpanpepbkooomfdhnmkephcjkknhcagbbdoapnghpfbfjlogmnjcnlhfgdgdfljdnkklmehbicofanilhlhchcikjoiojbijcnacnjncphhblnakimceofojhimihgjmnalammidbmfohjnndfejdonmmfkpcgalljjolidbnkbcapcbeggcnonidlkmmfcpeahaecpnnfjhpefcocohpbkkldbpdilfhbalogcoomngbfefnhdnacjkcdoedkjjbabfojhggnffbplaibgfepjlfghppfkpjfgbffbpacidnmlmdhljdpkoapnlcaoemmkfajcmfcjiigfhcagdnkecjgekflailgkhkklmbgkppbfagcmoielapnphchkndpmefcnigkgiabkiigngfejekdigidpaoadnjjdaenadekpibkhbcmndnbmnndohndecndnokcmieeemboaccncmboaofbkogafjjleocgcglbiikdpmalfmhobpjcnhnfgmnloimnfpcpbadcdohjojhfbcjhiohnpkegnemldbgnjkbgnhidhhfggmcfdemldpndcejcmacmgdfdbaofjckldooienmelfikmibaemaginccppjbdjncklgpndkdphkpnhjneafbhackmgpnbhpfijdagoihhbhhnclhkobbbilbcpbfpaoipbefondicfaecjplhncadcojlmifammcafghiconnlfclikjodcfcklpajkfoebmeplhfajlckkgenlnjbjhihkkofpconeoagpoiapehbjlfipeagaafoefgeinaefahghecacbijhihfjojokgecbjolonnbhfeokgnlijempgfkagdjanahhcihklncehnnmlpnniodidkibkhghccaookogoclgaleciknihjdjbmacegoohlppbepdbhgeobgdblhbnhpendacnecaemjibndbjlbblldajmihilhdmbifmjehfidijncmbkgiaegkbpbncmkilpejeopppjbcjccfijjggppmfdncbkhhjcdhcmbhailbidjjlogcmiaefclkphcioeigodgpaleeiglkoedahhopcpiggmbkoflmknpjhhglgkgijbnkmandddhihhgimfgmdhdpeaigcoblmgpchmjfejeejmkhffppfkgdghipdboepeepcnafipdhfdankaaheaolgifienjghgpbaffikaeanliogenkepkehkjbangfjklebmddkcpeiojlmfkbdmafjjfnanampiggbnfndpdpecfdcjlbhogjpiilbmjbcmcdhgaaebladekbeddjpidelbmblcpgkcodlhonclmeolmpkmhlgenbiohbeccjdmbicamceciiniccdmhcojfkdlnpoancbinjpjopplmnoifdpofpldgmekehliofcdkjalnfnlekjdipocopfinpgacmmajoieopbhdcndigdgopglnjmbjegappffmkolmadnlagnboldncebkfllnokakpjeepcpfdffnoagocmeohcjipnnmgemhfipbhaalofeenocklkbcpoejbkngeoaffpfnoahbfibaoipfmpobkonlmpkcfdnlcgdcdndicagaopikfdgokpnhnmihgapjkcfoiomgbldfigjejfbpefeeekamkbfoaceclbdeabpaopcchbjmogfplaoehkhhpgjadfpjafenkdpicnppghchcfjgoiaheiidbeelhciccjogclniemnmpcabofkbkliebdgfdabgbhiiolddkkgoacbjffbmhonlfgbeolfoieagdmcnohdcnlknpldjajocjioemoodmnlfdhhopcaogpbhdclahoipgkinmophjofaagdfgfjdhcpnaagceehgcahhhdihbnoiaipgdegkakicimoihphafbkkanodldpnckbfbngaacdfilbhfmfkcngcaaejcdjnjmehekbelamjgopopdilnkjiifjijnhmifjcbddiknakeohgknlccpakmaajmmeihmgkgefaakacjbpfenhcehgjakmmkfbbcpndickkfnkhbbpbbeoafglekghommmmkdhlbpljnhkohflaabfokmkocgnlandlbklifnbbfilihfpammidfdkgkdmpifgljmbdklngnlkomlaambhdfkplljlnckijhgjfjlomoneadgfnkbahppnbhemenkpabfbodgbjejcjbcaiinplmdhlnnhejjghgfpbhpogjjjoaakmigelppipfbicnccghhgkndgnipbhoibnhhojlkkihjmhckehbmkhpcagjhfkflbeoegpgkjokfjjlnfdfoheagdhgfgohpapfamokhbdojndhdjcocobkejalbjfemajagiiimdbnloeikmoigdgidbbkknajgiffmaadjgefcclfbdgnhhnkcodffhkhmmfjocphlehjkeadhjpfeogekhlbcoannbfgbinlihddeopapfnopgogaadcaejgnjhcahpbleecfcllnieeloogfnldlkkglfcmajikonehnaegjkgpghbmcklneacenmpmbobffagdgmjlmejoddlfbdpkehkcnjlfaclchblcglhfgmeldgpfoiiencokckdkndfogfbelofjmnbonccjjfejlmpnpljmjlpinemdedcfpdomckmihfgeibddgoemihkmkbhpobildmcddipllhmjnminnbhglklalbjggleaaglgklbnnfmjfonlgpklmkdlgjjaiccijjkldeggcebgpcmfipkcabemplaklalnacpncliolkoiidfgbebljnhjpoklmpgjenomnephadpcilofkcmcjidfelgpmmjjmidlffajfjpbiclnihmfbiieebekbchldndkegdddaofikkljpaiacdaoficfhdbidlipbhapekmkjiegkgocfhaanpjfbngogomfjajaicoafpajihpgkojnanfmhcphohlpidiamigeaepnahkjnmcemlgmihiljchgedmpjacjhpihgehmenbamibmjilfknnelhgdjfpmjpdjaiaicelohaahdafjaokdgpdejbmchddenckmmfjigdppkjolcpdoomfghiilcdkaeikofdmahnjfegikanfgdgphfhebhkiocjmjgblebimkmmbcgidnleeanhkpdgbkfdkhhneabmkiieiohciaibepjfknndhnoonlfccadphfadkhbcmiidipembiengmhlomenchgmdeabhmfojklhijheighalepgfjjhbpbfocclmechalpakkpmloalgejlaemadhoiejcckphhbppaefimhgiiggjegihkdjfllindapjkiaghoddfpbeanbkbjnaoeeblbkamkbogbbkpdmlknacbfgfikcbppmokeppmcmhmjpaafbpkgbipaldfhoglfglnpggblblflpcllnjlmggdobjbdaifojonmddkoeppijjhalfcdojncdbjoamebanebdalfjameabncobglnocofmflmmclhlklfiidpbldgalgjaabpkalmkabcmhfodiedkaejgibgpdlccpjcnijkaajamnmglleflpnbbdecgnkikncnokljhkclbjngngbchbbdhkkgnllfaaicjegglabelchlcalbdfnpjjedcmplpgnnfgeijaaijmbcgcfedjojphiiiakfgndkgjomdddhlafcgcpglkedpkbeacincmgdmcchlnckhlkapdnnnafnleacjhbpahkiadbdibilcpcojomhkhmabp",
+  ];
+  const table_k: string[] = [
+    "fkopfekfnbagnahkglhgcfabgoehfalhjepdaechdnjcaogiokiolglkgnhnohnhpbhjjnjidnggkkecjangkmnlaphnkopnfnfmnffmjhpmkdkbdfenfglegoppfflleiblapjnbigbonjajacfeejajgedhcognnkjjihkjbchjhnkiekpmcbcemjaaabhffdjajjpedfkngpaifenodfonebggfbpgpdcdfmfeohnilacinamclhnbclanenldcgflmcaofhmbaofphmmcdhecfhngaicmkghbhiacnnohcenhcemgjbokcohffngmbbamdagckefppkjckmoanmnbnadihbihoalleooocmbkgdhikhndkmfipadoeaifnjmibleopcebneibflimlkbcffcnpmggonhnjmbkhkfmgkfccphaghigkjppdaoiedkiaolpejdpbmppoiegeaoamgkeimdkpgfkkbgpamfianafhcnbdgfppbhgkdcpncjmlibkgemcpcgammmempdbepjhdiiepajjpcckilngicopjgefhokpcpgpidgiipgbdfldmiddhealcacepffjnhgaknegpdkifggjkgebapodoflejlggmkjioolffbjfaafiajlikmhlepokgieoidahgkiockcbdbekpjegfhghbcaoebjhgbnkgcofkhnahdapjolohadichahdeejhcecmhnfbajplckoboifpjnidmngfakjibbbgkillppbbgpkcgfokndlanhedbipfhmoagmckmoijkacbogfdakajkioninajhjikandnoijkpfbpflknjjefmpmggjgocnoeoajbeidmjfgmikmldacjbhopmldlmdbpnmnindkbadojidjfmbholgenhcpiijnemkolghblfabodooeeakedfehkkilfdcdfnollnjighbcibmllpkldfiagomckddpmpjhpmaoklecbaifabdifnefkjohbmdeaidoffcffddkkkamlfajdacjmcdpcologklomjhhlnepllgeajakakcfdchfocohibnlognmfbanbjdhakfonppglfnppbbmnpknoabihigcamggddogephgddclhofhbecoigoanikecjdfefcjageipaifkjacflkianphgebmpbjoakkpfobbnehngpkhjichadofhlnkcggaejnhdccdmoabghiiheabihlhinoagjefohpfjmonbbgckiedlkmafebpnaclhomcigijpgohoohljaicnaabhdgkklmcnieammlegbpdfkjhffpbmjokhbebahaeokanknpnhndenpicopljkijedklonfjdmmiofppjaoihimbeannghcigoaennmoppkmhmhoffaiophdgaoaioecljgakiledhipagadpahmelnidokmmlnkajpilihgggibjjjddmkphledbmjhlenbakdbioammhheabbepoefgjolcpfjbchenpbcgfmhcdklijeibljcjbmohpeommnomhadfhofcfeilloakgmggkjehjbeecpoaiodpfdgcdnehljimmdmpepplgcpgcpnjnamdibgjhadpbdellhpgcfhalhdnnpollhnefbfokomefppcmfiipoaamidnplbfbifhnlnnlplpalhdgmmdkngjhcnabaopkceepgecpdhmicdopimekecbgidlpennhkpbknckihlkmfabnenhohaemjobbofgmbcpibflcjkkcekllkmacfjmfonnlppcejcefamdodcgelmgbmndipcengeikdlmjombooppkphfmhibpkhehffkilfddpooeamidmmplafpmibcjeeihfplafoanoglgjnnjjefkgclaaencbclkahogkohpdmdpbceiknkoadpgiiglhlfhdhdhjgdpioaofhfiaegmhpnpahcpdkbhbclffklhhnfioaejbdfjfdmaalplpleahfbaejmhaecnhfeeoampdlldaghdhabpicjgpmfkihifkgpiigehjllciekgcoomianiepelnpjdncpmjgdnnhbhihefnanmcbhhfapkcnleibeohhkjfkikafjpfmhbehdjngkhopbnjchfippekmmdmeemmalnmhgimbpclfjdghmaalgocdeehekeokonojlmmomackcmbomnhhkijapmppfakngkbgmickkpdjcllgfalonockicchekfhmpljgegholpadmfdcfgpcomhjflfggjblolmijfdmmcengcikgchaabklafkpkpelbogjnkobnjkndhebdiplieafoappojdoogifnkdlkbfhlbmpdkjknedjamnldmjlkkjigibfmdedlhjnbpbdhcfnpiafahfjckggnmignccokddjclhhnlkhbnhbobjkgpfpmoaedogmanjpeplfigcklfekjchehgnmjpaplaiobeepcnmplbigejmjolibmgdfdihfdpfcgoejfmmnigebjmdlfiapfacgkbiaefhonehhhjdjkdjbembcohfgilbbejegkpgkcgeoemfaaehbbnojhpllaniadncadegmpadjihcekfjimmoholnofmcoiocjoihdkfipemcepapjjljpoaahbgemnjhlnickifeclabnkojhlnbjjgohiphkmmdiejdenjhifhjnljfcmoojahfofhhkfpopighehgehhhilgmhfempgapibcnomackeeokmapigpfkbciiijfeahdenfdgiemdapigncdgbhmdimlgobngpamdokokokkgldjkkbfcaoebpobmncdlpieoibppoajjlcodibehaliajbmiijfdhikffaieidggpblppabgjhokegnapgjjfokfpoionhpkkldfjohanpegnliahidgmkkfiacjbpcihojdihoiilaidolfenljmlckmdgpmpcddjfddoedocokkpaodmmmiiillcgbanfmdpfdjobepjgmanlpglihgfpdiifdnjkfgbnmeikdoamkkhpglgjlipoggbggkkdebhaioghamfjbpgfhnjhohdlehcemmohliacleioapgmalijecnainkneillmnpipmceogmhdapelpgoeneafoikjmfdgojhnplocpbepnppdnbbdllenkladhbjmhmbodlcikejhdojnmjjfpjllaelnblddpfbpjmhadelnihhkicehblmneojnilddhenajdnkoiehocnmbmnbengcapnhmlhjobpefgodeoodcmhidhhpfkloajifnipoeedglinnmkilmlkghhkckkpcafkooekmconhkpgaejhfddoenbjdcdaldjdbpfnjfcnihbbnofpoijbemogdcoaahdollmkckcimljigelkaekkefpfgfafeclfhjknbfpkgcphdggkihpgoheimedlomidfgghkfikndjahfjgbaaoeohkepopenmngkfhcamhflbfbpeolibojbopcgidcnnkhcfpbbajijlbdfkocihngbgkclnahlpedjcjfigiimbohjflgbleaagamofdlamkohkhmgbaokoaicmeopmhkgafhmcbefcleginpojndpfeihlbphikjmnpdhjeefkinlgcamoiibhjhonbdkpomiaekmblgafomhadiocjlikdjemligopmjdjfhoofjfpgfjndgebaigilicceligcobfppebihhjjonngfjjmdcjcpbejbpponfpeekhdgmchanmogaiidhjlkjhnflijplgdbkmjiffkfehglinlabcchmlccblaakimdagegpecogahegkodibjdaehmmmdbochopmbpdkilpfpopljihhbhkmcaphclnnihkefghnmmehjgmjdmenbgcfngmnjhelmjndhmogeliafifakbmfnjngljmpiafcgjdfflpmailbndpdaalkimabholdghgijfofglcadjpkihmlmapg",
+    "nfghpoeaoobifmhmpoibhibkipgaalinalhbdcahajlgakjlpeinbaadphifmfdlddjpldkpfbjadpohbffmagiheomknpdkdaajkppibnihcfmhcapkjbfahgebppbkcgiphpkifdfhjgaafgabfeejmnlbabipfpkgjnmemhegbpdimbneegakkgkbkcaihepeoilkbkdmichdcjblifbpcjkmkkfpidmmgmldbjifjbbcaiaeagjmobhglfpcneknkglbfibmabolipkapofkpfofdhkifppjepioloflpidoiliajlaohnlmcaciedlaahkmgjajibljfiooncndnfnknmlpcplflphmciafccgbkiamjommmoafijfpandodiifnfnpoghlcklhdgnnmogegmnmehmhmjehanklgoofikoehnmokobohhkmiglkpfbpjgfboimgfbhfdgjdppbaadjjhcamkbbhgipoinbfadmnmmgnbdkbhcbpbopnmemgajfgeiffbfifniefigoldgllopgjebfhloklcfdofdgiikjfimafbokcbbllcfhocpmofmpcicklmeplilikngppaigpobfeomipjncinmcibphkeoiknfgbabdkhelnocnidppeiplnbggppgobcdcacbppgbkbfhdbnnnhbmfgiecajoopleejbcpeeekdejklkfmdnmlgjpcminfchjdjjmdiigenbemlejecdebbcfoefhckomonojdnkiecfmbijkjeogcjmomdhoenabbmlnckjcehiilifgnjocdbgfmacdfkjfdbgjeojpcakgkalcdeabmjiiifcbmmldfljnnajibhijijjphgnaijacmikdmkhlhekpdpgmgbbgjdhkhhjhgoppifddkpfahbgcejgiimeopkbfecnnppimjipgbejnfjdekkjjjpfcalchgfodchgpkpfkmdpioibalgpflajjlfojgfdgpiilgjoehdphfgcajiflbjfojmnenonpfbaidapkkgalifhkandheelfmlnpmeachlllgdheknipochplgidkfjbfijjpmlkooegemlomnhbgchgipgahecgimffcmelmmjoolfeljplmknghbhegkbadopjjfjbaplakigioljdianilnclkacfifjfaahgkhmhdccgfpfmkmaigncdpegkflffanonpegebcnlmphmaikiedakofokkmmlejfbdokjnjnmaaingflllnkpebabkfahdlidaoflkiildjecjnhcopddlnfekfoeffhbmklfncgoedpolhhmhipldfbihljlopaepncmadhndlfpombeabkgcnnjfkiejcmkddjcfbgailgljpegankhgjbfdpkabnhfbofpgnbncccjpgkiaoailjimabhnigdekchpgchllmfmecklagigdefjfbejkhdfbhocehbideppmfpfolgbillclkoljpkphmkglbkhmbldapbdkigmbfjmngicgkgfmlcjojppohcnhkbimakhhjifdncfhodiphcmebegbbkhphlfbafhdfhenkdkdmhpdihnldcccglofacpikobcbaajjcafikfhgmmbjangcdjkemppkmgiilmdagloklbgndhcinkpgglngaakpppilhijnnfpegkdppbbckdmjmoiibdplfkbljndogkdlibdfkbdkchkmdfoihejanhnbineeiiffchfhfmoipmmfopkkomliiamaeojoiagbaodldgpcbhlihifchocfehlccffhomonlhanibkkejpekhhcnegfgobhfongbkcfbbdacjfdniggkefecncdfmbbfdmilpajceclmfiogdfchnalbehlphhlacjabjmhoncfioloppifnglnfbcgnaajndgallfjpbegkicneejghdfppgppjomhjppmhmffpjcdikkdfpljjlmnjhnbpfmhjnhojlfbcjknelfhgcgahgolfpeliajdnbhchoflpjbhgmdogfepfehabddgoihgplmoegiildpjkoogjbbmldokgaffjlpkolpnphihiddlpoididoklchfkkgpifjdnpkdlnimcedabfkelhdhejnkfmjfpdbiambgopfikpafiblhcblekdjgoidccdnchpdecmaimjdlfkelbchafndogkckiddobkcgkgfkamokdbbgimngjgifpiahigkofkgdnibkokaldkknjccfgaoaidhphkmolcijbhfedjlcbkjjlkalnloalomnaneigjhhnhemgodfeciangnckehgncahphnolffpicpcjdkilmgegmjgmnbiclfnbojhjjogiiamckagidphofdbgdmlfcnddjnopceaimcfafpmjogmkdbphdcpnebnibheeflalfhghjbebofobkhdccfdkphnigmfbpmmjpiemkoljdcangfpneameilodmffpnmbadfegejlcdkfipfiohhagbeeghdlooonenhedfnpbpocdgjahinpkfnofdfafodfoidoldbifgilfabdbpajeapnofmdmjmooikpcmoppelhafdhphojkdaciaineficpljalndaodbegdbdjfhpblojdejedmbhpcadajojifblkadjmdpehojmebkpagoeckbjeifhebikglckjffbapkdbdcaiiaegkjoidmipojjncapfjnoefhegcbchehjkniemfdcjmkmopgeiodjfkhgfbfefajbmjmeefchhepljklinbcdpnhfgmlcigmdhkeepmapkkghchjeogfncobmfhdmhjjeflfmnoedaljhnacnbikgbbnoondngmnpdlgplbcadkoamebkfffefbedekjmcjpfnmhdejdefbehpedeankecfehecllbpeaomfidolhjlfjlefnofcokhgkplgbfnpdneceajifeklcneacnhdekgfpfppmjhbpihfpockhlppkcfckidkhkgfpafhkieaepipfofgcipnlbgfcojfionhhniegnddebifakmlkninkadcbjgjdhpieddmiganpjgobhfgafpcdnpammbcmcacbihgkfbnifbemekaijfmojamgghllblopdbldejbamijnbjdfgbnahcabmjogfmhfcfmpjaimgfdhomfliiblkphnbbckhfadcojmaillgonjflkpafoahgjpghbddkahbmnhjnphlgacdefffajdljchinhcnjbjadhgjaomglhegkckpnmainckgifpcilhniijccacbplgicldgcjnmgnajdfdmnnknecjinkdljogcnekaggodfdgjnkakpdkjckidihkdjecoiobiimkpkbhlgacmgdpeciabcjeljefbcipmiealebjhfdingplnognjlcbhaphohmfgcphnhihklbbnckebbladbclnhehapnjddnicgmdhhakidbhiojdgonhafckcjonlgpcojoienjjbnlplkpdginiibhefhkdaoibendpeeopjiafnhllckeimhmlkplkmcaaioobfinimnedgodiemapdpndhdmmppcldofaempgbkkabaajkccfdieplhdhpemagpdeikfnjmggnaddlgblhhkcejcaagfgofcillmaileblidfojalehpolabikpggjodcfdkldilhkkhanblghjemokdmdhbacjljcfdjinlgfpcjknhomgkgenbpgodhjifnibhpldajbobjgjbikbdgecaoipnojpmjdifgjmkccaagkbaddmgbflonjmbocepdogdjfcneabcgjadifhefdlnbhdfflmnfhmkbpmgiofjappblncnickioglbbfjgnfhddccpkojiaaelheaejihbadonabldjmbedgedfgcfgacobbcipejjkbondnbbgidbfchhjejeeglagioagineepddciaigckcdppojjnkkbfbfijkhnjfpmfimmjpkdcmi",
+  ];
+  const table_level: i32[] = [2, 1];
+  for (let i: i32 = 0; i < 2 && i < table_a.length && i < table_b.length && i < table_c.length && i < table_f.length && i < table_g.length && i < table_h.length && i < table_i.length && i < table_j.length && i < table_k.length && i < table_level.length; i += 1) {
+    const r_a: string = table_a[i];
+    const r_b: string = table_b[i];
+    const r_c: string = table_c[i];
+    const r_f: string = table_f[i];
+    const r_g: string = table_g[i];
+    const r_h: string = table_h[i];
+    const r_i: string = table_i[i];
+    const r_j: string = table_j[i];
+    const r_k: string = table_k[i];
+    const r_level: i32 = table_level[i];
+    const v_a: string = r_a;
+    const v_b: string = r_b;
+    const v_c: string = r_c;
+    const v_f: string = r_f;
+    const v_g: string = r_g;
+    const v_h: string = r_h;
+    const v_i: string = r_i;
+    const v_j: string = r_j;
+    const v_k: string = r_k;
+    const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
+    const of: OutFault = new OutFault();
+    const v_p: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(utf8Bytes(v_a), utf8Bytes(v_b)), utf8Bytes(v_c)), utf8Bytes(v_f)), utf8Bytes(v_g)), utf8Bytes(v_h)), utf8Bytes(v_i)), utf8Bytes(v_j)), utf8Bytes(v_k));
+    const v_d: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(v_p, v_p), v_p), v_p), v_p);
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level);
+    const v_l: u8[] | null = plain_deflateCompress(of, v_d, 0, toI32(v_d.length), wrappingAdd(v_level, 3));
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_d.length))), v_d) && !isNullBytes(v_l) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_l), 0, toI32(u.get(v_l).length), toI32(v_d.length))), v_d));
+    if (of.why.length > 0) {
+      return t.fail("[P-ROUND-TRIP-MANY-BLOCKS] the same for a text of sixteen letters long enough for several blocks, which must not add up one another's symbols (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 2 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, len(c) = ${toI32(v_c.length)}, len(f) = ${toI32(v_f.length)}, len(g) = ${toI32(v_g.length)}, len(h) = ${toI32(v_h.length)}, len(i) = ${toI32(v_i.length)}, len(j) = ${toI32(v_j.length)}, len(k) = ${toI32(v_k.length)}, level = ${v_level}): ${of.why}`);
+    }
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-ROUND-TRIP-MANY-BLOCKS] the same for a text of sixteen letters long enough for several blocks, which must not add up one another's symbols (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 2 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, len(c) = ${toI32(v_c.length)}, len(f) = ${toI32(v_f.length)}, len(g) = ${toI32(v_g.length)}, len(h) = ${toI32(v_h.length)}, len(i) = ${toI32(v_i.length)}, len(j) = ${toI32(v_j.length)}, len(k) = ${toI32(v_k.length)}, level = ${v_level}): ${why}`);
+    }
+  }
+  return t.pass("[P-ROUND-TRIP-MANY-BLOCKS] the same for a text of sixteen letters long enough for several blocks, which must not add up one another's symbols (R-DEFLATE, R-INFLATE) — 2 samples");
 };
 
 /**
@@ -4608,8 +4818,8 @@ const clause_P_ROUND_TRIP_HIGH_BIT = (t: Suite): boolean => {
     const v_lo: u8[] = concatBytes(v_x, fillBytes(v_c, 1));
     const v_hi: u8[] = concatBytes(v_x, fillBytes(wrappingAdd(v_c, 128), 1));
     const v_d: u8[] = concatBytes(concatBytes(concatBytes(v_lo, v_hi), v_hi), v_lo);
-    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_d.length))), v_d));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-HIGH-BIT] the same for a text that comes back with only the high bit of its last byte changed (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 200 (len(s) = ${toI32(v_s.length)}, c = ${v_c}, level = ${v_level}): ${of.why}`);
     }
@@ -4662,8 +4872,8 @@ const clause_P_ROUND_TRIP_ALL_SYMBOLS = (t: Suite): boolean => {
     const v_m1: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(v_m0, sliceBytes(v_r, 2525, 2556)), sliceBytes(v_r, 2497, 2524)), sliceBytes(v_r, 2473, 2496)), sliceBytes(v_r, 2453, 2472)), sliceBytes(v_r, 2435, 2452)), sliceBytes(v_r, 2419, 2434)), sliceBytes(v_r, 2405, 2418)), sliceBytes(v_r, 2393, 2404));
     const v_m2: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(v_m1, sliceBytes(v_r, 3001, 3116)), sliceBytes(v_r, 2901, 3000)), sliceBytes(v_r, 2817, 2900)), sliceBytes(v_r, 2749, 2816)), sliceBytes(v_r, 2689, 2748)), sliceBytes(v_r, 2637, 2688)), sliceBytes(v_r, 2593, 2636)), sliceBytes(v_r, 2557, 2592));
     const v_m3: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(v_m2, sliceBytes(v_r, 3837, 4095)), sliceBytes(v_r, 3609, 3836)), sliceBytes(v_r, 3413, 3608)), sliceBytes(v_r, 3249, 3412)), sliceBytes(v_r, 3117, 3248));
-    const v_e: u8[] | null = plain_deflateCompress(of, v_m3, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_m3.length))), v_m3));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_m3, 0, toI32(v_m3.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_m3.length))), v_m3));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-ALL-SYMBOLS] the same for random bytes, then a piece of them for each of the 29 length symbols (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 12 (len(r) = ${toI32(v_r.length)}, level = ${v_level}): ${of.why}`);
     }
@@ -4721,8 +4931,8 @@ const clause_P_ROUND_TRIP_DISTANCES = (t: Suite): boolean => {
     const v_m6: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(v_m5, sliceBytes(v_r, 307, 1076)), sliceBytes(v_r, 307, 327)), sliceBytes(v_r, 404, 1428)), sliceBytes(v_r, 404, 424)), sliceBytes(v_r, 501, 1526)), sliceBytes(v_r, 501, 521)), sliceBytes(v_r, 598, 2134)), sliceBytes(v_r, 598, 618)), sliceBytes(v_r, 695, 2232)), sliceBytes(v_r, 695, 715));
     const v_m7: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(v_m6, sliceBytes(v_r, 792, 2840)), sliceBytes(v_r, 792, 812)), sliceBytes(v_r, 889, 2938)), sliceBytes(v_r, 889, 909)), sliceBytes(v_r, 86, 3158)), sliceBytes(v_r, 86, 106)), sliceBytes(v_r, 183, 3256)), sliceBytes(v_r, 183, 203));
     const v_x: u8[] = concatBytes(v_m7, fillBytes(0, 300));
-    const v_e: u8[] | null = plain_deflateCompress(of, v_x, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_x.length))), v_x));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_x, 0, toI32(v_x.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_x.length))), v_x));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-DISTANCES] the same for random bytes that come back at the least and the greatest distance of each distance symbol from 4 bytes to 3,073, all but 6 (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 12 (len(r) = ${toI32(v_r.length)}, level = ${v_level}): ${of.why}`);
     }
@@ -4823,8 +5033,8 @@ const clause_P_ROUND_TRIP_GAP = (t: Suite): boolean => {
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
     const v_x: u8[] = concatBytes(utf8Bytes(v_s), fillBytes(v_c, 1));
-    const v_e: u8[] | null = plain_deflateCompress(of, v_x, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_x.length))), v_x));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_x, 0, toI32(v_x.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_x.length))), v_x));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-GAP] the same for text with 135 to 140 unused byte values in a row, around the 138 that one repeat code can carry (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 60 (len(s) = ${toI32(v_s.length)}, c = ${v_c}, level = ${v_level}): ${of.why}`);
     }
@@ -4994,8 +5204,8 @@ const clause_P_ROUND_TRIP_DISTANCE_257 = (t: Suite): boolean => {
     const of: OutFault = new OutFault();
     const v_r: u8[] = utf8Bytes(v_s);
     const v_x: u8[] = concatBytes(concatBytes(sliceBytes(v_r, 0, v_n), sliceBytes(v_r, 0, 20)), fillBytes(0, 300));
-    const v_e: u8[] | null = plain_deflateCompress(of, v_x, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_x.length))), v_x));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_x, 0, toI32(v_x.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_x.length))), v_x));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-DISTANCE-257] the same for text whose start comes back once, at a distance of 256, 257 or 258 bytes (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 128 (len(s) = ${toI32(v_s.length)}, n = ${v_n}, level = ${v_level}): ${of.why}`);
     }
@@ -5058,8 +5268,8 @@ const clause_P_ROUND_TRIP_WINDOW_EDGE = (t: Suite): boolean => {
     const of: OutFault = new OutFault();
     const v_x: u8[] = utf8Bytes(v_s);
     const v_d: u8[] = concatBytes(concatBytes(concatBytes(v_x, fillBytes(0, wrappingSub(32768, toI32(v_x.length)))), v_x), fillBytes(1, 300));
-    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_d.length))), v_d));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-WINDOW-EDGE] the same for a text that comes back exactly 32,768 bytes later, the longest distance, followed by other bytes (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 24 (len(s) = ${toI32(v_s.length)}, level = ${v_level}): ${of.why}`);
     }
@@ -5357,8 +5567,8 @@ const clause_P_ROUND_TRIP_COMPLEMENT = (t: Suite): boolean => {
     const of: OutFault = new OutFault();
     const v_x: u8[] = utf8Bytes(v_s);
     const v_d: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(v_x, fillBytes(v_c, 8)), v_x), fillBytes(wrappingSub(255, v_c), 8)), fillBytes(0, 300));
-    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_d.length))), v_d));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-COMPLEMENT] the same for a text that comes back followed by eight bytes with every bit changed (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 256 (len(s) = ${toI32(v_s.length)}, c = ${v_c}, level = ${v_level}): ${of.why}`);
     }
@@ -5406,8 +5616,8 @@ const clause_P_ROUND_TRIP_NEAR = (t: Suite): boolean => {
     const v_m: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(v_x, v_y), v_x), fillBytes(128, 1)), v_x), v_y), v_x), fillBytes(0, 1));
     const v_n: u8[] = concatBytes(concatBytes(concatBytes(concatBytes(concatBytes(v_h, v_x), v_y), v_l), v_x), v_y);
     const v_d: u8[] = concatBytes(concatBytes(concatBytes(v_g, v_k), v_m), v_n);
-    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
+    const v_e: u8[] | null = plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_d.length))), v_d));
     if (of.why.length > 0) {
       return t.fail("[P-ROUND-TRIP-NEAR] the same for groups of four bytes that differ in the high bit of one byte and the low bit of the next (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 200 (a = ${v_a}, b = ${v_b}, level = ${v_level}): ${of.why}`);
     }
@@ -5423,7 +5633,7 @@ const clause_P_ROUND_TRIP_NEAR = (t: Suite): boolean => {
 };
 
 /**
- * the same for data whose last match would go on into the bytes after the window: the checks put "ZZZ" there
+ * the same for data whose last match would go on into the bytes after the window
  *
  * R-DEFLATE — rfc1951-deflate §3, MUST:
  *   deflateCompress MUST write a raw DEFLATE stream that holds the window's
@@ -5649,24 +5859,450 @@ const clause_P_WINDOW_END = (t: Suite): boolean => {
     const of: OutFault = new OutFault();
     const v_s: u8[] = concatBytes(fillBytes(120, v_n), utf8Bytes(v_t));
     const v_d: u8[] = concatBytes(concatBytes(v_s, utf8Bytes("ZZZ")), v_s);
-    const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
-    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
+    const v_e: u8[] | null = plain_deflateCompress(of, concatBytes(v_d, utf8Bytes("ZZZ")), 0, toI32(v_d.length), v_level);
+    const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), 0, toI32(u.get(v_e).length), toI32(v_d.length))), v_d));
     if (of.why.length > 0) {
-      return t.fail("[P-WINDOW-END] the same for data whose last match would go on into the bytes after the window: the checks put \"ZZZ\" there (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 200 (len(t) = ${toI32(v_t.length)}, n = ${v_n}, level = ${v_level}): ${of.why}`);
+      return t.fail("[P-WINDOW-END] the same for data whose last match would go on into the bytes after the window (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 200 (len(t) = ${toI32(v_t.length)}, n = ${v_n}, level = ${v_level}): ${of.why}`);
     }
     if (u.sawNull || !holds) {
       let why: string = "the assertion is false";
       if (u.sawNull) {
         why = "unwrap met a null";
       }
-      return t.fail("[P-WINDOW-END] the same for data whose last match would go on into the bytes after the window: the checks put \"ZZZ\" there (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 200 (len(t) = ${toI32(v_t.length)}, n = ${v_n}, level = ${v_level}): ${why}`);
+      return t.fail("[P-WINDOW-END] the same for data whose last match would go on into the bytes after the window (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 200 (len(t) = ${toI32(v_t.length)}, n = ${v_n}, level = ${v_level}): ${why}`);
     }
   }
-  return t.pass("[P-WINDOW-END] the same for data whose last match would go on into the bytes after the window: the checks put \"ZZZ\" there (R-DEFLATE, R-INFLATE) — 200 samples");
+  return t.pass("[P-WINDOW-END] the same for data whose last match would go on into the bytes after the window (R-DEFLATE, R-INFLATE) — 200 samples");
 };
 
 /**
- * every proper prefix of a stream is refused
+ * the same for data and a stream that lie between other bytes
+ *
+ * R-DEFLATE — rfc1951-deflate §3, MUST:
+ *   deflateCompress MUST write a raw DEFLATE stream that holds the window's
+ *   bytes, at every level from 0 to 9.
+ *
+ * R-INFLATE — rfc1951-deflate §5, MUST:
+ *   deflateDecompress MUST write the bytes a raw DEFLATE stream holds and
+ *   return the index one past the last of them.
+ */
+const clause_P_WINDOW = (t: Suite): boolean => {
+  const table_d: string[] = [
+    "389bf5941e25ce2161a7252681",
+    "",
+    "2e",
+    "e31193a90d16110ee41bc291e5b46602da5fc4ed0d9f1ae83c11f10471bf36c5d8ae1580ddd4acf768422458e2e8282076d4c090e40019ce1653c57afd8193023ccab8c126b1feddff866dc61cdc176ffadca7d32d048a0520c374cac510795df7f841bf4abd80e243cd4b7f2d95ff0f55d85a2d07f9537d4aad2128b1f6ccbd50024c73b9219687387f4d118f8726102923fffc0cd32b2cbda78974f1763d9dbdaebeb8e3f756714bf9b130deb5264c9a3f32412ec2dd3f61fb5f6005cd29bf0f0fec7f26dac791fec97e9161a53c351ff42108f9758fc6cab3cd7eaea71c1ef61b60f6f8ec33cfba817bd55f0f1de7eb258ee60d9705c834a0ee9c2c63c8",
+    "ec390f63af3f6db92e255f079062ccbfeba058aa9b4a4010c792bff9052644dbecc52531ee44299ea4ec8c7236742b407e19a3f8fe9d584143060d122c6338c4ef8f1e52df91f898e94c9dc5341755584eea5f6e058c665b93678650aa6c8884006d89a716ce9744cc5cf709d6753739d995f898f3bb65ae78fdf1bf7bac538fea45c8ce0a4b6c08501d496d85a9a4486a9d7899bad94f78111b2a21a219add53cab1100e9ee3d84dfcf3df1d9f401a191face9bb2926a8edef85ba3604b7b28eb5009013b2cbb39ca8dd0fc382d202d8ee7850dfc774851d528a0d24b94e1bbfe4bea8c8168ba635484acdbdfb000b99cf55ee48d60813d4d6c0cba34123657",
+    "78996af6",
+    "dd7b9b7456a39098f9e96c043824b3d6c6f6b41c88fcaf63a1b886a34b70b9950f9c807b683e52d4311e2a34ea6ae0edf7c7811e7b10bde8ee76283a02f99efd6d0d68c074b4de7e98a4f55b0d5f05641c68147f256b2fe63f0ffb9c4db98912b87bd5f744276de006dfb0ecae01a9a948efaa99ca751fdce468239833d5671dc7c847761e6fe0cc6d17e3b8880ee4b172c48768a2805fa6125dbc8d2c2513420376ce797d1e0f20c66f56ac5cc0484419eeedcb72c4e6eeb10ca3f49a62acf554694231e8d68dd333c5612b718d33bd9eb0805cb492397998639319afb3e05a158bcf44db61b89a33f1ba9b151f18725a99784665994b346e9a44ef",
+    "095a7fa430db64d71d8e759867f0aa80007cfaa48f769bd54aa8181deeef59cca188ff3f93fdf77fe90af4b3f25314142906a04c6c348508834459eedfea537f305a3be40bfabcfebdb7b0eb1cb1da731bea3005bc01b2ba87d9b352a2d3ad047cb2f573c0cfe09cb664a05d2eee614137131f333e93d2c94c631118774a5a8b4e903ba778971bb4167b182cc0be9c5d59434c553e195d5603b3db82654b8745d34aaeff16cc1cb89c48a9e07966be8af317da08a1f708969d5013519365663712d427cbdaa4c95313b003ad120fa3aaa73e227019a9851f4238eb811ba4d9bd9bb216a50f4943b53a9b88e68c90212ded5564c6b9bd577cb4",
+    "2c6dc289dea9b10b45f43dfd33ebd0d6699eab0cb7e0e984e171b728",
+    "48c5bf2243550cc7a9d2dbb91fdea6ea4b5e2b882930f2b5463f502ab525d895c9411fa54d3d431a5fcbe1ecadf51bd2a5cec5a2aab532139128ccdbf34d7eeb35b2ba2e94a28f89f92fea8731033344ca846ba1c687f80da475787df9b7db20e01c38543bd2cc6455bb1dbd18d4883cd2434550ce6d223354bf80f1183e3c1d377076e174de1c378e55ac",
+    "92520d7abd8db5003abd62c0fea94b7e2f0e2d1d68a1a15715ea39e89a8096eba6563db6d3372df0123ab1eda01d3ad658bd4f6018c44852fbb24dc5940ce5630d917c2c48c29af20c2c043ae573fbc404999d45a03068827533da26ab9c585dc6654441367dfd384febad7ad9e89679f58ccb3a143a8a657323c5af55c86c2271d1c80e0e4d0e16c31a2a3a5837fa0922a66e3dc62499d76dafa4e75816504cca51847e586c40447d6d6be725c5e5d0a6faccbf214c40a598e40fbc3ba02711118099ab98aa3df1e4508243ebc1ba8683c16ec3356407b8cdbca12677dc35a3f444",
+    "074312cc411ba43d5da968439f70a0",
+    "82b538811deb5d412aa5bc63cd051055a7886e9b1e8de5ed6a670fef3b6735106efd2d338e4abae4cd0d11ed6897ae25e467ec28951b9e7aa6b39c0fae12854912be8c9dfbcf057577710f8910ce7cb77cbcc8e906a91108bdcd273599d5e28f9545c59125f86287b836c07c089a631eda8d60195afbcc50294f6c5e0eb04080e7961671109af19a7b4de1a6514010331d8b71f6fd8989bbcf910103a8c6ee4ec24fad648c62b2d0c2f94c6f51ef8458568689704da8bf87a7df721551116e96774bce4cf3a2c2e818599f6d5ff5b182dd461f2b9a74fbe8f16e50d43a48eab8fae60cd8642ba49d94f12054d1edd3aeb8f2d3",
+    "19aad04a51eecfe8f99f7d9cf10ee1a6bc38eea0e8c7dfc002e8fb3144bb01f2f03d495d1222beb364058967b8c8cb6ed07decd3a6268e9f9c1be7e20ef6f21bcb04552def86c07217e605e965c5f28bfa2f337f7f22ae9a0478b6822909f20a15e31d056c55198999b903dd95ff2de9c98b163928890cc250afde8672ae3c6d4c989570ac4ff0782d4f49685ac40864d414295872694176789a9ffbf30fd7b44521185fac522f5ff2f84c48fa1cd647b916cd0ab075b9644875e03e3cd527a6cb9f69cf3d32af6605fd6af168021c8fa27468a22da8d001d5d8e3f7b828bab37626f05c6d074cf78cf1674aacf82dd4f9e3",
+    "0ae96fa52ce19d01a2d1a55289dda84b563e3c07944a378d6f8bbb6e1c863e3ea9a25625e76e8c83ffb821d1b9a5373505019998efe4f7169db2756855ee568811e70cc6d35ba692c65d60bc70ad42a3078cf21eec1c19063f6552e44dea6a072866584a58cf55cc882206d4e6d3252f7bd863a63d6ee930efe2d44e899d181ed082701b59e78f932ecdf22d5b5149fd8360f8a29cfa26d910a78334b3af0d264a1ab9d207f40e25f4ffb4256e60b484e4e7ca5bd489a6debbc4c7370acdbd0b1f3751d1a6c10b0815ab240cf5aa55641015e6a3d65a716adc173e528470447dd9fb5f2656efa11a0c67044498b9de97a900",
+    "1d679e82d009bd",
+    "c8f4c0b6fb2f107d540105bda6f82e7cb527ee4a9d4e41ffc8bd45a46af78330cb0f95a683c63bc9ab9b0211921057d7df6401396fdcb49fc2b9a391a18e28abb5bb05270525ec6e9ebba58d259d285947207605591563e6bb1283f6340c652a3fe888194531d8b2cf4019db728e50681fc1fea1e845f00cd43c61d5efb012b644dcbcc1144c046eac0cbd553446b9845fa1c8b01872583d6f27f2f915fe2044570586a518bc350064359ce837b8b67607ba57e16de3b57476fabb61574cbd85dcba8fdb35557b9f08161fd4ba4f5f0ca3d1a4dbd0b820ba946daa8eab551f7eb6f5440f6eebc8ba7c78a2f87472c669e8c437f775b6c9f3858d04ea6bce58",
+    "c37d95b9",
+    "7c8ddf9a82ff2c89aee7c0483f4d367018c8be9284d744bcd17fd13a667c97c3d345843ae95df1891072f75526aa74d2f2a076ee8244278c9b5fb40c145132fed3a6fab739e3e2c61531737b05c471ba0f75213d46b66fdb9a89eb765e772393454b9cca5969f69cf313f700010d3b46dff042bc6710ed1953ff97a60fca1eedc079486aa0ee3d763391082d26d82ccb6a376e6d985f6d6dc1ae9895810421991fc1abb80919936f0116f1cbb87e064e857a3265716969275f917dddc3131dc9fb1055cafdf3c79f30437e2458760771a05bccad5542214916014458042d742a17e1ef070d94d4d05582ae08b2dfdd01698db6640c7de79dcabd0d7a80",
+    "6c47260139cdd5d9a89e1f2aacc73f1574153dd1bfb9848189e98ef97d12be46eb982ee821d29b9061d3fc739bced5e3b319e376ddbbaefad89c572b99e31e6af5c103f1dcd200f7c9482db359363d3c90ec4d7974220ea419d43a4749e27a3c9fcc11a4a9f9a5ec246bd909af38259baac347db2913f59b592a240287a46d2a24c8883cf1d8240d14fab7c00dc2a22412bf63ce2f23783e604cb4f1ef2ff0ce5ab5442b836dada90175899c9e717f687c11aa450988c397656101e299b069b1f3b550b882212e338205a133a95a13ddef5ff47af9231a522c61b421cefc8d3ad8eae7d61da065e0b338170319303b89fa30a4eb806b0afb",
+    "f78e75f08732f3a443a4ac2d9aeeb3df6df930fc9408725782a59e8f31886a9a300066034537f930c5615e405db91f75b373132cc130960782af1a757eaacfb60e686e7dd9f7cc77b3b3adb5bdc73e777ff33b718c1e6e6c0dc13c62500bc52cc226e4b81491e3a44df4698e29d68724c67f7b94d9d5c3a0d64863abaac3a7c1d6ba0e35cb9457e1b002df457ceaf287d9334d9697d1051389caf656a69af1ae6f973c38dd27c466c3e7261a1027a1e09502fc6293ff31494297037be0799ae4dc6f7a0875028ffadb363f4bd6f728ce35e0c17b4599dfb52fb021588f3b4ce2d4b783950c400a2296713331da4943fa05",
+    "c681f6deeb7951ed44ad4fda5f75ff182a60492eae32caa08904abe10428b91ab9a954371b8cb9794d759abfd7c15cd9683c5fb5afb37d0faf92913a263778c81e3a328897f618fecf029be554e08f2ea6afce50359b7685256bed837608919eb66054158adf94600c5000e5c26fe5886687ab32874b0e762cc3e87f8d73fa129c7f1d6a1de9b6f267275e12b1f792cb160467397d7a2128405d22af25dd11f64779f348dbf24db3b0a11ec0d9ec6347e72b8c31afa1e332a740d6b824051177f4b62ce8b6c985c6a443779c2344033966b937f22043c19469ab9e288bb6b20181cbaff8cc2cc6ea4272ef77e70a5dbca44d",
+    "3761cd2d6a4b3bd5",
+    "3e22efe52bb77003457d75a0927fc135db9dc30502cfe7e160354534e2c0a222c6787d2463a101ace13b3238f6bbc0ab9f89d495e66f3ff9e8babd96482a5741dfb3f4f8188a38f262a7690c37c5c26736a435c2e9687e6e39ab11e9a507d7946850fb7836a360171b457df35ebf93",
+    "117114b1cb6c4312891fa9503636ca27f98b2509ae144213826f2128a7584db608795f2936488c9afa620561f068322ce5d08917249cdd8596cc868d9cb1655fe915f9b8601cc9b8327073eb5c180eea38d2ed23dfec2ae1bc6cfa0adaf96c759014c59e959c5ae783148ece2616419a1d0fe2e16a4c031d5aa6e990932c1b9c942f453d14e371b5f6b7260e169570037daf039dfd979a9190b771d63e9c522231bd4403ecbf2998f95a58152400d16628f4438c45bc622fd4c5bb7256a757202c9c763833935f143226dc6e20df94d1b41bc0592edc5cb0743e186d3182bd10f944584d06763f5a99cd0bf79f112976c45394b6a2c6386c35",
+    "25b0ddc7a70e736435bc6baa730cd4fc",
+    "e5637d85b0176813ffb1299e7a6c9e6e9c0413fb6efd60f8a75aaeced2a7d89507059a04b81c04cd6516931b35163f6ff6584b1a773e9e843e1844285de9d15c2c50c3bb79c29bf3d30a5e86563cdf050911d6feab1046f9eebc10ae366bc2340b4c77efcaaefef54a83bcd88faa478b26df7be8f0151c480f705b9db309b3089105735db6ae2cbbf3a59d96042bdc328ab190d7f5cb370e993766877a780aa07f0927ef5774793f36722a19d1",
+    "962657a93f566fceff3385c0986b85cd38483c05410c19d041cdf7963b4b43f0b02699",
+    "cea9091eedd40c2b2c3d6a6cb146",
+    "9d647697277cf8714554c4d3fa92ae024facd885bb9584b496ed58953f75593eb597cce8f235d99b3393a81c39acd9d74ca79e1c9a0a0a400680ff52f4a2be01e714d740af744f9286dc2205e33ce79819cd00669dfac8fe5b2d54028e31dc5adb1e2eb99b230354539d426b301b28e35914b8e0ce056ffc0d50d21b80de2224e046ea805f262146fd9d5555a3c479cdd38165bb73b95dc1fefa48938bc0947fcf5cee52f99fbcb475751d23c3968d6f7f2a95af5b3476bea7b7a16e75db6ec28f7985af39e3c7f19da1bee0681aa1d39a1a1a15bc26a110d3f4935b6af987975167628072b743aaece7613a7a41ea5cb14d408fc1669534",
+    "0aef5d99fc1b70e353dfde9b53eb53789b91d53a7f6976d073e774bff1a83f50798eb1fbc025fe99c2516b38619ff3b444ffade6d7bfbb597bfffe9c5ba25e65f29ce4e3ab13b28438ff0c42722b413e29546852ef67f7eb32dcc8766fa091fd26df18",
+    "5024c85270",
+    "8b6a618b435736ff1f550e51f44a8246066ad0a454d38b3032399bdd18413f2e42163dcd3b62ce80a43bb8f501c1e62465f8198b0f4ddd323b049f0a144767eedfc9b6d46f0314934a3ac242ae9889b35baa9921a7171e0235127feb84c2ffc94caf48c079808ed96b16620312409be321485509b0cac40225b7a993ce53fc998c17859706b340f360a39568919e31d1052ad8bb7f7161e7474539af94e7d0180b0f9d2f282044730f3b972c86bd774ee64ae469dc5cc7603f4fe06f2da8e3e0dec6c603d6accddb63fb576fc0849d8bbba6ac629cde016a16f349ef1e48707b41e8d6a72da9e91b54ae87c9b088b26da85c1b3fb79f562597916f0acbe0",
+    "14fed19b59aff9a8325d9156c22a07f693c0a4e098aef6ec1a3129bc8e2cc593dc3da54fd214e4f8330fdd7c737f829f8296de16ab9317db422f40e7acf812514083e099620bc35c4ff4bb46a939d15313b8daca96f726d8936e27185373242168f9d0a7b95d46d82c2c077e8b43ade4b181efc7d0d4ca4432bab6ec4f15f943f36054ce0970a046515d6ffa78c04b894dd1d47153df1916bb646fec6595ec66247699a6b39c795c40dfa7103f42755897ebe4d7fc98e8ff2c854e6c47ca10c77e5971461395ecaa72af8e62feeb522a578428490c0fa1f4ef27bd9e51fe7b5f86877efcd176a70a3949391e4698f326695ab7ed0f822fff2f8b4a7dfadf",
+    "ed03fae760f3755ed38cd46cc66afc874dd5cdefe67b604bc853bcee20dd77c3f3db3e6ef40a109044857946401d37683046086c8290edbc9f23768a3dc126da2e02f3b35ab308e83dc7beb9656b233ee1bd8c7a96c49751f3682065a032b677097520797bfcce1fb5c6978eb71396c2142ed4812028e9960c3c3a401c5181540cc234ef2a20a6375e530a06e5fecce1886906223f466162362db49af683b169c563bd5054fa00f2e318b2dc3dd567f220c556902a4c4a18dac88ac18fc7147b496c418e2314997d364df79ba4dd269c67405d03afd3814b7581736356c0f173b7f0fe284da08a38d1a7a1e5800ebee971f19c1084e290",
+    "962b6c9a42",
+    "77f3643dc0f97cd026642d9bde3fac644a0666703c13b977383216ea25532937177c830839e1",
+    "8416b4ccc9a7ed3562f8174bd4b26adfa26a85b4de30455e12d9e36a5b6c892e963497db1f610e897279e7a102bec45dc4a828ce87b6266a538cb9b26293d1423f9a2cbd143ac0c3c57fac8d916b9347a9ffe6a352d0ff19382275d97576574648455f593b6efd1a08e2a9d41eefc9c02056a29282f2dcb4f0a4b8ca92475490078dbcbd64ecb5f2404b14e879223e2cf5dc67a09c465389f51d7bd84ec5f7036f8afb582f5db440011e05245f9f88064216b6ce351363d568123bc388d4289be546df173a2c795be730d1c044d777d6ccfb880a947ce84d71d03f768fe27f4fa4559a5494242535fdb573dd881285fd78642a1f000c17e4f33052",
+    "677766afc2eeee20dd7b85abdbe80300b556a1d02e16301e76f384196b857de6956044a48fec3ac06ba6496aeb76f0b8849c0a7235c835c372c5ec89b4e3b39dd938a6b4201ac766c92059ac026d98d67e21c9edbc6b4418b51fb8feda6a7a065db54714b27a7d8f55ef23a6db99d6831c",
+    "2e938b7931bbf9",
+    "beefbad446d80cd20680b42292167a5b14cb55c55037039cc65cac0f3e219f9f3da05f01a71b2d6310ff0cfe72e032a767c852480c2db18b54e44e2058e88133efbd14a96a22c841fac2b60ddf800b9dc7b5b1c2b8bd158f121262399e96815c2e788430f4e8c7dcf7f8af0832fe22ad49d033569d1c47590e719aa051dc247393d0bcb5ba3bd6b8439721159eb445d165eb2361",
+    "29f1d16e3beb95ab9818cd1bf92879f05e8a4f69d54df05c3e8dbbb78d8ff84eee88d6ba0a515f38b8198a02c2247a7eb96716054e80553a8ee630d68de654e00c03a7a07b2cad88c57a3ebf98809d040db25ea3ee60b99b0dbcf08d9792c3747b28f4caf0d6c291751c00",
+    "cdf426a4b5da4b25f4fd9eee78f40231c4a66e487eeb9800e25a30e458f08c04d775c13de471f840988e9236feeca6adce39bfb5dee15aa90b8649644b83c735832d94fd6974a1b954dae6cbe0946390e897bdd7f385cbcb67fa704f7c092375da0c08f0ca3bb530d52990eaf248b4cbc8",
+    "0370b415aaed3ff2b71662efb9f3ca3884adbcb319376cbbbc63dbe1b1cf64d9b0dc0486e35ced9411a6fd49693193c17eb4df8564396ec6b46f702f09e1c4056e20b1aa72fd291aa3cc7c3823e031a3e6fb8344058f29fecff8c7da2a15ba41d3251eff17337e1a90a969cf7718a091f650a3ad233bae45f83ff323a0cef536ac8253373422b2722305af31dd93b9b678a4aadde5752b7d5bd3208334fb0ec0b00ced6cd07540bb9510ebf262b570c9e826fed323a8bed9c00cfe62ba77f4a2aabf36e8922047b3f71148a2492c21f1d09dbdda9aab1a50cb0e9521153fc91d41ebf1220fe588031d41c7661bbfa659ad778c394b",
+    "5c1007544d253f87b958485220d01d",
+    "86c011eea5a3e858dbf827eaeade56bfab11fb819624b804ca4019456dc8",
+    "28b502a634f9cfe92ca57ce43682cc9d1da9211de581e1e6d8ae973b1578f654cff606e80df7f5091ebb9efdaf3bd46b657fc914f2a538bd1660731331ebe1463c34b67de509cce49eccfed12e82cf35ced9b3e0b9bf8300f262c9ce6759a0846fd79892c530358bfc42e3b0abbf7964b2ed20ee11263339af1afdbec3c86b534c3d8ad88396366db0b7e9d7c399929fda80f2e2fb051ad58ac630912add84fbfdec0a5325340849bcf9c0d86e2a489a812cbdceefe1f4b74ac5a1d5178812703dd491e3ee2e62032ccc1a6ef60a1c9f4f3e61669dd2e5f8cd219fcb5ec22b518e1bf56651e31fa282ddf9050cf744b49b6c2ac4bf",
+    "ea581c0f1c4abe6413920611",
+    "c6369b81589bea",
+    "946141f68df68546",
+    "d803c23f4a851d588492d70ad886022635b6fb2fdf677f036bc8c6fa73c111ae9d5e50929b0ce3ee",
+    "576df8865ce986bb641d4a27d19a884f7fa693467c69b7f728ff4af003c626a6c837b0eb530c93428eb5e592114c0e6225d16941b8580d167389f116e64f276eb064d3e2558e0a7870e5d61826d36865c9270301492360a4ee95167cfb16ef14c94b07d542234fa78b22ee2bef288ea1947f762ca5b3622f14f6291f26a4365b4e947f3987e9365dfe9d3c1ca736435fc90ac1632c2b8b8954ccad3d10d56d1d5479bbc14d49602edfbb181b2abda32821ecb5803eb4f54ebf43b6393e7c910cdb3724e1251c61289430b231c2d15f5e1afe6ca8358bf12337e13a6605e59f154be470bcff8cc1013a549e3ffaac5437c4d8e069fc7d8e2ba61e3e3489c2",
+    "c1c31f94c036738f09447d2c6c82f0e8ababd7c4d150ae711b541c738ab07b48aa81f57d05d2d4cfd555a41e17b506b6d72c11c7935493a18360b70ae2d6d8d80626b3dc9c46f8aa6267decdf3da2068ccbd2ad92dc175e05927c9d4ba1ef0e7afdf2fd5984a6266bd68543e45ee68bba94c8cf0f502ab42a94e3633356843d8121f205288915925b6058d572875751f55a3b8934cef0e8ba30195e2e966839c2e67dc3acac171e71fab5ba3732c3e9aa1f5cec634025dd14e727e4fcc00b8bfdc0829012c26b194421128690de52a235d7fdeb6a962976d5423dfeb663fb9368342f2b1d865a49ec28e50f4190403d58592ba5a3cc39dd4b99826848a4756a7",
+    "2665093fc75ffa332a239b9a4a4f768b1c6e60a2452e9e74da9c34315e",
+    "31744c0506b3dbb949ee21a765125728",
+    "fc49d0825e865bd0f862bc223bb762e444ce044c3f94e4552dcd98d066db51848bfb905acc1d1d9921747878c50aa7d0c12919493b0a295470a68bfd96a7980e2775234bd16c277da4e0ba0e1e0b3664",
+    "3ed7133033d79cdb9b422b",
+    "b41138",
+    "a4fd63fd10",
+    "6b37a64e78d5664ac09df4d5eb29b31f86b433e6335e4a1d0fabb5549e1bc41cc8477d0d6fb9f14348ad7b6e5de351f22ed078350b6f3630dbfcf12413e2064dd13b77e496b9e0a7cf88dc841399778510eb422bd619b669fc853a138a8e90a01cbdb209c56abf567bd70622dd0948a6e745eb53a27331f58d3e4f9e9fd8b8c930ff3d1858410592e6cad5047dba3af44a60b7d8563bd2409df9cce5d96ce97d04d5c9155fbe024c5c0d64",
+    "c09dff1600d61d0de0fc5ea69398381900a2ebb5203f06d742742a3cddbff987af1f40ac55364ebf7297a34d0af23193586cee8fcc719b334ad0e39e29a08afd766788f8a35f3e7e7330016201f5b921a11b268e3960d36d6394985c31cae68cf7e069e57c727b4fb894fc01b86394a8e6f9cfcc512a58",
+    "53113a742a7226b491dffaa43e4a51cbc4bd02b0f7673ce0fa1183f5712fbe76686022411b0f46b5fcc80f67",
+    "07098e9f8e1ea78df174960f63a777e8264e48b657c6d8606c4f68e080f185455666264b57452acd12413fb23c290ef4c66b5340e0bfce85f267bcb9ab8b83df588765ffc5f881f7f2d6b69ff8618517baa51d2f22f00fc1ce5823e2bd870e0b4a08e4d23f83eab806a8396d1b2d60f97f90d8be4023e6eb827eb45fb87d6fe929cd2c043cd926a37b5bd3883c4a7366bba4bf100cccabcc5d5d19fb49cc318faa3c97a5e4f8dc40fc1c803706bcf36058994b0446cafb15e005ab1aa265f99fa365f71953b76aba01e1351822e07b8f7d4140aac967df8b4f7240f2d85382b681634052b4693246a58d93ecb4dade8c",
+    "efb3c0b9819a556d193a631042345c1b",
+    "364f49ea78a56987d03485dc694ac6e6f7246d320cf4772ea7209507fc04742e95f6bb9ef9b193b73e7a51c50436d697d4f3d4e0c4b6331dbb8d3100bc74717c636177bea6de91a4769d79c7",
+    "0e19929267610784",
+    "7a3530d998cad7ff606b9a8efcc573e761ec16e46a4d1dcbaf2934dada9fd71bc80a88ffc0233b6766393e7daae1e86f194a2db2e71134c0baa68f2b3f2cb8751feb64f61db81452cf85d207ba5fe0652a2b3926396ba826261f6b8a0d8211f4bbf9b160f482b3ece536b088174eabcd97aee7861b637f3ae7d1717b51bc9acc81583ed46892d80bdcce2f3823eeed6de07e68fe1947563031fda92d91fa5a3e4b20209cc3a65e78f7636e04a2c5f5af2e82165479b765c266dce09dc48747975467029d01a17e261c93be310514ce47ca",
+    "f486834e49b6deab89bd7dbf8da6b8046023322587bf0f0f7a204b71fa219eb3efb231794d61b916277e8b25939a12e972918f148a738d7f39c71bb4dfd92c59bd047d1f391bf374221896b8bf586551627965d37698f538a293825a014e3f55be66306e0391ab1bdf4bb2390276f7081b33f8d3487235f5b4835132c54c2a9ec85db552a3fd5f6f04dfcd74eaee0dee3f7eec6f4629f2a231621743e0f6d54fb9f6bec00b910370a283a1b17c13b496c4e28cdd72fec202f6223551b3d2cbc4fd51bccbff1184d296bfbcd7e028b9e356899ce29b354ae9711f78323a905ddffb7c88fa9ac06c9538550c2b2a0175bee5da20819c12",
+    "18c6796c28d51d87e67dbfe7079268234f12ffe4ed829b7e604df5d81a837e324ea0ce7c4bacc25fdbd6c0dbd573254f18b4f6e6562338f55f9b4ab7a304b7f975aeae4fed1a2c2cc355a868e77d1ef9763e336653cf6b0de1fe80738a30bbd1ce3c4d83d7da765897b34baf825f8fc2a1001cb617e3a2",
+    "e3e44caa964e0535",
+    "e09402a6b56ad2970f9765f4488045b9271131f5f5f480ce4f2f03da33af6f1084d839365ac12ddc4bbafa5aa44e7be31d13f11ffab49b46eddcb688b294135e6fc635922f40fb15a13c6f7588e7aa7d798709fb8a8922b3b65a5a35ddf0d1539437c820d512100204bf6342fd2f3021a9a9c83d2b8b155387da4698ba300cecd848a135272925552cf8ed7994ce79a9c7b5d3230fda66cebef8cc965b5d882c73dfc35f556fc2ebe0db227b2444566d5932ffcddbf8f3ed54b46d3443a92d07f2f2b337cc292228d40ab165859474ce8122fa9e76675cc733b17f8c339e846d2314035372b307a262aac62c23cf",
+    "2162d311cf39c19bc9cef92641e086deac48e64e0fb5b371d9bf62f03ae8025ae8c67afd99d67619aa0f58051d8eb166810afbd3927b56f7745a39e7f902457cd6a79ce1379a45f9b59b13d8a16bc25a05522bdc371624f5dff44bb2129131b46beefce09f3b27ae3b272685e36e971d92048d733a1844cc0dd2eeccd6c42e96f504438584fb94b81bffb2828edf6f2cee0b63a315759a1a3c3fc46274cc626f7cd3000aa3f4ea81ddd39471456fa2c01d157134965dab2a92774f73b0a32a93028ff383a18c5286206de76144433402be123a17939953d394c3203a4839f3b277988c738a2ae6998f9d37d6b676a42ac7a8a347d176b66e2503c82c88",
+    "7f769309f181a3",
+    "b9ae844da79ca4c234e2362405f8d8738d78d2ab44075fb663021b2cd6bd1f149c859e4f45eeae328779a8ff55058a42a6fdb3e54a7bf9bdb216c34c4544eee226461469398b99a49dd25dff667f861909964c71e5a244606cc6fbc44bd541bebbb01a7d1ddbf705366dc320630be2bda0c8c686c9fb6d9dd0aceb4d19f2ddf0be8880130579b44aaa8b8dbab50a2e9cbd21221b2b1fa99f30ce7048447ae2d035a7d1712929902a8fdbb922f9ef91d9f1be47af560b19e0fafb7bb8b8ba3801ab5065974ea45e1b5428354a27c0ea13986b35f7e36bd6",
+    "d1ab56c8d02a8faae041f7a63f",
+    "8e88dce2dbcab0c01c5bc88943ecd4e39247f657d34c133f648ccf010371d06f79a83557d070e013378d32fb9e822302c214842c4b012f21f6f24f79400a40fe10e0b3311d2675e17bb1466525ea9d79e8f24be955e5e03df950e3769c0ae87d4b9614b55786819add85e652e5e4b1debc727ea11aaf216b56b4be4afd904d299d5619c665675a9b26053c38354de80b0f845721f3750dfff8b0b839e1f560dfecb6ed5f586b210c5d58cd570408915ac5f76eaabe8d0f83cae97b71d82d99d0254b5eb86f586b7dc2e548f20a3b03",
+    "f1d43745e23211052f7124bae5811f3c80267a6dfbfe14a334298828e1dd17a4107a87ebc757268ce8818c9aee104899ae6e84f14b5f3bbd2ce884970b71a6279afbccb362a42d3c064344491ffcbe137ab6c9f846781a64fa1fe1e22d4eaeb6b8a31109eae317a1cce7a6a68c83373cd2db6d5093154ba08d42cc9891a2e73844ab9c81793c8f80120c03d1048b757af28a29a7d91c131a80aa72d810f00ae4707cc54cd900c00d40247de37f55a9e285da67abbd05275ab2512088b28b3e170bdfe72b6b6e66f8102077cdcafac88e81b792550199413cd9016b5483d2450ef292e6bc994738dfd29ecc2b2800431c7191063dd220f5bc1a6d",
+    "ad16c3312a081e85487727d3d1ea7ef77613e1fbfd5a9bad747df7fefa81e545b3fff8c4353cb6cc8416fc206ecc1ae25c783b930dca462dba3b69f71120fae8ee5f9065ebb2fde49c86bf3ff0216ee2abaa96c74af587faf5c34f279bf484b90b7da1faf529a9e28cd22e93baf0afee93d37016a9e29ad5ca5790607363ca82b722ffa6842b5b2f1a71212060dcae3cc11cf6f65633d2131f2858789dd4cee2b575c1159a8e2fda906d19158406eebf8c9022a6de5e50a8b54112805a4aedb841c594d8fbf919d3bfa655049006a7e68f5664220f5fac7e91e5bcc8f6fdd84c7d755903adb8ae4cb20f2589c758bcc784c07dfb81378e",
+    "f380ff264983e3ba575538e549337fc8d3b3d2ef52f2c9410027363cbd603372416111040302bc1c590fa43cb6a92c2d044fbf84fa08a21c634f2ea7c2a7fb058fde5cec3a86ca7c25799955d76367c6dd62ea688a93b55ef303e71aab9861a9f66ec16d53ed1c177e00c3e8b050f10716aef8f2fb95d2b28cee485b350adba8e4a4899f600f01cbab7d0dc558ef6388aeaf5472aaafe3e5b5d655f419863563ce44b2c3ccc4707767c6892594a914c054e0755e5254a324b7d19e2465224e852bd7e94e9ec3e2f5145f337ee7129e9c6c89f3dec00981abc1e67b92a87204c30cb0396dfd6892d2eabf5b5a1c2e9da645321710cdb08bfb13c9f0b5",
+    "73c0a9cc5682830c09f994dd18c6cf1d1de30967292d7676fdb9298ac85b4d8d15c51f0a8f3adc0bffdf079670530d913434001325c7be36a9ae4065c64d97595918bfdc1719bebe61410d522ee3325d00be86c46cf027f84561af4ee5fff55237c5f7087ecc28e470f955e8ae36db4bde515e293c26fe5168b31372ad61ad005ca5cb979466fb6e7f5e15ee6bcda5705ea5dbe0abf3c37ec0db5f64cc68c7684b1962ade7118023760eb66420057e0646630b73abbc745f685030b51d7c4373b2537c6e30462cf0bbe5110b3d119b4378dc2f853eb60888099a4afb227bd7d828e899734395b63f8b269eef1fce8597cca0ac08bd1b1b6b",
+    "92bf5d33e52568bc9ea2e2529251cf79d1a4e7a22ba5",
+    "da8fa5c517b61d6dbf268c196f1f5cb326eb3c0bdc206e466eed911e24bdad2462eb43c50934123126f8e13774a757b118e5a53db34645b79553a9cd2e6811c8469ab6e5c6a279cc77fa8fad3e05273ac640a4076c15409131d86e48cf90b99166a83113c4183b95bc1b263e4784897e121139ccb4854e72b125b492ffe40a03985b02e12a9f375938665963a9adfcd3dbfc76f4ceac3cf009f95db50e4e3ccb18f1ae170fdbc80c57a354db1a",
+    "c91ff86fe146163102dbab00702a63fa7e904fe6cc7f88bd160ab291532eb73afb37da8896b01120c0a0e769534d6c4c2f1262f7e95629ab30f4d76b6b26f386c3a890395d038e300866308c13459424a08601313de571ecd06bc3037d0f2cdde2dbb5f8c7ecd607fb6964bfe04383740f676579681cd7894bd3dc2887fb6aa537d4644289fa9ee628bfc54b238e82a55749b790ac3e63446a2c3274aaf71baa1989f14c067bc932931fee1e28a87170d9f31c7a5a43f53984fe93526a04bbeaff2bfc266eccca4e4f20916059b0a9b2f171c2922c5bea68eb4fa874bfd36da661998ca79bdb5a267c2188e3e387b144f8adbd2c",
+    "1c3519dc6bb69ce103be4efd1878e6e7e882cb69b347276dd54c1da2a306d8fe66741fc53dd7e21bde6778027164b9586f1e61196a8a61394d35c1534d52fc9c720a491a846fcdb2e405d9dc5371bf058388273ea051ae44b696639d4412e372d0e88e4e14",
+    "7862fb3c1de206a7f8edfe50f1201fd6f2c217e0ff7eb495e6",
+    "2aac4aa5d8ce46cba5",
+    "53c29808ac4c8aeb9622fd9f643a5c",
+    "aeb0ab6acd8f6e890b96188d5f3a",
+    "9c4973b7ff1de25fde00e6685e0432a005aaa198d8fc68376b2fe9870523ffa9fab7959e302682ced15af62e93979d9dd65a85141ba7d08ab4f3e269cfa7d6de4e2f551f9117bde834804c02580ebf40571c8dacdacdb26a82f0087e544445067a2dcfdf47790f6f0a2679cc1acaa792d7695463e8099d24134be26674534d9717b78f4af5031606fdb1b94b8436e060ff7ed87979a4ba1b67e822a9ae8aad2f2c90d940e4ebaa8f08854785f9b94831220f80dbaaf9b9c80ccde5f78722054fd55694e1a9cfcafcb9ee9641fdfa2bd817f44997c2983e89fe7bcddd0a79af63086c329745fb9dc5fd094c99b9060b76ac89f22150",
+    "feda9452fb7fafa740e9e4d7dc01e830865d6b40a6ad39f897750d31fb863365e8dbb6990aff4350086ba59aea046c0dbbfd4e34be5ee2b236b3b85c0db4be240abc3e64ef0398967eacc30aee92b369805f552cc4691d23b549d44352a67c7141dc3f6902fb747533d27d24b84340408a609b9b8376614e05cf702e0ae881af896b430460fc2726756430e41d6b14e9dacf0cbb6d6d92c1c7d2194026b1f11d8c4899662d449e4f3055f18d52bf2fa8395a8d6085e455cccdedf41743d177764fba4f5d886968c54353081d0422211cfa1a2e1f3522b55c5b36096654e9e18c688f",
+    "7bb96ff41ea2c2003fba64d57de5daccf67b5108d974bfcd9b95bcd1a3c8b534eab605fa98ccead68189cd82a14f03d1d65fa5f8aa595981acb516d04a90fb067d80d45be939404f4b965cc279087c24fa137d59ab6fb077d353c253e0956cbe3b363e516206fa5ddacad10f0d08bfc0281f3d5eca12ca1f43f41fef7479b0ba3119acd34c8accee39ec77c2fb6f5076e4cd8f857f33aceeb697856cd4f35c9f2de0e9a90e0e5ca35db340812fc39c9d3d",
+    "c3d35e230d46d774266875ca587c2a71",
+    "3a11389df0944a53ddacc4c531d9ac883412e19f94d9139c59357056fd02",
+    "edd49e2118fb03b935ac6a266ba730a1ee450d380b32544635e48d099ffffdbcefbabcc0fff5675f04048fd0aa931ac781e93ccd241b85abb659e527cba5201b9e0f3288debb3b989c16ae3a6e02d3fd2d24349b149378432d336917842c94b322f729758d01877cf6b4f8beb87be7e9e598c664cb78b4c3aea2dcd37e42825ff113e639e7ac8fadcc7748cb983ccd03bcbfe0ebe0dd754707c402866a16605478be695e2f40c9aafdef708cd227c2594520fd5e8083c961b73d96d270abd98908bc4e9a1fdbf217356c35ba35494eee310b8d9807278e3bfb9aabd914d2fbbb0430e48b082d8bdd05408e6e232c2d6120484d0fa8c86b8da06223ba",
+    "82f236e43f563e19",
+    "1c529013ead170fdc343932f00cd7841effb0b6a08cfba293cadec4194f393155045e13fd3949ad694c007870e8182b563623d996dd341d770ca1df9f5a218ce352bd89d579649a23f4541dbdfec38e65427e661cbb496544b90de8988493d9f3c7a54f12573135e5a082a669c6a630b32403779227fe1f53405c624bc5c31b73a4f1871637f969f74f259c3d779344c91bd02001ff92c41193e180fc65abad1609a",
+    "",
+    "bde6eec36bfbbb7402a6",
+    "f725458b1e877d59f66f3f08e7a0b81f7974083a7b882edb04a44bd0e45fbd80df52a155da004d3f498e46d0775ae22797f32e83441976bd13a99d74a6ceacd78f1f7da4ddb5cc549dcd09c660ecce5da05968ef834ee1871ee7c52ea1a7372d3b2e9cc56bd9302a780b8867e208885772d98e394593c12b3ecfb8e5c232cc6255221ed5de1525ee8b5b42a8df297852016f1bc5b5d79c17c8c40db91249e8e0f79744e92b6f67145a4714ef3573b36bed490cf618336a8afc04507824848e187fdec83cdb101dbba11bd39c5b57b586b445bfeb049dfa659461fd06cf58186bf4c3be1ee9446be5beadcdd3573dca347a59",
+    "9706762c2e3a56d6fc680f9156bfb0fd321f889eb556ee3245767062fe4085eb49844dd386f73296ebcd87e7a8408d483eb9c713dac5e7ffd7a5c5b3aa8a205b2ccdad925d1d73f3bb932048b0bd1e3d5b6dd11eb503eaa911e44307fe824462f503bf4146a6de6aea90d83b1b80fac4313b1680f3241b046a19e152bd6959268e1ea5304cbe95fe8ee108cfbfe3f9608088f8979e3673fe7dabc696eeaea882868ddc0f7a7b2289e3fd93dd4d93be90afc27f0758fd9940e6bf7727285065494e5fdef687adc1ac71a6ea979afc82d9fa8fb67d14c72f60d665cb7985ea3c64987684bb03d88538a0ae38111810753d",
+  ];
+  const table_a: string[] = [
+    "2160ca",
+    "eb3e04",
+    "af2b",
+    "17e21164",
+    "4d6faa46",
+    "",
+    "c5",
+    "9f448f638f1764",
+    "6cc2cdded8c7fcc6",
+    "",
+    "3d7e70c9",
+    "c9",
+    "c3db6a052e",
+    "e0bc197d5e8a3d",
+    "b454a638e4",
+    "fa673a",
+    "00",
+    "",
+    "7c",
+    "b17804b4",
+    "6c",
+    "7b78bc9ff7a2",
+    "84809c23",
+    "0304",
+    "54",
+    "cb6890fd",
+    "ed43",
+    "",
+    "5a",
+    "7b77b7",
+    "fc2f333bb621",
+    "4c7b",
+    "8a74055c43",
+    "52",
+    "8b77",
+    "97c2",
+    "6a5c3726",
+    "376678ba10c4d3fc",
+    "e06eea83aadc12f5",
+    "72",
+    "9373016b8f0c",
+    "",
+    "e1d9",
+    "af5930dcfee433",
+    "ac522dd69576",
+    "d41cadf057888ace",
+    "27bf",
+    "",
+    "ae",
+    "540d78",
+    "8fc6",
+    "199319ea257c5345",
+    "84c7",
+    "af380801608efe95",
+    "3c",
+    "26",
+    "9cd6",
+    "ec83db",
+    "5f2165",
+    "d550",
+    "efcac5988beb88bc",
+    "a9ca09c3",
+    "bb99bb6368164b53",
+    "",
+    "de19",
+    "f5",
+    "fea981b94d98",
+    "",
+    "2adc9de83ed866",
+    "2c301541",
+    "02df3b2f462e",
+    "9e478c0b10",
+    "2973b979",
+    "",
+    "fefa",
+    "90b6",
+    "39",
+    "3efd",
+    "153ded",
+    "d1052f5c5b",
+    "31d96aa1f6a67a",
+    "68351e1bbbc5",
+    "bcda",
+    "cf3cfc5e6bf9dc",
+    "a0b4a2113be45279",
+    "1bbf",
+    "",
+    "0124c4bcf861",
+    "40ef0e57d564",
+    "36612931a8",
+    "36b840",
+    "",
+    "a1456a8dbde0",
+    "82f624c92cac8b",
+    "50c8d64c",
+    "4559050639ce",
+    "61",
+    "35fc64ff1b5c0d",
+    "c8a5a362c9",
+    "833072ba673601",
+  ];
+  const table_b: string[] = [
+    "",
+    "",
+    "09b4",
+    "0bf2f6",
+    "74a8aef81341209b",
+    "a2",
+    "4e0ed997159ec9ac",
+    "ffb87c13",
+    "ce",
+    "",
+    "78",
+    "ee55f96ed1a028",
+    "da03215277c6ebe1",
+    "bea2",
+    "6c8e45",
+    "7af9d5fcb53440",
+    "ee031cc8f88b6c",
+    "",
+    "db6c53b109",
+    "1b",
+    "def5f54b6ad0",
+    "25e4b095908198",
+    "9c01dfe1",
+    "dca8829f741118",
+    "4caf8879",
+    "edc1abfa3bd800d7",
+    "",
+    "9b0086",
+    "05d8ef7d",
+    "",
+    "be4981bd",
+    "74",
+    "a1aca8",
+    "b6843619582e",
+    "3f6b9059ed",
+    "",
+    "f7",
+    "79d3b116dbd24a9c",
+    "40e0aeccc7",
+    "51475f7d5e",
+    "f6e35a671e",
+    "84d3b1828085eb31",
+    "f3fba2dc71a854c9",
+    "3cbfc362da",
+    "ad751b",
+    "bcb9ca",
+    "bef9355176",
+    "caf359b9944d",
+    "164013fd23977e",
+    "73731bedb3",
+    "d407367da7",
+    "",
+    "ff",
+    "07",
+    "04bc56d7",
+    "ec6a6fc493ff",
+    "1648ccb5",
+    "d15c7fcef37a9d92",
+    "8a964967",
+    "0c",
+    "8215ac1c5b5b",
+    "ef608c2315b8e4",
+    "",
+    "1f88c6d36267",
+    "d099",
+    "d8ad",
+    "",
+    "b45558843a",
+    "",
+    "",
+    "",
+    "33b613eeea07d5",
+    "da6f21b875774c8f",
+    "5a0d0bc564d3",
+    "e5c417c39637",
+    "b3f9508d37d7ea3f",
+    "",
+    "b85b702672",
+    "ce",
+    "fbe7a76a316a",
+    "3cdcde",
+    "05e8",
+    "",
+    "d7907350e05b7d56",
+    "28",
+    "c8fda0c8f3",
+    "",
+    "6a07",
+    "40b8f205",
+    "dd",
+    "9efa80",
+    "656b0bfd0a0ab860",
+    "fc87",
+    "aa5f29983ea24f",
+    "402dd14f",
+    "1d8e",
+    "60c378cc0caa45",
+    "427e8eb48a76",
+    "8fde153fc2eb",
+    "",
+  ];
+  const table_level: i32[] = [6, 2, 4, 6, 6, 8, 2, 2, 5, 0, 5, 8, 0, 0, 1, 8, 9, 6, 9, 5, 2, 2, 4, 8, 3, 4, 2, 4, 2, 8, 5, 0, 5, 0, 5, 1, 3, 1, 0, 8, 2, 2, 6, 4, 3, 5, 4, 3, 0, 0, 3, 7, 0, 9, 3, 0, 9, 5, 3, 3, 8, 7, 5, 2, 6, 7, 2, 3, 6, 8, 7, 4, 9, 7, 0, 4, 7, 3, 6, 2, 6, 9, 4, 9, 9, 0, 3, 8, 2, 4, 0, 9, 3, 1, 5, 4, 0, 7, 8, 2];
+  for (let i: i32 = 0; i < 100 && i < table_d.length && i < table_a.length && i < table_b.length && i < table_level.length; i += 1) {
+    const r_d: string = table_d[i];
+    const r_a: string = table_a[i];
+    const r_b: string = table_b[i];
+    const r_level: i32 = table_level[i];
+    const v_d: u8[] = unhex(r_d);
+    const v_a: u8[] = unhex(r_a);
+    const v_b: u8[] = unhex(r_b);
+    const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
+    const of: OutFault = new OutFault();
+    const v_s: u8[] = concatBytes(concatBytes(v_a, v_d), v_b);
+    const v_e: u8[] = u.get(plain_deflateCompress(of, v_s, toI32(v_a.length), toI32(v_d.length), v_level));
+    const v_t: u8[] = concatBytes(concatBytes(v_b, v_e), v_a);
+    const holds: boolean = bytesEq(u.get(plain_deflateDecompress(of, v_t, toI32(v_b.length), toI32(v_e.length), toI32(v_d.length))), v_d);
+    if (of.why.length > 0) {
+      return t.fail("[P-WINDOW] the same for data and a stream that lie between other bytes (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 100 (len(d) = ${toI32(v_d.length)}, len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, level = ${v_level}): ${of.why}`);
+    }
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-WINDOW] the same for data and a stream that lie between other bytes (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 100 (len(d) = ${toI32(v_d.length)}, len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, level = ${v_level}): ${why}`);
+    }
+  }
+  return t.pass("[P-WINDOW] the same for data and a stream that lie between other bytes (R-DEFLATE, R-INFLATE) — 100 samples");
+};
+
+/**
+ * a window that starts before the array, ends after it, or has a negative length is refused
+ *
+ * R-DEFLATE-WINDOW — rfc1951-deflate §5, MUST:
+ *   deflateCompress and deflateDecompress MUST return null for a window that
+ *   does not lie inside src.
+ */
+const clause_P_WINDOW_OUTSIDE = (t: Suite): boolean => {
+  const table_d: string[] = [
+    "d364ad",
+    "88",
+    "8bbe",
+    "45551b94a4edf7942ae60388a33fd6e06c25813a631f11a41ed8ca038fab196ddfd38802e28d276215d637431b401286a82f52c88784933f6527a4374f3f5b72116ea426619088413d37756be52f4aaa48459898c1f63bfdc0b4edb18e49df76f486dd993594e2a69c05d8b365153cb36d9fcd7b95d115aaf299fe92df862e113bc7a538b7ee79b549dbbf2be10f5dea46c590d994baca10fba3ef14ec1183af6ecd8dc4a0ed07e64d5700a432df41b95ba3b4eb75e3cf7b218cef27a58b7571b347ae265362ea86c7e83197c82d46b4a04f4897af325815db6f769a6100f1c1a9353eff7d0612cf489c80dc5f3a65c6f18c47d1cdffda6e7e1d9499638424",
+    "99ff411df4575e5943bffefe02cbfa55c4dba3d5451139d9ebf986e9c80955167dbd3d3f8679224360c8d51861d4ab8dca06aebc6010d06ed0443b12cdf3a9993bec114ce2e8a0edd7ae1fee200ae10891de7098048f350dc4cf9f55175c56147824072fcda7d4da6e302e9f84ec66c9407c3dc270ec8c452830a7f0e692baa90d4becb6905b7265d777ce18d5604e6dad4c2bfad6e35bc9f7b3324e409aa9964b76ad06894c50d010cd61cb0540f92867a45710896efca2c7e8842208a603c39e7d6109a87b2aa1714530328ed98a34f49d36a837ec8ca27fcfbd730e1626b042f321a4c195e0d6e542ca7d06873848de10c68f0807132726f5ca5dce8c657f",
+    "334cfe93cbaf446df2ebfa74dbeffbda17bbf1b919f16cb05fec7e4d3008be6a45761585cd46027efe8a143b5b293e9f3719d57063312dce97b54a7c2212d176e0c036a50069ed6beb2141b8325c1245db218771ff53cf59ea93b220b9e743b920828cf6a808187261f4fec98f629e39728bb22e163be0c3a4f7befd6e1a630a35da2c24554a040e83007a7d00c2a0300c0b49785172bf1c6d9cf2e74112950c23579fbae4fc78a46353683ebc766043006b3969996587b59cba5821681bfe766655798cb0c64cb711366c35a7cdef701ec542a4c8b793a6f11d8f9b7775e0ba79182c95264684530ac9b9a8ae6e20efd8f578e4da3b36912a7149",
+    "f089ce9f3cccd558a8207264c153e6c8884fa1dfb9bc3ef75c0bb8e94bcc0ac8",
+    "5e96f689ea9ee7ec1a6f5e5879c3f8d2db780d7b08d47647f2e1906c843deb6942192d7786594ceb61ce8628d82a02453291a3e817428dd26b383d744b8a85ac9508fa7436af0b56831014e469710c78fd857d459f1578680c9751982496794d126a34863cf81379ed93e97b1d1ad2b1b74c73db4dfd4d08d21a8a6eff22456cef8e5998e0d5e4a579a4ebc17b4c3d2cc15bae1d1d796c519e6dee9b79",
+    "4865feb352ce7c90d018687b830c4200",
+    "1ac8",
+    "2c14a7f86f98fa2255e5e74271924435ddd050122fc47088d8b87876d8e420642d6964f060a99005cb8e7a1442bac5c7c38897abc2be4eab6cf7ec20ff9396618425fdf42c475f62b73254af27249cf3a7c771cc57b4d30d7be6e0e53be798a6e3fcec5a69e3365c6a20be536220f8f21d3803714af5d94976264913c09d136abc07a9f8aa4319f5c5335a145bddb2c3281090175dbafc3d8e052cf7e4517c6cc63e2459c41e7afe11e3d48213ffc98d7882fc86b9dd4f3ff2dc2492f0ceb1582d59e9510e738a669f4349e671cc2e3fd912a4eb8000b62e84dea04cac8c",
+    "7eab3664df328fba4f7860e105",
+    "67b9198f81f1bf218a0e6bc4d11e5117c0abcd14cda2fe7fa153bf3fcfcbe931c79338f8be8b6829afcbeffb8dfc290ae04423c90c56027522e1628c2f1715d8b928af05d5aea5c836f3b09acc14a4fc52a32c622e1cedb15cab129dd99934888f28ea3754b02b6e39123084edf21d3207fd3729b5e11130a2f09c57f976a18587e8605c5dd206cf2e9137dae4e092bc40d5836bd83300c0622f98f72adefb9aab393369bb632f82b7fdaf0be4e9726c86e36410a9b3cbd7cbab512f0783357d9c150fe5549c68efa8fca395633cd17e5bb1d4a42ab15b844bf5ec67c4b40e87e8251fdad1903f",
+    "dfb7ac8ea2e5b414d114609d15f5f113d3f60dfb9857b1051fe56155af5caa8f630d51367455b85d2e894f72d91e3c3fdfd0744bfcaeb3a6",
+    "4fc49a28ead3bf799e8f7b2313",
+    "8c23fc675e2b0b3c29c01ed2a6af740e2d67eaec60c54bc7c5421730e3830b3c50ab966d9cb0332ed3d2933bfae977c6430581b983eae62bff7fb5d8d8219f2ea324146b6ee6a4a62bfd23d1eeca539db8181f1813364ff289dbe30d29b1f2dcf89abf508c2fa5542e1d2092448802534e0cfdc29767cbc5c2201b96ea9f1ffbb1c9984ec7bf432d0d27a36ac28961612d0516ef074996c575fe833a6c908029a0f6ecc7acba60c55f4c9c8a0e166d404845be6f9edcb28690ae88c252c879496208ca9d5dbecc4b9a83e7897ba0c4f6e8c4cbde9f534f7a71c1c3aad2923ce57f6c9ae3dbea20a9a0e122598358fa80fe8611",
+    "f95a",
+    "731080b3bd273189b21e153d3f8827be07c6a676b8e8259b3bd85937590b9b1d4efc92165486c2ea77c6d97daff27f9569ce76cb956996358b501ed5f7f181e70e116bd3f2489d39efa5fe77280df573",
+    "d1",
+    "240c4d7c6912c3217385c620",
+    "992615dec9f80f3f74500c4cc120ed9591b6251ab354938963fb48916bccaebe6a88bb5f68ac3d50d5aadd16dead50b01535b955fafaa671ba198a4b35a37ed7afc7249155ddaf25d7f862a1fc8893a661af556ded236f473e41a9deb23d6d59bad541c18c7e304aa57d70da7832630571b669f39f397500e696a68dcbf014eec41747f7578ce283cd71eb260c154b888ba0a734f008443b9cfa01a9f7840c519175fbf7fc94bd70da48c229fcfd9bcbd6bd02a5dc11f41aac7ccfe23812534227a6894c251c14c011a155dc543b62a616bad9e07a8385ddbc0dc5a8",
+    "4cbcc9887d09197641e27ad678ff3fba62f90b82ff7f7fe12ff0f89affdfa6f3b4aca620df5be400da535c78e4c468f9afa5a8dc69fccaf3b52ec9c4c9ea18e988edf6d221a9186e7e67e5a22a77299d9737d8aa66a3f0b86216c4c5c37fad4b2c3c058d21313104c0124acf23c83975250169b6041e05cd23d169fb93e4c809d65648267c51e29c8c403d376ac9fb2f9ab1fab946f48fa1b4e694f4eb08ea17a1109a80a317c3dc110227f61665d49b615d9a56a408e11bfed6a72c8f1ec39f3acfae1d305993aa067722ecadd5d4ac821b2d4c5ea67f586bbe912332e6f68c877794bba02d82421e03b335ff4f",
+    "788cb48c37ffb65203a46fa7a49d99f243367d692b255845aaf29eccc46bc7fec1f035ca53655d5b1ac8eccd7499faf5398b9ea76b664f1397672a1c0beb9d1ca044935590fe9d6bff1290469bb5c49003f9d7b1f0d38e6f467cf150f2949612a8eb7c67a4588f8566f3c293fb4b26f52df3465570632f2634d62c4cf70d2b863421cdfd8bcf0af3e9de78d07bcf1933b252ac6968c77e8789caa28af7c443f1698b3af5ca56ce2b8bd1f98f3b1ee5de5b9d763eb2de94d3c9e0e3841f60dc9dd03f19fdaf2c1c3c4c4c4632f3a5733fd4e9b66287e6bb2fef78f5776b99e6ee4d5ad2456d9ad198b70b24e457d1d0e8ed12951de72297",
+    "07fda832713f35286e6f43",
+    "76288b8c",
+    "d0b046e0f664c18fdfa1d60207",
+    "a9b09841cb68b2a04c56fa9d4a21b22bdefccf890c238072a7a9ecf78b35e480b576ac2863b904df37170e964795d15479842a02f21f637e2aaf2e898c24629905479581d5b66049711d08d10ba5c8fc96887056d72ac988766dce4d55da097357d2dc13fe5f1aa1cb791a91fcc7d8cbb83328b7679969cae4291a3b3e9057cc3ba1de1eb4157ba888ec04d2b6832956df2b4d2beabc1a17e9c338fd2b463649",
+    "13291b55f8ed21cbb65647b933323da120984124",
+    "ca69ed9f52da1e34e88912bf49304f97929d2ad22cf70806f65c2a4cabc3800bed7b9825ee55da1f717e3da40b468b2630dc79736bcffc9aba786dfc639097fee571223d731aa1c76b21e0ce43e3b4675a3910e0fc08b2105f0a2402ca0cdc4bb507447d3f405b3abb3df6c594d14a2c1ec1fee899ed97877c1aa4941643637c2ae450949d0598a0597c77f19d47b4889c243d470ca617b0c88c089961f8e8fb0089b2dba9bdc827b3200ec79781c322391839b3c985d84d9938a02742f45bbad4d0850711dacbcdf0b2f7274765cc57f764ca11af4db600c2f4bffcc422fdd7450a989d76f90560cbc017867744bd1d241ece69",
+    "430b86340bf2a2af83f8ce2fefce",
+    "ad81cf14b49d554a88a89e45f0fa7793a148f4daeb6755d13c8eb5d73c304380c475b512c40de0c909469c6e1320a65a29fc2395f3627c19230fdaf715d58d84279d988ee4fdab3f1faf1b4b31307db4e75e2335d0a741498c89ce489edd54f9c02b5918538b93533d57538ebf20cc4060559e828677a0458f94509645f4275bc8bf8f70326666c35db4b17f3c9c8aca80aa4236c77e",
+    "fceb46286dd22b59055379e0de190ea3d9f22301a6ecb9c8589a302174d6de534253ccc59b9aa5883c706f380d5811dba7c46942d0a2c135dcf212dd52ffd0fc6e03e8565ba19a88689c5d12b8eca3a73e6d96d7de3b2ecad0304f11a1420a8db54f910dbdc791bac7c81d81ea30ca87d1d89435d3758351b6dc730f3da6035ef53b871ad73eb96493d6e25ed1ed8fa6be1c27062186670aaa413d3cfde0e508d09b91f2bedb8e0681ca8d7a3a88e84d9263884f06f795b5f780a0b44b43bb3c1f97db5bb360451ebf47806721950394c4b39b053dbc16118104d14d7a5f4fdf3cf9f200e67a5558e38e481d0a42479b8c3cd151c8e19252ff8736d8182375",
+    "2701eb4bef29ea78",
+    "23b7f1c0b644ebd2a76e58de735a9ed7ebdd34b0fc2ccc43a35282ad455dc718417f94c654ef7ae7d8a2c529b195e581a6c70b68932e05dc06f08096c949321fd9c70627610b9cb25eb8eaf862bd66b29f0db98bc2f686bf2e8c713a1734853fb82b26853e5b8a0baa9ff351e2fc4ee2434e54ca3b53d3eaf8b811acdc3ce3cf837d0f3fa3b98cd01ccf15f3db3067998541ecf4a4becbcc466bd423819c81f312b869ce096c37d222428a9a6c59e72b1f6e2d081956b9",
+    "302d1986456c3f4df3589ca4e769bd26db5bf15a86bff147b5965c1c7a6ded75b35015f92c02c5ba70f7682a84d1b96a40787aa028bde69b9b1d25b98ad400c54672",
+    "aeab00a4a1dd85",
+    "66eed09cf02e80a5ce5574d00adea0e94b802e9e9742424f01fc5a083dbdac1b21cc5b159b944ef8b4fda58564464ecfe79f57d3a300822591d1f62ca05baf0c514155c6d858a4228e5598974119b5d19c25923d9cd81ecfd8562451c8851c5e9be6b82c22aef94e6e85fdba2b132efc75715a87a004f34240c7e5645c6a8d311c948d41c5ee064fc2b6a2d3b3059bba",
+    "b385da977070c4fe0bb54f",
+    "e5ba2355dc72c394e349b101dd86f6b027f6acecdbcf2d0bb6020f1577513047364055342f8bc50ceba10bd1b39e768c0a1a1e7208cba465cba5a596011508877d7d79ae7376dee266c34bec4c55dd51e5cfba4793625580e859818e810920946a5b8f86f003047ad9db35fcd73c1fab094a885bd56dc6c618682869eb0f8cdf608f537acb62e3aeb715505f9f367d70c711782ec70b3d84005b2aef44fa8e4a1271ff6f87e2c26ac17d788a7ca18c15db176fb2735db9e6e7bc13d3263874bd83f48284242d1eb08ccdcbc20332c49d965e5385073d57bf04a70ea1ec6bd5761da7af28583179b6bf1794dc29fb3db62ed7520016e06ee98f6003299ddf40",
+    "e8ad48cbd63990743eb212f125f22f2d1ce47c281e57806970388b0ee13291c2740f2e1d4233474ef43dd91d56698ebae92ada5cbf4b5d09551c5da6601ceac28e5fdd4c0dbfb77b7bf4a4e2eebc95a6d648a90d58d6bd87df97b4523be3a44be927d27eb36dcf93510c9c9534d453a5dd12edf1926634e8802777a781f33845d90f57ef17759874e7284c9dfc8dbe1d66afbedc0c3111e6ebc4258cd7ccbf6db34945ee610aa2491a0afef372323c3e8f89f3b8bd4d5f23a2613579462e1eb3b8425f89b0da6246b72d771a3061f9f6f039068c831b20a63e218d228f0086e93a280d37086f57863df02b5b6e98195a5d281274bc",
+  ];
+  const table_n: i32[] = [2147483642, 1024097941, 11, 1556358979, 100516018, 1, 2, 2147483646, 2147483647, 4, 1260619817, 1335840008, 1470121618, 1345711164, 2147483635, 7, 905648163, 12, 2147483646, 8, 4, 1934026814, 674378648, 4, 11914396, 17, 10, 14, 1759199692, 1832962633, 6, 7, 14, 834256778, 1908898280, 11, 2147483633, 670746439, 282347327, 16];
+  const table_level: i32[] = [1, 2, 5, 4, 8, 3, 4, 4, 8, 0, 1, 8, 9, 0, 1, 5, 3, 5, 6, 9, 9, 8, 7, 3, 3, 5, 7, 1, 0, 5, 0, 6, 5, 5, 9, 7, 6, 6, 7, 5];
+  for (let i: i32 = 0; i < 40 && i < table_d.length && i < table_n.length && i < table_level.length; i += 1) {
+    const r_d: string = table_d[i];
+    const r_n: i32 = table_n[i];
+    const r_level: i32 = table_level[i];
+    const v_d: u8[] = unhex(r_d);
+    const v_n: i32 = r_n;
+    const v_level: i32 = r_level;
+    const u: Unwrap = new Unwrap();
+    const of: OutFault = new OutFault();
+    const v_e: u8[] = u.get(plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level));
+    const v_c: boolean = (isNullBytes(plain_deflateCompress(of, v_d, wrappingSub(0, v_n), toI32(v_d.length), v_level)) && isNullBytes(plain_deflateCompress(of, v_d, (-1), toI32(v_d.length), v_level)) && isNullBytes(plain_deflateCompress(of, v_d, 0, wrappingAdd(toI32(v_d.length), 1), v_level)) && isNullBytes(plain_deflateCompress(of, v_d, 1, toI32(v_d.length), v_level)) && isNullBytes(plain_deflateCompress(of, v_d, 0, wrappingSub(0, v_n), v_level)) && isNullBytes(plain_deflateCompress(of, v_d, 0, (-1), v_level)) && isNullBytes(plain_deflateCompress(of, v_d, wrappingAdd(toI32(v_d.length), 1), 0, v_level)) && isNullBytes(plain_deflateCompress(of, v_d, 1, 2147483647, v_level)) && isNullBytes(plain_deflateCompress(of, v_d, 2147483647, 2147483647, v_level)));
+    const holds: boolean = (v_c && isNullBytes(plain_deflateDecompress(of, v_e, wrappingSub(0, v_n), toI32(v_e.length), 70000)) && isNullBytes(plain_deflateDecompress(of, v_e, (-1), toI32(v_e.length), 70000)) && isNullBytes(plain_deflateDecompress(of, v_e, 0, wrappingAdd(toI32(v_e.length), 1), 70000)) && isNullBytes(plain_deflateDecompress(of, v_e, 1, toI32(v_e.length), 70000)) && isNullBytes(plain_deflateDecompress(of, v_e, 0, wrappingSub(0, v_n), 70000)) && isNullBytes(plain_deflateDecompress(of, v_e, 0, (-1), 70000)) && isNullBytes(plain_deflateDecompress(of, v_e, wrappingAdd(toI32(v_e.length), 1), 0, 70000)) && isNullBytes(plain_deflateDecompress(of, v_e, 1, 2147483647, 70000)) && isNullBytes(plain_deflateDecompress(of, v_e, 2147483647, 2147483647, 70000)));
+    if (of.why.length > 0) {
+      return t.fail("[P-WINDOW-OUTSIDE] a window that starts before the array, ends after it, or has a negative length is refused (R-DEFLATE-WINDOW)", `sample ${i + 1} of 40 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${of.why}`);
+    }
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-WINDOW-OUTSIDE] a window that starts before the array, ends after it, or has a negative length is refused (R-DEFLATE-WINDOW)", `sample ${i + 1} of 40 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${why}`);
+    }
+  }
+  return t.pass("[P-WINDOW-OUTSIDE] a window that starts before the array, ends after it, or has a negative length is refused (R-DEFLATE-WINDOW) — 40 samples");
+};
+
+/**
+ * every proper prefix of a stream is refused, whether the array ends there or holds the rest past the window
  *
  * R-INFLATE-TRUNCATED — rfc1951-deflate §7, MUST:
  *   deflateDecompress MUST return null for a stream that ends before its
@@ -5886,20 +6522,22 @@ const clause_P_CUT = (t: Suite): boolean => {
     const v_level: i32 = r_level;
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const v_e: u8[] = u.get(plain_deflateCompress(of, concatBytes(v_d, v_d), v_level));
-    const holds: boolean = isNullBytes(plain_deflateDecompress(of, sliceBytes(v_e, 0, remI32(v_n, toI32(v_e.length))), 70000));
+    const v_x: u8[] = concatBytes(v_d, v_d);
+    const v_e: u8[] = u.get(plain_deflateCompress(of, v_x, 0, toI32(v_x.length), v_level));
+    const v_k: i32 = remI32(v_n, toI32(v_e.length));
+    const holds: boolean = (isNullBytes(plain_deflateDecompress(of, sliceBytes(v_e, 0, v_k), 0, v_k, 70000)) && isNullBytes(plain_deflateDecompress(of, v_e, 0, v_k, 70000)));
     if (of.why.length > 0) {
-      return t.fail("[P-CUT] every proper prefix of a stream is refused (R-INFLATE-TRUNCATED)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${of.why}`);
+      return t.fail("[P-CUT] every proper prefix of a stream is refused, whether the array ends there or holds the rest past the window (R-INFLATE-TRUNCATED)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${of.why}`);
     }
     if (u.sawNull || !holds) {
       let why: string = "the assertion is false";
       if (u.sawNull) {
         why = "unwrap met a null";
       }
-      return t.fail("[P-CUT] every proper prefix of a stream is refused (R-INFLATE-TRUNCATED)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${why}`);
+      return t.fail("[P-CUT] every proper prefix of a stream is refused, whether the array ends there or holds the rest past the window (R-INFLATE-TRUNCATED)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${why}`);
     }
   }
-  return t.pass("[P-CUT] every proper prefix of a stream is refused (R-INFLATE-TRUNCATED) — 200 samples");
+  return t.pass("[P-CUT] every proper prefix of a stream is refused, whether the array ends there or holds the rest past the window (R-INFLATE-TRUNCATED) — 200 samples");
 };
 
 /**
@@ -5998,7 +6636,8 @@ const clause_P_TRAILING = (t: Suite): boolean => {
     const v_level: i32 = r_level;
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
-    const holds: boolean = isNullBytes(plain_deflateDecompress(of, concatBytes(u.get(plain_deflateCompress(of, v_d, v_level)), v_t), 70000));
+    const v_e: u8[] = concatBytes(u.get(plain_deflateCompress(of, v_d, 0, toI32(v_d.length), v_level)), v_t);
+    const holds: boolean = isNullBytes(plain_deflateDecompress(of, v_e, 0, toI32(v_e.length), 70000));
     if (of.why.length > 0) {
       return t.fail("[P-TRAILING] any bytes after the final block are refused (R-INFLATE-TRAILING)", `sample ${i + 1} of 37 (len(d) = ${toI32(v_d.length)}, len(t) = ${toI32(v_t.length)}, level = ${v_level}): ${of.why}`);
     }
@@ -6235,7 +6874,8 @@ const clause_P_LIMIT = (t: Suite): boolean => {
     const u: Unwrap = new Unwrap();
     const of: OutFault = new OutFault();
     const v_m: u8[] = concatBytes(v_d, v_d);
-    const holds: boolean = isNullBytes(plain_deflateDecompress(of, u.get(plain_deflateCompress(of, v_m, v_level)), remI32(v_n, toI32(v_m.length))));
+    const v_e: u8[] = u.get(plain_deflateCompress(of, v_m, 0, toI32(v_m.length), v_level));
+    const holds: boolean = isNullBytes(plain_deflateDecompress(of, v_e, 0, toI32(v_e.length), remI32(v_n, toI32(v_m.length))));
     if (of.why.length > 0) {
       return t.fail("[P-LIMIT] a limit any amount short of the data is refused (R-INFLATE-LIMIT)", `sample ${i + 1} of 200 (len(d) = ${toI32(v_d.length)}, n = ${v_n}, level = ${v_level}): ${of.why}`);
     }
@@ -6370,6 +7010,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_HDIST_31(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HDIST_32(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DISTANCE_FAR_32768(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DISTANCE_ONE_OF_TWO(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LITERAL_ONE_OF_TWO(t) ? "1" : "0"}`;
   ran = `${ran}${clause_TRAILING(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_STORED_SIZE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_STORED_LARGE(t) ? "1" : "0"}`;
@@ -6387,6 +7029,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_ROUND_TRIP_FAR(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROUND_TRIP_LONG_CODE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROUND_TRIP_MANY_LONG(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_ROUND_TRIP_MANY_LONG_AGAIN(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_ROUND_TRIP_MANY_BLOCKS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROUND_TRIP_HIGH_BIT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROUND_TRIP_ALL_SYMBOLS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROUND_TRIP_DISTANCES(t) ? "1" : "0"}`;
@@ -6396,6 +7040,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_ROUND_TRIP_COMPLEMENT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ROUND_TRIP_NEAR(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_WINDOW_END(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_WINDOW(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_WINDOW_OUTSIDE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_CUT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_TRAILING(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_LIMIT(t) ? "1" : "0"}`;

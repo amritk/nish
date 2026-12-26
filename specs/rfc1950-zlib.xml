@@ -54,14 +54,14 @@ rfc1951-deflate.</t>
       <name>Interface</name>
       <sourcecode type="ts-interface"><![CDATA[
 // module: nish/compress/zlib
-export const zlibCompress = (src: u8[] /* window */, out: u8[] /* out 2 * src.length + 70 */, level: i32): u8[]
-export const zlibDecompress = (src: u8[] /* window */, out: u8[] /* out 70000 */, limit: i32): u8[] | null
+export const zlibCompress = (src: u8[], off: i32, len: i32, out: u8[] /* out 2 * src.length + 70 */, level: i32): u8[] | null
+export const zlibDecompress = (src: u8[], off: i32, len: i32, out: u8[] /* out 70000 */, limit: i32): u8[] | null
 ]]></sourcecode>
       <t>Each function answers the index one past the last byte it wrote, or a
 negative code. The contract reads every negative code as <tt>null</tt>; the title of
-a row names the code nish answers. tests/link/std_compress compares answers
-with the constants by name, so it holds which code is answered and not the
-number it stands for.</t>
+a row names the code nish answers. tests/link/std_compress holds which code is
+answered, by the constants' names, and tests/link/std_compress_sweep
+prints a sum over the numbers.</t>
     </section>
     <section anchor="compress">
       <name>Compressing</name>
@@ -79,19 +79,19 @@ nish's own choice.</t>
 and 30938 for FLEVEL 0 to 3.</t>
       <sourcecode type="ts-property"><![CDATA[
 // P-HEADER-0 covers R-HEADER, R-FCHECK — levels 0 and 1 write 78 01
-forall (d: u8[] /* 0..64 */, level: i32 /* 0..1 */) => zlibCompress(d, level).slice(0, 2) === be16(30721)
+forall (d: u8[] /* 0..64 */, level: i32 /* 0..1 */) => unwrap(zlibCompress(d, 0, d.length, level)).slice(0, 2) === be16(30721)
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
 // P-HEADER-1 covers R-HEADER, R-FCHECK — levels 2 to 5 write 78 5e
-forall (d: u8[] /* 0..64 */, level: i32 /* 2..5 */) => zlibCompress(d, level).slice(0, 2) === be16(30814)
+forall (d: u8[] /* 0..64 */, level: i32 /* 2..5 */) => unwrap(zlibCompress(d, 0, d.length, level)).slice(0, 2) === be16(30814)
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
 // P-HEADER-2 covers R-HEADER, R-FCHECK — level 6 writes 78 9c
-forall (d: u8[] /* 0..64 */, level: i32 /* 6..6 */) => zlibCompress(d, level).slice(0, 2) === be16(30876)
+forall (d: u8[] /* 0..64 */, level: i32 /* 6..6 */) => unwrap(zlibCompress(d, 0, d.length, level)).slice(0, 2) === be16(30876)
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
 // P-HEADER-3 covers R-HEADER, R-FCHECK — levels 7 to 9 write 78 da
-forall (d: u8[] /* 0..64 */, level: i32 /* 7..9 */) => zlibCompress(d, level).slice(0, 2) === be16(30938)
+forall (d: u8[] /* 0..64 */, level: i32 /* 7..9 */) => unwrap(zlibCompress(d, 0, d.length, level)).slice(0, 2) === be16(30938)
 ]]></sourcecode>
     </section>
     <section anchor="decompress">
@@ -134,12 +134,20 @@ specified.</t>
       <sourcecode type="ts-property"><![CDATA[
 // P-EMPTY covers R-ZLIB, R-UNZLIB — an empty window comes back empty at every level, whatever block type carries it
 // samples: 10
-forall (level: i32 /* 0..9 */) => unwrap(zlibDecompress(zlibCompress(zeros(0), level), 0)) === zeros(0)
+forall (level: i32 /* 0..9 */) =>
+  {
+    const e = unwrap(zlibCompress(zeros(0), 0, 0, level))
+    return unwrap(zlibDecompress(e, 0, e.length, 0)) === zeros(0)
+  }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
 // P-ROUND-TRIP covers R-ZLIB, R-UNZLIB — what zlibCompress writes at any level, zlibDecompress reads back within a limit of exactly its length
 // samples: 200
-forall (d: u8[] /* 0..2048 */, level: i32 /* 0..9 */) => unwrap(zlibDecompress(zlibCompress(d, level), d.length)) === d
+forall (d: u8[] /* 0..2048 */, level: i32 /* 0..9 */) =>
+  {
+    const e = unwrap(zlibCompress(d, 0, d.length, level))
+    return unwrap(zlibDecompress(e, 0, e.length, d.length)) === d
+  }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
 // P-ROUND-TRIP-MATCHES covers R-ZLIB, R-UNZLIB — the same for data that repeats
@@ -147,22 +155,38 @@ forall (d: u8[] /* 0..2048 */, level: i32 /* 0..9 */) => unwrap(zlibDecompress(z
 forall (d: u8[] /* 1..1024 */, n: i32 /* 0..32000 */, level: i32 /* 0..9 */) =>
   {
     const m = d.concat(fill(d.length % 256, n)).concat(d)
-    return unwrap(zlibDecompress(zlibCompress(m, level), m.length)) === m
+    const e = unwrap(zlibCompress(m, 0, m.length, level))
+    return unwrap(zlibDecompress(e, 0, e.length, m.length)) === m
+  }
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-WINDOW covers R-ZLIB, R-UNZLIB — the same for data and a stream that lie between other bytes
+// samples: 100
+forall (d: u8[] /* 0..256 */, a: u8[] /* 0..8 */, b: u8[] /* 0..8 */, level: i32 /* 0..9 */) =>
+  {
+    const s = a.concat(d).concat(b)
+    const e = unwrap(zlibCompress(s, a.length, d.length, level))
+    const t = b.concat(e).concat(a)
+    return unwrap(zlibDecompress(t, b.length, e.length, d.length)) === d
   }
 ]]></sourcecode>
       <t anchor="R-UNZLIB-MALFORMED">zlibDecompress <bcp14>MUST</bcp14> return null for a zlib stream whose DEFLATE stream is
 malformed.</t>
       <sourcecode type="ts-property"><![CDATA[
 // P-FLIP-HEADER covers R-CHECK, R-FCHECK — any one bit of the header flipped is refused, since no power of two is a multiple of 31
-forall (d: u8[] /* 0..64 */, bit: i32 /* 0..15 */, level: i32 /* 0..9 */) => zlibDecompress(flipBit(zlibCompress(d, level), bit), 70000) === null
+forall (d: u8[] /* 0..64 */, bit: i32 /* 0..15 */, level: i32 /* 0..9 */) =>
+  {
+    const e = unwrap(zlibCompress(d, 0, d.length, level))
+    return zlibDecompress(flipBit(e, bit), 0, e.length, 70000) === null
+  }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
 // P-FLIP-DATA covers R-CHECK, R-ADLER — any one bit of stored data or of its checksum flipped is refused
 // samples: 200
 forall (d: u8[] /* 1..512 */, n: i32 /* 0..2147483647 */) =>
   {
-    const e = zlibCompress(d, 0)
-    return zlibDecompress(flipBit(e, 56 + n % (8 * e.length - 56)), 70000) === null
+    const e = unwrap(zlibCompress(d, 0, d.length, 0))
+    return zlibDecompress(flipBit(e, 56 + n % (8 * e.length - 56)), 0, e.length, 70000) === null
   }
 ]]></sourcecode>
     </section>
@@ -171,12 +195,13 @@ forall (d: u8[] /* 1..512 */, n: i32 /* 0..2147483647 */) =>
       <t anchor="R-ZLIB-TRUNCATED">zlibDecompress <bcp14>MUST</bcp14> return null for a stream that ends before its checksum
 does.</t>
       <sourcecode type="ts-property"><![CDATA[
-// P-CUT covers R-ZLIB-TRUNCATED — every proper prefix of a stream is refused
+// P-CUT covers R-ZLIB-TRUNCATED — every proper prefix of a stream is refused, whether the array ends there or holds the rest past the window
 // samples: 200
 forall (d: u8[] /* 0..256 */, n: i32 /* 0..4095 */, level: i32 /* 0..9 */) =>
   {
-    const e = zlibCompress(d, level)
-    return zlibDecompress(e.slice(0, n % e.length), 70000) === null
+    const e = unwrap(zlibCompress(d, 0, d.length, level))
+    const k = n % e.length
+    return zlibDecompress(e.slice(0, k), 0, k, 70000) === null && zlibDecompress(e, 0, k, 70000) === null
   }
 ]]></sourcecode>
     </section>
@@ -192,7 +217,11 @@ refuses them, and the command prints <tt>null</tt> when there are any.</t>
       <t anchor="R-ZLIB-TRAILING">zlibDecompress <bcp14>MUST</bcp14> return null for a window with bytes after the checksum.</t>
       <sourcecode type="ts-property"><![CDATA[
 // P-TRAILING covers R-ZLIB-TRAILING, R-APPENDED — any bytes after the checksum are refused
-forall (d: u8[] /* 0..256 */, t: u8[] /* 1..16 */, level: i32 /* 0..9 */) => zlibDecompress(zlibCompress(d, level).concat(t), 70000) === null
+forall (d: u8[] /* 0..256 */, t: u8[] /* 1..16 */, level: i32 /* 0..9 */) =>
+  {
+    const e = unwrap(zlibCompress(d, 0, d.length, level)).concat(t)
+    return zlibDecompress(e, 0, e.length, 70000) === null
+  }
 ]]></sourcecode>
     </section>
     <section anchor="limit">
@@ -202,7 +231,11 @@ limit.</t>
       <sourcecode type="ts-property"><![CDATA[
 // P-LIMIT covers R-ZLIB-LIMIT — a limit any amount short of the data is refused
 // samples: 200
-forall (d: u8[] /* 1..1024 */, n: i32 /* 0..4095 */, level: i32 /* 0..9 */) => zlibDecompress(zlibCompress(d, level), n % d.length) === null
+forall (d: u8[] /* 1..1024 */, n: i32 /* 0..4095 */, level: i32 /* 0..9 */) =>
+  {
+    const e = unwrap(zlibCompress(d, 0, d.length, level))
+    return zlibDecompress(e, 0, e.length, n % d.length) === null
+  }
 ]]></sourcecode>
     </section>
     <section anchor="security-considerations">
@@ -214,11 +247,10 @@ signature: it finds damage, not tampering.</t>
     <section anchor="out-of-scope">
       <name>Out of Scope</name>
       <t>This contract tests zlibCompress and zlibDecompress; every other export of
-nish/compress/zlib is declared out of scope below. Three things are out of
-its reach. A level outside 0 to 9 and a negative limit panic, which no row
-can expect. The <tt>/* out */</tt> form always gives an output with room to spare, and the
-<tt>/* window */</tt> form always gives a window inside its array, so
-DEFLATE_NO_ROOM and DEFLATE_ERR_WINDOW are left to
+nish/compress/zlib is declared out of scope below. Two things are out of
+its reach. A level outside 0 to 9, a negative limit and a window that does
+not lie inside <tt>src</tt> panic, which no row can expect. The <tt>/* out */</tt> form
+always gives an output with room to spare, so DEFLATE_NO_ROOM is left to
 tests/link/std_compress and tests/link/std_http_compress_window.</t>
       <t>Out of scope: ZLIB_ERR_HEADER, a constant a vector or property cannot call; rows FCHECK to CINFO-15 name it</t>
       <t>Out of scope: ZLIB_ERR_ADLER, a constant a vector or property cannot call; the ADLER rows name it</t>
@@ -245,7 +277,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">STORE-ONE</td>
             <td align="left">
-              <tt>zlibCompress("a", 0)</tt></td>
+              <tt>zlibCompress("a", 0, 1, 0)</tt></td>
             <td align="left">
               <tt>[78 01 01 01 00 fe ff 61 00 62 00 62]</tt></td>
             <td align="left">R-ZLIB, R-CORRECT, R-ADLER</td>
@@ -256,7 +288,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">STORE-HELLO</td>
             <td align="left">
-              <tt>zlibCompress("hello", 0)</tt></td>
+              <tt>zlibCompress("hello", 0, 5, 0)</tt></td>
             <td align="left">
               <tt>[78 01 01 05 00 fa ff 68 65 6c 6c 6f 06 2c 02 15]</tt></td>
             <td align="left">R-ZLIB, R-CORRECT, R-ADLER</td>
@@ -267,7 +299,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">STORE-FF</td>
             <td align="left">
-              <tt>zlibCompress([ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff], 0)</tt></td>
+              <tt>zlibCompress([ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff], 0, 20, 0)</tt></td>
             <td align="left">
               <tt>[78 01 01 14 00 eb ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff d1 42 13 ed]</tt></td>
             <td align="left">R-ZLIB, R-CORRECT, R-ADLER</td>
@@ -278,7 +310,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">HELLO</td>
             <td align="left">
-              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)</tt></td>
+              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>"hello hello hello hello"</tt></td>
             <td align="left">R-UNZLIB, R-CHECK</td>
@@ -289,7 +321,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">EMPTY</td>
             <td align="left">
-              <tt>zlibDecompress([78 9c 03 00 00 00 00 01], 70000)</tt></td>
+              <tt>zlibDecompress([78 9c 03 00 00 00 00 01], 0, 8, 70000)</tt></td>
             <td align="left">
               <tt>[]</tt></td>
             <td align="left">R-UNZLIB, R-CHECK</td>
@@ -300,7 +332,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">STORED</td>
             <td align="left">
-              <tt>zlibDecompress([78 01 01 05 00 fa ff 68 65 6c 6c 6f 06 2c 02 15], 70000)</tt></td>
+              <tt>zlibDecompress([78 01 01 05 00 fa ff 68 65 6c 6c 6f 06 2c 02 15], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>"hello"</tt></td>
             <td align="left">R-UNZLIB, R-CHECK</td>
@@ -311,7 +343,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">FLEVEL-0</td>
             <td align="left">
-              <tt>zlibDecompress([78 01 cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)</tt></td>
+              <tt>zlibDecompress([78 01 cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>"hello hello hello hello"</tt></td>
             <td align="left">R-UNZLIB, R-FLEVEL</td>
@@ -322,7 +354,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">FLEVEL-1</td>
             <td align="left">
-              <tt>zlibDecompress([78 5e cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)</tt></td>
+              <tt>zlibDecompress([78 5e cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>"hello hello hello hello"</tt></td>
             <td align="left">R-UNZLIB, R-FLEVEL</td>
@@ -333,7 +365,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">FLEVEL-3</td>
             <td align="left">
-              <tt>zlibDecompress([78 da cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)</tt></td>
+              <tt>zlibDecompress([78 da cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>"hello hello hello hello"</tt></td>
             <td align="left">R-UNZLIB, R-FLEVEL</td>
@@ -344,7 +376,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">WINDOW-256</td>
             <td align="left">
-              <tt>zlibDecompress([08 1d cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)</tt></td>
+              <tt>zlibDecompress([08 1d cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>"hello hello hello hello"</tt></td>
             <td align="left">R-UNZLIB, R-CINFO</td>
@@ -355,7 +387,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">STORE-ADLER-ZERO</td>
             <td align="left">
-              <tt>zlibCompress([f8 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff fe ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff f1 00 00 00 00 00 00 00 07], 0)</tt></td>
+              <tt>zlibCompress([f8 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff fe ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff f1 00 00 00 00 00 00 00 07], 0, 265, 0)</tt></td>
             <td align="left">
               <tt>[78 01 01 09 01 f6 fe f8 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff fe ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff f1 00 00 00 00 00 00 00 07 00 00 00 00]</tt></td>
             <td align="left">R-ZLIB, R-CORRECT, R-ADLER</td>
@@ -366,7 +398,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">ADLER-ZERO</td>
             <td align="left">
-              <tt>zlibDecompress([78 da fb f1 9f 3c f0 ef ff f0 00 1f 19 20 80 1d 00 00 00 00 00], 70000)</tt></td>
+              <tt>zlibDecompress([78 da fb f1 9f 3c f0 ef ff f0 00 1f 19 20 80 1d 00 00 00 00 00], 0, 21, 70000)</tt></td>
             <td align="left">
               <tt>[f8 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff fe ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff f1 00 00 00 00 00 00 00 07]</tt></td>
             <td align="left">R-UNZLIB, R-ADLER</td>
@@ -377,7 +409,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">ADLER-BLOCK</td>
             <td align="left">
-              <tt>zlibDecompress([78 da ed c1 31 01 00 00 00 c2 a0 fe a9 67 0d 0f a0 00 00 00 00 00 b8 30 8e 29 9c 8b], 70000)</tt></td>
+              <tt>zlibDecompress([78 da ed c1 31 01 00 00 00 c2 a0 fe a9 67 0d 0f a0 00 00 00 00 00 b8 30 8e 29 9c 8b], 0, 28, 70000)</tt></td>
             <td align="left">
               <tt>5553 × ff</tt></td>
             <td align="left">R-UNZLIB, R-ADLER</td>
@@ -388,7 +420,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">FCHECK</td>
             <td align="left">
-              <tt>zlibDecompress([78 9d cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)</tt></td>
+              <tt>zlibDecompress([78 9d cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-FCHECK, R-CHECK</td>
@@ -399,7 +431,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">FCHECK-CMF</td>
             <td align="left">
-              <tt>zlibDecompress([68 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)</tt></td>
+              <tt>zlibDecompress([68 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-FCHECK, R-CHECK</td>
@@ -410,7 +442,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">CM-7</td>
             <td align="left">
-              <tt>zlibDecompress([77 85 cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)</tt></td>
+              <tt>zlibDecompress([77 85 cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CM-8</td>
@@ -421,7 +453,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">CM-15</td>
             <td align="left">
-              <tt>zlibDecompress([7f 83 cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)</tt></td>
+              <tt>zlibDecompress([7f 83 cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CM</td>
@@ -432,7 +464,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">CM-0</td>
             <td align="left">
-              <tt>zlibDecompress([70 9e cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)</tt></td>
+              <tt>zlibDecompress([70 9e cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CM-8</td>
@@ -443,7 +475,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">CM-9</td>
             <td align="left">
-              <tt>zlibDecompress([79 94 cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)</tt></td>
+              <tt>zlibDecompress([79 94 cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CM-8</td>
@@ -454,7 +486,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">CINFO-8</td>
             <td align="left">
-              <tt>zlibDecompress([88 98 cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)</tt></td>
+              <tt>zlibDecompress([88 98 cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CINFO</td>
@@ -465,7 +497,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">CINFO-15</td>
             <td align="left">
-              <tt>zlibDecompress([f8 9b cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)</tt></td>
+              <tt>zlibDecompress([f8 9b cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CINFO</td>
@@ -476,7 +508,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">FDICT</td>
             <td align="left">
-              <tt>zlibDecompress([78 bb 06 2c 02 15 cb 48 cd c9 c9 07 00 06 2c 02 15], 70000)</tt></td>
+              <tt>zlibDecompress([78 bb 06 2c 02 15 cb 48 cd c9 c9 07 00 06 2c 02 15], 0, 17, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-FDICT</td>
@@ -487,7 +519,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">ADLER-0</td>
             <td align="left">
-              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 69 03 08 b1], 70000)</tt></td>
+              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 69 03 08 b1], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CHECK, R-ADLER</td>
@@ -498,7 +530,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">ADLER-1</td>
             <td align="left">
-              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 02 08 b1], 70000)</tt></td>
+              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 02 08 b1], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CHECK, R-ADLER</td>
@@ -509,7 +541,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">ADLER-2</td>
             <td align="left">
-              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 09 b1], 70000)</tt></td>
+              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 09 b1], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CHECK, R-ADLER</td>
@@ -520,7 +552,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">ADLER-3</td>
             <td align="left">
-              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b0], 70000)</tt></td>
+              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b0], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CHECK, R-ADLER</td>
@@ -531,7 +563,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">ADLER-SWAPPED</td>
             <td align="left">
-              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 b1 08 03 68], 70000)</tt></td>
+              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 b1 08 03 68], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CHECK, R-ADLER</td>
@@ -542,7 +574,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">ADLER-DATA</td>
             <td align="left">
-              <tt>zlibDecompress([78 01 01 05 00 fa ff 69 65 6c 6c 6f 06 2c 02 15], 70000)</tt></td>
+              <tt>zlibDecompress([78 01 01 05 00 fa ff 69 65 6c 6c 6f 06 2c 02 15], 0, 16, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-CHECK, R-ADLER</td>
@@ -553,7 +585,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">CUT-EMPTY</td>
             <td align="left">
-              <tt>zlibDecompress([], 70000)</tt></td>
+              <tt>zlibDecompress([], 0, 0, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-ZLIB-TRUNCATED</td>
@@ -564,7 +596,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">CUT-HEADER</td>
             <td align="left">
-              <tt>zlibDecompress([78], 70000)</tt></td>
+              <tt>zlibDecompress([78], 0, 1, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-ZLIB-TRUNCATED</td>
@@ -575,7 +607,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">CUT-BODY</td>
             <td align="left">
-              <tt>zlibDecompress([78 9c], 70000)</tt></td>
+              <tt>zlibDecompress([78 9c], 0, 2, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-ZLIB-TRUNCATED</td>
@@ -586,7 +618,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">CUT-BLOCK</td>
             <td align="left">
-              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27], 70000)</tt></td>
+              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27], 0, 11, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-ZLIB-TRUNCATED</td>
@@ -597,7 +629,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">CUT-TRAILER</td>
             <td align="left">
-              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01], 70000)</tt></td>
+              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01], 0, 12, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-ZLIB-TRUNCATED</td>
@@ -608,7 +640,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">CUT-TRAILER-3</td>
             <td align="left">
-              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08], 70000)</tt></td>
+              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08], 0, 15, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-ZLIB-TRUNCATED</td>
@@ -619,7 +651,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">TYPE-3</td>
             <td align="left">
-              <tt>zlibDecompress([78 9c 07 00 00 00 01], 70000)</tt></td>
+              <tt>zlibDecompress([78 9c 07 00 00 00 01], 0, 7, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-UNZLIB-MALFORMED</td>
@@ -630,7 +662,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">DISTANCE-FAR</td>
             <td align="left">
-              <tt>zlibDecompress([78 9c 4b 04 42 00 00 00 00 01], 70000)</tt></td>
+              <tt>zlibDecompress([78 9c 4b 04 42 00 00 00 00 01], 0, 10, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-UNZLIB-MALFORMED</td>
@@ -641,7 +673,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">LIMIT-EXACT</td>
             <td align="left">
-              <tt>zlibDecompress([78 da ed c1 01 01 00 00 00 80 90 fe af ee 08 0a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6a 00 0f 00 01], 65536)</tt></td>
+              <tt>zlibDecompress([78 da ed c1 01 01 00 00 00 80 90 fe af ee 08 0a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6a 00 0f 00 01], 0, 84, 65536)</tt></td>
             <td align="left">
               <tt>65536 × 00</tt></td>
             <td align="left">R-UNZLIB, R-ZLIB-LIMIT</td>
@@ -652,7 +684,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">LIMIT-1024</td>
             <td align="left">
-              <tt>zlibDecompress([78 da ed c1 01 01 00 00 00 80 90 fe af ee 08 0a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6a 00 0f 00 01], 1024)</tt></td>
+              <tt>zlibDecompress([78 da ed c1 01 01 00 00 00 80 90 fe af ee 08 0a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6a 00 0f 00 01], 0, 84, 1024)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-ZLIB-LIMIT</td>
@@ -663,7 +695,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">LIMIT-MAX</td>
             <td align="left">
-              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 2147483647)</tt></td>
+              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 16, 2147483647)</tt></td>
             <td align="left">
               <tt>"hello hello hello hello"</tt></td>
             <td align="left">R-UNZLIB, R-ZLIB-LIMIT</td>
@@ -674,7 +706,7 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">TRAILING</td>
             <td align="left">
-              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1 00], 70000)</tt></td>
+              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1 00], 0, 17, 70000)</tt></td>
             <td align="left">
               <tt>null</tt></td>
             <td align="left">R-ZLIB-TRAILING</td>
@@ -685,13 +717,68 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
           <tr>
             <td align="left">LIMIT-PAST-OUT</td>
             <td align="left">
-              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70010)</tt></td>
+              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 16, 70010)</tt></td>
             <td align="left">
               <tt>"hello hello hello hello"</tt></td>
             <td align="left">R-UNZLIB, R-ZLIB-LIMIT</td>
             <td align="left">
               <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("789ccb48cdc9c957c8402701680308b1")).hex())'</tt></td>
             <td align="left">a limit ten bytes past the end of the output buffer</td>
+          </tr>
+          <tr>
+            <td align="left">WINDOW</td>
+            <td align="left">
+              <tt>zlibDecompress([a5 a5 a5 78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1 5a 5a 5a], 3, 16, 70000)</tt></td>
+            <td align="left">
+              <tt>"hello hello hello hello"</tt></td>
+            <td align="left">R-UNZLIB</td>
+            <td align="left">
+              <tt>python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("a5a5a5789ccb48cdc9c957c8402701680308b15a5a5a")[3:19], 15).hex())'</tt></td>
+            <td align="left">the stream between other bytes</td>
+          </tr>
+          <tr>
+            <td align="left">WINDOW-CUT-1</td>
+            <td align="left">
+              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 15, 70000)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-ZLIB-TRUNCATED</td>
+            <td align="left">
+              <tt>python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"789ccb48cdc9c957c8402701680308b1\")[:15], 15).hex())\nexcept zlib.error as e: print(\"null\" if \"incomplete or truncated stream\" in str(e) else e)")'</tt></td>
+            <td align="left">a window that leaves the last byte of the stream past its end: DEFLATE_ERR_TRUNCATED</td>
+          </tr>
+          <tr>
+            <td align="left">WINDOW-CUT-2</td>
+            <td align="left">
+              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 14, 70000)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-ZLIB-TRUNCATED</td>
+            <td align="left">
+              <tt>python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"789ccb48cdc9c957c8402701680308b1\")[:14], 15).hex())\nexcept zlib.error as e: print(\"null\" if \"incomplete or truncated stream\" in str(e) else e)")'</tt></td>
+            <td align="left">a window that leaves the last 2 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED</td>
+          </tr>
+          <tr>
+            <td align="left">WINDOW-CUT-3</td>
+            <td align="left">
+              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 13, 70000)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-ZLIB-TRUNCATED</td>
+            <td align="left">
+              <tt>python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"789ccb48cdc9c957c8402701680308b1\")[:13], 15).hex())\nexcept zlib.error as e: print(\"null\" if \"incomplete or truncated stream\" in str(e) else e)")'</tt></td>
+            <td align="left">a window that leaves the last 3 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED</td>
+          </tr>
+          <tr>
+            <td align="left">WINDOW-CUT-4</td>
+            <td align="left">
+              <tt>zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 0, 12, 70000)</tt></td>
+            <td align="left">
+              <tt>null</tt></td>
+            <td align="left">R-ZLIB-TRUNCATED</td>
+            <td align="left">
+              <tt>python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"789ccb48cdc9c957c8402701680308b1\")[:12], 15).hex())\nexcept zlib.error as e: print(\"null\" if \"incomplete or truncated stream\" in str(e) else e)")'</tt></td>
+            <td align="left">a window that leaves the last 4 bytes of the stream past its end: DEFLATE_ERR_TRUNCATED</td>
           </tr>
         </tbody>
       </table>
@@ -742,132 +829,140 @@ tests/link/std_compress and tests/link/std_http_compress_window.</t>
     </references>
   </back>
   <!-- ##markdown-source:
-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
-TWWBHfM4Wqe9NWfv3p+B1H1huw77wrbQyn9hg2QbCbQIj/KFHdOeEPhwQkvb
-X5QvDXjRn/Sfwse5D3ALOz4ZHg0aw4MBdHRWsPs1s4YJxhn+8I5W5JK3ylyA
-w2Vd+tzVxd/3eGVWO5ArwFl+Bd1MKCRrsYbNfvDGZAZxyJcilCK300ydELnf
-Ji7tXvBPa7WuVqN6UBO/ra//gKNRqka7zpLlV5VlRL0e7O0N58m64KNRUEpa
-h0gziTSDdTusa9PbZWqX6TZTdaZ1HppMo9vp2vCfO0+ui4ZbxmllBO/szFH7
-Dmi57ft9CUZaGzHi1q07lW9HY21As8W488CAuku+5uGOr7gfJ4ExKL76CSY+
-A3xBxnIR1DtaPWW2xdoGsx1m9/Hd6THbYG2V6T0EE4RMbTHVYJb2PoluCW8h
-o2zub01AJQpE9aSEsSxC2ZrBLEY9o2/bVtuwHbtv9zs922irek/VuobaUg0L
-NK8ATBoxU8hCW3XyGyAQF1GPrsQFyVZz7xn6371/QEKBpOQ1R1hSI5f0paq1
-XUHKSoajhMUPx1BVg/86quqarpvZFLWr26qudUoYSpUuUepHssU6VEOtJvyh
-ZVuuhN0LFisId7q5RW6DpKI3pWM5WLQKWDr8dwRLh68Oi7YQllYFLI75O4LF
-MVeHpVUOi8hJGlgfKQEGyNWch3cRtOHgzriohuasgIsYVa0XjgggDsKbZjEL
-+fjGXwZH85HaO9e4a5jxSG/+rSfw/f0P+daKUVL67pWF5mof/7pdEsfvmvP9
-/c/8rtSc/NeHzjyNZXPPe3rxRx7v+2vxS1OLr958jUEuv+LOkPyShTpbZ5gP
-k+ZDbNdCue+7rGUzV2VcaALJuuYyrc90lRkqxpxFrZjJvb/7ju/vf+p3ddQ1
-m1ut5CYW55yu5Wp9t2W7KllxLE5Bg64aquZkFqSqEFdmQTKz8WpvKIpK5XaD
-Q+6psVZS2xdvW2cm1fnNPuuC1wSj4WLLDCiWwVpgVTjT+1jXM6yiMel0Oi32
-978BrA8IHXdsrYXlLnrZuqm63Ox3e6qjumbO/FoGZKpc7/dtw5oBkuZZKPTW
-i7t4w6mfwRtNx7kdTCzkeNBOJLU7aQGvrPB562xfbDH5km7rqywV8k/cXqvl
-cDz1Y3x0wTJgnmJ5dGGSf5rBdurzTzafiEGaYtO5GTGeDHVawzmf1nD7+Wkt
-O4AiF/xoRf6UzrWDCK/xdcZHIMF8vSbrKoK6APTRSrfkiZVKXKiUa685yBt4
-5qQE9u5d6vCPBHv3hvL748Fu0tGdODvhg3vyaEsEndMuZ8DWfqNXKvE9ZnTu
-Dj0dwrhfMe8ZnQfBe+qLYxPp4a/AZ2MO03YWYL61z3pi84TJzoPAkdBXYq11
-SsF2mdG6D7DvGWrXaD0pqLVOPT1eVV8F9vKVEJX1b13yf1ARV/sLq/uPjru6
-Ctb9Uqwhwmg/Saz7/faTwrq/PNa0/cgog9sAx2ncA9xlyw93w9sw+sYDuctL
-c+Q5yYpF5P3KFwFNlBkrYl1uvSHn7ltPEmzX6FtPBmwAb1m0xV608jjcsvLr
-8rOwyxph1cJ9LiZMhrjPANyykjX6DHUVh5ett8Z7QL/rbFHQTQRJhLMzn+Lp
-KPhQHD9gV+a1PFaLGzf9HPjZ1sFc6lm1f+DmmLx/s7QXz+/cdyZUHpL37y0k
-p9LfTQE57W5Tk13h6Z78yrxIQpHiX7VRYamcSH+C+Buq/uj4a7fHX7/j3rD+
-08O/pfYfGX/99vhX7UhZoSagPjn8DUt9VPxbt8f/+Bc8aFS1fe5GLlgasgAY
-0TWeEhcsTQU+dI3H4kIB+xHHomTuiQgseyLCAk7Q2deldzH2l9vF+FhsKOxm
-7M/uZnwsNpj5E9T5s8HyIHAp+ltvThqVu2Gr0Jw5y3qvaN4JLTyCBsIG16WH
-gOUaxALc/CDbtW6ORhvJyR1CKkelRCuJ4stk9VsA1rubnt8KspIj0+Jo5tb+
-zk34vRpuV2+9/jYA9u0nBGF27uhGJBcsnC30Xd8K5Xln9SRwl4f6sqd84jbz
-m8Cn08pVduDG0OHpcEC9W7B8XzyQ65X5UGJJDtw9iH5KzBAR9JNgSXp8LT36
-nX8exiLunLw9HCxiS2GfW6UuzD5o5v4ZQJUrOmlz5zph9hSqRelK9qiqVhE/
-MuUfEDcCcHv3+GTzYGvQ2NlcYGHaFlPbeFBt0WGlx8Szbanttp6dX7ozqo6H
-B3xtfJZ8QIfy8eEYC6U4vSPdGyGexYbTLUKeYEyA06MPGoM/b1ZWZdOdKGpx
-J4qhsr7YieIyzikfNCt26PxO3l0xfzeVJnrknZAm8fS7v/8NfpvdMpN7hMS9
-7ZtR030zhtrHfTMu5/Axv23mG7y6OD7tgZrZpyPQwYfByYwie+gAPsojeRAb
-mdgxPlsjEz16NsZ3yZuRPESl1CvfLGeOfIpRTsoC6z/XtM76SxbSA9r+EcRP
-QpSoVSikEY2o0+T47D80j2RaaxUiSnYy97RA7K9oKIdvTg7fnHyQkKcSu7/5
-57tXL5HJ2ZPFVjw7dr8WZ6UzxiJXCM/xWQoCOvFsJS+qZ55HPBSGPsqHkFhT
-14UUj2Kk5CFId8eQzW6Sngths6EeSF8Wg0c7QxNGCGnMRJT+3z3N3OOthNCG
-5U9SmHsA1GwcmpCayunh5vFJA2T4foQVUNZWPeP4DeU0UeyY+3l9v0E6/x/j
-8Y1ywmoAAA==
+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
+VHgAAA==
 
 -->
 
