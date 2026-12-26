@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 03fbaa556bf72693542adac42435391154ebbdda19957edeefe0a9a782e2210a
+// vector-contract-sha256: 2a073c6c35c132519e3bb50969422d3bb2a59c4c3b078b15c1e8c8851662216f
 
 import { Suite } from "nish/testing";
 import { deflateCompress, deflateDecompress } from "nish/compress/deflate";
@@ -1169,6 +1169,70 @@ const clause_DYNAMIC_TEXT = (t: Suite): boolean => {
     return t.fail("[DYNAMIC-TEXT] a dynamic block zlib wrote (R-INFLATE)", `${of.why}`);
   }
   return t.eqStr("[DYNAMIC-TEXT] a dynamic block zlib wrote (R-INFLATE)", hexOrNull(o_r), "7368656c6c2073686520737572656c792073656c6c732073686f7265207368652073656c6c732073686f72652073656120737572656c792073656120736561207368652073656c6c7320737572656c792073686f726520737572656c792073656120737572656c79207368656c6c2073656c6c732073686f7265207368656c6c207368652073656c6c7320736561207368652073656c6c7320736561207365612073656c6c732073656c6c7320737572656c79207365612073686f7265207368656c6c2073656120737572656c79207368656c6c207365612073686f726520737572656c79207368652073686f726520737572656c7920737572656c79207368656c6c2073656c6c732073686520736865207368656c6c20737572656c7920736561207368656c6c20736865207368656c6c20737572656c7920736561207368652073656c6c7320");
+};
+
+/**
+ * a fixed block, then a dynamic one, which has codes of its own
+ *
+ * R-INFLATE — rfc1951-deflate §5, MUST:
+ *   deflateDecompress MUST write the bytes a raw DEFLATE stream holds and
+ *   return the index one past the last of them.
+ *
+ * R-FINAL — RFC 1951 §3, DEFINITION:
+ *   Each block of compressed data begins with 3 header bits containing the
+ *   following data: first bit BFINAL next 2 bits BTYPE
+ */
+const clause_DYNAMIC_AFTER_FIXED = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("4a06340c162400000000daaaff4798b801"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[DYNAMIC-AFTER-FIXED] a fixed block, then a dynamic one, which has codes of its own (R-INFLATE, R-FINAL)", `${of.why}`);
+  }
+  return t.eqStr("[DYNAMIC-AFTER-FIXED] a fixed block, then a dynamic one, which has codes of its own (R-INFLATE, R-FINAL)", hexOrNull(o_r), "636162616261");
+};
+
+/**
+ * a dynamic block without BFINAL, then a fixed one
+ *
+ * R-INFLATE — rfc1951-deflate §5, MUST:
+ *   deflateDecompress MUST write the bytes a raw DEFLATE stream holds and
+ *   return the index one past the last of them.
+ *
+ * R-FINAL — RFC 1951 §3, DEFINITION:
+ *   Each block of compressed data begins with 3 header bits containing the
+ *   following data: first bit BFINAL next 2 bits BTYPE
+ */
+const clause_FIXED_AFTER_DYNAMIC = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("0c83050900000080b6eaff11266e4b0600"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[FIXED-AFTER-DYNAMIC] a dynamic block without BFINAL, then a fixed one (R-INFLATE, R-FINAL)", `${of.why}`);
+  }
+  return t.eqStr("[FIXED-AFTER-DYNAMIC] a dynamic block without BFINAL, then a fixed one (R-INFLATE, R-FINAL)", hexOrNull(o_r), "616261626163");
+};
+
+/**
+ * an empty stored block once the data fills the limit
+ *
+ * R-INFLATE — rfc1951-deflate §5, MUST:
+ *   deflateDecompress MUST write the bytes a raw DEFLATE stream holds and
+ *   return the index one past the last of them.
+ *
+ * R-FINAL — RFC 1951 §3, DEFINITION:
+ *   Each block of compressed data begins with 3 header bits containing the
+ *   following data: first bit BFINAL next 2 bits BTYPE
+ *
+ * R-INFLATE-LIMIT — rfc1951-deflate §9, MUST:
+ *   deflateDecompress MUST return null for a stream that holds more bytes
+ *   than its limit.
+ */
+const clause_STORED_EMPTY_AT_LIMIT = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("4a04040000ffff"), 1);
+  if (of.why.length > 0) {
+    return t.fail("[STORED-EMPTY-AT-LIMIT] an empty stored block once the data fills the limit (R-INFLATE, R-FINAL, R-INFLATE-LIMIT)", `${of.why}`);
+  }
+  return t.eqStr("[STORED-EMPTY-AT-LIMIT] an empty stored block once the data fills the limit (R-INFLATE, R-FINAL, R-INFLATE-LIMIT)", hexOrNull(o_r), "61");
 };
 
 /**
@@ -4881,6 +4945,9 @@ export const main = (): i32 => {
   ran = `${ran}${clause_DISTANCE_16385(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DISTANCE_24577(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DYNAMIC_TEXT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DYNAMIC_AFTER_FIXED(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_FIXED_AFTER_DYNAMIC(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_STORED_EMPTY_AT_LIMIT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DYNAMIC_15_BITS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DYNAMIC_NO_DISTANCE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DYNAMIC_ONE_DISTANCE(t) ? "1" : "0"}`;

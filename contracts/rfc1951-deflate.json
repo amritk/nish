@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/deflate — raw DEFLATE",
     "main": "rfc1951-deflate",
-    "sha256": "e5269f9284e8e91655b47cac6bc90d99e966272fc1237ec15408ece045ead5e8"
+    "sha256": "7485906a43d7559084a704e0502f9d48e63591c34ab1011df9e712dc39a6b787"
   },
   "sources": [
     {
@@ -1505,6 +1505,72 @@
       ],
       "expect": {
         "ascii": "shell she surely sells shore she sells shore sea surely sea sea she sells surely shore surely sea surely shell sells shore shell she sells sea she sells sea sea sells sells surely sea shore shell sea surely shell sea shore surely she shore surely surely shell sells she she shell surely sea shell she shell surely sea she sells "
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DYNAMIC-AFTER-FIXED",
+      "title": "a fixed block, then a dynamic one, which has codes of its own",
+      "covers": ["R-INFLATE", "R-FINAL"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4a06340c162400000000daaaff4798b801\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4a06340c162400000000daaaff4798b801"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "cababa"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FIXED-AFTER-DYNAMIC",
+      "title": "a dynamic block without BFINAL, then a fixed one",
+      "covers": ["R-INFLATE", "R-FINAL"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"0c83050900000080b6eaff11266e4b0600\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "0c83050900000080b6eaff11266e4b0600"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "ababac"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "STORED-EMPTY-AT-LIMIT",
+      "title": "an empty stored block once the data fills the limit",
+      "covers": ["R-INFLATE", "R-FINAL", "R-INFLATE-LIMIT"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"4a04040000ffff\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "4a04040000ffff"
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "ascii": "a"
       }
     },
     {
