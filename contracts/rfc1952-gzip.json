@@ -2898,7 +2898,7 @@
     {
       "file": "std/compress/gzip.ts",
       "line": 267,
-      "reason": "An extra field needs two bytes for XLEN and a DEFLATE stream after them. With fewer than two left the length test on line 257 refuses the member, and with exactly two there is no stream to read. Every refusal reads as null, and x0 and x1 are never negative inside src."
+      "reason": "An extra field needs two bytes for XLEN and a DEFLATE stream after them. With fewer than two left the length test after it refuses the member, and with exactly two there is no stream to read. Every refusal reads as null, and x0 and x1 are never negative inside src."
     },
     {
       "file": "std/compress/gzip.ts",

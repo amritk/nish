@@ -1943,6 +1943,11 @@
     },
     {
       "file": "std/compress/zlib.ts",
+      "line": 72,
+      "reason": "The mutant answers 1 for a header it can read. decompressRange takes any answer that is not negative as a header it can read, so the data comes out the same. The one other caller, InflateReader, is outside this contract."
+    },
+    {
+      "file": "std/compress/zlib.ts",
       "line": 105,
       "reason": "A window check on the caller's own arguments. The /* window */ and /* out */ forms always pass a window inside its array, a nonzero start and an out buffer with room, so no row can make the check answer differently."
     },
@@ -1974,12 +1979,12 @@
     {
       "file": "std/compress/zlib.ts",
       "line": 140,
-      "reason": "The mutant tests for a value below -1. adler32 answers -1 only for a window outside src, which line 86 has already refused, so no input reaches either. The mutants that take an Adler-32 of 0 for an error are killed by STORE-ADLER-ZERO."
+      "reason": "The mutant tests for a value below -1. adler32 answers -1 only for a window outside src, which the window check at the start of compress has already refused, so no input reaches either. The mutants that take an Adler-32 of 0 for an error are killed by STORE-ADLER-ZERO."
     },
     {
       "file": "std/compress/zlib.ts",
       "line": 150,
-      "reason": "Range tests that let the prover drop the bounds checks on the trailer's four stores. Line 115 has already found room for them, so every arm is false."
+      "reason": "Range tests that let the prover drop the bounds checks on the trailer's four stores. The test after the deflate call has already found room for them, so every arm is false."
     },
     {
       "file": "std/compress/zlib.ts",
@@ -2020,6 +2025,11 @@
       "file": "std/compress/zlib.ts",
       "line": 234,
       "reason": "The length arm only refuses a stream of under two bytes, and the arms after it are range tests for the prover. A shorter or longer cut is refused by a later test as well, and every refusal reads as null."
+    },
+    {
+      "file": "std/compress/zlib.ts",
+      "line": 238,
+      "reason": "The mutant tests for a value below -1. zlibCheckHeader answers 0, ZLIB_ERR_HEADER or ZLIB_ERR_DICTIONARY, and the two codes are -12 and -14, so no answer is -1."
     },
     {
       "file": "std/compress/zlib.ts",

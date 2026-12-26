@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 3c14f0e1b81de170e31fdef2ab2e9abb18e6665103e5d214980b6ed282e74b52
+// vector-contract-sha256: b358ec67403e08172817fad4ff1aeb205153c39d335537b1dd045e1ba6fc1caa
 
 import { Suite } from "nish/testing";
 import { gzipCompress, gzipDecompress } from "nish/compress/gzip";

@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 39be38db57a17037f4f23dcc35238d8b88dd89ba5c903a4fef52521686afaa90
+// vector-contract-sha256: f79a2fefb2561950ebd028048e225f82ebaf1f60061d9a9ccb219e59f9756910
 
 import { Suite } from "nish/testing";
 import { zlibCompress, zlibDecompress } from "nish/compress/zlib";
