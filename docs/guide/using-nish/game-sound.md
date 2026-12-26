@@ -264,7 +264,8 @@ export const main = (): i32 => {
 ```
 
 ```
-OUT2
+tap 24 percent, clang 95 percent
+drag 72000 samples, smash 80 percent
 ```
 
 More force is louder and also brighter, as it is when you really hit something,
@@ -305,7 +306,7 @@ export const main = (): i32 => {
 ```
 
 ```
-OUT3
+4 lasers, and a pickup of 27167 samples
 ```
 
 An effect is a tone, a hiss, something struck and something rubbed, added

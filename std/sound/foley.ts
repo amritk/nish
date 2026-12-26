@@ -43,37 +43,61 @@ import { fade, Filter, mixInto, Noise, normalise, softClip } from "nish/sound/pa
 
 /** What a foot lands on. */
 export enum Surface {
+  /** Hard and dull: a click with little ringing. */
   Concrete,
+  /** Hard and bright, with a short high ring. */
   Tile,
+  /** Floorboards, hollow underneath. */
   Wood,
+  /** An open walkway: thin, high and rattling. */
   MetalGrate,
+  /** A solid sheet: lower than a grate, and booming. */
   MetalPlate,
+  /** Loose stones that grind for a moment. */
   Gravel,
+  /** Many fine grains: a soft hiss. */
   Sand,
+  /** A soft rustle. */
   Grass,
+  /** A slow, squeaking crunch. */
   Snow,
+  /** A shallow splash, with bubbles. */
   Water,
+  /** Almost only the thud of the foot. */
   Carpet,
+  /** Broken glass on a hard floor. */
   Glass,
 }
 
-/** How a foot lands. `Jump` is the push away from the ground, and `Land` is both feet coming down. */
+/** How a foot lands. */
 export enum Gait {
+  /** An everyday step, heel and then toe. */
   Walk,
+  /** Harder and quicker, with the heel and toe close together. */
   Run,
+  /** Slow and quiet. */
   Crouch,
+  /** The push away from the ground. */
   Jump,
+  /** Both feet coming down, the heaviest of them. */
   Land,
 }
 
 /** What a thing is made of. */
 export enum Material {
+  /** A board, a crate or a door. */
   Wood,
+  /** A plate, a pipe or a blade: rings the longest. */
   Metal,
+  /** A pane or a bottle: high and clear. */
   Glass,
+  /** Stone and brick too: a hard knock that hardly rings. */
   Concrete,
+  /** A box or a casing: light and dry. */
   Plastic,
+  /** Soil or sand: a dull thud. */
   Earth,
+  /** A person or an animal: soft and low. */
   Body,
 }
 

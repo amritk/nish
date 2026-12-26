@@ -41,16 +41,23 @@ import { Filter, Noise, normalise, Sine, softClip, Wave } from "nish/sound/parts
 
 /** The named sounds an `Effect` can start as. */
 export enum Start {
+  /** A bright tone that falls fast. */
   Laser,
+  /** A deep boom and a long rumble. */
   Explosion,
+  /** A tone that rises, for leaving the ground. */
   Jump,
+  /** Two quick notes, the second higher. */
   Pickup,
   /** A blow that lands on a body. */
   Hit,
   /** The small tick that says a shot found its target. */
   HitMarker,
+  /** A crack, a thud and one clear note. */
   Headshot,
+  /** A run of rising notes. */
   PowerUp,
+  /** A blade through the air. */
   Knife,
   /** A door closing, and its latch. */
   Door,
@@ -58,16 +65,23 @@ export enum Start {
   Clothing,
   /** Buckles, straps and magazines, as someone moves or picks something up. */
   Gear,
+  /** A short blip, for moving to another line. */
   MenuMove,
+  /** Two notes going up, for choosing. */
   MenuSelect,
+  /** Two notes going down, for leaving. */
   MenuBack,
 }
 
 /** The shape of an effect's tone, from soft to bright. */
 export enum Shape {
+  /** One pure pitch: the softest. */
   Sine,
+  /** Soft, with a little edge. */
   Triangle,
+  /** Hollow and buzzing, as in an old arcade game. */
   Square,
+  /** The brightest, and the harshest. */
   Saw,
 }
 
