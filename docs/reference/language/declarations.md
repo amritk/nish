@@ -1151,6 +1151,11 @@ export function weight(level: Level): i32 {
   has no explicit type arguments; only the type of `k` decides the answer. The
   argument is still an ordinary expression and is evaluated, so a call in it
   runs (`enum_count_effect`).
+- **Where the count is known as a length.** The prover reads `enumCount(k)`
+  written as an array's size, `new Array<T>(enumCount(k))`, at most as well as
+  it reads the literal `N` there. Where it does not learn the length, as for
+  `const n = enumCount(k)` and then `new Array<T>(n)`, the index needs a guard.
+  A module-level constant cannot be initialized from either builtin.
 - **What they cost.** An enum whose values are exactly `0` to `N-1` in
   declaration order, which every string enum and every numeric enum without
   initializers is, holds its ordinal already, and `enumOrdinal` emits nothing
@@ -1160,7 +1165,10 @@ export function weight(level: Level): i32 {
 - **In a generic both take a type parameter.** Each instantiation is checked
   with `T` bound to its own type, so one body serves every enum
   (`enum_ordinal_generic`), and an instantiation whose `T` is not an enum is
-  refused there (`reject_enum_ordinal_generic_not_enum`).
+  refused there (`reject_enum_ordinal_generic_not_enum`). `--emit-ts` writes a
+  generic once, so it refuses one whose instances would be written as
+  different TypeScript, as the ordinals of a dense enum and a sparse one are
+  (NL4013).
 - **Anything but an enum is refused**:
   `` `enumOrdinal` takes a value of an enum, got i32 `` (NL2939,
   `reject_enum_ordinal_not_enum`, `reject_enum_count_not_enum`).
@@ -1169,11 +1177,10 @@ export function weight(level: Level): i32 {
   first member's (`enum_ordinal_zero_fill`), so the result is always in its
   range.
 - **An enum that holds its ordinal already is not checked**, as a ranged field
-  read from memory is not. No enum crosses to a C or JavaScript caller in a
-  generated header, addon or `.d.ts` (above). A host that calls such a function
-  anyway with a number that is no member, or writes one into the program's
-  memory, breaks the range. Take an `i32` from a host and `switch` it into the
-  enum.
+  read from memory is not. An array, an object or a `Result` that holds enums
+  can cross to a C host, and a host that puts a number that is no member in one
+  breaks the range, so the unchecked index reads outside its table. Take an
+  `i32` from a host and `switch` it into the enum.
 
 ### String enums
 

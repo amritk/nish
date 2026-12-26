@@ -1677,10 +1677,11 @@ const minusLiteral = (ctx: CheckContext, expr: Node): MinusLiteral | null => {
 /**
  * Whether `call` is the builtin `toI32` itself, resolved the way the checker
  * resolved it: a plain identifier with no user function behind it
- * (`nodeCallees` is `null` only for a builtin) and no `nish:` import
- * renaming another builtin to that spelling (`nodeBuiltins` is `""`). A user
- * function called `toI32` wins over the builtin, and it may answer anything,
- * so the spelling alone is never trusted.
+ * (`nodeCallees` is `null`), no local holding a function reference
+ * (`nodeLocals`: a call through one has no callee recorded either) and no
+ * `nish:` import renaming another builtin to that spelling (`nodeBuiltins` is
+ * `""`). A user function or a local called `toI32` wins over the builtin, and
+ * it may answer anything, so the spelling alone is never trusted.
  */
 const isBuiltinToI32 = (program: CheckedProgram, call: Node): boolean =>
   isBuiltinConversion(program, call, "toI32")
@@ -1692,6 +1693,7 @@ export const isBuiltinConversion = (program: CheckedProgram, call: Node, name: s
     callee.kind === NodeKind.Ident &&
     callee.text === name &&
     program.nodeCallees[call.id] === null &&
+    program.nodeLocals[callee.id] === null &&
     program.nodeBuiltins[call.id] === "" &&
     call.children[1].children.length === 1
   )

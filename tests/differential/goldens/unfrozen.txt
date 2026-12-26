@@ -354,6 +354,7 @@ cases/enum_loop_join_gap added after R6: no rewriter to freeze it with
 cases/enum_narrowing added after R6: no rewriter to freeze it with
 cases/enum_ordinal_dense added after R6: no rewriter to freeze it with
 cases/enum_ordinal_duplicate_value added after R6: no rewriter to freeze it with
+cases/enum_ordinal_edge_values added after R6: no rewriter to freeze it with
 cases/enum_ordinal_generic added after R6: no rewriter to freeze it with
 cases/enum_ordinal_indexed added after R6: no rewriter to freeze it with
 cases/enum_ordinal_sparse added after R6: no rewriter to freeze it with

@@ -950,8 +950,9 @@ declare function mulHighIsNative(): boolean;
  * `` `enumOrdinal` takes a value of an enum, got i32 `` (NL2939). The call takes
  * exactly one argument, and like every function it is not a value.
  *
- * `--emit-ts` writes the lookup out in place. Run under Node without it, the
- * call throws: a JavaScript value does not say which enum it belongs to.
+ * `--emit-ts` writes the lookup out in place, and refuses a generic whose calls
+ * would each need a different lookup (NL4013). Run under Node without it, the call
+ * throws: a JavaScript value does not say which enum it belongs to.
  * Capability: none.
  *
  * @param value a value of an enum.
@@ -966,6 +967,11 @@ declare function enumOrdinal<K>(value: K): i32;
  * type of `value` decides the answer: `enumCount(Level.Low)` and
  * `enumCount(level)` are the same constant. The argument is still evaluated,
  * so a call written there runs.
+ *
+ * Written in an array's size, `new Array<i32>(enumCount(level))`, it tells the
+ * compiler no more about the length than the number itself would there, and a
+ * count put in a variable first tells it nothing. It cannot initialize a
+ * module-level constant.
  *
  * It takes the same types as `enumOrdinal`, and refuses any other as
  * `` `enumCount` takes a value of an enum, got i32 `` (NL2939). `--emit-ts` and

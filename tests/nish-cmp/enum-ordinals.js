@@ -8,10 +8,13 @@ export const declared = [
   "tests/cases/enum_count_effect.ts",
   "tests/cases/enum_ordinal_dense.ts",
   "tests/cases/enum_ordinal_duplicate_value.ts",
+  "tests/cases/enum_ordinal_edge_values.ts",
   "tests/cases/enum_ordinal_generic.ts",
   "tests/cases/enum_ordinal_indexed.ts",
   "tests/cases/enum_ordinal_sparse.ts",
   "tests/cases/enum_ordinal_string.ts",
   "tests/cases/enum_ordinal_zero_fill.ts",
+  // Compared only under --no-sidecars: a default run reports it as refused by
+  // both for its sidecars.
   "tests/link/enum_ordinal_generic_imported/main.ts",
 ].map((program) => ({ program, file: "exit", changelog, why }))

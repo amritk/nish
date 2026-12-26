@@ -588,8 +588,10 @@ export const main = (): i32 => {
 
 The compiler knows an ordinal is less than the count, so the index above has
 no bounds check. Make a table with `new Array<i32>(enumCount(k))` and it
-follows the enum when you add a member. Members that share a value share an
-ordinal and count once.
+follows the enum when you add a member. If you put the count in a variable
+first, the compiler no longer knows the table's length and asks you to guard
+the index. Members that share a value share an ordinal
+and count once.
 
 `enumCount` needs a value only to know which enum you mean; any member will
 do. In a [generic](generics.md) function, pass a value of the type parameter,
