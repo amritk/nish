@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 38 modules.
+Drawing into a frame of pixels and making short sounds: 39 modules.
 
 </scalar-card>
 
@@ -199,6 +199,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/stream.wasm32`](gfx/stream.wasm32.md) |  |
 | [`nish/gfx/texture`](gfx/texture.md) | The textures a `nish/gfx` game's sprites sample: RGBA pixels it hands over once, by number afterwards. |
 | [`nish/gfx/touch`](gfx/touch.md) | Touch controls a `nish/gfx` game reads from `GfxInput.touches` each step: a floating stick, a two-finger pinch, and a one-finger drag with its tap and long press. |
+| [`nish/gfx/wgsl`](gfx/wgsl.md) | WGSL functions a program joins in front of its own shader. |
 | [`nish/gpu/buffer`](gpu/buffer.md) |  |
 | [`nish/gpu/buffer.wasm32`](gpu/buffer.wasm32.md) |  |
 | [`nish/gpu/context`](gpu/context.md) |  |
@@ -261,7 +262,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/net/dns-message`](net/dns-message.md) | A DNS query for one A or AAAA question written into the caller's buffer, and the reply to it read back into addresses. |
 | [`nish/net/dns-resolver`](net/dns-resolver.md) | A DNS stub resolver with no I/O of its own: it says which bytes to send to which server, reads the bytes that came back, and answers each lookup's addresses, while the program's own loop owns the sockets and the clock. |
 | [`nish/net/dns`](net/dns.md) | The stub resolver of `nish/net/dns-resolver` driven over `nish:net` sockets on the caller's own readiness loop, and `resolveHost`, which runs a loop of its own for a program that has none. |
-| [`nish/net/fetch`](net/fetch.md) | An HTTP/1.1 client. |
+| [`nish/net/fetch`](net/fetch.md) | An HTTP client, over HTTP/1.1 and HTTP/2. |
 | [`nish/net/grpc`](net/grpc.md) | Unary and streaming gRPC calls on `nish/net/http-server`'s HTTP/2 listeners (`listenHttp2Tls` and `listenH2c`). |
 | [`nish/net/handler`](net/handler.md) | Complete requests and their responses over the HTTP/1.1 carrier, so that a server answers requests instead of driving `Http1Server`'s events by hand. |
 | [`nish/net/hpack`](net/hpack.md) | HPACK, the header compression of HTTP/2, as RFC 7541 defines it: the §5.1 integer with an N-bit prefix, the §5.2 string literal with Appendix B's Huffman code, the Appendix A static table, the §2.3.2 dynamic table with its §4 size accounting and eviction, and the four §6 representations. |
