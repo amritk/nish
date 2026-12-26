@@ -1,0 +1,3116 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc9110-http-fields",
+  "source": {
+    "title": "nish/net/http-fields — field names, field values and HTTP-date",
+    "main": "rfc9110-http-fields",
+    "sha256": "6c6807d577423bc7cedcd4486cb7e7c531a2c6c1b6d51a9e1a2b1e5ddab51fbe"
+  },
+  "sources": [
+    {
+      "id": "rfc9110-http-fields",
+      "path": "../specs/rfc9110-http-fields.xml"
+    },
+    {
+      "id": "rfc9110",
+      "rfc": 9110,
+      "path": "../rfcs/rfc9110.txt",
+      "file": "rfcs/rfc9110.txt",
+      "sha256": "21c1cdce6ab0e5509b04d84a28000836c7a087cf786efe6f04877ebfff47232a"
+    }
+  ],
+  "target": {
+    "module": "nish/net/http-fields"
+  },
+  "requirements": [
+    {
+      "id": "R-TOKEN",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "a field name is a token, and a token is one or more of the letters, the digits and the fifteen marks of tchar (RFC 9110 Sections 5.1 and 5.6.2)."
+    },
+    {
+      "id": "R-DELIMITERS",
+      "source": "rfc9110",
+      "section": "5.6.2",
+      "level": "DEFINITION",
+      "quote": "Delimiters are chosen from the set of US-ASCII visual characters not allowed in a token (DQUOTE and \"(),/:;<=>?@[\\]{}\")."
+    },
+    {
+      "id": "R-NAME-OK",
+      "section": "3.1",
+      "level": "MUST",
+      "quote": "httpFieldNameValid MUST return true for one or more tchar octets whose letters are all lowercase."
+    },
+    {
+      "id": "R-NAME-CASE",
+      "source": "rfc9110",
+      "section": "5.1",
+      "level": "DEFINITION",
+      "quote": "Field names are case-insensitive and ought to be registered within the \"Hypertext Transfer Protocol (HTTP) Field Name Registry\"; see Section 16.3.1."
+    },
+    {
+      "id": "R-NAME-BAD",
+      "section": "3.2",
+      "level": "MUST",
+      "quote": "httpFieldNameValid MUST return false for an empty name, for an octet outside tchar, and for an uppercase letter.",
+      "note": "a token may hold an uppercase letter by RFC 9110. HTTP/2 and HTTP/3 carry names in lowercase, and because names are case-insensitive a program loses nothing by writing them so."
+    },
+    {
+      "id": "R-VALUE-OK",
+      "section": "4.1",
+      "level": "MUST",
+      "quote": "httpFieldValueValid MUST return true for an empty value, and for one that is free of CR, LF and NUL and whose first and last octets are both something else than SP or HTAB.",
+      "note": "this accepts more than the field-value rule of RFC 9110 Section 5.5. Its ABNF leaves out every control octet but an inner HTAB; httpFieldValueValid lets the others pass, since they cannot end a line."
+    },
+    {
+      "id": "R-VALUE-EDGE",
+      "source": "rfc9110",
+      "section": "5.5",
+      "level": "DEFINITION",
+      "quote": "A field value does not include leading or trailing whitespace."
+    },
+    {
+      "id": "R-VALUE-CONTROL",
+      "source": "rfc9110",
+      "section": "5.5",
+      "level": "MUST",
+      "quote": "Field values containing CR, LF, or NUL characters are invalid and dangerous, due to the varying ways that implementations might parse and interpret those characters; a recipient of CR, LF, or NUL within a field value MUST either reject the message or replace each of those characters with SP before further processing or forwarding of that message."
+    },
+    {
+      "id": "R-VALUE-BAD",
+      "section": "4.2",
+      "level": "MUST",
+      "quote": "httpFieldValueValid MUST return false for a value that holds CR, LF or NUL, and for one that starts or ends with SP or HTAB."
+    },
+    {
+      "id": "R-DATE",
+      "source": "rfc9110",
+      "section": "5.6.7",
+      "level": "MUST",
+      "quote": "When a sender generates a field that contains one or more timestamps defined as HTTP-date, the sender MUST generate those timestamps in the IMF-fixdate format."
+    },
+    {
+      "id": "R-DATE-UTC",
+      "source": "rfc9110",
+      "section": "5.6.7",
+      "level": "DEFINITION",
+      "quote": "An HTTP-date value represents time as an instance of Coordinated Universal Time (UTC)."
+    },
+    {
+      "id": "R-DATE-CASE",
+      "source": "rfc9110",
+      "section": "5.6.7",
+      "level": "DEFINITION",
+      "quote": "HTTP-date is case sensitive."
+    },
+    {
+      "id": "R-DATE-SPACE",
+      "source": "rfc9110",
+      "section": "5.6.7",
+      "level": "MUST NOT",
+      "quote": "A sender MUST NOT generate additional whitespace in an HTTP-date beyond that specifically included as SP in the grammar."
+    },
+    {
+      "id": "R-DATE-RANGE",
+      "section": "5.1",
+      "level": "MUST",
+      "quote": "httpDateWrite MUST return null for a second before 1970 and for one after 9999-12-31T23:59:59Z, 253402300799, the last whose year has the four digits of the year rule."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "httpFieldNameValid",
+      "params": [
+        {
+          "name": "name",
+          "type": "bytes"
+        }
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "httpFieldValueValid",
+      "params": [
+        {
+          "name": "value",
+          "type": "bytes"
+        }
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "httpDateWrite",
+      "params": [
+        {
+          "name": "seconds",
+          "type": "i64"
+        }
+      ],
+      "returns": "bytes?",
+      "out": {
+        "at": 0,
+        "capacity": "29"
+      }
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "V-NAME",
+      "title": "an ordinary field name",
+      "covers": ["R-TOKEN", "R-NAME-OK"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"636f6e74656e742d74797065\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "ascii": "content-type"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-MARKS",
+      "title": "every mark of tchar",
+      "covers": ["R-TOKEN", "R-NAME-OK"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"782d612123242526272a2b2d2e5e5f7c7e60\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "hex": "782d612123242526272a2b2d2e5e5f7c7e60"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-RANGES",
+      "title": "the first and last letter and digit",
+      "covers": ["R-TOKEN", "R-NAME-OK"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"617a3039\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "ascii": "az09"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-ONE",
+      "title": "a name of one octet",
+      "covers": ["R-TOKEN", "R-NAME-OK"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"61\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "ascii": "a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-EMPTY",
+      "title": "a token has at least one octet",
+      "covers": ["R-TOKEN", "R-NAME-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-UPPER",
+      "title": "an uppercase first letter",
+      "covers": ["R-NAME-CASE", "R-NAME-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"436f6e74656e742d74797065\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "ascii": "Content-type"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-UPPER-A",
+      "title": "the first uppercase letter",
+      "covers": ["R-NAME-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"7841\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "ascii": "xA"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-UPPER-Z",
+      "title": "the last uppercase letter",
+      "covers": ["R-NAME-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"785a\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "ascii": "xZ"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-SPACE",
+      "title": "a space inside a name",
+      "covers": ["R-NAME-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"636f6e74656e742074797065\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "ascii": "content type"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-COLON",
+      "title": "a colon would end the name",
+      "covers": ["R-DELIMITERS", "R-NAME-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"636f6e74656e742d747970653a\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "ascii": "content-type:"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-PSEUDO",
+      "title": "a pseudo-header's name is not a token",
+      "covers": ["R-DELIMITERS", "R-NAME-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"3a70617468\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "ascii": ":path"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-NUL",
+      "title": "NUL",
+      "covers": ["R-NAME-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"6100\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "hex": "6100"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-LF",
+      "title": "LF",
+      "covers": ["R-NAME-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"610a\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "hex": "610a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-CR",
+      "title": "CR",
+      "covers": ["R-NAME-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"610d\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "hex": "610d"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-DEL",
+      "title": "0x7f, just past the last mark",
+      "covers": ["R-NAME-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"617f\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "hex": "617f"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-OBS",
+      "title": "0x80, the first octet past US-ASCII",
+      "covers": ["R-NAME-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"6180\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "hex": "6180"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-FF",
+      "title": "0xff, the last octet",
+      "covers": ["R-NAME-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"61ff\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "hex": "61ff"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-SLASH",
+      "title": "0x2f, just before the digits",
+      "covers": ["R-DELIMITERS", "R-NAME-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"612f\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "ascii": "a/"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-COLON-9",
+      "title": "0x3a, just past the digits",
+      "covers": ["R-DELIMITERS", "R-NAME-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"613a\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "ascii": "a:"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-AT",
+      "title": "0x40, just before the uppercase letters",
+      "covers": ["R-DELIMITERS", "R-NAME-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"6140\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "ascii": "a@"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-BRACKET",
+      "title": "0x5b, just past the uppercase letters",
+      "covers": ["R-DELIMITERS", "R-NAME-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"615b\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "ascii": "a["
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-NAME-BRACE",
+      "title": "0x7b, just past the lowercase letters",
+      "covers": ["R-DELIMITERS", "R-NAME-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py name \"617b\""
+      },
+      "section": "6",
+      "call": "httpFieldNameValid",
+      "args": [
+        {
+          "ascii": "a{"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE",
+      "title": "an ordinary field value with an inner space",
+      "covers": ["R-VALUE-OK"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"746578742f68746d6c3b20636861727365743d7574662d38\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "ascii": "text/html; charset=utf-8"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-EMPTY",
+      "title": "field-value may be empty",
+      "covers": ["R-VALUE-OK"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-ONE",
+      "title": "a value of one octet",
+      "covers": ["R-VALUE-OK"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"61\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "ascii": "a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-INNER",
+      "title": "spaces and a tab between two octets",
+      "covers": ["R-VALUE-OK"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"6120092062\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "6120092062"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-OBS",
+      "title": "obs-text, from its first octet to its last",
+      "covers": ["R-VALUE-OK"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"80ff\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "80ff"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-NAMES",
+      "title": "the first and last VCHAR",
+      "covers": ["R-VALUE-OK"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"217e\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "ascii": "!~"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-CTL",
+      "title": "control octets other than CR, LF and NUL pass, though the RFC's ABNF has none",
+      "covers": ["R-VALUE-OK"],
+      "source": {
+        "spec": "4.1"
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "61010b1f7f62"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-CTL-EDGE",
+      "title": "a control octet other than SP and HTAB passes at an edge",
+      "covers": ["R-VALUE-OK"],
+      "source": {
+        "spec": "4.1"
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "01"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-NEAR",
+      "title": "the octets beside LF and CR",
+      "covers": ["R-VALUE-OK"],
+      "source": {
+        "spec": "4.1"
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "61090b0c0e62"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-NUL",
+      "title": "NUL inside a value",
+      "covers": ["R-VALUE-CONTROL", "R-VALUE-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"610062\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "610062"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-NUL-FIRST",
+      "title": "NUL first",
+      "covers": ["R-VALUE-CONTROL", "R-VALUE-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"0061\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "0061"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-NUL-LAST",
+      "title": "NUL last",
+      "covers": ["R-VALUE-CONTROL", "R-VALUE-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"6100\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "6100"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-LF",
+      "title": "LF inside a value",
+      "covers": ["R-VALUE-CONTROL", "R-VALUE-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"610a62\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "610a62"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-LF-FIRST",
+      "title": "LF first",
+      "covers": ["R-VALUE-CONTROL", "R-VALUE-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"0a61\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "0a61"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-LF-LAST",
+      "title": "LF last",
+      "covers": ["R-VALUE-CONTROL", "R-VALUE-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"610a\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "610a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-CR",
+      "title": "CR inside a value",
+      "covers": ["R-VALUE-CONTROL", "R-VALUE-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"610d62\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "610d62"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-CR-FIRST",
+      "title": "CR first",
+      "covers": ["R-VALUE-CONTROL", "R-VALUE-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"0d61\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "0d61"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-CR-LAST",
+      "title": "CR last",
+      "covers": ["R-VALUE-CONTROL", "R-VALUE-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"610d\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "610d"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-SPLIT",
+      "title": "a value that would start a second field line",
+      "covers": ["R-VALUE-CONTROL", "R-VALUE-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"610d0a7365742d636f6f6b69653a20623d63\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "610d0a7365742d636f6f6b69653a20623d63"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-LEAD-SP",
+      "title": "a leading SP",
+      "covers": ["R-VALUE-EDGE", "R-VALUE-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"2061\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "ascii": " a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-TRAIL-SP",
+      "title": "a trailing SP",
+      "covers": ["R-VALUE-EDGE", "R-VALUE-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"6120\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "ascii": "a "
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-ONLY-SP",
+      "title": "a lone SP",
+      "covers": ["R-VALUE-EDGE", "R-VALUE-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"20\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "20"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-LEAD-HTAB",
+      "title": "a leading HTAB",
+      "covers": ["R-VALUE-EDGE", "R-VALUE-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"0961\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "0961"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-TRAIL-HTAB",
+      "title": "a trailing HTAB",
+      "covers": ["R-VALUE-EDGE", "R-VALUE-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"6109\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "6109"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-VALUE-ONLY-HTAB",
+      "title": "a lone HTAB",
+      "covers": ["R-VALUE-EDGE", "R-VALUE-BAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py value \"09\""
+      },
+      "section": "6",
+      "call": "httpFieldValueValid",
+      "args": [
+        {
+          "hex": "09"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-RFC",
+      "title": "RFC 9110 §5.6.7's IMF-fixdate, read from the RFC",
+      "covers": ["R-DATE", "R-DATE-CASE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py printed 784111777"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 784111777
+        }
+      ],
+      "expect": {
+        "ascii": "Sun, 06 Nov 1994 08:49:37 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-EPOCH",
+      "title": "the epoch",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 0"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "ascii": "Thu, 01 Jan 1970 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-LAST",
+      "title": "the last second with a four-digit year",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 253402300799"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 253402300799
+        }
+      ],
+      "expect": {
+        "ascii": "Fri, 31 Dec 9999 23:59:59 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-ONE",
+      "title": "one second after the epoch",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "ascii": "Thu, 01 Jan 1970 00:00:01 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-MINUTE",
+      "title": "the first minute",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 60"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 60
+        }
+      ],
+      "expect": {
+        "ascii": "Thu, 01 Jan 1970 00:01:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-HOUR",
+      "title": "the first hour",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 3600"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 3600
+        }
+      ],
+      "expect": {
+        "ascii": "Thu, 01 Jan 1970 01:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-DAY-END",
+      "title": "the last second of a day",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 86399"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 86399
+        }
+      ],
+      "expect": {
+        "ascii": "Thu, 01 Jan 1970 23:59:59 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-DAY-2",
+      "title": "the first second of the next day",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 86400"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 86400
+        }
+      ],
+      "expect": {
+        "ascii": "Fri, 02 Jan 1970 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M01-FIRST",
+      "title": "the first day of January",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1672531200"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1672531200
+        }
+      ],
+      "expect": {
+        "ascii": "Sun, 01 Jan 2023 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M01-LAST",
+      "title": "the last day of January in a common year",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1675168496"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1675168496
+        }
+      ],
+      "expect": {
+        "ascii": "Tue, 31 Jan 2023 12:34:56 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M02-FIRST",
+      "title": "the first day of February",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1675209600"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1675209600
+        }
+      ],
+      "expect": {
+        "ascii": "Wed, 01 Feb 2023 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M02-LAST",
+      "title": "the last day of February in a common year",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1677587696"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1677587696
+        }
+      ],
+      "expect": {
+        "ascii": "Tue, 28 Feb 2023 12:34:56 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M03-FIRST",
+      "title": "the first day of March",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1677628800"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1677628800
+        }
+      ],
+      "expect": {
+        "ascii": "Wed, 01 Mar 2023 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M03-LAST",
+      "title": "the last day of March in a common year",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1680266096"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1680266096
+        }
+      ],
+      "expect": {
+        "ascii": "Fri, 31 Mar 2023 12:34:56 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M04-FIRST",
+      "title": "the first day of April",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1680307200"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1680307200
+        }
+      ],
+      "expect": {
+        "ascii": "Sat, 01 Apr 2023 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M04-LAST",
+      "title": "the last day of April in a common year",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1682858096"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1682858096
+        }
+      ],
+      "expect": {
+        "ascii": "Sun, 30 Apr 2023 12:34:56 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M05-FIRST",
+      "title": "the first day of May",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1682899200"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1682899200
+        }
+      ],
+      "expect": {
+        "ascii": "Mon, 01 May 2023 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M05-LAST",
+      "title": "the last day of May in a common year",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1685536496"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1685536496
+        }
+      ],
+      "expect": {
+        "ascii": "Wed, 31 May 2023 12:34:56 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M06-FIRST",
+      "title": "the first day of June",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1685577600"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1685577600
+        }
+      ],
+      "expect": {
+        "ascii": "Thu, 01 Jun 2023 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M06-LAST",
+      "title": "the last day of June in a common year",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1688128496"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1688128496
+        }
+      ],
+      "expect": {
+        "ascii": "Fri, 30 Jun 2023 12:34:56 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M07-FIRST",
+      "title": "the first day of July",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1688169600"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1688169600
+        }
+      ],
+      "expect": {
+        "ascii": "Sat, 01 Jul 2023 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M07-LAST",
+      "title": "the last day of July in a common year",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1690806896"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1690806896
+        }
+      ],
+      "expect": {
+        "ascii": "Mon, 31 Jul 2023 12:34:56 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M08-FIRST",
+      "title": "the first day of August",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1690848000"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1690848000
+        }
+      ],
+      "expect": {
+        "ascii": "Tue, 01 Aug 2023 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M08-LAST",
+      "title": "the last day of August in a common year",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1693485296"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1693485296
+        }
+      ],
+      "expect": {
+        "ascii": "Thu, 31 Aug 2023 12:34:56 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M09-FIRST",
+      "title": "the first day of September",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1693526400"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1693526400
+        }
+      ],
+      "expect": {
+        "ascii": "Fri, 01 Sep 2023 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M09-LAST",
+      "title": "the last day of September in a common year",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1696077296"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1696077296
+        }
+      ],
+      "expect": {
+        "ascii": "Sat, 30 Sep 2023 12:34:56 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M10-FIRST",
+      "title": "the first day of October",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1696118400"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1696118400
+        }
+      ],
+      "expect": {
+        "ascii": "Sun, 01 Oct 2023 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M10-LAST",
+      "title": "the last day of October in a common year",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1698755696"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1698755696
+        }
+      ],
+      "expect": {
+        "ascii": "Tue, 31 Oct 2023 12:34:56 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M11-FIRST",
+      "title": "the first day of November",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1698796800"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1698796800
+        }
+      ],
+      "expect": {
+        "ascii": "Wed, 01 Nov 2023 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M11-LAST",
+      "title": "the last day of November in a common year",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1701347696"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1701347696
+        }
+      ],
+      "expect": {
+        "ascii": "Thu, 30 Nov 2023 12:34:56 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M12-FIRST",
+      "title": "the first day of December",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1701388800"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1701388800
+        }
+      ],
+      "expect": {
+        "ascii": "Fri, 01 Dec 2023 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-M12-LAST",
+      "title": "the last day of December in a common year",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1704026096"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1704026096
+        }
+      ],
+      "expect": {
+        "ascii": "Sun, 31 Dec 2023 12:34:56 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-LEAP",
+      "title": "the leap day of a year divisible by 4",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1709164800"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1709164800
+        }
+      ],
+      "expect": {
+        "ascii": "Thu, 29 Feb 2024 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-LEAP-NEXT",
+      "title": "the day after a leap day",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 1709251200"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 1709251200
+        }
+      ],
+      "expect": {
+        "ascii": "Fri, 01 Mar 2024 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-1972",
+      "title": "the first leap day after the epoch",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 68169600"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 68169600
+        }
+      ],
+      "expect": {
+        "ascii": "Tue, 29 Feb 1972 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-2000-LEAP",
+      "title": "a year divisible by 400 has a leap day",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 951782400"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 951782400
+        }
+      ],
+      "expect": {
+        "ascii": "Tue, 29 Feb 2000 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-2000-MAR",
+      "title": "the first day of a 400-year era that starts in March",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 951868800"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 951868800
+        }
+      ],
+      "expect": {
+        "ascii": "Wed, 01 Mar 2000 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-2000-END",
+      "title": "the last day of a leap year",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 978307199"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 978307199
+        }
+      ],
+      "expect": {
+        "ascii": "Sun, 31 Dec 2000 23:59:59 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-2100-FEB",
+      "title": "the last day of February in a year divisible by 100 and not by 400",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 4107456000"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 4107456000
+        }
+      ],
+      "expect": {
+        "ascii": "Sun, 28 Feb 2100 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-2100-MAR",
+      "title": "that year has no leap day",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 4107542400"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 4107542400
+        }
+      ],
+      "expect": {
+        "ascii": "Mon, 01 Mar 2100 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-2400-LEAP",
+      "title": "the next leap day of a year divisible by 400",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 13574563200"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 13574563200
+        }
+      ],
+      "expect": {
+        "ascii": "Tue, 29 Feb 2400 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-2400-MAR",
+      "title": "the day after it",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 13574649600"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 13574649600
+        }
+      ],
+      "expect": {
+        "ascii": "Wed, 01 Mar 2400 00:00:00 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-2038",
+      "title": "the first second past a signed 32-bit count",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 2147483648"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 2147483648
+        }
+      ],
+      "expect": {
+        "ascii": "Tue, 19 Jan 2038 03:14:08 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-2106",
+      "title": "the first second past an unsigned 32-bit count",
+      "covers": ["R-DATE", "R-DATE-UTC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9110-http-fields.ref.py date 4294967296"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 4294967296
+        }
+      ],
+      "expect": {
+        "ascii": "Sun, 07 Feb 2106 06:28:16 GMT"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-BEFORE",
+      "title": "the second before the epoch",
+      "covers": ["R-DATE-RANGE"],
+      "source": {
+        "spec": "5.1"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": -1
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-AFTER",
+      "title": "the second after the last",
+      "covers": ["R-DATE-RANGE"],
+      "source": {
+        "spec": "5.1"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": 253402300800
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-MIN",
+      "title": "the least i64",
+      "covers": ["R-DATE-RANGE"],
+      "source": {
+        "spec": "5.1"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": "-9223372036854775808"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V-DATE-MAX",
+      "title": "the greatest i64",
+      "covers": ["R-DATE-RANGE"],
+      "source": {
+        "spec": "5.1"
+      },
+      "section": "6",
+      "call": "httpDateWrite",
+      "args": [
+        {
+          "int": "9223372036854775807"
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-DELIMITER",
+      "title": "a delimiter anywhere in a name makes it invalid",
+      "covers": ["R-DELIMITERS", "R-NAME-BAD"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 8,
+          "alphabet": ["a", "b", "c", "x", "y", "z", "0", "1", "9", "-"]
+        },
+        {
+          "name": "c",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [
+            "\"",
+            "(",
+            ")",
+            ",",
+            "/",
+            ":",
+            ";",
+            "<",
+            "=",
+            ">",
+            "?",
+            "@",
+            "[",
+            "\\",
+            "]",
+            "{",
+            "}"
+          ]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 8,
+          "alphabet": ["a", "b", "c", "x", "y", "z", "0", "1", "9", "-"]
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "httpFieldNameValid",
+            "args": [
+              {
+                "op": "utf8",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "var": "c"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "b"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "bool": false
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-NAME-OK",
+      "title": "every string of lowercase tchar is a valid name",
+      "covers": ["R-TOKEN", "R-NAME-OK"],
+      "forall": [
+        {
+          "name": "n",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 40,
+          "alphabet": [
+            "!",
+            "#",
+            "$",
+            "%",
+            "&",
+            "'",
+            "*",
+            "+",
+            "-",
+            ".",
+            "^",
+            "_",
+            "`",
+            "|",
+            "~",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "q",
+            "r",
+            "s",
+            "t",
+            "u",
+            "v",
+            "w",
+            "x",
+            "y",
+            "z"
+          ]
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "httpFieldNameValid",
+            "args": [
+              {
+                "op": "utf8",
+                "args": [
+                  {
+                    "var": "n"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "bool": true
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-UPPER",
+      "title": "a name is valid in lowercase and invalid with an uppercase letter in it",
+      "covers": ["R-NAME-CASE", "R-NAME-BAD"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 8,
+          "alphabet": ["a", "b", "c", "x", "y", "z", "0", "1", "9", "-"]
+        },
+        {
+          "name": "c",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G",
+            "H",
+            "I",
+            "J",
+            "K",
+            "L",
+            "M",
+            "N",
+            "O",
+            "P",
+            "Q",
+            "R",
+            "S",
+            "T",
+            "U",
+            "V",
+            "W",
+            "X",
+            "Y",
+            "Z"
+          ]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "httpFieldNameValid",
+                "args": [
+                  {
+                    "op": "utf8",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "var": "c"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "bool": false
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "httpFieldNameValid",
+                "args": [
+                  {
+                    "op": "utf8",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "op": "lower",
+                            "args": [
+                              {
+                                "var": "c"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "bool": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-VALUE-OK",
+      "title": "printable octets with any spaces and tabs between them are a valid value",
+      "covers": ["R-VALUE-OK"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 8,
+          "alphabet": ["!", "a", "z", "0", "9", "~", ":", ";", "\""]
+        },
+        {
+          "name": "m",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 24,
+          "alphabet": [" ", "\t", "a", "b", "c", ",", "=", "/"]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 8,
+          "alphabet": ["!", "a", "z", "0", "9", "~", ":", ";", "\""]
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "httpFieldValueValid",
+            "args": [
+              {
+                "op": "utf8",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "var": "m"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "b"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "bool": true
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-VALUE-CONTROL",
+      "title": "CR, LF or NUL anywhere makes a value invalid",
+      "covers": ["R-VALUE-CONTROL", "R-VALUE-BAD"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 16
+        },
+        {
+          "name": "b",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 16
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "httpFieldValueValid",
+                "args": [
+                  {
+                    "op": "concat",
+                    "args": [
+                      {
+                        "var": "a"
+                      },
+                      {
+                        "op": "concat",
+                        "args": [
+                          {
+                            "hex": "0d"
+                          },
+                          {
+                            "var": "b"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "bool": false
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "httpFieldValueValid",
+                "args": [
+                  {
+                    "op": "concat",
+                    "args": [
+                      {
+                        "var": "a"
+                      },
+                      {
+                        "op": "concat",
+                        "args": [
+                          {
+                            "hex": "0a"
+                          },
+                          {
+                            "var": "b"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "bool": false
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "httpFieldValueValid",
+                "args": [
+                  {
+                    "op": "concat",
+                    "args": [
+                      {
+                        "var": "a"
+                      },
+                      {
+                        "op": "concat",
+                        "args": [
+                          {
+                            "hex": "00"
+                          },
+                          {
+                            "var": "b"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "bool": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-VALUE-EDGE",
+      "title": "a space or tab at either edge makes a value invalid",
+      "covers": ["R-VALUE-EDGE", "R-VALUE-BAD"],
+      "forall": [
+        {
+          "name": "v",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 16
+        },
+        {
+          "name": "s",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [" ", "\t"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "httpFieldValueValid",
+                "args": [
+                  {
+                    "op": "concat",
+                    "args": [
+                      {
+                        "op": "utf8",
+                        "args": [
+                          {
+                            "var": "s"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "v"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "bool": false
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "httpFieldValueValid",
+                "args": [
+                  {
+                    "op": "concat",
+                    "args": [
+                      {
+                        "var": "v"
+                      },
+                      {
+                        "op": "utf8",
+                        "args": [
+                          {
+                            "var": "s"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "bool": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-DATE-SIZE",
+      "title": "every date is the 29 octets of an IMF-fixdate, with its separators in place",
+      "covers": ["R-DATE", "R-DATE-SPACE"],
+      "forall": [
+        {
+          "name": "n",
+          "type": "i64",
+          "min": 0,
+          "max": 253402300799
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "op": "len",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "httpDateWrite",
+                        "args": [
+                          {
+                            "var": "n"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "int": 29
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "op": "slice",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "httpDateWrite",
+                        "args": [
+                          {
+                            "var": "n"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 3
+                  },
+                  {
+                    "int": 5
+                  }
+                ]
+              },
+              {
+                "op": "utf8",
+                "args": [
+                  {
+                    "str": ", "
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "op": "slice",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "httpDateWrite",
+                        "args": [
+                          {
+                            "var": "n"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 25
+                  },
+                  {
+                    "int": 29
+                  }
+                ]
+              },
+              {
+                "op": "utf8",
+                "args": [
+                  {
+                    "str": " GMT"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-DATE-DAY",
+      "title": "a UTC day is 86400 seconds, so the date is the day's and the time is the second's",
+      "covers": ["R-DATE-UTC"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "i64",
+          "min": 0,
+          "max": 2932896
+        },
+        {
+          "name": "s",
+          "type": "i64",
+          "min": 0,
+          "max": 86399
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "op": "slice",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "httpDateWrite",
+                        "args": [
+                          {
+                            "op": "+",
+                            "args": [
+                              {
+                                "op": "*",
+                                "args": [
+                                  {
+                                    "var": "d"
+                                  },
+                                  {
+                                    "int": 86400
+                                  }
+                                ]
+                              },
+                              {
+                                "var": "s"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  },
+                  {
+                    "int": 17
+                  }
+                ]
+              },
+              {
+                "op": "slice",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "httpDateWrite",
+                        "args": [
+                          {
+                            "op": "*",
+                            "args": [
+                              {
+                                "var": "d"
+                              },
+                              {
+                                "int": 86400
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  },
+                  {
+                    "int": 17
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "op": "slice",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "httpDateWrite",
+                        "args": [
+                          {
+                            "op": "+",
+                            "args": [
+                              {
+                                "op": "*",
+                                "args": [
+                                  {
+                                    "var": "d"
+                                  },
+                                  {
+                                    "int": 86400
+                                  }
+                                ]
+                              },
+                              {
+                                "var": "s"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 17
+                  },
+                  {
+                    "int": 29
+                  }
+                ]
+              },
+              {
+                "op": "slice",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "httpDateWrite",
+                        "args": [
+                          {
+                            "var": "s"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 17
+                  },
+                  {
+                    "int": 29
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-DATE-ERA",
+      "title": "the calendar repeats every 400 years, 146097 days, weekday included",
+      "covers": ["R-DATE"],
+      "forall": [
+        {
+          "name": "n",
+          "type": "i64",
+          "min": 0,
+          "max": 240779520000
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "op": "slice",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "httpDateWrite",
+                        "args": [
+                          {
+                            "op": "+",
+                            "args": [
+                              {
+                                "var": "n"
+                              },
+                              {
+                                "int": 12622780800
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  },
+                  {
+                    "int": 12
+                  }
+                ]
+              },
+              {
+                "op": "slice",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "httpDateWrite",
+                        "args": [
+                          {
+                            "var": "n"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  },
+                  {
+                    "int": 12
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "op": "slice",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "httpDateWrite",
+                        "args": [
+                          {
+                            "op": "+",
+                            "args": [
+                              {
+                                "var": "n"
+                              },
+                              {
+                                "int": 12622780800
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 16
+                  },
+                  {
+                    "int": 29
+                  }
+                ]
+              },
+              {
+                "op": "slice",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "httpDateWrite",
+                        "args": [
+                          {
+                            "var": "n"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 16
+                  },
+                  {
+                    "int": 29
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-DATE-BEFORE",
+      "title": "no second before 1970 has a date",
+      "covers": ["R-DATE-RANGE"],
+      "forall": [
+        {
+          "name": "n",
+          "type": "i64",
+          "min": -9007199254740991,
+          "max": -1
+        }
+      ],
+      "assert": {
+        "op": "isNull",
+        "args": [
+          {
+            "call": "httpDateWrite",
+            "args": [
+              {
+                "var": "n"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-DATE-AFTER",
+      "title": "no second after the year 9999 has a date",
+      "covers": ["R-DATE-RANGE"],
+      "forall": [
+        {
+          "name": "n",
+          "type": "i64",
+          "min": 253402300800,
+          "max": 9007199254740991
+        }
+      ],
+      "assert": {
+        "op": "isNull",
+        "args": [
+          {
+            "call": "httpDateWrite",
+            "args": [
+              {
+                "var": "n"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "HTTP_FIELDS_OK",
+      "reason": "a code httpFieldsCheckOutgoing and HttpFields answer with."
+    },
+    {
+      "name": "HTTP_FIELDS_BAD_NAME",
+      "reason": "a code httpFieldsCheckOutgoing and HttpFields answer with."
+    },
+    {
+      "name": "HTTP_FIELDS_BAD_VALUE",
+      "reason": "a code httpFieldsCheckOutgoing and HttpFields answer with."
+    },
+    {
+      "name": "HTTP_FIELDS_CONNECTION_SPECIFIC",
+      "reason": "a code httpFieldsCheckOutgoing and HttpFields answer with."
+    },
+    {
+      "name": "HTTP_FIELDS_PSEUDO_UNKNOWN",
+      "reason": "a code httpFieldsCheckOutgoing and HttpFields answer with."
+    },
+    {
+      "name": "HTTP_FIELDS_PSEUDO_REPEATED",
+      "reason": "a code httpFieldsCheckOutgoing and HttpFields answer with."
+    },
+    {
+      "name": "HTTP_FIELDS_PSEUDO_AFTER_FIELD",
+      "reason": "a code httpFieldsCheckOutgoing and HttpFields answer with."
+    },
+    {
+      "name": "HTTP_FIELDS_PSEUDO_MISSING",
+      "reason": "a code httpFieldsCheckOutgoing and HttpFields answer with."
+    },
+    {
+      "name": "HTTP_FIELDS_PSEUDO_FORBIDDEN",
+      "reason": "a code httpFieldsCheckOutgoing and HttpFields answer with."
+    },
+    {
+      "name": "HTTP_FIELDS_BAD_PSEUDO_VALUE",
+      "reason": "a code httpFieldsCheckOutgoing and HttpFields answer with."
+    },
+    {
+      "name": "HTTP_FIELDS_AUTHORITY_MISMATCH",
+      "reason": "a code httpFieldsCheckOutgoing and HttpFields answer with."
+    },
+    {
+      "name": "HTTP_FIELDS_BAD_CONTENT_LENGTH",
+      "reason": "a code httpFieldsCheckOutgoing and HttpFields answer with."
+    },
+    {
+      "name": "HTTP_FIELDS_DATE_REPEATED",
+      "reason": "a code httpFieldsCheckOutgoing and HttpFields answer with."
+    },
+    {
+      "name": "HTTP_FIELDS_NO_LENGTH",
+      "reason": "a code httpFieldsCheckOutgoing and HttpFields answer with."
+    },
+    {
+      "name": "httpFieldIs",
+      "reason": "it compares a name with a string and RFC 9110 gives it no rule."
+    },
+    {
+      "name": "httpFieldBytes",
+      "reason": "it copies a string's octets."
+    },
+    {
+      "name": "httpFieldConnectionSpecific",
+      "reason": "it is RFC 9113 Section 8.2.2's list of names."
+    },
+    {
+      "name": "httpFieldSensitive",
+      "reason": "it is RFC 7541 Section 7.1.3's advice on what to index."
+    },
+    {
+      "name": "httpFieldsCheckOutgoing",
+      "reason": "it takes a list of octet strings, which the interface block has no type for."
+    },
+    {
+      "name": "HttpFields",
+      "reason": "a class that holds received fields, which RFC 9113 and RFC 9114 rule."
+    },
+    {
+      "name": "HTTP_DATE_SIZE",
+      "reason": "the length P-DATE-SIZE holds httpDateWrite to."
+    },
+    {
+      "name": "HTTP_DATE_LAST_SECOND",
+      "reason": "the second V-DATE-LAST and V-DATE-AFTER bound."
+    },
+    {
+      "name": "MediaType",
+      "reason": "a class that holds a parsed media type."
+    },
+    {
+      "name": "mediaTypeParse",
+      "reason": "it parses a received Content-Type into a class."
+    },
+    {
+      "name": "formDataDispositionParse",
+      "reason": "it parses RFC 7578's Content-Disposition into a class."
+    },
+    {
+      "name": "mediaTypeParam",
+      "reason": "it reads a parameter of the class mediaTypeParse returns."
+    }
+  ]
+}
