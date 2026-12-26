@@ -3,7 +3,9 @@
 // things culled four at a time. Those in view are blended, placed, tested
 // against one click's ray and culled one by one against a smaller view. Nothing
 // is drawn. The camera swings past the things, so a frame sees some and not
-// all. It prints a sum (mod 2^32) over what was seen and what was hit.
+// all. Before the first frame it builds one of each basic shape, as a program's
+// setup does. It prints a sum (mod 2^32) over the shapes, what was seen and what
+// was hit.
 import { frustumPlanes, frustumSphere, frustumSpheres4 } from "nish/gfx/cull"
 import { dampAngle, dampTo, smoothstep } from "nish/gfx/ease"
 import {
@@ -19,6 +21,7 @@ import {
   mat4Scale,
   mat4Translate,
 } from "nish/gfx/mat4"
+import { GfxShaderDesc } from "nish/gfx/mesh"
 import {
   quatFromAngles,
   quatFromAxis,
@@ -29,6 +32,15 @@ import {
   quatSlerp,
 } from "nish/gfx/quat"
 import { rayBox, rayFromScreen, rayPlane, raySphere, rayTriangle } from "nish/gfx/ray"
+import {
+  GfxShape,
+  boxShape,
+  cylinderShape,
+  planeShape,
+  shapeAttributes,
+  sphereShape,
+  torusShape,
+} from "nish/gfx/shapes"
 import { wrappingAdd } from "nish:unsafe"
 
 const THINGS: i32 = 64
@@ -116,9 +128,33 @@ const hit = (i: i32): f32 => {
   )
 }
 
+// Every number of a shape, so that the answer depends on each.
+const shapeSum = (shape: GfxShape): i32 => {
+  let sum: i32 = 0
+  for (const value of shape.vertices) {
+    sum = wrappingAdd(sum, toI32(value * 64.0))
+  }
+  for (const index of shape.indices) {
+    sum = wrappingAdd(sum, index)
+  }
+  return sum
+}
+
+// One of each shape, at the counts the guide shows a sphere at, and their layout.
+const shapes = (): i32 => {
+  const desc = new GfxShaderDesc("")
+  shapeAttributes(desc)
+  let sum: i32 = wrappingAdd(desc.vertexStride, shapeSum(boxShape(1.0, 2.0, 3.0)))
+  sum = wrappingAdd(sum, shapeSum(planeShape(40.0, 40.0, 16, 16)))
+  sum = wrappingAdd(sum, shapeSum(sphereShape(0.5, 32, 16)))
+  sum = wrappingAdd(sum, shapeSum(cylinderShape(0.5, 0.75, 2.0, 32)))
+  sum = wrappingAdd(sum, shapeSum(cylinderShape(0.0, 0.5, 1.0, 32)))
+  return wrappingAdd(sum, shapeSum(torusShape(1.0, 0.25, 32, 16)))
+}
+
 export const main = (): i32 => {
   const n: i32 = 4000 // bench:n
-  let check: i32 = 0
+  let check: i32 = shapes()
   let far: f64 = 30.0
   let heading: f64 = 0.0
   place()
