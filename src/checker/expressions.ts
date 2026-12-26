@@ -52,6 +52,7 @@ import {
   checkAwait,
   promiseMethodMessage,
   refuseUnawaitedCall,
+  waitOutcomeConditionMessage,
 } from "../features/async/check"
 import { CheckContext } from "./context"
 import {
@@ -1457,6 +1458,9 @@ const checkUnary = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32
     return type
   }
   if (op === "!") {
+    if (ctx.table.isWaitOutcome(type)) {
+      return ctx.errorType(expr, waitOutcomeConditionMessage())
+    }
     if (type !== T_BOOL) {
       ctx.errorFix(
         expr,
@@ -2100,6 +2104,9 @@ const checkLogical = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   if (left === T_ERROR || right === T_ERROR) {
     return T_ERROR
   }
+  if (ctx.table.isWaitOutcome(left) || ctx.table.isWaitOutcome(right)) {
+    return ctx.errorType(expr, waitOutcomeConditionMessage())
+  }
   if (left !== T_BOOL || right !== T_BOOL) {
     const a = ctx.table.typeName(left)
     const b = ctx.table.typeName(right)
@@ -2314,6 +2321,10 @@ export const checkCondition = (ctx: CheckContext, expr: Node, scope: Scope): voi
   const type = checkExpression(ctx, expr, scope, T_BOOL)
   if (type !== T_ERROR && ctx.table.isSecret(type)) {
     ctx.error(expr, secretConditionMessage())
+    return
+  }
+  if (ctx.table.isWaitOutcome(type)) {
+    ctx.error(expr, waitOutcomeConditionMessage())
     return
   }
   if (type !== T_BOOL && type !== T_ERROR) {

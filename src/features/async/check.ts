@@ -149,7 +149,15 @@ const waitArgumentMessage = (name: string): string =>
 
 /** A bounded wait on the executor given other than two `i32`s. */
 const boundedWaitArgumentMessage = (name: string): string =>
-  `\`${name}\` takes two \`i32\`s: the descriptor it waits on, and the milliseconds it waits at most before it answers false`
+  `\`${name}\` takes two \`i32\`s: the descriptor it waits on, and the milliseconds it waits at most before it answers \`WaitOutcome.TimedOut\``
+
+/**
+ * A bounded wait's answer read for its truth. The comparison is shown on a line
+ * of its own because an `await` inside a larger expression is refused, so the
+ * obvious one-line repair would not compile.
+ */
+export const waitOutcomeConditionMessage = (): string =>
+  "A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready`"
 
 /** Whether `name` is a `nish:async` wait on the executor. */
 const isKernelWait = (name: string): boolean =>
@@ -183,7 +191,9 @@ const kernelWaitOf = (ctx: CheckContext, call: Node, scope: Scope): BuiltinExpor
  * `await sleep(ms)`, `await readable(fd)`, `await writable(fd)`: a wait the
  * executor makes for the task, which suspends the function as an await of a
  * call does. It answers `true` once the wait is over, and `false` when it
- * could not be made — a negative `ms`, a descriptor that is not open.
+ * could not be made — a negative `ms`, a descriptor that is not open. The
+ * bounded waits answer a `WaitOutcome` instead, since `false` could not say
+ * whether the time passed, the task was cancelled or the wait was never made.
  */
 const checkKernelWait = (ctx: CheckContext, call: Node, scope: Scope, imported: BuiltinExport): i32 => {
   ctx.program.nodeBuiltins[call.id] = imported.canonical
@@ -206,7 +216,7 @@ const checkKernelWait = (ctx: CheckContext, call: Node, scope: Scope, imported: 
   if (current !== null) {
     current.waits = true
   }
-  return T_BOOL
+  return bounded ? ctx.table.waitOutcome : T_BOOL
 }
 
 /**

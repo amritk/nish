@@ -1,0 +1,1 @@
+main.ts:8:7: error: A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready`

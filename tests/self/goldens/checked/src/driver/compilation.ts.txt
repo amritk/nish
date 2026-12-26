@@ -7177,14 +7177,14 @@ function passedOnlyTo(f: FunctionFacts | null, name: string): string -> @passedO
 function importsCollection(program: CheckedProgram, name: string): boolean -> @importsCollection
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
-  pointer program: size=1120 writesThrough=false captured=false
+  pointer program: size=1128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 imp: ImportBinding (const)
 function declarationNameOf(program: CheckedProgram, name: string): Node | null -> @declarationNameOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: CheckedProgram.ownAlias CheckedProgram.ownEnum CheckedProgram.struct CheckedProgram.structTemplate nish_panic_index
-  pointer program: size=1120 writesThrough=false captured=false passedTo=CheckedProgram.struct#0 CheckedProgram.structTemplate#0 CheckedProgram.ownAlias#0 CheckedProgram.ownEnum#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.struct#0 CheckedProgram.structTemplate#0 CheckedProgram.ownAlias#0 CheckedProgram.ownEnum#0
   stackSites=0 stackLocals=0
   local +0:9 struct: StructInfo | null (const)
   callee +0:18 CheckedProgram.struct -> @CheckedProgram.struct
@@ -7263,7 +7263,7 @@ function describePackage(packageName: string): string -> @describePackage
 function clashMessage(table: TypeTable, sig: FunctionSig, previous: FunctionSig, previousFile: string, file: string, packageName: string, strictExports: boolean): string -> @clashMessage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.typeName nish_panic_index nish_str_concat nish_str_eq
-  pointer table: size=248 writesThrough=true captured=true passedTo=TypeTable.typeName#0
+  pointer table: size=256 writesThrough=true captured=true passedTo=TypeTable.typeName#0
   pointer sig: size=344 writesThrough=false captured=false
   pointer previous: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -7283,7 +7283,7 @@ function sameSignature(a: FunctionSig, b: FunctionSig): boolean -> @sameSignatur
 function signatureText(table: TypeTable, sig: FunctionSig): string -> @signatureText
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.typeName nish_alloc_struct nish_array_grow nish_str_concat
-  pointer table: size=248 writesThrough=true captured=true passedTo=TypeTable.typeName#0 TypeTable.typeName#0
+  pointer table: size=256 writesThrough=true captured=true passedTo=TypeTable.typeName#0 TypeTable.typeName#0
   pointer sig: size=344 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 params: string[] (const)
@@ -7323,7 +7323,7 @@ function windowsCallSites(program: CheckedProgram, node: Node, out: Node[]): voi
   sharedWrite: +0:5
   escaping: node
   calls: nish_array_grow windowsCallSites
-  pointer program: size=1120 writesThrough=false captured=false passedTo=windowsCallSites#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=windowsCallSites#0
   pointer node: size=40 writesThrough=true captured=true
   pointer out: size=0 writesThrough=true captured=false passedTo=windowsCallSites#2
   stackSites=0 stackLocals=0
@@ -7332,7 +7332,7 @@ function windowsCallSites(program: CheckedProgram, node: Node, out: Node[]): voi
 function windowsBuiltinName(program: CheckedProgram, call: Node): string -> @windowsBuiltinName
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: builtinNameOf dottedName isTemporalStaticCall nish_panic_index receiverIsValue
-  pointer program: size=1120 writesThrough=false captured=false passedTo=receiverIsValue#0 isTemporalStaticCall#0 builtinNameOf#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=receiverIsValue#0 isTemporalStaticCall#0 builtinNameOf#0
   pointer call: size=40 writesThrough=false captured=false passedTo=isTemporalStaticCall#1 builtinNameOf#1
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)
@@ -7344,7 +7344,7 @@ function dynJoinMessage(table: TypeTable, dispatcher: FunctionSig, call: Node, k
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: param passedTo via
   calls: TypeTable.typeName dynEscapeJoin keepText nish_panic_index
-  pointer table: size=248 writesThrough=true captured=true passedTo=TypeTable.typeName#0
+  pointer table: size=256 writesThrough=true captured=true passedTo=TypeTable.typeName#0
   pointer dispatcher: size=344 writesThrough=false captured=false
   pointer call: size=40 writesThrough=false captured=false
   pointer keeper: size=344 writesThrough=false captured=false
@@ -7356,7 +7356,7 @@ function dynJoinMessage(table: TypeTable, dispatcher: FunctionSig, call: Node, k
 function dynWideMessage(table: TypeTable, dispatcher: FunctionSig, call: Node, via: string[]): string -> @dynWideMessage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.typeName dynWideSet nish_panic_index
-  pointer table: size=248 writesThrough=true captured=true passedTo=TypeTable.typeName#0
+  pointer table: size=256 writesThrough=true captured=true passedTo=TypeTable.typeName#0
   pointer dispatcher: size=344 writesThrough=false captured=false
   pointer call: size=40 writesThrough=false captured=false
   pointer via: size=0 writesThrough=false captured=false passedTo=dynWideSet#3
@@ -7383,6 +7383,6 @@ function (root) => ...(root: string, self: Compilation): RootLoad -> @Compilatio
   stackSites=0 stackLocals=0
   callee +0:39 Compilation.discoverRoot -> @Compilation.discoverRoot
 function (unit) => ...(unit: ModuleUnit): CheckedProgram -> @Compilation.checkBuilders$arrow0
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=1120
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=1128
   pointer unit: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0

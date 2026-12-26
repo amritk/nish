@@ -9341,6 +9341,43 @@ export const threadChannelStringManySections = () => {
     }
   }
 
+  // The same two refusals under a bounded wait and under the async `fetch`, over
+  // a listener that never sends (docs/security/async.md, ASYNC-21;
+  // docs/security/fetch.md, HF-10). Run plainly, `async_wait_poller_fail` times
+  // out twice (its expected.out). Here the wait answers `Failed` and the fetch
+  // `HTTP_E_IO`: a runtime that reports a refused poller as a timeout fails the
+  // first check, and a fetch that takes `Failed` for a timeout fails the second.
+  if ((!only || "async_wait_poller_fail".includes(only)) && process.platform === "linux" && has("clang")) {
+    const dir = path.join(buildDir, "link", "async_wait_poller_fail")
+    const exe = path.join(dir, "app")
+    for (const [what, names] of [
+      ["create", ["SYS_epoll_create1", "SYS_epoll_create"]],
+      ["wait", ["SYS_epoll_wait", "SYS_epoll_pwait", "SYS_epoll_pwait2"]],
+    ]) {
+      const label = `link/async_wait_poller_fail: a refused poller ${what}`
+      if (!fs.existsSync(exe)) {
+        check(`${label} is a failed wait`, false, `no such binary: ${exe}`)
+        continue
+      }
+      const helper = noSyscallsHelper(dir, label, names)
+      if (helper === null) {
+        continue
+      }
+      const r = spawnSync(helper, [exe], { encoding: "utf8", timeout: 10000 })
+      const lines = r.stdout.split("\n")
+      check(
+        `${label} is Failed to a bounded wait, and not TimedOut`,
+        r.status === 0 && lines[0] === "wait: timed out false, failed true",
+        shown(r)
+      )
+      check(
+        `${label} ends a fetch with HTTP_E_IO, and not its read timeout`,
+        r.status === 0 && lines[1] === "fetch: timed out false, failed true",
+        shown(r)
+      )
+    }
+  }
+
   // A worker that finds the queue empty for a second lowers glibc's trim
   // threshold, frees a 16 MB block through its own arena so the arena's top is
   // cut back, and trims (`nish_pool_drain`). `par_map_idle` runs four maps of

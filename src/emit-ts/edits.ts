@@ -154,7 +154,7 @@ const WAIT_REFUSAL: string =
  * The message the bounded waits and the cancellation calls of `nish:async`
  * carry: Node's timers and promises have no task a cancel could reach.
  */
-const CANCEL_REFUSAL: string =
+export const CANCEL_REFUSAL: string =
   "--emit-ts cannot write readableWithin, writableWithin, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native"
 
 /** The module `lend` comes from, which `lendImports` takes it out of. */

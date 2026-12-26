@@ -3876,6 +3876,7 @@ import checkAsyncBuiltin from "../features/async/check" -> function @checkAsyncB
 import checkAwait from "../features/async/check" -> function @checkAwait
 import promiseMethodMessage from "../features/async/check" -> function @promiseMethodMessage
 import refuseUnawaitedCall from "../features/async/check" -> function @refuseUnawaitedCall
+import waitOutcomeConditionMessage from "../features/async/check" -> function @waitOutcomeConditionMessage
 import CheckContext from "./context" -> struct CheckContext
 import CAPTURE_CALL from "../features/parallel/parallel" -> const CAPTURE_CALL
 import CAPTURE_PARALLEL from "../features/parallel/parallel" -> const CAPTURE_PARALLEL
@@ -4241,7 +4242,7 @@ function listIndex(set: i32): i32 -> @listIndex
 function listAt(program: CheckedProgram, at: i32): i32[] -> @listAt
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: at
-  pointer program: size=1120 writesThrough=false captured=false
+  pointer program: size=1128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 none: i32[] (const)
 function listOfEnum(ctx: CheckContext, enumType: i32, set: i32): boolean -> @listOfEnum
@@ -4805,9 +4806,9 @@ function checkUnary(ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: want
-  calls: CheckContext.errorFix CheckContext.errorType TypeTable.typeName checkAwait checkExpression checkIncrement checkNumericLiteral f64Hint isInteger isNumeric negationFix nish_panic_index nish_str_concat nish_str_eq
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkIncrement#0 checkAwait#0 checkNumericLiteral#0 checkExpression#0 CheckContext.errorType#0 CheckContext.errorFix#0 negationFix#0 CheckContext.errorType#0 f64Hint#0 CheckContext.errorType#0 CheckContext.errorType#0
-  pointer expr: size=40 writesThrough=false captured=false passedTo=checkIncrement#1 checkAwait#1 checkNumericLiteral#4 CheckContext.errorType#1 CheckContext.errorFix#1 negationFix#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1
+  calls: CheckContext.errorFix CheckContext.errorType TypeTable.isWaitOutcome TypeTable.typeName checkAwait checkExpression checkIncrement checkNumericLiteral f64Hint isInteger isNumeric negationFix nish_panic_index nish_str_concat nish_str_eq waitOutcomeConditionMessage
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkIncrement#0 checkAwait#0 checkNumericLiteral#0 checkExpression#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorFix#0 negationFix#0 CheckContext.errorType#0 f64Hint#0 CheckContext.errorType#0 CheckContext.errorType#0
+  pointer expr: size=40 writesThrough=false captured=false passedTo=checkIncrement#1 checkAwait#1 checkNumericLiteral#4 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorFix#1 negationFix#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkIncrement#2 checkAwait#2 checkExpression#2
   stackSites=0 stackLocals=0
   local -15:9 op: string (const)
@@ -4821,15 +4822,18 @@ function checkUnary(ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32
   callee +8:10 isNumeric -> @isNumeric
   callee +9:14 CheckContext.errorType -> @CheckContext.errorType
   callee +9:73 TypeTable.typeName -> @TypeTable.typeName
-  callee +15:7 CheckContext.errorFix -> @CheckContext.errorFix
-  callee +17:48 TypeTable.typeName -> @TypeTable.typeName
-  callee +18:9 negationFix -> @negationFix
-  callee +25:10 isInteger -> @isInteger
-  callee +29:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +31:60 TypeTable.typeName -> @TypeTable.typeName
-  callee +31:87 f64Hint -> @f64Hint
-  callee +37:12 CheckContext.errorType -> @CheckContext.errorType
-  callee +39:10 CheckContext.errorType -> @CheckContext.errorType
+  callee +14:9 TypeTable.isWaitOutcome -> @TypeTable.isWaitOutcome
+  callee +15:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +15:34 waitOutcomeConditionMessage -> @waitOutcomeConditionMessage
+  callee +18:7 CheckContext.errorFix -> @CheckContext.errorFix
+  callee +20:48 TypeTable.typeName -> @TypeTable.typeName
+  callee +21:9 negationFix -> @negationFix
+  callee +28:10 isInteger -> @isInteger
+  callee +32:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +34:60 TypeTable.typeName -> @TypeTable.typeName
+  callee +34:87 f64Hint -> @f64Hint
+  callee +40:12 CheckContext.errorType -> @CheckContext.errorType
+  callee +42:10 CheckContext.errorType -> @CheckContext.errorType
 function writeCGlobal(ctx: CheckContext, target: Node, info: CGlobalInfo): boolean -> @writeCGlobal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -5174,9 +5178,9 @@ function checkEquality(ctx: CheckContext, expr: Node, op: string, left: i32, rig
 function checkLogical(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @checkLogical
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
-  calls: CheckContext.errorFix Scope.child TypeTable.typeName checkExpression logicalFix narrow nish_panic_index nish_str_concat nish_str_eq
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 narrow#0 checkExpression#0 CheckContext.errorFix#0 logicalFix#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=CheckContext.errorFix#1 logicalFix#1
+  calls: CheckContext.errorFix CheckContext.errorType Scope.child TypeTable.isWaitOutcome TypeTable.typeName checkExpression logicalFix narrow nish_panic_index nish_str_concat nish_str_eq waitOutcomeConditionMessage
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 narrow#0 checkExpression#0 CheckContext.errorType#0 CheckContext.errorFix#0 logicalFix#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 CheckContext.errorFix#1 logicalFix#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 Scope.child#0 narrow#2 checkExpression#2
   stackSites=0 stackLocals=0
   local +0:9 left: i32 (const)
@@ -5186,12 +5190,16 @@ function checkLogical(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @chec
   callee +4:3 narrow -> @narrow
   local +5:9 right: i32 (const)
   callee +5:17 checkExpression -> @checkExpression
-  local +10:11 a: string (const)
-  callee +10:15 TypeTable.typeName -> @TypeTable.typeName
-  local +11:11 b: string (const)
-  callee +11:15 TypeTable.typeName -> @TypeTable.typeName
-  callee +12:5 CheckContext.errorFix -> @CheckContext.errorFix
-  callee +15:7 logicalFix -> @logicalFix
+  callee +9:7 TypeTable.isWaitOutcome -> @TypeTable.isWaitOutcome
+  callee +9:40 TypeTable.isWaitOutcome -> @TypeTable.isWaitOutcome
+  callee +10:12 CheckContext.errorType -> @CheckContext.errorType
+  callee +10:32 waitOutcomeConditionMessage -> @waitOutcomeConditionMessage
+  local +13:11 a: string (const)
+  callee +13:15 TypeTable.typeName -> @TypeTable.typeName
+  local +14:11 b: string (const)
+  callee +14:15 TypeTable.typeName -> @TypeTable.typeName
+  callee +15:5 CheckContext.errorFix -> @CheckContext.errorFix
+  callee +18:7 logicalFix -> @logicalFix
 function logicalFix(ctx: CheckContext, expr: Node, left: i32, right: i32): Edit[] -> @logicalFix
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ParentTable.constructor
@@ -5364,9 +5372,9 @@ function ternaryResult(ctx: CheckContext, expr: Node, type: i32): i32 -> @ternar
 function checkCondition(ctx: CheckContext, expr: Node, scope: Scope): void -> @checkCondition [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
-  calls: CheckContext.error CheckContext.errorFix TypeTable.isSecret TypeTable.typeName checkExpression conditionMessage nish_str_concat truthinessFix
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.error#0 CheckContext.errorFix#0 truthinessFix#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=checkExpression#1 CheckContext.error#1 CheckContext.errorFix#1 truthinessFix#1
+  calls: CheckContext.error CheckContext.errorFix TypeTable.isSecret TypeTable.isWaitOutcome TypeTable.typeName checkExpression conditionMessage nish_str_concat truthinessFix waitOutcomeConditionMessage
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.error#0 CheckContext.error#0 CheckContext.errorFix#0 truthinessFix#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=checkExpression#1 CheckContext.error#1 CheckContext.error#1 CheckContext.errorFix#1 truthinessFix#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2
   stackSites=0 stackLocals=0
   local +0:9 type: i32 (const)
@@ -5374,9 +5382,12 @@ function checkCondition(ctx: CheckContext, expr: Node, scope: Scope): void -> @c
   callee +1:27 TypeTable.isSecret -> @TypeTable.isSecret
   callee +2:5 CheckContext.error -> @CheckContext.error
   callee +2:21 conditionMessage -> @conditionMessage
-  callee +6:5 CheckContext.errorFix -> @CheckContext.errorFix
-  callee +8:41 TypeTable.typeName -> @TypeTable.typeName
-  callee +9:7 truthinessFix -> @truthinessFix
+  callee +5:7 TypeTable.isWaitOutcome -> @TypeTable.isWaitOutcome
+  callee +6:5 CheckContext.error -> @CheckContext.error
+  callee +6:21 waitOutcomeConditionMessage -> @waitOutcomeConditionMessage
+  callee +10:5 CheckContext.errorFix -> @CheckContext.errorFix
+  callee +12:41 TypeTable.typeName -> @TypeTable.typeName
+  callee +13:7 truthinessFix -> @truthinessFix
 function truthinessFix(ctx: CheckContext, expr: Node, type: i32): Edit[] -> @truthinessFix
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type
@@ -5976,7 +5987,7 @@ function memoSlot(program: CheckedProgram, enumType: i32, current: i32, first: i
   sharedWrite: via growMemo
   escaping: current enumType first keep second
   calls: growMemo memoMix memoRead nish_panic_overflow
-  pointer program: size=1120 writesThrough=true captured=false passedTo=growMemo#0
+  pointer program: size=1128 writesThrough=true captured=false passedTo=growMemo#0
   stackSites=0 stackLocals=0
   callee +0:5 growMemo -> @growMemo
   local +2:9 memo: i32[] (const)
@@ -5997,7 +6008,7 @@ function growMemo(program: CheckedProgram): void -> @growMemo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: memoRead memoSlot nish_panic nish_panic_index nish_panic_overflow
-  pointer program: size=1120 writesThrough=true captured=false passedTo=memoSlot#0
+  pointer program: size=1128 writesThrough=true captured=false passedTo=memoSlot#0
   stackSites=0 stackLocals=0
   local -4:9 old: i32[] (const)
   local -3:9 slots: i32 (const)

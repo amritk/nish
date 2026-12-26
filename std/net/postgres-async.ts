@@ -160,7 +160,7 @@
  * Written for this module; not ported from another implementation.
  */
 
-import { cancelled, readable, readableWithin, sleep, writable, writableWithin } from "nish:async"
+import { cancelled, readable, readableWithin, sleep, WaitOutcome, writable, writableWithin } from "nish:async"
 import {
   NET_UNIX_STREAM,
   connectResult,
@@ -1014,11 +1014,13 @@ const pgAsyncWaitUntil = async (fd: i32, write: boolean, began: i64, waitMs: i32
       return false
     }
     const left: i32 = waitMs - since
+    let outcome: WaitOutcome = WaitOutcome.Failed
     if (write) {
-      waited = await writableWithin(fd, left)
+      outcome = await writableWithin(fd, left)
     } else {
-      waited = await readableWithin(fd, left)
+      outcome = await readableWithin(fd, left)
     }
+    waited = outcome === WaitOutcome.Ready
   }
   return pgAsyncWaitFailure(waited) === 0
 }

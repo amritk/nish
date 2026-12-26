@@ -4492,7 +4492,7 @@ function AnalysisUnit.constructor(this: AnalysisUnit, program: CheckedProgram, p
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: parents program
   pointer this: size=24 writesThrough=true captured=false
-  pointer program: size=1120 writesThrough=true captured=true
+  pointer program: size=1128 writesThrough=true captured=true
   pointer parents: size=8 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function answerSlot(end: i32, places: i32): i32 -> @answerSlot
@@ -4774,7 +4774,7 @@ function keepsWrittenArgument(unit: AnalysisUnit, table: TypeTable, call: Node):
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf TypeTable.isResult nish_panic_index nish_str_eq
   pointer unit: size=24 writesThrough=false captured=false
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.isResult#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isResult#0
   pointer call: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1
   stackSites=0 stackLocals=0
   callee +0:8 TypeTable.isResult -> @TypeTable.isResult
@@ -4788,7 +4788,7 @@ function classifyUse(unit: AnalysisUnit, table: TypeTable, ref: Node): ParamUse 
   escaping: ref
   calls: ParentTable.parentOf StructInfo.method argumentUse bindsHiddenReceiver classifyArgumentUse classifyElementHolder classifyElementUse classifyMemberUse classifyPatternUse isAssignmentOperator isStringPassthrough nish_panic_index nish_str_eq src_analysis_attributes$.enclosingBlock storesInlineElements unwrapParens use yieldsInteriorPointer
   pointer unit: size=24 writesThrough=false captured=false passedTo=yieldsInteriorPointer#0 classifyElementUse#0 classifyMemberUse#0 classifyArgumentUse#0 classifyElementHolder#0 classifyElementHolder#0 src_analysis_attributes$.enclosingBlock#0 classifyPatternUse#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=yieldsInteriorPointer#1 classifyMemberUse#1 classifyArgumentUse#1 storesInlineElements#1 storesInlineElements#1 storesInlineElements#1 classifyElementHolder#1 classifyElementHolder#1 classifyPatternUse#1
+  pointer table: size=256 writesThrough=false captured=false passedTo=yieldsInteriorPointer#1 classifyMemberUse#1 classifyArgumentUse#1 storesInlineElements#1 storesInlineElements#1 storesInlineElements#1 classifyElementHolder#1 classifyElementHolder#1 classifyPatternUse#1
   pointer ref: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:9 program: CheckedProgram (const)
@@ -4882,7 +4882,7 @@ function classifyPatternUse(unit: AnalysisUnit, table: TypeTable, decl: Node): P
   sharedWrite: via classifyUse
   calls: ParentTable.parentOf classifyUse nish_panic_index patternNamesEnd patternNamesStart use
   pointer unit: size=24 writesThrough=false captured=false passedTo=classifyUse#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=classifyUse#1
+  pointer table: size=256 writesThrough=false captured=false passedTo=classifyUse#1
   pointer decl: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 patternNamesEnd#0 patternNamesStart#0
   stackSites=0 stackLocals=0
   local +0:9 list: Node | null (const)
@@ -4902,7 +4902,7 @@ function classifyMemberUse(unit: AnalysisUnit, table: TypeTable, access: Node): 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   calls: ParentTable.parentOf argumentUse arrayMethodName isArrayWriteMethod isAssignmentTarget isInlineField isStringMethodCall nish_panic_index nish_str_eq resultMethodName use
   pointer unit: size=24 writesThrough=false captured=false
-  pointer table: size=248 writesThrough=false captured=false passedTo=arrayMethodName#1 resultMethodName#1 isInlineField#1
+  pointer table: size=256 writesThrough=false captured=false passedTo=arrayMethodName#1 resultMethodName#1 isInlineField#1
   pointer access: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 arrayMethodName#2 resultMethodName#2 isStringMethodCall#1 ParentTable.parentOf#1 isAssignmentTarget#0 isAssignmentTarget#1 isAssignmentTarget#0 isInlineField#2 isAssignmentTarget#1
   stackSites=0 stackLocals=0
   local +0:9 program: CheckedProgram (const)
@@ -4929,8 +4929,8 @@ function classifyMemberUse(unit: AnalysisUnit, table: TypeTable, access: Node): 
 function isInlineField(program: CheckedProgram, table: TypeTable, access: Node): boolean -> @isInlineField
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.structByType FieldInfo.inline StructInfo.field TypeTable.isStruct TypeTable.stripNull nish_panic_index
-  pointer program: size=1120 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.stripNull#0 TypeTable.isStruct#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.stripNull#0 TypeTable.isStruct#0
   pointer access: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 receiver: i32 (const)
@@ -4946,8 +4946,8 @@ function spawnsShared(program: CheckedProgram, table: TypeTable, node: Node): bo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via capturesOf
   calls: CaptureSlot.type FunctionSig.isCompileTime TypeTable.sharedWithTask capturesOf nish_panic_index unwrapParens
-  pointer program: size=1120 writesThrough=false captured=false
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.sharedWithTask#0 TypeTable.sharedWithTask#0
+  pointer program: size=1128 writesThrough=false captured=false
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.sharedWithTask#0 TypeTable.sharedWithTask#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 args: Node[] (const)
@@ -4977,7 +4977,7 @@ function classifyArgumentUse(unit: AnalysisUnit, table: TypeTable, list: Node, n
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   calls: ParentTable.parentOf TypeTable.sharedWithTask argumentUse arrayMethodName builtinArgumentLetters builtinNameOf constructorOf indexInList intrinsicType isAppendOfText isPushCall isResultConstructorCall isSimdLoad isSpawnCall isSpawnedTask isWrittenArgument keepsWrittenArgument methodReceiver nish_panic_index nish_panic_overflow nish_str_eq resultMethodName storesInlineElements use
   pointer unit: size=24 writesThrough=false captured=false passedTo=isSpawnedTask#0 keepsWrittenArgument#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.sharedWithTask#0 isPushCall#1 storesInlineElements#1 isResultConstructorCall#1 keepsWrittenArgument#1 arrayMethodName#1 resultMethodName#1 constructorOf#1
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.sharedWithTask#0 isPushCall#1 storesInlineElements#1 isResultConstructorCall#1 keepsWrittenArgument#1 arrayMethodName#1 resultMethodName#1 constructorOf#1
   pointer list: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 isSpawnedTask#1 isPushCall#2 methodReceiver#0 storesInlineElements#2 isResultConstructorCall#2 isSpawnCall#1 builtinArgumentLetters#1 keepsWrittenArgument#2 builtinNameOf#1 arrayMethodName#2 resultMethodName#2 intrinsicType#1 indexInList#0 indexInList#0
   pointer node: size=40 writesThrough=false captured=false passedTo=indexInList#1 indexInList#1
   stackSites=0 stackLocals=0
@@ -5031,7 +5031,7 @@ function yieldsInteriorPointer(unit: AnalysisUnit, table: TypeTable, access: Nod
   escaping: access
   calls: ParentTable.parentOf isAssignmentTarget nish_panic_index storesInlineElements
   pointer unit: size=24 writesThrough=false captured=false
-  pointer table: size=248 writesThrough=false captured=false passedTo=storesInlineElements#1
+  pointer table: size=256 writesThrough=false captured=false passedTo=storesInlineElements#1
   pointer access: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:8 storesInlineElements -> @storesInlineElements
@@ -5045,7 +5045,7 @@ function classifyElementHolder(unit: AnalysisUnit, table: TypeTable, holder: Loc
   sharedWrite: via collectRefs
   calls: ParentTable.parentOf classifyMemberUse collectRefs use
   pointer unit: size=24 writesThrough=false captured=false passedTo=classifyMemberUse#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=classifyMemberUse#1
+  pointer table: size=256 writesThrough=false captured=false passedTo=classifyMemberUse#1
   pointer holder: size=64 writesThrough=false captured=false passedTo=collectRefs#2
   pointer within: size=40 writesThrough=true captured=true passedTo=collectRefs#1
   stackSites=1 stackLocals=1
@@ -5068,7 +5068,7 @@ function collectRefs(program: CheckedProgram, node: Node, local: Local, out: Nod
   sharedWrite: +0:7
   escaping: node
   calls: collectRefs nish_array_grow nish_panic_index
-  pointer program: size=1120 writesThrough=false captured=false passedTo=collectRefs#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=collectRefs#0
   pointer node: size=40 writesThrough=true captured=true
   pointer local: size=64 writesThrough=false captured=false passedTo=collectRefs#2
   pointer out: size=0 writesThrough=true captured=false passedTo=collectRefs#3
@@ -5086,7 +5086,7 @@ function hasArrow(node: Node): boolean -> @hasArrow
 function namedInArrow(program: CheckedProgram, node: Node, local: Local, inside: boolean): boolean -> @namedInArrow
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: namedInArrow nish_panic_index sourceLocal
-  pointer program: size=1120 writesThrough=false captured=false passedTo=namedInArrow#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=namedInArrow#0
   pointer node: size=40 writesThrough=false captured=false
   pointer local: size=64 writesThrough=false captured=false passedTo=namedInArrow#2
   stackSites=0 stackLocals=0
@@ -5099,7 +5099,7 @@ function pushedOnto(unit: AnalysisUnit, table: TypeTable, expr: Node): Local | n
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf isPushCall nish_panic_index unwrapParens
   pointer unit: size=24 writesThrough=false captured=false
-  pointer table: size=248 writesThrough=false captured=false passedTo=isPushCall#1
+  pointer table: size=256 writesThrough=false captured=false passedTo=isPushCall#1
   pointer expr: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1 ParentTable.parentOf#1 isPushCall#2
   stackSites=0 stackLocals=0
   local +0:9 program: CheckedProgram (const)
@@ -5114,7 +5114,7 @@ function pushedOnto(unit: AnalysisUnit, table: TypeTable, expr: Node): Local | n
 function isFreshArrayLocal(table: TypeTable, v: Local, decl: Node | null): boolean -> @isFreshArrayLocal [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isArray nish_panic_index unwrapParens
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.isArray#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isArray#0
   pointer v: size=64 writesThrough=false captured=false
   pointer decl: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5126,7 +5126,7 @@ function isJoinedParts(unit: AnalysisUnit, table: TypeTable, parts: Local, decl:
   escaping: decl
   calls: ParentTable.parentOf TypeTable.refOf isFreshArrayLocal isPartsUse namedInArrow
   pointer unit: size=24 writesThrough=false captured=false passedTo=isPartsUse#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=isFreshArrayLocal#0 TypeTable.refOf#0 isPartsUse#1
+  pointer table: size=256 writesThrough=false captured=false passedTo=isFreshArrayLocal#0 TypeTable.refOf#0 isPartsUse#1
   pointer parts: size=64 writesThrough=false captured=false passedTo=isFreshArrayLocal#1 namedInArrow#2
   pointer decl: size=40 writesThrough=true captured=true passedTo=isFreshArrayLocal#2
   pointer refs: size=0 writesThrough=false captured=false
@@ -5144,7 +5144,7 @@ function isPartsUse(unit: AnalysisUnit, table: TypeTable, ref: Node): boolean ->
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf isJoinCall isPushCall nish_panic_index nish_str_eq
   pointer unit: size=24 writesThrough=false captured=false
-  pointer table: size=248 writesThrough=false captured=false passedTo=isPushCall#1 isJoinCall#1
+  pointer table: size=256 writesThrough=false captured=false passedTo=isPushCall#1 isJoinCall#1
   pointer ref: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1 isPushCall#2 isJoinCall#2
   stackSites=0 stackLocals=0
   local +0:9 program: CheckedProgram (const)
@@ -5159,7 +5159,7 @@ function gatherDeclarations(program: CheckedProgram, node: Node, names: StringMa
   sharedWrite: +0:7
   escaping: node
   calls: StringMap.get StringMap.set gatherDeclarations nish_array_grow nish_panic_index
-  pointer program: size=1120 writesThrough=false captured=false passedTo=gatherDeclarations#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=gatherDeclarations#0
   pointer node: size=40 writesThrough=true captured=true
   pointer names: size=40 writesThrough=true captured=false passedTo=StringMap.get#0 StringMap.set#0 gatherDeclarations#2
   pointer buckets: size=0 writesThrough=true captured=false passedTo=gatherDeclarations#3
@@ -5237,8 +5237,8 @@ function constructorOf(program: CheckedProgram, table: TypeTable, type: i32): Fu
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structByType TypeTable.isStruct
-  pointer program: size=1120 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.isStruct#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isStruct#0
   stackSites=0 stackLocals=0
   callee +0:20 TypeTable.isStruct -> @TypeTable.isStruct
   local +3:9 info: StructInfo | null (const)
@@ -5246,7 +5246,7 @@ function constructorOf(program: CheckedProgram, table: TypeTable, type: i32): Fu
 function isStringPassthrough(program: CheckedProgram, template: Node): boolean -> @isStringPassthrough
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: isTemplateExpression nish_arena_mark nish_arena_release nish_panic_index templateParts
-  pointer program: size=1120 writesThrough=false captured=false
+  pointer program: size=1128 writesThrough=false captured=false
   pointer template: size=40 writesThrough=false captured=false passedTo=isTemplateExpression#0 templateParts#0
   stackSites=0 stackLocals=0
   callee +0:8 isTemplateExpression -> @isTemplateExpression
@@ -5256,8 +5256,8 @@ function structSize(program: CheckedProgram, table: TypeTable, opts: Options, ty
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structByType TypeTable.isResult TypeTable.isStruct isWasmBuild resultLayout
-  pointer program: size=1120 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.isResult#0 resultLayout#0 TypeTable.isStruct#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isResult#0 resultLayout#0 TypeTable.isStruct#0
   pointer opts: size=272 writesThrough=false captured=false passedTo=isWasmBuild#0
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.isResult -> @TypeTable.isResult
@@ -5270,8 +5270,8 @@ function pointerAlign(program: CheckedProgram, table: TypeTable, type: i32): i32
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structByType TypeTable.isStruct TypeTable.stripNull compactStruct inlineElementStruct
-  pointer program: size=1120 writesThrough=false captured=false passedTo=compactStruct#0 CheckedProgram.structByType#0 inlineElementStruct#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=compactStruct#1 TypeTable.stripNull#0 TypeTable.stripNull#0 TypeTable.isStruct#0 inlineElementStruct#1 TypeTable.stripNull#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=compactStruct#0 CheckedProgram.structByType#0 inlineElementStruct#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=compactStruct#1 TypeTable.stripNull#0 TypeTable.stripNull#0 TypeTable.isStruct#0 inlineElementStruct#1 TypeTable.stripNull#0
   stackSites=0 stackLocals=0
   local +0:9 compact: StructInfo | null (const)
   callee +0:19 compactStruct -> @compactStruct
@@ -5288,8 +5288,8 @@ function compactStruct(program: CheckedProgram, table: TypeTable, type: i32): St
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structByType TypeTable.isStruct
-  pointer program: size=1120 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.isStruct#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isStruct#0
   stackSites=0 stackLocals=0
   callee +0:8 TypeTable.isStruct -> @TypeTable.isStruct
   local +3:9 info: StructInfo | null (const)
@@ -5298,7 +5298,7 @@ function isPointerParam(table: TypeTable, type: i32): boolean -> @isPointerParam
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.isArray TypeTable.isDyn TypeTable.isResult TypeTable.isStruct TypeTable.resultAllScalar TypeTable.resultByValue TypeTable.stripNull pointerTarget
-  pointer table: size=248 writesThrough=false captured=false passedTo=pointerTarget#0 TypeTable.stripNull#0 TypeTable.isResult#0 TypeTable.resultByValue#0 TypeTable.resultAllScalar#0 TypeTable.isStruct#0 TypeTable.isArray#0 TypeTable.isDyn#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=pointerTarget#0 TypeTable.stripNull#0 TypeTable.isResult#0 TypeTable.resultByValue#0 TypeTable.resultAllScalar#0 TypeTable.isStruct#0 TypeTable.isArray#0 TypeTable.isDyn#0
   stackSites=0 stackLocals=0
   local +0:9 inner: i32 (const)
   callee +0:17 pointerTarget -> @pointerTarget
@@ -5313,7 +5313,7 @@ function pointerTarget(table: TypeTable, type: i32): i32 -> @pointerTarget
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.dynInterface TypeTable.dynSole TypeTable.isDyn
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.isDyn#0 TypeTable.dynSole#0 TypeTable.dynInterface#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isDyn#0 TypeTable.dynSole#0 TypeTable.dynInterface#0
   stackSites=0 stackLocals=0
   callee +0:23 TypeTable.isDyn -> @TypeTable.isDyn
   local +1:11 sole: i32 (const)
@@ -5323,7 +5323,7 @@ function takesArray(table: TypeTable, callee: FunctionSig, index: i32): boolean 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: index
   calls: TypeTable.isArray TypeTable.stripNull
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.isArray#0 TypeTable.stripNull#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isArray#0 TypeTable.stripNull#0
   pointer callee: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:53 TypeTable.isArray -> @TypeTable.isArray
@@ -5334,7 +5334,7 @@ function FactCollector.constructor(this: FactCollector, unit: AnalysisUnit, tabl
   calls: StringMap.constructor nish_alloc_struct
   pointer this: size=96 writesThrough=true captured=false
   pointer unit: size=24 writesThrough=true captured=true
-  pointer table: size=248 writesThrough=true captured=true
+  pointer table: size=256 writesThrough=true captured=true
   pointer opts: size=272 writesThrough=true captured=true
   pointer sig: size=344 writesThrough=true captured=true
   pointer facts: size=520 writesThrough=true captured=true
@@ -7136,7 +7136,7 @@ function collectFacts(unit: AnalysisUnit, table: TypeTable, opts: Options, sig: 
   escaping: nodeCount
   calls: assumeUnknownStance collectStatedFacts needsStance nish_str_eq
   pointer unit: size=24 writesThrough=true captured=true passedTo=collectStatedFacts#0
-  pointer table: size=248 writesThrough=true captured=true passedTo=collectStatedFacts#1
+  pointer table: size=256 writesThrough=true captured=true passedTo=collectStatedFacts#1
   pointer opts: size=272 writesThrough=true captured=true passedTo=collectStatedFacts#2
   pointer sig: size=344 writesThrough=true captured=true passedTo=collectStatedFacts#3 needsStance#1
   pointer memory: size=104 writesThrough=false captured=false passedTo=collectStatedFacts#4
@@ -7153,7 +7153,7 @@ function collectStatedFacts(unit: AnalysisUnit, table: TypeTable, opts: Options,
   escaping: nodeCount
   calls: FactCollector.addCallees FactCollector.addUserCallee FactCollector.constructor FactCollector.findPrivateArrays FactCollector.noteInitializers FactCollector.noteReturnsFresh FactCollector.noteSite FactCollector.settleAnswers FactCollector.visit FunctionFacts.constructor FunctionFacts.pointerParam FunctionSig.body FunctionSig.foreign FunctionSig.isDispatcher FunctionSig.suspends Options.recordsPanics PanicSite.constructor PointerParamFacts.constructor StringSet.add StringSet.has StructInfo.allocatingInitializer TypeTable.isRanged TypeTable.stripNull applyStance builderRoleIn checksRangesInPrologue filledByC initialisesFields isArraySliceInstance isAtomicArrayMethod isAtomicMethod isBuilderIntrinsic isChannelSend isDitToggle isFaultGuard isLockMethod isMapRoute isPointerParam isRegionEntry isRegionIntrinsic isScalarArgument isShmSource isShmWindowIntrinsic isSpawnEntry isThreadsModule isWindowGuard jsonRouteOf markAtomic markBuilderIntrinsic markChannelSend markDit markJsonRoute markLock markMapRoute markParallelEntry markRegionIntrinsic markShmWindow markWipe maxEffect nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq panicTailCallees pointerAlign pointerTarget rootsHoldNoPointer routeCalleesOf secretRoleOf structSize
   pointer unit: size=24 writesThrough=true captured=true passedTo=FactCollector.constructor#1
-  pointer table: size=248 writesThrough=true captured=true passedTo=structSize#1 pointerAlign#1 rootsHoldNoPointer#1 isScalarArgument#0 isPointerParam#0 structSize#1 pointerTarget#0 TypeTable.stripNull#0 pointerAlign#1 pointerTarget#0 markJsonRoute#1 isPointerParam#0 filledByC#1 TypeTable.stripNull#0 FactCollector.constructor#2 checksRangesInPrologue#0 TypeTable.isRanged#0 markMapRoute#0 routeCalleesOf#0
+  pointer table: size=256 writesThrough=true captured=true passedTo=structSize#1 pointerAlign#1 rootsHoldNoPointer#1 isScalarArgument#0 isPointerParam#0 structSize#1 pointerTarget#0 TypeTable.stripNull#0 pointerAlign#1 pointerTarget#0 markJsonRoute#1 isPointerParam#0 filledByC#1 TypeTable.stripNull#0 FactCollector.constructor#2 checksRangesInPrologue#0 TypeTable.isRanged#0 markMapRoute#0 routeCalleesOf#0
   pointer opts: size=272 writesThrough=true captured=true passedTo=structSize#2 structSize#2 Options.recordsPanics#0 Options.recordsPanics#0 FactCollector.constructor#3 checksRangesInPrologue#1
   pointer sig: size=344 writesThrough=true captured=true passedTo=isChannelSend#0 jsonRouteOf#0 isArraySliceInstance#0 isAtomicArrayMethod#0 isWindowGuard#0 isFaultGuard#0 rootsHoldNoPointer#2 jsonRouteOf#0 markJsonRoute#2 isChannelSend#0 isAtomicMethod#0 isAtomicArrayMethod#0 isRegionIntrinsic#1 isBuilderIntrinsic#1 builderRoleIn#1 isShmWindowIntrinsic#1 FunctionSig.foreign#0 filledByC#2 FactCollector.constructor#4 FunctionSig.body#0 initialisesFields#0 FunctionSig.isDispatcher#0 FunctionSig.isDispatcher#0 checksRangesInPrologue#2 isRegionEntry#0 isSpawnEntry#0 isMapRoute#0 markMapRoute#1 routeCalleesOf#1 secretRoleOf#0 isLockMethod#0 isDitToggle#1 FunctionSig.suspends#0
   pointer memory: size=104 writesThrough=false captured=false
@@ -7272,7 +7272,7 @@ function collectStatedFacts(unit: AnalysisUnit, table: TypeTable, opts: Options,
 function storedType(program: CheckedProgram, store: Node, target: Node): i32 -> @storedType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index
-  pointer program: size=1120 writesThrough=false captured=false
+  pointer program: size=1128 writesThrough=false captured=false
   pointer store: size=40 writesThrough=false captured=false
   pointer target: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -7315,7 +7315,7 @@ function applyStance(facts: FunctionFacts, stance: BodilessStance): void -> @app
 function needsStance(program: CheckedProgram, sig: FunctionSig): boolean -> @needsStance
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isAtomicMethod isBuilderIntrinsic isChannelSend isDitToggle isLockMethod isMapRoute isRegionEntry isRegionIntrinsic isShmWindowIntrinsic isSpawnEntry jsonRouteOf secretRoleOf
-  pointer program: size=1120 writesThrough=false captured=false passedTo=isRegionIntrinsic#0 isBuilderIntrinsic#0 isShmWindowIntrinsic#0 isDitToggle#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=isRegionIntrinsic#0 isBuilderIntrinsic#0 isShmWindowIntrinsic#0 isDitToggle#0
   pointer sig: size=344 writesThrough=false captured=false passedTo=jsonRouteOf#0 isChannelSend#0 isAtomicMethod#0 isRegionIntrinsic#1 isBuilderIntrinsic#1 isShmWindowIntrinsic#1 isRegionEntry#0 isSpawnEntry#0 isMapRoute#0 secretRoleOf#0 isDitToggle#1 isLockMethod#0
   stackSites=0 stackLocals=0
   callee +0:3 jsonRouteOf -> @jsonRouteOf
@@ -7366,7 +7366,7 @@ function markMapRoute(table: TypeTable, sig: FunctionSig, facts: FunctionFacts):
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: +0:3
   calls: BodilessStance.constructor FunctionFacts.pointerParam StringSet.add nish_alloc_struct nish_array_grow routeCalleesOf statesNothing
-  pointer table: size=248 writesThrough=false captured=false passedTo=routeCalleesOf#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=routeCalleesOf#0
   pointer sig: size=344 writesThrough=false captured=false passedTo=routeCalleesOf#1
   pointer facts: size=520 writesThrough=true captured=false passedTo=FunctionFacts.pointerParam#0
   stackSites=0 stackLocals=0
@@ -7462,8 +7462,8 @@ function decodesNumbers(program: CheckedProgram, table: TypeTable, sig: Function
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via jsonRouteCallees
   calls: TypeTable.isNullable isScalarArgument jsonRootsOf jsonRouteCallees nish_panic_index
-  pointer program: size=1120 writesThrough=false captured=false passedTo=jsonRootsOf#0 jsonRouteCallees#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=jsonRootsOf#1 TypeTable.isNullable#0 isScalarArgument#0 jsonRouteCallees#1
+  pointer program: size=1128 writesThrough=false captured=false passedTo=jsonRootsOf#0 jsonRouteCallees#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=jsonRootsOf#1 TypeTable.isNullable#0 isScalarArgument#0 jsonRouteCallees#1
   pointer sig: size=344 writesThrough=false captured=false passedTo=jsonRouteCallees#2
   stackSites=0 stackLocals=0
   local +0:9 instance: Instantiation | null (const)
@@ -7479,8 +7479,8 @@ function markJsonRoute(program: CheckedProgram, table: TypeTable, sig: FunctionS
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: +0:3
   calls: ArgEdge.constructor BodilessStance.constructor FunctionFacts.pointerParam MemPath.constructor ParamStance.constructor StringSet.add decodesNumbers handsParamsTo jsonRouteCallees jsonRouteOf nish_alloc_struct nish_array_grow statesNothing
-  pointer program: size=1120 writesThrough=false captured=false passedTo=jsonRouteCallees#0 decodesNumbers#0 jsonRouteCallees#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=jsonRouteCallees#1 decodesNumbers#1 jsonRouteCallees#1
+  pointer program: size=1128 writesThrough=false captured=false passedTo=jsonRouteCallees#0 decodesNumbers#0 jsonRouteCallees#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=jsonRouteCallees#1 decodesNumbers#1 jsonRouteCallees#1
   pointer sig: size=344 writesThrough=false captured=false passedTo=jsonRouteCallees#2 jsonRouteOf#0 decodesNumbers#2 jsonRouteCallees#2
   pointer facts: size=520 writesThrough=true captured=false passedTo=FunctionFacts.pointerParam#0 handsParamsTo#0
   stackSites=0 stackLocals=0
@@ -7513,7 +7513,7 @@ function analyzeInstanceEscapes(unit: AnalysisUnit, table: TypeTable, sig: Funct
   sharedWrite: via CheckedProgram.enterInstance
   calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance analyzeEscapes
   pointer unit: size=24 writesThrough=true captured=true passedTo=analyzeEscapes#0
-  pointer table: size=248 writesThrough=true captured=true passedTo=analyzeEscapes#1
+  pointer table: size=256 writesThrough=true captured=true passedTo=analyzeEscapes#1
   pointer sig: size=344 writesThrough=true captured=true passedTo=analyzeEscapes#2
   pointer known: size=24 writesThrough=true captured=true passedTo=analyzeEscapes#3
   pointer opts: size=272 writesThrough=true captured=true passedTo=analyzeEscapes#4
@@ -7568,7 +7568,7 @@ function analyzeFunctions(units: AnalysisUnit[], table: TypeTable, opts: Options
   sharedWrite: +0:5
   calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance EscapeSet.constructor EscapeSet.get EscapeSet.set FactsTable.get FunctionFacts.scopesAnyPass FunctionSig.definedIn StringSet.add StringSet.size analyzeInstanceEscapes callsAnyCallee callsAnyOf checkPropagate checkingPropagate collectRound decideLoopScopes markFreshElements nish_array_grow propagate propagateCapabilities scopeParallelBodies settleBuilderScopes settleCalleeScopes someCalleeNetAllocates
   pointer units: size=0 writesThrough=true captured=false passedTo=collectRound#0 collectRound#0 collectRound#0 collectRound#0 scopeParallelBodies#0 settleBuilderScopes#0
-  pointer table: size=248 writesThrough=true captured=true passedTo=collectRound#1 collectRound#1 analyzeInstanceEscapes#1 analyzeInstanceEscapes#1 collectRound#1 collectRound#1 decideLoopScopes#1 settleBuilderScopes#1
+  pointer table: size=256 writesThrough=true captured=true passedTo=collectRound#1 collectRound#1 analyzeInstanceEscapes#1 analyzeInstanceEscapes#1 collectRound#1 collectRound#1 decideLoopScopes#1 settleBuilderScopes#1
   pointer opts: size=272 writesThrough=true captured=true passedTo=collectRound#2 collectRound#2 analyzeInstanceEscapes#4 analyzeInstanceEscapes#4 collectRound#2 collectRound#2
   pointer runtime: size=16 writesThrough=false captured=false passedTo=propagate#1 checkPropagate#2 propagate#1 checkPropagate#2
   stackSites=3 stackLocals=3
@@ -7634,7 +7634,7 @@ function settleBuilderScopes(units: AnalysisUnit[], table: TypeTable, facts: Fac
   sharedWrite: +0:5
   calls: FactsTable.get FunctionSig.suspends TypeTable.isDyn mayKeepBuilder nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0
   pointer units: size=0 writesThrough=true captured=false passedTo=nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.isDyn#0 mayKeepBuilder#1
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isDyn#0 mayKeepBuilder#1
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0
   stackSites=0 stackLocals=0
   local -2:7 made: boolean (let)
@@ -7734,7 +7734,7 @@ function collectRound(units: AnalysisUnit[], table: TypeTable, opts: Options, es
   sharedWrite: via CheckedProgram.enterInstance
   calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance EscapeSet.get FactsTable.constructor FactsTable.set FunctionSig.definedIn collectFacts nish_alloc_struct
   pointer units: size=0 writesThrough=false captured=false
-  pointer table: size=248 writesThrough=true captured=true passedTo=collectFacts#1
+  pointer table: size=256 writesThrough=true captured=true passedTo=collectFacts#1
   pointer opts: size=272 writesThrough=true captured=true passedTo=collectFacts#2
   pointer escapes: size=16 writesThrough=false captured=false passedTo=EscapeSet.get#0
   pointer known: size=24 writesThrough=true captured=true passedTo=collectFacts#6
@@ -8126,7 +8126,7 @@ function relaxEdge(f: FunctionFacts, e: i32, g: FunctionFacts): boolean -> @rela
 function callsClosure(table: TypeTable, callee: FunctionSig): boolean -> @callsClosure
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.fnRefWidth
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.fnRefWidth#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.fnRefWidth#0
   pointer callee: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:56 TypeTable.fnRefWidth -> @TypeTable.fnRefWidth
@@ -8452,7 +8452,7 @@ function pollutePath(f: FunctionFacts, path: MemPath): boolean -> @pollutePath
 function tableReceiver(program: CheckedProgram, call: Node): Node | null -> @tableReceiver
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isMapRoute methodReceiver nish_panic_index
-  pointer program: size=1120 writesThrough=false captured=false
+  pointer program: size=1128 writesThrough=false captured=false
   pointer call: size=40 writesThrough=false captured=false passedTo=methodReceiver#0
   stackSites=0 stackLocals=0
   local +0:9 receiver: Node | null (const)
@@ -8463,7 +8463,7 @@ function tableReceiver(program: CheckedProgram, call: Node): Node | null -> @tab
 function keepsArguments(program: CheckedProgram, call: Node): boolean -> @keepsArguments
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: StructInfo.method isCollectionStruct isMapRoute mapIntrinsicOf nish_panic_index
-  pointer program: size=1120 writesThrough=false captured=false
+  pointer program: size=1128 writesThrough=false captured=false
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 callee: FunctionSig | null (const)
@@ -8680,7 +8680,7 @@ function isCountedLoop(unit: AnalysisUnit, table: TypeTable, loop: Node, known: 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: absOf bodyDisturbs bodyMayExtend nish_array_grow nish_panic_index nish_str_eq numericLiteralValue src_analysis_attributes$.isName stepOf unwrapParens
   pointer unit: size=24 writesThrough=false captured=false
-  pointer table: size=248 writesThrough=false captured=false passedTo=bodyMayExtend#1
+  pointer table: size=256 writesThrough=false captured=false passedTo=bodyMayExtend#1
   pointer loop: size=40 writesThrough=false captured=false
   pointer known: size=24 writesThrough=false captured=false passedTo=bodyMayExtend#3
   stackSites=1 stackLocals=1
@@ -8736,8 +8736,8 @@ function stepOf(expr: Node, name: string): i32 -> @stepOf [exported]
 function bodyMayExtend(program: CheckedProgram, table: TypeTable, body: Node, known: FactsTable | null): boolean -> @bodyMayExtend
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FactsTable.get bodyMayExtend isResizeCall nish_panic_index
-  pointer program: size=1120 writesThrough=false captured=false passedTo=isResizeCall#0 bodyMayExtend#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=isResizeCall#1 bodyMayExtend#1
+  pointer program: size=1128 writesThrough=false captured=false passedTo=isResizeCall#0 bodyMayExtend#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=isResizeCall#1 bodyMayExtend#1
   pointer body: size=40 writesThrough=false captured=false passedTo=isResizeCall#2
   pointer known: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0 bodyMayExtend#3
   stackSites=0 stackLocals=0
@@ -8762,7 +8762,7 @@ function lentBuffer(table: TypeTable, sig: FunctionSig, i: i32): boolean -> @len
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
   calls: hostFunction isForeignBuffer isHostWindow nish_panic_index
-  pointer table: size=248 writesThrough=false captured=false passedTo=isHostWindow#0 isForeignBuffer#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=isHostWindow#0 isForeignBuffer#0
   pointer sig: size=344 writesThrough=false captured=false passedTo=hostFunction#0
   stackSites=0 stackLocals=0
   callee +0:3 hostFunction -> @hostFunction
@@ -8772,8 +8772,8 @@ function filledByC(program: CheckedProgram, table: TypeTable, sig: FunctionSig, 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
   calls: TypeTable.isReadonlyArray TypeTable.stripNull layoutClass lentBuffer nish_panic_index
-  pointer program: size=1120 writesThrough=false captured=false passedTo=layoutClass#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=lentBuffer#0 TypeTable.isReadonlyArray#0 layoutClass#1 TypeTable.stripNull#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=layoutClass#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=lentBuffer#0 TypeTable.isReadonlyArray#0 layoutClass#1 TypeTable.stripNull#0
   pointer sig: size=344 writesThrough=false captured=false passedTo=lentBuffer#1
   stackSites=0 stackLocals=0
   callee +0:4 lentBuffer -> @lentBuffer
@@ -8784,8 +8784,8 @@ function hostWindowProven(program: CheckedProgram, table: TypeTable, call: Node,
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: index
   calls: foreignBufferCountProven nish_panic_index nish_panic_overflow nish_str_eq
-  pointer program: size=1120 writesThrough=false captured=false passedTo=foreignBufferCountProven#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=foreignBufferCountProven#1
+  pointer program: size=1128 writesThrough=false captured=false passedTo=foreignBufferCountProven#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=foreignBufferCountProven#1
   pointer call: size=40 writesThrough=false captured=false passedTo=foreignBufferCountProven#2
   pointer known: size=24 writesThrough=false captured=false passedTo=foreignBufferCountProven#5
   stackSites=0 stackLocals=0
@@ -8794,7 +8794,7 @@ function hostWindowProven(program: CheckedProgram, table: TypeTable, call: Node,
 function foreignBufferCount(table: TypeTable, sig: FunctionSig, index: i32): i32 -> @foreignBufferCount [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isForeignBuffer nish_panic_index nish_panic_overflow nish_str_eq
-  pointer table: size=248 writesThrough=false captured=false passedTo=isForeignBuffer#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=isForeignBuffer#0
   pointer sig: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 named: i32 (const)
@@ -8811,8 +8811,8 @@ function foreignBufferCountProven(program: CheckedProgram, table: TypeTable, cal
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: conversion count index
   calls: bodyMayExtend isBuiltinConversion nish_panic_index nish_str_eq
-  pointer program: size=1120 writesThrough=false captured=false passedTo=isBuiltinConversion#0 bodyMayExtend#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=bodyMayExtend#1
+  pointer program: size=1128 writesThrough=false captured=false passedTo=isBuiltinConversion#0 bodyMayExtend#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=bodyMayExtend#1
   pointer call: size=40 writesThrough=false captured=false
   pointer known: size=24 writesThrough=false captured=false passedTo=bodyMayExtend#3
   stackSites=0 stackLocals=0
@@ -8827,8 +8827,8 @@ function foreignBufferCountProven(program: CheckedProgram, table: TypeTable, cal
 function isResizeCall(program: CheckedProgram, table: TypeTable, node: Node): boolean -> @isResizeCall [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: arrayMethodName builtinNameOf nish_panic_index nish_str_eq
-  pointer program: size=1120 writesThrough=false captured=false passedTo=arrayMethodName#0 builtinNameOf#0
-  pointer table: size=248 writesThrough=false captured=false passedTo=arrayMethodName#1
+  pointer program: size=1128 writesThrough=false captured=false passedTo=arrayMethodName#0 builtinNameOf#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=arrayMethodName#1
   pointer node: size=40 writesThrough=false captured=false passedTo=arrayMethodName#2 builtinNameOf#1
   stackSites=0 stackLocals=0
   local +0:9 method: string (const)
@@ -8854,7 +8854,7 @@ function paramAttributes(table: TypeTable, name: string, type: i32, f: FunctionF
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: abi name type
   calls: FunctionFacts.pointerParam StringSet.has TypeTable.isFnRef TypeTable.kindOf TypeTable.passesResultByValue TypeTable.refOf TypeTable.travelsAsArms nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32 pointerTarget
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.travelsAsArms#0 TypeTable.kindOf#0 pointerTarget#0 TypeTable.passesResultByValue#0 TypeTable.isFnRef#0 TypeTable.refOf#0 TypeTable.refOf#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.travelsAsArms#0 TypeTable.kindOf#0 pointerTarget#0 TypeTable.passesResultByValue#0 TypeTable.isFnRef#0 TypeTable.refOf#0 TypeTable.refOf#0
   pointer f: size=520 writesThrough=false captured=false passedTo=FunctionFacts.pointerParam#0
   stackSites=0 stackLocals=0
   local +0:9 attrs: string[] (const)
@@ -8875,7 +8875,7 @@ function returnAttributes(table: TypeTable, type: i32, deref: i32, abi: i32, ali
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: abi type
   calls: TypeTable.isFnRef TypeTable.kindOf TypeTable.passesResultByValue TypeTable.refOf TypeTable.travelsAsArms isNarrowSigned nish_array_grow nish_str_concat nish_str_from_i32
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 TypeTable.travelsAsArms#0 TypeTable.passesResultByValue#0 TypeTable.isFnRef#0 TypeTable.refOf#0
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 TypeTable.travelsAsArms#0 TypeTable.passesResultByValue#0 TypeTable.isFnRef#0 TypeTable.refOf#0
   stackSites=0 stackLocals=0
   local +0:9 attrs: string[] (const)
   local +1:9 kind: i32 (const)
@@ -8888,7 +8888,7 @@ function returnAttributes(table: TypeTable, type: i32, deref: i32, abi: i32, ali
 function listenFlagsValue(program: CheckedProgram, node: Node): i32 -> @listenFlagsValue
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: listenFlagsValue llvm.fptosi.sat.i32.f64 netOption nish_floor nish_panic_index nish_str_at nish_str_eq nish_str_new numericLiteralValue
-  pointer program: size=1120 writesThrough=false captured=false passedTo=listenFlagsValue#0 listenFlagsValue#0 listenFlagsValue#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=listenFlagsValue#0 listenFlagsValue#0 listenFlagsValue#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 listenFlagsValue -> @listenFlagsValue
@@ -8906,7 +8906,7 @@ function listenFlagsValue(program: CheckedProgram, node: Node): i32 -> @listenFl
 function listenFlagsMayRing(program: CheckedProgram, call: Node): boolean -> @listenFlagsMayRing
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: listenFlagsValue netOption nish_panic_index
-  pointer program: size=1120 writesThrough=false captured=false passedTo=listenFlagsValue#0
+  pointer program: size=1128 writesThrough=false captured=false passedTo=listenFlagsValue#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 args: Node[] (const)
@@ -8925,6 +8925,6 @@ function (child) => ...(child: Node): boolean -> @hasArrow$arrow0
   stackSites=0 stackLocals=0
   callee +0:65 hasArrow -> @hasArrow
 function (unit) => ...(unit: AnalysisUnit): CheckedProgram -> @settleBuilderScopes$arrow0
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=1120
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=1128
   pointer unit: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0

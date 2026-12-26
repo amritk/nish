@@ -5761,7 +5761,7 @@ export class Compilation {
 
   /**
    * Whether `unit` writes a `.ll` of its own: every module but `std/collections.ts`,
-   * `std/map.ts`, `std/math.ts`, `std/secret.ts` and a host module, whose
+   * `std/map.ts`, `std/math.ts`, `std/secret.ts`, `std/async.ts` and a host module, whose
    * functions the page defines and each importer declares (WP50 S2).
    */
   writesOutput(unit: ModuleUnit): boolean {

@@ -4940,8 +4940,8 @@ function bitCountTop(member: string): i32 -> @bitCountTop [exported]
 function builtinAnswerTop(program: CheckedProgram, table: TypeTable, call: Node): i32 -> @builtinAnswerTop [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.baseOf bitCountTop nish_panic_index nish_str_eq
-  pointer program: size=1120 writesThrough=false captured=false
-  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.baseOf#0
+  pointer program: size=1128 writesThrough=false captured=false
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.baseOf#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)

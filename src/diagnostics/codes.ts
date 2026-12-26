@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1136
+export const RULE_COUNT: i32 = 1137
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -497,6 +497,8 @@ const diagnosticRules = (): string[] => [
   "NL3045",
   "`, so it declares `wipe(): void`, taking no parameters: a holder's key ends in that method, which wipes every `Secret` field it holds, `wipe(this.",
   "NL2540",
+  "A bounded wait answers a `WaitOutcome`, which is not a boolean: keep the answer in a `const` and compare it, as in `outcome === WaitOutcome.Ready`",
+  "NL2939",
   "` does not declare, and Node would carry it on the object anyway: spread a value whose every field the target declares, or set the fields by name",
   "NL2707",
   "` is a variable of the top-level code and also a name the module declares or imports: under Node both live in the one module scope, so rename one",
@@ -631,6 +633,8 @@ const diagnosticRules = (): string[] => [
   "NL1068",
   "` an argument, which only `fs.read` and `fs.write` (a directory), `process.spawn` (a program) and `net` (a host) take: grant `",
   "NL3048",
+  "` takes two `i32`s: the descriptor it waits on, and the milliseconds it waits at most before it answers `WaitOutcome.TimedOut`",
+  "NL2692",
   "A `Builder` is made by `builder()` from `nish:string`, which records it so that its scope's exit frees its bytes, not by `new`",
   "NL2912",
   "` cannot have a default or be a rest parameter: a call names the function it passes, and that is what instantiates the callee",
@@ -765,8 +769,6 @@ const diagnosticRules = (): string[] => [
   "NL2639",
   "` is a mask type and has no constructor: a mask is what a lane-wise compare (`eq`, `lt` and the rest) answers",
   "NL2621",
-  "` takes two `i32`s: the descriptor it waits on, and the milliseconds it waits at most before it answers false",
-  "NL2692",
   "Destructuring assignment is not supported; destructure in a `const` or `let` declaration, or assign each name",
   "NL2773",
   "--emit-ts cannot yet write signalFd, readSignal or nish:net, whose translation is not local to its statement",
