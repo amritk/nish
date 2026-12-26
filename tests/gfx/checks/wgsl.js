@@ -304,10 +304,11 @@ const rowChecks = (check, half, rows) => {
   check(`gfx: ${half}, every function of nish/gfx/wgsl answers its reference`, missed === "", missed)
 
   const back = rows.slice(FURNACE, FURNACE + 2 * FURNACE_ROUGHS.length).flat()
+  // WGSL lets a device's sin and cos be 2^-11 out, and the scene's directions use both.
   const most = Math.max(...back.map((n, i) => (n / FULL) * 2 - overshoot(Math.floor(i / WIDTH), i % WIDTH)))
   check(
     `gfx: ${half}, a white surface under gfxLight gives back no more than it receives at every roughness`,
-    back.length === 2 * FURNACE_ROUGHS.length * WIDTH && most > 0.9 && most <= 1 + 1 / FULL,
+    back.length === 2 * FURNACE_ROUGHS.length * WIDTH && most > 0.9 && most <= 1 + NEAR,
     `the most given back is ${most}`
   )
 
@@ -436,7 +437,7 @@ const carriedChecks = ({ check, has, nish, root, buildDir, shown, skip }) => {
       `import { ${name} } from "nish/gfx/wgsl"\n\nexport const main = (): i32 => {\n  console.log(${name})\n  return 0\n}\n`
     )
     const exe = path.join(dir, name)
-    const built = spawnSync(nish, [file, "--link", exe], { cwd: root, encoding: "utf8" })
+    const built = spawnSync(nish, [file, "--link", exe], { cwd: root, encoding: "utf8", timeout: 300000 })
     if (built.status !== 0) {
       return [`${name}: ${shown(built)}`]
     }
@@ -498,61 +499,78 @@ const pictureChecks = (check, half, pixels) => {
   )
 }
 
-/** Takes the program out of the guide page and draws it natively and in the browser. */
+/** The line of the page's program that asks for a window the GPU encodes sRGB for. */
+const ASKS = "app.windowSrgb = true"
+/** Where the page's program opens its window, which the native half does not. */
+const RUNS = "  return runApp(app)\n"
+
+/**
+ * Takes the program out of the guide page and draws it natively and in the
+ * browser. A native window may have a GPU that encodes sRGB or one that does
+ * not, so the native half draws both, and one picture has to come of the two:
+ * encoded twice it is washed out, and not at all it is dark.
+ */
 const guideChecks = (helpers) => {
   const { check, root, buildDir } = helpers
   const program = /<!-- nish:ok -->\n```ts\n([\s\S]*?)```/.exec(
     fs.readFileSync(path.join(root, PAGE), "utf8")
   )?.[1]
-  const cut = program?.indexOf("export const start") ?? -1
-  check(`gfx: ${PAGE} shows a program with a \`start\``, cut > 0)
-  if (cut <= 0) {
+  const shows = program?.split(ASKS).length === 2 && program.split(RUNS).length === 2
+  check(`gfx: ${PAGE} shows a program that sets \`${ASKS}\` once and runs its app once`, shows)
+  if (!shows) {
     return
   }
   const dir = freshDir(buildDir, "wgsl-guide")
-  const named = (file, text) => {
+  const written = (file, text) => {
     fs.writeFileSync(path.join(dir, file), text)
     return path.relative(path.join(root, "tests", "gfx"), path.join(dir, file))
   }
+  /** The helpers, with `label` in a check's name in place of the path of `file` in the build directory. */
+  const calling = (file, label) => {
+    const named =
+      (say) =>
+      (name, ...rest) =>
+        say(name.replace(`tests/gfx/${file}`, label), ...rest)
+    return { ...helpers, check: named(check), skip: named(helpers.skip) }
+  }
 
-  // The page's `start` opens a window, so the native half runs its hooks offscreen.
-  // Its picture goes to a file, past what a spawn keeps of a program's output.
-  const picture = path.join(dir, "picture.rgba")
-  named("scene.ts", program.slice(0, cut))
-  const native = named(
-    "native.ts",
-    `import { App, GFX_PRESENT_FIFO, runApp } from "nish/gfx"
-import { draw, post, setup } from "./scene"
-
-export const main = (): i32 => {
-  const app = new App(draw)
-  app.offscreen = true
+  // The page's program opens a window, so here it draws offscreen instead.
+  // The picture goes to a file, past what a spawn keeps of a program's output.
+  for (const [who, asks] of [
+    ["gpu", ASKS],
+    ["shader", "app.windowSrgb = false"],
+  ]) {
+    const picture = path.join(dir, `${who}.rgba`)
+    const offscreen = `  app.offscreen = true
   app.frames = 5
   app.presentMode = GFX_PRESENT_FIFO
-  app.setup = setup
-  app.post = post
   const status = runApp(app)
   if (status !== 0) {
     return status
   }
   return writeFileSync(${JSON.stringify(picture)}, app.pixels).ok ? 0 : 1
-}
 `
-  )
-  const ran = nativeRun(helpers, native, "wgsl-guide-native")
-  if (ran !== null) {
-    pictureChecks(check, "natively", fs.readFileSync(picture))
+    const native = written(
+      `${who}.ts`,
+      `import { GFX_PRESENT_FIFO } from "nish/gfx"\n${program.replace(ASKS, asks).replace(RUNS, offscreen)}`
+    )
+    const what = `the program of ${PAGE}, with the ${who} to encode sRGB,`
+    const ran = nativeRun(calling(native, what), native, `wgsl-guide-${who}`)
+    if (ran !== null) {
+      pictureChecks(check, `natively, with the ${who} to encode sRGB`, fs.readFileSync(picture))
+    }
   }
 
   // The page's program as it is, and the `counts` chromiumRead calls.
-  const page = named("page.ts", `${program}\nexport const counts = (): i32 => 0\n`)
-  const drawn = drawnInPage(helpers, page, "wgsl-guide-web", `the program of ${PAGE}`)
+  const page = written("page.ts", `${program}\nexport const counts = (): i32 => 0\n`)
+  const what = `the program of ${PAGE}`
+  const drawn = drawnInPage(calling(page, what), page, "wgsl-guide-web", what)
   if (drawn === null) {
     return
   }
   const { answer, clean, pixels } = drawn
   check(
-    `gfx: the program of ${PAGE} runs in the browser with no device error`,
+    `gfx: ${what} runs in the browser with no device error`,
     clean,
     JSON.stringify({ ...answer, pixels: pixels.length })
   )

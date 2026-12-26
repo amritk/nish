@@ -50,8 +50,9 @@ A normal map on a surface that carries no tangents.
 
 - `gfxBump(normal: vec3<f32>, place: vec3<f32>, uv: vec2<f32>, texel:
   vec3<f32>) -> vec3<f32>`: `normal` tilted as `texel`, the normal map's
-  colour at `uv`, says. `place` is where the surface is, in the space
-  `normal` is in, and the answer is a unit vector in that space.
+  colour at `uv`, says. `normal` is a unit vector, or the tilt comes out too
+  strong or too weak. `place` is where the surface is, in the space `normal`
+  is in, and the answer is a unit vector in that space.
 
 It calls `dpdx` and `dpdy`, so **it is for a fragment entry only**, and
 belongs at the top of one: a browser refuses a shader that calls it where only
@@ -147,7 +148,9 @@ the edge is as soft everywhere and does not widen with the distance from
 what casts it. A radius up to 2 is a smooth ramp;
 past that the edge is five steps, which show more as it grows.
 
-A place off the map, or outside its depths, is lit.
+A place off the map, or outside its depths, is lit. Nearer to the light is the
+smaller depth, in the map and in `place`: over a map drawn with reversed
+depth the answer is the wrong way round.
 
 </scalar-card>
 

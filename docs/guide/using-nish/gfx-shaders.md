@@ -49,7 +49,7 @@ boxes twice: from the lamp into a shadow map, then from the eye.
 ```ts
 import { App, runApp } from "nish/gfx"
 import { GfxShaderDesc, gfxShaderFrom } from "nish/gfx/mesh"
-import { GFX_BLEND_NONE, GFX_COMPARE_LESS, GFX_DEPTH_TEST_WRITE, GFX_FORMAT_DEPTH32F, GFX_FORMAT_NONE, GFX_FORMAT_SCENE, GFX_LOAD_CLEAR, GfxTargetDesc, gfxBindDepth, gfxDrawInstanced, gfxPass, gfxPassPresent, gfxShaderDepth, gfxTargetScaledDepth, gfxTargetWith } from "nish/gfx/pass"
+import { GFX_BLEND_NONE, GFX_COMPARE_LESS, GFX_DEPTH_TEST_WRITE, GFX_FORMAT_DEPTH24, GFX_FORMAT_DEPTH32F, GFX_FORMAT_NONE, GFX_FORMAT_WINDOW, GFX_LOAD_CLEAR, GFX_TARGET_WINDOW, GfxTargetDesc, gfxBindDepth, gfxDrawInstanced, gfxPass, gfxShaderDepth, gfxTargetWith, gfxUniform } from "nish/gfx/pass"
 import { WGSL_LIGHT, WGSL_SHADOW, WGSL_SRGB, WGSL_TONE } from "nish/gfx/wgsl"
 
 /** The boxes, and how a point of the world looks from the eye or the lamp. */
@@ -91,6 +91,7 @@ const CASTER: string = `
 
 /** From the eye. */
 const LIT: string = `
+@group(0) @binding(4) var<uniform> u: array<vec4<f32>, 4>;
 @group(0) @binding(8) var map: texture_depth_2d;
 @group(0) @binding(9) var nearer: sampler_comparison;
 
@@ -114,7 +115,9 @@ struct Out {
   let share = gfxLight(normal, normalize(EYE - in.place), normalize(LAMP - in.place), in.colour, 0.4, 0.0);
   let lamp = vec3<f32>(6.0, 5.6, 5.0);
   let sky = vec3<f32>(0.05, 0.06, 0.08);
-  return vec4<f32>(gfxToSrgb(gfxToneAces(share * lamp * reaches + in.colour * sky)), 1.0);
+  let toned = gfxToneAces(share * lamp * reaches + in.colour * sky);
+  // u[0].x is 1 where the GPU encodes sRGB as it writes this.
+  return vec4<f32>(select(gfxToSrgb(toned), toned, u[0].x == 1.0), 1.0);
 }
 `
 
@@ -122,8 +125,10 @@ const VERTICES: i32 = 36
 const BOXES: i32 = 3
 const BLACK: f64 = 0.0
 const FULL: f64 = 1.0
-/** The shadow map, the picture, and the shader that draws into each. */
-const IDS = new Int32Array(4)
+/** The shadow map, its shader, and the window's shader. */
+const IDS = new Int32Array(3)
+/** 1 when the GPU encodes sRGB for the window, 0 when the shader has to. */
+const ENCODES = new Float64Array(1)
 
 export const draw = (alpha: f64): void => {}
 
@@ -135,7 +140,6 @@ export const setup = (): void => {
   map.depthFormat = GFX_FORMAT_DEPTH32F
   map.sampled = true
   IDS[0] = gfxTargetWith(map)
-  IDS[1] = gfxTargetScaledDepth(1, GFX_FORMAT_SCENE)
 
   const caster = new GfxShaderDesc(SCENE + CASTER)
   caster.fragment = ""
@@ -143,25 +147,31 @@ export const setup = (): void => {
   caster.depthFormat = GFX_FORMAT_DEPTH32F
   caster.depthCompare = GFX_COMPARE_LESS
   caster.depthWrite = true
-  IDS[2] = gfxShaderFrom(caster)
+  IDS[1] = gfxShaderFrom(caster)
 
   const lit: string = WGSL_LIGHT + WGSL_SHADOW + WGSL_TONE + WGSL_SRGB + SCENE + LIT
-  IDS[3] = gfxShaderDepth(lit, GFX_FORMAT_SCENE, GFX_BLEND_NONE, GFX_DEPTH_TEST_WRITE)
+  IDS[2] = gfxShaderDepth(lit, GFX_FORMAT_WINDOW, GFX_BLEND_NONE, GFX_DEPTH_TEST_WRITE)
 }
 
 export const post = (alpha: f64): void => {
   gfxPass(IDS[0], GFX_LOAD_CLEAR, BLACK, BLACK, BLACK, FULL)
-  gfxDrawInstanced(IDS[2], VERTICES, BOXES)
-  gfxPass(IDS[1], GFX_LOAD_CLEAR, BLACK, BLACK, BLACK, FULL)
+  gfxDrawInstanced(IDS[1], VERTICES, BOXES)
+  gfxPass(GFX_TARGET_WINDOW, GFX_LOAD_CLEAR, BLACK, BLACK, BLACK, FULL)
   gfxBindDepth(IDS[0])
-  gfxDrawInstanced(IDS[3], VERTICES, BOXES)
-  gfxPassPresent(IDS[1])
+  gfxUniform(0, ENCODES[0])
+  gfxDrawInstanced(IDS[2], VERTICES, BOXES)
 }
 
 export const start = (): i32 => {
   const app = new App(draw)
+  app.windowDepth = GFX_FORMAT_DEPTH24
+  app.windowSrgb = true // the GPU encodes, where it can
+  ENCODES[0] = 1.0 // a browser's always can, and calls `post` itself
   app.setup = setup
-  app.post = post
+  app.post = (alpha: f64): void => {
+    ENCODES[0] = app.windowSrgb ? 1.0 : 0.0 // what this window's GPU can do
+    post(alpha)
+  }
   return runApp(app)
 }
 
@@ -226,9 +236,18 @@ into the other, once, after the last light:
 - `gfxToneReinhard(c, white)` is a gentler one, and `white` is the strength that
   becomes full white.
 
-Both take and answer linear light. A screen wants sRGB, so `gfxToSrgb` comes
-last. A window with `windowSrgb` set encodes the colour itself, and a second
-time washes the picture out: leave `gfxToSrgb` off there.
+Both take and answer linear light, and a screen wants sRGB. Something has to
+encode the colour, once: encoded twice the picture is washed out, and not at all
+it is too dark. In a shader for the window, the GPU does it where it can when
+[`windowSrgb`](gfx-games.md#shadows-and-an-antialiased-window) is set, and
+`gfxToSrgb` does it elsewhere. `app.windowSrgb` says which once `setup` has run,
+so the program's hook reads it each frame, and `post` hands it to the shader. A
+browser calls `post` itself, and its GPU always encodes when asked.
+
+`windowSrgb` changes nothing about a target. One of `GFX_FORMAT_SCENE` encodes
+what is drawn into it on some windows and not on others, so do not finish a
+picture there. Draw linear light into a `GFX_FORMAT_RGBA16F` target, and tone
+map and encode in a last pass on `GFX_TARGET_WINDOW`.
 
 ## Noise
 

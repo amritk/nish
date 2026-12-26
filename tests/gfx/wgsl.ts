@@ -69,25 +69,35 @@ fn pack(v: f32) -> vec4<f32> {
 }
 `
 
-/** Rows 0 and 1. The second holds `0.5 + 0.5 * v`, so that an answer below 0 shows. */
+/**
+ * Rows 0 and 1. The second holds `0.5 + 0.5 * v`, so that an answer below 0
+ * shows. Along x the value goes through red, green and blue in turn, with other
+ * numbers in the two not read, so channels that change places show.
+ */
 const TONE_ROWS: string = `
 @fragment fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
-  let t = (floor(at.x) - 8.0) / 16.0;
+  let channel = i32(at.x) % 3;
+  var c = vec3<f32>(9.0, 0.5, 2.0);
+  c[channel] = (floor(at.x) - 8.0) / 16.0;
   if (at.y < 1.0) {
-    return pack(gfxToneAces(vec3<f32>(t, 0.5, 9.0)).x);
+    return pack(gfxToneAces(c)[channel]);
   }
-  return pack(0.5 + 0.5 * gfxToneReinhard(vec3<f32>(9.0, t, 0.5), 4.0).y);
+  return pack(0.5 + 0.5 * gfxToneReinhard(c, 4.0)[channel]);
 }
 `
 
-/** Rows 2 and 3, which hold `0.5 + 0.5 * v`. */
+/** Rows 2 and 3, which hold `0.5 + 0.5 * v`, through the channels in turn as rows 0 and 1 are. */
 const SRGB_ROWS: string = `
 @fragment fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
   let t = (floor(at.x) - 4.0) / 123.0;
+  let channel = i32(at.x) % 3;
+  var c = vec3<f32>(0.5, 0.0, 0.25);
   if (at.y < 3.0) {
-    return pack(0.5 + 0.5 * gfxToSrgb(vec3<f32>(0.5, t * abs(t), 0.0)).y);
+    c[channel] = t * abs(t);
+    return pack(0.5 + 0.5 * gfxToSrgb(c)[channel]);
   }
-  return pack(0.5 + 0.5 * gfxFromSrgb(vec3<f32>(0.5, 0.0, t)).z);
+  c[channel] = t;
+  return pack(0.5 + 0.5 * gfxFromSrgb(c)[channel]);
 }
 `
 
