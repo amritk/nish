@@ -190,7 +190,7 @@ S1, S3 and S5 can start at once. S8 is last because it alone waits for another p
 - A new storage name is checked against section 4 of [docs/wp111-realtime-3d-pages.md](../../docs/wp111-realtime-3d-pages.md#4-the-storage-keys) and gets a row there.
 - Code is written from the published method, in our own structure, and cites it. Nothing is taken from three.js. A stage that does port something meets [.claude/licensing.md](../licensing.md).
 
-**Shared (append-only):** `src/checker/std-modules.ts`, `std/README.md`, `scalar.config.json`, `docs/security/README.md`, `docs/wp48-layout-survey.txt`, `tests/suite/gfx.js`, `examples/gfx/demos/build.mjs`, `tests/nish-cmp/**` (one new file a change), `tests/section-reads.json`, `bench/instructions-exempt.txt`, `tests/suite/bench.js` (`EXEMPT_LINES`), `docs/wp111-realtime-3d-pages.md` (rows of section 4), `docs/guide/using-nish/standard-library.md`, `docs/guide/index.md`, `tests/runner-costs.json`, `tests/shard-costs.json`, `scripts/old-idioms.txt`, `examples/gfx/demos/gallery-list.mjs`.
+**Shared (append-only):** `src/checker/std-modules.ts`, `std/README.md`, `scalar.config.json`, `docs/security/README.md`, `docs/wp48-layout-survey.txt`, `tests/suite/gfx.js`, `examples/gfx/demos/build.mjs`, `tests/nish-cmp/**` (one new file a change), `tests/section-reads.json`, `bench/instructions-exempt.txt`, `tests/suite/bench.js` (`EXEMPT_LINES`), `docs/wp111-realtime-3d-pages.md` (rows of section 4), `docs/guide/using-nish/standard-library.md`, `docs/guide/index.md`, `tests/runner-costs.json`, `tests/shard-costs.json`, `scripts/old-idioms.txt`, `examples/gfx/demos/gallery-list.mjs`, `tests/std-panics.json` (a new module's row), `bench/README.md` (a new counted run's row).
 
 Three things in those files are not appends, and the stage that needs one may make it:
 
@@ -204,7 +204,7 @@ Three things in those files are not appends, and the stage that needs one may ma
 
 ## WP113 S1 — images a 3D shape can sample
 
-**Owns:** `std/gfx/image.ts` (new), `std/gfx/pass.ts`, `std/gfx/mesh.ts`, `std/gfx/clock.ts`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gpu/sys.ts`, `runtime/gfx/**`, `runtime/page-gfx.mjs`, `runtime/page-gfx.d.ts`, `runtime/page-gfx-image.*` (new), `src/features/module-storage/page.ts`, `src/codegen/emit.ts`, `src/capabilities/c-symbols.ts`, `docs/LANGUAGE.md`, `tests/gfx/checks/image.js` (new), `tests/gfx/checks/{meshes,passes,shadow,present,compute,write,depth,page-files,parts,perf,web,support}.js`, `tests/gfx/image*` (new), `tests/gfx/{passes,meshes,shadow,present,web}-*`, `tests/gfx/start-files.mjs`, `tests/gfx/fake-page.mjs`, `tests/gfx/windows.js`, `tests/gfx/triangle.c`, `tests/gfx/grids/image.txt` (new), `tests/gfx.js`, `tests/suite/ci.js`, `tests/link/gfx_image/**` (new), `tests/link/reject_page_module_user/**`, `scripts/ci-scope.mjs`, `scripts/page-sizes.mjs`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-images.md` (new), `docs/guide/using-nish/gfx-games.md`
+**Owns:** `std/gfx/image.ts` (new), `std/gfx/pass.ts`, `std/gfx/mesh.ts`, `std/gfx/clock.ts`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gpu/sys.ts`, `runtime/gfx/**`, `runtime/page-gfx.mjs`, `runtime/page-gfx.d.ts`, `runtime/page-gfx-image.*` (new), `src/features/module-storage/page.ts`, `src/codegen/emit.ts`, `src/capabilities/c-symbols.ts`, `docs/LANGUAGE.md`, `tests/gfx/checks/image.js` (new), `tests/gfx/checks/{meshes,passes,shadow,present,compute,write,depth,page-files,parts,perf,web,support}.js`, `tests/gfx/image*` (new), `tests/gfx/{passes,meshes,shadow,present,web}-*`, `tests/gfx/start-files.mjs`, `tests/gfx/fake-page.mjs`, `tests/gfx/windows.js`, `tests/gfx/triangle.c`, `tests/gfx/grids/image.txt` (new), `tests/gfx.js`, `tests/suite/ci.js`, `tests/link/gfx_image/**` (new), `tests/link/reject_page_module_user/**`, `scripts/ci-scope.mjs`, `scripts/page-sizes.mjs`, `scripts/build.sh`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-images.md` (new), `docs/guide/using-nish/gfx-games.md`
 
 **Pre-approved:** `scripts/ci-scope.mjs` — add `runtime/page-gfx-image.mjs` to the list that names `runtime/page-gfx-mesh.mjs`, and nothing else.
 
@@ -391,6 +391,7 @@ gfxPictureError(p)  // "" or the reason
 ## Decisions
 
 - **Approved:** by the owner, 2026-12-25, against main @ 13b6352d518eeb39c7279bcb0e40b2bad31f3c27
+- **Started before the sound library finished,** by the owner, 2026-12-26, against main @ 5b49d877bac881cdeb4b56ced46d50e4d80edfd6. The approval had queued it after #3930.
 - **Picture files load on both targets.** Asked 2026-12-25: files on both, PNG on the desktop only, or raw pixels only.
 - **Picture files come last,** so the demo can use them too and only one stage waits for WP92.
 - **The PNG decoder stays in WP92 S10.** The answer above was given with the decoder moving here, because it looked stuck. WP92's run turned out to be live, with that stage third in its queue (#4075), so moving it would have two runs writing one file. S8 waits for it instead.
