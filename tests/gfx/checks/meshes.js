@@ -757,15 +757,42 @@ const nativeChecks = (helpers) => {
  * a line for each of `refusals`, `[what, line]`, and `mutants` drop one refusal
  * each. `label` opens each check's name, `file` is the checks file that asks,
  * and `dir` is the folder under the build directory the mutants go in.
+ * `modules` names the `std/gfx` modules that are edited, and `stub`, when
+ * given, is the program that stands in for `nish/gfx/page` beside them: the
+ * two define the same C symbols, so the unedited run is over copies as well.
  */
-export const refusalRun = (helpers, { label, file, program, dir, refusals, mutants: all }) => {
+export const refusalRun = (
+  helpers,
+  { label, file, program, dir, refusals, mutants: all, modules = ["mesh", "pass"], stub }
+) => {
   const { has, check, skip, shown, root, buildDir } = helpers
   if (!has("clang")) {
     skip(`${label}: clang is not on PATH, so ${program} is not run`)
     return
   }
+  const from = path.join(buildDir, dir)
+  fs.rmSync(from, { recursive: true, force: true })
+  fs.mkdirSync(from, { recursive: true })
+  const local = (source, name) => {
+    let text = fs.readFileSync(path.join(root, source), "utf8")
+    for (const module of modules) {
+      text = text.replaceAll(`"nish/gfx/${module}"`, `"./${module}"`)
+    }
+    if (stub !== undefined) {
+      text = text.replaceAll('"nish/gfx/page"', `"./${path.basename(stub, ".ts")}"`)
+    }
+    fs.writeFileSync(path.join(from, name), text)
+  }
+  local(program, "main.ts")
+  for (const module of modules) {
+    local(`std/gfx/${module}.ts`, `${module}.ts`)
+  }
+  if (stub !== undefined) {
+    local(stub, path.basename(stub))
+  }
+
   const kit = demoKit(helpers, file)
-  const { exe, result } = kit.link(program)
+  const { exe, result } = kit.link(stub === undefined ? program : path.join(from, "main.ts"))
   const ran = exe === null ? result : kit.run(exe)
   const lines = ran.stdout.trimEnd().split("\n")
   for (const [what, line] of refusals) {
@@ -777,21 +804,7 @@ export const refusalRun = (helpers, { label, file, program, dir, refusals, mutan
     shown(ran)
   )
 
-  const from = path.join(buildDir, dir)
-  fs.rmSync(from, { recursive: true, force: true })
-  fs.mkdirSync(from, { recursive: true })
-  const local = (source, name) =>
-    fs.writeFileSync(
-      path.join(from, name),
-      fs
-        .readFileSync(path.join(root, source), "utf8")
-        .replaceAll('"nish/gfx/mesh"', '"./mesh"')
-        .replaceAll('"nish/gfx/pass"', '"./pass"')
-    )
-  local(program, "main.ts")
-  local("std/gfx/mesh.ts", "mesh.ts")
-  local("std/gfx/pass.ts", "pass.ts")
-  for (const target of ["mesh.ts", "pass.ts"]) {
+  for (const target of modules.map((module) => `${module}.ts`)) {
     const mutants = all.filter((m) => m.file === target)
     const edits = mutants.map(({ guard, was, to }) => [
       was,
