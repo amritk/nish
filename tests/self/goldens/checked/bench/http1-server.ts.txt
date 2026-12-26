@@ -47711,6 +47711,7 @@ const RSA_HASH_SHA512: i32 = 3 [exported]
 const RSA_MIN_BITS: i32 = 2048 [exported]
 const RSA_FLOOR_BITS: i32 = 1024
 const RSA_MAX_BITS: i32 = 8192 [exported]
+const RSA_ROCA_PRIMES: readonly i32[] = [11, 13, 17, 19, 37, 53, 61, 71, 73, 79, 97, 103, 107, 109, 127, 151, 157]
 struct RsaPublicKey (class) size=24 align=8 exported
   field n: u8[] index=0 offset=0
   field e: u8[] index=1 offset=8
@@ -47794,6 +47795,21 @@ function rsaParsePublicKeyBits(der: u8[], minBits: i32): RsaPublicKey | null -> 
   local +34:9 bits: i32 (const)
   callee +34:21 rsaBitLength -> @nish.rsaBitLength
   callee +41:10 new RsaPublicKey -> @nish.RsaPublicKey.constructor
+function isPowerOfF4(n: u8[], p: i32): boolean -> @nish.isPowerOfF4
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer n: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 residue: i32 (let)
+  local +1:14 byte: u8 (const)
+  local +6:7 power: i32 (let)
+  local +7:12 i: i32 (let)
+function rsaIsRoca(key: RsaPublicKey): boolean -> @nish.rsaIsRoca [exported]
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.isPowerOfF4
+  pointer key: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:14 p: i32 (const)
+  callee +1:10 isPowerOfF4 -> @nish.isPowerOfF4
 function rsaLimbsFromBytes(out: u32[], bytes: u8[], limbs: i32): void -> @nish.rsaLimbsFromBytes
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
