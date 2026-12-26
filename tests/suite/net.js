@@ -4,6 +4,7 @@
 import { spawn, spawnSync } from "node:child_process"
 import crypto from "node:crypto"
 import fs from "node:fs"
+import http2 from "node:http2"
 import https from "node:https"
 import dgram from "node:dgram"
 import net from "node:net"
@@ -2628,6 +2629,175 @@ export const netTlsTcpSections = async () => {
           `probe exit ${status}, ${JSON.stringify(got)}`
         )
       }
+    }
+  }
+
+  // ---- https fetches over HTTP/2 against Node's own server ------------------------------
+  // `net_http_fetch_tls` holds the fetches to this library's HTTP/2 server; this holds
+  // them to another implementation's. `node-h2.ts` fetches each path with one
+  // `FetchSyncClient`, then with the async `fetch`, from a `http2.createSecureServer`
+  // that has no HTTP/1.1 to fall back to, and prints what came back. Every answer names
+  // the connection it came on, so the lines also say which fetches shared one.
+  if (dealtHere("tlsClient")) {
+    const dir = path.join(buildDir, "net-fetch-node-h2")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const exe = path.join(dir, "app")
+    const built = spawnNish(
+      [
+        path.join(root, "tests", "link", "net_http_fetch_tls", "node-h2.ts"),
+        "-o",
+        dir + path.sep,
+        "--link",
+        exe,
+        "--profile",
+        "debug",
+      ],
+      { cwd: root, encoding: "utf8", timeout: 300000, killSignal: "SIGKILL" }
+    )
+    const openssl = (args) =>
+      spawnSync("openssl", args, { cwd: dir, encoding: "utf8", timeout: 30000, killSignal: "SIGKILL" })
+    const p256 = ["-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes"]
+    fs.writeFileSync(path.join(dir, "leaf.ext"), "subjectAltName=DNS:localhost\nbasicConstraints=CA:FALSE\n")
+    // A CA and a leaf it signs for `localhost`, valid for two days.
+    const pki = [
+      [
+        ...["req", "-x509", ...p256, "-keyout", "ca.key", "-out", "ca.pem", "-subj", "/CN=nish test CA"],
+        ...["-days", "2", "-addext", "basicConstraints=critical,CA:TRUE"],
+        ...["-addext", "keyUsage=critical,keyCertSign"],
+      ],
+      ["req", "-new", ...p256, "-keyout", "leaf.key", "-out", "leaf.csr", "-subj", "/CN=localhost"],
+      [
+        ...["x509", "-req", "-in", "leaf.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-set_serial", "2"],
+        ...["-days", "2", "-extfile", "leaf.ext", "-out", "leaf.pem"],
+      ],
+    ].map(openssl)
+    const ready = built.status === 0 && pki.every((r) => r.status === 0)
+    if (
+      check(
+        "fetch-node-h2: the program builds and openssl makes its certificates",
+        ready,
+        [built, ...pki].map((r) => `${r.error?.message ?? ""}${r.stderr}`).join("\n")
+      )
+    ) {
+      /** What `node-h2.ts` posts. */
+      const posted = Buffer.from(Array.from({ length: 200000 }, (_, i) => i % 251))
+      /** The ALPN choice of each connection, in the order they came. */
+      const protocols = []
+      const faults = []
+      const sessions = []
+      const server = http2.createSecureServer({
+        key: fs.readFileSync(path.join(dir, "leaf.key")),
+        cert: fs.readFileSync(path.join(dir, "leaf.pem")),
+        allowHTTP1: false,
+      })
+      server.on("sessionError", (error) => faults.push(`session: ${error.message}`))
+      server.on("session", (session) => {
+        protocols.push(session.alpnProtocol)
+        sessions.push(session)
+        const from = `c${protocols.length}`
+        session.on("stream", (stream, headers) => {
+          stream.on("error", (error) => faults.push(`${headers[":path"]}: ${error.message}`))
+          const head = { ":status": 200, "x-conn": from, "content-type": "text/plain" }
+          const target = headers[":path"]
+          if (target === "/get") {
+            const { ":method": method, ":scheme": scheme, ":authority": authority } = headers
+            stream.respond(head)
+            stream.end(`${method} ${scheme} ${authority.replace(/\d+$/, "PORT")} ${headers["x-asked"]}`)
+          } else if (target === "/post") {
+            const chunks = []
+            stream.on("data", (chunk) => chunks.push(chunk))
+            stream.on("end", () => {
+              const got = Buffer.concat(chunks)
+              stream.respond(head)
+              stream.end(
+                `${headers["content-length"]} said, ${got.length} came, ${got.equals(posted) ? "the same" : "changed"}`
+              )
+            })
+          } else if (target === "/stream") {
+            // No content-length, and more than the 65535 bytes a client gives out by default.
+            stream.respond(head)
+            const chunk = Buffer.alloc(50000, "s")
+            stream.write(chunk, () => stream.write(chunk, () => stream.end(chunk)))
+          } else if (target === "/trailers") {
+            stream.respond(head, { waitForTrailers: true })
+            stream.on("wantTrailers", () => stream.sendTrailers({ "x-conn": "from the trailers" }))
+            stream.end("before the trailers")
+          } else if (target === "/moved") {
+            stream.respond({ ":status": 302, location: "/landed" })
+            stream.end("not here")
+          } else {
+            stream.respond(head)
+            stream.end(`${target} for ${headers["x-asked"]}`)
+          }
+        })
+      })
+      /** Whether `start` called back within ten seconds. */
+      const within = (start) =>
+        new Promise((resolve) => {
+          const late = setTimeout(() => resolve(false), 10000)
+          start(() => {
+            clearTimeout(late)
+            resolve(true)
+          })
+        })
+      server.on("error", (error) => faults.push(`server: ${error.message}`))
+      const listening = await within((done) => server.listen(0, "localhost", done))
+      if (!listening) {
+        // One that listens after its deadline would keep this process alive.
+        server.once("listening", () => server.close())
+      }
+      check("fetch-node-h2: the server listens within ten seconds", listening, JSON.stringify(faults))
+      let out = ""
+      let err = ""
+      let status = null
+      if (listening) {
+        const child = spawn(exe, [String(server.address().port), path.join(dir, "ca.pem")], {
+          cwd: dir,
+          env: { ...process.env, HTTPS_PROXY: "", ...snakeKeys({ httpsProxy: "" }) },
+          stdio: ["ignore", "pipe", "pipe"],
+        })
+        child.stdout.on("data", (chunk) => (out += chunk))
+        child.stderr.on("data", (chunk) => (err += chunk))
+        const killer = setTimeout(() => child.kill("SIGKILL"), 30000)
+        status = await new Promise((resolve) => child.on("close", (code) => resolve(code)))
+        clearTimeout(killer)
+        // `close` waits for every open session, so it has a deadline of its own.
+        const closed = await within((done) => server.close(done))
+        check("fetch-node-h2: the server closes within ten seconds", closed)
+        for (const session of closed ? [] : sessions) {
+          session.destroy()
+        }
+      }
+      /** The five lines of `who`, whose fetches came on the connections `on`. */
+      const lines = (who, on) => [
+        `${who} /get 200 c${on[0]} GET https localhost:PORT by nish`,
+        `${who} /post 200 c${on[1]} 200000 said, 200000 came, the same`,
+        `${who} /stream 200 c${on[2]} 150000 bytes`,
+        `${who} /trailers 200 c${on[3]} before the trailers`,
+        `${who} /moved 200 c${on[4]} /landed for by nish`,
+      ]
+      const got = out.trimEnd().split("\n")
+      const said = `exit ${status}; ${JSON.stringify(faults)}\n${out}\n${err}`
+      const sync = lines("sync", [1, 1, 1, 1, 1])
+      check(
+        "fetch-node-h2: FetchSyncClient's five fetches come over one HTTP/2 connection",
+        status === 0 && JSON.stringify(got.slice(0, 5)) === JSON.stringify(sync),
+        said
+      )
+      // Each async fetch has a connection of its own, and the one that is
+      // redirected two: `/landed` is the seventh.
+      const async = lines("async", [2, 3, 4, 5, 7])
+      check(
+        "fetch-node-h2: the async fetch answers the same, each on a connection of its own",
+        status === 0 && JSON.stringify(got.slice(5)) === JSON.stringify(async),
+        said
+      )
+      check(
+        "fetch-node-h2: every connection chose h2 by ALPN, and Node reports no error",
+        protocols.length === 7 && protocols.every((p) => p === "h2") && faults.length === 0,
+        `${JSON.stringify(protocols)}; ${said}`
+      )
     }
   }
 

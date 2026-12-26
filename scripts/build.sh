@@ -253,6 +253,23 @@
 #                            that source with this profile's flags, and link
 #                            nothing.
 #                            `nish run` keys its cache on them.
+#   --link-include <dir>     after a --link-source or --link-depends: compile
+#                            that one source, and no other, with -I<dir>, an
+#                            absolute path (`nish.link.includeDirs`, WP99 S11).
+#   --link-define <define>   after the same two: compile that one source with
+#                            -D<define>, NAME or NAME=VALUE (`nish.link.defines`).
+#   --link-dir <dir>         debug, speed and size only: look for every
+#                            --link-lib in <dir>, an absolute path, first
+#                            (-L<dir>). `nish.link.libraryDirs`.
+#   --link-prebuilt <file>   debug, speed and size only: link the .a or .o file,
+#                            an absolute path, as it is, after the sources.
+#                            `nish.link.staticLibraries` and `objects`.
+#   --link-framework <name>  a macOS link only: -framework <name>.
+#                            `nish.link.frameworks`.
+#   --link-rpath <path>      debug, speed and size only, and no Windows target:
+#                            a run path of the binary, $ORIGIN, a path under
+#                            $ORIGIN/ or an absolute one; macOS is given
+#                            @loader_path for $ORIGIN. `nish.link.rpath`.
 #
 # Works on Linux (clang + lld preferred, GNU ld tolerated) and macOS (Apple ld64
 # or Homebrew llvm). Set CC to pick a compiler (default: clang on PATH).
@@ -280,6 +297,12 @@ wasm_opt=""                            # what the build line says of wasm-opt; s
 inline_to=""                           # --inline <file.mjs>: wasm-host's bytes as an ES module
 link_libs=()                           # --link-lib <name>: -l<name> on the link line (WP66 S7)
 link_sources=()                        # --link-source <file.c>: a package's own C, compiled into the link
+link_flags=()                          # --link-include, --link-define: the -I and -D of one source ...
+link_flag_of=()                        # ... and which it is, counted from 1 (0: --link-depends)
+link_dirs=()                           # --link-dir <dir>: -L<dir>, before every link_libs
+link_prebuilt=()                       # --link-prebuilt <file>: a .a or .o a package ships
+link_frameworks=()                     # --link-framework <name>
+link_rpaths=()                         # --link-rpath <path>
 link_depends=""                        # --link-depends <file.c>: print what its compile reads, then stop
 cross_target=""                        # --target <triple>: another machine to build for (WP78, WP79)
 cross_sysroot=""                       # --sysroot <dir>: that triple's glibc and headers
@@ -351,6 +374,41 @@ while [ $# -gt 0 ]; do
         *) echo "error: --link-depends takes the absolute path of a .c file, not '${2-}'" >&2; exit 2 ;;
       esac
       link_depends="$2"; shift 2 ;;
+    --link-include|--link-define)
+      [ ${#link_sources[@]} -gt 0 ] || [ -n "$link_depends" ] || { echo "error: $1 follows the --link-source or --link-depends it is for" >&2; exit 2; }
+      if [ "$1" = --link-include ]; then
+        case "${2-}" in
+          /*) [ -d "$2" ] || { echo "error: --link-include: $2 is not a directory" >&2; exit 2; } ;;
+          *) echo "error: --link-include takes the absolute path of a directory, not '${2-}'" >&2; exit 2 ;;
+        esac
+        link_flags+=("-I$2")
+      else
+        [[ "${2-}" =~ ^[A-Za-z_][A-Za-z0-9_]*(=.*)?$ ]] || { echo "error: --link-define takes NAME or NAME=VALUE, not '${2-}'" >&2; exit 2; }
+        link_flags+=("-D$2")
+      fi
+      link_flag_of+=(${#link_sources[@]}); shift 2 ;;
+    --link-dir)
+      case "${2-}" in
+        /*) [ -d "$2" ] || { echo "error: --link-dir: $2 is not a directory" >&2; exit 2; } ;;
+        *) echo "error: --link-dir takes the absolute path of a directory, not '${2-}'" >&2; exit 2 ;;
+      esac
+      link_dirs+=("-L$2"); shift 2 ;;
+    --link-prebuilt)
+      case "${2-}" in
+        /*.a|/*.o) [ -f "$2" ] || { echo "error: --link-prebuilt: $2 is not a file" >&2; exit 2; } ;;
+        *) echo "error: --link-prebuilt takes the absolute path of a .a or .o file, not '${2-}'" >&2; exit 2 ;;
+      esac
+      link_prebuilt+=("$2"); shift 2 ;;
+    --link-framework)
+      [[ "${2-}" =~ ^[A-Za-z0-9_][A-Za-z0-9_.+-]*$ ]] || { echo "error: --link-framework takes a framework name of letters, digits, _ . + and -, not '${2-}'" >&2; exit 2; }
+      link_frameworks+=(-framework "$2"); shift 2 ;;
+    --link-rpath)
+      # shellcheck disable=SC2016 # $ORIGIN is the loader's word, not the shell's
+      case "${2-}" in
+        /*|'$ORIGIN'|'$ORIGIN/'*) ;;
+        *) echo "error: --link-rpath takes \$ORIGIN, a path under \$ORIGIN/ or an absolute path, not '${2-}'" >&2; exit 2 ;;
+      esac
+      link_rpaths+=("$2"); shift 2 ;;
     --pgo-generate) pgo=(-fprofile-generate); shift ;;
     --pgo-use)
       [ -f "$2" ] || { echo "error: --pgo-use: profile '$2' not found (run the instrumented binary, then llvm-profdata merge)" >&2; exit 2; }
@@ -966,9 +1024,10 @@ esac
 # not list a file an assembler `.incbin` reads, nor a header that would shadow
 # a listed one if it appeared later (docs/security/package-link.md, PL-6, PL-10).
 if [ -n "$link_depends" ]; then
+  depends=(${link_flags[@]+"${link_flags[@]}"} -Wno-unused-command-line-argument -M "$link_depends")
   case "$profile" in
-    debug) exec "$CC" "${common[@]}" -Wno-unused-command-line-argument -M "$link_depends" ;;
-    speed|size) exec "$CC" "${common[@]}" "${optimise[@]}" -Wno-unused-command-line-argument -M "$link_depends" ;;
+    debug) exec "$CC" "${common[@]}" "${depends[@]}" ;;
+    speed|size) exec "$CC" "${common[@]}" "${optimise[@]}" "${depends[@]}" ;;
     *) echo "error: --link-depends takes the debug, speed and size profiles, not '$profile'" >&2; exit 2 ;;
   esac
 fi
@@ -1366,12 +1425,54 @@ case "$profile" in debug|speed|size) sqlite_objects "${native_compile[@]}"; gfx_
 # A package's own C sources join the inputs here, after the runtime's halves
 # and SQLite were decided from the IR alone, so a source can neither stand in
 # for runtime.c nor be taken for one of its siblings. clang compiles each by
-# its .c name on the one link line, with the profile's flags.
-if [ ${#link_libs[@]} -gt 0 ] || [ ${#link_sources[@]} -gt 0 ]; then
+# its .c name on the one link line, with the profile's flags, unless it has a
+# --link-include or --link-define: those are one package's, and a flag on the
+# link line is every input's, so such a source is compiled here on its own.
+# The files a package ships built follow, then where to look and what for.
+if [ $((${#link_libs[@]} + ${#link_sources[@]} + ${#link_dirs[@]} + ${#link_prebuilt[@]} + ${#link_frameworks[@]} + ${#link_rpaths[@]})) -gt 0 ]; then
   case "$profile" in
-    debug|speed|size) inputs+=(${link_sources[@]+"${link_sources[@]}"}) ;;
-    *) echo "error: --link-lib and --link-source take the debug, speed and size profiles, not '$profile'" >&2; exit 2 ;;
+    debug|speed|size) ;;
+    *) echo "error: --link-lib, --link-source, --link-dir, --link-prebuilt, --link-framework and --link-rpath take the debug, speed and size profiles, not '$profile'" >&2; exit 2 ;;
   esac
+  link_darwin="$darwin"
+  if [ -z "$cross_target" ] && [ "$(uname -s)" = Darwin ]; then link_darwin=1; fi
+  if [ ${#link_frameworks[@]} -gt 0 ] && [ "$link_darwin" = 0 ]; then
+    echo "error: --link-framework takes a macOS link" >&2; exit 2
+  fi
+  if [ ${#link_rpaths[@]} -gt 0 ] && [ "$windows" = 1 ]; then
+    echo "error: --link-rpath: a Windows binary has no run path" >&2; exit 2
+  fi
+  source_compile=("${compile[@]}")
+  if [ -n "$lib" ]; then source_compile=("${native_compile[@]}"); fi
+  for ((n = 0; n < ${#link_sources[@]}; n++)); do
+    own=()
+    for ((i = 0; i < ${#link_flags[@]}; i++)); do
+      if [ "${link_flag_of[$i]}" = $((n + 1)) ]; then own+=("${link_flags[$i]}"); fi
+    done
+    if [ ${#own[@]} = 0 ]; then inputs+=("${link_sources[$n]}"); continue; fi
+    make_work
+    "$CC" "${source_compile[@]}" "${own[@]}" -c "${link_sources[$n]}" -o "$work/link$n.o" &
+    pids+=("$!")
+    inputs+=("$work/link$n.o")
+    # As for the runtime's objects above: clang does not run dsymutil for these.
+    # A static library is no linked image, and a shared one asks for its own.
+    if [ "$debug" = 1 ] && [ -z "$lib" ] && [ "$(uname -s)" = Darwin ]; then dsym=1; fi
+  done
+  join_jobs || { echo "error: a --link-source did not compile" >&2; exit 1; }
+  # Every object goes before every archive: GNU ld takes from an archive only
+  # what an input before it asked for.
+  for i in ${link_prebuilt[@]+"${link_prebuilt[@]}"}; do
+    case "$i" in *.a) ;; *) inputs+=("$i") ;; esac
+  done
+  for i in ${link_prebuilt[@]+"${link_prebuilt[@]}"}; do
+    case "$i" in *.a) inputs+=("$i") ;; esac
+  done
+  link_libs=(${link_dirs[@]+"${link_dirs[@]}"} ${link_libs[@]+"${link_libs[@]}"} ${link_frameworks[@]+"${link_frameworks[@]}"})
+  for i in ${link_rpaths[@]+"${link_rpaths[@]}"}; do
+    # shellcheck disable=SC2016 # $ORIGIN is the loader's word, not the shell's
+    if [ "$link_darwin" = 1 ]; then i="${i/#'$ORIGIN'/@loader_path}"; fi
+    link_libs+=(-Xlinker -rpath -Xlinker "$i")
+  done
 fi
 # --lib: one object holding every input, with nothing global but the names on
 # `$work/keep`, then an archive of it or a shared object linked from it.

@@ -811,7 +811,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…: `nish.link` is an object whose `libraries` and `sources` are arrays of strings, and only the root package's may grant a dependency's under `dependencies`
+…: `nish.link` is an object whose `pkgConfig`, `libraries`, `libraryDirs`, `frameworks`, `rpath`, `sources`, `includeDirs`, `defines`, `staticLibraries` and `objects` are arrays of strings, and only the root package's may grant a dependency's under `dependencies`
 ```
 
 ## NL3060
@@ -819,7 +819,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…: a `nish.link` library is a name `-l` takes, of letters, digits, `_`, `.`, `+` and `-` and not starting with `-`, and a source is a `.c` file inside the package, by its path relative to `package.json`
+…: each `nish.link` entry is checked before a compiler or a linker sees it, and one this build cannot take is refused, not skipped
 ```
 
 ## NL3061
