@@ -1,0 +1,1 @@
+main.ts:39:14: error: A `Queue` opened from `dev` cannot outlive it, and here it would: `dev` closes at the end of its block, on line 40. Open both in one block, borrow the lender as a parameter, or move both into one handle class that declares the lender's field first

@@ -248,6 +248,7 @@ const WRITES_MLDSA = [
   "tests/link/net_relay_bad_stats/main.ts",
   "tests/link/net_relay_f64/main.ts",
   "tests/link/net_relay_forged/main.ts",
+  "tests/link/net_relay_no_poll/main.ts",
   "tests/link/net_relay_soak/main.ts",
   "tests/link/net_serve/main.ts",
   "tests/link/net_serve_burst/main.ts",
