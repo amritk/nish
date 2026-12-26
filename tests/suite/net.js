@@ -2763,7 +2763,13 @@ export const netTlsTcpSections = async () => {
         "      if (false) {",
         0,
       ],
-      ["postgres-async", "pgAsyncStartup", "      if (end > toI32(out.length)) {", "      if (false) {", 0],
+      [
+        "postgres-async",
+        "pgAsyncStartup",
+        "while (sent >= 0 && sent < toI32(out.length)) {",
+        "while (sent >= 0) {",
+        0,
+      ],
       ["postgres-async", "pgAsyncStartup", "at >= 0 && at < toI32(input.length) ?", "at >= 0 ?", 0],
       ["postgres-async", "pgAsyncDrain", "if (toI32(pool.wakeBytes.length) >= 8) {", "if (w >= 0) {", 0],
       [
@@ -3873,6 +3879,99 @@ export const netStartupSections = () => {
           r.status === 0 && r.stdout === p.starved,
           shown(r)
         )
+      }
+    }
+
+    // A pool's handshakes compute in memory the pool keeps, so key material left
+    // behind would last as long as the pool. `roots` are the functions that wipe
+    // it and how many volatile stores each must reach after `opt -O2`, a callee
+    // counted once for each call: a wipe removed or weakened, here or by the
+    // optimiser, lowers a count, and one added raises it.
+    if (!only || "std_postgres_async".includes(only)) {
+      if (has("opt")) {
+        const dir = path.join(buildDir, "link", "std_postgres_async.wipes")
+        fs.rmSync(dir, { recursive: true, force: true })
+        fs.mkdirSync(dir, { recursive: true })
+        const program = path.join(linkDir, "std_postgres_async_reconnect", "main.ts")
+        const emitted = spawnNish(withAllowPanics(NISH, [program, "-o", dir + path.sep]), {
+          cwd: root,
+          encoding: "utf8",
+        })
+        const bodies = new Map()
+        let failure = emitted.status === 0 ? "" : shown(emitted)
+        for (const module of failure === "" ? ["postgres.ll", "postgres-async.ll"] : []) {
+          const optimised = spawnSync(
+            "opt",
+            ["-O2", "-S", "-mtriple=x86_64-unknown-linux-gnu", path.join(dir, module)],
+            { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
+          )
+          failure += optimised.status === 0 ? "" : optimised.stderr
+          for (const m of optimised.stdout.matchAll(/^define [^\n]*?@"?([\w.$]+)"?\([\s\S]*?\n\}/gm)) {
+            bodies.set(m[1], m[0])
+          }
+        }
+        // As `nish/crypto/hmac` does: every computation keyed by the password lies
+        // between the two halves of the pair, read before `opt` can inline it.
+        const proveBody =
+          failure === ""
+            ? (/^define [^\n]*@nish\.PgScramScratch\.prove\([\s\S]*?\n\}/m.exec(
+                fs.readFileSync(path.join(dir, "postgres.ll"), "utf8")
+              )?.[0] ?? "")
+            : ""
+        const calls = [...proveBody.matchAll(/call [^\n]*?@"?(nish\.[\w.$]+)"?\(/g)].map((m) => m[1])
+        const keyed = [".pgScramKey", ".derive", ".sign"].map((end) =>
+          calls.findIndex((name) => name.endsWith(end))
+        )
+        check(
+          "std_postgres_async: PgScramScratch.prove computes between ditEnter and ditLeave",
+          calls[0] === "nish.ditEnter" && keyed.every((at) => at > 0 && at < calls.indexOf("nish.ditLeave")),
+          failure || `prove calls: ${calls.join(", ")}`
+        )
+        // The counts below cannot see a wipe that only one way out of the connect
+        // reaches: the wipes of the signature and the raw nonce belong to the block
+        // the awaited handshake returns to, before it branches on whether it worked.
+        const dialBody =
+          failure === ""
+            ? (/^define [^\n]*@nish\.pgAsyncDial\.resume\([\s\S]*?\n\}/m.exec(
+                fs.readFileSync(path.join(dir, "postgres-async.ll"), "utf8")
+              )?.[0] ?? "")
+            : ""
+        const settled =
+          /@nish\.pgAsyncStartup\.resume\([\s\S]*?\nawait\.ready[\w.]*:([\s\S]*?)\n\s*br /.exec(
+            dialBody
+          )?.[1] ?? ""
+        const settledWipes = (settled.match(/call void @"?nish\.wipe\$/g) ?? []).length
+        check(
+          "std_postgres_async: a connect wipes the signature and the raw nonce whether or not its handshake worked",
+          settledWipes === 2,
+          failure || `${settledWipes} wipes before the branch, want 2:\n${settled}`
+        )
+        // None of these functions recurses.
+        const wipesUnder = (symbol) => {
+          const body = bodies.get(symbol) ?? ""
+          let count = (body.match(/call void @llvm\.memset[^\n]*i1 true\)|call void @nish_wipe\(/g) ?? [])
+            .length
+          for (const m of body.matchAll(/call [^\n]*?@"?(nish\.(?:Pg|pg)[\w.$]+)"?\(/g)) {
+            count += wipesUnder(m[1])
+          }
+          return count
+        }
+        const roots = [
+          ["nish.PgScramScratch.prove", 17],
+          ["nish.PgHandshake.step", 20],
+          ["nish.pgAsyncConnect.resume", 24],
+        ]
+        const wrong = roots.filter(([symbol, want]) => wipesUnder(symbol) !== want)
+        check(
+          "std_postgres_async: the wipes survive opt -O2 (the hashers, the keys, the pads, the proof, the signature and the raw nonce)",
+          failure === "" && wrong.length === 0,
+          failure ||
+            wrong
+              .map(([symbol, want]) => `${symbol}: ${wipesUnder(symbol)} volatile wipes, want ${want}`)
+              .join("\n")
+        )
+      } else {
+        skip("std_postgres_async: no opt to show the wipes survive -O2")
       }
     }
   }
