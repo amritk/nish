@@ -7944,10 +7944,7 @@ export const main = (): i32 => {
         const farRan = spawnSync(farBin, [], { encoding: "utf8" })
         check(
           "package-link: a header and a shared library in a directory outside the package are found by the link, and the library by `rpath` when the binary starts",
-          far.startsWith("..") &&
-            farBuilt.status === 0 &&
-            farRan.status === 0 &&
-            farRan.stdout === "7 8\n",
+          far.startsWith("..") && farBuilt.status === 0 && farRan.status === 0 && farRan.stdout === "7 8\n",
           `${keysShown(farBuilt)}${keysShown(farRan)}`
         )
       }

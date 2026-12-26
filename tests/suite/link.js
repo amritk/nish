@@ -1059,12 +1059,7 @@ exec "${path.join(shims, "recording-cc")}" "$@"
         )
         return { ...ran, dsym: fs.readFileSync(dsymCalls, "utf8") }
       }
-      const framed = packaged("package-program", [
-        "--link-framework",
-        "Cocoa",
-        "--link-rpath",
-        "$ORIGIN/lib",
-      ])
+      const framed = packaged("package-program", ["--link-framework", "Cocoa", "--link-rpath", "$ORIGIN/lib"])
       const framedLink = framed.argvs.filter((a) => !a.includes("-c")).map((a) => a.join(" "))
       check(
         "cross_link: scripts/build.sh on macOS hands the link a package's framework, and its run path from @loader_path",
