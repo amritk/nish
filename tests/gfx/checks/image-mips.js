@@ -31,8 +31,8 @@ const levelsWorld = (createImages) => {
       const id = textures.push(`${size.join("x")} levels ${mipLevelCount} usage ${usage}`) - 1
       return {
         id,
-        createView: ({ dimension, baseMipLevel, mipLevelCount, baseArrayLayer, arrayLayerCount }) =>
-          dimension === "2d" && mipLevelCount === 1 && arrayLayerCount === 1
+        createView: ({ dimension, baseMipLevel, mipLevelCount: levels, baseArrayLayer, arrayLayerCount }) =>
+          dimension === "2d" && levels === 1 && arrayLayerCount === 1
             ? `${id}.${baseArrayLayer}.${baseMipLevel}`
             : `${dimension} of ${id} from ${baseMipLevel}`,
         destroy: () => undefined,
@@ -110,7 +110,7 @@ const pageRun = (createImages, check) => {
   )
   check("gfx image-mips: a frame with no write yet draws no level", w.frame() === "")
   const write = (image, layer, x, y, width, height, bytes) =>
-    w.images.write(image, layer, x, y, width, height, 0, bytes)
+    w.images.write(0, 0, bytes, image, layer, x, y, width, height)
   write(1, 1, 0, 0, 5, 3, 60)
   check(
     "gfx image-mips: a write draws its own layer's levels and no other, each from the one above it",

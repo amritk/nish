@@ -29,8 +29,9 @@
  * An image also holds smaller copies of itself, each half the size of the one
  * before, down to 1 by 1. The GPU makes them from what was written, and both
  * samplers read the ones that fit the size a picture is drawn at, so it does
- * not shimmer in the distance. They cost a third more memory and
- * `GfxImageDesc.mips` turns them off, as an atlas of separate pictures wants.
+ * not shimmer in the distance. They cost a third more memory, up to twice as
+ * much for an image one pixel high or wide, and `GfxImageDesc.mips` turns them
+ * off, as an atlas of separate pictures wants.
  *
  * Pixels are rows from the top, 4 bytes a pixel, red, green, blue, alpha, or
  * 1 for `GFX_FORMAT_R8`. They go straight to the GPU and are the caller's
@@ -100,9 +101,10 @@ export class GfxImageDesc {
   format: i32
   /**
    * Whether it holds smaller copies of itself for a draw far away or at a
-   * slant, a third more memory. True by default. Turn it off for an atlas,
-   * whose neighbours would run together in the copies, and for an image only
-   * ever drawn at its own size or larger.
+   * slant: a third more memory or, in a long thin image, up to twice as much.
+   * True by default. Turn it off for an atlas, whose neighbours would run
+   * together in the copies, and for an image only ever drawn at its own size
+   * or larger.
    */
   mips: boolean
 
@@ -165,7 +167,8 @@ export const gfxImage = (desc: GfxImageDesc): i32 => {
     return -1
   }
   const bytes: f64 =
-    GFX_PASS_STATE[GFX_PASS_IMAGE_BYTES_AT] + layerPixels(width, height, mips) * toF64(layers) * toF64(pixelBytes)
+    GFX_PASS_STATE[GFX_PASS_IMAGE_BYTES_AT] +
+    layerPixels(width, height, mips) * toF64(layers) * toF64(pixelBytes)
   if (bytes > toF64(GFX_MAX_IMAGE_BYTES)) {
     return -1
   }
