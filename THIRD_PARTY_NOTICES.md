@@ -985,6 +985,15 @@ against, so a modified copy is caught.
 `rfcs/rfc3629.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc3629.txt>, notices intact.
 
+`rfcs/rfc3987.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc3987.txt>, notices intact.
+
+`rfcs/rfc4122.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc4122.txt>, notices intact.
+
+`rfcs/rfc6570.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc6570.txt>, notices intact.
+
 | RFC | Title | Stream | Copyright |
 | --- | --- | --- | --- |
 | 2046 | Multipurpose Internet Mail Extensions (MIME) Part Two: Media Types | IETF | none printed; published in 1996, before the IETF Trust |
@@ -1011,6 +1020,9 @@ against, so a modified copy is caught.
 | 9110 | HTTP Semantics | IETF | © 2022 IETF Trust and the persons identified as the document authors |
 | 9964 | ML-DSA for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE) | IETF | © 2026 IETF Trust and the persons identified as the document authors |
 | 3629 | UTF-8, a transformation format of ISO 10646 | IETF | © The Internet Society (2003) |
+| 3987 | Internationalized Resource Identifiers (IRIs) | IETF | © The Internet Society (2005) |
+| 4122 | A Universally Unique IDentifier (UUID) URN Namespace | IETF | © The Internet Society (2005) |
+| 6570 | URI Template | IETF | © 2012 IETF Trust and the persons identified as the document authors |
 
 They are redistributed under BCP 78 and the IETF Trust's Legal Provisions
 Relating to IETF Documents (<https://trustee.ietf.org/license-info>), §3.c.i:
@@ -1057,6 +1069,12 @@ from IETF RFC 3629; please reproduce this note if possible. Like RFC 3986, 4231
 and 4648, it was published before the IETF Trust's Legal Provisions and carries
 The Internet Society's notice, so its excerpts rely on §3.c.iii alone.
 
+Portions of the json-format contracts, specs and tests are likewise derived from
+IETF RFC 3339, 3986, 3987, 4122 and 6570; please reproduce this note if
+possible. Like RFC 3986, 4231 and 4648, RFC 3339, 3987 and 4122 were published
+before the IETF Trust's Legal Provisions and carry The Internet Society's
+notice, so their excerpts rely on §3.c.iii alone.
+
 `.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6901,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9110,9636,9964}.xml` are the `<reference>`
 elements kramdown-rfc fetched from the IETF BibXML Service
 (<https://bib.ietf.org/>), kept unedited so `scripts/build-spec.sh` builds
@@ -1069,6 +1087,15 @@ RFC 9000 from the IETF BibXML Service, kept unedited.
 
 `.refcache/reference.RFC.3629.xml` is the same: the `<reference>` element for
 RFC 3629 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.3987.xml` is the same: the `<reference>` element for
+RFC 3987 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.4122.xml` is the same: the `<reference>` element for
+RFC 4122 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.6570.xml` is the same: the `<reference>` element for
+RFC 6570 from the IETF BibXML Service, kept unedited.
 
 ## Public-domain algorithms
 

@@ -1,0 +1,6259 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc6570-json-format-uri-template",
+  "source": {
+    "title": "RFC 6570 URI Templates for nish/json-format",
+    "main": "rfc6570-json-format-uri-template",
+    "sha256": "7ad708d1fc23d555ed1ea1fc7bf4da8e6477c86a63b438c1c136f4c1fe34f88b"
+  },
+  "sources": [
+    {
+      "id": "rfc6570-json-format-uri-template",
+      "path": "../specs/rfc6570-json-format-uri-template.xml"
+    },
+    {
+      "id": "rfc6570",
+      "rfc": 6570,
+      "path": "../rfcs/rfc6570.txt",
+      "file": "rfcs/rfc6570.txt",
+      "sha256": "c7b8c79f432821e867fafb1127080545202994c156405ae89cbae42ec0c66810"
+    }
+  ],
+  "target": {
+    "module": "nish/json-format"
+  },
+  "requirements": [
+    {
+      "id": "R-TEMPLATE",
+      "source": "rfc6570",
+      "section": "2",
+      "level": "DEFINITION",
+      "quote": "URI-Template = *( literals / expression )"
+    },
+    {
+      "id": "R-ANSWER",
+      "section": "3",
+      "level": "MUST",
+      "quote": "isUriTemplate MUST answer true when the whole string matches the URI-Template rule, and false for every other string."
+    },
+    {
+      "id": "R-LITERALS",
+      "source": "rfc6570",
+      "section": "2.1",
+      "level": "DEFINITION",
+      "quote": "literals = %x21 / %x23-24 / %x26 / %x28-3B / %x3D / %x3F-5B / %x5D / %x5F / %x61-7A / %x7E / ucschar / iprivate / pct-encoded"
+    },
+    {
+      "id": "R-RANGES",
+      "section": "4",
+      "level": "MUST",
+      "quote": "The ucschar and iprivate ranges are RFC 3987's; a character past ASCII of neither MUST be answered false."
+    },
+    {
+      "id": "R-EXPRESSION",
+      "source": "rfc6570",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "expression = \"{\" [ operator ] variable-list \"}\""
+    },
+    {
+      "id": "R-OPERATOR",
+      "source": "rfc6570",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "operator = op-level2 / op-level3 / op-reserve"
+    },
+    {
+      "id": "R-OP-LEVEL2",
+      "source": "rfc6570",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "op-level2 = \"+\" / \"#\""
+    },
+    {
+      "id": "R-OP-LEVEL3",
+      "source": "rfc6570",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "op-level3 = \".\" / \"/\" / \";\" / \"?\" / \"&\""
+    },
+    {
+      "id": "R-OP-RESERVE",
+      "source": "rfc6570",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "op-reserve = \"=\" / \",\" / \"!\" / \"@\" / \"|\""
+    },
+    {
+      "id": "R-NO-DOLLAR",
+      "source": "rfc6570",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "The expression syntax specifically excludes use of the dollar (\"$\") and parentheses [\"(\" and \")\"] characters"
+    },
+    {
+      "id": "R-LIST",
+      "source": "rfc6570",
+      "section": "2.3",
+      "level": "DEFINITION",
+      "quote": "variable-list = varspec *( \",\" varspec )"
+    },
+    {
+      "id": "R-VARNAME",
+      "source": "rfc6570",
+      "section": "2.3",
+      "level": "DEFINITION",
+      "quote": "varname = varchar *( [\".\"] varchar )"
+    },
+    {
+      "id": "R-VARCHAR",
+      "source": "rfc6570",
+      "section": "2.3",
+      "level": "DEFINITION",
+      "quote": "varchar = ALPHA / DIGIT / \"_\" / pct-encoded"
+    },
+    {
+      "id": "R-MODIFIER",
+      "source": "rfc6570",
+      "section": "2.4",
+      "level": "DEFINITION",
+      "quote": "modifier-level4 = prefix / explode"
+    },
+    {
+      "id": "R-PREFIX",
+      "source": "rfc6570",
+      "section": "2.4.1",
+      "level": "DEFINITION",
+      "quote": "prefix = \":\" max-length"
+    },
+    {
+      "id": "R-MAX-LENGTH",
+      "source": "rfc6570",
+      "section": "2.4.1",
+      "level": "DEFINITION",
+      "quote": "max-length = %x31-39 0*3DIGIT"
+    },
+    {
+      "id": "R-EXPLODE",
+      "source": "rfc6570",
+      "section": "2.4.2",
+      "level": "DEFINITION",
+      "quote": "explode = \"*\""
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "isUriTemplate",
+      "params": [
+        {
+          "name": "s",
+          "type": "string"
+        }
+      ],
+      "returns": "bool"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-01",
+      "title": "§1.2: a level 1 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{var}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{var}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-02",
+      "title": "§1.2: a level 1 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{hello}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{hello}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-03",
+      "title": "§1.2: a level 2 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{+var}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{+var}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-04",
+      "title": "§1.2: a level 2 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{+hello}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{+hello}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-05",
+      "title": "§1.2: a level 2 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{+path}/here\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{+path}/here"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-06",
+      "title": "§1.2: a level 2 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"here?ref={+path}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "here?ref={+path}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-07",
+      "title": "§1.2: a level 2 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"X{#var}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "X{#var}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-08",
+      "title": "§1.2: a level 2 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"X{#hello}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "X{#hello}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-09",
+      "title": "§1.2: a level 3 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-EXPRESSION", "R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"map?{x,y}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "map?{x,y}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-10",
+      "title": "§1.2: a level 3 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-EXPRESSION", "R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{x,hello,y}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{x,hello,y}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-11",
+      "title": "§1.2: a level 3 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2", "R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{+x,hello,y}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{+x,hello,y}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-12",
+      "title": "§1.2: a level 3 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2", "R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{+path,x}/here\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{+path,x}/here"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-13",
+      "title": "§1.2: a level 3 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2", "R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{#x,hello,y}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{#x,hello,y}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-14",
+      "title": "§1.2: a level 3 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2", "R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{#path,x}/here\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{#path,x}/here"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-15",
+      "title": "§1.2: a level 3 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"X{.var}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "X{.var}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-16",
+      "title": "§1.2: a level 3 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"X{.x,y}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "X{.x,y}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-17",
+      "title": "§1.2: a level 3 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{/var}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{/var}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-18",
+      "title": "§1.2: a level 3 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{/var,x}/here\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{/var,x}/here"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-19",
+      "title": "§1.2: a level 3 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{;x,y}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{;x,y}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-20",
+      "title": "§1.2: a level 3 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{;x,y,empty}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{;x,y,empty}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-21",
+      "title": "§1.2: a level 3 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{?x,y}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{?x,y}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-22",
+      "title": "§1.2: a level 3 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{?x,y,empty}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{?x,y,empty}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-23",
+      "title": "§1.2: a level 3 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"?fixed=yes{&x}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "?fixed=yes{&x}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-24",
+      "title": "§1.2: a level 3 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{&x,y,empty}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{&x,y,empty}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-25",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-EXPRESSION", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{var:3}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{var:3}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-26",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-EXPRESSION", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{var:30}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{var:30}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-27",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{list}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{list}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-28",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-EXPRESSION", "R-EXPLODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{list*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{list*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-29",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{keys}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{keys}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-30",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-EXPRESSION", "R-EXPLODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{keys*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{keys*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-31",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{+path:6}/here\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{+path:6}/here"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-32",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{+list}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{+list}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-33",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2", "R-EXPLODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{+list*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{+list*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-34",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{+keys}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{+keys}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-35",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2", "R-EXPLODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{+keys*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{+keys*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-36",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{#path:6}/here\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{#path:6}/here"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-37",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{#list}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{#list}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-38",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2", "R-EXPLODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{#list*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{#list*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-39",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{#keys}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{#keys}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-40",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL2", "R-EXPLODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{#keys*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{#keys*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-41",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"X{.var:3}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "X{.var:3}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-42",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"X{.list}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "X{.list}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-43",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-EXPLODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"X{.list*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "X{.list*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-44",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"X{.keys}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "X{.keys}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-45",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-EXPLODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"X{.keys*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "X{.keys*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-46",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-LIST", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{/var:1,var}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{/var:1,var}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-47",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{/list}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{/list}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-48",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-EXPLODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{/list*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{/list*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-49",
+      "title": "§1.2: a level 4 template",
+      "covers": [
+        "R-TEMPLATE",
+        "R-ANSWER",
+        "R-OP-LEVEL3",
+        "R-LIST",
+        "R-PREFIX",
+        "R-EXPLODE"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{/list*,path:4}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{/list*,path:4}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-50",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{/keys}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{/keys}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-51",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-EXPLODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{/keys*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{/keys*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-52",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{;hello:5}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{;hello:5}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-53",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{;list}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{;list}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-54",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-EXPLODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{;list*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{;list*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-55",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{;keys}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{;keys}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-56",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-EXPLODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{;keys*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{;keys*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-57",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{?var:3}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{?var:3}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-58",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{?list}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{?list}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-59",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-EXPLODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{?list*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{?list*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-60",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{?keys}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{?keys}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-61",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-EXPLODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{?keys*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{?keys*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-62",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{&var:3}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{&var:3}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-63",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{&list}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{&list}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-64",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-EXPLODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{&list*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{&list*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-65",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{&keys}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{&keys}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-66",
+      "title": "§1.2: a level 4 template",
+      "covers": ["R-TEMPLATE", "R-ANSWER", "R-OP-LEVEL3", "R-EXPLODE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{&keys*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{&keys*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-NUMBER",
+      "title": "§1.1: an example template",
+      "covers": ["R-TEMPLATE", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"http://www.example.com/foo{?query,number}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "http://www.example.com/foo{?query,number}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-USER",
+      "title": "§1.1: an example template",
+      "covers": ["R-TEMPLATE", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"http://example.com/~{username}/\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "http://example.com/~{username}/"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-DICTIONARY",
+      "title": "§1.1: an example template",
+      "covers": ["R-TEMPLATE", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"http://example.com/dictionary/{term:1}/{term}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "http://example.com/dictionary/{term:1}/{term}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-SEARCH",
+      "title": "§1.1: an example template",
+      "covers": ["R-TEMPLATE", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"http://example.com/search{?q,lang}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "http://example.com/search{?q,lang}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-MAPPER",
+      "title": "§2.4.2: an example template",
+      "covers": ["R-TEMPLATE", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"/mapper{?address*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "/mapper{?address*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-FIND",
+      "title": "§2.4.2: an example template",
+      "covers": ["R-TEMPLATE", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"find{?year*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "find{?year*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-WWW",
+      "title": "§2.4.2: an example template",
+      "covers": ["R-TEMPLATE", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"www{.dom*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "www{.dom*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXAMPLE-SEMI",
+      "title": "§2.4.1: an example template",
+      "covers": ["R-TEMPLATE", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{semi:2}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{semi:2}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EMPTY",
+      "title": "the empty template",
+      "covers": ["R-TEMPLATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": ""
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NO-EXPRESSION",
+      "title": "literals alone",
+      "covers": ["R-TEMPLATE", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"http://example.com/\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "http://example.com/"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TWO",
+      "title": "two expressions with nothing between",
+      "covers": ["R-TEMPLATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a}{b}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a}{b}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-21",
+      "title": "character 0x21 as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a!b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a!b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-22",
+      "title": "character 0x22 as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a\\\"b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a\"b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-23",
+      "title": "character 0x23 as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a#b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a#b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-24",
+      "title": "character 0x24 as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a$b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a$b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-25",
+      "title": "character 0x25 as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a%\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a%"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-26",
+      "title": "character 0x26 as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a&b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a&b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-27",
+      "title": "character 0x27 as a literal, which §2.1 leaves out",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a\\u0027b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a'b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-28",
+      "title": "character 0x28 as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a(b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a(b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-29",
+      "title": "character 0x29 as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a)b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a)b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-2A",
+      "title": "character 0x2a as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a*b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a*b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-2B",
+      "title": "character 0x2b as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a+b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a+b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-2C",
+      "title": "character 0x2c as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a,b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a,b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-2D",
+      "title": "character 0x2d as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a-b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a-b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-2E",
+      "title": "character 0x2e as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a.b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a.b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-2F",
+      "title": "character 0x2f as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a/b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a/b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-30",
+      "title": "character 0x30 as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a0b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a0b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-39",
+      "title": "character 0x39 as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a9b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a9b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-3A",
+      "title": "character 0x3a as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a:b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a:b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-3B",
+      "title": "character 0x3b as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a;b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a;b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-3C",
+      "title": "character 0x3c as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a<b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a<b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-3D",
+      "title": "character 0x3d as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a=b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a=b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-3E",
+      "title": "character 0x3e as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a>b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a>b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-3F",
+      "title": "character 0x3f as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a?b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a?b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-40",
+      "title": "character 0x40 as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a@b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a@b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-41",
+      "title": "character 0x41 as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"aAb\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "aAb"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-5A",
+      "title": "character 0x5a as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"aZb\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "aZb"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-5B",
+      "title": "character 0x5b as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a[b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a[b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-5C",
+      "title": "character 0x5c as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a\\\\b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a\\b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-5D",
+      "title": "character 0x5d as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a]b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a]b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-5E",
+      "title": "character 0x5e as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a^b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a^b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-5F",
+      "title": "character 0x5f as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a_b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a_b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-60",
+      "title": "character 0x60 as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a\\u0060b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a`b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-61",
+      "title": "character 0x61 as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"aab\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "aab"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-7A",
+      "title": "character 0x7a as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"azb\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "azb"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-7B",
+      "title": "an opening brace and nothing after",
+      "covers": ["R-LITERALS", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a{\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a{"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-7C",
+      "title": "character 0x7c as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a\\u007cb\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a|b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-7D",
+      "title": "character 0x7d as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a}b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a}b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHAR-7E",
+      "title": "character 0x7e as a literal",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a~b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a~b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SPACE",
+      "title": "a space",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PCT",
+      "title": "two percent-encodings",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"%2F%aF\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "%2F%aF"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PCT-ONE",
+      "title": "a percent sign without two hexadecimal digits after it",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"%2\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "%2"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PCT-G",
+      "title": "a percent sign without two hexadecimal digits after it",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"%2G\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "%2G"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PCT-G-FIRST",
+      "title": "a percent sign without two hexadecimal digits after it",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"%G2\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "%G2"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PCT-BRACE",
+      "title": "a percent sign without two hexadecimal digits after it",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"%{a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "%{a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PCT-BRACE-ONE",
+      "title": "a percent sign without two hexadecimal digits after it",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"%2{a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "%2{a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXPR-EMPTY",
+      "title": "no variable",
+      "covers": ["R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXPR-OPEN",
+      "title": "no closing brace",
+      "covers": ["R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXPR-OPEN-ALONE",
+      "title": "an opening brace alone",
+      "covers": ["R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXPR-CLOSE",
+      "title": "no opening brace",
+      "covers": ["R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXPR-CLOSE-TWICE",
+      "title": "two closing braces",
+      "covers": ["R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a}}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a}}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXPR-NESTED",
+      "title": "an expression in an expression",
+      "covers": ["R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{{a}}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{{a}}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXPR-NESTED-IN",
+      "title": "an expression after a name",
+      "covers": ["R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a{b}}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a{b}}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXPR-SPACE",
+      "title": "a space before the name",
+      "covers": ["R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{ a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{ a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXPR-SPACE-AFTER",
+      "title": "a space after the name",
+      "covers": ["R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a }\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a }"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXPR-OPEN-LATER",
+      "title": "a second expression that is not closed",
+      "covers": ["R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a}{b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a}{b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXPR-LITERAL-PCT",
+      "title": "a bad literal after an expression",
+      "covers": ["R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a}%4\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a}%4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-ALONE-2B",
+      "title": "the operator 0x2b with no variable",
+      "covers": ["R-OP-LEVEL2", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{+}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{+}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-AFTER-2B",
+      "title": "the operator 0x2b after a name",
+      "covers": ["R-OP-LEVEL2", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a+}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a+}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-23",
+      "title": "the operator 0x23 before a name",
+      "covers": ["R-OP-LEVEL2", "R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{#var}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{#var}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-ALONE-23",
+      "title": "the operator 0x23 with no variable",
+      "covers": ["R-OP-LEVEL2", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{#}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{#}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-AFTER-23",
+      "title": "the operator 0x23 after a name",
+      "covers": ["R-OP-LEVEL2", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a#}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a#}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-2E",
+      "title": "the operator 0x2e before a name",
+      "covers": ["R-OP-LEVEL3", "R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{.var}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{.var}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-ALONE-2E",
+      "title": "the operator 0x2e with no variable",
+      "covers": ["R-OP-LEVEL3", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{.}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{.}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-AFTER-2E",
+      "title": "the operator 0x2e after a name",
+      "covers": ["R-OP-LEVEL3", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a.}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a.}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-ALONE-2F",
+      "title": "the operator 0x2f with no variable",
+      "covers": ["R-OP-LEVEL3", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{/}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{/}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-AFTER-2F",
+      "title": "the operator 0x2f after a name",
+      "covers": ["R-OP-LEVEL3", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a/}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a/}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-3B",
+      "title": "the operator 0x3b before a name",
+      "covers": ["R-OP-LEVEL3", "R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{;var}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{;var}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-ALONE-3B",
+      "title": "the operator 0x3b with no variable",
+      "covers": ["R-OP-LEVEL3", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{;}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{;}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-AFTER-3B",
+      "title": "the operator 0x3b after a name",
+      "covers": ["R-OP-LEVEL3", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a;}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a;}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-3F",
+      "title": "the operator 0x3f before a name",
+      "covers": ["R-OP-LEVEL3", "R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{?var}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{?var}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-ALONE-3F",
+      "title": "the operator 0x3f with no variable",
+      "covers": ["R-OP-LEVEL3", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{?}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{?}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-AFTER-3F",
+      "title": "the operator 0x3f after a name",
+      "covers": ["R-OP-LEVEL3", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a?}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a?}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-26",
+      "title": "the operator 0x26 before a name",
+      "covers": ["R-OP-LEVEL3", "R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{&var}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{&var}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-ALONE-26",
+      "title": "the operator 0x26 with no variable",
+      "covers": ["R-OP-LEVEL3", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{&}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{&}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-AFTER-26",
+      "title": "the operator 0x26 after a name",
+      "covers": ["R-OP-LEVEL3", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a&}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a&}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-3D",
+      "title": "the operator 0x3d before a name",
+      "covers": ["R-OP-RESERVE", "R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{=var}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{=var}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-ALONE-3D",
+      "title": "the operator 0x3d with no variable",
+      "covers": ["R-OP-RESERVE", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{=}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{=}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-AFTER-3D",
+      "title": "the operator 0x3d after a name",
+      "covers": ["R-OP-RESERVE", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a=}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a=}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-2C",
+      "title": "the operator 0x2c before a name",
+      "covers": ["R-OP-RESERVE", "R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{,var}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{,var}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-ALONE-2C",
+      "title": "the operator 0x2c with no variable",
+      "covers": ["R-OP-RESERVE", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{,}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{,}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-21",
+      "title": "the operator 0x21 before a name",
+      "covers": ["R-OP-RESERVE", "R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{!var}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{!var}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-ALONE-21",
+      "title": "the operator 0x21 with no variable",
+      "covers": ["R-OP-RESERVE", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{!}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{!}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-AFTER-21",
+      "title": "the operator 0x21 after a name",
+      "covers": ["R-OP-RESERVE", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a!}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a!}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-40",
+      "title": "the operator 0x40 before a name",
+      "covers": ["R-OP-RESERVE", "R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{@var}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{@var}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-ALONE-40",
+      "title": "the operator 0x40 with no variable",
+      "covers": ["R-OP-RESERVE", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{@}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{@}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-AFTER-40",
+      "title": "the operator 0x40 after a name",
+      "covers": ["R-OP-RESERVE", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a@}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a@}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-7C",
+      "title": "the operator 0x7c before a name",
+      "covers": ["R-OP-RESERVE", "R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{\\u007cvar}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{|var}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-ALONE-7C",
+      "title": "the operator 0x7c with no variable",
+      "covers": ["R-OP-RESERVE", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{\\u007c}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{|}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-AFTER-7C",
+      "title": "the operator 0x7c after a name",
+      "covers": ["R-OP-RESERVE", "R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a\\u007c}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a|}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-TWO",
+      "title": "two operators",
+      "covers": ["R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{+#a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{+#a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-OPEN",
+      "title": "an operator and no closing brace",
+      "covers": ["R-EXPRESSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{+\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{+"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DOLLAR",
+      "title": "a dollar or a parenthesis in an expression",
+      "covers": ["R-NO-DOLLAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{$a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{$a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PAREN",
+      "title": "a dollar or a parenthesis in an expression",
+      "covers": ["R-NO-DOLLAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{(a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{(a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PAREN-CLOSE",
+      "title": "a dollar or a parenthesis in an expression",
+      "covers": ["R-NO-DOLLAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a)}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a)}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DOLLAR-IN",
+      "title": "a dollar or a parenthesis in an expression",
+      "covers": ["R-NO-DOLLAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a$b}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a$b}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-NOT-HYPHEN",
+      "title": "a character that is no operator",
+      "covers": ["R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{-a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{-a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-NOT-TILDE",
+      "title": "a character that is no operator",
+      "covers": ["R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{~a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{~a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-NOT-COLON",
+      "title": "a character that is no operator",
+      "covers": ["R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{:a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{:a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-NOT-STAR",
+      "title": "a character that is no operator",
+      "covers": ["R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{*a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{*a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-NOT-QUOTE",
+      "title": "a character that is no operator",
+      "covers": ["R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{\\u0027a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{'a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-NOT-PERCENT",
+      "title": "a character that is no operator",
+      "covers": ["R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{%a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{%a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-NOT-BRACKET",
+      "title": "a character that is no operator",
+      "covers": ["R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{[a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{[a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-NOT-LT",
+      "title": "a character that is no operator",
+      "covers": ["R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{<a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{<a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "OP-NOT-GT",
+      "title": "a character that is no operator",
+      "covers": ["R-OPERATOR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{>a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{>a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIST-TWO",
+      "title": "two names",
+      "covers": ["R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a,b}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a,b}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIST-THREE",
+      "title": "three names, two with modifiers",
+      "covers": ["R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{+a:1,b*,c}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{+a:1,b*,c}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIST-TRAIL",
+      "title": "a trailing comma",
+      "covers": ["R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a,}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a,}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIST-LEAD-TWO",
+      "title": "a comma after the comma operator",
+      "covers": ["R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{,,a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{,,a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIST-DOUBLE",
+      "title": "nothing between two commas",
+      "covers": ["R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a,,b}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a,,b}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIST-SPACE",
+      "title": "a space after the comma",
+      "covers": ["R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a, b}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a, b}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIST-OP-LATER",
+      "title": "an operator on the second name",
+      "covers": ["R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a,+b}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a,+b}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIST-OPEN",
+      "title": "a comma and no closing brace",
+      "covers": ["R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a,\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a,"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIST-DOT",
+      "title": "a point first in the second name",
+      "covers": ["R-LIST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a,.b}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a,.b}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-ONE",
+      "title": "a name of one character",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-DIGIT",
+      "title": "a name of one digit",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{0}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{0}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-UNDERSCORE",
+      "title": "an underscore alone",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{_}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{_}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-ALL",
+      "title": "the ends of each range of varchar",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{azAZ09_}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{azAZ09_}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-DOTTED",
+      "title": "points between characters",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a.b.c}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a.b.c}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-DOT-TWICE",
+      "title": "two points together",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a..b}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a..b}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-DOT-OP",
+      "title": "a point after the point operator",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{..a}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{..a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-DOT-OP-NAME",
+      "title": "the point operator and a point in the name",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{.a.b}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{.a.b}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-DOT-COMMA",
+      "title": "a point before a comma",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a.,b}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a.,b}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-DOT-STAR",
+      "title": "a point before a modifier",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a.*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a.*}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-PCT",
+      "title": "percent-encodings in a name",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{%20a%2f}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{%20a%2f}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-PCT-ONE",
+      "title": "a percent sign and one digit in a name",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{%2}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{%2}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-PCT-LATER",
+      "title": "a bad percent-encoding after a character",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a%2}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a%2}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-PCT-DOT",
+      "title": "a point between two percent-encodings",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{%41.%42}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{%41.%42}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-HYPHEN",
+      "title": "a hyphen in a name",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a-b}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a-b}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-SLASH",
+      "title": "a slash in a name",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a/b}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a/b}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-AT",
+      "title": "the character before A",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a@b}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a@b}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-BRACKET",
+      "title": "the character after Z",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a[b}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a[b}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-GRAVE",
+      "title": "the character before a",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a\\u0060b}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a`b}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NAME-NON-ASCII",
+      "title": "a letter past ASCII",
+      "covers": ["R-VARNAME", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{é}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{é}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PREFIX-1",
+      "title": "a length of 1",
+      "covers": ["R-MAX-LENGTH", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a:1}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a:1}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PREFIX-9",
+      "title": "a length of 9",
+      "covers": ["R-MAX-LENGTH", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a:9}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a:9}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PREFIX-9999",
+      "title": "the largest length",
+      "covers": ["R-MAX-LENGTH", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a:9999}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a:9999}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PREFIX-1000",
+      "title": "four digits",
+      "covers": ["R-MAX-LENGTH", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a:1000}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a:1000}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PREFIX-10000",
+      "title": "a length of 10000",
+      "covers": ["R-MAX-LENGTH", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a:10000}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a:10000}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PREFIX-0",
+      "title": "a length of 0",
+      "covers": ["R-MAX-LENGTH", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a:0}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a:0}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PREFIX-01",
+      "title": "a leading zero",
+      "covers": ["R-MAX-LENGTH", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a:01}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a:01}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PREFIX-NONE",
+      "title": "no length",
+      "covers": ["R-MAX-LENGTH", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a:}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a:}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PREFIX-LETTER",
+      "title": "a letter for the length",
+      "covers": ["R-MAX-LENGTH", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a:b}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a:b}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PREFIX-LETTER-AFTER",
+      "title": "a letter after the length",
+      "covers": ["R-MAX-LENGTH", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a:1b}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a:1b}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PREFIX-COLON",
+      "title": "two prefixes",
+      "covers": ["R-MAX-LENGTH", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a:1:2}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a:1:2}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PREFIX-NEGATIVE",
+      "title": "a negative length",
+      "covers": ["R-MAX-LENGTH", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a:-1}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a:-1}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PREFIX-COLON-DIGIT",
+      "title": "the character after 9",
+      "covers": ["R-MAX-LENGTH", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a::}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a::}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PREFIX-SLASH-DIGIT",
+      "title": "the character before 0",
+      "covers": ["R-MAX-LENGTH", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a:1/}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a:1/}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PREFIX-OPEN",
+      "title": "no closing brace after a length",
+      "covers": ["R-MAX-LENGTH", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a:1\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a:1"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PREFIX-OPEN-COLON",
+      "title": "the end after the colon",
+      "covers": ["R-MAX-LENGTH", "R-PREFIX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a:\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a:"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXPLODE-ONE",
+      "title": "an explode",
+      "covers": ["R-EXPLODE", "R-MODIFIER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a*}"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXPLODE-TWO",
+      "title": "two explodes",
+      "covers": ["R-EXPLODE", "R-MODIFIER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a**}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a**}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXPLODE-PREFIX",
+      "title": "an explode, then a prefix",
+      "covers": ["R-EXPLODE", "R-MODIFIER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a*:3}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a*:3}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXPLODE-PREFIX-FIRST",
+      "title": "a prefix, then an explode",
+      "covers": ["R-EXPLODE", "R-MODIFIER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a:3*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a:3*}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXPLODE-NAME",
+      "title": "a name after an explode",
+      "covers": ["R-EXPLODE", "R-MODIFIER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a*b}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a*b}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXPLODE-ALONE",
+      "title": "an explode with no name",
+      "covers": ["R-EXPLODE", "R-MODIFIER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{*}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{*}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXPLODE-OPEN",
+      "title": "no closing brace after an explode",
+      "covers": ["R-EXPLODE", "R-MODIFIER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a*\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a*"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-A0",
+      "title": "U+00A0 as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a\\u00a0b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-7FF",
+      "title": "U+07FF as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a߿b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a߿b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-800",
+      "title": "U+0800 as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"aࠀb\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "aࠀb"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-D7FF",
+      "title": "U+D7FF as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a\\ud7ffb\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a퟿b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-E000",
+      "title": "U+E000 as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a\\ue000b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "ab"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-F8FF",
+      "title": "U+F8FF as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a\\uf8ffb\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "ab"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-F900",
+      "title": "U+F900 as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a豈b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a豈b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-FDCF",
+      "title": "U+FDCF as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a﷏b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a﷏b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-FDD0",
+      "title": "U+FDD0 as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a\\ufdd0b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a﷐b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-FDEF",
+      "title": "U+FDEF as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a\\ufdefb\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a﷯b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-FDF0",
+      "title": "U+FDF0 as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"aﷰb\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "aﷰb"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-FFEF",
+      "title": "U+FFEF as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a￯b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a￯b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-FFF0",
+      "title": "U+FFF0 as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a\\ufff0b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a￰b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-FFFD",
+      "title": "U+FFFD as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a\\ufffdb\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a�b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-10000",
+      "title": "U+10000 as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a𐀀b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a𐀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-1FFFD",
+      "title": "U+1FFFD as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a🿽b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a🿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-1FFFE",
+      "title": "U+1FFFE as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a🿾b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a🿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-20000",
+      "title": "U+20000 as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a𠀀b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a𠀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-DFFFD",
+      "title": "U+DFFFD as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a󟿽b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a󟿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-DFFFE",
+      "title": "U+DFFFE as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a󟿾b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a󟿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-E0000",
+      "title": "U+E0000 as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a󠀀b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a󠀀b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-E0FFF",
+      "title": "U+E0FFF as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a󠿿b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a󠿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-E1000",
+      "title": "U+E1000 as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a󡀀b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a󡀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-EFFFD",
+      "title": "U+EFFFD as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a󯿽b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a󯿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-EFFFE",
+      "title": "U+EFFFE as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a󯿾b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a󯿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-F0000",
+      "title": "U+F0000 as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a󰀀b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a󰀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-FFFFD",
+      "title": "U+FFFFD as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a󿿽b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a󿿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-FFFFE",
+      "title": "U+FFFFE as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a󿿾b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a󿿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-100000",
+      "title": "U+100000 as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a􀀀b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a􀀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-10FFFD",
+      "title": "U+10FFFD as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a􏿽b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a􏿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-10FFFE",
+      "title": "U+10FFFE as a literal",
+      "covers": ["R-RANGES", "R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"a􏿾b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "a􏿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UCS-IN-NAME",
+      "title": "a character past U+FFFF in a name",
+      "covers": ["R-RANGES", "R-VARCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"{a𠀀}\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "{a𠀀}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-LITERALS",
+      "title": "any run of the ASCII literals",
+      "covers": ["R-LITERALS", "R-TEMPLATE"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 40,
+          "alphabet": [
+            "!",
+            "#",
+            "$",
+            "&",
+            "(",
+            ")",
+            "*",
+            "+",
+            ",",
+            "-",
+            ".",
+            "/",
+            "0",
+            "1",
+            "8",
+            "9",
+            ":",
+            ";",
+            "=",
+            "?",
+            "@",
+            "A",
+            "Z",
+            "[",
+            "]",
+            "_",
+            "a",
+            "z",
+            "~"
+          ]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "call": "isUriTemplate",
+            "args": [
+              {
+                "var": "a"
+              }
+            ]
+          },
+          {
+            "call": "isUriTemplate",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "var": "a"
+                      },
+                      {
+                        "str": "{x}"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "a"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-EXCLUDED",
+      "title": "a character of no rule, between literals and in an expression",
+      "covers": ["R-LITERALS", "R-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 3,
+          "alphabet": ["alpha"]
+        },
+        {
+          "name": "c",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [
+            " ",
+            "\"",
+            "'",
+            "<",
+            ">",
+            "\\",
+            "^",
+            "`",
+            "|",
+            "}",
+            "\t",
+            "\n",
+            "\r"
+          ]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUriTemplate",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "var": "c"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUriTemplate",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "{x}"
+                      },
+                      {
+                        "var": "c"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUriTemplate",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "{a"
+                          },
+                          {
+                            "var": "c"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "a}{b"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-NAME",
+      "title": "a name of any varchar, behind each operator",
+      "covers": ["R-VARNAME", "R-VARCHAR", "R-OPERATOR"],
+      "forall": [
+        {
+          "name": "n",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 20,
+          "alphabet": [
+            "a",
+            "b",
+            "y",
+            "z",
+            "A",
+            "B",
+            "Y",
+            "Z",
+            "0",
+            "1",
+            "8",
+            "9",
+            "_"
+          ]
+        },
+        {
+          "name": "o",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [
+            "+",
+            "#",
+            ".",
+            "/",
+            ";",
+            "?",
+            "&",
+            "=",
+            ",",
+            "!",
+            "@",
+            "|"
+          ]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "call": "isUriTemplate",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "{"
+                      },
+                      {
+                        "var": "n"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "call": "isUriTemplate",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "str": "{"
+                                  },
+                                  {
+                                    "var": "o"
+                                  }
+                                ]
+                              },
+                              {
+                                "var": "n"
+                              }
+                            ]
+                          },
+                          {
+                            "str": "."
+                          }
+                        ]
+                      },
+                      {
+                        "var": "n"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUriTemplate",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "str": "{"
+                              },
+                              {
+                                "var": "n"
+                              }
+                            ]
+                          },
+                          {
+                            "var": "o"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "}"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUriTemplate",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "str": "{"
+                                  },
+                                  {
+                                    "var": "o"
+                                  }
+                                ]
+                              },
+                              {
+                                "var": "o"
+                              }
+                            ]
+                          },
+                          {
+                            "var": "n"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "}"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-NAME-BAD",
+      "title": "a character that is no varchar, inside a name",
+      "covers": ["R-VARCHAR", "R-NO-DOLLAR"],
+      "forall": [
+        {
+          "name": "n",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 4,
+          "alphabet": ["alpha"]
+        },
+        {
+          "name": "c",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [
+            " ",
+            "$",
+            "(",
+            ")",
+            "-",
+            "/",
+            "?",
+            "&",
+            "=",
+            "~",
+            "!",
+            "@",
+            "[",
+            "]",
+            "\\",
+            "^",
+            "`",
+            "|",
+            "<",
+            ">",
+            "{",
+            ";",
+            "+",
+            "#",
+            "'",
+            "\""
+          ]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUriTemplate",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "str": "{"
+                                  },
+                                  {
+                                    "var": "n"
+                                  }
+                                ]
+                              },
+                              {
+                                "var": "c"
+                              }
+                            ]
+                          },
+                          {
+                            "var": "n"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "}"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUriTemplate",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "op": "strConcat",
+                                    "args": [
+                                      {
+                                        "str": "{"
+                                      },
+                                      {
+                                        "var": "n"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "str": ","
+                                  }
+                                ]
+                              },
+                              {
+                                "var": "c"
+                              }
+                            ]
+                          },
+                          {
+                            "var": "n"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "}"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-PREFIX",
+      "title": "a prefix is one to four digits, the first not zero",
+      "covers": ["R-PREFIX", "R-MAX-LENGTH"],
+      "forall": [
+        {
+          "name": "d",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 6,
+          "alphabet": ["digit"]
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "isUriTemplate",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "{x:"
+                      },
+                      {
+                        "var": "d"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "and",
+            "args": [
+              {
+                "op": ">=",
+                "args": [
+                  {
+                    "op": "strLen",
+                    "args": [
+                      {
+                        "var": "d"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 1
+                  }
+                ]
+              },
+              {
+                "op": "<=",
+                "args": [
+                  {
+                    "op": "strLen",
+                    "args": [
+                      {
+                        "var": "d"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 4
+                  }
+                ]
+              },
+              {
+                "op": "!=",
+                "args": [
+                  {
+                    "op": "charAt",
+                    "args": [
+                      {
+                        "var": "d"
+                      },
+                      {
+                        "int": 0
+                      }
+                    ]
+                  },
+                  {
+                    "str": "0"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-PCT",
+      "title": "any two hexadecimal digits after a percent sign, in a literal and in a name",
+      "covers": ["R-LITERALS", "R-VARCHAR"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 2,
+          "maxLen": 2,
+          "alphabet": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+          ]
+        },
+        {
+          "name": "c",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": ["/", ":", "@", "G", "Z", "[", "`", "g", "z", "_"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "call": "isUriTemplate",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "str": "%"
+                  },
+                  {
+                    "var": "a"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "call": "isUriTemplate",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "{%"
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUriTemplate",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "%"
+                          },
+                          {
+                            "op": "charAt",
+                            "args": [
+                              {
+                                "var": "a"
+                              },
+                              {
+                                "int": 0
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "var": "c"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUriTemplate",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "%"
+                          },
+                          {
+                            "var": "c"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "charAt",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "int": 0
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUriTemplate",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "str": "{%"
+                              },
+                              {
+                                "op": "charAt",
+                                "args": [
+                                  {
+                                    "var": "a"
+                                  },
+                                  {
+                                    "int": 0
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "var": "c"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "}"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUriTemplate",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "str": "{%"
+                              },
+                              {
+                                "var": "c"
+                              }
+                            ]
+                          },
+                          {
+                            "op": "charAt",
+                            "args": [
+                              {
+                                "var": "a"
+                              },
+                              {
+                                "int": 0
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "str": "}"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "isDateTime",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isDate",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isTime",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isDuration",
+      "reason": "the grammar of RFC 3339's informational Appendix A, which no spec covers yet."
+    },
+    {
+      "name": "isIpv4",
+      "reason": "an RFC 2673 format."
+    },
+    {
+      "name": "isIpv6",
+      "reason": "an RFC 4291 format."
+    },
+    {
+      "name": "isHostname",
+      "reason": "an RFC 1123 format."
+    },
+    {
+      "name": "isEmail",
+      "reason": "an RFC 5321 format."
+    },
+    {
+      "name": "isRegex",
+      "reason": "nish/regex's own grammar."
+    },
+    {
+      "name": "isUuid",
+      "reason": "an RFC 4122 format; see specs/rfc4122-json-format-uuid.md."
+    },
+    {
+      "name": "isUri",
+      "reason": "an RFC 3986 format; see specs/rfc3986-json-format-uri.md."
+    },
+    {
+      "name": "isUriReference",
+      "reason": "an RFC 3986 format; see specs/rfc3986-json-format-uri.md."
+    },
+    {
+      "name": "isIri",
+      "reason": "an RFC 3987 format; see specs/rfc3987-json-format-iri.md."
+    },
+    {
+      "name": "isIriReference",
+      "reason": "an RFC 3987 format; see specs/rfc3987-json-format-iri.md."
+    },
+    {
+      "name": "jsonFormatId",
+      "reason": "the dispatcher's name lookup, which is this module's own interface."
+    },
+    {
+      "name": "jsonFormatCheck",
+      "reason": "the dispatcher over these predicates, which is this module's own interface."
+    },
+    {
+      "name": "jsonFormatValidate",
+      "reason": "the two dispatcher calls in one."
+    },
+    {
+      "name": "JSON_FORMAT_VALID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_INVALID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_UNKNOWN",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DATE_TIME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DATE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_TIME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DURATION",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_EMAIL",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_HOSTNAME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IPV4",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IPV6",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_UUID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI_REFERENCE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IRI",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IRI_REFERENCE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI_TEMPLATE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_REGEX",
+      "reason": "a constant the dispatcher answers or takes."
+    }
+  ]
+}

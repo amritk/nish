@@ -62,14 +62,9 @@ std/crypto/x509.ts RFC8410
 std/crypto/x509.ts RFC8446
 std/json-format.ts RFC1123
 std/json-format.ts RFC2673
-std/json-format.ts RFC3339
-std/json-format.ts RFC3986
-std/json-format.ts RFC3987
-std/json-format.ts RFC4122
 std/json-format.ts RFC4291
 std/json-format.ts RFC5321
 std/json-format.ts RFC5322
-std/json-format.ts RFC6570
 std/json-number.ts RFC8259
 std/json-tokenizer.ts RFC3629
 std/json-tokenizer.ts RFC8259

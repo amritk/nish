@@ -1,0 +1,6179 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc3986-json-format-uri",
+  "source": {
+    "title": "RFC 3986 URIs and URI References for nish/json-format",
+    "main": "rfc3986-json-format-uri",
+    "sha256": "73b76c90c791f8756ec3b89af81aa34a2a9cf2965c5a344c57c5f2462eb4f9ce"
+  },
+  "sources": [
+    {
+      "id": "rfc3986-json-format-uri",
+      "path": "../specs/rfc3986-json-format-uri.xml"
+    },
+    {
+      "id": "rfc3986",
+      "rfc": 3986,
+      "path": "../rfcs/rfc3986.txt",
+      "file": "rfcs/rfc3986.txt",
+      "sha256": "3102dae4b68cebe40337730312fcb612297b8928547267e8b3d1ee6002b2d683"
+    }
+  ],
+  "target": {
+    "module": "nish/json-format"
+  },
+  "requirements": [
+    {
+      "id": "R-URI",
+      "source": "rfc3986",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "URI = scheme \":\" hier-part [ \"?\" query ] [ \"#\" fragment ]"
+    },
+    {
+      "id": "R-REFERENCE",
+      "source": "rfc3986",
+      "section": "4.1",
+      "level": "DEFINITION",
+      "quote": "URI-reference = URI / relative-ref"
+    },
+    {
+      "id": "R-RELATIVE",
+      "source": "rfc3986",
+      "section": "4.2",
+      "level": "DEFINITION",
+      "quote": "relative-ref = relative-part [ \"?\" query ] [ \"#\" fragment ]"
+    },
+    {
+      "id": "R-URI-ANSWER",
+      "section": "3",
+      "level": "MUST",
+      "quote": "isUri MUST answer true when the whole string matches the URI rule, and false for every other string."
+    },
+    {
+      "id": "R-REFERENCE-ANSWER",
+      "section": "3",
+      "level": "MUST",
+      "quote": "isUriReference MUST answer true when the whole string matches the URI-reference rule, and false for every other string."
+    },
+    {
+      "id": "R-ASCII",
+      "section": "3",
+      "level": "MUST",
+      "quote": "A character past ASCII MUST be answered false by both, in every component."
+    },
+    {
+      "id": "R-PCT",
+      "source": "rfc3986",
+      "section": "2.1",
+      "level": "DEFINITION",
+      "quote": "pct-encoded = \"%\" HEXDIG HEXDIG"
+    },
+    {
+      "id": "R-UNRESERVED",
+      "source": "rfc3986",
+      "section": "2.3",
+      "level": "DEFINITION",
+      "quote": "unreserved = ALPHA / DIGIT / \"-\" / \".\" / \"_\" / \"~\""
+    },
+    {
+      "id": "R-SUB-DELIMS",
+      "source": "rfc3986",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "sub-delims = \"!\" / \"$\" / \"&\" / \"'\" / \"(\" / \")\" / \"*\" / \"+\" / \",\" / \";\" / \"=\""
+    },
+    {
+      "id": "R-PCHAR",
+      "source": "rfc3986",
+      "section": "3.3",
+      "level": "DEFINITION",
+      "quote": "pchar = unreserved / pct-encoded / sub-delims / \":\" / \"@\""
+    },
+    {
+      "id": "R-SCHEME",
+      "source": "rfc3986",
+      "section": "3.1",
+      "level": "DEFINITION",
+      "quote": "scheme = ALPHA *( ALPHA / DIGIT / \"+\" / \"-\" / \".\" )"
+    },
+    {
+      "id": "R-AUTHORITY",
+      "source": "rfc3986",
+      "section": "3.2",
+      "level": "DEFINITION",
+      "quote": "authority = [ userinfo \"@\" ] host [ \":\" port ]"
+    },
+    {
+      "id": "R-USERINFO",
+      "source": "rfc3986",
+      "section": "3.2.1",
+      "level": "DEFINITION",
+      "quote": "userinfo = *( unreserved / pct-encoded / sub-delims / \":\" )"
+    },
+    {
+      "id": "R-HOST",
+      "source": "rfc3986",
+      "section": "3.2.2",
+      "level": "DEFINITION",
+      "quote": "host = IP-literal / IPv4address / reg-name"
+    },
+    {
+      "id": "R-REG-NAME",
+      "source": "rfc3986",
+      "section": "3.2.2",
+      "level": "DEFINITION",
+      "quote": "reg-name = *( unreserved / pct-encoded / sub-delims )"
+    },
+    {
+      "id": "R-IP-LITERAL",
+      "source": "rfc3986",
+      "section": "3.2.2",
+      "level": "DEFINITION",
+      "quote": "IP-literal = \"[\" ( IPv6address / IPvFuture ) \"]\""
+    },
+    {
+      "id": "R-IPVFUTURE",
+      "source": "rfc3986",
+      "section": "3.2.2",
+      "level": "DEFINITION",
+      "quote": "IPvFuture = \"v\" 1*HEXDIG \".\" 1*( unreserved / sub-delims / \":\" )"
+    },
+    {
+      "id": "R-LS32",
+      "source": "rfc3986",
+      "section": "3.2.2",
+      "level": "DEFINITION",
+      "quote": "ls32 = ( h16 \":\" h16 ) / IPv4address"
+    },
+    {
+      "id": "R-H16",
+      "source": "rfc3986",
+      "section": "3.2.2",
+      "level": "DEFINITION",
+      "quote": "h16 = 1*4HEXDIG"
+    },
+    {
+      "id": "R-PORT",
+      "source": "rfc3986",
+      "section": "3.2.3",
+      "level": "DEFINITION",
+      "quote": "port = *DIGIT"
+    },
+    {
+      "id": "R-NO-DOUBLE-SLASH",
+      "source": "rfc3986",
+      "section": "3.3",
+      "level": "DEFINITION",
+      "quote": "If a URI does not contain an authority component, then the path cannot begin with two slash characters (\"//\")."
+    },
+    {
+      "id": "R-NO-COLON",
+      "source": "rfc3986",
+      "section": "3.3",
+      "level": "DEFINITION",
+      "quote": "a URI reference (Section 4.1) may be a relative-path reference, in which case the first path segment cannot contain a colon (\":\") character."
+    },
+    {
+      "id": "R-QUERY",
+      "source": "rfc3986",
+      "section": "3.4",
+      "level": "DEFINITION",
+      "quote": "query = *( pchar / \"/\" / \"?\" )"
+    },
+    {
+      "id": "R-FRAGMENT",
+      "source": "rfc3986",
+      "section": "3.5",
+      "level": "DEFINITION",
+      "quote": "fragment = *( pchar / \"/\" / \"?\" )"
+    },
+    {
+      "id": "R-IPV6",
+      "section": "5",
+      "level": "MUST",
+      "quote": "An IPv6 address between the brackets MUST be one of the nine forms of the IPv6address rule: eight 16-bit pieces, or up to seven with one \"::\" for the rest, where an IPv4 address counts as the last two."
+    },
+    {
+      "id": "R-NO-NUMBERS",
+      "section": "5",
+      "level": "MUST",
+      "quote": "A host of digits and dots that is no IPv4address MUST be answered true, since it is a reg-name, and so MUST a port of any length: neither is a number here."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "isUri",
+      "params": [
+        {
+          "name": "s",
+          "type": "string"
+        }
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "isUriReference",
+      "params": [
+        {
+          "name": "s",
+          "type": "string"
+        }
+      ],
+      "returns": "bool"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "U-EXAMPLE-1",
+      "title": "§1.1.2: the ftp example",
+      "covers": ["R-URI", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"ftp://ftp.is.co.za/rfc/rfc1808.txt\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "ftp://ftp.is.co.za/rfc/rfc1808.txt"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-EXAMPLE-1",
+      "title": "§1.1.2: the ftp example as a reference",
+      "covers": ["R-REFERENCE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"ftp://ftp.is.co.za/rfc/rfc1808.txt\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "ftp://ftp.is.co.za/rfc/rfc1808.txt"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-EXAMPLE-2",
+      "title": "§1.1.2: the http example",
+      "covers": ["R-URI", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"http://www.ietf.org/rfc/rfc2396.txt\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "http://www.ietf.org/rfc/rfc2396.txt"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-EXAMPLE-2",
+      "title": "§1.1.2: the http example as a reference",
+      "covers": ["R-REFERENCE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"http://www.ietf.org/rfc/rfc2396.txt\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "http://www.ietf.org/rfc/rfc2396.txt"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-EXAMPLE-3",
+      "title": "§1.1.2: the ldap example",
+      "covers": ["R-URI", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"ldap://[2001:db8::7]/c=GB?objectClass?one\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "ldap://[2001:db8::7]/c=GB?objectClass?one"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-EXAMPLE-3",
+      "title": "§1.1.2: the ldap example as a reference",
+      "covers": ["R-REFERENCE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"ldap://[2001:db8::7]/c=GB?objectClass?one\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "ldap://[2001:db8::7]/c=GB?objectClass?one"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-EXAMPLE-4",
+      "title": "§1.1.2: the mailto example",
+      "covers": ["R-URI", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"mailto:John.Doe@example.com\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "mailto:John.Doe@example.com"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-EXAMPLE-4",
+      "title": "§1.1.2: the mailto example as a reference",
+      "covers": ["R-REFERENCE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"mailto:John.Doe@example.com\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "mailto:John.Doe@example.com"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-EXAMPLE-5",
+      "title": "§1.1.2: the news example",
+      "covers": ["R-URI", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"news:comp.infosystems.www.servers.unix\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "news:comp.infosystems.www.servers.unix"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-EXAMPLE-5",
+      "title": "§1.1.2: the news example as a reference",
+      "covers": ["R-REFERENCE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"news:comp.infosystems.www.servers.unix\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "news:comp.infosystems.www.servers.unix"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-EXAMPLE-6",
+      "title": "§1.1.2: the tel example",
+      "covers": ["R-URI", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"tel:+1-816-555-1212\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "tel:+1-816-555-1212"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-EXAMPLE-6",
+      "title": "§1.1.2: the tel example as a reference",
+      "covers": ["R-REFERENCE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"tel:+1-816-555-1212\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "tel:+1-816-555-1212"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-EXAMPLE-7",
+      "title": "§1.1.2: the telnet example",
+      "covers": ["R-URI", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"telnet://192.0.2.16:80/\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "telnet://192.0.2.16:80/"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-EXAMPLE-7",
+      "title": "§1.1.2: the telnet example as a reference",
+      "covers": ["R-REFERENCE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"telnet://192.0.2.16:80/\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "telnet://192.0.2.16:80/"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-EXAMPLE-8",
+      "title": "§1.1.2: the urn example",
+      "covers": ["R-URI", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"urn:oasis:names:specification:docbook:dtd:xml:4.1.2\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "urn:oasis:names:specification:docbook:dtd:xml:4.1.2"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-EXAMPLE-8",
+      "title": "§1.1.2: the urn example as a reference",
+      "covers": ["R-REFERENCE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"urn:oasis:names:specification:docbook:dtd:xml:4.1.2\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "urn:oasis:names:specification:docbook:dtd:xml:4.1.2"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SECTION-3",
+      "title": "§3: every component",
+      "covers": ["R-URI", "R-AUTHORITY", "R-QUERY", "R-FRAGMENT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"foo://example.com:8042/over/there?name=ferret#nose\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "foo://example.com:8042/over/there?name=ferret#nose"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SECTION-3-URN",
+      "title": "§3: a scheme and a path",
+      "covers": ["R-URI"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"urn:example:animal:ferret:nose\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "urn:example:animal:ferret:nose"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-01",
+      "title": "§5.4.1: a relative reference, number 2 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"g\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "g"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-RESOLVE-01",
+      "title": "§5.4.1: a relative reference is no URI",
+      "covers": ["R-URI", "R-SCHEME", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"g\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "g"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-02",
+      "title": "§5.4.1: a relative reference, number 3 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"./g\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "./g"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-03",
+      "title": "§5.4.1: a relative reference, number 4 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"g/\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "g/"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-04",
+      "title": "§5.4.1: a relative reference, number 5 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"/g\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "/g"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-RESOLVE-04",
+      "title": "§5.4.1: a relative reference is no URI",
+      "covers": ["R-URI", "R-SCHEME", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"/g\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "/g"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-05",
+      "title": "§5.4.1: a relative reference, number 6 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"//g\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "//g"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-RESOLVE-05",
+      "title": "§5.4.1: a relative reference is no URI",
+      "covers": ["R-URI", "R-SCHEME", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"//g\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "//g"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-06",
+      "title": "§5.4.1: a relative reference, number 7 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"?y\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "?y"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-RESOLVE-06",
+      "title": "§5.4.1: a relative reference is no URI",
+      "covers": ["R-URI", "R-SCHEME", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"?y\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "?y"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-07",
+      "title": "§5.4.1: a relative reference, number 8 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"g?y\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "g?y"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-08",
+      "title": "§5.4.1: a relative reference, number 9 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"#s\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "#s"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-RESOLVE-08",
+      "title": "§5.4.1: a relative reference is no URI",
+      "covers": ["R-URI", "R-SCHEME", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"#s\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "#s"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-09",
+      "title": "§5.4.1: a relative reference, number 10 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"g#s\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "g#s"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-10",
+      "title": "§5.4.1: a relative reference, number 11 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"g?y#s\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "g?y#s"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-11",
+      "title": "§5.4.1: a relative reference, number 12 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\";x\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": ";x"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-12",
+      "title": "§5.4.1: a relative reference, number 13 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"g;x\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "g;x"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-13",
+      "title": "§5.4.1: a relative reference, number 14 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"g;x?y#s\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "g;x?y#s"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-14",
+      "title": "§5.4.1: the empty reference, number 15 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": ""
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-RESOLVE-14",
+      "title": "§5.4.1: the empty string is no URI",
+      "covers": ["R-URI", "R-SCHEME", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": ""
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-15",
+      "title": "§5.4.1: a relative reference, number 16 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\".\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "."
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-16",
+      "title": "§5.4.1: a relative reference, number 17 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"./\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "./"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-17",
+      "title": "§5.4.1: a relative reference, number 18 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"..\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": ".."
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-18",
+      "title": "§5.4.1: a relative reference, number 19 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"../\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "../"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-19",
+      "title": "§5.4.1: a relative reference, number 20 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"../g\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "../g"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-20",
+      "title": "§5.4.1: a relative reference, number 21 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"../..\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "../.."
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-21",
+      "title": "§5.4.1: a relative reference, number 22 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"../../\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "../../"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-22",
+      "title": "§5.4.1: a relative reference, number 23 of the list",
+      "covers": ["R-RELATIVE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"../../g\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "../../g"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RESOLVE-GH",
+      "title": "§5.4.1: g:h, which is a URI",
+      "covers": ["R-REFERENCE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"g:h\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "g:h"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-1",
+      "title": "a scheme of one letter and an empty path",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"a:\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "a:"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-ALL",
+      "title": "every kind of character a scheme has",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"aZz09+-.:\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "aZz09+-.:"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-UPPER",
+      "title": "a scheme in upper case",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"HTTP://EXAMPLE.COM/\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "HTTP://EXAMPLE.COM/"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-DIGIT",
+      "title": "a digit first",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"1a:b\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "1a:b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-PLUS",
+      "title": "a plus sign first",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"+a:b\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "+a:b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-EMPTY",
+      "title": "no scheme before the colon",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\":b\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": ":b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-UNDERSCORE",
+      "title": "an underscore in the scheme",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"a_b:c\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "a_b:c"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-PCT",
+      "title": "a percent-encoding in the scheme",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"a%41:c\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "a%41:c"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-SLASH",
+      "title": "a slash before the colon",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"a/b:c\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "a/b:c"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-Q",
+      "title": "a question mark before the colon",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"a?b:c\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "a?b:c"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-NONE",
+      "title": "no colon",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"abc\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "abc"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-FIRST-AT",
+      "title": "an at sign for the scheme",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"@:x\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "@:x"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-FIRST-BRACKET",
+      "title": "a bracket for the scheme",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"[:x\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "[:x"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-FIRST-GRAVE",
+      "title": "a grave accent for the scheme",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"\\u0060:x\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "`:x"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-FIRST-BRACE",
+      "title": "a brace for the scheme",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"{:x\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "{:x"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-FIRST-SLASH",
+      "title": "a slash for the scheme",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"/:x\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "/:x"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-FIRST-COMMA",
+      "title": "a comma for the scheme",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\",:x\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": ",:x"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-IN-AT",
+      "title": "an at sign in the scheme",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"a@:x\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "a@:x"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-IN-BRACKET",
+      "title": "a bracket in the scheme",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"a[:x\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "a[:x"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-IN-COMMA",
+      "title": "a comma in the scheme",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"a,:x\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "a,:x"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SCHEME-IN-ASTERISK",
+      "title": "an asterisk in the scheme",
+      "covers": ["R-SCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"a*:x\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "a*:x"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-COLON-DIGIT",
+      "title": "a colon in the first segment, after no scheme",
+      "covers": ["R-NO-COLON"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"1a:b\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "1a:b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-COLON-FIRST",
+      "title": "a colon first",
+      "covers": ["R-NO-COLON"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\":b\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": ":b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-COLON-DOT",
+      "title": "the same after a dot segment, as §4.2 advises",
+      "covers": ["R-NO-COLON"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"./1a:b\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "./1a:b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-COLON-SECOND",
+      "title": "a colon in the second segment",
+      "covers": ["R-NO-COLON"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"a_b/c:d\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "a_b/c:d"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-COLON-QUERY",
+      "title": "a colon in the query",
+      "covers": ["R-NO-COLON"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"a_b?c:d\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "a_b?c:d"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-COLON-FRAGMENT",
+      "title": "a colon in the fragment",
+      "covers": ["R-NO-COLON"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"a_b#c:d\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "a_b#c:d"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-COLON-ABSOLUTE",
+      "title": "a colon in the first segment of an absolute path",
+      "covers": ["R-NO-COLON"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"/a:b\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "/a:b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-COLON-UNDERSCORE",
+      "title": "a colon after a segment that is no scheme",
+      "covers": ["R-NO-COLON"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"a_b:c\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "a_b:c"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-COLON-AT",
+      "title": "an at sign in the first segment",
+      "covers": ["R-RELATIVE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"a@b\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "a@b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-COLON-PCT",
+      "title": "a percent-encoded colon in the first segment",
+      "covers": ["R-RELATIVE", "R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"a%3Ab\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "a%3Ab"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PATH-SLASHES",
+      "title": "an empty segment inside a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:/a//b\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:/a//b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PATH-ROOT",
+      "title": "a path of one slash",
+      "covers": ["R-URI", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:/\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:/"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PATH-EMPTY-AUTHORITY",
+      "title": "an empty authority",
+      "covers": ["R-AUTHORITY", "R-REG-NAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PATH-FILE",
+      "title": "an empty host before a path",
+      "covers": ["R-AUTHORITY", "R-REG-NAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"file:///etc/hosts\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "file:///etc/hosts"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PATH-DOUBLE",
+      "title": "an empty host before a path of two slashes",
+      "covers": ["R-AUTHORITY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:////a\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:////a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PATH-DOUBLE-BRACKET",
+      "title": "two slashes begin an authority, where a bracket is refused",
+      "covers": ["R-NO-DOUBLE-SLASH", "R-AUTHORITY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://a[b\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://a[b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-PATH-DOUBLE-PORT",
+      "title": "two slashes begin an authority, whose port is digits",
+      "covers": ["R-NO-DOUBLE-SLASH", "R-AUTHORITY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"//a:b\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "//a:b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PATH-BRACKET",
+      "title": "brackets in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a[b]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a[b]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PATH-COLON",
+      "title": "a colon as the path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s::\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s::"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PATH-BACKSLASH",
+      "title": "a backslash in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:\\\\a\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:\\a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-PATH-BACKSLASH",
+      "title": "a Windows share",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"\\\\\\\\WINDOWS\\\\fileshare\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "\\\\WINDOWS\\fileshare"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-PATH-BRACKET",
+      "title": "a bracket in a relative path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"a]\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "a]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-QUERY-EMPTY",
+      "title": "an empty query",
+      "covers": ["R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:?\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:?"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-QUERY-TWICE",
+      "title": "a question mark in the query",
+      "covers": ["R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:?a?b\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:?a?b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-QUERY-BRACKET",
+      "title": "brackets in the query",
+      "covers": ["R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:?a[0]=1\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:?a[0]=1"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-QUERY-HOST",
+      "title": "a query right after the authority",
+      "covers": ["R-QUERY", "R-AUTHORITY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"http://a?b/c\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "http://a?b/c"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FRAGMENT-EMPTY",
+      "title": "an empty fragment",
+      "covers": ["R-FRAGMENT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:#\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:#"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FRAGMENT-QUERY",
+      "title": "a question mark and a slash in the fragment",
+      "covers": ["R-FRAGMENT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:#a?b/c\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:#a?b/c"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FRAGMENT-TWICE",
+      "title": "a second number sign",
+      "covers": ["R-FRAGMENT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:#a#b\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:#a#b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FRAGMENT-BRACKET",
+      "title": "a bracket in the fragment",
+      "covers": ["R-FRAGMENT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:#[\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:#["
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FRAGMENT-HOST",
+      "title": "a fragment right after the authority",
+      "covers": ["R-FRAGMENT", "R-AUTHORITY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"http://a#b\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "http://a#b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-FRAGMENT-TWICE",
+      "title": "a second number sign in a reference",
+      "covers": ["R-FRAGMENT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"a#b#c\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "a#b#c"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-FRAGMENT-BACKSLASH",
+      "title": "a backslash in the fragment",
+      "covers": ["R-FRAGMENT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"#a\\\\b\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "#a\\b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT",
+      "title": "percent-encodings in either case",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:%00%7E%fF\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:%00%7E%fF"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-PATH",
+      "title": "a percent-encoding in the path",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a%2Fb\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a%2Fb"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-ONE-PATH",
+      "title": "one digit after the percent sign in the path",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a%2\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a%2"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-NONE-PATH",
+      "title": "a percent sign alone in the path",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:%\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:%"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-HOST",
+      "title": "a percent-encoding in the host",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://a%2Fb\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://a%2Fb"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-ONE-HOST",
+      "title": "one digit after the percent sign in the host",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://a%2\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://a%2"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-NONE-HOST",
+      "title": "a percent sign alone in the host",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://%\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://%"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-USER",
+      "title": "a percent-encoding in the user",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://a%2Fb@h\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://a%2Fb@h"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-ONE-USER",
+      "title": "one digit after the percent sign in the user",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://a%2@h\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://a%2@h"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-NONE-USER",
+      "title": "a percent sign alone in the user",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://%@h\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://%@h"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-QUERY",
+      "title": "a percent-encoding in the query",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:?a%2Fb\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:?a%2Fb"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-ONE-QUERY",
+      "title": "one digit after the percent sign in the query",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:?a%2\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:?a%2"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-NONE-QUERY",
+      "title": "a percent sign alone in the query",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:?%\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:?%"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-FRAGMENT",
+      "title": "a percent-encoding in the fragment",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:#a%2Fb\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:#a%2Fb"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-ONE-FRAGMENT",
+      "title": "one digit after the percent sign in the fragment",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:#a%2\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:#a%2"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-NONE-FRAGMENT",
+      "title": "a percent sign alone in the fragment",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:#%\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:#%"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-CUT-QUERY",
+      "title": "a percent-encoding cut by the query",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:%2?a\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:%2?a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-CUT-FRAGMENT",
+      "title": "a percent-encoding cut by the fragment",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:?%2#a\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:?%2#a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-CUT-HOST",
+      "title": "a percent-encoding cut by the path",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://%2/a\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://%2/a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-3047",
+      "title": "a character next to the hexadecimal digits in ASCII",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:%0G\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:%0G"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-4730",
+      "title": "a character next to the hexadecimal digits in ASCII",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:%G0\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:%G0"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-2F30",
+      "title": "a character next to the hexadecimal digits in ASCII",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:%/0\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:%/0"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-303A",
+      "title": "a character next to the hexadecimal digits in ASCII",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:%0:\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:%0:"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-3A30",
+      "title": "a character next to the hexadecimal digits in ASCII",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:%:0\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:%:0"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-4030",
+      "title": "a character next to the hexadecimal digits in ASCII",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:%@0\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:%@0"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-3040",
+      "title": "a character next to the hexadecimal digits in ASCII",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:%0@\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:%0@"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-6030",
+      "title": "a character next to the hexadecimal digits in ASCII",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:%\\u00600\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:%`0"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-6730",
+      "title": "a character next to the hexadecimal digits in ASCII",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:%g0\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:%g0"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-3067",
+      "title": "a character next to the hexadecimal digits in ASCII",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:%0g\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:%0g"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-302F",
+      "title": "a character next to the hexadecimal digits in ASCII",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:%0/\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:%0/"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-21",
+      "title": "character 0x21 in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a!\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a!"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-24",
+      "title": "character 0x24 in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a$\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a$"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-26",
+      "title": "character 0x26 in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a&\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a&"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-27",
+      "title": "character 0x27 in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a\\u0027\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a'"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-28",
+      "title": "character 0x28 in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a(\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a("
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-29",
+      "title": "character 0x29 in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a)\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a)"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-2A",
+      "title": "character 0x2a in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a*\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a*"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-2B",
+      "title": "character 0x2b in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a+\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a+"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-2C",
+      "title": "character 0x2c in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a,\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a,"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-3B",
+      "title": "character 0x3b in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a;\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a;"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-3D",
+      "title": "character 0x3d in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a=\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a="
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-2D",
+      "title": "character 0x2d in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a-\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a-"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-2E",
+      "title": "character 0x2e in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a.\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a."
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-5F",
+      "title": "character 0x5f in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a_\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a_"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-7E",
+      "title": "character 0x7e in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a~\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a~"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-3A",
+      "title": "character 0x3a in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a:\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a:"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-40",
+      "title": "character 0x40 in a path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a@\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a@"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-22",
+      "title": "character 0x22 in a path",
+      "covers": ["R-PCHAR", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a\\\"\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a\""
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-3C",
+      "title": "character 0x3c in a path",
+      "covers": ["R-PCHAR", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a<\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a<"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-3E",
+      "title": "character 0x3e in a path",
+      "covers": ["R-PCHAR", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a>\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a>"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-5C",
+      "title": "character 0x5c in a path",
+      "covers": ["R-PCHAR", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a\\\\\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a\\"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-5E",
+      "title": "character 0x5e in a path",
+      "covers": ["R-PCHAR", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a^\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a^"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-60",
+      "title": "character 0x60 in a path",
+      "covers": ["R-PCHAR", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a\\u0060\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a`"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-7B",
+      "title": "character 0x7b in a path",
+      "covers": ["R-PCHAR", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a{\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a{"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-7C",
+      "title": "character 0x7c in a path",
+      "covers": ["R-PCHAR", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a\\u007c\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a|"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-7D",
+      "title": "character 0x7d in a path",
+      "covers": ["R-PCHAR", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a}\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-5B",
+      "title": "character 0x5b in a path",
+      "covers": ["R-PCHAR", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a[\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a["
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-CHAR-5D",
+      "title": "character 0x5d in a path",
+      "covers": ["R-PCHAR", "R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:a]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:a]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-SPACE",
+      "title": "a space in the host",
+      "covers": ["R-URI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"http://a b/\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "http://a b/"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-SPACE",
+      "title": "a space in a reference",
+      "covers": ["R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"a b\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "a b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-USER",
+      "title": "a userinfo with a colon, and a port",
+      "covers": ["R-AUTHORITY", "R-USERINFO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"ftp://user:pass@h:21/\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "ftp://user:pass@h:21/"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-USER-EMPTY",
+      "title": "an empty userinfo",
+      "covers": ["R-USERINFO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://@h\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://@h"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-USER-COLONS",
+      "title": "two colons in the userinfo",
+      "covers": ["R-USERINFO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://a:b:c@h\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://a:b:c@h"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-USER-SUB-DELIMS",
+      "title": "every sub-delim in the userinfo",
+      "covers": ["R-USERINFO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://a!$&\\u0027()*+,;=-._~@h\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://a!$&'()*+,;=-._~@h"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-USER-TWO-AT",
+      "title": "two at signs in the authority",
+      "covers": ["R-USERINFO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://a@b@h\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://a@b@h"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-USER-BRACKET",
+      "title": "a bracket in the userinfo",
+      "covers": ["R-USERINFO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://a[@h\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://a[@h"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-USER-SLASH",
+      "title": "an at sign after the authority, which is in the path",
+      "covers": ["R-AUTHORITY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://a/b@h\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://a/b@h"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-USER-LITERAL",
+      "title": "a userinfo before an IP literal",
+      "covers": ["R-USERINFO", "R-IP-LITERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://u@[::1]:80\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://u@[::1]:80"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-HOST-SUB-DELIMS",
+      "title": "every sub-delim in the host",
+      "covers": ["R-REG-NAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://a!$&\\u0027()*+,;=-._~\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://a!$&'()*+,;=-._~"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-HOST-256",
+      "title": "an octet above 255, which is a reg-name",
+      "covers": ["R-HOST", "R-NO-NUMBERS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"http://256.1.1.1/\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "http://256.1.1.1/"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-HOST-ZERO",
+      "title": "octets with a leading zero, which are a reg-name",
+      "covers": ["R-HOST", "R-NO-NUMBERS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"http://01.02.03.04/\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "http://01.02.03.04/"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PORT-EMPTY",
+      "title": "an empty port",
+      "covers": ["R-PORT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"http://a:/\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "http://a:/"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PORT-LARGE",
+      "title": "a port above 65535",
+      "covers": ["R-PORT", "R-NO-NUMBERS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"http://a:65536\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "http://a:65536"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PORT-ALONE",
+      "title": "a port after an empty host",
+      "covers": ["R-PORT", "R-REG-NAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"http://:80\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "http://:80"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PORT-LETTER",
+      "title": "a letter in the port",
+      "covers": ["R-PORT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"http://a:8a\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "http://a:8a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PORT-TWICE",
+      "title": "two ports",
+      "covers": ["R-PORT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"http://a:80:80\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "http://a:80:80"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PORT-SLASH-NEXT",
+      "title": "a semicolon in the port",
+      "covers": ["R-PORT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"http://a:8;\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "http://a:8;"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PORT-MINUS",
+      "title": "a negative port",
+      "covers": ["R-PORT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"http://a:-80\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "http://a:-80"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PORT-PCT",
+      "title": "a percent-encoded digit in the port",
+      "covers": ["R-PORT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"http://a:%38\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "http://a:%38"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-FULL",
+      "title": "eight pieces",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[1:2:3:4:5:6:7:8]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[1:2:3:4:5:6:7:8]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-FULL-V4",
+      "title": "six pieces and an IPv4 address",
+      "covers": ["R-IPV6", "R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[1:2:3:4:5:6:1.2.3.4]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[1:2:3:4:5:6:1.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-SEVEN",
+      "title": "seven pieces",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[1:2:3:4:5:6:7]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[1:2:3:4:5:6:7]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-NINE",
+      "title": "nine pieces",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[1:2:3:4:5:6:7:8:9]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[1:2:3:4:5:6:7:8:9]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-SEVEN-V4",
+      "title": "seven pieces and an IPv4 address",
+      "covers": ["R-IPV6", "R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[1:2:3:4:5:6:7:1.2.3.4]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[1:2:3:4:5:6:7:1.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-FIVE-V4",
+      "title": "five pieces and an IPv4 address",
+      "covers": ["R-IPV6", "R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[1:2:3:4:5:1.2.3.4]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[1:2:3:4:5:1.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-ANY",
+      "title": "the unspecified address",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-LOOPBACK",
+      "title": "the loopback address",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-LEAD-7",
+      "title": "a leading :: and seven pieces",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::2:3:4:5:6:7:8]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::2:3:4:5:6:7:8]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-LEAD-8",
+      "title": "a leading :: and eight pieces",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1:2:3:4:5:6:7:8]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1:2:3:4:5:6:7:8]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-TRAIL-7",
+      "title": "seven pieces and a trailing ::",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[1:2:3:4:5:6:7::]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[1:2:3:4:5:6:7::]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-TRAIL-8",
+      "title": "eight pieces and a trailing ::",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[1:2:3:4:5:6:7:8::]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[1:2:3:4:5:6:7:8::]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-MID-7",
+      "title": "seven pieces around ::",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[1:2:3::5:6:7:8]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[1:2:3::5:6:7:8]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-MID-8",
+      "title": "eight pieces around ::",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[1:2:3:4::5:6:7:8]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[1:2:3:4::5:6:7:8]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-V4-LEAD",
+      "title": "an IPv4-mapped address",
+      "covers": ["R-IPV6", "R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::ffff:192.0.2.1]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::ffff:192.0.2.1]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-V4-ONLY",
+      "title": ":: and an IPv4 address",
+      "covers": ["R-IPV6", "R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1.2.3.4]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-V4-MID",
+      "title": "five pieces, :: and an IPv4 address",
+      "covers": ["R-IPV6", "R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[1:2:3:4:5::1.2.3.4]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[1:2:3:4:5::1.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-V4-MID-6",
+      "title": "six pieces, :: and an IPv4 address",
+      "covers": ["R-IPV6", "R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[1:2:3:4:5:6::1.2.3.4]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[1:2:3:4:5:6::1.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-V4-ALONE",
+      "title": "an IPv4 address alone in brackets",
+      "covers": ["R-IPV6", "R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[1.2.3.4]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[1.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-V4-NOT-LAST",
+      "title": "a piece after the IPv4 address",
+      "covers": ["R-IPV6", "R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1.2.3.4:5]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1.2.3.4:5]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-TWO-GAPS",
+      "title": "two ::",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[1::2::3]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[1::2::3]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-THREE-COLONS",
+      "title": "three colons",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[1:::2]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[1:::2]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-ONE-COLON",
+      "title": "one colon",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[:]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[:]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-LEAD-COLON",
+      "title": "one leading colon",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[:1:2:3:4:5:6:7:8]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[:1:2:3:4:5:6:7:8]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-LEAD-COLON-7",
+      "title": "one leading colon and seven pieces",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[:2:3:4:5:6:7:8]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[:2:3:4:5:6:7:8]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-TRAIL-COLON",
+      "title": "one trailing colon",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[1:2:3:4:5:6:7:]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[1:2:3:4:5:6:7:]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-TRAIL-COLON-GAP",
+      "title": "one trailing colon after ::",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[1::2:]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[1::2:]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-H16-4",
+      "title": "pieces of four digits in either case",
+      "covers": ["R-H16"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::ABCD:ef09]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::ABCD:ef09]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-H16-5",
+      "title": "a piece of five digits",
+      "covers": ["R-H16"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::12345]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::12345]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-H16-G",
+      "title": "a letter past f",
+      "covers": ["R-H16"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::g]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::g]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-ZONE",
+      "title": "a zone identifier, which RFC 3986 has no rule for",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[fe80::1%25eth0]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[fe80::1%25eth0]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-EMPTY",
+      "title": "nothing between the brackets",
+      "covers": ["R-IP-LITERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-SPACE",
+      "title": "a space before the bracket",
+      "covers": ["R-IP-LITERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1 ]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1 ]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-255",
+      "title": "the largest octet of each kind",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::255.249.199.99]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::255.249.199.99]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-0",
+      "title": "octets of zero",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::0.0.0.0]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::0.0.0.0]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-256",
+      "title": "an octet of 256",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1.2.3.256]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1.2.3.256]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-260",
+      "title": "an octet of 260",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1.2.3.260]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1.2.3.260]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-300",
+      "title": "an octet of 300",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1.2.3.300]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1.2.3.300]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-999",
+      "title": "an octet of 999",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1.2.3.999]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1.2.3.999]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-1000",
+      "title": "an octet of 1000",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1.2.3.1000]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1.2.3.1000]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-01",
+      "title": "an octet of 01",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1.2.3.01]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1.2.3.01]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-00",
+      "title": "an octet of 00",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1.2.3.00]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1.2.3.00]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-NONE",
+      "title": "no last octet",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1.2.3.]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1.2.3.]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-FIRST-256",
+      "title": "a first octet of 256",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::256.2.3.4]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::256.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-FIRST-01",
+      "title": "a first octet with a leading zero",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::01.2.3.4]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::01.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-3",
+      "title": "three octets",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1.2.3]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1.2.3]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-5",
+      "title": "five octets",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1.2.3.4.5]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1.2.3.4.5]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-HEX",
+      "title": "a hexadecimal octet",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1.2.3.a]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1.2.3.a]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-HEX-FIRST",
+      "title": "a hexadecimal first octet",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::a.2.3.4]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::a.2.3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-DOTS",
+      "title": "an empty octet",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1..3.4]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1..3.4]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-LITERAL-OPEN",
+      "title": "no closing bracket",
+      "covers": ["R-IP-LITERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-LITERAL-CLOSE",
+      "title": "no opening bracket",
+      "covers": ["R-IP-LITERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://::1]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://::1]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-LITERAL-BARE",
+      "title": "an IPv6 address with no brackets",
+      "covers": ["R-IP-LITERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://::1\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://::1"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-LITERAL-AFTER",
+      "title": "text after the bracket",
+      "covers": ["R-IP-LITERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1]a\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1]a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-LITERAL-BEFORE",
+      "title": "text before the bracket",
+      "covers": ["R-IP-LITERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://a[::1]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://a[::1]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-LITERAL-PORT",
+      "title": "a port and a path after the literal",
+      "covers": ["R-IP-LITERAL", "R-PORT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1]:8080/a\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1]:8080/a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-LITERAL-PORT-EMPTY",
+      "title": "an empty port after the literal",
+      "covers": ["R-IP-LITERAL", "R-PORT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1]:\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1]:"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-LITERAL-PORT-LETTER",
+      "title": "a letter in the port after the literal",
+      "covers": ["R-IP-LITERAL", "R-PORT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1]:a\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1]:a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-LITERAL-TWICE",
+      "title": "two literals",
+      "covers": ["R-IP-LITERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1][::1]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1][::1]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-LITERAL-QUERY",
+      "title": "a query after the literal",
+      "covers": ["R-IP-LITERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1]?q#f\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1]?q#f"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-LITERAL",
+      "title": "a literal in a relative reference",
+      "covers": ["R-IP-LITERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"//[2001:db8::7]/a\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "//[2001:db8::7]/a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-LITERAL-BAD",
+      "title": "a bad literal in a relative reference",
+      "covers": ["R-IP-LITERAL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"//[2001:db8::7::]/a\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "//[2001:db8::7::]/a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FUTURE-MIN",
+      "title": "the shortest IPvFuture",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[v1.a]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[v1.a]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FUTURE-UPPER",
+      "title": "V in upper case, as ABNF's strings are of either case",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[V1.a]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[V1.a]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FUTURE-LONG",
+      "title": "every kind of character after the point",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[v1Af09.a:b-._~!$&\\u0027()*+,;=]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[v1Af09.a:b-._~!$&'()*+,;=]"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FUTURE-NO-VERSION",
+      "title": "no version",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[v.a]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[v.a]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FUTURE-BAD-VERSION",
+      "title": "a version that is not hexadecimal",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[vg.a]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[vg.a]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FUTURE-NO-POINT",
+      "title": "no point",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[v1]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[v1]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FUTURE-NO-ADDRESS",
+      "title": "nothing after the point",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[v1.]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[v1.]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FUTURE-AT-LETTER",
+      "title": "another letter for v",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[w1.a]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[w1.a]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FUTURE-COLON-VERSION",
+      "title": "a colon for the point",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[v1:a]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[v1:a]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FUTURE-BRACKET",
+      "title": "a bracket after the point",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[v1.[]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[v1.[]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FUTURE-SLASHLESS",
+      "title": "an at sign after the point",
+      "covers": ["R-IPVFUTURE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[v1.a@b]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[v1.a@b]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-ASCII-SCHEME",
+      "title": "a character past ASCII in the scheme",
+      "covers": ["R-ASCII"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"sé:a\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "sé:a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-ASCII-USER",
+      "title": "a character past ASCII in the user",
+      "covers": ["R-ASCII"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://é@h\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://é@h"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-ASCII-HOST",
+      "title": "a character past ASCII in the host",
+      "covers": ["R-ASCII"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://é\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://é"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-ASCII-PORT",
+      "title": "a character past ASCII in the port",
+      "covers": ["R-ASCII"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://h:١\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://h:١"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-ASCII-PATH",
+      "title": "a character past ASCII in the path",
+      "covers": ["R-ASCII"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:/é\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:/é"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-ASCII-QUERY",
+      "title": "a character past ASCII in the query",
+      "covers": ["R-ASCII"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:?é\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:?é"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-ASCII-FRAGMENT",
+      "title": "a character past ASCII in the fragment",
+      "covers": ["R-ASCII"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:#é\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:#é"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-ASCII-FUTURE",
+      "title": "a character past ASCII in an IPvFuture",
+      "covers": ["R-ASCII"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[v1.é]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[v1.é]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-ASCII-SUPPLEMENTARY",
+      "title": "a character past ASCII that is four octets of UTF-8",
+      "covers": ["R-ASCII"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:/𠀀\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:/𠀀"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-ASCII-PATH",
+      "title": "a character past ASCII in a reference",
+      "covers": ["R-ASCII"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"é\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "é"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-URI-IS-REFERENCE",
+      "title": "every URI is a URI-reference",
+      "covers": ["R-REFERENCE"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 8,
+          "alphabet": [
+            "a",
+            "b",
+            "1",
+            ":",
+            "/",
+            "?",
+            "#",
+            "[",
+            "]",
+            "@",
+            "%",
+            ".",
+            "v"
+          ]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "implies",
+            "args": [
+              {
+                "call": "isUri",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "s:"
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "call": "isUriReference",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "s:"
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "implies",
+            "args": [
+              {
+                "call": "isUri",
+                "args": [
+                  {
+                    "var": "a"
+                  }
+                ]
+              },
+              {
+                "call": "isUriReference",
+                "args": [
+                  {
+                    "var": "a"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-PCHAR",
+      "title": "a path of any characters of pchar is accepted",
+      "covers": ["R-PCHAR", "R-UNRESERVED", "R-SUB-DELIMS", "R-URI-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 24,
+          "alphabet": [
+            "a",
+            "b",
+            "y",
+            "z",
+            "A",
+            "B",
+            "Y",
+            "Z",
+            "0",
+            "1",
+            "8",
+            "9",
+            "-",
+            ".",
+            "_",
+            "~",
+            "!",
+            "$",
+            "&",
+            "'",
+            "(",
+            ")",
+            "*",
+            "+",
+            ",",
+            ";",
+            "=",
+            ":",
+            "@",
+            "/"
+          ]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "call": "isUri",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "str": "s:/a"
+                  },
+                  {
+                    "var": "a"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "call": "isUriReference",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "str": "/a"
+                  },
+                  {
+                    "var": "a"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "call": "isUri",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "str": "s://h/"
+                  },
+                  {
+                    "var": "a"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-QUERY",
+      "title": "a query and a fragment of pchar, slash and question mark are accepted",
+      "covers": ["R-QUERY", "R-FRAGMENT"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 24,
+          "alphabet": [
+            "a",
+            "b",
+            "y",
+            "z",
+            "A",
+            "B",
+            "Y",
+            "Z",
+            "0",
+            "1",
+            "8",
+            "9",
+            "-",
+            ".",
+            "_",
+            "~",
+            "!",
+            "$",
+            "&",
+            "'",
+            "(",
+            ")",
+            "*",
+            "+",
+            ",",
+            ";",
+            "=",
+            ":",
+            "@",
+            "/",
+            "?"
+          ]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "call": "isUri",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "s:?"
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "#"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "a"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "call": "isUriReference",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "?"
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "#"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "a"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUriReference",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "#"
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "#"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-EXCLUDED",
+      "title": "a character of no rule is refused in every component",
+      "covers": ["R-URI-ANSWER", "R-REFERENCE-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 3,
+          "alphabet": ["alpha"]
+        },
+        {
+          "name": "c",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [
+            " ",
+            "\"",
+            "<",
+            ">",
+            "\\",
+            "^",
+            "`",
+            "{",
+            "|",
+            "}",
+            "\t",
+            "\n",
+            "\r"
+          ]
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "x",
+            "value": {
+              "op": "strConcat",
+              "args": [
+                {
+                  "op": "strConcat",
+                  "args": [
+                    {
+                      "var": "a"
+                    },
+                    {
+                      "var": "c"
+                    }
+                  ]
+                },
+                {
+                  "var": "a"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "not",
+              "args": [
+                {
+                  "call": "isUri",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "str": "s"
+                            },
+                            {
+                              "var": "x"
+                            }
+                          ]
+                        },
+                        {
+                          "str": ":a"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "not",
+              "args": [
+                {
+                  "call": "isUri",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "str": "s:"
+                        },
+                        {
+                          "var": "x"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "not",
+              "args": [
+                {
+                  "call": "isUri",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "str": "s://"
+                            },
+                            {
+                              "var": "x"
+                            }
+                          ]
+                        },
+                        {
+                          "str": "@h"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "not",
+              "args": [
+                {
+                  "call": "isUri",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "str": "s://"
+                            },
+                            {
+                              "var": "x"
+                            }
+                          ]
+                        },
+                        {
+                          "str": "/"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "not",
+              "args": [
+                {
+                  "call": "isUri",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "str": "s://h:"
+                        },
+                        {
+                          "var": "x"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "not",
+              "args": [
+                {
+                  "call": "isUri",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "str": "s://h/"
+                        },
+                        {
+                          "var": "x"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "not",
+              "args": [
+                {
+                  "call": "isUri",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "str": "s:?"
+                        },
+                        {
+                          "var": "x"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "not",
+              "args": [
+                {
+                  "call": "isUri",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "str": "s:#"
+                        },
+                        {
+                          "var": "x"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "not",
+              "args": [
+                {
+                  "call": "isUriReference",
+                  "args": [
+                    {
+                      "var": "x"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "not",
+              "args": [
+                {
+                  "call": "isUriReference",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "str": "/"
+                        },
+                        {
+                          "var": "x"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-PCT",
+      "title": "a percent sign needs two hexadecimal digits after it",
+      "covers": ["R-PCT"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 2,
+          "maxLen": 2,
+          "alphabet": [
+            "0",
+            "9",
+            "a",
+            "f",
+            "A",
+            "F",
+            "g",
+            "G",
+            "/",
+            ":",
+            "@",
+            "`",
+            "%"
+          ]
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "isUri",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "str": "s:%"
+                  },
+                  {
+                    "var": "a"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "and",
+            "args": [
+              {
+                "call": "isUri",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "s://[::"
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "]"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "call": "isUri",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "s:/%"
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-PORT",
+      "title": "a port is any run of digits",
+      "covers": ["R-PORT", "R-NO-NUMBERS"],
+      "forall": [
+        {
+          "name": "p",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 40,
+          "alphabet": ["digit"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "call": "isUri",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "str": "http://h:"
+                  },
+                  {
+                    "var": "p"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "call": "isUriReference",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "//h:"
+                      },
+                      {
+                        "var": "p"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "/"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isUri",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "http://h:"
+                          },
+                          {
+                            "var": "p"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "a"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "isDateTime",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isDate",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isTime",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isDuration",
+      "reason": "the grammar of RFC 3339's informational Appendix A, which no spec covers yet."
+    },
+    {
+      "name": "isIpv4",
+      "reason": "an RFC 2673 format."
+    },
+    {
+      "name": "isIpv6",
+      "reason": "an RFC 4291 format."
+    },
+    {
+      "name": "isHostname",
+      "reason": "an RFC 1123 format."
+    },
+    {
+      "name": "isEmail",
+      "reason": "an RFC 5321 format."
+    },
+    {
+      "name": "isRegex",
+      "reason": "nish/regex's own grammar."
+    },
+    {
+      "name": "isUuid",
+      "reason": "an RFC 4122 format; see specs/rfc4122-json-format-uuid.md."
+    },
+    {
+      "name": "isIri",
+      "reason": "an RFC 3987 format; see specs/rfc3987-json-format-iri.md."
+    },
+    {
+      "name": "isIriReference",
+      "reason": "an RFC 3987 format; see specs/rfc3987-json-format-iri.md."
+    },
+    {
+      "name": "isUriTemplate",
+      "reason": "an RFC 6570 format; see specs/rfc6570-json-format-uri-template.md."
+    },
+    {
+      "name": "jsonFormatId",
+      "reason": "the dispatcher's name lookup, which is this module's own interface."
+    },
+    {
+      "name": "jsonFormatCheck",
+      "reason": "the dispatcher over these predicates, which is this module's own interface."
+    },
+    {
+      "name": "jsonFormatValidate",
+      "reason": "the two dispatcher calls in one."
+    },
+    {
+      "name": "JSON_FORMAT_VALID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_INVALID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_UNKNOWN",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DATE_TIME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DATE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_TIME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DURATION",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_EMAIL",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_HOSTNAME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IPV4",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IPV6",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_UUID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI_REFERENCE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IRI",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IRI_REFERENCE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI_TEMPLATE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_REGEX",
+      "reason": "a constant the dispatcher answers or takes."
+    }
+  ]
+}

@@ -1,0 +1,4901 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc3987-json-format-iri",
+  "source": {
+    "title": "RFC 3987 IRIs and IRI References for nish/json-format",
+    "main": "rfc3987-json-format-iri",
+    "sha256": "3baad47f4cc61a88e155456e2495d6cb9cacd796dc26bd134f88f45dd2655ad8"
+  },
+  "sources": [
+    {
+      "id": "rfc3987-json-format-iri",
+      "path": "../specs/rfc3987-json-format-iri.xml"
+    },
+    {
+      "id": "rfc3987",
+      "rfc": 3987,
+      "path": "../rfcs/rfc3987.txt",
+      "file": "rfcs/rfc3987.txt",
+      "sha256": "7cc9e3c4e61ea326130d29d959b723209fe3a6c75cdcfb5badbd315d96cd7878"
+    }
+  ],
+  "target": {
+    "module": "nish/json-format"
+  },
+  "requirements": [
+    {
+      "id": "R-IRI",
+      "source": "rfc3987",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "IRI = scheme \":\" ihier-part [ \"?\" iquery ] [ \"#\" ifragment ]"
+    },
+    {
+      "id": "R-REFERENCE",
+      "source": "rfc3987",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "IRI-reference = IRI / irelative-ref"
+    },
+    {
+      "id": "R-RELATIVE",
+      "source": "rfc3987",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "irelative-ref = irelative-part [ \"?\" iquery ] [ \"#\" ifragment ]"
+    },
+    {
+      "id": "R-IRI-ANSWER",
+      "section": "3",
+      "level": "MUST",
+      "quote": "isIri MUST answer true when the whole string matches the IRI rule, and false for every other string."
+    },
+    {
+      "id": "R-REFERENCE-ANSWER",
+      "section": "3",
+      "level": "MUST",
+      "quote": "isIriReference MUST answer true when the whole string matches the IRI-reference rule, and false for every other string."
+    },
+    {
+      "id": "R-UNRESERVED",
+      "source": "rfc3987",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "iunreserved = ALPHA / DIGIT / \"-\" / \".\" / \"_\" / \"~\" / ucschar"
+    },
+    {
+      "id": "R-UCSCHAR",
+      "source": "rfc3987",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "ucschar = %xA0-D7FF / %xF900-FDCF / %xFDF0-FFEF / %x10000-1FFFD / %x20000-2FFFD / %x30000-3FFFD / %x40000-4FFFD / %x50000-5FFFD / %x60000-6FFFD / %x70000-7FFFD / %x80000-8FFFD / %x90000-9FFFD / %xA0000-AFFFD / %xB0000-BFFFD / %xC0000-CFFFD / %xD0000-DFFFD / %xE1000-EFFFD"
+    },
+    {
+      "id": "R-IPRIVATE",
+      "source": "rfc3987",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "iprivate = %xE000-F8FF / %xF0000-FFFFD / %x100000-10FFFD"
+    },
+    {
+      "id": "R-PCHAR",
+      "source": "rfc3987",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "ipchar = iunreserved / pct-encoded / sub-delims / \":\" / \"@\""
+    },
+    {
+      "id": "R-AUTHORITY",
+      "source": "rfc3987",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "iauthority = [ iuserinfo \"@\" ] ihost [ \":\" port ]"
+    },
+    {
+      "id": "R-USERINFO",
+      "source": "rfc3987",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "iuserinfo = *( iunreserved / pct-encoded / sub-delims / \":\" )"
+    },
+    {
+      "id": "R-HOST",
+      "source": "rfc3987",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "ihost = IP-literal / IPv4address / ireg-name"
+    },
+    {
+      "id": "R-REG-NAME",
+      "source": "rfc3987",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "ireg-name = *( iunreserved / pct-encoded / sub-delims )"
+    },
+    {
+      "id": "R-NOSCHEME",
+      "source": "rfc3987",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "ipath-noscheme = isegment-nz-nc *( \"/\" isegment )"
+    },
+    {
+      "id": "R-QUERY",
+      "source": "rfc3987",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "iquery = *( ipchar / iprivate / \"/\" / \"?\" )"
+    },
+    {
+      "id": "R-FRAGMENT",
+      "source": "rfc3987",
+      "section": "2.2",
+      "level": "DEFINITION",
+      "quote": "ifragment = *( ipchar / \"/\" / \"?\" )"
+    },
+    {
+      "id": "R-ASCII-PARTS",
+      "section": "5",
+      "level": "MUST",
+      "quote": "A scheme, a port and an IP literal have no character past ASCII: such a character there MUST be answered false."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "isIri",
+      "params": [
+        {
+          "name": "s",
+          "type": "string"
+        }
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "isIriReference",
+      "params": [
+        {
+          "name": "s",
+          "type": "string"
+        }
+      ],
+      "returns": "bool"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "I-EXAMPLE-RESUME",
+      "title": "§3.1: résumé in the host",
+      "covers": ["R-IRI", "R-IRI-ANSWER", "R-REG-NAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"http://résumé.example.org\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "http://résumé.example.org"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-EXAMPLE-RESUME",
+      "title": "§3.1: résumé in the host, as a reference",
+      "covers": ["R-REFERENCE", "R-REFERENCE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '\"http://résumé.example.org\"'"
+      },
+      "section": "6",
+      "call": "isIriReference",
+      "args": [
+        {
+          "str": "http://résumé.example.org"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXAMPLE-PUNYCODE",
+      "title": "§3.1: the same host in punycode",
+      "covers": ["R-IRI", "R-IRI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"http://xn--rsum-bpad.example.org\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "http://xn--rsum-bpad.example.org"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXAMPLE-PCT-HOST",
+      "title": "§3.1: the same host percent-encoded",
+      "covers": ["R-IRI", "R-IRI-ANSWER", "R-REG-NAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"http://r%C3%A9sum%C3%A9.example.org\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "http://r%C3%A9sum%C3%A9.example.org"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXAMPLE-VIETNAM",
+      "title": "§3.1: Việt Nam's precomposed letter",
+      "covers": ["R-UCSCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:Việt%20Nam\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:Việt%20Nam"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXAMPLE-COMBINING",
+      "title": "§3.1: the same letter with a combining dot below",
+      "covers": ["R-UCSCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:Việt%20Nam\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:Việt%20Nam"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXAMPLE-VALIDATOR",
+      "title": "§3.1: résumé in the query",
+      "covers": ["R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"http://validator.w3.org/check?uri=http%3A%2F%2Frésumé.example.org\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "http://validator.w3.org/check?uri=http%3A%2F%2Frésumé.example.org"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXAMPLE-RED",
+      "title": "§3.1: rosé in the path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"http://www.example.org/red%09rosé#red\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "http://www.example.org/red%09rosé#red"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXAMPLE-OLD-ITALIC",
+      "title": "§3.1: three Old Italic letters",
+      "covers": ["R-UCSCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"http://example.com/𐌀𐌁𐌂\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "http://example.com/𐌀𐌁𐌂"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXAMPLE-DURST",
+      "title": "§3.2.1: Dürst",
+      "covers": ["R-IRI", "R-IRI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"http://www.example.org/Dürst\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "http://www.example.org/Dürst"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXAMPLE-DURST-PCT",
+      "title": "§3.2.1: a percent-encoded octet that is no UTF-8",
+      "covers": ["R-IRI", "R-IRI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"http://www.example.org/D%FCrst\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "http://www.example.org/D%FCrst"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXAMPLE-NATTO",
+      "title": "§3.2.1: a Japanese host",
+      "covers": ["R-REG-NAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"http://納豆.example.org/%E2%80%AE\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "http://納豆.example.org/%E2%80%AE"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXAMPLE-SCHEME",
+      "title": "§5.3.2: rosé in the last segment",
+      "covers": ["R-IRI", "R-IRI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"example://a/b/c/%7Bfoo%7D/rosé\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "example://a/b/c/%7Bfoo%7D/rosé"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXCLUDED-SPACE",
+      "title": "§3.1: an ASCII character URIs do not allow",
+      "covers": ["R-IRI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXCLUDED-LT",
+      "title": "§3.1: an ASCII character URIs do not allow",
+      "covers": ["R-IRI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:<\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:<"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXCLUDED-GT",
+      "title": "§3.1: an ASCII character URIs do not allow",
+      "covers": ["R-IRI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:>\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:>"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXCLUDED-QUOTE",
+      "title": "§3.1: an ASCII character URIs do not allow",
+      "covers": ["R-IRI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:\\\"\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:\""
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXCLUDED-OPEN",
+      "title": "§3.1: an ASCII character URIs do not allow",
+      "covers": ["R-IRI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:{\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:{"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXCLUDED-CLOSE",
+      "title": "§3.1: an ASCII character URIs do not allow",
+      "covers": ["R-IRI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:}\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXCLUDED-PIPE",
+      "title": "§3.1: an ASCII character URIs do not allow",
+      "covers": ["R-IRI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:\\u007c\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:|"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXCLUDED-BACKSLASH",
+      "title": "§3.1: an ASCII character URIs do not allow",
+      "covers": ["R-IRI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:\\\\\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:\\"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXCLUDED-CARET",
+      "title": "§3.1: an ASCII character URIs do not allow",
+      "covers": ["R-IRI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:^\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:^"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EXCLUDED-GRAVE",
+      "title": "§3.1: an ASCII character URIs do not allow",
+      "covers": ["R-IRI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:\\u0060\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:`"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-EMPTY",
+      "title": "the empty reference",
+      "covers": ["R-REFERENCE", "R-RELATIVE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '\"\"'"
+      },
+      "section": "6",
+      "call": "isIriReference",
+      "args": [
+        {
+          "str": ""
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-EMPTY",
+      "title": "the empty string",
+      "covers": ["R-IRI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": ""
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-RELATIVE",
+      "title": "a relative reference is no IRI",
+      "covers": ["R-IRI-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"é\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "é"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-RELATIVE",
+      "title": "a letter past ASCII in each part of a relative reference",
+      "covers": ["R-RELATIVE", "R-NOSCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '\"é/é?é#é\"'"
+      },
+      "section": "6",
+      "call": "isIriReference",
+      "args": [
+        {
+          "str": "é/é?é#é"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-NETWORK",
+      "title": "a letter past ASCII in a relative authority",
+      "covers": ["R-RELATIVE", "R-AUTHORITY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '\"//é@é:1/\"'"
+      },
+      "section": "6",
+      "call": "isIriReference",
+      "args": [
+        {
+          "str": "//é@é:1/"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-COLON",
+      "title": "a colon in the first segment, after a letter no scheme has",
+      "covers": ["R-NOSCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '\"é:a\"'"
+      },
+      "section": "6",
+      "call": "isIriReference",
+      "args": [
+        {
+          "str": "é:a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-COLON-LATER",
+      "title": "a colon in the second segment",
+      "covers": ["R-NOSCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '\"a/é:a\"'"
+      },
+      "section": "6",
+      "call": "isIriReference",
+      "args": [
+        {
+          "str": "a/é:a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-COLON-SCHEME",
+      "title": "a letter past ASCII in what would be a scheme",
+      "covers": ["R-NOSCHEME", "R-ASCII-PARTS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '\"aé:a\"'"
+      },
+      "section": "6",
+      "call": "isIriReference",
+      "args": [
+        {
+          "str": "aé:a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-COLON-DOT",
+      "title": "the same after a dot segment",
+      "covers": ["R-NOSCHEME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '\"./é:a\"'"
+      },
+      "section": "6",
+      "call": "isIriReference",
+      "args": [
+        {
+          "str": "./é:a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-AUTHORITY",
+      "title": "a userinfo, a host and a port",
+      "covers": ["R-AUTHORITY", "R-USERINFO", "R-REG-NAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"http://üser:päss@höst:80/\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "http://üser:päss@höst:80/"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-TWO-AT",
+      "title": "two at signs in the authority",
+      "covers": ["R-AUTHORITY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://é@é@h\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://é@é@h"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-LITERAL",
+      "title": "an IPv6 literal",
+      "covers": ["R-HOST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://é@[2001:db8::7]:80/é\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://é@[2001:db8::7]:80/é"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-LITERAL-FUTURE",
+      "title": "an IPvFuture literal",
+      "covers": ["R-HOST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://[v1.a:b]/\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://[v1.a:b]/"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-LITERAL-BAD",
+      "title": "a bad IPv6 literal",
+      "covers": ["R-HOST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://[2001:db8::7::]/\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://[2001:db8::7::]/"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-LITERAL-IPV6-LETTER",
+      "title": "a letter past ASCII in an IPv6 address",
+      "covers": ["R-ASCII-PARTS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://[::é]\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://[::é]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-LITERAL-FUTURE-LETTER",
+      "title": "a letter past ASCII in an IPvFuture",
+      "covers": ["R-ASCII-PARTS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://[v1.é]\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://[v1.é]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PORT-LETTER",
+      "title": "an Arabic digit in the port",
+      "covers": ["R-ASCII-PARTS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://h:١\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://h:١"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-SCHEME-LETTER",
+      "title": "a scheme of a letter past ASCII",
+      "covers": ["R-ASCII-PARTS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"é:a\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "é:a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-SCHEME-LETTER-LATER",
+      "title": "a letter past ASCII inside the scheme",
+      "covers": ["R-ASCII-PARTS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"aé:a\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "aé:a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PCT-CUT",
+      "title": "a percent-encoding cut by the end",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:é%2\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:é%2"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PCT-LETTER",
+      "title": "letters past ASCII after a percent sign",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:%éé\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:%éé"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PCT-LETTER-2",
+      "title": "a letter past ASCII as the second digit",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:%2é\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:%2é"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-BRACKET",
+      "title": "a bracket in the path",
+      "covers": ["R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:é[\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:é["
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-FRAGMENT-TWICE",
+      "title": "a second number sign",
+      "covers": ["R-FRAGMENT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:#é#\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:#é#"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-A0",
+      "title": "U+00A0, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a\\u00a0b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-A0",
+      "title": "U+00A0, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a\\u00a0b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-7FF",
+      "title": "U+07FF, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a߿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a߿b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-7FF",
+      "title": "U+07FF, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a߿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a߿b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-800",
+      "title": "U+0800, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:aࠀb\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:aࠀb"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-800",
+      "title": "U+0800, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?aࠀb\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?aࠀb"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-FFF",
+      "title": "U+0FFF, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a࿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a࿿b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-FFF",
+      "title": "U+0FFF, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a࿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a࿿b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-1000",
+      "title": "U+1000, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:aကb\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:aကb"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-1000",
+      "title": "U+1000, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?aကb\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?aကb"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-CFFF",
+      "title": "U+CFFF, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a쿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a쿿b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-CFFF",
+      "title": "U+CFFF, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a쿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a쿿b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-D000",
+      "title": "U+D000, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a퀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a퀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-D000",
+      "title": "U+D000, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a퀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a퀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-D7FF",
+      "title": "U+D7FF, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a\\ud7ffb\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a퟿b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-D7FF",
+      "title": "U+D7FF, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a\\ud7ffb\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a퟿b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-E000",
+      "title": "U+E000, a character of iprivate, in the path",
+      "covers": ["R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a\\ue000b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:ab"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-E000",
+      "title": "U+E000, a character of iprivate, in the query",
+      "covers": ["R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a\\ue000b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?ab"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-F8FF",
+      "title": "U+F8FF, a character of iprivate, in the path",
+      "covers": ["R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a\\uf8ffb\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:ab"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-F8FF",
+      "title": "U+F8FF, a character of iprivate, in the query",
+      "covers": ["R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a\\uf8ffb\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?ab"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-F900",
+      "title": "U+F900, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a豈b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a豈b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-F900",
+      "title": "U+F900, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a豈b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a豈b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-FDCF",
+      "title": "U+FDCF, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a﷏b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a﷏b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-FDCF",
+      "title": "U+FDCF, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a﷏b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a﷏b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-FDD0",
+      "title": "U+FDD0, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a\\ufdd0b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a﷐b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-FDD0",
+      "title": "U+FDD0, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a\\ufdd0b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a﷐b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-FDEF",
+      "title": "U+FDEF, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a\\ufdefb\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a﷯b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-FDEF",
+      "title": "U+FDEF, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a\\ufdefb\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a﷯b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-FDF0",
+      "title": "U+FDF0, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:aﷰb\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:aﷰb"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-FDF0",
+      "title": "U+FDF0, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?aﷰb\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?aﷰb"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-FFEF",
+      "title": "U+FFEF, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a￯b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a￯b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-FFEF",
+      "title": "U+FFEF, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a￯b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a￯b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-FFF0",
+      "title": "U+FFF0, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a\\ufff0b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a￰b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-FFF0",
+      "title": "U+FFF0, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a\\ufff0b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a￰b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-FFFD",
+      "title": "U+FFFD, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a\\ufffdb\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a�b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-FFFD",
+      "title": "U+FFFD, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a\\ufffdb\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a�b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-10000",
+      "title": "U+10000, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a𐀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a𐀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-10000",
+      "title": "U+10000, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a𐀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a𐀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-1FFFD",
+      "title": "U+1FFFD, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a🿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a🿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-1FFFD",
+      "title": "U+1FFFD, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a🿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a🿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-1FFFE",
+      "title": "U+1FFFE, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a🿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a🿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-1FFFE",
+      "title": "U+1FFFE, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a🿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a🿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-1FFFF",
+      "title": "U+1FFFF, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a🿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a🿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-1FFFF",
+      "title": "U+1FFFF, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a🿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a🿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-20000",
+      "title": "U+20000, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a𠀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a𠀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-20000",
+      "title": "U+20000, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a𠀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a𠀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-2FFFD",
+      "title": "U+2FFFD, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a𯿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a𯿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-2FFFD",
+      "title": "U+2FFFD, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a𯿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a𯿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-2FFFE",
+      "title": "U+2FFFE, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a𯿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a𯿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-2FFFE",
+      "title": "U+2FFFE, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a𯿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a𯿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-2FFFF",
+      "title": "U+2FFFF, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a𯿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a𯿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-2FFFF",
+      "title": "U+2FFFF, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a𯿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a𯿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-30000",
+      "title": "U+30000, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a𰀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a𰀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-30000",
+      "title": "U+30000, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a𰀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a𰀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-3FFFD",
+      "title": "U+3FFFD, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a𿿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a𿿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-3FFFD",
+      "title": "U+3FFFD, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a𿿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a𿿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-3FFFE",
+      "title": "U+3FFFE, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a𿿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a𿿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-3FFFE",
+      "title": "U+3FFFE, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a𿿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a𿿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-3FFFF",
+      "title": "U+3FFFF, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a𿿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a𿿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-3FFFF",
+      "title": "U+3FFFF, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a𿿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a𿿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-40000",
+      "title": "U+40000, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a񀀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a񀀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-40000",
+      "title": "U+40000, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a񀀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a񀀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-4FFFD",
+      "title": "U+4FFFD, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a񏿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a񏿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-4FFFD",
+      "title": "U+4FFFD, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a񏿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a񏿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-4FFFE",
+      "title": "U+4FFFE, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a񏿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a񏿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-4FFFE",
+      "title": "U+4FFFE, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a񏿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a񏿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-4FFFF",
+      "title": "U+4FFFF, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a񏿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a񏿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-4FFFF",
+      "title": "U+4FFFF, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a񏿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a񏿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-50000",
+      "title": "U+50000, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a񐀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a񐀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-50000",
+      "title": "U+50000, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a񐀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a񐀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-5FFFD",
+      "title": "U+5FFFD, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a񟿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a񟿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-5FFFD",
+      "title": "U+5FFFD, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a񟿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a񟿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-5FFFE",
+      "title": "U+5FFFE, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a񟿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a񟿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-5FFFE",
+      "title": "U+5FFFE, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a񟿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a񟿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-5FFFF",
+      "title": "U+5FFFF, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a񟿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a񟿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-5FFFF",
+      "title": "U+5FFFF, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a񟿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a񟿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-60000",
+      "title": "U+60000, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a񠀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a񠀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-60000",
+      "title": "U+60000, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a񠀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a񠀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-6FFFD",
+      "title": "U+6FFFD, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a񯿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a񯿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-6FFFD",
+      "title": "U+6FFFD, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a񯿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a񯿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-6FFFE",
+      "title": "U+6FFFE, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a񯿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a񯿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-6FFFE",
+      "title": "U+6FFFE, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a񯿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a񯿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-6FFFF",
+      "title": "U+6FFFF, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a񯿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a񯿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-6FFFF",
+      "title": "U+6FFFF, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a񯿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a񯿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-70000",
+      "title": "U+70000, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a񰀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a񰀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-70000",
+      "title": "U+70000, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a񰀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a񰀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-7FFFD",
+      "title": "U+7FFFD, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a񿿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a񿿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-7FFFD",
+      "title": "U+7FFFD, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a񿿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a񿿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-7FFFE",
+      "title": "U+7FFFE, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a񿿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a񿿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-7FFFE",
+      "title": "U+7FFFE, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a񿿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a񿿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-7FFFF",
+      "title": "U+7FFFF, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a񿿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a񿿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-7FFFF",
+      "title": "U+7FFFF, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a񿿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a񿿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-80000",
+      "title": "U+80000, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a򀀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a򀀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-80000",
+      "title": "U+80000, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a򀀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a򀀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-8FFFD",
+      "title": "U+8FFFD, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a򏿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a򏿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-8FFFD",
+      "title": "U+8FFFD, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a򏿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a򏿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-8FFFE",
+      "title": "U+8FFFE, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a򏿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a򏿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-8FFFE",
+      "title": "U+8FFFE, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a򏿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a򏿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-8FFFF",
+      "title": "U+8FFFF, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a򏿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a򏿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-8FFFF",
+      "title": "U+8FFFF, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a򏿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a򏿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-90000",
+      "title": "U+90000, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a򐀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a򐀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-90000",
+      "title": "U+90000, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a򐀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a򐀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-9FFFD",
+      "title": "U+9FFFD, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a򟿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a򟿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-9FFFD",
+      "title": "U+9FFFD, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a򟿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a򟿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-9FFFE",
+      "title": "U+9FFFE, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a򟿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a򟿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-9FFFE",
+      "title": "U+9FFFE, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a򟿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a򟿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-9FFFF",
+      "title": "U+9FFFF, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a򟿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a򟿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-9FFFF",
+      "title": "U+9FFFF, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a򟿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a򟿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-A0000",
+      "title": "U+A0000, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a򠀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a򠀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-A0000",
+      "title": "U+A0000, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a򠀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a򠀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-AFFFD",
+      "title": "U+AFFFD, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a򯿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a򯿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-AFFFD",
+      "title": "U+AFFFD, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a򯿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a򯿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-AFFFE",
+      "title": "U+AFFFE, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a򯿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a򯿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-AFFFE",
+      "title": "U+AFFFE, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a򯿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a򯿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-AFFFF",
+      "title": "U+AFFFF, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a򯿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a򯿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-AFFFF",
+      "title": "U+AFFFF, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a򯿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a򯿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-B0000",
+      "title": "U+B0000, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a򰀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a򰀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-B0000",
+      "title": "U+B0000, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a򰀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a򰀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-BFFFD",
+      "title": "U+BFFFD, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a򿿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a򿿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-BFFFD",
+      "title": "U+BFFFD, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a򿿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a򿿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-BFFFE",
+      "title": "U+BFFFE, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a򿿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a򿿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-BFFFE",
+      "title": "U+BFFFE, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a򿿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a򿿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-BFFFF",
+      "title": "U+BFFFF, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a򿿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a򿿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-BFFFF",
+      "title": "U+BFFFF, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a򿿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a򿿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-C0000",
+      "title": "U+C0000, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a󀀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a󀀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-C0000",
+      "title": "U+C0000, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a󀀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a󀀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-CFFFD",
+      "title": "U+CFFFD, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a󏿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a󏿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-CFFFD",
+      "title": "U+CFFFD, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a󏿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a󏿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-CFFFE",
+      "title": "U+CFFFE, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a󏿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a󏿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-CFFFE",
+      "title": "U+CFFFE, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a󏿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a󏿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-CFFFF",
+      "title": "U+CFFFF, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a󏿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a󏿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-CFFFF",
+      "title": "U+CFFFF, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a󏿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a󏿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-D0000",
+      "title": "U+D0000, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a󐀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a󐀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-D0000",
+      "title": "U+D0000, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a󐀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a󐀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-DFFFD",
+      "title": "U+DFFFD, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a󟿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a󟿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-DFFFD",
+      "title": "U+DFFFD, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a󟿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a󟿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-DFFFE",
+      "title": "U+DFFFE, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a󟿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a󟿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-DFFFE",
+      "title": "U+DFFFE, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a󟿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a󟿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-DFFFF",
+      "title": "U+DFFFF, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a󟿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a󟿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-DFFFF",
+      "title": "U+DFFFF, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a󟿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a󟿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-E0000",
+      "title": "U+E0000, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a󠀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a󠀀b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-E0000",
+      "title": "U+E0000, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a󠀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a󠀀b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-E0FFF",
+      "title": "U+E0FFF, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a󠿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a󠿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-E0FFF",
+      "title": "U+E0FFF, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a󠿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a󠿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-E1000",
+      "title": "U+E1000, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a󡀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a󡀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-E1000",
+      "title": "U+E1000, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a󡀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a󡀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-EFFFD",
+      "title": "U+EFFFD, a character of ucschar, in the path",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a󯿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a󯿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-EFFFD",
+      "title": "U+EFFFD, a character of ucschar, in the query",
+      "covers": ["R-UCSCHAR", "R-UNRESERVED", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a󯿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a󯿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-EFFFE",
+      "title": "U+EFFFE, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a󯿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a󯿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-EFFFE",
+      "title": "U+EFFFE, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a󯿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a󯿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-EFFFF",
+      "title": "U+EFFFF, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a󯿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a󯿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-EFFFF",
+      "title": "U+EFFFF, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a󯿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a󯿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-F0000",
+      "title": "U+F0000, a character of iprivate, in the path",
+      "covers": ["R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a󰀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a󰀀b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-F0000",
+      "title": "U+F0000, a character of iprivate, in the query",
+      "covers": ["R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a󰀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a󰀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-FFFFD",
+      "title": "U+FFFFD, a character of iprivate, in the path",
+      "covers": ["R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a󿿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a󿿽b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-FFFFD",
+      "title": "U+FFFFD, a character of iprivate, in the query",
+      "covers": ["R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a󿿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a󿿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-FFFFE",
+      "title": "U+FFFFE, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a󿿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a󿿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-FFFFE",
+      "title": "U+FFFFE, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a󿿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a󿿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-FFFFF",
+      "title": "U+FFFFF, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a󿿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a󿿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-FFFFF",
+      "title": "U+FFFFF, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a󿿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a󿿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-100000",
+      "title": "U+100000, a character of iprivate, in the path",
+      "covers": ["R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a􀀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a􀀀b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-100000",
+      "title": "U+100000, a character of iprivate, in the query",
+      "covers": ["R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a􀀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a􀀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-10FFFD",
+      "title": "U+10FFFD, a character of iprivate, in the path",
+      "covers": ["R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a􏿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a􏿽b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-10FFFD",
+      "title": "U+10FFFD, a character of iprivate, in the query",
+      "covers": ["R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a􏿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a􏿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-10FFFE",
+      "title": "U+10FFFE, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a􏿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a􏿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-10FFFE",
+      "title": "U+10FFFE, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a􏿾b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a􏿾b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-PATH-10FFFF",
+      "title": "U+10FFFF, a character of neither range, in the path",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:a􏿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:a􏿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-QUERY-10FFFF",
+      "title": "U+10FFFF, a character of neither range, in the query",
+      "covers": ["R-UCSCHAR", "R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?a􏿿b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?a􏿿b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-FRAGMENT-E000",
+      "title": "U+E000 in the fragment",
+      "covers": ["R-IPRIVATE", "R-FRAGMENT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?#a\\ue000b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?#ab"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-HOST-E000",
+      "title": "U+E000 in the host",
+      "covers": ["R-IPRIVATE", "R-REG-NAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://a\\ue000b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://ab"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-USER-E000",
+      "title": "U+E000 in the userinfo",
+      "covers": ["R-IPRIVATE", "R-USERINFO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://a\\ue000b@h\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://ab@h"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-QUERY-E000",
+      "title": "U+E000 in a relative reference's query",
+      "covers": ["R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '\"?a\\ue000b\"'"
+      },
+      "section": "6",
+      "call": "isIriReference",
+      "args": [
+        {
+          "str": "?ab"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-PATH-E000",
+      "title": "U+E000 in a relative path",
+      "covers": ["R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '\"a\\ue000b\"'"
+      },
+      "section": "6",
+      "call": "isIriReference",
+      "args": [
+        {
+          "str": "ab"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-FRAGMENT-F0000",
+      "title": "U+F0000 in the fragment",
+      "covers": ["R-IPRIVATE", "R-FRAGMENT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?#a󰀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?#a󰀀b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-HOST-F0000",
+      "title": "U+F0000 in the host",
+      "covers": ["R-IPRIVATE", "R-REG-NAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://a󰀀b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://a󰀀b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-USER-F0000",
+      "title": "U+F0000 in the userinfo",
+      "covers": ["R-IPRIVATE", "R-USERINFO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://a󰀀b@h\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://a󰀀b@h"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-QUERY-F0000",
+      "title": "U+F0000 in a relative reference's query",
+      "covers": ["R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '\"?a󰀀b\"'"
+      },
+      "section": "6",
+      "call": "isIriReference",
+      "args": [
+        {
+          "str": "?a󰀀b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-PATH-F0000",
+      "title": "U+F0000 in a relative path",
+      "covers": ["R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '\"a󰀀b\"'"
+      },
+      "section": "6",
+      "call": "isIriReference",
+      "args": [
+        {
+          "str": "a󰀀b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-FRAGMENT-10FFFD",
+      "title": "U+10FFFD in the fragment",
+      "covers": ["R-IPRIVATE", "R-FRAGMENT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s:?#a􏿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s:?#a􏿽b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-HOST-10FFFD",
+      "title": "U+10FFFD in the host",
+      "covers": ["R-IPRIVATE", "R-REG-NAME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://a􏿽b\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://a􏿽b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "I-USER-10FFFD",
+      "title": "U+10FFFD in the userinfo",
+      "covers": ["R-IPRIVATE", "R-USERINFO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '\"s://a􏿽b@h\"'"
+      },
+      "section": "6",
+      "call": "isIri",
+      "args": [
+        {
+          "str": "s://a􏿽b@h"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-QUERY-10FFFD",
+      "title": "U+10FFFD in a relative reference's query",
+      "covers": ["R-IPRIVATE", "R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '\"?a􏿽b\"'"
+      },
+      "section": "6",
+      "call": "isIriReference",
+      "args": [
+        {
+          "str": "?a􏿽b"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-PATH-10FFFD",
+      "title": "U+10FFFD in a relative path",
+      "covers": ["R-IPRIVATE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '\"a􏿽b\"'"
+      },
+      "section": "6",
+      "call": "isIriReference",
+      "args": [
+        {
+          "str": "a􏿽b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-IRI-IS-REFERENCE",
+      "title": "every IRI is an IRI reference",
+      "covers": ["R-REFERENCE"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 8,
+          "alphabet": [
+            "a",
+            "b",
+            "1",
+            ":",
+            "/",
+            "?",
+            "#",
+            "[",
+            "]",
+            "@",
+            "%",
+            ".",
+            "v"
+          ]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "implies",
+            "args": [
+              {
+                "call": "isIri",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "s:"
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "call": "isIriReference",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "s:"
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "implies",
+            "args": [
+              {
+                "call": "isIri",
+                "args": [
+                  {
+                    "var": "a"
+                  }
+                ]
+              },
+              {
+                "call": "isIriReference",
+                "args": [
+                  {
+                    "var": "a"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-UNRESERVED",
+      "title": "the ASCII half of iunreserved in every component",
+      "covers": [
+        "R-UNRESERVED",
+        "R-USERINFO",
+        "R-REG-NAME",
+        "R-PCHAR",
+        "R-QUERY",
+        "R-FRAGMENT"
+      ],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 20,
+          "alphabet": [
+            "a",
+            "b",
+            "y",
+            "z",
+            "A",
+            "B",
+            "Y",
+            "Z",
+            "0",
+            "1",
+            "8",
+            "9",
+            "-",
+            ".",
+            "_",
+            "~"
+          ]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "call": "isIri",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "op": "strConcat",
+                                    "args": [
+                                      {
+                                        "op": "strConcat",
+                                        "args": [
+                                          {
+                                            "op": "strConcat",
+                                            "args": [
+                                              {
+                                                "op": "strConcat",
+                                                "args": [
+                                                  {
+                                                    "str": "s://"
+                                                  },
+                                                  {
+                                                    "var": "a"
+                                                  }
+                                                ]
+                                              },
+                                              {
+                                                "str": "@"
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "var": "a"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "str": "/"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "var": "a"
+                                  }
+                                ]
+                              },
+                              {
+                                "str": "?"
+                              }
+                            ]
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "#"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "a"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "call": "isIriReference",
+            "args": [
+              {
+                "var": "a"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "isDateTime",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isDate",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isTime",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isDuration",
+      "reason": "the grammar of RFC 3339's informational Appendix A, which no spec covers yet."
+    },
+    {
+      "name": "isIpv4",
+      "reason": "an RFC 2673 format."
+    },
+    {
+      "name": "isIpv6",
+      "reason": "an RFC 4291 format."
+    },
+    {
+      "name": "isHostname",
+      "reason": "an RFC 1123 format."
+    },
+    {
+      "name": "isEmail",
+      "reason": "an RFC 5321 format."
+    },
+    {
+      "name": "isRegex",
+      "reason": "nish/regex's own grammar."
+    },
+    {
+      "name": "isUuid",
+      "reason": "an RFC 4122 format; see specs/rfc4122-json-format-uuid.md."
+    },
+    {
+      "name": "isUri",
+      "reason": "an RFC 3986 format; see specs/rfc3986-json-format-uri.md."
+    },
+    {
+      "name": "isUriReference",
+      "reason": "an RFC 3986 format; see specs/rfc3986-json-format-uri.md."
+    },
+    {
+      "name": "isUriTemplate",
+      "reason": "an RFC 6570 format; see specs/rfc6570-json-format-uri-template.md."
+    },
+    {
+      "name": "jsonFormatId",
+      "reason": "the dispatcher's name lookup, which is this module's own interface."
+    },
+    {
+      "name": "jsonFormatCheck",
+      "reason": "the dispatcher over these predicates, which is this module's own interface."
+    },
+    {
+      "name": "jsonFormatValidate",
+      "reason": "the two dispatcher calls in one."
+    },
+    {
+      "name": "JSON_FORMAT_VALID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_INVALID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_UNKNOWN",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DATE_TIME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DATE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_TIME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DURATION",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_EMAIL",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_HOSTNAME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IPV4",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IPV6",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_UUID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI_REFERENCE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IRI",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IRI_REFERENCE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI_TEMPLATE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_REGEX",
+      "reason": "a constant the dispatcher answers or takes."
+    }
+  ]
+}

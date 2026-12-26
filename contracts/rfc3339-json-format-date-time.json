@@ -1,0 +1,3475 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc3339-json-format-date-time",
+  "source": {
+    "title": "RFC 3339 Date and Time Formats for nish/json-format",
+    "main": "rfc3339-json-format-date-time",
+    "sha256": "b2a02817176a7f7a323c1cd95e5cfe2259e2b64b99a7c47833bdcbc38b6bf6cd"
+  },
+  "sources": [
+    {
+      "id": "rfc3339-json-format-date-time",
+      "path": "../specs/rfc3339-json-format-date-time.xml"
+    },
+    {
+      "id": "rfc3339",
+      "rfc": 3339,
+      "path": "../rfcs/rfc3339.txt",
+      "file": "rfcs/rfc3339.txt",
+      "sha256": "9ab2b8864a85dca73a88f49b0927bc7bc85f596926e4fd1890905777924e700a"
+    }
+  ],
+  "target": {
+    "module": "nish/json-format"
+  },
+  "requirements": [
+    {
+      "id": "R-FULL-DATE",
+      "source": "rfc3339",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "full-date = date-fullyear \"-\" date-month \"-\" date-mday"
+    },
+    {
+      "id": "R-YEAR",
+      "source": "rfc3339",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "date-fullyear = 4DIGIT"
+    },
+    {
+      "id": "R-MONTH",
+      "source": "rfc3339",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "date-month = 2DIGIT ; 01-12"
+    },
+    {
+      "id": "R-MDAY",
+      "source": "rfc3339",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "date-mday = 2DIGIT ; 01-28, 01-29, 01-30, 01-31 based on ; month/year"
+    },
+    {
+      "id": "R-MDAY-MAX",
+      "source": "rfc3339",
+      "section": "5.7",
+      "level": "DEFINITION",
+      "quote": "The grammar element date-mday represents the day number within the current month. The maximum value varies based on the month and year as follows:"
+    },
+    {
+      "id": "R-DATE-ANSWER",
+      "section": "3",
+      "level": "MUST",
+      "quote": "isDate MUST answer true when the whole string is a full-date whose month and day the calendar of its year has, and false for every other string."
+    },
+    {
+      "id": "R-FULL-TIME",
+      "source": "rfc3339",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "full-time = partial-time time-offset"
+    },
+    {
+      "id": "R-PARTIAL-TIME",
+      "source": "rfc3339",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "partial-time = time-hour \":\" time-minute \":\" time-second [time-secfrac]"
+    },
+    {
+      "id": "R-HOUR",
+      "source": "rfc3339",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "time-hour = 2DIGIT ; 00-23"
+    },
+    {
+      "id": "R-HOUR-24",
+      "source": "rfc3339",
+      "section": "5.7",
+      "level": "DEFINITION",
+      "quote": "Although ISO 8601 permits the hour to be \"24\", this profile of ISO 8601 only allows values between \"00\" and \"23\" for the hour in order to reduce confusion."
+    },
+    {
+      "id": "R-MINUTE",
+      "source": "rfc3339",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "time-minute = 2DIGIT ; 00-59"
+    },
+    {
+      "id": "R-SECOND",
+      "source": "rfc3339",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "time-second = 2DIGIT ; 00-58, 00-59, 00-60 based on leap second ; rules"
+    },
+    {
+      "id": "R-SECOND-59",
+      "source": "rfc3339",
+      "section": "5.7",
+      "level": "DEFINITION",
+      "quote": "At all other times the maximum value of time-second is \"59\"."
+    },
+    {
+      "id": "R-LEAP-SHIFT",
+      "source": "rfc3339",
+      "section": "5.7",
+      "level": "DEFINITION",
+      "quote": "Further, in time zones other than \"Z\", the leap second point is shifted by the zone offset (so it happens at the same instant around the globe)."
+    },
+    {
+      "id": "R-FRACTION",
+      "source": "rfc3339",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "time-secfrac = \".\" 1*DIGIT"
+    },
+    {
+      "id": "R-OFFSET",
+      "source": "rfc3339",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "time-offset = \"Z\" / time-numoffset"
+    },
+    {
+      "id": "R-NUMOFFSET",
+      "source": "rfc3339",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "time-numoffset = (\"+\" / \"-\") time-hour \":\" time-minute"
+    },
+    {
+      "id": "R-TIME-ANSWER",
+      "section": "4",
+      "level": "MUST",
+      "quote": "isTime MUST answer true when the whole string is a full-time within the limits above, and false for every other string."
+    },
+    {
+      "id": "R-LEAP-SECOND",
+      "section": "4",
+      "level": "MUST",
+      "quote": "A second of 60 MUST be answered true where the time is 23:59 in UTC once the offset is taken off, and false at every other time of day."
+    },
+    {
+      "id": "R-DATE-TIME",
+      "source": "rfc3339",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "date-time = full-date \"T\" full-time"
+    },
+    {
+      "id": "R-LOWER-CASE",
+      "source": "rfc3339",
+      "section": "5.6",
+      "level": "DEFINITION",
+      "quote": "NOTE: Per [ABNF] and ISO8601, the \"T\" and \"Z\" characters in this syntax may alternatively be lower case \"t\" or \"z\" respectively."
+    },
+    {
+      "id": "R-DATE-TIME-ANSWER",
+      "section": "5",
+      "level": "MUST",
+      "quote": "isDateTime MUST answer true when the whole string is a date-time whose date isDate accepts and whose time isTime accepts, and false for every other string."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "isDateTime",
+      "params": [
+        {
+          "name": "s",
+          "type": "string"
+        }
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "isDate",
+      "params": [
+        {
+          "name": "s",
+          "type": "string"
+        }
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "isTime",
+      "params": [
+        {
+          "name": "s",
+          "type": "string"
+        }
+      ],
+      "returns": "bool"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "DT-EXAMPLE-1",
+      "title": "§5.8: 20 minutes and 50.52 seconds after the 23rd hour",
+      "covers": ["R-DATE-TIME", "R-FRACTION", "R-DATE-TIME-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date-time '\"1985-04-12T23:20:50.52Z\"'"
+      },
+      "section": "6",
+      "call": "isDateTime",
+      "args": [
+        {
+          "str": "1985-04-12T23:20:50.52Z"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-EXAMPLE-2",
+      "title": "§5.8: an offset of -08:00",
+      "covers": ["R-DATE-TIME", "R-NUMOFFSET", "R-DATE-TIME-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date-time '\"1996-12-19T16:39:57-08:00\"'"
+      },
+      "section": "6",
+      "call": "isDateTime",
+      "args": [
+        {
+          "str": "1996-12-19T16:39:57-08:00"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-EXAMPLE-3",
+      "title": "§5.8: the leap second at the end of 1990",
+      "covers": ["R-LEAP-SECOND", "R-DATE-TIME-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date-time '\"1990-12-31T23:59:60Z\"'"
+      },
+      "section": "6",
+      "call": "isDateTime",
+      "args": [
+        {
+          "str": "1990-12-31T23:59:60Z"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-EXAMPLE-4",
+      "title": "§5.8: the same leap second in Pacific Standard Time",
+      "covers": ["R-LEAP-SECOND", "R-LEAP-SHIFT", "R-DATE-TIME-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date-time '\"1990-12-31T15:59:60-08:00\"'"
+      },
+      "section": "6",
+      "call": "isDateTime",
+      "args": [
+        {
+          "str": "1990-12-31T15:59:60-08:00"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-EXAMPLE-5",
+      "title": "§5.8: noon in the Netherlands, 20 minutes ahead of UTC",
+      "covers": ["R-NUMOFFSET", "R-DATE-TIME-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date-time '\"1937-01-01T12:00:27.87+00:20\"'"
+      },
+      "section": "6",
+      "call": "isDateTime",
+      "args": [
+        {
+          "str": "1937-01-01T12:00:27.87+00:20"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-LOWER",
+      "title": "t and z in lower case",
+      "covers": ["R-LOWER-CASE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date-time '\"1985-04-12t23:20:50.52z\"'"
+      },
+      "section": "6",
+      "call": "isDateTime",
+      "args": [
+        {
+          "str": "1985-04-12t23:20:50.52z"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-LOWER-T",
+      "title": "t alone in lower case",
+      "covers": ["R-LOWER-CASE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date-time '\"1985-04-12t23:20:50.52Z\"'"
+      },
+      "section": "6",
+      "call": "isDateTime",
+      "args": [
+        {
+          "str": "1985-04-12t23:20:50.52Z"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-SPACE",
+      "title": "a space for the T",
+      "covers": ["R-DATE-TIME-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date-time '\"1985-04-12 23:20:50.52Z\"'"
+      },
+      "section": "6",
+      "call": "isDateTime",
+      "args": [
+        {
+          "str": "1985-04-12 23:20:50.52Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-BAD-DATE",
+      "title": "a day April does not have, with a good time",
+      "covers": ["R-DATE-TIME-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date-time '\"1985-04-31T23:20:50.52Z\"'"
+      },
+      "section": "6",
+      "call": "isDateTime",
+      "args": [
+        {
+          "str": "1985-04-31T23:20:50.52Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-BAD-TIME",
+      "title": "hour 24, with a good date",
+      "covers": ["R-DATE-TIME-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date-time '\"1985-04-12T24:20:50.52Z\"'"
+      },
+      "section": "6",
+      "call": "isDateTime",
+      "args": [
+        {
+          "str": "1985-04-12T24:20:50.52Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-BAD-LEAP",
+      "title": "a leap second an hour early",
+      "covers": ["R-LEAP-SECOND", "R-DATE-TIME-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date-time '\"1990-12-31T22:59:60Z\"'"
+      },
+      "section": "6",
+      "call": "isDateTime",
+      "args": [
+        {
+          "str": "1990-12-31T22:59:60Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-DATE-ONLY",
+      "title": "a date alone",
+      "covers": ["R-DATE-TIME", "R-DATE-TIME-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date-time '\"1985-04-12\"'"
+      },
+      "section": "6",
+      "call": "isDateTime",
+      "args": [
+        {
+          "str": "1985-04-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-DATE-T",
+      "title": "a date and a T",
+      "covers": ["R-DATE-TIME", "R-DATE-TIME-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date-time '\"1985-04-12T\"'"
+      },
+      "section": "6",
+      "call": "isDateTime",
+      "args": [
+        {
+          "str": "1985-04-12T"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-TIME-ONLY",
+      "title": "a time alone",
+      "covers": ["R-DATE-TIME", "R-DATE-TIME-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date-time '\"23:20:50.52Z\"'"
+      },
+      "section": "6",
+      "call": "isDateTime",
+      "args": [
+        {
+          "str": "23:20:50.52Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-NO-OFFSET",
+      "title": "no offset",
+      "covers": ["R-OFFSET", "R-DATE-TIME-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date-time '\"1985-04-12T23:20:50.52\"'"
+      },
+      "section": "6",
+      "call": "isDateTime",
+      "args": [
+        {
+          "str": "1985-04-12T23:20:50.52"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-EMPTY",
+      "title": "the empty string",
+      "covers": ["R-DATE-TIME-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date-time '\"\"'"
+      },
+      "section": "6",
+      "call": "isDateTime",
+      "args": [
+        {
+          "str": ""
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-BASIC",
+      "title": "ISO 8601's basic format",
+      "covers": ["R-FULL-DATE", "R-DATE-TIME-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date-time '\"19850412T232050Z\"'"
+      },
+      "section": "6",
+      "call": "isDateTime",
+      "args": [
+        {
+          "str": "19850412T232050Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DT-TWO-DIGIT-YEAR",
+      "title": "a year of two digits",
+      "covers": ["R-YEAR", "R-DATE-TIME-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date-time '\"85-04-12T23:20:50Z\"'"
+      },
+      "section": "6",
+      "call": "isDateTime",
+      "args": [
+        {
+          "str": "85-04-12T23:20:50Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-EXAMPLE",
+      "title": "the date of §5.8's first example",
+      "covers": ["R-FULL-DATE", "R-DATE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-04-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-04-12"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-YEAR-0",
+      "title": "the first year the grammar can write",
+      "covers": ["R-YEAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"0000-01-01\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "0000-01-01"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-YEAR-0-LEAP",
+      "title": "year 0 is a multiple of 400",
+      "covers": ["R-YEAR", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"0000-02-29\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "0000-02-29"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-YEAR-9999",
+      "title": "the last day the grammar can write",
+      "covers": ["R-YEAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"9999-12-31\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "9999-12-31"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-MAX-01",
+      "title": "the last day of month 1",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-01-31\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-01-31"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-OVER-01",
+      "title": "one day past the end of month 1",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-01-32\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-01-32"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-MAX-02",
+      "title": "the last day of month 2",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-02-28\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-02-28"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-OVER-02",
+      "title": "one day past the end of month 2",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-02-29\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-02-29"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-MAX-03",
+      "title": "the last day of month 3",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-03-31\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-03-31"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-OVER-03",
+      "title": "one day past the end of month 3",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-03-32\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-03-32"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-MAX-04",
+      "title": "the last day of month 4",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-04-30\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-04-30"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-OVER-04",
+      "title": "one day past the end of month 4",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-04-31\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-04-31"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-MAX-05",
+      "title": "the last day of month 5",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-05-31\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-05-31"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-OVER-05",
+      "title": "one day past the end of month 5",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-05-32\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-05-32"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-MAX-06",
+      "title": "the last day of month 6",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-06-30\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-06-30"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-OVER-06",
+      "title": "one day past the end of month 6",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-06-31\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-06-31"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-MAX-07",
+      "title": "the last day of month 7",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-07-31\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-07-31"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-OVER-07",
+      "title": "one day past the end of month 7",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-07-32\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-07-32"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-MAX-08",
+      "title": "the last day of month 8",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-08-31\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-08-31"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-OVER-08",
+      "title": "one day past the end of month 8",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-08-32\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-08-32"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-MAX-09",
+      "title": "the last day of month 9",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-09-30\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-09-30"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-OVER-09",
+      "title": "one day past the end of month 9",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-09-31\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-09-31"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-MAX-10",
+      "title": "the last day of month 10",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-10-31\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-10-31"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-OVER-10",
+      "title": "one day past the end of month 10",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-10-32\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-10-32"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-MAX-11",
+      "title": "the last day of month 11",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-11-30\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-11-30"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-OVER-11",
+      "title": "one day past the end of month 11",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-11-31\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-11-31"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-MAX-12",
+      "title": "the last day of month 12",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-12-31\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-12-31"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-OVER-12",
+      "title": "one day past the end of month 12",
+      "covers": ["R-MDAY", "R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2021-12-32\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2021-12-32"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-LEAP-2020",
+      "title": "29 February of 2020, a multiple of 4",
+      "covers": ["R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2020-02-29\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2020-02-29"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-LEAP-2000",
+      "title": "29 February of 2000, a multiple of 400",
+      "covers": ["R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2000-02-29\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2000-02-29"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-LEAP-1900",
+      "title": "29 February of 1900, a multiple of 100 and not of 400",
+      "covers": ["R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1900-02-29\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1900-02-29"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-LEAP-2100",
+      "title": "29 February of 2100, a multiple of 100 and not of 400",
+      "covers": ["R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2100-02-29\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2100-02-29"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-LEAP-2022",
+      "title": "29 February of 2022, even and no multiple of 4",
+      "covers": ["R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2022-02-29\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2022-02-29"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-LEAP-30",
+      "title": "30 February of a leap year",
+      "covers": ["R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2020-02-30\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2020-02-30"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-MONTH-0",
+      "title": "month 0",
+      "covers": ["R-MONTH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-00-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-00-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-MONTH-13",
+      "title": "month 13",
+      "covers": ["R-MONTH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-13-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-13-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-MONTH-20",
+      "title": "month 20",
+      "covers": ["R-MONTH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-20-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-20-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DAY-0",
+      "title": "day 0",
+      "covers": ["R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-04-00\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-04-00"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DAY-10",
+      "title": "month 10 and day 10",
+      "covers": ["R-MONTH", "R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-10-10\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-10-10"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DAY-99",
+      "title": "day 99",
+      "covers": ["R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-01-99\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-01-99"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-YEAR-5",
+      "title": "a year of five digits",
+      "covers": ["R-YEAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"11985-04-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "11985-04-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-YEAR-SIGN",
+      "title": "a sign in the year",
+      "covers": ["R-YEAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"+985-04-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "+985-04-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-MONTH-1-DIGIT",
+      "title": "a month of one digit",
+      "covers": ["R-MONTH"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-4-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-4-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DAY-1-DIGIT",
+      "title": "a day of one digit",
+      "covers": ["R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-04-1\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-04-1"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-SLASH-1",
+      "title": "a slash for the first hyphen",
+      "covers": ["R-FULL-DATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985/04-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985/04-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-SLASH-2",
+      "title": "a slash for the second hyphen",
+      "covers": ["R-FULL-DATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-04/12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-04/12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-EMPTY",
+      "title": "the empty string",
+      "covers": ["R-DATE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": ""
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-TRAILING-Z",
+      "title": "a Z after the date",
+      "covers": ["R-DATE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-04-12Z\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-04-12Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DATE-TIME",
+      "title": "a whole date-time",
+      "covers": ["R-DATE-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-04-12T23:20:50.52Z\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-04-12T23:20:50.52Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DIGIT-0-SLASH",
+      "title": "a slash, next to the digits in ASCII, at offset 0",
+      "covers": ["R-FULL-DATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"/985-04-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "/985-04-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DIGIT-0-COLON",
+      "title": "a colon, next to the digits in ASCII, at offset 0",
+      "covers": ["R-FULL-DATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\":985-04-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": ":985-04-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DIGIT-1-SLASH",
+      "title": "a slash, next to the digits in ASCII, at offset 1",
+      "covers": ["R-FULL-DATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1/85-04-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1/85-04-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DIGIT-1-COLON",
+      "title": "a colon, next to the digits in ASCII, at offset 1",
+      "covers": ["R-FULL-DATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1:85-04-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1:85-04-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DIGIT-2-SLASH",
+      "title": "a slash, next to the digits in ASCII, at offset 2",
+      "covers": ["R-FULL-DATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"19/5-04-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "19/5-04-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DIGIT-2-COLON",
+      "title": "a colon, next to the digits in ASCII, at offset 2",
+      "covers": ["R-FULL-DATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"19:5-04-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "19:5-04-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DIGIT-3-SLASH",
+      "title": "a slash, next to the digits in ASCII, at offset 3",
+      "covers": ["R-FULL-DATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"198/-04-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "198/-04-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DIGIT-3-COLON",
+      "title": "a colon, next to the digits in ASCII, at offset 3",
+      "covers": ["R-FULL-DATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"198:-04-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "198:-04-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DIGIT-5-SLASH",
+      "title": "a slash, next to the digits in ASCII, at offset 5",
+      "covers": ["R-FULL-DATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-/4-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-/4-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DIGIT-5-COLON",
+      "title": "a colon, next to the digits in ASCII, at offset 5",
+      "covers": ["R-FULL-DATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-:4-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-:4-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DIGIT-6-SLASH",
+      "title": "a slash, next to the digits in ASCII, at offset 6",
+      "covers": ["R-FULL-DATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-0/-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-0/-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DIGIT-6-COLON",
+      "title": "a colon, next to the digits in ASCII, at offset 6",
+      "covers": ["R-FULL-DATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-0:-12\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-0:-12"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DIGIT-8-SLASH",
+      "title": "a slash, next to the digits in ASCII, at offset 8",
+      "covers": ["R-FULL-DATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-04-/2\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-04-/2"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DIGIT-8-COLON",
+      "title": "a colon, next to the digits in ASCII, at offset 8",
+      "covers": ["R-FULL-DATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-04-:2\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-04-:2"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DIGIT-9-SLASH",
+      "title": "a slash, next to the digits in ASCII, at offset 9",
+      "covers": ["R-FULL-DATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-04-1/\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-04-1/"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-DIGIT-9-COLON",
+      "title": "a colon, next to the digits in ASCII, at offset 9",
+      "covers": ["R-FULL-DATE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-04-1:\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-04-1:"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-FULLWIDTH",
+      "title": "a fullwidth digit two",
+      "covers": ["R-MDAY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"1985-04-1２\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "1985-04-1２"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-EXAMPLE",
+      "title": "the time of §5.8's first example",
+      "covers": ["R-FULL-TIME", "R-TIME-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50.52Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50.52Z"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LOWER-Z",
+      "title": "z in lower case",
+      "covers": ["R-LOWER-CASE", "R-OFFSET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50.52z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50.52z"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-MIDNIGHT",
+      "title": "the first second of a day",
+      "covers": ["R-HOUR", "R-MINUTE", "R-SECOND"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"00:00:00Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "00:00:00Z"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LAST",
+      "title": "the last second of an ordinary day",
+      "covers": ["R-HOUR", "R-MINUTE", "R-SECOND"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:59:59Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:59:59Z"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-HOUR-24",
+      "title": "hour 24, which ISO 8601 permits",
+      "covers": ["R-HOUR", "R-HOUR-24"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"24:00:00Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "24:00:00Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-HOUR-19",
+      "title": "hour 19",
+      "covers": ["R-HOUR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"19:00:00Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "19:00:00Z"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-HOUR-30",
+      "title": "hour 30",
+      "covers": ["R-HOUR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"30:00:00Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "30:00:00Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-MINUTE-60",
+      "title": "minute 60",
+      "covers": ["R-MINUTE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:60:00Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:60:00Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-SECOND-60",
+      "title": "second 60 at noon",
+      "covers": ["R-SECOND-59", "R-LEAP-SECOND"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"12:00:60Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "12:00:60Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-SECOND-61",
+      "title": "second 61 where a leap second may be",
+      "covers": ["R-SECOND", "R-LEAP-SECOND"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:59:61Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:59:61Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LEAP-UTC",
+      "title": "a leap second in UTC",
+      "covers": ["R-LEAP-SECOND"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:59:60Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:59:60Z"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LEAP-LOWER",
+      "title": "a leap second with z in lower case",
+      "covers": ["R-LEAP-SECOND", "R-LOWER-CASE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:59:60z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:59:60z"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LEAP-FRACTION",
+      "title": "a fraction of a leap second",
+      "covers": ["R-LEAP-SECOND", "R-FRACTION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:59:60.123Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:59:60.123Z"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LEAP-MINUTE",
+      "title": "second 60 a minute early",
+      "covers": ["R-LEAP-SECOND"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:58:60Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:58:60Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LEAP-HOUR",
+      "title": "second 60 an hour early",
+      "covers": ["R-LEAP-SECOND"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"22:59:60Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "22:59:60Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LEAP-ZERO",
+      "title": "second 60 a minute late",
+      "covers": ["R-LEAP-SECOND"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"00:00:60Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "00:00:60Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LEAP-WEST",
+      "title": "the leap second of §5.8, west of UTC",
+      "covers": ["R-LEAP-SHIFT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"15:59:60-08:00\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "15:59:60-08:00"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LEAP-EAST",
+      "title": "a leap second east of UTC, after local midnight",
+      "covers": ["R-LEAP-SHIFT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"01:29:60+01:30\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "01:29:60+01:30"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LEAP-EAST-SAME-DAY",
+      "title": "a leap second at a zero offset",
+      "covers": ["R-LEAP-SHIFT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:59:60+00:00\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:59:60+00:00"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LEAP-MINUS-ZERO",
+      "title": "a leap second at the unknown local offset -00:00",
+      "covers": ["R-LEAP-SHIFT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:59:60-00:00\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:59:60-00:00"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LEAP-FAR-EAST",
+      "title": "a leap second at the largest offset east",
+      "covers": ["R-LEAP-SHIFT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:58:60+23:59\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:58:60+23:59"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LEAP-FAR-WEST",
+      "title": "a leap second at the largest offset west",
+      "covers": ["R-LEAP-SHIFT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"00:00:60-23:59\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "00:00:60-23:59"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LEAP-EAST-WRONG",
+      "title": "local 23:59 at +01:00 is 22:59 in UTC",
+      "covers": ["R-LEAP-SHIFT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:59:60+01:00\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:59:60+01:00"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LEAP-WEST-WRONG",
+      "title": "local 23:59 at -01:00 is 00:59 in UTC",
+      "covers": ["R-LEAP-SHIFT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:59:60-01:00\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:59:60-01:00"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LEAP-SIGN",
+      "title": "the sign of the offset counts",
+      "covers": ["R-LEAP-SHIFT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"01:29:60-01:30\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "01:29:60-01:30"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LEAP-HALF",
+      "title": "a leap second at +05:30",
+      "covers": ["R-LEAP-SHIFT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"05:29:60+05:30\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "05:29:60+05:30"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-LEAP-HALF-WRONG",
+      "title": "the minutes of the offset count",
+      "covers": ["R-LEAP-SHIFT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"05:59:60+05:30\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "05:59:60+05:30"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-FRACTION-1",
+      "title": "a fraction of one digit",
+      "covers": ["R-FRACTION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50.0Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50.0Z"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-FRACTION-LONG",
+      "title": "a fraction of 24 digits",
+      "covers": ["R-FRACTION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50.000000000000000000000001Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50.000000000000000000000001Z"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-FRACTION-NONE",
+      "title": "a point and no digit",
+      "covers": ["R-FRACTION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50.Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50.Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-FRACTION-COMMA",
+      "title": "ISO 8601's comma for the point",
+      "covers": ["R-FRACTION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50,52Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50,52Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-FRACTION-SLASH",
+      "title": "a slash after a fraction digit",
+      "covers": ["R-FRACTION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50.5/Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50.5/Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-FRACTION-COLON",
+      "title": "a colon after a fraction digit",
+      "covers": ["R-FRACTION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50.5:Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50.5:Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-FRACTION-END",
+      "title": "a fraction and no offset",
+      "covers": ["R-OFFSET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50.52\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50.52"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-FRACTION-OFFSET",
+      "title": "a fraction and a numeric offset",
+      "covers": ["R-FRACTION", "R-NUMOFFSET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50.52+05:30\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50.52+05:30"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-OFFSET-NONE",
+      "title": "no offset",
+      "covers": ["R-OFFSET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-OFFSET-MAX",
+      "title": "the largest offset",
+      "covers": ["R-NUMOFFSET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50+23:59\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50+23:59"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-OFFSET-MIN",
+      "title": "the least offset",
+      "covers": ["R-NUMOFFSET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50-23:59\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50-23:59"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-OFFSET-UNKNOWN",
+      "title": "the unknown local offset of §4.3",
+      "covers": ["R-NUMOFFSET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50-00:00\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50-00:00"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-OFFSET-24",
+      "title": "an offset of 24 hours",
+      "covers": ["R-NUMOFFSET", "R-HOUR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50+24:00\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50+24:00"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-OFFSET-60",
+      "title": "an offset of 60 minutes",
+      "covers": ["R-NUMOFFSET", "R-MINUTE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50+01:60\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50+01:60"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-OFFSET-SHORT",
+      "title": "an offset with no minutes",
+      "covers": ["R-NUMOFFSET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50+01\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50+01"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-OFFSET-BASIC",
+      "title": "an offset with no colon",
+      "covers": ["R-NUMOFFSET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50+0100\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50+0100"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-OFFSET-6",
+      "title": "a digit for the offset's colon",
+      "covers": ["R-NUMOFFSET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50+01000\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50+01000"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-OFFSET-LONG",
+      "title": "an offset of three minute digits",
+      "covers": ["R-NUMOFFSET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50+01:000\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50+01:000"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-OFFSET-HOUR-X",
+      "title": "a letter in the offset's hour",
+      "covers": ["R-NUMOFFSET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50+0x:00\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50+0x:00"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-OFFSET-MINUTE-X",
+      "title": "a letter in the offset's minute",
+      "covers": ["R-NUMOFFSET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50+01:0x\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50+01:0x"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-OFFSET-Z-LONG",
+      "title": "two Zs",
+      "covers": ["R-OFFSET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50ZZ\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50ZZ"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-OFFSET-NO-SIGN",
+      "title": "a space for the sign",
+      "covers": ["R-NUMOFFSET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50 01:00\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50 01:00"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-OFFSET-LETTER",
+      "title": "a military zone letter",
+      "covers": ["R-OFFSET"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:50A\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:50A"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-NO-SECONDS",
+      "title": "no seconds",
+      "covers": ["R-PARTIAL-TIME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-HOUR-1-DIGIT",
+      "title": "an hour of one digit",
+      "covers": ["R-HOUR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"3:20:50Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "3:20:50Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-COLON-1",
+      "title": "a hyphen for the first colon",
+      "covers": ["R-PARTIAL-TIME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23-20:50Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23-20:50Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-COLON-2",
+      "title": "a hyphen for the second colon",
+      "covers": ["R-PARTIAL-TIME"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20-50Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20-50Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-EMPTY",
+      "title": "the empty string",
+      "covers": ["R-TIME-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": ""
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-HOUR-X",
+      "title": "a letter in the hour",
+      "covers": ["R-HOUR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"2x:20:50Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "2x:20:50Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-MINUTE-X",
+      "title": "a letter in the minute",
+      "covers": ["R-MINUTE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:x0:50Z\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:x0:50Z"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-SECOND-X",
+      "title": "a letter in the second",
+      "covers": ["R-SECOND"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py time '\"23:20:5xZ\"'"
+      },
+      "section": "6",
+      "call": "isTime",
+      "args": [
+        {
+          "str": "23:20:5xZ"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-JOIN",
+      "title": "a date-time is a date, a T and a time",
+      "covers": ["R-DATE-TIME", "R-DATE-TIME-ANSWER"],
+      "forall": [
+        {
+          "name": "y",
+          "type": "string",
+          "minLen": 4,
+          "maxLen": 4,
+          "alphabet": ["digit"]
+        },
+        {
+          "name": "m",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+        },
+        {
+          "name": "d",
+          "type": "string",
+          "minLen": 2,
+          "maxLen": 2,
+          "alphabet": ["0", "1", "2", "3"]
+        },
+        {
+          "name": "h",
+          "type": "string",
+          "minLen": 2,
+          "maxLen": 2,
+          "alphabet": ["0", "1", "2"]
+        },
+        {
+          "name": "t",
+          "type": "string",
+          "minLen": 2,
+          "maxLen": 2,
+          "alphabet": ["0", "1", "2", "3", "4", "5", "6"]
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "date",
+            "value": {
+              "op": "strConcat",
+              "args": [
+                {
+                  "op": "strConcat",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "var": "y"
+                            },
+                            {
+                              "str": "-0"
+                            }
+                          ]
+                        },
+                        {
+                          "var": "m"
+                        }
+                      ]
+                    },
+                    {
+                      "str": "-"
+                    }
+                  ]
+                },
+                {
+                  "var": "d"
+                }
+              ]
+            }
+          },
+          {
+            "name": "time",
+            "value": {
+              "op": "strConcat",
+              "args": [
+                {
+                  "op": "strConcat",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "op": "strConcat",
+                          "args": [
+                            {
+                              "op": "strConcat",
+                              "args": [
+                                {
+                                  "var": "h"
+                                },
+                                {
+                                  "str": ":"
+                                }
+                              ]
+                            },
+                            {
+                              "var": "t"
+                            }
+                          ]
+                        },
+                        {
+                          "str": ":"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "t"
+                    }
+                  ]
+                },
+                {
+                  "str": "Z"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "==",
+          "args": [
+            {
+              "call": "isDateTime",
+              "args": [
+                {
+                  "op": "strConcat",
+                  "args": [
+                    {
+                      "op": "strConcat",
+                      "args": [
+                        {
+                          "var": "date"
+                        },
+                        {
+                          "str": "T"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "time"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "and",
+              "args": [
+                {
+                  "call": "isDate",
+                  "args": [
+                    {
+                      "var": "date"
+                    }
+                  ]
+                },
+                {
+                  "call": "isTime",
+                  "args": [
+                    {
+                      "var": "time"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 200
+    },
+    {
+      "kind": "property",
+      "id": "P-LENGTH-DATE",
+      "title": "any text after a date is refused",
+      "covers": ["R-FULL-DATE", "R-DATE-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 4,
+          "alphabet": ["ascii-printable"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isDate",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "1985-04-12"
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isDate",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "var": "a"
+                      },
+                      {
+                        "str": "1985-04-12"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-FRACTION",
+      "title": "a fraction of any length is accepted",
+      "covers": ["R-FRACTION"],
+      "forall": [
+        {
+          "name": "f",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 60,
+          "alphabet": ["digit"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "call": "isTime",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "23:20:50."
+                      },
+                      {
+                        "var": "f"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "Z"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "call": "isDateTime",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "1985-04-12T23:20:50."
+                      },
+                      {
+                        "var": "f"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "-08:00"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-OFFSET",
+      "title": "a time with no offset, or with text after it, is refused",
+      "covers": ["R-OFFSET", "R-NUMOFFSET"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 4,
+          "alphabet": [" ", "!", "0", "9", ":", "+", "-", ".", "z", "Z"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isTime",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "23:20:50Z"
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isTime",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "23:20:50+08:00"
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isTime",
+                "args": [
+                  {
+                    "str": "23:20:50"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-SPACE",
+      "title": "a character other than T or t between the date and the time is refused",
+      "covers": ["R-DATE-TIME", "R-DATE-TIME-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": [" ", "_", "-", ":", "S", "U", "s", "u", "Z", "0"]
+        }
+      ],
+      "assert": {
+        "op": "not",
+        "args": [
+          {
+            "call": "isDateTime",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "1985-04-12"
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  },
+                  {
+                    "str": "23:20:50Z"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "isDuration",
+      "reason": "the grammar of RFC 3339's informational Appendix A, which no spec covers yet."
+    },
+    {
+      "name": "isIpv4",
+      "reason": "an RFC 2673 format."
+    },
+    {
+      "name": "isIpv6",
+      "reason": "an RFC 4291 format."
+    },
+    {
+      "name": "isHostname",
+      "reason": "an RFC 1123 format."
+    },
+    {
+      "name": "isEmail",
+      "reason": "an RFC 5321 format."
+    },
+    {
+      "name": "isRegex",
+      "reason": "nish/regex's own grammar."
+    },
+    {
+      "name": "isUuid",
+      "reason": "an RFC 4122 format; see specs/rfc4122-json-format-uuid.md."
+    },
+    {
+      "name": "isUri",
+      "reason": "an RFC 3986 format; see specs/rfc3986-json-format-uri.md."
+    },
+    {
+      "name": "isUriReference",
+      "reason": "an RFC 3986 format; see specs/rfc3986-json-format-uri.md."
+    },
+    {
+      "name": "isIri",
+      "reason": "an RFC 3987 format; see specs/rfc3987-json-format-iri.md."
+    },
+    {
+      "name": "isIriReference",
+      "reason": "an RFC 3987 format; see specs/rfc3987-json-format-iri.md."
+    },
+    {
+      "name": "isUriTemplate",
+      "reason": "an RFC 6570 format; see specs/rfc6570-json-format-uri-template.md."
+    },
+    {
+      "name": "jsonFormatId",
+      "reason": "the dispatcher's name lookup, which is this module's own interface."
+    },
+    {
+      "name": "jsonFormatCheck",
+      "reason": "the dispatcher over these predicates, which is this module's own interface."
+    },
+    {
+      "name": "jsonFormatValidate",
+      "reason": "the two dispatcher calls in one."
+    },
+    {
+      "name": "JSON_FORMAT_VALID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_INVALID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_UNKNOWN",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DATE_TIME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DATE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_TIME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DURATION",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_EMAIL",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_HOSTNAME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IPV4",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IPV6",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_UUID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI_REFERENCE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IRI",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IRI_REFERENCE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI_TEMPLATE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_REGEX",
+      "reason": "a constant the dispatcher answers or takes."
+    }
+  ]
+}
