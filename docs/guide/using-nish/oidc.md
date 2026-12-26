@@ -139,6 +139,23 @@ modulus under 2048 bits. A provider that publishes such a set is
 misconfigured, and no key from it is trusted. Two keys without a `kid` also
 refuse the set: a key with no `kid` is usable only when it is the only key.
 
+**A weak RSA key is used, with a warning.** Some smart cards and security
+chips made RSA keys that can be factored far faster than their size suggests
+(ROCA, CVE-2017-15361), and whoever factors one can sign tokens as your
+provider. `nish/net/oidc` still accepts such a key, because only the provider
+can replace it, and writes a line to standard error when a refresh first takes
+it:
+
+```text
+nish/net/oidc: https://auth.example: the RSA key "2017-key" has the ROCA weakness (CVE-2017-15361) and can be factored far faster than its size suggests; it is still accepted, so ask the issuer to replace it
+```
+
+If you see it, ask the provider to replace the key. To refuse such a key
+instead, fetch the set yourself, read it with `oidcParseJwks`, and pass it to
+`keys.refreshWith` only when its `weakKids` is empty. Of the modules that take
+an RSA key, only this one warns; for a key of your own, call `rsaIsRoca` from
+`nish/crypto/rsa`.
+
 **The claims are checked by `nish/crypto/jwt`.** `iss` must be the issuer,
 `aud` must be `audience` or an array holding it, and `exp` is required;
 `exp`, `nbf` and `iat` are allowed `options.leeway` seconds of clock skew
