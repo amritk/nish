@@ -460,6 +460,16 @@ export const countsApart = () => {
 }
 
 /**
+ * How the reason of each skip starts that CI's own `test` job makes, so that
+ * leaving its section to CI would run it again for the same skip.
+ *
+ * The released compiler is compared with HEAD only where `NISH_BOOTSTRAP` names
+ * it. The job leaves that unset, as `nish-cmp` makes the comparison; a cloud
+ * session's start-up hook sets it, so `checkBranch` unsets it.
+ */
+export const CI_SKIPS = ["NISH_BOOTSTRAP is unset: there is no released nish to compare HEAD against"]
+
+/**
  * The commit to check, once nothing about the branch rules a receipt out.
  *
  * @param {string} root the repository's root
@@ -581,7 +591,9 @@ const runSuite = async ({ root, args, env, temp, nameOf, rest }) => {
   if (skips.length !== Number(summary[2] ?? 0)) {
     throw new Stop(`the suite skipped ${summary[2] ?? 0} time(s) and reported ${skips.length}: no receipt`, 1)
   }
-  for (const { reason, stack } of skips) {
+  for (const { reason, stack } of skips.filter(
+    (s) => !CI_SKIPS.some((start) => s.reason.startsWith(start))
+  )) {
     const frames = [...stack.matchAll(/(tests\/(?:run|suite\/[\w-]+)\.js):(\d+):(\d+)/g)]
     const name = nameOf(
       frames.map(([, file, line, column]) => ({ file, line: Number(line), column: Number(column) }))
@@ -681,6 +693,7 @@ const checkBranch = async (root) => {
     // Not a run of CI's, whatever started it: GITHUB_ACTIONS is what lets the
     // suite hand a check to another job, and here there is no other job.
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GITHUB_")))
+    delete env.NISH_BOOTSTRAP
     env.WASI_SYSROOT ??= "/usr"
     env.RUNNER_TEMP = temp
     // The job's own step fetches the last release onto a new runner. A seed

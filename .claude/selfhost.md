@@ -12,18 +12,20 @@ IR(stage1, src/)  ==  IR(stage2, src/)      byte for byte
 
 The seed is the last released `nish`. stage1 is `src/` built by the seed,
 stage2 is `src/` built by stage1, stage3 is `src/` built by stage2 and must be
-byte-identical to stage2. `npm test` and CI's `bootstrap` job hold all of that
-on every run; in CI the `test` job delegates its copy to the `bootstrap` row
-for its platform rather than proving it twice (`.claude/testing.md`).
+byte-identical to stage2. The self-hosting section of `npm test` holds all of
+that, and a change to `src/` selects it. CI's `bootstrap` job holds it on the
+Release PR, on every platform with a seed, and on a pull request only for the
+files it exists for; while it runs, the `test` job delegates its copy to that
+row rather than proving it twice (`.claude/testing.md`).
 
 `src/` is the only implementation of Nish.
 
 **The rolling freeze.** `src/` is compiled by the last release, so it may only
 *use* in its own source what that release compiles. A construct is implemented
 in `src/` and tested in the same change; `src/` may write it in its own
-source from the next release on, when the seed has it. CI's `bootstrap` job
-builds `src/` with the released seed on every pull request, which is what
-fails a change that uses a construct too early.
+source from the next release on, when the seed has it. CI's `test` job builds
+`src/` with the released seed for every change to it, which is what fails a
+change that uses a construct too early.
 
 ## Building it for use
 

@@ -1,0 +1,3 @@
+The functions of generic.ts take a `Dyn<I>`, which only a closed-world `--link`
+build keeps from a host (NL2936), so the suite's `--emit-panics` compile of this
+program links as well.

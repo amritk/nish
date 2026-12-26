@@ -944,7 +944,7 @@ not the IETF Trust's: see [RFC 1950 and RFC 1952](#rfc-1950-and-rfc-1952).
 `rfcs/rfc6455.txt`, `rfcs/rfc6979.txt`, `rfcs/rfc7578.txt`, `rfcs/rfc7677.txt`,
 `rfcs/rfc7748.txt`, `rfcs/rfc7914.txt`, `rfcs/rfc8017.txt`,
 `rfcs/rfc8032.txt`, `rfcs/rfc8439.txt`, `rfcs/rfc8446.txt`,
-`rfcs/rfc9001.txt` and `rfcs/rfc9636.txt` are complete,
+`rfcs/rfc9001.txt`, `rfcs/rfc9636.txt` and `rfcs/rfc9881.txt` are complete,
 unmodified copies of the RFC Editor's plain-text publications, byte-identical
 to <https://www.rfc-editor.org/rfc/rfc2046.txt>,
 <https://www.rfc-editor.org/rfc/rfc4231.txt>,
@@ -962,8 +962,9 @@ to <https://www.rfc-editor.org/rfc/rfc2046.txt>,
 <https://www.rfc-editor.org/rfc/rfc8032.txt>,
 <https://www.rfc-editor.org/rfc/rfc8439.txt>,
 <https://www.rfc-editor.org/rfc/rfc8446.txt>,
-<https://www.rfc-editor.org/rfc/rfc9001.txt> and
-<https://www.rfc-editor.org/rfc/rfc9636.txt>, with their copyright notices,
+<https://www.rfc-editor.org/rfc/rfc9001.txt>,
+<https://www.rfc-editor.org/rfc/rfc9636.txt> and
+<https://www.rfc-editor.org/rfc/rfc9881.txt>, with their copyright notices,
 legends and authors' addresses intact. vector's `spec check` reads them, and
 every contract in `contracts/` records the SHA-256 of the RFC it was checked
 against, so a modified copy is caught.
@@ -1006,6 +1007,7 @@ against, so a modified copy is caught.
 | 8446 | The Transport Layer Security (TLS) Protocol Version 1.3 | IETF | © 2018 IETF Trust and the persons identified as the document authors |
 | 9001 | Using TLS to Secure QUIC | IETF | © 2021 IETF Trust and the persons identified as the document authors |
 | 9636 | The Time Zone Information Format (TZif) | IETF | © 2024 IETF Trust and the persons identified as the document authors |
+| 9881 | Internet X.509 Public Key Infrastructure -- Algorithm Identifiers for the Module-Lattice-Based Digital Signature Algorithm (ML-DSA) | IETF | © 2025 IETF Trust and the persons identified as the document authors |
 | 3986 | Uniform Resource Identifier (URI): Generic Syntax | IETF | © The Internet Society (2005) |
 | 6901 | JavaScript Object Notation (JSON) Pointer | IETF | © 2013 IETF Trust and the persons identified as the document authors |
 | 9000 | QUIC: A UDP-Based Multiplexed and Secure Transport | IETF | © 2021 IETF Trust and the persons identified as the document authors |
@@ -1047,8 +1049,8 @@ RFC 3986, 4231 and 4648, which were published before the IETF Trust's Legal
 Provisions and carry The Internet Society's notice, and of RFC 2046, published
 before them with no copyright notice. These portions are derived from IETF
 RFC 2046, 3986, 4231, 4648, 5802, 5869, 6234, 6455, 6901, 6979, 7578, 7677,
-7748, 7914, 8017, 8032, 8439, 8446, 9001, 9110, 9636 and 9964; please reproduce
-this note if possible.
+7748, 7914, 8017, 8032, 8439, 8446, 9001, 9110, 9636, 9881 and 9964; please
+reproduce this note if possible.
 
 Portions of the QUIC varint contract, spec and test are likewise derived from
 IETF RFC 9000; please reproduce this note if possible.
@@ -1058,7 +1060,7 @@ from IETF RFC 3629; please reproduce this note if possible. Like RFC 3986, 4231
 and 4648, it was published before the IETF Trust's Legal Provisions and carries
 The Internet Society's notice, so its excerpts rely on §3.c.iii alone.
 
-`.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6901,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9110,9636,9964}.xml` are the `<reference>`
+`.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6901,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9110,9636,9881,9964}.xml` are the `<reference>`
 elements kramdown-rfc fetched from the IETF BibXML Service
 (<https://bib.ietf.org/>), kept unedited so `scripts/build-spec.sh` builds
 offline; `specs/*.xml` embeds them in its back matter. Each is bibliographic
