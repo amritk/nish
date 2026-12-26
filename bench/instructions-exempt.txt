@@ -24,6 +24,7 @@ std/gfx/stream.ts: a live sound stream paced by the device's clock through nish-
 std/gfx/stream.wasm32.ts: the wasm32 twin of std/gfx/stream.ts, built only for --target wasm32 and drained by nish/page/gfx's WebAudio, which a native counted run cannot load
 std/gfx/texture.ts: pure texel staging for a std/gfx runner to upload; no counted program adds a texture
 std/gfx/touch.ts: pure touch sticks and gestures over a std/gfx runner's input; no counted program reads a window's input
+std/gfx/wgsl.ts: strings of WGSL and no functions, so there is no instruction of its own to count
 std/gpu/buffer.ts: uploads its bytes to a GPU buffer through the runtime/gfx binding, which needs a GPU device to run
 std/gpu/buffer.wasm32.ts: the wasm32 twin of std/gpu/buffer.ts, built only for --target wasm32 against the page's WebGPU through std/gpu/web.ts host imports, which a native counted run cannot load
 std/gpu/context.ts: opens a window, adapter and device through the runtime/gfx binding, which needs a GPU device to run

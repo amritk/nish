@@ -7,8 +7,8 @@
  *     node tests/schema/guide.js --nish <binary>
  *
  * The fence after a console fence, in the same section, is that output: a `ts`
- * fence is the module the command's `-o` names, and a `log` or plain fence is
- * what it printed. A command with none may only be silent. A schema no command
+ * or unnamed `json` fence is the file the command's `-o` names, and a `log` or
+ * plain fence is what it printed. A command with none may only be silent. A schema no command
  * reads is run on its own, so an example cannot be one `nish schema` refuses,
  * and a `log` fence no command gives fails.
  */
@@ -76,7 +76,10 @@ try {
       continue
     }
     const next = fences[i + 1]
-    const answer = next !== undefined && next.section === fence.section && next.lang !== "json" ? next : null
+    const answer =
+      next !== undefined && next.section === fence.section && !(next.lang === "json" && next.file !== null)
+        ? next
+        : null
     let printed = ""
     let status = 0
     let out = null
@@ -96,7 +99,7 @@ try {
       out = args.includes("-o") ? args[args.indexOf("-o") + 1] : null
     }
     let shown = ""
-    if (answer?.lang === "ts" && out !== null) {
+    if ((answer?.lang === "ts" || answer?.lang === "json") && out !== null) {
       answered.add(answer)
       const written = fs.existsSync(path.join(dir, out)) ? fs.readFileSync(path.join(dir, out), "utf8") : ""
       if (written !== answer.text) {
@@ -109,7 +112,7 @@ try {
     if (printed !== shown) {
       fail(fence.line, `the page does not show what this prints:\n${printed}`)
     }
-    const refused = /^schema: \S+: #/.test(shown)
+    const refused = /^schema: \S+: (#|line \d+: )/.test(shown)
     if (status !== (refused ? 1 : 0)) {
       fail(fence.line, `exit ${status}`)
     }
