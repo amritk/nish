@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 3bc6d2517a9aab158fcf995853a95c3bd3443b699ba284dbf34ac6e87297aef0
+// vector-contract-sha256: ff88d4c04934e8b00d593c9835134abd922ef95dc9bd28f701ae0a178b107c5a
 
 import { Suite } from "nish/testing";
 import { deflateCompress, deflateDecompress } from "nish/compress/deflate";

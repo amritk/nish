@@ -218,11 +218,11 @@ signature: it finds damage, not tampering.
 
 This contract tests zlibCompress and zlibDecompress; every other export of
 nish/compress/zlib is declared out of scope below. Three things are out of
-its reach. A level outside 0 to 9 panics, which no row can expect. The
-`/* out */` form always gives an output with room to spare, and the
+its reach. A level outside 0 to 9 and a negative limit panic, which no row
+can expect. The `/* out */` form always gives an output with room to spare, and the
 `/* window */` form always gives a window inside its array, so
 DEFLATE\_NO\_ROOM and DEFLATE\_ERR\_WINDOW are left to
-tests/link/compress\_compress\_window and tests/link/compress\_decompress\_window.
+tests/link/std\_compress, tests/link/compress\_compress\_window and tests/link/compress\_decompress\_window.
 
 Out of scope: ZLIB\_ERR\_HEADER, a constant a vector or property cannot call; rows FCHECK to CINFO-15 name it
 

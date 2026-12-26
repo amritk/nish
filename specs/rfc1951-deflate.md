@@ -46,8 +46,9 @@ export const deflateDecompress = (src: u8[] /* window */, out: u8[] /* out 70000
 
 Each function answers the index one past the last byte it wrote, or a
 negative code. The contract reads every negative code as `null`; the title of
-a row names the code nish answers, and tests/link/std\_compress pins the
-codes themselves.
+a row names the code nish answers, and tests/link/std\_compress and
+tests/link/compress\_compress\_window pin the codes themselves, all but
+DEFLATE\_ERR\_SYMBOL, which no test compares by name.
 
 # Compressing {#compress}
 
@@ -257,8 +258,8 @@ of nish/compress/deflate is declared out of scope below. Three answers are
 out of its reach. The `/* out */` form always gives an output with room to
 spare, and the `/* window */` form always gives a window inside its array, so
 DEFLATE\_NO\_ROOM, DEFLATE\_ERR\_WINDOW and the end of `out` as a limit are
-left to tests/link/std\_compress\_deflate\_bounds, tests/link/compress\_compress\_window
-and tests/link/compress\_decompress\_window.
+left to tests/link/std\_compress, tests/link/compress\_compress\_window and
+tests/link/compress\_decompress\_window.
 
 Out of scope: DEFLATE\_STORE, a constant a vector or property cannot call; it is the level 0 of the STORE rows
 
@@ -312,7 +313,7 @@ Out of scope: DeflateHuffmanScratch, the working arrays of Deflater
 
 Out of scope: Deflater, the reusable form of deflateCompress, which runs it
 
-Out of scope: FixedDeflater, a class with fixed codes only, tested by tests/link/std\_gzip\_small
+Out of scope: FixedDeflater, a class with fixed codes only, tested through GzipFixedCompressor by tests/link/std\_gzip\_small and on its own by tests/link/std\_compress\_node
 
 Out of scope: InflateTable, the decoding table of Inflater
 

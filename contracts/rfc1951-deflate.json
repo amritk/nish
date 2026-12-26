@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/deflate — raw DEFLATE",
     "main": "rfc1951-deflate",
-    "sha256": "9b9257060a574fc9d82f73c5c98f9caf2b03bdf8bb6ff60992b8f57acda8ba26"
+    "sha256": "cf35b179a5e847fa4b52cbcd4eca2b13680a735d4dbed0d5a003c63723b44566"
   },
   "sources": [
     {
@@ -2849,7 +2849,7 @@
     },
     {
       "name": "FixedDeflater",
-      "reason": "a class with fixed codes only, tested by tests/link/std_gzip_small"
+      "reason": "a class with fixed codes only, tested through GzipFixedCompressor by tests/link/std_gzip_small and on its own by tests/link/std_compress_node"
     },
     {
       "name": "InflateTable",

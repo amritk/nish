@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/zlib — the zlib format",
     "main": "rfc1950-zlib",
-    "sha256": "85e71824fa5d94d71b0366f685e8215b24f898d624cee78d4791b74a448f4374"
+    "sha256": "dafc54f56e407f558681bbb845fcd522f0d25f7e44e1e6832a2d46aff0729c11"
   },
   "sources": [
     {
