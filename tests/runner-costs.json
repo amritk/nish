@@ -5972,6 +5972,7 @@
     "std_json_number": 0.7,
     "std_json_pointer": 0.8,
     "std_json_proven_stores": 0.5,
+    "std_json_schema": 0.8,
     "std_json_tokenizer": 0.8,
     "std_json_typed": 1.1,
     "std_json_typed_long": 0.4,

@@ -127,6 +127,25 @@ default is Spectral's (§3), and stopping is cheaper. With all errors, the
 order is the one ajv reports in, so the linter's findings come out in
 Spectral's order.
 
+ajv does not follow the order of the schema's text. It groups the keywords by
+the type they apply to, and each group has an order of its own:
+
+1. any type: `$dynamicRef`, `$ref`, `const`, `enum`, `not`, `anyOf`, `oneOf`,
+   `allOf`, `if`;
+2. numbers: `maximum`, `minimum`, `exclusiveMaximum`, `exclusiveMinimum`,
+   `multipleOf`, `format`;
+3. strings: `maxLength`, `minLength`, `pattern`, `format`;
+4. arrays: `maxItems`, `minItems`, `prefixItems`, `items`, `contains`,
+   `uniqueItems`, `maxContains`, `minContains`, `unevaluatedItems`;
+5. objects: `maxProperties`, `minProperties`, `required`, `propertyNames`,
+   `additionalProperties`, `properties`, `patternProperties`,
+   `dependentRequired`, `dependentSchemas`, `unevaluatedProperties`.
+
+`type` comes before all of them, with one exception: when it names a single
+type and the schema has a keyword of that type's group, it comes at the start
+of that group, after the first one. The guide page lists where this module
+still differs from ajv.
+
 ### 4.4 Formats when asked
 
 `format` is an annotation unless the caller asks for it to be asserted, as

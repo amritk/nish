@@ -1,11 +1,11 @@
 # JSON-Schema-Test-Suite, packed
 
-Nineteen files of the
+Sixty-two files of the
 [JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite)'s
-draft 2020-12 tests, in [`cases.txt`](cases.txt), for the keyword helpers
-`std/json-equal.ts`, `std/json-number.ts` and `std/json-pointer.ts`, and for the
-classes `nish schema` writes. Upstream
-is MIT (Copyright (c) 2012 Julian Berman); the licence text is
+draft 2020-12 tests, in [`cases.txt`](cases.txt), for the validator
+`std/json-schema.ts`, for the keyword helpers `std/json-equal.ts`,
+`std/json-number.ts` and `std/json-pointer.ts`, and for the classes
+`nish schema` writes. Upstream is MIT (Copyright (c) 2012 Julian Berman); the licence text is
 [`LICENSE-json-schema-test-suite`](LICENSE-json-schema-test-suite), and
 `THIRD_PARTY_NOTICES.md` lists the file.
 
@@ -16,28 +16,75 @@ the sha256 of each file it packs, all under `tests/draft2020-12/`:
 
 | File | Groups | Tests | Read by |
 | --- | --- | --- | --- |
-| `const.json` | 17 | 54 | `tests/link/std_json_equal`, `drive.js` |
-| `enum.json` | 16 | 53 | `tests/link/std_json_equal`, `drive.js` |
-| `uniqueItems.json` | 6 | 69 | `tests/link/std_json_equal`, `drive.js` |
-| `multipleOf.json` | 5 | 11 | `tests/link/std_json_number`, `drive.js` |
-| `minimum.json` | 2 | 11 | `tests/link/std_json_number`, `drive.js` |
-| `maximum.json` | 2 | 8 | `tests/link/std_json_number`, `drive.js` |
-| `exclusiveMinimum.json` | 1 | 4 | `tests/link/std_json_number`, `drive.js` |
-| `exclusiveMaximum.json` | 1 | 4 | `tests/link/std_json_number`, `drive.js` |
-| `minLength.json` | 2 | 7 | `drive.js` |
-| `maxLength.json` | 2 | 7 | `drive.js` |
-| `pattern.json` | 3 | 12 | `drive.js` |
-| `minItems.json` | 2 | 6 | `drive.js` |
-| `maxItems.json` | 2 | 6 | `drive.js` |
-| `minProperties.json` | 2 | 10 | `drive.js` |
-| `maxProperties.json` | 3 | 10 | `drive.js` |
-| `optional/bignum.json` | 7 | 9 | `tests/link/std_json_number`, `drive.js` |
-| `optional/float-overflow.json` | 1 | 1 | `tests/link/std_json_number`, `drive.js` |
-| `optional/format/json-pointer.json` | 1 | 40 | `tests/link/std_json_pointer` |
-| `optional/format/relative-json-pointer.json` | 1 | 26 | `tests/link/std_json_pointer` |
+| `const.json` | 17 | 54 | `tests/link/std_json_equal`, `drive.js`, `tests/link/std_json_schema` |
+| `enum.json` | 16 | 53 | `tests/link/std_json_equal`, `drive.js`, `tests/link/std_json_schema` |
+| `uniqueItems.json` | 6 | 69 | `tests/link/std_json_equal`, `drive.js`, `tests/link/std_json_schema` |
+| `multipleOf.json` | 5 | 11 | `tests/link/std_json_number`, `drive.js`, `tests/link/std_json_schema` |
+| `minimum.json` | 2 | 11 | `tests/link/std_json_number`, `drive.js`, `tests/link/std_json_schema` |
+| `maximum.json` | 2 | 8 | `tests/link/std_json_number`, `drive.js`, `tests/link/std_json_schema` |
+| `exclusiveMinimum.json` | 1 | 4 | `tests/link/std_json_number`, `drive.js`, `tests/link/std_json_schema` |
+| `exclusiveMaximum.json` | 1 | 4 | `tests/link/std_json_number`, `drive.js`, `tests/link/std_json_schema` |
+| `minLength.json` | 2 | 7 | `drive.js`, `tests/link/std_json_schema` |
+| `maxLength.json` | 2 | 7 | `drive.js`, `tests/link/std_json_schema` |
+| `pattern.json` | 3 | 12 | `drive.js`, `tests/link/std_json_schema` |
+| `minItems.json` | 2 | 6 | `drive.js`, `tests/link/std_json_schema` |
+| `maxItems.json` | 2 | 6 | `drive.js`, `tests/link/std_json_schema` |
+| `minProperties.json` | 2 | 10 | `drive.js`, `tests/link/std_json_schema` |
+| `maxProperties.json` | 3 | 10 | `drive.js`, `tests/link/std_json_schema` |
+| `optional/bignum.json` | 7 | 9 | `tests/link/std_json_number`, `drive.js`, `tests/link/std_json_schema` |
+| `optional/float-overflow.json` | 1 | 1 | `tests/link/std_json_number`, `drive.js`, `tests/link/std_json_schema` |
+| `optional/format/json-pointer.json` | 1 | 40 | `tests/link/std_json_pointer`, `tests/link/std_json_schema` |
+| `optional/format/relative-json-pointer.json` | 1 | 26 | `tests/link/std_json_pointer`, `tests/link/std_json_schema` |
+| `additionalProperties.json` | 9 | 21 | `tests/link/std_json_schema` |
+| `allOf.json` | 12 | 30 | `tests/link/std_json_schema` |
+| `anchor.json` | 4 | 8 | `tests/link/std_json_schema` |
+| `anyOf.json` | 8 | 18 | `tests/link/std_json_schema` |
+| `boolean_schema.json` | 2 | 18 | `tests/link/std_json_schema` |
+| `contains.json` | 7 | 21 | `tests/link/std_json_schema` |
+| `content.json` | 4 | 18 | `tests/link/std_json_schema` |
+| `default.json` | 3 | 7 | `tests/link/std_json_schema` |
+| `defs.json` | 1 | 2 | `tests/link/std_json_schema` |
+| `dependentRequired.json` | 4 | 20 | `tests/link/std_json_schema` |
+| `dependentSchemas.json` | 4 | 20 | `tests/link/std_json_schema` |
+| `dynamicRef.json` | 21 | 44 | `tests/link/std_json_schema` |
+| `format.json` | 19 | 133 | `tests/link/std_json_schema` |
+| `if-then-else.json` | 12 | 30 | `tests/link/std_json_schema` |
+| `infinite-loop-detection.json` | 1 | 2 | `tests/link/std_json_schema` |
+| `items.json` | 10 | 29 | `tests/link/std_json_schema` |
+| `maxContains.json` | 5 | 14 | `tests/link/std_json_schema` |
+| `minContains.json` | 8 | 28 | `tests/link/std_json_schema` |
+| `not.json` | 9 | 40 | `tests/link/std_json_schema` |
+| `oneOf.json` | 11 | 27 | `tests/link/std_json_schema` |
+| `patternProperties.json` | 6 | 26 | `tests/link/std_json_schema` |
+| `prefixItems.json` | 4 | 11 | `tests/link/std_json_schema` |
+| `properties.json` | 6 | 28 | `tests/link/std_json_schema` |
+| `propertyNames.json` | 6 | 22 | `tests/link/std_json_schema` |
+| `ref.json` | 36 | 79 | `tests/link/std_json_schema` |
+| `refRemote.json` | 15 | 31 | `tests/link/std_json_schema` |
+| `required.json` | 5 | 18 | `tests/link/std_json_schema` |
+| `type.json` | 11 | 80 | `tests/link/std_json_schema` |
+| `unevaluatedItems.json` | 29 | 71 | `tests/link/std_json_schema` |
+| `unevaluatedProperties.json` | 44 | 129 | `tests/link/std_json_schema` |
+| `vocabulary.json` | 2 | 5 | `tests/link/std_json_schema` |
+| `optional/anchor.json` | 1 | 4 | `tests/link/std_json_schema` |
+| `optional/cross-draft.json` | 1 | 1 | `tests/link/std_json_schema` |
+| `optional/dependencies-compatibility.json` | 7 | 36 | `tests/link/std_json_schema` |
+| `optional/dynamicRef.json` | 1 | 2 | `tests/link/std_json_schema` |
+| `optional/ecmascript-regex.json` | 20 | 74 | `tests/link/std_json_schema` |
+| `optional/format-assertion.json` | 2 | 4 | `tests/link/std_json_schema` |
+| `optional/id.json` | 1 | 3 | `tests/link/std_json_schema` |
+| `optional/no-schema.json` | 1 | 3 | `tests/link/std_json_schema` |
+| `optional/non-bmp-regex.json` | 2 | 12 | `tests/link/std_json_schema` |
+| `optional/refOfUnknownKeyword.json` | 5 | 10 | `tests/link/std_json_schema` |
+| `optional/unknownKeyword.json` | 1 | 3 | `tests/link/std_json_schema` |
+| `optional/format/ecmascript-regex.json` | 6 | 12 | `tests/link/std_json_schema` |
 
-That is 76 groups and 348 tests. The table's link tests run every test of the
-files they read; `std/` has no helper for the seven files only `drive.js` reads.
+That is 442 groups and 1,542 tests: every file of the draft but its
+`optional/format/` ones, which are three here and otherwise in
+[`tests/json-schema-suite-format/`](../json-schema-suite-format/). Between them
+the two packs hold every file of `tests/draft2020-12/`. The link
+tests run every test of the files they read, except for the groups and tests
+[the validator does not answer yet](#what-the-validator-does-not-answer-yet).
 
 ## The format
 
@@ -59,6 +106,68 @@ line is one test group:
   tests are about.
 
 Groups are in the table's file order, then upstream's.
+
+## The validator's runner
+
+[`tests/link/std_json_schema/suite.ts`](../link/std_json_schema/suite.ts)
+compiles each group's schema with `nish/json-schema` and validates each test's
+`data`, which must be valid exactly when upstream says so. Formats are asserted
+for the files under `optional/format` and for `optional/format-assertion`, and
+are annotations for the rest, as the draft has it. The runner picks those files
+by name: the validator does not read the `$vocabulary` that asks for the
+assertion in `optional/format-assertion`. It makes one check per file, which holds the number of tests that
+ran and the number that wait.
+
+### What the validator does not answer yet
+
+The runner lists 30 groups, 85 tests, by name, and two more tests one by one. A
+listed group or test must still fail the way it is listed, so one that starts to
+agree fails the run until it is taken off the list.
+
+**A document the schema does not hold** (23 groups, 49 tests). The schema refers
+to another document: a file the suite expects at `http://localhost:1234/`, or a
+draft's metaschema. `compile` opens nothing, so it refuses each with "leads
+nowhere in this document". They wait for the stage that lets a program hand
+other documents to the compiler (stage S3 of #3908).
+
+| File | Group |
+| --- | --- |
+| `defs` | validate definition against metaschema |
+| `dynamicRef` | strict-tree schema, guards against misspelled properties |
+| `dynamicRef` | tests for implementation dynamic anchor and reference link |
+| `dynamicRef` | $ref and $dynamicAnchor are independent of order - $defs first |
+| `dynamicRef` | $ref and $dynamicAnchor are independent of order - $ref first |
+| `dynamicRef` | $ref to $dynamicRef finds detached $dynamicAnchor |
+| `ref` | remote ref, containing refs itself |
+| `refRemote` | all 15 groups |
+| `optional/cross-draft` | refs to historic drafts are processed as historic drafts |
+
+**A vocabulary or a keyword that is not read** (7 groups, 36 tests). The schema
+compiles, every test gets a valid or an invalid, and the runner holds each group
+to the number of answers that are not upstream's. They wait for stage S2 of #3908,
+which reads `$schema` and adds the drafts that have `dependencies`. All six
+`dependencies` groups declare draft 2020-12, which lets a validator go on
+enforcing the older keyword, so S2 has to do that under 2020-12 too for them to pass.
+
+| File | Group | Needs | Wrong answers |
+| --- | --- | --- | --- |
+| `vocabulary` | schema that uses custom metaschema with with no validation vocabulary | `$schema`, whose metaschema turns the assertions off | 1 of 3 |
+| `optional/dependencies-compatibility` | single dependency | `dependencies` | 1 of 7 |
+| `optional/dependencies-compatibility` | multiple dependents required | `dependencies` | 3 of 6 |
+| `optional/dependencies-compatibility` | dependencies with escaped characters | `dependencies` | 2 of 4 |
+| `optional/dependencies-compatibility` | single schema dependency | `dependencies` | 3 of 8 |
+| `optional/dependencies-compatibility` | boolean subschemas | `dependencies` | 2 of 4 |
+| `optional/dependencies-compatibility` | schema dependencies with escaped characters | `dependencies` | 3 of 4 |
+
+**A regular expression `nish/regex` does not have** (2 tests of
+`optional/format/ecmascript-regex`). ECMA-262 has backreferences and lookbehind.
+`nish/regex` matches in linear time and refuses both, so `format: "regex"`, which
+asks it, answers invalid where upstream says valid. No stage changes that.
+
+| Group | Test | Instance |
+| --- | --- | --- |
+| ECMA 262 named groups and backreferences are valid | an ECMA 262 named backreference `\k<name>` | `(?<n>a)\k<n>` |
+| ECMA 262 lookbehind is valid, including variable width | a variable-width lookbehind (ES2018) | `(?<=a+)b` |
 
 ## The helpers' driver
 

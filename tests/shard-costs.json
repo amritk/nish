@@ -1693,6 +1693,7 @@
     "std_json_number": 0,
     "std_json_pointer": 0,
     "std_json_proven_stores": 0.7,
+    "std_json_schema": 0,
     "std_json_tokenizer": 0.9,
     "std_json_typed": 1,
     "std_json_typed_long": 0,

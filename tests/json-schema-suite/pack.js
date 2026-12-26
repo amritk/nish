@@ -1,10 +1,11 @@
-// Packs the JSON-Schema-Test-Suite's draft 2020-12 groups that the JSON
-// Pointer, value equality and exact decimal modules answer, and those of the
-// keywords `nish schema` writes as constraints, into `cases.txt`,
-// one group per line, each the upstream JSON with the whitespace between its
-// tokens dropped and nothing else changed: a number keeps its spelling (`1.0`,
-// `1e308`), which JSON.parse would lose. A line is `<file> <group>`; the format
-// is specified in tests/json-schema-suite/README.md.
+// Packs the JSON-Schema-Test-Suite's draft 2020-12 groups, all but the formats
+// tests/json-schema-suite-format packs, into `cases.txt`: the first nineteen
+// files are what the keyword helpers and `nish schema` are held to, and
+// `std/json-schema.ts` is held to every one. It is one group per line, each the
+// upstream JSON with the whitespace between its tokens dropped and nothing else
+// changed: a number keeps its spelling (`1.0`, `1e308`), which JSON.parse would
+// lose. A line is `<file> <group>`; the format is specified in
+// tests/json-schema-suite/README.md.
 //
 //   node tests/json-schema-suite/pack.js            clone the pinned commit (or take the cached one), rewrite cases.txt
 //   node tests/json-schema-suite/pack.js --check    verify cases.txt; nothing is fetched or written
@@ -41,8 +42,51 @@ const FILES = [
     "optional/format/relative-json-pointer",
     "8bbe1d6bd8a355435fdfafccf143ca338b2530fa486315ce696f109d8e1fb869",
   ],
+  ["additionalProperties", "b96bd533416386ac6421737b48c5c072870ab5dbea910585e9e8fa6305c7ca91"],
+  ["allOf", "81045b06706a28f6aa337b485b41a764098e10ac73bb1d346ba0a4285a63e970"],
+  ["anchor", "6f60e0782be6072733701459684cadf3741ddd60d96b14698b4d9a19075e9f1e"],
+  ["anyOf", "7a6fe41602496c256334ffa3e6fb457b26ac23b97ca03cb16b724ad21a7d216d"],
+  ["boolean_schema", "9c8828d325b88a0c632fca22405d5481548b49fb0f9f5536ee401e4d66aa8582"],
+  ["contains", "086782fc8b54ac77a4a2afe8b84f8cc7fc9ca7b22473ebd8db3480f2eb8d0ab6"],
+  ["content", "9b08c408d32cf64f1966aa300cc246355799d883ed278a61d720493f61711bab"],
+  ["default", "db4a8382727f6c687a0fc7bb24347e010c3fcfabd1207150ce025e1a763f6094"],
+  ["defs", "5a352f0b1ad9aa906758fa4d363a77c4c4b29cfc193e8d6f7ab1e184be2a75d5"],
+  ["dependentRequired", "0824c393115498ac1a62551c3174a3ccd54ee4ef323d5eb9de0dfe3a185ad666"],
+  ["dependentSchemas", "f77df8d5243c0f58e04053a14a30706f5a6d5a9e7eccbfd17f8d6445841f8752"],
+  ["dynamicRef", "dd763124c3d1432977b9c276bf682fa746f82a69b1d9bbc1d79fbdb2a3dda5e4"],
+  ["format", "3baf934e2aeace523012f92994e3c9f4b6142d68ba9ece0c12becaffa52eaf5f"],
+  ["if-then-else", "c7bf0da8432427d9da38b11ccccd84473137893d4a93109e63751118402fef09"],
+  ["infinite-loop-detection", "9fffe850049048a0e411133f7e5fec347f97c077bde65b34c67dadf96e046bcc"],
+  ["items", "d924a8171f1f1d04ff026a4e3491d1376297145563158543005b7073b69ab913"],
+  ["maxContains", "2d7cf7557b87b15a08457badc66905593834bbdda98f325a22d136dfdefe81ed"],
+  ["minContains", "2aca05e48dbdf605fe14c775f5470061cf4c8b679e3e6a955a18334ea97d3c23"],
+  ["not", "1fd6ef263efd365680c6aaf8f23aa5430d7b9f80b84f46b1208b1ed8353c28b4"],
+  ["oneOf", "a8d80a786d07769cb9b8b9a8903ca4f7aa564446ae6b781c7f7f6ffea11ed363"],
+  ["patternProperties", "aa73ad1e6eac3cee42bc79628f86d813ec80a88c432f62bfca8add91326dd924"],
+  ["prefixItems", "5b2006fb0d99f9df8e25e384d665edc57427e7849ac0f963f541626fd82bb522"],
+  ["properties", "58f01566cfe3e1fc4fb851d3b2eab13768d65ba5dbc4e9f9387ceaf4244a0522"],
+  ["propertyNames", "54469f831102465060d0db9a9611e827fb7e87df38179d8a28ac45c10576ef83"],
+  ["ref", "ae53f3f57c220879729225eb416cecac909f06b5adaf15f799b4f3e7c0612998"],
+  ["refRemote", "8fcb97acb2b76308cab9d82eccd7388dd7d6ca59cf68f6d03281bc40adc9c7ee"],
+  ["required", "3e3900dd0e546c1cb4aaab6b24ea0e06a8f7f8c05b272dcc87e85332501ed42e"],
+  ["type", "4c5cbe6cbcd28af73761091367b20e07d0403847e236c06c31fc27061bd81192"],
+  ["unevaluatedItems", "477e7e734ba86a76fc605d34afa6867ab25081b072792c2d853cbe666e42b7da"],
+  ["unevaluatedProperties", "dbd5b401b09de49215f33ed7b30f4b9cd4a27e439624ad2a6aeb3a3879cac1dd"],
+  ["vocabulary", "7c753d28de2d551fe0329b5a0ac939de921ffe1dfd1c82336e8d4a78d904ce8a"],
+  ["optional/anchor", "5489247c9d8e1a6513137cf0f979cf0fc7b391d4e4e65db0c9833afe30f0a1fa"],
+  ["optional/cross-draft", "de66c92876b3ba15ca43f2018ba6cd2451d4a5c8867aae5e7e660a31b3dba0cd"],
+  ["optional/dependencies-compatibility", "309878857448fb606bb0809c88c8756100a16bc5fbb976ffbb26721468ccd1d2"],
+  ["optional/dynamicRef", "eb6e0dfc35dc5d6cc075cbdfd79f96206d827b249017ab4a2c442255985a5384"],
+  ["optional/ecmascript-regex", "8ee6227f32327b5debb30a78088636f5eef3968840f685c615d4be636fd90c92"],
+  ["optional/format-assertion", "5ddc556bc2e991b36070aa116ee19d347ef778eb1b7f00efc70da0bae90005be"],
+  ["optional/id", "4d0a3082a630b5a2dcc605000f0129f481da400019b8346f0b3cf77192f0acc8"],
+  ["optional/no-schema", "8ddd0dc73d767875606b19732b63537b6e00ccfe2aa7e18bdc274a8b934a30c5"],
+  ["optional/non-bmp-regex", "b01f24ba860f74baad227988571d44edd6461f51dc5319e418802f2f789721f1"],
+  ["optional/refOfUnknownKeyword", "deb7915d8926158fbc5b4a6c12383486c31adedbe025620af8b466bcb09b743c"],
+  ["optional/unknownKeyword", "dc66418e962824759cbf5eb6c5a655de320ffeecbb77fd42d50b6e95f9bccecb"],
+  ["optional/format/ecmascript-regex", "7604353236f9873e84ae854cc0782be39878dff6f1e93c520ef37c86dbbe8841"],
 ]
-const GROUP_COUNT = 76
+const GROUP_COUNT = 442
 
 // The notice the packed file carries, split in two so that this script, which
 // copies nothing, does not carry it itself (`third-party-licence` in tests/run.js).

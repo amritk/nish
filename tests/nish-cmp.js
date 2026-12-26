@@ -3210,6 +3210,7 @@ const S2_REST_TESTING = [
   "tests/link/std_json_format/main.ts",
   "tests/link/std_json_number/main.ts",
   "tests/link/std_json_pointer/main.ts",
+  "tests/link/std_json_schema/main.ts",
   "tests/link/std_json_typed/main.ts",
   "tests/link/std_json_value/main.ts",
   "tests/link/std_json_value_ranges/main.ts",

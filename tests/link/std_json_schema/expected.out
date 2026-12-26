@@ -1,0 +1,336 @@
+PASS  first: false on 1
+PASS  first: {"type":"string"} on 1
+PASS  first: {"type":["string","null"]} on 1
+PASS  first: {"maximum":5} on 6
+PASS  first: {"minimum":5} on 4
+PASS  first: {"exclusiveMaximum":5} on 5
+PASS  first: {"exclusiveMinimum":5} on 5
+PASS  first: {"multipleOf":0.1} on 0.25
+PASS  first: {"maxLength":1} on "ab"
+PASS  first: {"minLength":2} on "\ud83d\ude00"
+PASS  first: {"pattern":"^a"} on "b"
+PASS  first: {"$ref":"#/$defs/a","$defs":{"a":{"type":"null"}}} on 1
+PASS  first: {"$dynamicRef":"#a","$defs":{"a":{"$dynamicAnchor":"a","type":"null"}}} on 1
+PASS  first: {"$id":"http://a/r","$dynamicAnchor":"x","properties":{"k":{"$ref":"x"}},"not":{"type":"string"},"$defs":{"x":{"$id":"x","$dynamicAnchor":"x","type":["string","array"],"items":{"$dynamicRef":"x"}}}} on {"k":["s"]}
+PASS  first: {"$id":"http://a/r","$dynamicAnchor":"x","properties":{"k":{"$ref":"x"}},"not":{"type":"string"},"$defs":{"x":{"$id":"x","$dynamicAnchor":"x","type":["string","array"],"items":{"$dynamicRef":"#x"}}}} on {"k":["s"]}
+PASS  first: {"const":{"a":1}} on 1
+PASS  first: {"enum":[1,"a"]} on 2
+PASS  first: {"not":{"type":"number"}} on 1
+PASS  first: {"oneOf":[{"type":"number"},{"type":"null"},{"minimum":0}]} on 1
+PASS  first: {"oneOf":[{"type":"null"},false]} on 1
+PASS  first: {"anyOf":[{"type":"null"},false]} on 1
+PASS  first: {"allOf":[true,{"type":"null"}]} on 1
+PASS  first: {"if":{"minimum":0},"then":{"maximum":5},"else":{"maximum":-5}} on 6
+PASS  first: {"if":{"minimum":0},"then":{"maximum":5},"else":{"maximum":-5}} on -1
+PASS  first: {"maxItems":1} on [1,2]
+PASS  first: {"minItems":1} on []
+PASS  first: {"prefixItems":[{"type":"null"}]} on [1]
+PASS  first: {"items":{"type":"null"}} on [null,1]
+PASS  first: {"items":false} on [1]
+PASS  first: {"prefixItems":[true],"items":false} on [1,2,3]
+PASS  first: {"contains":{"type":"null"}} on []
+PASS  first: {"contains":true,"minContains":2,"maxContains":3} on [1]
+PASS  first: {"uniqueItems":true} on [1,2,1.0]
+PASS  first: {"prefixItems":[true],"unevaluatedItems":false} on [1,2,3]
+PASS  first: {"unevaluatedItems":{"type":"null"}} on [1]
+PASS  first: {"maxProperties":0} on {"a":1}
+PASS  first: {"minProperties":1} on {}
+PASS  first: {"required":["a","b"]} on {"a":1}
+PASS  first: {"propertyNames":{"maxLength":1}} on {"ab":1}
+PASS  first: {"properties":{"a":true},"additionalProperties":false} on {"a":1,"b":2}
+PASS  first: {"additionalProperties":{"type":"null"}} on {"b":2}
+PASS  first: {"properties":{"a":{"type":"null"}}} on {"a":1}
+PASS  first: {"patternProperties":{"^a":{"type":"null"}}} on {"ab":1}
+PASS  first: {"dependentRequired":{"a":["b","c"]}} on {"a":1,"b":1}
+PASS  first: {"dependentSchemas":{"a":{"maxProperties":1}}} on {"a":1,"b":1}
+PASS  first: {"properties":{"a":true},"unevaluatedProperties":false} on {"a":1,"b":2}
+PASS  first: {"unevaluatedProperties":{"type":"null"}} on {"b":2}
+PASS  first: {"properties":{"a/b":{"items":{"properties":{"c~d":false}}}}} on {"a/b":[{},{"c~d":1}]}
+PASS  first: {"$defs":{"a":{"items":{"$ref":"#/$defs/b"}},"b":{"type":"null"}},"$ref":"#/$defs/a"} on [null,1]
+PASS  all: {"required":["z"],"maxProperties":0,"enum":[1],"properties":{"b":{"type":"null"},"a":{"type":"null"}},"additionalProperties":false} on {"a":1,"b":2,"c":3,"d":4}
+PASS  all: {"type":"number","minimum":5,"maximum":3} on 4
+PASS  all: {"type":"number","minimum":5} on "a"
+PASS  all: {"type":["number"],"enum":[1]} on "a"
+PASS  all: {"type":"object","required":["a","b"]} on {}
+PASS  all: {"anyOf":[{"type":"null"},{"minimum":5}]} on 1
+PASS  all: {"anyOf":[{"type":"null"},{"minimum":0}],"maximum":0} on 1
+PASS  all: {"oneOf":[{"type":"null"},true],"const":2} on 1
+PASS  all: {"not":{"not":{"type":"null"}}} on 1
+PASS  all: {"contains":{"type":"null"}} on [1,2]
+PASS  all: {"contains":{"type":"null"},"maxItems":1} on [1,null]
+PASS  all: {"if":{"type":"null"},"else":{"minimum":5,"maximum":0}} on 1
+PASS  all: {"items":{"type":"null"}} on [1,null,2]
+PASS  all: {"allOf":[{"type":"null"},{"const":2}]} on 1
+PASS  all: {"propertyNames":{"maxLength":1,"pattern":"^x"}} on {"ab":1,"xy":1,"x":1}
+PASS  all: {"dependentRequired":{"a":["b","c"]},"unevaluatedProperties":false} on {"a":1}
+PASS  all: {"dependentSchemas":{"a":{"properties":{"a":{"type":"null"}}}},"unevaluatedProperties":false} on {"a":1,"b":1}
+PASS  all: {"maximum":1,"not":{}} on 2
+PASS  all: {"type":"number","maximum":1,"enum":[0]} on "s"
+PASS  all: {"type":"object","maximum":1,"enum":[0]} on "s"
+PASS  all: {"multipleOf":2,"exclusiveMinimum":9,"exclusiveMaximum":1,"minimum":9,"maximum":1} on 5
+PASS  all: {"pattern":"^b","minLength":9,"maxLength":0} on "a"
+PASS  all: {"if":true,"then":false,"allOf":[false],"oneOf":[false],"anyOf":[false],"not":{},"enum":[0],"const":0,"$ref":"#/$defs/x","$defs":{"x":false}} on 1
+PASS  all: {"unevaluatedItems":false,"uniqueItems":true,"contains":{"type":"null"},"items":{"maximum":0},"prefixItems":[{"type":"null"}],"minItems":9,"maxItems":0} on [1,1]
+PASS  all: {"unevaluatedItems":false,"uniqueItems":true,"minItems":9} on [1,1]
+PASS  all: {"unevaluatedProperties":false,"dependentSchemas":{"a":false},"dependentRequired":{"a":["z"]},"patternProperties":{"a":{"type":"null"}},"properties":{"b":{"type":"null"}},"additionalProperties":false,"propertyNames":{"maxLength":0},"required":["q"],"minProperties":9,"maxProperties":0} on {"a":1,"b":1,"c":1}
+PASS  all: {"properties":{"a":true},"unevaluatedProperties":false,"dependentRequired":{"x":["y"]}} on {"x":1}
+PASS  all: {"not":{"properties":{"a":true}},"unevaluatedProperties":false} on {"a":1}
+PASS  first: {"contains":{"type":"null"}} on [1]
+PASS  first: {"anyOf":[{"contains":{"type":"null"}}]} on [1]
+PASS  first: {"if":true,"then":{"type":"null"}} on 1
+PASS  first: {"anyOf":[{"if":true,"then":{"type":"null"}}]} on 1
+PASS  first: {"oneOf":[{"if":true,"then":{"type":"null"}}]} on 1
+PASS  first: {"anyOf":[{"type":"string","const":0,"maximum":0}]} on 1
+PASS  first: {"anyOf":[{"type":"string","maxLength":0,"const":0}]} on 1
+PASS  first: {"anyOf":[{"contains":{"type":"null"},"minContains":2,"maxContains":1}]} on [1]
+PASS  first: {"anyOf":[{"allOf":[{"type":"null"},{"const":0}]}]} on 1
+PASS  first: {"propertyNames":{"if":true,"then":{"maxLength":0}}} on {"a":1}
+PASS  first: {"not":{"const":1e2000000000000000}} on 10e1999999999999999
+PASS  first: {"enum":[1e2000000000000000]} on 10e1999999999999999
+PASS  first: {"uniqueItems":true} on [1e2000000000000000,10e1999999999999999]
+PASS  first: {"const":[1e2000000000000000]} on [10e1999999999999999]
+PASS  first: {"enum":[3]} on 1E+0001000000000000001
+PASS  first: {"const":1e1000000000000000} on 10e999999999999999
+PASS  first: {"const":0} on 0e2000000000000000
+PASS  first: {"const":"a"} on 1e2000000000000000
+PASS  refused: 1
+PASS  refused: {"properties":{"a":[]}}
+PASS  refused: {"$ref":1}
+PASS  refused: {"$anchor":"1a"}
+PASS  refused: {"$anchor":"a b"}
+PASS  refused: {"$anchor":""}
+PASS  refused: {"$defs":{"x":{"$anchor":"a"},"y":{"$dynamicAnchor":"a"}}}
+PASS  refused: {"$id":"http://a.example/#b"}
+PASS  refused: {"$id":"http://[a"}
+PASS  refused: {"$id":"http://a.example/","$defs":{"b":{"$id":"/"}}}
+PASS  refused: {"allOf":[]}
+PASS  refused: {"anyOf":{}}
+PASS  refused: {"properties":[]}
+PASS  refused: {"$defs":[]}
+PASS  refused: {"$defs":{"a":1}}
+PASS  refused: {"prefixItems":{}}
+PASS  refused: {"prefixItems":[]}
+PASS  refused: {"dependentSchemas":[]}
+PASS  refused: {"dependentRequired":[]}
+PASS  refused: {"pattern":"("}
+PASS  refused: {"pattern":"a(?=b)"}
+PASS  refused: {"patternProperties":{"[":true}}
+PASS  refused: {"maxLength":-1}
+PASS  refused: {"minItems":1.5}
+PASS  refused: {"contains":true,"minContains":-1}
+PASS  refused: {"maximum":"1"}
+PASS  refused: {"maximum":1e9999999999999999}
+PASS  refused: {"multipleOf":0}
+PASS  refused: {"multipleOf":-1}
+PASS  refused: {"type":"text"}
+PASS  refused: {"type":1}
+PASS  refused: {"type":[]}
+PASS  refused: {"type":["null",1]}
+PASS  refused: {"required":"a"}
+PASS  refused: {"required":[1]}
+PASS  refused: {"dependentRequired":{"a":"b"}}
+PASS  refused: {"enum":1}
+PASS  refused: {"uniqueItems":1}
+PASS  refused: {"format":1}
+PASS  refused: {"$ref":"#/a"}
+PASS  refused: {"$ref":"#a"}
+PASS  refused: {"$ref":"other.json"}
+PASS  refused: {"$ref":"http://[a"}
+PASS  refused: {"$ref":"#/minimum","minimum":1}
+PASS  refused: {"maxLength":2.0,"maxItems":1e1}
+PASS  refused: {"unknown":{"type":1},"enum":[],"required":[]}
+PASS  options: a format is an annotation
+PASS  options: a format is asserted when asked
+PASS  options: an asserted format passes a number
+PASS  options: an unknown format is ignored
+PASS  options: a compiled schema keeps the ones it was compiled with
+PASS  results: invalid
+PASS  results: the work is counted
+PASS  results: the error holds the value that failed
+PASS  results: describe names the place
+PASS  results: a value inside a document
+PASS  results: its paths start at it
+PASS  results: describe names the root
+PASS  results: the schema's own document can be the value's
+PASS  results: a handle that names nothing
+PASS  results: a schema handle that names nothing
+PASS  results: a schema inside a document
+PASS  results: the schema's document parsed again
+PASS  results: which is neither a pass nor a fail
+PASS  results: a number too large to compare
+PASS  results: a number too large to divide
+PASS  reuse: a kept schema answers as a new one, the first error
+PASS  reuse: some of those stop part way, the first error
+PASS  reuse: a kept schema answers as a new one, every error
+PASS  reuse: some of those stop part way, every error
+PASS  compile: 100000 subschemas
+PASS  compile: 100001 subschemas
+PASS  compile: 4096 resources
+PASS  compile: 4097 resources
+PASS  compile: 1024 references in a chain
+PASS  compile: 1025 references in a chain
+PASS  compile: patterns of a fair size
+PASS  compile: patterns too large together
+PASS  compile: patterns of many groups
+PASS  compile: patterns of many groups, too large together
+PASS  compile: references among many members
+PASS  compile: more references than the work allows
+PASS  compile work: 4000 $ids on a short base
+PASS  compile work: 4000 $ids on a long base
+PASS  compile work: 4000 $refs on a short base
+PASS  compile work: 4000 $refs on a long base
+PASS  compile work: 60 consts, each in the last, around a short string
+PASS  compile work: 60 consts, each in the last, around a long string
+PASS  compile work: 100 $refs among 100 long names
+PASS  compile work: 1200 $refs among 1200 long names
+PASS  compile work: 16000 property classes
+PASS  compile work: 16500 property classes
+PASS  cycle: $ref to itself
+PASS  cycle: through allOf
+PASS  cycle: through anyOf
+PASS  cycle: through oneOf
+PASS  cycle: through not
+PASS  cycle: through if
+PASS  cycle: through then
+PASS  cycle: through else
+PASS  cycle: through dependentSchemas
+PASS  cycle: a $dynamicRef with no $dynamicAnchor
+PASS  cycle: two definitions
+PASS  cycle: into a member is no cycle
+PASS  cycle: and it is followed
+PASS  cycle: into an item is no cycle
+PASS  depth: a $dynamicRef to itself
+PASS  depth: well below the cap
+PASS  depth: past the cap
+PASS  work: a schema that doubles
+PASS  work: a $dynamicRef to itself, on a smaller budget
+PASS  work: a budget below zero is zero
+PASS  work: 40 strings against a long class
+PASS  work: the default budget
+PASS  charge: exclusiveMinimum reads the number
+PASS  charge: multipleOf divides
+PASS  charge: type reads an integer's digits
+PASS  charge: maxLength counts a string
+PASS  charge: pattern by the text and the pattern
+PASS  charge: format reads a string
+PASS  charge: format regex by the pattern it names
+PASS  charge: format regex by its property escapes
+PASS  charge: format regex by the property escapes of a class
+PASS  charge: uniqueItems reads the items
+PASS  charge: uniqueItems reads inside the items
+PASS  charge: enum reads a string it compares
+PASS  charge: enum reads a value it compares
+PASS  charge: propertyNames reads the names
+PASS  charge: properties looks among the members
+PASS  charge: required looks among the members
+PASS  charge: required compares the names it looks among
+PASS  charge: format regex by its groups
+PASS  charge: additionalProperties reads each member
+PASS  charge: unevaluatedProperties reads each member
+PASS  charge: items goes to each item
+PASS  charge: unevaluatedItems goes to each item
+PASS  charge: one error is within the budget
+PASS  charge: an error by the text it holds
+PASS  unseen: a type of a thousand names, under not
+PASS  unseen: a divisor of 250 digits, under not
+PASS  unseen: a limit of 250 digits, under not
+PASS  unseen: a long name in required, under not
+PASS  unseen: a long name in dependentRequired, under not
+PASS  unseen: a long const, under not
+PASS  unseen: a long value in enum, under not
+PASS  unseen: a long pattern, under not
+PASS  unseen: a long format name, under not
+PASS  unseen: a long name in propertyNames, under not
+PASS  unseen: a long name in additionalProperties, under not
+PASS  unseen: a long name in unevaluatedProperties, under not
+PASS  stopped: a pattern the budget does not cover is not run
+PASS  stopped: a regex the budget does not cover is not compiled
+PASS  text: type, beside a long unused member
+PASS  text: const, beside a long unused member
+PASS  text: enum, beside a long unused member
+PASS  steps: true
+PASS  steps: one subschema of allOf
+PASS  steps: two subschemas of allOf
+PASS  steps: an error
+PASS  steps: an error one level down
+PASS  steps: an error of longer params
+PASS  steps: multipleOf
+PASS  steps: multipleOf of a longer number
+PASS  steps: const that fails
+PASS  steps: const that fails, of a longer value
+PASS  steps: uniqueItems
+PASS  steps: uniqueItems that fails
+PASS  steps: $dynamicRef
+PASS  steps: $dynamicRef under more schemas
+PASS  steps: unevaluatedItems of two items
+PASS  steps: unevaluatedItems after two marks
+PASS  suite: const, 54 tests
+PASS  suite: enum, 53 tests
+PASS  suite: uniqueItems, 69 tests
+PASS  suite: multipleOf, 11 tests
+PASS  suite: minimum, 11 tests
+PASS  suite: maximum, 8 tests
+PASS  suite: exclusiveMinimum, 4 tests
+PASS  suite: exclusiveMaximum, 4 tests
+PASS  suite: minLength, 7 tests
+PASS  suite: maxLength, 7 tests
+PASS  suite: pattern, 12 tests
+PASS  suite: minItems, 6 tests
+PASS  suite: maxItems, 6 tests
+PASS  suite: minProperties, 10 tests
+PASS  suite: maxProperties, 10 tests
+PASS  suite: optional/bignum, 9 tests
+PASS  suite: optional/float-overflow, 1 tests
+PASS  suite: optional/format/json-pointer, 40 tests
+PASS  suite: optional/format/relative-json-pointer, 26 tests
+PASS  suite: additionalProperties, 21 tests
+PASS  suite: allOf, 30 tests
+PASS  suite: anchor, 8 tests
+PASS  suite: anyOf, 18 tests
+PASS  suite: boolean_schema, 18 tests
+PASS  suite: contains, 21 tests
+PASS  suite: content, 18 tests
+PASS  suite: default, 7 tests
+PASS  suite: defs, 0 tests, 2 waiting
+PASS  suite: dependentRequired, 20 tests
+PASS  suite: dependentSchemas, 20 tests
+PASS  suite: dynamicRef, 31 tests, 13 waiting
+PASS  suite: format, 133 tests
+PASS  suite: if-then-else, 30 tests
+PASS  suite: infinite-loop-detection, 2 tests
+PASS  suite: items, 29 tests
+PASS  suite: maxContains, 14 tests
+PASS  suite: minContains, 28 tests
+PASS  suite: not, 40 tests
+PASS  suite: oneOf, 27 tests
+PASS  suite: patternProperties, 26 tests
+PASS  suite: prefixItems, 11 tests
+PASS  suite: properties, 28 tests
+PASS  suite: propertyNames, 22 tests
+PASS  suite: ref, 77 tests, 2 waiting
+PASS  suite: refRemote, 0 tests, 31 waiting
+PASS  suite: required, 18 tests
+PASS  suite: type, 80 tests
+PASS  suite: unevaluatedItems, 71 tests
+PASS  suite: unevaluatedProperties, 129 tests
+PASS  suite: vocabulary, 2 tests, 3 waiting
+PASS  suite: optional/anchor, 4 tests
+PASS  suite: optional/cross-draft, 0 tests, 1 waiting
+PASS  suite: optional/dependencies-compatibility, 3 tests, 33 waiting
+PASS  suite: optional/dynamicRef, 2 tests
+PASS  suite: optional/ecmascript-regex, 74 tests
+PASS  suite: optional/format-assertion, 4 tests
+PASS  suite: optional/id, 3 tests
+PASS  suite: optional/no-schema, 3 tests
+PASS  suite: optional/non-bmp-regex, 12 tests
+PASS  suite: optional/refOfUnknownKeyword, 10 tests
+PASS  suite: optional/unknownKeyword, 3 tests
+PASS  suite: optional/format/ecmascript-regex, 10 tests, 2 waiting
+PASS  suite: the list above names every group's file
+PASS  suite: the tests that ran
+PASS  suite: the tests that wait
+PASS  suite: the regular expressions nish/regex does not have
+PASS  formats: every case agrees with upstream
+PASS  formats: the cases that ran
+PASS  formats: the cases of an unknown format, which pass
+std/json-schema: 335 passed, 0 failed, 0 skipped

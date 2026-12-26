@@ -816,6 +816,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/json-lines" }]
                 }
               },
+              "/json-schema": {
+                "type": "page",
+                "title": "JSON Schema",
+                "filepath": "docs/guide/using-nish/json-schema.md",
+                "head": {
+                  "title": "JSON Schema · Nish",
+                  "meta": [{ "property": "og:title", "content": "JSON Schema" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/json-schema" }]
+                }
+              },
               "/compression": {
                 "type": "page",
                 "title": "Compression",
@@ -1864,6 +1874,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/json-recover"
+                            }
+                          ]
+                        }
+                      },
+                      "/json-schema": {
+                        "type": "page",
+                        "title": "json-schema",
+                        "filepath": "docs/reference/json-schema.md",
+                        "head": {
+                          "title": "json-schema · Nish",
+                          "meta": [{ "property": "og:title", "content": "json-schema" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/json-schema"
                             }
                           ]
                         }

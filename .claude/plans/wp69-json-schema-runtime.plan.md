@@ -10,21 +10,21 @@ stages:
     title: WP69 S1 — nish/json-schema for draft 2020-12
     goal: std/json-schema.ts compiles a schema held in a JsonDocument and validates any value of any JsonDocument under 2020-12, with in-memory references, the first error or all with ajv's fields, formats when asked, a valid/invalid/unusable result and bounded work.
     verification: node tests/run.js std_json_schema && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check
-    status: pending
+    status: done
     issue: 2023
     todos:
       - id: s1-walk
         content: Add std/json-schema.ts with the explicit-stack walk, every 2020-12 applicator and assertion keyword, in-memory references and the error record — see WP69 S1 — nish/json-schema for draft 2020-12
-        status: pending
+        status: done
       - id: s1-suite
         content: Pack the 2020-12 JSON-Schema-Test-Suite files into tests/json-schema-suite and run them from tests/link/std_json_schema, skips listed with reasons — see WP69 S1 — nish/json-schema for draft 2020-12
-        status: pending
+        status: done
       - id: s1-limits
         content: Add the depth cap, the compile-time ref-cycle check, the work budget counted in steps (a multipleOf, pattern, uniqueItems or format check charged by its own work, not as one evaluation) and the compile caps, each with a case that reaches it and fails when the limit is removed, as rows in docs/security/json.md citing that case — see WP69 S1 — nish/json-schema for draft 2020-12
-        status: pending
+        status: done
       - id: s1-docs
         content: Write doc comments with every param and returns, the std/README.md row, the guide page with its route, and regenerate docs/reference — see WP69 S1 — nish/json-schema for draft 2020-12
-        status: pending
+        status: done
   - id: s2-dialects
     title: WP69 S2 — draft-04, draft-06, draft-07 and 2019-09, and pattern translation
     goal: The dialect table chosen by the caller or by $schema (draft-07 when neither says), and the caller's (source) => string translation applied to every pattern and patternProperties key before regexCompile.
@@ -92,11 +92,19 @@ stages:
 
 ## Context
 
-Design only so far (`std/json-schema.ts` does not exist; issues #2023, #2026, #2029, #2032 and #2033 are open): [the design note](../../docs/wp69-json-schema-runtime.md) is the spec, and its [§7](../../docs/wp69-json-schema-runtime.md#7-stages) lists the stages. A linter written in Nish validates nodes of a document against JSON Schemas it only meets at run time: a ruleset's `functionOptions.schema`, the document's own schemas, and the OpenAPI and AsyncAPI meta-schemas. [WP61](https://github.com/amritk/nish/issues/1869) (typed decode with constraints) and [WP62](https://github.com/amritk/nish/issues/1860) (classes generated from a schema at compile time) both list a run-time schema interpreter as not planned, and [§1](../../docs/wp69-json-schema-runtime.md#1-the-problem) says why neither can be stretched to it. Nothing here changes or waits on either of them ([§4.10](../../docs/wp69-json-schema-runtime.md#410-wp61-and-wp62-are-unchanged)).
+S1 (#2023) adds `std/json-schema.ts`; the rest is design only (issues #2026, #2029, #2032 and #2033 are open): [the design note](../../docs/wp69-json-schema-runtime.md) is the spec, and its [§7](../../docs/wp69-json-schema-runtime.md#7-stages) lists the stages. A linter written in Nish validates nodes of a document against JSON Schemas it only meets at run time: a ruleset's `functionOptions.schema`, the document's own schemas, and the OpenAPI and AsyncAPI meta-schemas. [WP61](https://github.com/amritk/nish/issues/1869) (typed decode with constraints) and [WP62](https://github.com/amritk/nish/issues/1860) (classes generated from a schema at compile time) both list a run-time schema interpreter as not planned, and [§1](../../docs/wp69-json-schema-runtime.md#1-the-problem) says why neither can be stretched to it. Nothing here changes or waits on either of them ([§4.10](../../docs/wp69-json-schema-runtime.md#410-wp61-and-wp62-are-unchanged)).
 
-Order: S1 first; S2, S3 and S4 follow it in that order; S5 can start once S2 lands. Every stage is `std/` only, needs no new construct, and does not touch `src/` (so the rolling freeze does not apply).
+Order: S1, S2, S3, S4, S5, one at a time. S2 and S3 both edit `std/json-schema.ts`, S5's guide and `std/README.md` rows describe all three modules, and a difference S5 finds is fixed in `std/json-schema.ts`, so no two stages can run side by side. Every stage is `std/` only and needs no new construct. The one `src/` edit is a name: `src/checker/std-modules.ts` lists every `std/` module as a literal and `tests/suite/selfhost.js` compares it with the directory, so S1, S3 and S4 each add their module's name there (the rolling freeze does not apply to a string) and regenerate the goldens. A stage that adds one also runs `node tests/run.js selfhost` (the performance ratchet is in it) and `WASI_SYSROOT=/usr node tests/run.js wasi`.
+
+## Files every stage registers in
+
+**Shared:** `src/checker/std-modules.ts` (the module list), `docs/reference/**` with its routes in `scalar.config.json` (generated), `tests/self/goldens/checked/**` (generated), `tests/suite/link.js`, `tests/section-reads.json` (refreshed with `npm run section-reads -- <key>`), `tests/nish-cmp.js` (its program lists; a declared difference goes in a new file `tests/nish-cmp/json-schema*.js`), `tests/shard-costs.json`, `tests/runner-costs.json`, `scripts/old-idioms.txt`, `docs/wp48-layout-survey.txt`, `examples/break-web/help.ts` and `docs/site/break/**` (generated). A stage adds its own rows to these and changes nobody else's, and takes in `main` before it merges.
 
 ## WP69 S1 — nish/json-schema for draft 2020-12
+
+**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `docs/wp69-json-schema-runtime.md`, `std/json-schema.ts` (new), `std/README.md`, `tests/json-schema-suite/**`, `tests/link/std_json_schema*/**` (new), `docs/security/json.md`, `docs/security/README.md` (the JSON row), `THIRD_PARTY_NOTICES.md` (the suite's row), `docs/guide/using-nish/json-schema.md`, `docs/guide/using-nish/standard-library.md` (the first is new), `docs/guide/index.md`, `scalar.config.json`
+
+**Model:** opus
 
 **Spec:** [design note §4.1 to §4.5, §4.8 and §4.9](../../docs/wp69-json-schema-runtime.md#4-the-decisions), with the surface sketched in [§5](../../docs/wp69-json-schema-runtime.md#5-the-surface-as-a-sketch). Depends on nothing.
 
@@ -111,11 +119,15 @@ A new module, `std/json-schema.ts` (`nish/json-schema`), that compiles a schema 
 - **Patterns are compiled once, when the schema compiles,** and the compiled program is kept with the keyword; validation never calls `regexCompile`. (WP61's decoder compiles a field's pattern per value, accepted as JSON-25 in `docs/security/json.md`; a schema validator that does the same pays the compile for every instance and every `patternProperties` key.) An asserted `format: "regex"` compiles the instance's string, so it runs under `nish/regex`'s own limits and is charged to the budget.
 - **A cycle through `$dynamicRef`** (or 2019-09's `$recursiveRef`) is resolved by the dynamic scope, which compile time does not know, so the compile-time check cannot find it; the depth cap and the budget are what stop it, and the suite has a case for each.
 
-Tests: pack the draft 2020-12 files of JSON-Schema-Test-Suite, `optional/format` included, the way [`tests/json-schema-suite/pack.js`](../../tests/json-schema-suite/pack.js) packs the twelve it has (pinned commit, sha256 per file), and run them from a new `tests/link/std_json_schema` program. A skipped file or group is listed with its reason in the suite's README.
+Tests: pack the draft 2020-12 files of JSON-Schema-Test-Suite, `optional/format` included, the way [`tests/json-schema-suite/pack.js`](../../tests/json-schema-suite/pack.js) packs the nineteen it has (pinned commit, sha256 per file), and run them from a new `tests/link/std_json_schema` program. The 20 `optional/format` files are already packed in [`tests/json-schema-suite-format`](../../tests/json-schema-suite-format/README.md) for `std_json_format`: read that `cases.txt` as it is and do not pack them twice, unless its record form cannot carry what the validator needs, which the suite's README then says. A skipped file or group is listed with its reason in the suite's README; the groups that need a document from outside the schema (`refRemote.json`, and any that reference the published meta-schema) are listed as waiting for S3. The rows other programs read (`std_json_equal`, `std_json_number`, `std_json_pointer`, `drive.js`) keep their answers.
 
 Docs in this PR (CLAUDE.md): a doc comment with a `@param` per parameter and `@returns` on every public declaration, the `std/README.md` row, a guide page under [`docs/guide/using-nish/`](../../docs/guide/using-nish/) with its route in `scalar.config.json`, and `docs/reference/` regenerated with `node scripts/gen-reference.mjs`.
 
 ## WP69 S2 — draft-04, draft-06, draft-07 and 2019-09, and pattern translation
+
+**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `docs/wp69-json-schema-runtime.md`, `std/json-schema.ts`, `std/README.md`, `tests/json-schema-suite/**`, `tests/link/std_json_schema*/**`, `docs/security/json.md`, `THIRD_PARTY_NOTICES.md` (the suite's row), `docs/guide/using-nish/json-schema.md`, `docs/guide/using-nish/standard-library.md`
+
+**Model:** opus
 
 **Spec:** [design note §4.2](../../docs/wp69-json-schema-runtime.md#42-dialects-as-ajv-has-them) and [§4.6](../../docs/wp69-json-schema-runtime.md#46-patterns-through-a-callers-translation). Depends on S1.
 
@@ -127,15 +139,23 @@ Tests: JSON-Schema-Test-Suite for draft-04, draft-06, draft-07 and 2019-09 packe
 
 ## WP69 S3 — external references and the nish/json-schema-file loader
 
-**Spec:** [design note §4.7](../../docs/wp69-json-schema-runtime.md#47-external-references-without-io-in-the-validator). Depends on S1.
+**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `docs/wp69-json-schema-runtime.md`, `std/json-schema.ts`, `std/json-schema-file.ts` (new), `std/README.md`, `tests/json-schema-suite/**`, `tests/link/std_json_schema*/**`, `docs/security/json.md`, `docs/security/README.md` (the JSON row), `docs/guide/using-nish/json-schema.md`, `docs/guide/using-nish/standard-library.md`
+
+**Model:** opus
+
+**Spec:** [design note §4.7](../../docs/wp69-json-schema-runtime.md#47-external-references-without-io-in-the-validator). Depends on S2: both edit `std/json-schema.ts`.
 
 **The loop, in `std/json-schema.ts`.** The validator does no I/O. Compiling answers the absolute URIs, resolved against each `$id`'s base, that the schema references and does not hold (`missing()`). The caller loads each one by any means and adds it with `addResource(uri, document, root)`; compiling again answers what the added resources reference in turn, until nothing is missing. A resource that cannot be loaded is not a validation error: it makes the schemas that reach it unusable.
 
 **The loader, `std/json-schema-file.ts` (`nish/json-schema-file`, `fs.read` only).** It resolves a `file:` URI or a relative reference against the referring resource's base and reads it: `.yaml`/`.yml` as YAML (through `std/yaml-json.ts`), `.json` as JSON, anything else as JSON then YAML. An optional root refuses a resolved path outside it, checked after `realpathSync`. It is its own module so a program that only validates in-memory schemas reaches no capability.
 
-Tests, on a local file tree: relative and absolute references, `$id` bases, a chain of resources each naming the next, the extension rules, the root fence refusing `../` and a symlink out of the root, and a missing file leaving the schema unusable. The root fence and what it refuses get rows in [`docs/security/json.md`](../../docs/security/json.md), with `std/json-schema-file.ts` added to its scope. The guide page and `docs/reference/` gain the loop and the loader.
+Tests, on a local file tree: relative and absolute references, `$id` bases, a chain of resources each naming the next, the extension rules, the root fence refusing `../` and a symlink out of the root, and a missing file leaving the schema unusable. The suite's groups S1 and S2 listed as waiting for S3 are packed with the remotes they name, added with `addResource`, and run in every dialect. The root fence and what it refuses get rows in [`docs/security/json.md`](../../docs/security/json.md), with `std/json-schema-file.ts` added to its scope. The guide page and `docs/reference/` gain the loop and the loader.
 
 ## WP69 S4 — the nish/json-schema-http loader and its security record
+
+**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `docs/wp69-json-schema-runtime.md`, `std/json-schema-http.ts` (new), `std/README.md`, `tests/link/std_json_schema_http*/**` (new), `docs/security/json-schema-http.md` (new), `docs/security/README.md` (its row), `scripts/security-scope.mjs` (the surface list), `scalar.config.json`, `docs/guide/using-nish/json-schema.md`, `docs/guide/using-nish/standard-library.md`. `std/net/fetch.ts` and `std/net/outbound.ts` are used as they are, never edited
+
+**Model:** opus
 
 **Spec:** [design note §4.7](../../docs/wp69-json-schema-runtime.md#47-external-references-without-io-in-the-validator) (the HTTP loader) and [§4.9](../../docs/wp69-json-schema-runtime.md#49-untrusted-schemas-and-values). Depends on S3.
 
@@ -152,7 +172,11 @@ Tests, against a local HTTP server started by the test: the loader off by defaul
 
 ## WP69 S5 — the ajv differential over the meta-schemas
 
-**Spec:** [design note §6](../../docs/wp69-json-schema-runtime.md#6-how-it-is-tested) and [§3](../../docs/wp69-json-schema-runtime.md#3-the-reference-spectrals-schema-function) (how Spectral configures ajv). Depends on S2.
+**Owns:** `.claude/plans/wp69-json-schema-runtime.plan.md`, `docs/wp69-json-schema-runtime.md`, `tests/json-schema-ajv/**` (new: meta-schemas, corpus, generator, answers), `tests/link/std_json_schema*/**`, `std/json-schema.ts` (only to fix a difference the corpus finds), `std/README.md`, `THIRD_PARTY_NOTICES.md`, `docs/guide/using-nish/json-schema.md`, `docs/guide/using-nish/standard-library.md`
+
+**Model:** opus
+
+**Spec:** [design note §6](../../docs/wp69-json-schema-runtime.md#6-how-it-is-tested) and [§3](../../docs/wp69-json-schema-runtime.md#3-the-reference-spectrals-schema-function) (how Spectral configures ajv). Depends on S4: its docs cover all three modules.
 
 The reference is ajv 8 configured as Spectral configures it at `16aae2b6f444`: one instance per dialect (`ajv-draft-04`, the default instance for draft-06 and draft-07, `draft2019-09`, `draft2020-12`), `strict: false`, `unicodeRegExp: false`, `addFormats`, and `allErrors` both off and on. Over the published OpenAPI 2.0, 3.0, 3.1 and AsyncAPI 2.x and 3.0 meta-schemas and a document corpus, `nish/json-schema` gives the same verdict, and with all errors the same `keyword`, `instancePath` and `schemaPath` for each error, in the same order. Where ajv and the draft's text disagree, the draft decides and the case is listed as a known difference with the suite test that shows it.
 
@@ -165,6 +189,19 @@ Decided (the open question of [§7](../../docs/wp69-json-schema-runtime.md#7-sta
 - A script beside the corpus (the shape of [`tests/json-schema-suite/pack.js`](../../tests/json-schema-suite/pack.js)) is run by hand with `ajv`, `ajv-draft-04` and `ajv-formats` installed in a scratch directory outside the repository. It configures them as Spectral does, writes each corpus file's expected verdict and, with all errors, each error's `keyword`, `instancePath` and `schemaPath` in order, and records the ajv package versions and the Spectral commit it followed.
 - Its `--check` mode verifies the committed answers against the corpus files' sha256 without ajv, so a corpus file changed without regenerating its answers fails.
 - The test reads only the committed answers; nothing installs or runs ajv in CI. Adding a corpus file means rerunning the script and committing its answers in the same PR.
+
+## Acceptance criteria
+
+1. A program that reads a schema and a value it did not know at compile time gets valid, invalid with errors, or unusable with a reason, and exits normally on every schema and value tried, malformed ones included.
+2. The draft-04, draft-06, draft-07, 2019-09 and 2020-12 files of JSON-Schema-Test-Suite pass, `optional/format` included, and every skipped group is listed with its reason.
+3. A schema with no `$schema` and no caller's choice is read as draft-07, and an unknown dialect is unusable.
+4. A small hostile schema or value (a reference cycle, a huge `multipleOf`, a deep value, a large `uniqueItems` array) ends as unusable within a stated bound, and removing each limit makes a named test fail.
+5. A pattern `nish/regex` refuses makes the schema unusable and names the pattern's pointer; the same pattern passed through a caller's translation validates.
+6. A schema split over several local files, YAML and JSON, validates through the file loader, and a reference that leaves the root, by `../` or by a symlink, is refused.
+7. The HTTP loader fetches nothing unless enabled, never connects to a private, loopback or link-local address unless allowed, redirects included, ignores the environment's proxy, and stops at each cap.
+8. A program that only validates in memory reports no capability, one with the file loader reports `fs.read`, and one with the HTTP loader reports `net`.
+9. Over the vendored meta-schemas and corpus, verdicts and ordered errors (`keyword`, `instancePath`, `schemaPath`) equal ajv's committed answers, except differences listed with the suite test that decides them; the answers' `--check` fails when a corpus file changes.
+10. The guide page is reachable from the guide's navigation, covers every option, the three modules and the unusable reasons, and each program on it prints what the page shows.
 
 ## Out of scope
 
