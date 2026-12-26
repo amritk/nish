@@ -287,6 +287,8 @@ export const wasiLinksSections = async () => {
       "thread_scope_reclaim",
       "thread_scope_reclaim_escapes",
       "par_json_lines",
+      // Every figure nish/sound/mixer is measured by, taken again on wasm32.
+      "sound_mixer",
     ]) {
       if (only && !name.includes(only) && !"wasi".includes(only)) {
         continue
