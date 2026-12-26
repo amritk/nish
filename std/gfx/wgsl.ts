@@ -193,14 +193,14 @@ fn gfxLight(normal: vec3<f32>, toEye: vec3<f32>, toLight: vec3<f32>, colour: vec
  *   `normal` is in, and the answer is a unit vector in that space.
  *
  * It calls `dpdx` and `dpdy`, so **it is for a fragment entry only**, and
- * belongs at the top of one: a browser refuses a shader that calls it inside an
- * `if` or a loop that turns on a value of the pixel, or after a `return` in one.
- * A native build does not refuse it.
+ * belongs at the top of one: a browser refuses a shader that calls it where only
+ * some pixels get to, such as inside an `if` on a value of the pixel. A native
+ * build does not refuse it.
  *
  * The map is the usual kind: red tilts toward `+u`, green up the picture,
  * against `v`, which runs down it, and `(0.5, 0.5, 1)` is flat and leaves
- * `normal` as it is. It holds numbers and not a colour, so its texture's format
- * is not an sRGB one. For a map whose green runs down the picture, pass
+ * `normal` as it is. `texel` is the map's numbers as they are stored, with no
+ * sRGB decoding. For a map whose green runs down the picture, pass
  * `1.0 - texel.g`. Where `uv` does not change across the surface there is no
  * direction to tilt in, and the answer is `normal`.
  *

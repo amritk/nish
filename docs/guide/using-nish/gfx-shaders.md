@@ -31,8 +31,9 @@ const shader = gfxShader(WGSL_LIGHT + WGSL_TONE + MY_SHADER, GFX_FORMAT_SCENE)
   `gfxShaderError` then says which.
 - Every name in them starts with `gfx`, so start none of your own that way.
 - They call WGSL's own functions, such as `mix`, `max` and `sign`. Do not declare
-  a function of your own with such a name: it would take the place of WGSL's
-  inside them too, and the shader is refused.
+  a function of your own with such a name: it takes the place of WGSL's
+  inside them too. The shader is then refused, or, where your function takes the
+  same parameters, draws the wrong thing without an error.
 - They hold functions only. A texture or a sampler is a parameter, and you
   declare its binding.
 - A program carries the strings it names and none of the others. The ones you
@@ -261,9 +262,8 @@ let normal = gfxBump(normalize(in.normal), in.place, in.uv, texel);
 
 It is for a fragment entry only. It compares a pixel with the ones next to it,
 so call it at the top of the entry. A browser refuses a shader that calls it
-inside an `if` or a loop that turns on a value of the pixel, or after a `return`
-in one. A native build does not, so try the page too.
+where only some pixels get to, such as inside an `if` on a value of the pixel. A
+native build does not, so try the page too.
 
 The map's green points up the picture, and a flat map is `(0.5, 0.5, 1)`. For one
-whose green points down, pass `1.0 - texel.g` as the green. The map
-holds numbers and not a colour, so give its target a format that is not sRGB.
+whose green points down, pass `1.0 - texel.g` as the green.
