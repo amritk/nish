@@ -11,6 +11,7 @@
     "test/spec/*.ts",
     "tests/self/*.ts",
     "tests/fuzz/targets/*.ts",
+    "tests/fuzz/selftest/targets/*.ts",
     "tests/postgres/**/*.ts",
     "tests/**/*.{js,mjs}",
     "scripts/**/*.{js,mjs}",
