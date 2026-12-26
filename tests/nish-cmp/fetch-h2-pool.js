@@ -25,15 +25,7 @@ export const declared = [
   ...rows(
     "net_fetch_async_h2_pool_flat",
     "the reference's `BufferPool.give` panics on a misused give (#3996); here it and the methods that give a borrowed buffer back return a boolean, so the pool, the record layer and the test server's modules move and renumber",
-    [
-      "buffer-pool.ll",
-      "h2-site.ll",
-      "http2-tls.ll",
-      "limits.ll",
-      "pool-site.ll",
-      "record.ll",
-      "servers.ll",
-    ],
+    ["buffer-pool.ll", "h2-site.ll", "http2-tls.ll", "limits.ll", "pool-site.ll", "record.ll", "servers.ll"],
     "BufferPool.give and giveSecret answer false for a misused give"
   ),
   ...["net_http2_client_errors", "net_http2_client_errors_f64"].flatMap((program) =>
