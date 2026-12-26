@@ -12,6 +12,15 @@ function filter<ProtoField, (f) => ...>(xs: readonly ProtoField[], pred: void): 
   local +2:12 i: i32 (let)
   local +3:11 x: ProtoField (const)
   callee +4:9 (f) => ... -> @ProtoEmitter.emitMessage$arrow0
+function map<LinkSource, string, (source) => ...>(xs: readonly LinkSource[], f: void): string[] -> @nish.map$$LinkSource$str$fn.19.linkSetLines$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: linkSetLines$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (source) => ... -> @linkSetLines$arrow0
 function some<string, (dir) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.28.Compilation.underRoot$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.underRoot$arrow0
