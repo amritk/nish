@@ -20655,7 +20655,7 @@ performance warning about the same check is not printed beside the error.
 - **The root package's `"nish"` field is one object, written once, whose keys
   are `noPanic`, `capabilities`, `host`, `compat`, `netRings` and `link`, each
   written once**, and anything else is an error (NL3036) where `package.json`
-  writes it (`link`, the C libraries and sources a package links, has rules of
+  writes it (`link`, the C libraries, sources, flags and prebuilt files a package links, has rules of
   its own: a bad shape is NL3059, a bad entry NL3060 and a dependency's entry
   the root does not grant NL3061,
   [`docs/security/package-link.md`](security/package-link.md)): a second
