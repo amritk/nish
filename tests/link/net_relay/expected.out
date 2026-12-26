@@ -104,7 +104,9 @@ PASS  a port past 65535
 PASS  a bind address that is a name
 PASS  an option main.rs does not have
 PASS  a path that does not start with /
+PASS  a CS_RELAY_SAN list is taken
 PASS  CS_RELAY_SAN is split on commas and trimmed
+PASS  a CS_RELAY_SAN past 65535 bytes is refused, not dropped
 PASS  no SAN, address literals and localhost are development
 PASS  a host name is a deployment
 PASS  an address literal is one, a name is not
@@ -128,6 +130,12 @@ PASS  a key file with no P-256 key is an error
 PASS  at start-up a key that is not the certificate's is refused
 PASS  files that are not there are an error rather than a panic
 PASS  and the watcher reads them as nothing having changed
+PASS  openRelay hands on its server's refusal of a worker pair
+PASS  a host literal is an address
+PASS  a host length one past its buffer is none
+PASS  a host whose bytes the table holds is still an address
+PASS  a host with a byte past the table is none
+PASS  the relay's socket closes
 PASS  eight addresses fill a table of eight rows
 PASS  a ninth finds no row
 PASS  a second session of an address takes no row
@@ -214,4 +222,4 @@ PASS  and the game server's reply reaches the client at its new address
 PASS  nothing after the rebinding went to the old address
 PASS  the per-peer table still counts the session against 127.0.0.1, where it was placed, and nothing against 127.0.0.2
 PASS  when the session ends, its place goes back under 127.0.0.1: neither address holds one, and no row is left
-relay: 216 passed, 0 failed, 0 skipped
+relay: 224 passed, 0 failed, 0 skipped

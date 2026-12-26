@@ -390,6 +390,16 @@ and gives it back through `BufferPool.give` once it is empty — the output in
 `consume` when drained, the block once its HPACK decode is done, the input in
 `rest` when every byte is read — and every one in `drop` and `restart`.
 
+`give` answers `false`, and keeps nothing, for a buffer that is not the pool's
+size, a used extent outside it, or a give with none lent. No input a peer sends
+reaches that; a caller that shares the pools and gives back a buffer it did not
+borrow does, and the connection then fails with `H2_INTERNAL_ERROR` rather than
+ending the process (`tests/link/net_buffer_pool_misgiven`, for `restart`,
+`rest`, `drop`, `consume` and the header block). A borrow that finds every
+buffer of a shared pool lent fails the connection the same way, with
+`H2_INTERNAL_ERROR`: each is `BufferPool.tryTake`, whose `null` is tested where
+`take` would panic (`tests/link/net_buffer_pool_spent`).
+
 `give` zeroes the buffer as far as the connection wrote it (`inputUsed`,
 `outputUsed`, `blockUsed`, each a high-water mark since the take), so the next
 connection to borrow it reads none of the last one's requests, bodies or

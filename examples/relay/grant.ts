@@ -265,13 +265,13 @@ export class GrantVerifier {
    * outside `buf` answers `CLOSE_TOKEN_INVALID` with "malformed token".
    */
   verify(buf: u8[], off: i32, len: i32, now: i64, secret: Secret<u8[]>, out: RelayGrant): i32 {
-    if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+    const wide: i64 = toI64(off) + toI64(len)
+    if (off < 0 || len < 0 || wide > toI64(buf.length)) {
       return grantReject(out, CLOSE_TOKEN_INVALID, "malformed token")
     }
     // What the decoding allocates dies here: only numbers leave, into `out`'s arrays.
     using a = arena()
-    // Three parts, split on the dots. The test above has held the window inside `buf`.
-    const wide: i64 = toI64(off) + toI64(len)
+    // Three parts, split on the dots, inside the window the test above held inside `buf`.
     const end: i32 = wide < toI64(buf.length) ? toI32(wide) : toI32(buf.length)
     let first: i32 = -1
     let second: i32 = -1

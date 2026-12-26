@@ -5,3 +5,7 @@ datagrams without WebTransport: Err: Http3Connection: QUIC datagrams advertised 
 a window too small for 16 request streams: Err: Http3Connection: a connection window of 65536, under 16416 bytes for each of 16 request streams' field sections
 two client unidirectional streams: Err: Http3Connection: the QUIC unidirectional stream limit of 2, outside 3 to 1024
 a QUIC configuration QuicConnection refuses: Err: Http3Connection: the QUIC configuration has limits QuicConnection refuses, so it gets no streams
+worker 2 of 2: Err: nish/net/quic: workerIndex 2 and workerCount 2, not 0 <= k < n <= 255
+no slots: Err: Http3Server: 0 slots, outside 1 to 65536
+a slot too many: Err: Http3Server: 65537 slots, outside 1 to 65536
+worker 1 of 2, one slot: opened with 1 slots

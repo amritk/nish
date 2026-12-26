@@ -535,10 +535,12 @@ export class QuicStreamPools {
    * Readies the reserve for a packet that could start `need` receive sides:
    * trims it to `hold` buffers, then tops it up to `need`. Takes and gives
    * only when it is outside that window. Never inside an arena scope.
+   * Answers `false` when a pool refused a buffer it gave, or had none left to lend: the pools hold a
+   * buffer for every side of every stream, so one runs short only after a buffer was lost.
    * @internal Read in quic-stream.ts outside the class.
    */
-  prime(need: i32): void {
-    this.drain(this.hold)
+  prime(need: i32): boolean {
+    let taken: boolean = this.drain(this.hold)
     const data: u8[][] = this.readyData
     const bits: u8[][] = this.readyBits
     // The two lists are made the same length and `ready` never leaves `0..length`, so the bounds
@@ -546,11 +548,17 @@ export class QuicStreamPools {
     let ready: i32 = this.ready
     while (ready >= 0 && ready < need && ready < toI32(data.length) && ready < toI32(bits.length)) {
       // Taken first: the bounds above hold for the stores, which nothing between them can move.
-      const buf: u8[] = this.data.take()
-      const have: u8[] = this.bits.take()
+      const buf: u8[] | null = this.data.tryTake()
+      const have: u8[] | null = this.bits.tryTake()
+      if (buf === null || have === null) {
+        // One of a pair is no use alone, so it goes back; no pool is made to run short of these.
+        this.unpair(buf, have)
+        taken = false
+        break
+      }
       if (ready >= toI32(data.length) || ready >= toI32(bits.length)) {
-        this.data.give(buf, QUIC_STREAM_NO_BYTES)
-        this.bits.give(have, QUIC_STREAM_NO_BYTES)
+        taken = this.data.give(buf, QUIC_STREAM_NO_BYTES) && taken
+        taken = this.bits.give(have, QUIC_STREAM_NO_BYTES) && taken
         break
       }
       data[ready] = buf
@@ -559,13 +567,16 @@ export class QuicStreamPools {
       this.ready = ready
     }
     this.fit()
+    return taken
   }
 
   /**
    * Gives the reserve's buffers past the first `most` back to the pools, each already zeroed by `keep`. Never inside an arena scope.
+   * Answers `false` when a pool refused one: that buffer is dropped, and the rest still go back.
    * @internal Read in quic-stream.ts outside the class.
    */
-  drain(most: i32): void {
+  drain(most: i32): boolean {
+    let taken: boolean = true
     const data: u8[][] = this.readyData
     const bits: u8[][] = this.readyBits
     // `ready` never leaves `1..length` while the reserve holds a buffer, so the bounds below stop
@@ -577,11 +588,12 @@ export class QuicStreamPools {
       const have: u8[] = bits[at]
       data[at] = this.none
       bits[at] = this.none
-      this.data.give(buf, QUIC_STREAM_NO_BYTES)
-      this.bits.give(have, QUIC_STREAM_NO_BYTES)
+      taken = this.data.give(buf, QUIC_STREAM_NO_BYTES) && taken
+      taken = this.bits.give(have, QUIC_STREAM_NO_BYTES) && taken
       ready = at
       this.ready = ready
     }
+    return taken
   }
 
   /**
@@ -647,14 +659,17 @@ export class QuicStreamPools {
    * the same ceiling, so once the pools have made every buffer and lent them
    * all, a send side wanting one means the reserve holds it. Never inside an
    * arena scope, where a take would allocate.
+   *
+   * @returns Whether `stream` holds the pair; `false`, with nothing lent, when a pool is at its ceiling
+   *   and the reserve is empty, which only a lost buffer brings about.
    * @internal Read in quic-stream.ts outside the class.
    */
-  lendSend(stream: QuicStream): void {
+  lendSend(stream: QuicStream): boolean {
     const data: u8[][] = this.readyData
     const bits: u8[][] = this.readyBits
     const ready: i32 = this.ready
     // `ready` never leaves `0..length`, so the two length bounds are never what sends a side with the
-    // reserve holding a buffer on to `take`.
+    // reserve holding a buffer on to `tryTake`.
     if (
       this.data.free.length === 0 &&
       this.data.made >= this.data.ceiling &&
@@ -668,11 +683,31 @@ export class QuicStreamPools {
       stream.sendAcked = bits[at]
       data[at] = this.none
       bits[at] = this.none
-      return
+      return true
     }
-    stream.sendBuf = this.data.take()
-    stream.sendAcked = this.bits.take()
+    const buf: u8[] | null = this.data.tryTake()
+    const have: u8[] | null = this.bits.tryTake()
+    if (buf === null || have === null) {
+      this.unpair(buf, have)
+      return false
+    }
+    stream.sendBuf = buf
+    stream.sendAcked = have
     this.fit()
+    return true
+  }
+
+  /**
+   * Gives back whichever of a buffer and its bitmap a pool did lend when the other had none left. The
+   * caller fails its connection either way, so a refused give here adds nothing to report.
+   */
+  private unpair(buf: u8[] | null, have: u8[] | null): void {
+    if (buf !== null) {
+      this.data.give(buf, QUIC_STREAM_NO_BYTES)
+    }
+    if (have !== null) {
+      this.bits.give(have, QUIC_STREAM_NO_BYTES)
+    }
   }
 
   /**
@@ -1133,8 +1168,6 @@ export class QuicStreams {
   pools: QuicStreamPools | null = null
   /** The empty array a side holds while it has no buffer borrowed. */
   private none: u8[]
-  /** How many receive sides hold a buffer now: the rest are what a packet could start. */
-  private recvLent: i32 = 0
   /**
    * The configured limits on the client's streams at once and this side's own.
    * @internal Read by http3.ts.
@@ -1205,10 +1238,14 @@ export class QuicStreams {
   private readyLeft: i32 = 0
   /** The new bytes the stream at the front of `ready` may still send before the others get their turn. */
   private readyTurn: i32 = 0
+  /** How many receive sides hold a buffer now: the rest are what a packet could start. */
+  private recvLent: i32 = 0
   /** Whether the last `putNextChunk` carried the FIN, for the packet's record. */
   lastFin: boolean = false
   /** Whether some stream may owe a control frame, so `putNextControl` looks at the slots at all. */
   private streamOwes: boolean = false
+  /** Whether a pool refused a buffer this table gave back or had none left to lend: `locate` fails every stream frame from then on. */
+  private misgiven: boolean = false
   /** What the connection owes: MAX_DATA, DATA_BLOCKED, MAX_STREAMS and STREAMS_BLOCKED of each type. */
   private maxDataOwed: boolean = false
   private dataBlockedOwed: boolean = false
@@ -1296,8 +1333,8 @@ export class QuicStreams {
       return null
     }
     const made: QuicStreamPools = new QuicStreamPools(this.bufferSize, count, 1)
-    made.prime(made.data.ceiling)
-    made.drain(QUIC_STREAM_NO_BYTES)
+    this.noteGive(made.prime(made.data.ceiling))
+    this.noteGive(made.drain(QUIC_STREAM_NO_BYTES))
     this.pools = made
     return made
   }
@@ -1325,22 +1362,33 @@ export class QuicStreams {
       // `recvLent` counts slots, so it lies in `0..slots.length` and the difference is exact.
       const idle: i32 = quicStreamSub(toI32(this.slots.length), this.recvLent)
       const most: i32 = (bytes > 0 ? bytes : QUIC_STREAM_NO_BYTES) / 3 + 1
-      pools.prime(idle < most ? idle : most)
+      this.noteGive(pools.prime(idle < most ? idle : most))
     }
   }
 
-  /** Gives every slot's borrowed buffers back, each with its used extent zeroed. */
+  /** Keeps that a pool refused a give-back or had none left to lend (`taken` is `false`), for `locate` to fail the connection on. */
+  private noteGive(taken: boolean): void {
+    if (!taken) {
+      this.misgiven = true
+    }
+  }
+
+  /**
+   * Gives every slot's borrowed buffers back, each with its used extent
+   * zeroed. If a pool refuses one, the next frame for a stream fails the
+   * connection with INTERNAL_ERROR.
+   */
   giveBack(): void {
     const pools: QuicStreamPools | null = this.pools
     if (pools !== null) {
-      pools.drain(pools.hold)
+      this.noteGive(pools.drain(pools.hold))
     }
     for (const stream of this.slots) {
       this.giveRecv(stream)
       this.giveSend(stream)
     }
     if (pools !== null) {
-      pools.drain(QUIC_STREAM_NO_BYTES)
+      this.noteGive(pools.drain(QUIC_STREAM_NO_BYTES))
     }
   }
 
@@ -1396,12 +1444,17 @@ export class QuicStreams {
     }
   }
 
-  /** Borrows `stream`'s send buffer and bitmap from the pools, unless it holds them already or the streams have none. */
-  private borrowSend(stream: QuicStream): void {
+  /**
+   * Borrows `stream`'s send buffer and bitmap from the pools, unless it holds them already or the streams
+   * have none. Answers `false` when the pools had none left to lend, which `noteGive` has then noted.
+   */
+  private borrowSend(stream: QuicStream): boolean {
     const pools: QuicStreamPools | null = this.ownPools()
-    if (pools !== null && stream.sendBuf.length === 0) {
-      pools.lendSend(stream)
+    if (pools !== null && stream.sendBuf.length === 0 && !pools.lendSend(stream)) {
+      this.noteGive(false)
+      return false
     }
+    return true
   }
 
   /**
@@ -1427,9 +1480,11 @@ export class QuicStreams {
   /**
    * Frees every slot and puts every counter back, for a connection slot
    * reused for another peer. Every buffer a stream still held goes back to
-   * its pool first.
+   * its pool first; a pool that refuses one fails the next connection, as
+   * `giveBack` says.
    */
   reset(): void {
+    this.misgiven = false
     this.giveBack()
     for (const stream of this.slots) {
       stream.id = -1
@@ -1813,9 +1868,15 @@ export class QuicStreams {
    * finished and is gone, whose frames are ignored; or -2 with `locateError`
    * holding STREAM_LIMIT_ERROR for the peer's stream past the limit, or
    * STREAM_STATE_ERROR for one of this side's that it has not opened or a
-   * unidirectional stream without the half the frame is about (§19.4-§19.13).
+   * unidirectional stream without the half the frame is about (§19.4-§19.13),
+   * or INTERNAL_ERROR once a pool has refused a buffer this table gave back or
+   * had none left to lend it.
    */
   private locate(id: i64, receiving: boolean): i32 {
+    if (this.misgiven) {
+      this.locateError = QUIC_ERROR_INTERNAL
+      return -2
+    }
     if (quicStreamIsUni(id) && quicStreamIsLocal(id) === receiving) {
       this.locateError = QUIC_ERROR_STREAM_STATE
       return -2
@@ -2186,8 +2247,9 @@ export class QuicStreams {
    * @param from The index in `buf` of the first byte.
    * @param length How many bytes to write, 0 or more; a `from + length` past `buf` answers `QUIC_STREAM_ERR_UNKNOWN`.
    * @param fin Whether this write ends the stream; queued only when all `length` bytes were taken.
-   * @returns The bytes taken, 0 to `length`; or `QUIC_STREAM_ERR_UNKNOWN` (no such stream, or a window
-   *   outside `buf`), `QUIC_STREAM_ERR_DIRECTION` (a stream this side only receives on),
+   * @returns The bytes taken, 0 to `length`; or `QUIC_STREAM_ERR_UNKNOWN` (no such stream, a window
+   *   outside `buf`, or no send buffer left in the pools, which also fails the connection's next stream
+   *   frame), `QUIC_STREAM_ERR_DIRECTION` (a stream this side only receives on),
    *   `QUIC_STREAM_ERR_STOPPED` (the peer sent STOP_SENDING) or `QUIC_STREAM_ERR_FINISHED` (the FIN is
    *   queued or the side was reset).
    */
@@ -2214,8 +2276,9 @@ export class QuicStreams {
     }
     const room: i64 = stream.room()
     const n: i32 = toI64(length) < room ? length : toI32(room)
-    if (n > 0) {
-      this.borrowSend(stream)
+    // Before anything counts the bytes: a stream with no buffer to put them in took none.
+    if (n > 0 && !this.borrowSend(stream)) {
+      return QUIC_STREAM_ERR_UNKNOWN
     }
     // No buffer (length 0) is the one way this fails: a pool buffer is always `bufferSize` bytes.
     if (n > 0 && toI32(stream.sendBuf.length) === stream.size) {
@@ -2307,7 +2370,7 @@ export class QuicStreams {
       // buffer always has room in it.
       const pools: QuicStreamPools | null = this.pools
       if (pools !== null) {
-        pools.drain(pools.hold)
+        this.noteGive(pools.drain(pools.hold))
       }
       this.giveRecv(stream)
       this.release(k)

@@ -1,1 +1,4 @@
-took 1
+give false, the buffer reads 7, 9
+giveSecret false, the buffer reads 0, 0
+lent 1, made 1
+with an extent inside it, it goes back: true, lent 0

@@ -1,0 +1,62 @@
+PASS  reader: borrowFrom with nothing held answers true
+PASS  reader: reset answers true when the pool takes the buffer
+PASS  reader: reset answers false when the pool refuses it
+PASS  reader: the refused buffer is dropped, so a second reset has nothing to give
+PASS  reader: borrowFrom answers false when the old pool refuses it
+PASS  tls: release with the buffers taken back leaves the connection as it was
+PASS  tls: release with the reader's buffer refused fails with internal_error
+PASS  tls: start with the last connection's buffer refused fails the next one
+PASS  tls: borrowFrom with the old pool refusing fails with internal_error
+PASS  tls: an answer nobody read holds an output buffer
+PASS  tls: release with the output buffer refused fails with internal_error
+PASS  tls: unread application data holds a plain and a scratch buffer
+PASS  tls: release with the plain buffer refused fails with internal_error
+PASS  tls: release with the scratch buffer refused fails with internal_error
+PASS  tls: release with all three taken back leaves the connection open
+PASS  tls: a record of no known type fails with its alert queued
+PASS  tls: release with that buffer refused keeps the alert it failed with
+PASS  tls: abort with the buffers taken back is no internal_error
+PASS  http2: drop with the input refused is INTERNAL_ERROR
+PASS  http2: drop with the input taken back is not
+PASS  http2: a connection that failed on a frame still holds its input
+PASS  http2: drop with that input refused keeps the error it failed with
+PASS  http2: restart with the input refused fails the next connection
+PASS  http2: which owes no SETTINGS
+PASS  http2: restart with the input taken back does not
+PASS  http2: a connection between frames holds its input
+PASS  http2: rest with the input refused is INTERNAL_ERROR
+PASS  http2: the last byte sent with the output refused is INTERNAL_ERROR
+PASS  http2: with the output taken back it is not
+PASS  http2: a PING's answer is held to be sent
+PASS  http2: drop with the output refused is INTERNAL_ERROR
+PASS  http2: rest with the output taken back is no failure
+PASS  http2: rest with the output refused is INTERNAL_ERROR
+PASS  http2: drop with the header block refused is INTERNAL_ERROR
+PASS  http2: drop with the header block taken back is not
+PASS  http2: a header block that ends with its buffer taken back is a request
+PASS  http2: one whose buffer is refused is INTERNAL_ERROR and no request
+PASS  http3: a section whose buffer is taken back is served
+PASS  http3: one whose buffer is refused is H3_INTERNAL_ERROR
+PASS  http3: a section the client reset, its buffer taken back, is no error
+PASS  http3: one the client reset, its buffer refused, is H3_INTERNAL_ERROR
+PASS  http3: a body event holds a buffer
+PASS  http3: the next event with the buffer taken back is no error
+PASS  http3: the next event with the buffer refused is H3_ERROR
+PASS  http3: which is H3_INTERNAL_ERROR
+PASS  http3: a change of pools with the buffer taken back is no error
+PASS  http3: with it refused it is H3_INTERNAL_ERROR
+PASS  http3: release with the buffer taken back is no error
+PASS  http3: with it refused it is H3_INTERNAL_ERROR
+PASS  http3: restart with the buffer taken back is no error
+PASS  http3: with it refused it fails the next connection
+PASS  quic: a stream frame is taken
+PASS  quic: and the next, with the buffers taken back
+PASS  quic: with a data buffer refused the next is INTERNAL_ERROR
+PASS  quic: with a bitmap refused too
+PASS  quic: a refusal in reset fails the next connection
+PASS  quic: and a clean reset clears it
+PASS  quic: a reserve past its size sheds a buffer the pool takes back
+PASS  quic: with that buffer refused the stream frame is INTERNAL_ERROR
+PASS  quic: a stream read to its end sheds one the pool takes back
+PASS  quic: with that one refused the next stream frame is INTERNAL_ERROR
+misgiven: 61 passed, 0 failed, 0 skipped

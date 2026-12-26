@@ -1,1 +1,3 @@
-took 1
+give false, the buffer reads 7
+giveSecret false, the buffer reads 0
+lent 1, made 1

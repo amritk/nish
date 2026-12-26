@@ -66,8 +66,9 @@
  *  ephemeral key once the ServerHello is written, or the handshake fails; a
  *  KeyUpdate overwrites the live field in place with the next secret.
  *
- *  Every way the connection ends wipes what it holds: a failure of any kind
- *  (`fail`, the client's error alert, a truncated stream, `abort`) wipes both
+ *  Every way the connection ends wipes what it holds, at once but for a
+ *  buffer its pool refuses, which waits for `wipeKeys`: a failure (`fail`,
+ *  the client's error alert, a truncated stream, `abort`) wipes both
  *  directions' keys, both secrets and everything `TlsServer` still holds once
  *  the last alert is sealed; the server's `close_notify`, once sealed, wipes the
  *  write direction, the client's the read direction, and `close` the resumption
@@ -439,13 +440,14 @@ export class TlsRecordServer {
     this.scratch = this.empty
     // A slot of its own: one buffer of each, until a carrier shares its pools.
     this.pools = new TlsRecordPools(1)
-    this.reader.borrowFrom(this.pools.reader)
     this.readTraffic256 = secret(new Array<u8>(SHA256_SIZE))
     this.readTraffic384 = secret(new Array<u8>(SHA384_SIZE))
     this.writeTraffic256 = secret(new Array<u8>(SHA256_SIZE))
     this.writeTraffic384 = secret(new Array<u8>(SHA384_SIZE))
     this.postHandshake = new Array<u8>(TLS_KEY_UPDATE_SIZE)
     this.start(tls)
+    // After `start`, which would clear the failure a refused give-back leaves.
+    this.checkGive(this.reader.borrowFrom(this.pools.reader))
   }
 
   /**
@@ -455,7 +457,8 @@ export class TlsRecordServer {
    * connection are wiped; nothing is allocated. A
    * `tls` that has already failed — a configuration
    * or randomness `TlsServer` refused — fails this connection at once, with
-   * its alert queued in the clear.
+   * its alert queued in the clear. A pool that refuses a buffer of the last
+   * connection's fails this one at once too, with no alert sent.
    *
    * @param tls The handshake the new connection runs, fresh or just restarted.
    */
@@ -470,7 +473,7 @@ export class TlsRecordServer {
     this.peerAlert = -1
     this.peerClosed = false
     this.ended = false
-    this.reader.reset()
+    this.checkGive(this.reader.reset())
     this.readLevel = TLS_LEVEL_INITIAL
     this.writeLevel = TLS_LEVEL_INITIAL
     this.dropOutput()
@@ -497,7 +500,7 @@ export class TlsRecordServer {
   borrowFrom(pools: TlsRecordPools): void {
     this.release()
     this.pools = pools
-    this.reader.borrowFrom(pools.reader)
+    this.checkGive(this.reader.borrowFrom(pools.reader))
   }
 
   /**
@@ -510,7 +513,7 @@ export class TlsRecordServer {
     this.outputStart = 0
     this.outputEnd = 0
     this.dropPlain()
-    this.reader.reset()
+    this.checkGive(this.reader.reset())
     this.giveBackIdle()
   }
 
@@ -524,19 +527,33 @@ export class TlsRecordServer {
    */
   private giveBackIdle(): void {
     if (this.output.length > 0 && this.outputStart === this.outputEnd) {
-      this.pools.output.giveSecret(this.output, this.outputUsed)
+      this.checkGive(this.pools.output.giveSecret(this.output, this.outputUsed))
       this.output = this.empty
       this.outputUsed = 0
     }
     if (this.plain.length > 0 && this.plainStart === this.plainEnd) {
-      this.pools.plain.giveSecret(this.plain, this.plainUsed)
+      this.checkGive(this.pools.plain.giveSecret(this.plain, this.plainUsed))
       this.plain = this.empty
       this.plainUsed = 0
     }
     if (this.scratch.length > 0) {
       // `open` may write as far as the record's ciphertext: zero all of it.
-      this.pools.scratch.giveSecret(this.scratch, TLS_RECORD_SCRATCH_SIZE)
+      this.checkGive(this.pools.scratch.giveSecret(this.scratch, TLS_RECORD_SCRATCH_SIZE))
       this.scratch = this.empty
+    }
+  }
+
+  /**
+   * Fails the connection with `internal_error` when a pool refused a buffer
+   * (`taken` is `false`). Set here rather than through `fail`, which seals an
+   * alert into a borrowed buffer and gives the buffers back again. An alert
+   * the connection had already failed with stays. The keys are left for
+   * `wipeKeys`, which the carrier calls when it closes the slot.
+   */
+  private checkGive(taken: boolean): void {
+    if (!taken && this.state !== TLS_RECORD_STATE_FAILED) {
+      this.state = TLS_RECORD_STATE_FAILED
+      this.alert = TLS_ALERT_INTERNAL_ERROR
     }
   }
 
@@ -671,7 +688,8 @@ export class TlsRecordServer {
    * `len` only when its buffers are full (read `interest` before reading the
    * socket again), or `TLS_RECORD_INVALID` for a window outside `data`. Once
    * the connection has failed, or the client has sent `close_notify`, bytes
-   * are taken and dropped (§6.1).
+   * are taken and dropped (§6.1). A record buffer it cannot borrow, its pool
+   * spent, fails the connection with `internal_error`.
    *
    * @param data The array that holds the bytes read from the socket.
    * @param off Where in `data` the bytes start.
@@ -687,6 +705,10 @@ export class TlsRecordServer {
       return len
     }
     const taken: i32 = this.reader.push(data, off, len)
+    if (taken < 0) {
+      this.fail(tlsAlertOf(taken))
+      return len
+    }
     this.process()
     return taken
   }
@@ -820,7 +842,12 @@ export class TlsRecordServer {
       this.plainEnd = held
     }
     if (this.plain.length === 0) {
-      this.plain = this.pools.plain.take()
+      const taken: u8[] | null = this.pools.plain.tryTake()
+      if (taken === null) {
+        this.fail(TLS_ALERT_INTERNAL_ERROR)
+        return false
+      }
+      this.plain = taken
     }
     return true
   }
@@ -852,7 +879,11 @@ export class TlsRecordServer {
       return this.handleChangeCipherSpec(buf, off, n - TLS_RECORD_HEADER_SIZE)
     }
     if (this.scratch.length === 0) {
-      this.scratch = this.pools.scratch.take()
+      const taken: u8[] | null = this.pools.scratch.tryTake()
+      if (taken === null) {
+        return TLS_ALERT_INTERNAL_ERROR
+      }
+      this.scratch = taken
     }
     const length: i32 = this.readProtection.open(buf, off, n, this.scratch, TLS_RECORD_SERVER_FROM)
     if (length < 0) {
@@ -1148,7 +1179,12 @@ export class TlsRecordServer {
    */
   private outputHasRoom(need: i32): boolean {
     if (this.output.length === 0) {
-      this.output = this.pools.output.take()
+      const taken: u8[] | null = this.pools.output.tryTake()
+      if (taken === null) {
+        this.fail(TLS_ALERT_INTERNAL_ERROR)
+        return false
+      }
+      this.output = taken
     }
     const capacity: i32 = TLS_RECORD_OUTPUT_SIZE
     const start: i32 = this.outputStart

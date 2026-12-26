@@ -18,6 +18,8 @@ export const main = (): i32 => {
   console.log(`the whole token: ${whole === GRANT_OK ? "ok" : out.reason}`);
   const code: i32 = v.verify(buf, n32(0), toI32(buf.length) + 1, NOW, key, out);
   console.log(`one byte past it: ${code} ${out.reason}`);
+  const before: i32 = v.verify(buf, n32(-1), n32(2), NOW, key, out);
+  console.log(`one byte before it: ${before} ${out.reason}`);
   wipe(key);
   return 0;
 };

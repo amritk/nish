@@ -27,7 +27,7 @@ builds under the default: it makes the router with `routerChecked`, which gives
 for a limit outside its range, or for a poll set the system would not create,
 where `new HttpServer` panics.
 
-<!-- allow-panics: calls `std/net/http-server.ts` code that keeps panic sites, and reaches those of `std/net/http3-server.ts`, `std/net/router.ts` and `std/net/buffer-pool.ts`, that no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-server.ts` code that keeps panic sites, and reaches those of `std/net/router.ts` and `std/net/http2.ts`, that no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { HttpServer, HttpServerLimits } from "nish/net/http-server";
@@ -456,7 +456,7 @@ once: one sent before `server.received(r)` can go with it, so that an echo of
 several messages is one write, and any other, such as a push no message asked
 for, leaves with the next `server.wait`.
 
-<!-- allow-panics: calls `std/net/http-server.ts`, `std/net/router.ts` code that keeps panic sites, and reaches those of `std/net/http3-server.ts` and `std/net/buffer-pool.ts`, that no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-server.ts` code that keeps panic sites, and reaches those of `std/net/router.ts` and `std/net/http2.ts`, that no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server";

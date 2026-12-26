@@ -4196,7 +4196,11 @@ loop's timeout.
 A server that lends byte buffers across connections takes them from
 `nish/net/buffer-pool`'s `BufferPool`: a pool of fixed-size buffers, up to a
 ceiling, whose `give` zeroes the bytes a buffer used before it is lent again,
-and whose `giveSecret` wipes the buffer whole.
+and whose `giveSecret` wipes the buffer whole. Both answer a `boolean`:
+`false` means the pool kept nothing, because the buffer is not the pool's
+size, the used count is outside 0 to that size, or no buffer is lent. That is
+a mistake in the caller's bookkeeping, so check the answer and report it, or
+end the connection that gave the buffer back.
 
 A TLS server that resumes sessions seals its tickets with
 `nish/net/tls/ticket`: `tlsTicketSeal` and `tlsTicketOpen` take the ticket key

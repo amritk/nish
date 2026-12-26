@@ -1,3 +1,16 @@
-a DATA payload from a window past its buffer
-payload past the end: -1
-frame before the start: -1
+DATA payload past its buffer: -1
+DATA payload before its start: -1
+DATA at a negative offset: -1
+DATA past out: -1
+HELLO_OK past out: -1
+HELLO_OK before out: -1
+PONG past out: -1
+PONG before out: -1
+STATS past out: -1
+STATS before out: -1
+CLOSE past out: -1
+CLOSE past out writes nothing: 0
+CLOSE before out: -1
+CLOSE that fits: 7
+CLOSE with a reason past ASCII: -1
+CLOSE with 65536 of reason: -1

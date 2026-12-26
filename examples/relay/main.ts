@@ -1,11 +1,3 @@
-// Opt-out (`--allow-panics`): relay keeps four deliberate `panic`s its link
-// tests pin (relay.ts, peers.ts), UDP slices the checker cannot yet bound,
-// and index and overflow sites in its frame, grant and JSON parsers that need
-// real bounds rather than fallback values; its `std/net` and
-// `std/crypto` calls reach their own sites too. Follow-up: rework those parsers
-// and the pinned panics into `Result`s, then build this program without
-// `--allow-panics`.
-//
 /**
  * The WebTransport relay: a game's `services/relay` (Rust, over `wtransport`
  * 0.7) written in Nish on `std/net`. Its whole job is to get game traffic off
@@ -15,7 +7,7 @@
  * about the game. README.md beside this file says what it does, how it is
  * tested, and what is still open.
  *
- *     nish --allow-panics examples/relay/main.ts --link build/relay
+ *     nish examples/relay/main.ts --link build/relay
  *     build/relay --port 4433 --secret "$(openssl rand -hex 32)" --cert-out /run/relay/relay.json
  *
  * The command line and the environment are main.rs's: `--port`
@@ -34,7 +26,6 @@
  * SIGINT and SIGTERM stop it cleanly: every session is sent CLOSE SHUTDOWN
  * and its connection closed, then the process exits 0.
  */
-// smoke: args --allow-panics
 // smoke: argv --help
 import { writeFileSync } from "nish:fs"
 import { udpBind } from "nish:net"
@@ -57,7 +48,7 @@ import {
   relaySourceFrom,
 } from "./identity"
 import { DEV_SECRET, RelayOptions, relayNamed, relayOptionsFromEnv, relayParseArgs } from "./options"
-import { Relay, RelayConfig, relayQuicConfig } from "./relay"
+import { Relay, RelayConfig, openRelay, relayQuicConfig } from "./relay"
 
 /**
  * Milliseconds from `start` to `now`, two `nowMs` readings, or -1 for a pair
@@ -85,6 +76,13 @@ const random = (n: i32): u8[] | null => {
     return null
   }
   return out
+}
+
+/** Wipes the QUIC secrets drawn at boot, for a start that is given up. */
+const wipeDrawn = (resetKey: u8[], retryKey: u8[], entropy: u8[]): void => {
+  secureZero(resetKey)
+  secureZero(retryKey)
+  secureZero(entropy)
 }
 
 /** The monotonic clock in milliseconds. */
@@ -217,14 +215,7 @@ export const main = (): i32 => {
     )
   }
 
-  const fd: i32 = bindClient(o)
-  if (fd < 0) {
-    wipe(key)
-    return 1
-  }
-  const config = new RelayConfig()
-  config.path = o.path
-  config.offload = o.offload
+  // Drawn before the socket is bound, so a draw that fails leaves nothing open.
   const resetKey: u8[] | null = random(QUIC_CONN_STATIC_KEY_SIZE)
   const retryKey: u8[] | null = random(QUIC_CONN_STATIC_KEY_SIZE)
   const entropy: u8[] | null = random(QUIC_LISTENER_ENTROPY_SIZE)
@@ -244,8 +235,24 @@ export const main = (): i32 => {
     wipe(key)
     return 1
   }
+  const fd: i32 = bindClient(o)
+  if (fd < 0) {
+    wipeDrawn(resetKey, retryKey, entropy)
+    wipe(key)
+    return 1
+  }
+  const config = new RelayConfig()
+  config.path = o.path
+  config.offload = o.offload
   const quicConfig = relayQuicConfig(id.chain, resetKey, retryKey)
-  const relay = new Relay(config, quicConfig, fd, new GrantVerifier(), entropy)
+  const opened = openRelay(config, quicConfig, fd, new GrantVerifier(), entropy)
+  if (!opened.ok) {
+    writeError(`[relay] ${opened.error}\n`)
+    wipeDrawn(resetKey, retryKey, entropy)
+    wipe(key)
+    return 1
+  }
+  const relay: Relay = opened.value
   // The grant secret's bytes, held from here to the last `wipe` and exposed only to the HMAC.
   const grantKey: Secret<u8[]> = secret(httpFieldBytes(o.secret))
   // Without the signal descriptor SIGINT and SIGTERM would kill the process and no session would be
@@ -253,6 +260,7 @@ export const main = (): i32 => {
   const signals: i32 = signalFd()
   if (signals < 0) {
     writeError("[relay] could not take SIGINT and SIGTERM: refusing to run without a clean stop\n")
+    wipeDrawn(resetKey, retryKey, entropy)
     wipe(key)
     wipe(grantKey)
     return 1
@@ -281,6 +289,7 @@ export const main = (): i32 => {
   }
   write("[relay] stopping: closing every session\n")
   relay.shutdown(nowMs())
+  wipeDrawn(resetKey, retryKey, entropy)
   wipe(key)
   wipe(grantKey)
   return 0

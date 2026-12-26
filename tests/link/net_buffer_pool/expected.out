@@ -4,6 +4,7 @@ PASS  take returns a buffer of the pool's size
 PASS  a new buffer is all zeros
 PASS  the first take makes one buffer
 PASS  one buffer is lent
+PASS  give answers true for a buffer it takes back
 PASS  give takes the buffer back
 PASS  give zeroes the used extent
 PASS  give leaves bytes past the used extent
@@ -20,10 +21,11 @@ PASS  taking up to the ceiling makes exactly the ceiling
 PASS  all three are lent
 PASS  all three given back leaves none lent
 PASS  taking the ceiling again makes nothing new
+PASS  giveSecret answers true for a buffer it takes back
 PASS  giveSecret zeroes the used extent
 PASS  giveSecret takes the buffer back
 PASS  a buffer given back by giveSecret is lent again all zeros
 PASS  giveSecret with used 0 still takes the buffer back
 PASS  a warmed take/give loop moves Arena.used() by 0
 PASS  the warmed loop made nothing past its warm-up
-buffer-pool: 28 passed, 0 failed, 0 skipped
+buffer-pool: 30 passed, 0 failed, 0 skipped

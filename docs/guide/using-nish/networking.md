@@ -125,10 +125,11 @@ answers null where `server.connection(slot)` would panic
 `examples/file-server.ts` and `examples/prefork-server.ts` are built this way
 and need no `--allow-panics`. HTTP/3 has the same pair:
 `openHttp3Server(quicConfig, config, fd, size, entropy)` answers a slot count
-outside 1 to 65,536, or an `idleTimeout` or `headTimeout` below one
-millisecond, as an `Err`, where `new Http3Server` panics on either when the server is
-made. It also answers an `Err` for a configuration every connection would
-refuse (a cap out of range, WebTransport without QUIC datagrams, a connection
+outside 1 to 65,536 as an `Err`, where `new Http3Server` makes a server of no
+slots, which accepts no connection, and a bad worker pair as an `Err`, where
+`new Http3Server` panics. It also answers an `Err` for a configuration every
+connection would refuse (a cap out of range, an `idleTimeout` or `headTimeout`
+below one millisecond, WebTransport without QUIC datagrams, a connection
 window too small for the request streams), naming the rule as
 `http3ConfigFault(config, quicConfig)` does; `new Http3Server` accepts one,
 and then closes every connection it accepts with H3_INTERNAL_ERROR.
@@ -1042,7 +1043,8 @@ export const main = (): i32 => {
 A server that is not part of a group leaves `workerIndex` at `-1` and
 `workerCount` at `0`. Any other pair outside `0 <= workerIndex < workerCount
 <= 255` stops the program with a panic when the `QuicListener` or
-`Http3Server` is built, naming the pair:
+`Http3Server` is built, naming the pair (`openHttp3Server` answers the same
+words as an `Err` instead):
 
 ```log
 nish/net/quic: workerIndex 2 and workerCount 2, not 0 <= k < n <= 255

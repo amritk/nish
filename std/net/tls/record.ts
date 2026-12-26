@@ -283,28 +283,33 @@ export class TlsRecordReader {
   /**
    * Borrows from `pool` from now on, giving back first, zeroed, any buffer
    * held from the old one. Every byte held is forgotten, as `reset` does.
+   * Answers `false` when the old pool refused that buffer.
    *
    * @internal Read by `net/tls/record-server.ts`.
    */
-  borrowFrom(pool: BufferPool): void {
-    this.reset()
+  borrowFrom(pool: BufferPool): boolean {
+    const taken: boolean = this.reset()
     this.pool = pool
+    return taken
   }
 
-  /** Forgets every byte, for a connection that starts again in the same slot, and gives the buffer back. */
-  reset(): void {
+  /**
+   * Forgets every byte, for a connection that starts again in the same slot, and gives the buffer back.
+   *
+   * @returns `false` when the pool refused the buffer, which is wiped and dropped all the same; `true` otherwise
+   */
+  reset(): boolean {
     this.start = 0
     this.end = 0
-    this.giveBack()
+    return this.giveBack()
   }
 
-  /** Gives the buffer back, zeroed, if one is held. */
-  private giveBack(): void {
-    if (this.buffer.length > 0) {
-      // Every byte of it may have held a record: zero all of it.
-      this.pool.giveSecret(this.buffer, TLS_MAX_RECORD)
-      this.buffer = this.empty
-    }
+  /** Gives the buffer back, zeroed, if one is held; `false` when the pool refuses it. */
+  private giveBack(): boolean {
+    // Every byte of it may have held a record: zero all of it.
+    const taken: boolean = this.buffer.length === 0 || this.pool.giveSecret(this.buffer, TLS_MAX_RECORD)
+    this.buffer = this.empty
+    return taken
   }
 
   /**

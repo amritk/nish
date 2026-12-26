@@ -27,7 +27,6 @@ consecutive-loads examples/gfx/demos/raytrace-kernel.ts 1
 consecutive-loads examples/gfx/demos/trails-draw.ts 2
 consecutive-loads examples/http-app/app.ts 1
 consecutive-loads examples/relay/grant.ts 1
-consecutive-loads examples/relay/relay.ts 1
 consecutive-loads src/analysis/arena-report.ts 2
 consecutive-loads src/analysis/attributes.ts 5
 consecutive-loads src/analysis/bounds.ts 12
@@ -409,7 +408,7 @@ stem-prefix std/net/http1-codec.ts 51
 stem-prefix std/net/http1-server.ts 20
 stem-prefix std/net/http2-frame.ts 10
 stem-prefix std/net/http2.ts 12
-stem-prefix std/net/http3-server.ts 8
+stem-prefix std/net/http3-server.ts 6
 stem-prefix std/net/http3.ts 9
 stem-prefix std/net/multipart.ts 3
 stem-prefix std/net/oidc.ts 22
