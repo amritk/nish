@@ -20,8 +20,10 @@ that merges it, whose base is `8dd49b6b`, PKI-33 on the change that fixes
 it, whose base is `187336a6`, and PKI-26 on the change that fixes it, whose
 base is `b4820e77`. PKI-34 is on the change that fixes it, whose base is
 `e3e45814`. PKI-28 is on the change that fixes it, whose base is
-PKI-26's. What this record says of ML-DSA-65 is on the change that adds it,
-whose base is `d34466df`.
+PKI-26's.
+
+What this record says of ML-DSA-65 is on the change that adds it, whose base
+is `d34466df`.
 
 **Result.** The loader reads the roots `SSL_CERT_FILE` and `SSL_CERT_DIR`
 name, or else the first system bundle and `/etc/ssl/certs`, and gives them
@@ -1200,7 +1202,9 @@ A root that anchors a path must be valid at the instant given, carry no
 unknown critical extension, be a v3 certificate whose basicConstraints says
 `cA` TRUE, and carry no extKeyUsage; RFC 5280 §6.1 asks none of this, but
 limbo's cases and the web PKI's validators do. Its pathLenConstraint binds
-the CAs below it (PKI-9). Its keyUsage is not read: the one limbo case with a
+the CAs below it (PKI-9).
+
+A root's keyUsage is not read: the one limbo case with a
 root that lacks keyCertSign, `rfc5280::root-inconsistent-ca-extensions`, is
 refused before it, as its root does not parse, so the rule would have no test
 that fails without it. None of the 118 roots Debian ships from Mozilla's
@@ -1255,8 +1259,9 @@ An RSA modulus whose length is not a whole number of bytes is refused as
 no certificate, is held to the keys pki verifies a signature under all the
 same: RSA of 2048 bits or more, ECDSA on P-256 or P-384, Ed25519, or
 ML-DSA-65 of 1,952 bytes. An ML-DSA-65 key of another length is
-`PKI_ERR_BAD_SIGNATURE` (`a leaf key one byte short`). A server
-proves it holds that key by signing the handshake, and a key no verifier here
+`PKI_ERR_BAD_SIGNATURE` (`a leaf key one byte short`).
+
+A server proves it holds its leaf's key by signing the handshake, and a key no verifier here
 takes cannot prove it; the BRs' list is not the reason, since it has P-521 and
 not Ed25519. A DSA or P-192 key is refused as
 `PKI_ERR_UNSUPPORTED_ALGORITHM`, a short RSA one as `PKI_ERR_WEAK_KEY`.
