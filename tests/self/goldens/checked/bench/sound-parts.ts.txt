@@ -437,18 +437,16 @@ function Noise.brown(this: Noise, out: f32[]): void -> @nish.Noise.brown [export
 function Noise.crackle(this: Noise, out: f32[], perSecond: f64): void -> @nish.Noise.crackle [exported method]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.levelOf nish.nextNoise nish.within
+  calls: nish.levelOf nish.nextNoise
   pointer this: size=32 writesThrough=true captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -10:11 chance: f64 (const)
-  callee -10:20 within -> @nish.within
-  local -9:9 state: u32 (let)
-  local -8:11 n: i32 (const)
-  local -7:14 i: i32 (let)
-  callee -6:15 nextNoise -> @nish.nextNoise
-  local -5:11 level: f32 (let)
-  callee -3:17 nextNoise -> @nish.nextNoise
+  local -11:11 chance: f64 (const)
+  local -10:9 state: u32 (let)
+  local -9:11 n: i32 (const)
+  local -8:14 i: i32 (let)
+  callee -7:15 nextNoise -> @nish.nextNoise
+  local -6:11 level: f32 (let)
   callee -2:17 levelOf -> @nish.levelOf
 function Adsr.constructor(this: Adsr, rate: i32, attack: f64, decay: f64, sustain: f64, release: f64): void -> @nish.Adsr.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
@@ -1643,6 +1641,7 @@ struct Rack (class) size=112 align=8
   field string: Pluck index=13 offset=104 readonly
   constructor -> @Rack.constructor
   method strike -> @Rack.strike
+  method letGo -> @Rack.letGo
   method run -> @Rack.run
   method check -> @Rack.check
   method copy -> @Rack.copy
@@ -1681,6 +1680,13 @@ function Rack.strike(this: Rack, level: f64): void -> @Rack.strike [method]
   callee +2:5 Blast.strike -> @nish.Blast.strike
   callee +3:5 Modes.strike -> @nish.Modes.strike
   callee +4:5 Pluck.strike -> @nish.Pluck.strike
+function Rack.letGo(this: Rack): void -> @Rack.letGo [method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Adsr.letGo
+  calls: nish.Adsr.letGo
+  pointer this: size=112 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:5 Adsr.letGo -> @nish.Adsr.letGo
 function Rack.run(this: Rack, which: i32, turn: f64): f64 -> @Rack.run [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -1739,8 +1745,8 @@ function Rack.copy(this: Rack): void -> @Rack.copy [method]
 function time(rack: Rack): f64 -> @time$
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_monotonic_nanos
-  calls: Rack.check Rack.run Rack.strike nish_arena_mark nish_arena_release nish_monotonic_nanos nish_print nish_str_concat nish_str_from_f64 partNames
-  pointer rack: size=112 writesThrough=false captured=false passedTo=Rack.strike#0 Rack.run#0 Rack.check#0
+  calls: Rack.check Rack.letGo Rack.run Rack.strike nish_arena_mark nish_arena_release nish_monotonic_nanos nish_print nish_str_concat nish_str_from_f64 partNames
+  pointer rack: size=112 writesThrough=false captured=false passedTo=Rack.strike#0 Rack.letGo#0 Rack.run#0 Rack.check#0
   stackSites=0 stackLocals=0
   local +0:9 names: string[] (const)
   callee +0:17 partNames -> @partNames
@@ -1749,14 +1755,15 @@ function time(rack: Rack): f64 -> @time$
   local +3:11 from: f64 (const)
   local +4:14 k: i32 (let)
   callee +6:9 Rack.strike -> @Rack.strike
-  callee +8:7 Rack.run -> @Rack.run
-  callee +9:14 Rack.check -> @Rack.check
-  local +11:11 nanos: f64 (const)
-  local +12:11 name: string (const)
+  callee +8:9 Rack.letGo -> @Rack.letGo
+  callee +10:7 Rack.run -> @Rack.run
+  callee +11:14 Rack.check -> @Rack.check
+  local +13:11 nanos: f64 (const)
+  local +14:11 name: string (const)
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via Rack.constructor
-  calls: Rack.check Rack.constructor Rack.run Rack.strike llvm.fptosi.sat.i64.f64 nish_arena_mark nish_arena_release nish_print nish_str_from_i64 time$
+  calls: Rack.check Rack.constructor Rack.letGo Rack.run Rack.strike llvm.fptosi.sat.i64.f64 nish_arena_mark nish_arena_release nish_print nish_str_from_i64 time$
   stackSites=1 stackLocals=1
   local +0:9 n: i32 (const)
   local +1:9 rack: Rack (const)
@@ -1765,6 +1772,7 @@ function main(): i32 -> @nish_main [exported entry]
   local +5:7 sum: f64 (let)
   local +6:12 round: i32 (let)
   callee +8:7 Rack.strike -> @Rack.strike
-  local +10:14 which: i32 (let)
-  callee +11:14 Rack.run -> @Rack.run
-  callee +11:52 Rack.check -> @Rack.check
+  callee +10:7 Rack.letGo -> @Rack.letGo
+  local +12:14 which: i32 (let)
+  callee +13:14 Rack.run -> @Rack.run
+  callee +13:52 Rack.check -> @Rack.check

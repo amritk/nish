@@ -39,6 +39,7 @@ import {
   pitchOf,
   slopeDb,
   spectrum,
+  strayDb,
 } from "../sound_measure"
 
 const RATE: i32 = 48000
@@ -139,14 +140,11 @@ const testSine = (t: Suite): void => {
 
   // A new pitch: the point it turns goes on from where it was.
   for (let b: i32 = 0; b < BLOCKS; b++) {
-    sine.fill(block, 660.0)
+    sine.fill(block, b === 0 ? 440.0 : 660.0)
     keep(all, b, block)
   }
   t.nearF64("sine: moved to 660 Hz", cents(pitchOf(spectrum(all, 256), RATE, 20.0, 20000.0), 660.0), 0.0, CENT)
   t.ok("sine: the move does not click", clickSize(all, 0, 1024) < 0.0076)
-  sine.fill(block, NAN)
-  sine.fill(block, INFINITE)
-  t.ok("sine: a pitch that is not a number gives samples", badSamples(block) === 0 && peakOf(block) <= 1.000001)
 }
 
 const testWave = (t: Suite): void => {
@@ -189,15 +187,10 @@ const testWave = (t: Suite): void => {
   t.ok("square: folds back under -100 dB", bandDb(squarePower, RATE, 60.0, hz - 60.0) < -100.0)
   t.ok("triangle: folds back under -110 dB", bandDb(trianglePower, RATE, 60.0, hz - 60.0) < -110.0)
   t.nearF64("saw: as much above 0 as below", meanOf(saw, 0, LONG), 0.0, 0.001)
-  a.saw(block, NAN)
-  b.square(block, INFINITE)
-  c.triangle(block, -5.0)
-  t.ok("wave: a pitch that is not one gives samples", badSamples(block) === 0 && peakOf(block) <= 1.0)
   // Move from 1,234.5 Hz to 300 Hz across one block, then hold.
   const d = new Wave(RATE)
-  d.triangle(block, hz)
   for (let k: i32 = 0; k < BLOCKS; k++) {
-    d.triangle(block, 300.0)
+    d.triangle(block, k === 0 ? hz : 300.0)
     keep(triangle, k, block)
   }
   t.nearF64("triangle: moved to 300 Hz", cents(pitchOf(spectrum(triangle, 256), RATE, 20.0, 20000.0), 300.0), 0.0, CENT)
@@ -218,9 +211,6 @@ const testFm = (t: Suite): void => {
   t.nearF64("fm: the tone, dB", bandDb(power, RATE, 950.0, 1050.0), -5.335, 0.05)
   t.nearF64("fm: the first side tone, dB", bandDb(power, RATE, 1150.0, 1250.0), -10.14, 0.05)
   t.nearF64("fm: the second side tone, dB", bandDb(power, RATE, 550.0, 650.0), -21.804, 0.05)
-  fm.fill(block, 1000.0, NAN, NAN)
-  fm.fill(block, INFINITE, INFINITE, INFINITE)
-  t.ok("fm: settings that are not numbers give samples", badSamples(block) === 0 && peakOf(block) <= 1.000001)
 }
 
 const testNoise = (t: Suite): void => {
@@ -246,6 +236,10 @@ const testNoise = (t: Suite): void => {
   t.nearF64("pink: slope, dB an octave", slopeDb(pinkPower, RATE, 100.0, 8000.0), -3.0103, 0.25)
   t.nearF64("pink: slope of the low half", slopeDb(pinkPower, RATE, 100.0, 1000.0), -3.0103, 0.6)
   t.nearF64("brown: slope, dB an octave", slopeDb(brownPower, RATE, 100.0, 5000.0), -6.0206, 0.25)
+  // A slope is of the two octaves at its ends: these are of each one between.
+  t.nearF64("white: every octave on that line, dB", strayDb(whitePower, RATE, 100.0, 12800.0, 0.0), 0.0, 0.5)
+  t.nearF64("pink: every octave on that line, dB", strayDb(pinkPower, RATE, 100.0, 12800.0, -3.0103), 0.0, 0.75)
+  t.nearF64("brown: every octave on that line, dB", strayDb(brownPower, RATE, 100.0, 6400.0, -6.0206), 0.0, 0.5)
   t.nearF64("white: loudness, dB", loudnessDb(white, 0, LONG * 8), -4.771, 0.05)
   t.nearF64("pink: loudness, dB", loudnessDb(pink, 0, LONG * 8), -14.0, 1.0)
   t.nearF64("brown: loudness, dB", loudnessDb(brown, 0, LONG * 8), -14.0, 1.0)
@@ -277,6 +271,27 @@ const testNoise = (t: Suite): void => {
   t.nearF64("crackle: how many in 10.9 seconds at 50 a second", pops, 546.0, 60.0)
   t.nearF64("crackle: mean size", size / pops, 0.5, 0.05)
   t.nearF64("crackle: mean level", sign / pops, 0.0, 0.08)
+
+  // Half an hour of about one click in eleven seconds: those have both signs
+  // too, and every size.
+  const rare = quiet(4096)
+  const few = new Noise(RATE, 7)
+  let clicks: f64 = 0.0
+  let up: f64 = 0.0
+  let height: f64 = 0.0
+  for (let k: i32 = 0; k < 20000; k++) {
+    few.crackle(rare, 0.09)
+    for (const x of rare) {
+      if (x !== 0.0) {
+        clicks += 1.0
+        up += x > 0.0 ? 1.0 : 0.0
+        height += Math.abs(toF64(x))
+      }
+    }
+  }
+  t.nearF64("crackle: how many in 1,707 seconds at 0.09 a second", clicks, 154.0, 40.0)
+  t.nearF64("crackle: half of the rare ones are above 0", up / clicks, 0.5, 0.15)
+  t.nearF64("crackle: mean size of the rare ones", height / clicks, 0.5, 0.1)
   new Noise(RATE, 7).crackle(block, NAN)
   t.ok("crackle: a rate that is not a number is silence", peakOf(block) === 0.0)
 }
@@ -410,10 +425,19 @@ const testFilter = (t: Suite): void => {
   f.reset()
   f.run(bad)
   t.ok("filter: bad samples are silence", peakOf(bad) === 0.0)
-  f.lowPass(NAN, NAN)
-  f.peak(INFINITE, -1.0, NAN)
-  f.lowShelf(-1.0, INFINITE)
-  t.ok("filter: settings that are not numbers give a filter", badSamples(answer(f)) === 0)
+
+  // The same on the way to a new setting, which has a loop of its own.
+  const still = quiet(64)
+  f.lowPass(1000.0, 1.0)
+  f.run(still)
+  f.lowPass(4000.0, 1.0)
+  if (bad.length > 8) {
+    bad[2] = toF32(NAN)
+    bad[4] = toF32(INFINITE)
+    bad[6] = 2000000.0
+  }
+  f.run(bad)
+  t.ok("filter: and while a setting moves", peakOf(bad) === 0.0)
 }
 
 const testModes = (t: Suite): void => {
@@ -563,9 +587,6 @@ const testPluck = (t: Suite): void => {
   only.bandPass(440.0, 20.0)
   only.run(all)
   t.nearF64("pluck: the pitch falls by 60 dB in 1 s", decaySeconds(all, RATE, 9600, 33600, 4800), 1.0, 0.02)
-  string.strike(NAN, NAN, NAN, NAN)
-  string.fill(block)
-  t.ok("pluck: settings that are not numbers are silence", peakOf(block) === 0.0)
 }
 
 /** The functions that take four samples at a time, on `n` of them. */
@@ -741,6 +762,65 @@ const testGlides = (t: Suite): void => {
 }
 
 /** One long block and the same samples eight at a time. */
+/** The shape `shape` at the point `p` of its turn, before a jump or a corner is rounded. */
+const plain = (shape: i32, p: f64): f64 => {
+  if (shape === 0) {
+    return Math.sin(TURN * p)
+  }
+  if (shape === 1) {
+    return 2.0 * p - 1.0
+  }
+  if (shape === 2) {
+    return p < 0.5 ? 1.0 : -1.0
+  }
+  if (p < 0.25) {
+    return 4.0 * p
+  }
+  return p < 0.75 ? 2.0 - 4.0 * p : 4.0 * p - 4.0
+}
+
+/**
+ * A pitch that changes at each block, against the turn added up here: a part
+ * that starts its turn again, or slips, at a change is far from it. Samples
+ * beside a jump or a corner are left out, because those are rounded.
+ */
+const testTurn = (t: Suite, name: string, shape: i32, fill: (out: f32[], hz: f64) => void): void => {
+  const block = quiet(FRAMES)
+  const pitches: f64[] = [440.0, 660.0, 300.0, 1234.5, 1234.5, 90.0]
+  let step = 440.0 / toF64(RATE)
+  let phase: f64 = 0.0
+  let off: f64 = 0.0
+  let seen: f64 = 0.0
+  for (const hz of pitches) {
+    fill(block, hz)
+    const to = hz / toF64(RATE)
+    const change = (to - step) / toF64(FRAMES)
+    for (const x of block) {
+      const quarter = phase * 4.0 - Math.floor(phase * 4.0)
+      if (quarter > 4.0 * step && quarter < 1.0 - 4.0 * step) {
+        off = Math.max(off, Math.abs(toF64(x) - plain(shape, phase)))
+        seen += 1.0
+      }
+      phase += step
+      phase -= Math.floor(phase)
+      step += change
+    }
+    step = to
+  }
+  t.ok(`${name}: its turn goes on through each change of pitch`, seen > 500.0 && off < 0.000001)
+}
+
+const testTurns = (t: Suite): void => {
+  const sine = new Sine(RATE)
+  testTurn(t, "sine", 0, (out: f32[], hz: f64): void => sine.fill(out, hz))
+  const a = new Wave(RATE)
+  testTurn(t, "saw", 1, (out: f32[], hz: f64): void => a.saw(out, hz))
+  const b = new Wave(RATE)
+  testTurn(t, "square", 2, (out: f32[], hz: f64): void => b.square(out, hz))
+  const c = new Wave(RATE)
+  testTurn(t, "triangle", 3, (out: f32[], hz: f64): void => c.triangle(out, hz))
+}
+
 const testSplit = (t: Suite, name: string, long: (out: f32[]) => void, short: (out: f32[]) => void): void => {
   const whole = quiet(1024)
   const all = quiet(1024)
@@ -1023,6 +1103,12 @@ const testString = (t: Suite): void => {
   const once = quiet(479)
   string.fill(once)
   t.nearF64("pluck: no steady push", meanOf(once, 0, 479), 0.0, 0.0001)
+  // A loop of nine samples, where one more or less in the mean is a ninth.
+  const high = quiet(96000)
+  const short = new Pluck(RATE, 100.0, 4)
+  short.strike(4800.0, 1.0, 0.5, 1.0)
+  short.fill(high)
+  t.nearF64("pluck: a high note comes back to 0", meanOf(high, 48000, 96000), 0.0, 0.00001)
 
   const again = new Pluck(RATE, 80.0, 3)
   again.strike(4000.0, 0.5, 3600.0, 1.0)
@@ -1034,6 +1120,290 @@ const testString = (t: Suite): void => {
   again.fill(a)
   string.fill(b)
   t.ok("pluck: a new pluck keeps nothing of the last", same(a, b))
+}
+
+const waveAt = (shape: i32, rate: i32, hz: f64): f32[] => {
+  const out = quiet(64)
+  const wave = new Wave(rate)
+  if (shape === 0) {
+    wave.saw(out, hz)
+  } else if (shape === 1) {
+    wave.square(out, hz)
+  } else {
+    wave.triangle(out, hz)
+  }
+  return out
+}
+
+const toneAt = (rate: i32, hz: f64, ratio: f64): f32[] => {
+  const out = quiet(512)
+  new Fm(rate).fill(out, hz, ratio, 1.0)
+  return out
+}
+
+/** A note pressed for 64 samples and let go for 64, at 1,000 a second. */
+const noteAt = (rate: i32, attack: f64, decay: f64, release: f64): f32[] => {
+  const all = quiet(128)
+  const block = quiet(64)
+  const note = new Adsr(rate, attack, decay, 0.5, release)
+  note.press()
+  for (let k: i32 = 0; k < 2; k++) {
+    note.fill(block)
+    for (let i: i32 = 0; i < 64; i++) {
+      set(all, k === 0 ? i : i + 64, sample(block, i))
+    }
+    note.letGo()
+  }
+  return all
+}
+
+const dieAt = (rate: i32, seconds: f64, level: f64): f32[] => {
+  const out = quiet(512)
+  const curve = new Decay(rate, seconds)
+  curve.strike(level)
+  curve.fill(out)
+  return out
+}
+
+const boomAt = (rate: i32, seconds: f64, level: f64): f32[] => {
+  const out = quiet(512)
+  const blast = new Blast(rate, seconds, 1.0)
+  blast.strike(level)
+  blast.fill(out)
+  return out
+}
+
+const bellAt = (rate: i32, hz: f64, seconds: f64, level: f64, hard: f64): f32[] => {
+  const out = quiet(4096)
+  const bell = new Modes(rate, [hz], [seconds], [level])
+  bell.strike(hard)
+  bell.fill(out)
+  return out
+}
+
+const delayAt = (longest: i32, frames: f64): f32[] => {
+  const out = impulse(512)
+  new Delay(longest).run(out, frames, 0.5)
+  return out
+}
+
+const stringAt = (rate: i32, hz: f64, level: f64, seconds: f64): f32[] => {
+  const out = quiet(16384)
+  const string = new Pluck(rate, 10.0, 9)
+  string.strike(hz, level, seconds, 0.0)
+  string.fill(out)
+  return out
+}
+
+const mixAt = (gain: f64, gainTo: f64): f32[] => {
+  const out = quiet(6)
+  const from = quiet(6)
+  from.fill(0.5)
+  mixInto(out, from, gain, gainTo)
+  return out
+}
+
+const fadeAt = (gain: f64, gainTo: f64): f32[] => {
+  const out = quiet(6)
+  out.fill(0.5)
+  fade(out, gain, gainTo)
+  return out
+}
+
+/** The loudest of 32 blocks of 4,096 samples of pink or brown noise. */
+const loudestOf = (seed: i32, pink: boolean): f64 => {
+  const block = quiet(4096)
+  const noise = new Noise(RATE, seed)
+  let most: f64 = 0.0
+  for (let k: i32 = 0; k < 32; k++) {
+    if (pink) {
+      noise.pink(block)
+    } else {
+      noise.brown(block)
+    }
+    most = Math.max(most, peakOf(block))
+  }
+  return most
+}
+
+/** One setting a check, so none hides behind another. */
+const testBadWave = (t: Suite, name: string, shape: i32): void => {
+  const none = waveAt(shape, RATE, 0.0)
+  const top = waveAt(shape, RATE, 21600.0)
+  t.ok(`${name}: a pitch below 0 is 0`, same(waveAt(shape, RATE, -5.0), none))
+  t.ok(`${name}: a pitch that is not a number is 0`, same(waveAt(shape, RATE, NAN), none))
+  t.ok(`${name}: pitch held to 0.45 of the rate`, same(waveAt(shape, RATE, 30000.0), top))
+  t.ok(`${name}: an infinite pitch too`, same(waveAt(shape, RATE, INFINITE), top))
+}
+
+const testBadPitches = (t: Suite): void => {
+  t.ok("sine: a pitch below 0 is 0", same(sineAt(RATE, -5.0), sineAt(RATE, 0.0)))
+  t.ok("sine: a pitch that is not a number is 0", same(sineAt(RATE, NAN), sineAt(RATE, 0.0)))
+  t.ok("sine: an infinite pitch is 0.45 of the rate", same(sineAt(RATE, INFINITE), sineAt(RATE, 21600.0)))
+  testBadWave(t, "saw", 0)
+  testBadWave(t, "square", 1)
+  testBadWave(t, "triangle", 2)
+  t.ok("wave: a rate that is not one is 48,000", same(waveAt(0, 0, 440.0), waveAt(0, RATE, 440.0)))
+  t.ok("fm: a rate that is not one is 48,000", same(toneAt(0, 440.0, 1.0), toneAt(RATE, 440.0, 1.0)))
+  t.ok("fm: a pitch below 0 is 0", same(toneAt(RATE, -5.0, 1.0), toneAt(RATE, 0.0, 1.0)))
+  t.ok("fm: a pitch that is not a number is 0", same(toneAt(RATE, NAN, 1.0), toneAt(RATE, 0.0, 1.0)))
+  t.ok("fm: pitch held to 0.45 of the rate", same(toneAt(RATE, 30000.0, 0.1), toneAt(RATE, 21600.0, 0.1)))
+  t.ok("fm: a ratio below 0 is 0", same(toneAt(RATE, 440.0, -1.0), toneAt(RATE, 440.0, 0.0)))
+  t.ok("fm: the second pitch held to 0.45 too", same(toneAt(RATE, 1000.0, 100.0), toneAt(RATE, 1000.0, 50.0)))
+  const a = quiet(4096)
+  const b = quiet(4096)
+  new Noise(10, 7).crackle(a, 1000.0)
+  new Noise(RATE, 7).crackle(b, 1000.0)
+  t.ok("noise: a rate that is not one is 48,000", same(a, b))
+  // Two seeds, found by trying 400, whose noise would pass 1 this early.
+  t.nearF64("pink: held to 1", loudestOf(398, true), 1.0, 0.0)
+  t.nearF64("brown: held to 1", loudestOf(159, false), 1.0, 0.0)
+}
+
+const testBadCurves = (t: Suite): void => {
+  const most = noteAt(1000, 3600.0, 0.01, 0.01)
+  const none = noteAt(1000, 0.0, 0.01, 0.01)
+  t.ok("adsr: attack held to an hour", same(noteAt(1000, 7200.0, 0.01, 0.01), most))
+  t.ok("adsr: attack below 0 is 0", same(noteAt(1000, -5.0, 0.01, 0.01), none))
+  t.ok("adsr: attack is 0 when not a number", same(noteAt(1000, NAN, 0.01, 0.01), none))
+  const fall = noteAt(1000, 0.0, 0.0, 0.01)
+  t.ok("adsr: decay held to an hour", same(noteAt(1000, 0.0, 7200.0, 0.01), noteAt(1000, 0.0, 3600.0, 0.01)))
+  t.ok("adsr: decay below 0 is 0", same(noteAt(1000, 0.0, -5.0, 0.01), fall))
+  t.ok("adsr: decay is 0 when not a number", same(noteAt(1000, 0.0, NAN, 0.01), fall))
+  const stop = noteAt(1000, 0.0, 0.01, 0.0)
+  t.ok("adsr: release held to an hour", same(noteAt(1000, 0.0, 0.01, 7200.0), noteAt(1000, 0.0, 0.01, 3600.0)))
+  t.ok("adsr: release below 0 is 0", same(noteAt(1000, 0.0, 0.01, -5.0), stop))
+  t.ok("adsr: release is 0 when not a number", same(noteAt(1000, 0.0, 0.01, NAN), stop))
+  t.ok("adsr: a rate that is not one is 48,000", same(noteAt(0, 0.001, 0.001, 0.001), noteAt(RATE, 0.001, 0.001, 0.001)))
+  t.ok("decay: seconds below 0 are 0", same(dieAt(1000, -5.0, 1.0), dieAt(1000, 0.0, 1.0)))
+  t.ok("decay: seconds are 0 when not a number", same(dieAt(1000, NAN, 1.0), dieAt(1000, 0.0, 1.0)))
+  t.nearF64("decay: level held to -1,000", sample(dieAt(1000, 1.0, -5000.0), 0), -1000.0, 0.0)
+  t.ok("decay: level is 0 when not a number", peakOf(dieAt(1000, 1.0, NAN)) === 0.0)
+  t.ok("decay: a rate that is not one is 48,000", same(dieAt(0, 0.01, 1.0), dieAt(RATE, 0.01, 1.0)))
+  t.ok("blast: held to an hour", same(boomAt(1000, 7200.0, 1.0), boomAt(1000, 3600.0, 1.0)))
+  t.ok("blast: seconds below 0 are 0", same(boomAt(1000, -5.0, 1.0), boomAt(1000, 0.0, 1.0)))
+  t.ok("blast: seconds are 0 when not a number", same(boomAt(1000, NAN, 1.0), boomAt(1000, 0.0, 1.0)))
+  t.nearF64("blast: level held to 1,000", sample(boomAt(1000, 1.0, 5000.0), 0), 1000.0, 0.0)
+  t.nearF64("blast: and to -1,000", sample(boomAt(1000, 1.0, -5000.0), 0), -1000.0, 0.0)
+  t.ok("blast: level is 0 when not a number", peakOf(boomAt(1000, 1.0, NAN)) === 0.0)
+  t.ok("blast: a rate that is not one is 48,000", same(boomAt(0, 0.01, 1.0), boomAt(RATE, 0.01, 1.0)))
+}
+
+const testBadFilters = (t: Suite): void => {
+  t.ok("filter: hz is the highest when not a number", same(lowPassAt(NAN, 1.0), lowPassAt(21600.0, 1.0)))
+  const odd = new Filter(0)
+  odd.lowPass(1000.0, 1.0)
+  t.ok("filter: a rate that is not one is 48,000", same(answer(odd), lowPassAt(1000.0, 1.0)))
+  const bad = new Filter(RATE)
+  const good = new Filter(RATE)
+  bad.peak(INFINITE, -1.0, 6.0)
+  good.peak(21600.0, 0.05, 6.0)
+  t.ok("peak: infinite hz and a q below 0", same(answer(bad), answer(good)))
+  const low = new Filter(RATE)
+  const lowest = new Filter(RATE)
+  low.lowShelf(-1.0, INFINITE)
+  lowest.lowShelf(1.0, 60.0)
+  t.ok("shelf: hz below 0 and infinite db", same(answer(low), answer(lowest)))
+}
+
+const testBadHits = (t: Suite): void => {
+  const bell = bellAt(RATE, 440.0, 1.0, 1.0, 1.0)
+  t.ok("modes: a rate that is not one is 48,000", same(bellAt(0, 440.0, 1.0, 1.0, 1.0), bell))
+  t.ok("modes: a pitch that is not a number is silent", peakOf(bellAt(RATE, NAN, 1.0, 1.0, 1.0)) === 0.0)
+  t.ok(
+    "modes: decay held to a minute at 48,000",
+    same(bellAt(RATE, 440.0, 120.0, 1.0, 1.0), bellAt(RATE, 440.0, 60.0, 1.0, 1.0))
+  )
+  const dead = bellAt(RATE, 440.0, 0.0, 1.0, 1.0)
+  t.ok("modes: a decay below 0 is 0", same(bellAt(RATE, 440.0, -5.0, 1.0, 1.0), dead))
+  t.ok("modes: a decay is 0 when not a number", same(bellAt(RATE, 440.0, NAN, 1.0, 1.0), dead))
+  const loud = bellAt(RATE, 440.0, 1.0, 1000.0, 1.0)
+  t.ok("modes: a level held to 1,000", same(bellAt(RATE, 440.0, 1.0, 5000.0, 1.0), loud))
+  t.ok("modes: a level is 0 when not a number", peakOf(bellAt(RATE, 440.0, 1.0, NAN, 1.0)) === 0.0)
+  const hard = bellAt(RATE, 440.0, 1.0, 1.0, 1000.0)
+  t.ok("modes: a hit held to 1,000", same(bellAt(RATE, 440.0, 1.0, 1.0, 5000.0), hard))
+  t.ok("modes: an infinite hit too", same(bellAt(RATE, 440.0, 1.0, 1.0, INFINITE), hard))
+  t.ok("modes: a hit is 0 when not a number", peakOf(bellAt(RATE, 440.0, 1.0, 1.0, NAN)) === 0.0)
+
+  t.ok("delay: the longest held to 2 at least", same(delayAt(-5, 1000.0), delayAt(2, 1000.0)))
+  t.ok("delay: frames held to 2 at least", same(delayAt(50, -5.0), delayAt(50, 2.0)))
+  t.ok("delay: frames are 2 when not a number", same(delayAt(50, NAN), delayAt(50, 2.0)))
+  t.ok("delay: infinite frames are the longest", same(delayAt(50, INFINITE), delayAt(50, 1000.0)))
+
+  const string = stringAt(RATE, 440.0, 1.0, 1.0)
+  t.ok("pluck: a rate that is not one is 48,000", same(stringAt(0, 440.0, 1.0, 1.0), string))
+  t.ok("pluck: hz is the lowest when not a number", same(stringAt(RATE, NAN, 1.0, 1.0), stringAt(RATE, 10.0, 1.0, 1.0)))
+  t.ok("pluck: level held to 1,000", same(stringAt(RATE, 440.0, 5000.0, 1.0), stringAt(RATE, 440.0, 1000.0, 1.0)))
+  t.ok("pluck: level is 0 when not a number", peakOf(stringAt(RATE, 440.0, NAN, 1.0)) === 0.0)
+  t.ok("pluck: held to an hour", same(stringAt(RATE, 10.0, 1.0, 7200.0), stringAt(RATE, 10.0, 1.0, 3600.0)))
+  const thud = stringAt(RATE, 440.0, 1.0, 0.0)
+  t.ok("pluck: seconds below 0 are 0", same(stringAt(RATE, 440.0, 1.0, -5.0), thud))
+  t.ok("pluck: seconds are 0 when not a number", same(stringAt(RATE, 440.0, 1.0, NAN), thud))
+}
+
+const testBadGains = (t: Suite): void => {
+  t.ok("mixInto: gain held to 1,000", same(mixAt(5000.0, 1.0), mixAt(1000.0, 1.0)))
+  t.ok("mixInto: gain held to -1,000", same(mixAt(-5000.0, 1.0), mixAt(-1000.0, 1.0)))
+  t.ok("mixInto: gain is 0 when not a number", same(mixAt(NAN, 1.0), mixAt(0.0, 1.0)))
+  t.ok("mixInto: gainTo held to 1,000", same(mixAt(1.0, 5000.0), mixAt(1.0, 1000.0)))
+  t.ok("mixInto: gainTo held to -1,000", same(mixAt(1.0, -5000.0), mixAt(1.0, -1000.0)))
+  t.ok("mixInto: gainTo is 0 when not a number", same(mixAt(1.0, NAN), mixAt(1.0, 0.0)))
+  t.ok("fade: gain held to 1,000", same(fadeAt(5000.0, 1.0), fadeAt(1000.0, 1.0)))
+  t.ok("fade: gain held to -1,000", same(fadeAt(-5000.0, 1.0), fadeAt(-1000.0, 1.0)))
+  t.ok("fade: gain is 0 when not a number", same(fadeAt(NAN, 1.0), fadeAt(0.0, 1.0)))
+  t.ok("fade: gainTo held to 1,000", same(fadeAt(1.0, 5000.0), fadeAt(1.0, 1000.0)))
+  t.ok("fade: gainTo held to -1,000", same(fadeAt(1.0, -5000.0), fadeAt(1.0, -1000.0)))
+  t.ok("fade: gainTo is 0 when not a number", same(fadeAt(1.0, NAN), fadeAt(1.0, 0.0)))
+  const a = quiet(5)
+  const b = quiet(5)
+  a.fill(0.0001)
+  b.fill(0.0001)
+  softClip(a, 5000.0)
+  softClip(b, 1000.0)
+  t.ok("softClip: drive held to 1,000", same(a, b))
+  t.nearF64("normalise: a peak below 0 is 0", normalise(a, -1.0), 0.0, 0.0)
+}
+
+/** What comes back when the sample at 10 is `x`, just as an echo reaches it. */
+const metAt = (x: f64): f32[] => {
+  const out = impulse(64)
+  set(out, 10, x)
+  new Delay(50).run(out, 10.0, 0.5)
+  return out
+}
+
+/** A tone while its delay moves from 100 samples to `frames`. */
+const movedAt = (frames: f64): f32[] => {
+  const delay = new Delay(200)
+  delay.run(tone(256, 440.0), 100.0, 0.0)
+  const out = tone(256, 440.0)
+  delay.run(out, frames, 0.0)
+  return out
+}
+
+/** Eight samples read between those of a sound whose fifth is `x`. */
+const readAt = (x: f64): f32[] => {
+  const from = tone(10, 4000.0)
+  set(from, 4, x)
+  const out = quiet(8)
+  resample(out, from, 0.5, 1.0)
+  return out
+}
+
+/** A bad sample in every place that a sample is read from. */
+const testBadSamples = (t: Suite): void => {
+  t.ok("delay: a bad sample leaves the echo it meets", same(metAt(NAN), metAt(0.0)))
+  t.ok("delay: a move is held to 2 samples", same(movedAt(-5000.0), movedAt(2.0)))
+  t.ok("resample: a bad sample is silence to each of the four", same(readAt(NAN), readAt(0.0)))
+  const halves = quiet(7)
+  halves.fill(0.5)
+  const bad = quiet(7)
+  bad.fill(toF32(NAN))
+  mixInto(bad, halves, 1.0, 1.0)
+  t.ok("mixInto: a bad block is silence to add to", same(bad, halves))
+  bad.fill(toF32(NAN))
+  multiplyInto(bad, halves)
+  t.ok("multiplyInto: a bad block stays silent", same(bad, quiet(7)))
 }
 
 /** What the tests on a line of equal samples cannot see. */
@@ -1050,7 +1420,7 @@ const testEnds = (t: Suite): void => {
   t.nearF64("resample: half a sample after it", sample(out, 1), 24.0 / 16.0, 0.0)
   t.nearF64("resample: in the middle", sample(out, 2), 40.0 / 16.0, 0.0)
   t.nearF64("resample: half a sample before the end", sample(out, 3), 61.0 / 16.0, 0.0)
-  t.nearF64("resample: half a sample after it", sample(out, 4), 33.0 / 16.0, 0.0)
+  t.nearF64("resample: half a sample after the end", sample(out, 4), 33.0 / 16.0, 0.0)
 
   out.fill(1.0)
   fade(out, 1.0, 0.0)
@@ -1148,6 +1518,27 @@ const testEmpty = (t: Suite): void => {
   wave.square(none, 440.0)
   wave.triangle(none, 440.0)
   new Fm(RATE).fill(none, 440.0, 1.0, 1.0)
+  const noise = new Noise(RATE, 7)
+  noise.white(none)
+  noise.pink(none)
+  noise.brown(none)
+  noise.crackle(none, 50.0)
+  const note = new Adsr(RATE, 0.01, 0.01, 0.5, 0.01)
+  note.press()
+  note.fill(none)
+  const curve = new Decay(RATE, 1.0)
+  curve.strike(1.0)
+  curve.fill(none)
+  const blast = new Blast(RATE, 1.0, 1.0)
+  blast.strike(1.0)
+  blast.fill(none)
+  const bell = new Modes(RATE, [440.0], [1.0], [1.0])
+  bell.strike(1.0)
+  bell.fill(none)
+  const string = new Pluck(RATE, 80.0, 3)
+  string.strike(440.0, 0.5, 1.0, 0.5)
+  string.fill(none)
+  multiplyInto(none, none)
   new Filter(RATE).run(none)
   new Delay(-5).run(none, 10.0, 0.5)
   mixInto(none, none, 1.0, 1.0)
@@ -1169,8 +1560,15 @@ export const main = (): i32 => {
   testPluck(t)
   testHelpers(t)
   testGlides(t)
+  testTurns(t)
   testSplits(t)
   testLimits(t)
+  testBadPitches(t)
+  testBadCurves(t)
+  testBadFilters(t)
+  testBadHits(t)
+  testBadGains(t)
+  testBadSamples(t)
   testShelves(t)
   testString(t)
   testEnds(t)

@@ -30,6 +30,10 @@
  * samples leaves little to spread it over, and a large change there can still
  * click. The first block starts on its setting.
  *
+ * What is given as one number for a whole block applies at once, from the
+ * block's first sample: the feedback of a `Delay`, the drive of `softClip`, how
+ * often `crackle` clicks and the step of `resample`.
+ *
  * Making a part allocates its state. After that nothing here allocates: not a
  * method, not `resample`, `mixInto`, `multiplyInto`, `fade`, `softClip` or
  * `normalise`. The suite's "nish/sound/parts: only a constructor allocates"
@@ -292,7 +296,9 @@ export class Wave {
   private phase: f64 = 0.0
 
   /**
-   * A voice at the start of its first period, where all three shapes are 0.
+   * A voice at the start of its first period. All three shapes set out from 0
+   * there, unless the first pitch is 0: then they hold still at -1 for a saw, 1
+   * for a square and 0 for a triangle, until the pitch moves.
    *
    * @param rate samples a second; outside 1,000 to 1,000,000 is 48,000
    */
@@ -566,15 +572,17 @@ export class Noise {
    *   rate
    */
   crackle(out: f32[], perSecond: f64): void {
-    const chance = within(perSecond / this.rate, 0.0, 1.0, 0.0) * 4294967296.0
+    // Above the rate every sample passes; below 0, or not a number, none does.
+    const chance = (perSecond / this.rate) * 4294967296.0
     let state = this.state
     const n = toI32(out.length)
     for (let i: i32 = 0; i < n; i++) {
       state = nextNoise(state)
       let level: f32 = 0.0
       if (toF64(state) < chance) {
-        state = nextNoise(state)
-        level = levelOf(state)
+        // At a low rate only small states pass, and the state after a small one
+        // is on one side of 0 too: the multiply spreads them over every level.
+        level = levelOf(state * 2654435761)
       }
       out[i] = level
     }
@@ -1292,7 +1300,7 @@ export class Pluck {
     }
     this.state = state
     // A steady push is the one thing the loop barely quietens, so take it out.
-    const mean: f32 = total / toF32(Math.max(period, 1.0))
+    const mean: f32 = total / toF32(Math.max(toF64(size), 1.0))
     for (let i: i32 = 0; i < size && i < toI32(loop.length); i++) {
       loop[i] = loop[i] - mean
     }
@@ -1345,7 +1353,8 @@ const sampleAt = (xs: readonly f32[], place: f64): f32 => {
  * Speeding up folds anything above half the new rate back down, so a bright
  * sound played much faster wants a `Filter` first.
  *
- * @param out the block to overwrite
+ * @param out the block to overwrite; it must not be `from`, which is still
+ *   being read while this is written
  * @param from the sound to read
  * @param at where in `from` to start, in samples; anything that is not a
  *   number writes silence
@@ -1461,9 +1470,9 @@ export const fade = (out: f32[], gain: f64, gainTo: f64): void => {
 }
 
 /**
- * Push a sound into a rounded ceiling: quiet parts are only made louder, and
- * loud ones bend towards 1 and never pass it. A little is warmth, a lot is
- * distortion.
+ * Push a sound into a rounded ceiling: quiet parts are multiplied by `drive`,
+ * and loud ones bend towards 1 and stop there, to within the rounding of an
+ * `f32`. A little is warmth, a lot is distortion.
  *
  * The curve is `x * (27 + x²) / (27 + 9 * x²)`, a fraction close to the
  * hyperbolic tangent that reaches 1 with no slope at 3, where it is held.

@@ -112,6 +112,11 @@ class Rack {
     this.string.strike(220.0, level, 2.0, 0.5)
   }
 
+  /** Let the note go, so its release is run too. */
+  letGo(): void {
+    this.note.letGo()
+  }
+
   /** Run part `which` over one block. `turn` moves its settings. */
   run(which: i32, turn: f64): f64 {
     const { out, from } = this
@@ -225,6 +230,8 @@ const time = (rack: Rack): f64 => {
     for (let k: i32 = 0; k < TIMED_BLOCKS; k++) {
       if (k % 256 === 0) {
         rack.strike(0.9)
+      } else if (k % 256 === 128) {
+        rack.letGo()
       }
       rack.run(which, toF64(k % 100))
       sum += rack.check()
@@ -246,6 +253,8 @@ export const main = (): i32 => {
   for (let round: i32 = 0; round < n; round++) {
     if (round % 40 === 0) {
       rack.strike(0.9)
+    } else if (round % 40 === 20) {
+      rack.letGo()
     }
     for (let which: i32 = 0; which < PARTS; which++) {
       sum += rack.run(which, toF64(round % 100)) + rack.check()

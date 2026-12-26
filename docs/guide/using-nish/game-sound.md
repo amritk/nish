@@ -126,9 +126,10 @@ metal, and more pitches that are close together make it a sheet of tin.
 
 ## A setting that moves
 
-A pitch, a filter or a delay can change while it plays. Give the part its new
-setting before the next block, and it moves there in a straight line across that
-block instead of jumping. In a block of only a few samples there is little to
+A pitch, a filter or a delay's time can change while it plays. Give the part its
+new setting before the next block, and it moves there in a straight line across
+that block instead of jumping. The feedback of a delay does not move: a new one
+applies from the block's first sample. In a block of only a few samples there is little to
 spread the change over, so a large one can still click. A drum is a sine whose
 pitch falls this way:
 

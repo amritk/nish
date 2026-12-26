@@ -76,7 +76,7 @@ Read a sound at another speed, which moves its pitch: 2 is an octave up in half 
 
 <scalar-card title="soft​Clip" icon="phosphor/regular/function" href="#softclip">
 
-Push a sound into a rounded ceiling: quiet parts are only made louder, and loud ones bend towards 1 and never pass it.
+Push a sound into a rounded ceiling: quiet parts are multiplied by `drive`, and loud ones bend towards 1 and stop there, to within the rounding of an `f32`.
 
 </scalar-card>
 
@@ -168,6 +168,10 @@ time) moves to the new one in a straight line across the block it is next
 asked for, so the change is spread out instead of jumping. A block of a few
 samples leaves little to spread it over, and a large change there can still
 click. The first block starts on its setting.
+
+What is given as one number for a whole block applies at once, from the
+block's first sample: the feedback of a `Delay`, the drive of `softClip`, how
+often `crackle` clicks and the step of `resample`.
 
 Making a part allocates its state. After that nothing here allocates: not a
 method, not `resample`, `mixInto`, `multiplyInto`, `fade`, `softClip` or
@@ -320,7 +324,8 @@ const resample: (
 
 <scalar-field name="out" type="f32[]" required>
 
-the block to overwrite
+the block to overwrite; it must not be `from`, which is still
+  being read while this is written
 
 </scalar-field>
 
@@ -352,9 +357,9 @@ where the next block starts
 
 ### softClip
 
-Push a sound into a rounded ceiling: quiet parts are only made louder, and
-loud ones bend towards 1 and never pass it. A little is warmth, a lot is
-distortion.
+Push a sound into a rounded ceiling: quiet parts are multiplied by `drive`,
+and loud ones bend towards 1 and stop there, to within the rounding of an
+`f32`. A little is warmth, a lot is distortion.
 
 The curve is `x * (27 + x²) / (27 + 9 * x²)`, a fraction close to the
 hyperbolic tangent that reaches 1 with no slope at 3, where it is held.
@@ -581,7 +586,7 @@ class Wave
 
 | Member | |
 | --- | --- |
-| `new Wave(rate: i32)` | A voice at the start of its first period, where all three shapes are 0. |
+| `new Wave(rate: i32)` | A voice at the start of its first period. All three shapes set out from 0 there, unless the first pitch is 0: then they hold still at -1 for a saw, 1 for a square and 0 for a triangle, until the pitch moves. |
 | `saw(out: f32[], hz: f64): void` | Write the next samples of a saw: a rise from -1 to 1, then a drop. It has every harmonic, and buzzes. |
 | `square(out: f32[], hz: f64): void` | Write the next samples of a square: 1 for half of each period and -1 for the other. It has the odd harmonics only, and sounds hollow. |
 | `triangle(out: f32[], hz: f64): void` | Write the next samples of a triangle: a straight rise from -1 to 1 and a straight fall back. Its harmonics die away quickly, so it is soft. |

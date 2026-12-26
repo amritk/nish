@@ -171,9 +171,10 @@ export const spectrum = (xs: readonly f32[], from: i32): f64[] => {
     width = twice(width)
   }
   const power = zeros(half)
+  // Each pitch is in the transform twice, but for 0, which is there once.
   const scale = 2.0 / (window * toF64(n))
   for (let k: i32 = 0; k < half; k++) {
-    put(power, k, (at(re, k) * at(re, k) + at(im, k) * at(im, k)) * scale)
+    put(power, k, (at(re, k) * at(re, k) + at(im, k) * at(im, k)) * (k === 0 ? scale * 0.5 : scale))
   }
   return power
 }
@@ -227,6 +228,21 @@ export const slopeDb = (power: readonly f64[], rate: i32, low: f64, high: f64): 
   const octaves = Math.log(high / low) / Math.log(2.0)
   const rise = bandDb(power, rate, high, high * 2.0) - bandDb(power, rate, low, low * 2.0)
   return rise / octaves - 10.0 * (Math.log(2.0) / Math.log(10.0))
+}
+
+/**
+ * The farthest any octave from `low` up to `high` is from a straight line of
+ * `slope` dB an octave through the first of them, in dB. `slopeDb` compares
+ * two octaves only, so a bump between them needs this.
+ */
+export const strayDb = (power: readonly f64[], rate: i32, low: f64, high: f64, slope: f64): f64 => {
+  let want = bandDb(power, rate, low, low * 2.0)
+  let far: f64 = 0.0
+  for (let hz = low; hz * 2.0 <= high; hz = hz * 2.0) {
+    far = Math.max(far, Math.abs(bandDb(power, rate, hz, hz * 2.0) - want))
+    want += slope + 10.0 * (Math.log(2.0) / Math.log(10.0))
+  }
+  return far
 }
 
 /** The gain at pitch `hz` of a treatment whose answer to a single 1 is `xs`, in dB. */
