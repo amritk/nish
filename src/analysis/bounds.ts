@@ -3769,6 +3769,11 @@ export const isForeignTextShape = (node: Node): boolean =>
  * arguments write anything proves none of them: every argument is judged in
  * the state the last one leaves, so `f(s, (s = "ok"))` would prove the `s`
  * read before the write.
+ *
+ * Once an argument is past here its text is NUL-free whether that was proved
+ * or tested, because a NUL panics before C runs: a local keeps that fact, so
+ * the next C function handed it makes no test of its own. A host function is
+ * handed the bytes and their count and tests nothing, so it proves nothing.
  */
 const judgeForeignStrings = (walk: BoundsWalk, state: State, call: Node): void => {
   const ctx = walk.ctx
@@ -3776,6 +3781,8 @@ const judgeForeignStrings = (walk: BoundsWalk, state: State, call: Node): void =
   if (target === null || !target.foreign() || writesSomething(call.children[1])) {
     return
   }
+  const origin = target.origin
+  const host = origin !== null && origin.host
   for (const arg of call.children[1].children) {
     const inner = unwrapBoundsParens(arg)
     if (ctx.program.nodeTypes[inner.id] !== T_STRING || !isForeignTextShape(inner)) {
@@ -3783,6 +3790,11 @@ const judgeForeignStrings = (walk: BoundsWalk, state: State, call: Node): void =
     }
     if (nulFreeText(walk, state, inner)) {
       noteProof(walk, inner)
+    }
+    // `localOf` answers `null` for a `+` or a template, which names no local.
+    const local = localOf(ctx.program, inner)
+    if (local !== null && !host) {
+      addFact(state, new Fact(FACT_EXCLUDES, local, null, 0))
     }
   }
 }

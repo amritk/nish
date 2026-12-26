@@ -57,7 +57,7 @@ function text(n: i32): string -> @text
 function crossings(shape: string, calls: i32): i64 -> @crossings
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:25
-  calls: ffi_buf ffi_f64 ffi_handle_open ffi_handle_use ffi_i32 ffi_name ffi_name_or_null ffi_ptr ffi_ptr_new ffi_str ffi_u8 llvm.fptosi.sat.i64.f64 nish_arena_mark nish_arena_release nish_array_grow nish_panic nish_panic_overflow nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new text
+  calls: ffi_buf ffi_f64 ffi_handle_open ffi_handle_use ffi_i32 ffi_name ffi_name_or_null ffi_ptr ffi_ptr_new ffi_str ffi_u8 llvm.fptosi.sat.i64.f64 nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_panic nish_panic_overflow nish_str_eq nish_str_index_of nish_str_index_of_from text
   stackSites=1 stackLocals=1
   local -31:7 sum: i64 (let)
   local -29:9 x: i32 (let)
@@ -96,12 +96,28 @@ function crossings(shape: string, calls: i32): i64 -> @crossings
   local +29:14 i: i32 (let)
   local +32:14 i: i32 (let)
   callee +33:25 ffi_buf -> @ffi_buf
+function crossingsEach(bytes: i32, calls: i32): i64 -> @crossingsEach
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via ffi_str
+  escaping: bytes
+  calls: ffi_str nish_arena_mark nish_arena_release nish_panic nish_panic_overflow nish_str_index_of text
+  stackSites=0 stackLocals=0
+  local +0:7 sum: i64 (let)
+  local +1:7 s: string (let)
+  callee +1:11 text -> @text
+  local +2:7 other: string (let)
+  callee +2:15 text -> @text
+  local +3:12 i: i32 (let)
+  callee +4:23 ffi_str -> @ffi_str
+  local +5:11 t: string (const)
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: via crossings
-  calls: crossings llvm.fptosi.sat.i32.f64 nish_arena_mark nish_arena_release nish_panic_index nish_parse_number nish_print nish_str_concat nish_str_from_i64
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via crossingsEach
+  calls: crossings crossingsEach llvm.fptosi.sat.i32.f64 nish_panic_index nish_parse_number nish_print nish_str_concat nish_str_eq nish_str_from_i64
   stackSites=0 stackLocals=0
   local +0:9 shape: string (const)
   local +1:9 calls: i32 (const)
-  local +2:9 sum: i64 (const)
-  callee +2:15 crossings -> @crossings
+  local +2:9 each: boolean (const)
+  local +3:9 sum: i64 (const)
+  callee +3:22 crossingsEach -> @crossingsEach
+  callee +3:82 crossings -> @crossings
