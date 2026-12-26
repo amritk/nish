@@ -3731,7 +3731,7 @@ function $ref.1.fr1.$Binding$$TextBuf.void.25($t: i32, $a0: Binding<TextBuf>): v
 module std/ui/dirty.ts [package nish]
 import Layout from "./layout" -> struct Layout
 import UiNode from "./node" -> struct UiNode
-struct Dirty (class) size=72 align=8 exported
+struct Dirty (class) size=80 align=8 exported
   field layoutDirty: UiNode[] index=0 offset=0 readonly initialized
   field paintDirty: UiNode[] index=1 offset=8 readonly initialized
   field laidOut: UiNode[] index=2 offset=16 readonly initialized
@@ -3740,9 +3740,10 @@ struct Dirty (class) size=72 align=8 exported
   field moved: UiNode[] index=5 offset=40 readonly initialized
   field lateLayout: UiNode[] index=6 offset=48 readonly initialized
   field latePaint: UiNode[] index=7 offset=56 readonly initialized
-  field requestRedraw: (Dirty) => void index=8 offset=64
-  field waiting: boolean index=9 offset=68 initialized
-  field busy: boolean index=10 offset=69 initialized
+  field frames: f64 index=8 offset=64 initialized
+  field requestRedraw: (Dirty) => void index=9 offset=72
+  field waiting: boolean index=10 offset=76 initialized
+  field busy: boolean index=11 offset=77 initialized
   constructor -> @nish.Dirty.constructor
   method content -> @nish.Dirty.content
   method size -> @nish.Dirty.size
@@ -3753,7 +3754,7 @@ struct Dirty (class) size=72 align=8 exported
   method repaint -> @nish.Dirty.repaint
 function headless(_dirty: Dirty): void -> @nish.headless
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer _dirty: size=72 writesThrough=false captured=false
+  pointer _dirty: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function empty(xs: UiNode[]): void -> @nish.empty [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -3771,7 +3772,7 @@ function Dirty.constructor(this: Dirty, places: Layout): void -> @nish.Dirty.con
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: places
   calls: nish_alloc_struct
-  pointer this: size=72 writesThrough=true captured=false
+  pointer this: size=80 writesThrough=true captured=false
   pointer places: size=160 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function Dirty.content(this: Dirty, n: UiNode): boolean -> @nish.Dirty.content [exported method]
@@ -3779,7 +3780,7 @@ function Dirty.content(this: Dirty, n: UiNode): boolean -> @nish.Dirty.content [
   sharedWrite: +0:7
   escaping: n
   calls: nish.Dirty.ask nish.Layout.forget nish.UiNode.isFixed nish_array_grow
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.Dirty.ask#0
+  pointer this: size=80 writesThrough=true captured=false passedTo=nish.Dirty.ask#0
   pointer n: size=128 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +3:9 at: UiNode (let)
@@ -3791,7 +3792,7 @@ function Dirty.size(this: Dirty, n: UiNode): boolean -> @nish.Dirty.size [export
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Dirty.content
   calls: nish.Dirty.content
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.Dirty.content#0 nish.Dirty.content#0
+  pointer this: size=80 writesThrough=true captured=false passedTo=nish.Dirty.content#0 nish.Dirty.content#0
   pointer n: size=128 writesThrough=true captured=true passedTo=nish.Dirty.content#1
   stackSites=0 stackLocals=0
   local +0:11 above: UiNode | null (const)
@@ -3802,7 +3803,7 @@ function Dirty.paint(this: Dirty, n: UiNode): boolean -> @nish.Dirty.paint [expo
   sharedWrite: +0:7
   escaping: n
   calls: nish.Dirty.ask nish_array_grow
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.Dirty.ask#0
+  pointer this: size=80 writesThrough=true captured=false passedTo=nish.Dirty.ask#0
   pointer n: size=128 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +6:7 Dirty.ask -> @nish.Dirty.ask
@@ -3810,30 +3811,30 @@ function Dirty.ask(this: Dirty): void -> @nish.Dirty.ask [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: $ref.2.fr1.$Dirty.void.26
-  pointer this: size=72 writesThrough=true captured=false passedTo=$ref.2.fr1.$Dirty.void.26#1
+  pointer this: size=80 writesThrough=true captured=false passedTo=$ref.2.fr1.$Dirty.void.26#1
   stackSites=0 stackLocals=0
   callee +1:7 $ref.2.fr1.$Dirty.void.26 -> @$ref.2.fr1.$Dirty.void.26
 function Dirty.frame(this: Dirty): void -> @nish.Dirty.frame [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Dirty.content nish.Dirty.layout nish.Dirty.paint nish.Dirty.repaint nish.takeLast
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.Dirty.layout#0 nish.Dirty.repaint#0 nish.Dirty.content#0 nish.Dirty.paint#0
+  pointer this: size=80 writesThrough=true captured=false passedTo=nish.Dirty.layout#0 nish.Dirty.repaint#0 nish.Dirty.content#0 nish.Dirty.paint#0
   stackSites=0 stackLocals=0
-  callee +1:5 Dirty.layout -> @nish.Dirty.layout
-  callee +2:5 Dirty.repaint -> @nish.Dirty.repaint
-  local +6:14 n: UiNode | null (let)
-  callee +6:18 takeLast -> @nish.takeLast
-  callee +6:61 takeLast -> @nish.takeLast
-  callee +7:7 Dirty.content -> @nish.Dirty.content
-  local +9:14 n: UiNode | null (let)
-  callee +9:18 takeLast -> @nish.takeLast
-  callee +9:60 takeLast -> @nish.takeLast
-  callee +10:7 Dirty.paint -> @nish.Dirty.paint
+  callee +2:5 Dirty.layout -> @nish.Dirty.layout
+  callee +3:5 Dirty.repaint -> @nish.Dirty.repaint
+  local +7:14 n: UiNode | null (let)
+  callee +7:18 takeLast -> @nish.takeLast
+  callee +7:61 takeLast -> @nish.takeLast
+  callee +8:7 Dirty.content -> @nish.Dirty.content
+  local +10:14 n: UiNode | null (let)
+  callee +10:18 takeLast -> @nish.takeLast
+  callee +10:60 takeLast -> @nish.takeLast
+  callee +11:7 Dirty.paint -> @nish.Dirty.paint
 function Dirty.layout(this: Dirty): void -> @nish.Dirty.layout [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.Layout.begin nish.Layout.isDone nish.Layout.isLaidOut nish.Layout.run nish.empty nish_array_grow
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -20:11 places: Layout (const)
   callee -19:5 empty -> @nish.empty
@@ -3853,7 +3854,7 @@ function Dirty.repaint(this: Dirty): void -> @nish.Dirty.repaint [exported metho
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.empty nish_array_grow
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee -3:5 empty -> @nish.empty
   local -2:16 n: UiNode (const)
@@ -3863,7 +3864,7 @@ function $ref.2.fr1.$Dirty.void.26($t: i32, $a0: Dirty): void -> @$ref.2.fr1.$Di
   sharedWrite: via ask
   escaping: $t
   calls: ask nish.headless
-  pointer $a0: size=72 writesThrough=false captured=false passedTo=ask#0 nish.headless#0
+  pointer $a0: size=80 writesThrough=false captured=false passedTo=ask#0 nish.headless#0
   stackSites=0 stackLocals=0
   callee +0:1 ask -> @ask
   callee +0:1 headless -> @nish.headless
@@ -5856,8 +5857,9 @@ struct UiNode (class) size=128 align=8 exported
   method w -> @nish.UiNode.w
   method h -> @nish.UiNode.h
   method glyphs -> @nish.UiNode.glyphs
+  method glyph -> @nish.UiNode.glyph
   method shown -> @nish.UiNode.shown
-struct Ui (class) size=72 align=8 exported
+struct Ui (class) size=96 align=8 exported
   field rt: Rt index=0 offset=0 readonly
   field dirty: Dirty index=1 offset=8 readonly
   field layout: Layout index=2 offset=16 readonly initialized
@@ -5865,8 +5867,12 @@ struct Ui (class) size=72 align=8 exported
   field f64s: Store<Binding<f64>> index=4 offset=32 readonly
   field bools: Store<Binding<boolean>> index=5 offset=40 readonly
   field texts: Store<Binding<TextBuf>> index=6 offset=48 readonly
-  field stale: UiNode[] index=7 offset=56 readonly initialized
-  field before: Ui | null index=8 offset=64
+  field nodes: UiNode[] index=7 offset=56 readonly initialized
+  field windowW: i32 index=8 offset=64 initialized
+  field windowH: i32 index=9 offset=68 initialized
+  field scale: f64 index=10 offset=72 initialized
+  field stale: UiNode[] index=11 offset=80 readonly initialized
+  field before: Ui | null index=12 offset=88
   constructor -> @nish.Ui.constructor
   method row -> @nish.Ui.row
   method column -> @nish.Ui.column
@@ -5924,7 +5930,7 @@ function UiNode.constructor(this: UiNode, ui: Ui, isRow: boolean): void -> @nish
   escaping: isRow ui
   calls: nish.Layout.add nish_alloc_struct
   pointer this: size=128 writesThrough=true captured=false
-  pointer ui: size=72 writesThrough=true captured=true
+  pointer ui: size=96 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:15 Layout.add -> @nish.Layout.add
 function UiNode.flexRow(this: UiNode): UiNode -> @nish.UiNode.flexRow [exported method]
@@ -7305,6 +7311,15 @@ function UiNode.glyphs(this: UiNode): i32 -> @nish.UiNode.glyphs [exported metho
   pointer this: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 bytes: TextBuf | null (const)
+function UiNode.glyph(this: UiNode, i: i32): u8 -> @nish.UiNode.glyph [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: i
+  calls: nish.TextBuf.byte
+  pointer this: size=128 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 label: string (const)
+  local +0:20 bytes: TextBuf | null (const)
+  callee +2:14 TextBuf.byte -> @nish.TextBuf.byte
 function UiNode.shown(this: UiNode): string -> @nish.UiNode.shown [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.TextBuf.toStr
@@ -7433,9 +7448,9 @@ function Ui.constructor(this: Ui, rt: Rt, before: Ui | null): void -> @nish.Ui.c
   sharedWrite: via nish.Store$$Binding$i32.constructor
   escaping: before rt
   calls: nish.Dirty.constructor nish.Layout.constructor nish.Rt.addStore nish.Store$$Binding$$TextBuf.constructor nish.Store$$Binding$bool.constructor nish.Store$$Binding$f64.constructor nish.Store$$Binding$i32.constructor nish_alloc_struct
-  pointer this: size=72 writesThrough=true captured=false
+  pointer this: size=96 writesThrough=true captured=false
   pointer rt: size=288 writesThrough=true captured=true passedTo=nish.Store$$Binding$i32.constructor#1 nish.Rt.addStore#0 nish.Store$$Binding$f64.constructor#1 nish.Rt.addStore#0 nish.Store$$Binding$bool.constructor#1 nish.Rt.addStore#0 nish.Store$$Binding$$TextBuf.constructor#1 nish.Rt.addStore#0
-  pointer before: size=72 writesThrough=true captured=true
+  pointer before: size=96 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:18 new Dirty -> @nish.Dirty.constructor
   callee +1:17 new Store<Binding<i32>> -> @nish.Store$$Binding$i32.constructor
@@ -7450,14 +7465,14 @@ function Ui.row(this: Ui): UiNode -> @nish.Ui.row [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=128
   sharedWrite: via nish.Ui.make
   calls: nish.Ui.make
-  pointer this: size=72 writesThrough=true captured=true passedTo=nish.Ui.make#0
+  pointer this: size=96 writesThrough=true captured=true passedTo=nish.Ui.make#0
   stackSites=0 stackLocals=0
   callee +0:12 Ui.make -> @nish.Ui.make
 function Ui.column(this: Ui): UiNode -> @nish.Ui.column [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=128
   sharedWrite: via nish.Ui.make
   calls: nish.Ui.make
-  pointer this: size=72 writesThrough=true captured=true passedTo=nish.Ui.make#0
+  pointer this: size=96 writesThrough=true captured=true passedTo=nish.Ui.make#0
   stackSites=0 stackLocals=0
   callee +0:12 Ui.make -> @nish.Ui.make
 function Ui.text(this: Ui, s: string): UiNode -> @nish.Ui.text [exported method]
@@ -7465,7 +7480,7 @@ function Ui.text(this: Ui, s: string): UiNode -> @nish.Ui.text [exported method]
   sharedWrite: via nish.UiNode.text
   escaping: s
   calls: nish.Ui.make nish.UiNode.text
-  pointer this: size=72 writesThrough=true captured=true passedTo=nish.Ui.make#0
+  pointer this: size=96 writesThrough=true captured=true passedTo=nish.Ui.make#0
   stackSites=0 stackLocals=0
   callee +0:12 UiNode.text -> @nish.UiNode.text
   callee +0:12 Ui.make -> @nish.Ui.make
@@ -7474,7 +7489,7 @@ function Ui.image(this: Ui, w: i32, h: i32): UiNode -> @nish.Ui.image [exported 
   sharedWrite: +0:5
   escaping: h w
   calls: nish.Ui.make nish.atLeast
-  pointer this: size=72 writesThrough=true captured=true passedTo=nish.Ui.make#0
+  pointer this: size=96 writesThrough=true captured=true passedTo=nish.Ui.make#0
   stackSites=0 stackLocals=0
   local -1:11 n: UiNode (const)
   callee -1:15 Ui.make -> @nish.Ui.make
@@ -7482,25 +7497,25 @@ function Ui.image(this: Ui, w: i32, h: i32): UiNode -> @nish.Ui.image [exported 
   callee +2:18 atLeast -> @nish.atLeast
 function Ui.viewport(this: Ui, w: i32, h: i32, scale: f64): void -> @nish.Ui.viewport [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Layout.resize
+  sharedWrite: +0:5
   escaping: h scale w
   calls: nish.Dirty.content nish.Layout.resize nish.empty
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=96 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local +0:11 stale: UiNode[] (const)
-  callee +1:5 Layout.resize -> @nish.Layout.resize
-  local +2:16 n: UiNode (const)
-  callee +3:7 Dirty.content -> @nish.Dirty.content
-  callee +5:5 empty -> @nish.empty
+  local -1:11 stale: UiNode[] (const)
+  callee +3:5 Layout.resize -> @nish.Layout.resize
+  local +4:16 n: UiNode (const)
+  callee +5:7 Dirty.content -> @nish.Dirty.content
+  callee +7:5 empty -> @nish.empty
 function Ui.make(this: Ui, isRow: boolean): UiNode -> @nish.Ui.make [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=128
-  sharedWrite: via nish.UiNode.constructor
+  sharedWrite: +0:5
   escaping: isRow
-  calls: nish.Dirty.content nish.UiNode.constructor nish_alloc_struct
-  pointer this: size=72 writesThrough=true captured=true passedTo=nish.UiNode.constructor#1
+  calls: nish.Dirty.content nish.UiNode.constructor nish_alloc_struct nish_array_grow
+  pointer this: size=96 writesThrough=true captured=true passedTo=nish.UiNode.constructor#1
   stackSites=0 stackLocals=0
-  local +0:11 n: UiNode (const)
-  callee +0:15 new UiNode -> @nish.UiNode.constructor
+  local -1:11 n: UiNode (const)
+  callee -1:15 new UiNode -> @nish.UiNode.constructor
   callee +1:5 Dirty.content -> @nish.Dirty.content
 function onGraph(rt: Rt): Ui | null -> @nish.onGraph
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -7551,7 +7566,7 @@ function updateTexts(rt: Rt, n: i32): boolean -> @nish.updateTexts
   callee +0:14 onGraph -> @nish.onGraph
   callee +1:25 Store<Binding<TextBuf>>.update -> @nish.Store$$Binding$$TextBuf.update
 function makeUi(rt: Rt): Ui -> @nish.makeUi [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=72
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=96
   sharedWrite: +0:3
   calls: nish.Ui.constructor nish.onGraph nish_alloc_struct
   pointer rt: size=288 writesThrough=true captured=true passedTo=nish.onGraph#0 nish.Ui.constructor#1
@@ -7624,13 +7639,13 @@ function ask(_dirty: Dirty): void -> @ask
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: nish_panic_overflow
-  pointer _dirty: size=72 writesThrough=false captured=false
+  pointer _dirty: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function makeRow(ui: Ui, s: Store<Row>, theme: Theme, row: Row): UiNode -> @makeRow
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=128
   sharedWrite: via nish.UiNode.bindText
   calls: nish.Store$$Row.computedStr nish.Ui.row nish.Ui.text nish.UiNode.bindBackground nish.UiNode.bindOpacity nish.UiNode.bindText nish.UiNode.child nish.UiNode.height nish.UiNode.padding nish.UiNode.width
-  pointer ui: size=72 writesThrough=true captured=true passedTo=nish.Ui.text#0 nish.Ui.row#0 nish.Ui.row#0
+  pointer ui: size=96 writesThrough=true captured=true passedTo=nish.Ui.text#0 nish.Ui.row#0 nish.Ui.row#0
   pointer s: size=96 writesThrough=false captured=false passedTo=nish.Store$$Row.computedStr#0
   pointer theme: size=24 writesThrough=false captured=false
   pointer row: size=8 writesThrough=true captured=true passedTo=nish.Store$$Row.computedStr#1

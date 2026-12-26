@@ -296,7 +296,7 @@ one, or the other arm of an equality test against a named zero,
 
 ### `overflow`: a number that does not fit
 
-**`overflow`**: a signed `i32`/`i64` `+`, `-`, `*`, unary `-`, `++`, `--` or
+**`overflow`**: a signed `i8`/`i16`/`i32`/`i64` `+`, `-`, `*`, unary `-`, `++`, `--` or
 `op=` whose result does not fit: `attempt to add with overflow` and its
 siblings
 

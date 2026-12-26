@@ -564,7 +564,8 @@ runs, because the text computed has already compared its bytes.
    that writes a signal runs its readers in the same flush.
 2. Bindings mark nodes. They do not measure.
 3. Layout runs over the marked subtrees.
-4. Paint runs over the marked rectangles.
+4. Paint makes the ops of the marked nodes again, and draws only the rectangles
+   they changed (`nish/ui/paint`).
 5. One `requestRedraw()`.
 
 Steps 1 and 2 are one queue, not two passes: an app effect may write what a
@@ -575,8 +576,8 @@ one ("three writes ask for one frame"). `requestRedraw` is a function-reference
 field the runner sets, `onRedraw` in the sketch, and headless it does nothing.
 
 The sketch ([`lib/ui.ts`](wp92-signals/lib/ui.ts)) lays out rows and columns
-without flex and counts `measured` and `painted` nodes. S3 replaces both; the
-marking rules are what it keeps.
+without flex and counts `measured` and `painted` nodes. `nish/ui/layout` and
+`nish/ui/paint` replace both; the marking rules are what they keep.
 
 ## 8. The four scenarios
 

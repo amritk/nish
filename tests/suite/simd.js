@@ -28,6 +28,7 @@ import {
   skip,
   snakeKeys,
   spawnNish,
+  picks,
 } from "./harness.js"
 
 export const simdSections = () => {
@@ -3589,6 +3590,9 @@ export const simdSections = () => {
 }
 
 export const nishSimdSections = () => {
+  if (!picks("nishSimd")) {
+    return
+  }
   // WP38 S3: `nish:simd` three ways. Each `simd_*` program with a `.out` is linked
   // natively, built with `--profile wasi` and run under Node's WASI where a
   // sysroot is installed, and run from source under `runtime/nish.mjs` (or, one
@@ -4104,6 +4108,9 @@ export const nishSimdSections = () => {
 }
 
 export const cpuLevelSections = () => {
+  if (!picks("cpuLevel")) {
+    return
+  }
   // ---- WP38 S2: the CPU level ---------------------------------------------------------
   // `--cpu x86-64-v3` (docs/LANGUAGE.md, "The CPU level") compiles the module and
   // the runtime for one level above the baseline, and nothing else: every other
@@ -4321,6 +4328,9 @@ export const cpuLevelSections = () => {
 }
 
 export const jsonTokLanesSections = () => {
+  if (!picks("jsonTokLanes")) {
+    return
+  }
   // Fastest S7 (#3442): the tokenizer's string probe classifies sixteen bytes at
   // once, so a stop byte (an escape, a control byte, a high byte, a quote) at
   // lane 15, lane 16 or past the window's end must land where the scalar kernel

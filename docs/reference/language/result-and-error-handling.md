@@ -59,7 +59,7 @@ costs, and one that does not outlive its function becomes an entry-block
 
 A `Result` **crossing a call boundary** is different, and this is the one
 place its representation is not a pointer. When both payload types are
-scalars of at most four bytes — `void`, `boolean`, `u8`, `u16`, `i32`/`number`,
+scalars of at most four bytes — `void`, `boolean`, `i8`, `i16`, `u8`, `u16`, `i32`/`number`,
 `u32`, `f32` — it is returned *and* passed as one `i64` instead:
 
 ```

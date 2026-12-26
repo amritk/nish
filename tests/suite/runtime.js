@@ -59,6 +59,7 @@ import {
   srcModules,
   wasmHostCompile,
   wasmHostTools,
+  picks,
 } from "./harness.js"
 
 /**
@@ -3863,6 +3864,39 @@ export const arrayChecksSections = async () => {
         )
       } else if (matrix !== null) {
         check("ovf_matrix: links", false, String(matrix.stderr))
+      }
+      // i8_i16_overflow is the same at the two narrow widths, and a recursive i8 sum.
+      const narrowLl = caseLl("i8_i16_overflow")
+      const narrowExe = path.join(buildDir, "i8_i16_overflow")
+      const narrow = fs.existsSync(narrowLl) ? linkNative(narrowExe, narrowLl) : null
+      if (narrow !== null && narrow.status === 0) {
+        const words = [
+          "add",
+          "subtract",
+          "multiply",
+          "negate",
+          "add",
+          "add",
+          "subtract",
+          "multiply",
+          "subtract",
+          "add",
+        ]
+        const failed = []
+        for (let k = 0; k < words.length; k++) {
+          const needle = `attempt to ${words[k]} with overflow`
+          const run = spawnSync(narrowExe, [String(k)], { encoding: "utf8" })
+          if (run.status !== 1 || !run.stderr.includes(needle) || run.stdout !== "") {
+            failed.push(`case ${k}: want "${needle}", got ${shown(run)}`)
+          }
+        }
+        check(
+          `i8_i16_overflow: each of the ${words.length} operations exits 1 with its own "attempt to ... with overflow" and prints nothing`,
+          failed.length === 0,
+          failed.join("\n")
+        )
+      } else if (narrow !== null) {
+        check("i8_i16_overflow: links", false, String(narrow.stderr))
       }
       const repro = path.join(buildDir, "ovf_repro_speed")
       const built = spawnNish(
@@ -8947,6 +8981,9 @@ int main(void) { return region(3072, 250) | region(1000, 100); }
 }
 
 export const parDstShortSections = () => {
+  if (!picks("parDstShort")) {
+    return
+  }
   // WP29 P1: `dst` shorter than `src` panics before any element is written, with
   // `std/threads.ts`'s own message. The link loop above compares stdout and the
   // exit code only, so the wording is pinned here, on stderr, the way
@@ -8973,6 +9010,9 @@ export const parDstShortSections = () => {
 }
 
 export const threadChannelStringManySections = () => {
+  if (!picks("threadChannelStringMany")) {
+    return
+  }
   /**
    * A failing system call, on Linux: a helper built into `dir` that installs a
    * seccomp filter answering EPERM to every call `names` lists (each a `SYS_`
@@ -9337,6 +9377,9 @@ export const threadChannelStringManySections = () => {
 }
 
 export const rt4NofollowSections = () => {
+  if (!picks("rt4Nofollow")) {
+    return
+  }
   // RT-4 under Node (#405): `runtime/shim.mjs` opens what `writeFileSync`,
   // `appendFileSync` and `spawnSyncTo` write with `O_NOFOLLOW`, as runtime-os.c
   // does, so a symbolic link planted at the name is refused rather than followed
@@ -9782,6 +9825,9 @@ export const main = (): number => {
 }
 
 export const histogramAtomicSections = () => {
+  if (!picks("histogramAtomic")) {
+    return
+  }
   // examples/histogram-atomic.ts, the Atomics section's measured program: its
   // four modes (local counts and one atomic add per bin, an atomic add per value,
   // a `Mutex` per value, one thread) print the same three lines, checksum 635830,
@@ -9856,6 +9902,9 @@ export const histogramAtomicSections = () => {
 }
 
 export const parMapVectorSections = () => {
+  if (!picks("parMapVector")) {
+    return
+  }
   // #619: `parallelMapInto`'s element loop vectorises. `mapRange` tests `dst`'s
   // length in its loop condition as well as after the call to `f`, so once `f`
   // is inlined `opt -O3` drops the second test, the store is no longer
@@ -9941,6 +9990,9 @@ export const parMapVectorSections = () => {
 }
 
 export const fsExistsSyncThreadsLlSections = () => {
+  if (!picks("fsExistsSyncThreadsLl")) {
+    return
+  }
   // Two: the cache key has to be load-bearing. A `--threads` module wants
   // `@nish_arena` in thread-local storage and the default objects define it as an
   // ordinary global, so handing a case the wrong objects has to be a link error
@@ -9969,6 +10021,9 @@ export const fsExistsSyncThreadsLlSections = () => {
 }
 
 export const builderRuntimeSections = () => {
+  if (!picks("builderRuntime")) {
+    return
+  }
   // What a golden cannot show of `nish:string`: the range check of `appendBytes`
   // natively and under Node, and that each scope's exit really frees its bytes.
   if (selects("builder_runtime")) {
