@@ -1159,14 +1159,14 @@ a file or a connection.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
-| JSON-32 | Medium | `std/json-schema.ts:2101` (`unique`), `:1899` (`equals`), `:2181` (`propertyNames`), `:1782` (`matches`) | `validate` takes memory that stays until the program or an enclosing scope ends, and the compiler refuses a call of it inside a `using` arena block. On an array of 10,000 numbers (59 KB of text), one call leaves 1.7 MB behind under `uniqueItems`, 3 MB when two items are equal, and 390 KB under a `const` of such an array, all taken in `nish/json-equal`; 10,000 member names leave 860 KB under `propertyNames`. A call on a small value leaves 31 to 880 bytes. The step limit bounds one call, not a server's sum of them. Only a schema that uses such keywords has the large figures. | **Open.** The walk's own lists are kept in the `Schema` and used again (`:1546`), so what is left is what the modules it calls take. Closing it needs `jsonEqual`, its duplicate search and `Regex.test` to take their working memory from the caller. |
+| JSON-32 | Medium | `std/json-schema.ts:2174` (`unique`), `:1975` (`equals`), `:2272` (`propertyNames`), `:1850` (`matches`) | `validate` takes memory that stays until the program or an enclosing scope ends, and the compiler refuses a call of it inside a `using` arena block. On an array of 10,000 numbers (59 KB of text), one call leaves 1.7 MB behind under `uniqueItems`, 3 MB when two items are equal, and 390 KB under a `const` of such an array, all taken in `nish/json-equal`; 10,000 member names leave 860 KB under `propertyNames`. A call on a small value leaves 31 to 880 bytes. The step limit bounds one call, not a server's sum of them. Only a schema that uses such keywords has the large figures. | **Open.** The walk's own lists are kept in the `Schema` and used again (`:1567`), so what is left is what the modules it calls take. Closing it needs `jsonEqual`, its duplicate search and `Regex.test` to take their working memory from the caller. |
 | JSON-33 | Medium | `std/json-schema.ts`: `type`, `equals`, `compare`, `divide`, `required`, `propertyNames`, `matches`, `format`, `unevaluated` | An error's details were built before anything asked if the error would be kept, and were not charged. Under `not` or `if`, where every error is dropped, each item of a value still cost the keyword's text or the member name it failed on. A `type`, `const` or `enum` error was worse: `JsonDocument.stringify` makes a buffer for the whole document, so each one took the size of the schema. With 4,004 units of unrelated text in the schema, one failing item left 4,512 bytes under `type`, 4,584 under `const` and 4,632 under `enum`; with a member name of 4,000 units, one item under `not` left 12,136 bytes by `required` and 28,600 by `dependentRequired`. A small value with many such items could take memory far past both documents. | **Fixed.** Under `not` and `if`, and in a branch of `anyOf` after one that passed, no details are built (`unseen`). Elsewhere they are built in a buffer the size of the value they quote, which `schemaText` charges before it builds and `report` after. An error in a branch of `anyOf` or `oneOf` or an item of `contains` is built and charged, then dropped when the keyword passes, since only the later branches tell: a valid value can still take memory for it, within the step budget (`setMaxWork`) and counted under JSON-32. The same items leave 392, 464, 504, 56 and 56 bytes. The checks named "unseen: …" and "text: …" failed before. |
 | JSON-34 | Low | `std/json-schema.ts`: `format`, the compiler's `pattern` and `constant` | Two costs were charged less than they take. A `\p{…}` in a regular expression is a table of hundreds of ranges, and was charged by its few characters, both in a schema's `pattern` and in a value under `format: "regex"`. A `const` or `enum` value was measured without a charge, and measured again by every `const` inside it that a reference leads to, so nested ones cost the depth times the size. | **Fixed.** A property class is 1,024 steps (`propertyWork`), and each measured value is charged to the compile budget. "charge: format regex by its property escapes", "compile work: 16500 property classes" and "compile work: 60 consts, each in the last, around a long string" failed before. |
 
 **Untested guards.** These are read from the code only, since no input reaches
-them. The stop "a member's name is too long to check" (`:2181`)
+them. The stop "a member's name is too long to check" (`:2272`)
 needs a name the scratch document cannot store. The helpers `cell`, `textAt`,
-`putCell`, `popCell` and `unitAt` (`:191` to `:271`) answer a
+`putCell`, `popCell` and `unitAt` (`:192` to `:268`) answer a
 fixed value for an index out of range, and `addSizes`, `timesSizes` and
 `reachLabel` for a sum or product past `i32`. In `restart`, emptying `todo` and
 setting `reach` change no answer.
@@ -1177,54 +1177,55 @@ Each is pinned by a line of `tests/link/std_json_schema`'s `expected.out`
 (quoted). A line said to fail was seen to fail with that check removed.
 
 **Nesting uses no stack, and is capped.** The walk keeps its frames in an
-array. `enter` (`:1631`) gives up at 4,096 open subschemas with
+array. `enter` (`:1649`) gives up at 4,096 open subschemas with
 `SCHEMA_UNUSABLE` ("depth: well below the cap", "depth: past the cap"). With
 the check removed, "depth: a $dynamicRef to itself" and "depth: past the cap"
 fail.
 
 **A reference loop that reaches no smaller value is refused by `compile`.**
-`cycle` (`:1431`) looks at every keyword that applies a subschema to the
+`cycle` (`:1452`) looks at every keyword that applies a subschema to the
 same value ("cycle: $ref to itself", "cycle: through allOf", and one line each
 for `anyOf`, `oneOf`, `not`, `if`, `then`, `else` and `dependentSchemas`); with
-the refusal in `build` (`:1474`) removed, these fail. A loop through a
+the refusal in `build` (`:1495`) removed, these fail. A loop through a
 member or an item is accepted, because the value gets smaller ("cycle: into a
-member is no cycle", "cycle: into an item is no cycle"). Where a `$dynamicRef`
-leads is known only while validating, so a loop through one is stopped by the
-depth cap ("depth: a $dynamicRef to itself") or by the budget ("work: a
-$dynamicRef to itself, on a smaller budget").
+member is no cycle", "cycle: into an item is no cycle").
+
+Where a `$dynamicRef` leads is known only while validating, so a loop through
+one is stopped by the depth cap ("depth: a $dynamicRef to itself") or by the
+budget ("work: a $dynamicRef to itself, on a smaller budget").
 
 **One `validate` spends a bounded number of steps.** Every operation and every
-subschema entered is a step, and `charge` (`:1563`) gives up past
+subschema entered is a step, and `charge` (`:1584`) gives up past
 `setMaxWork`'s limit, 16,777,216 unless the program sets another ("work: a
 schema that doubles", "work: the default budget", "work: a budget below zero is
 zero"). Work that grows with a size is charged by that size before it is done,
 and each such charge has a line that fails without it:
 
-- a `pattern` by the text times the pattern (`matches`, `:1782`):
+- a `pattern` by the text times the pattern (`matches`, `:1850`):
   "charge: pattern by the text and the pattern";
-- `multipleOf` by the steps of the division (`divide`, `:1826`):
+- `multipleOf` by the steps of the division (`divide`, `:1898`):
   "charge: multipleOf divides";
-- `uniqueItems` by all it reads (`unique`, `:2101`): "charge:
+- `uniqueItems` by all it reads (`unique`, `:2174`): "charge:
   uniqueItems reads the items", "charge: uniqueItems reads inside the items";
-- `const` and `enum` by both values (`equals`, `:1899`): "charge: enum
+- `const` and `enum` by both values (`equals`, `:1975`): "charge: enum
   reads a string it compares", "charge: enum reads a value it compares";
 - `format` by the text, or for `regex` by the program it compiles and its
-  property classes (`format`, `:1881`): "charge: format reads a string",
+  property classes (`format`, `:1957`): "charge: format reads a string",
   "charge: format regex by the pattern it names", "charge: format regex by its
   property escapes";
-- an error by its text (`report`, `:1729`): "charge: an error by the
+- an error by its text (`report`, `:1789`): "charge: an error by the
   text it holds", so a list of errors is bounded by the budget too. An error
   under `not` or `if` has no text; one that `anyOf`, `oneOf` or `contains`
   drops later is charged like one it keeps (JSON-33).
 
 **`compile` is bounded.** It refuses more than 100,000 subschemas (`node`,
-`:673`; "compile: 100001 subschemas"), 4,096 resources (`identify`,
-`:770`; "compile: 4097 resources"), patterns too large together
-(`pattern`, `:883`; "compile: patterns too large together") and
-1,024 rounds of the search for references (`resolve`, `:1355`;
+`:691`; "compile: 100001 subschemas"), 4,096 resources (`identify`,
+`:788`; "compile: 4097 resources"), patterns too large together
+(`pattern`, `:901`; "compile: patterns too large together") and
+1,024 rounds of the search for references (`resolve`, `:1376`;
 "compile: 1025 references in a chain"). Each of those lines fails without its
 check. The bases, references, member searches, `const` and `enum` values and
-property classes are charged to a budget of their own (`:658`; "compile: more
+property classes are charged to a budget of their own (`:676`; "compile: more
 references than the work allows", "compile work: 4000 $ids on a long base",
 "compile work: 4000 $refs on a long base", and JSON-34's two).
 
@@ -1236,7 +1237,7 @@ handle that names nothing", "results: the schema's document parsed again",
 "results: which is neither a pass nor a fail").
 
 **One call does not change the next.** The kept walk is put back to its
-beginning by `restart` (`:1546`) however the last call ended. Fourteen
+beginning by `restart` (`:1567`) however the last call ended. Fourteen
 values, each after each, get the answer, errors, handles and steps a newly
 compiled schema gives ("reuse: a kept schema answers as a new one, the first
 error" and "…, every error"); some of the calls stop part way ("reuse: some of
