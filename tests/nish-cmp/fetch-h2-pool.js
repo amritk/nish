@@ -19,19 +19,7 @@ export const declared = [
   ),
   ...rows(
     "net_fetch_async_h2_pool_flat",
-    "a new probe (the arena stays flat over pooled fetches); the reference ships the older std/, whose fetch module has no HTTP/2 client and whose HPACK and TLS modules lay their classes out differently",
-    [
-      "fetch.ll",
-      "h2-site.ll",
-      "http2-client.ll",
-      "http2-tls.ll",
-      "main.h",
-      "main.ll",
-      "mldsa.ll",
-      "net_http_fetch_tls_client.ll",
-      "pool-site.ll",
-      "servers.ll",
-      "tls.ll",
-    ]
+    "a new probe (the arena stays flat over pooled fetches); the reference ships the older std/, whose async fetches do not share an HTTP/2 connection",
+    ["fetch.ll", "http2-client.ll", "main.h", "main.ll", "net_http_fetch_tls_client.ll"]
   ),
 ]
