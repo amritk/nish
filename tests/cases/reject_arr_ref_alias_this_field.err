@@ -1,0 +1,2 @@
+`r` refers to an element of `qs`, and `this.ps.push(...)` may move or reuse that storage
+index `qs` again afterwards rather than holding the element across it

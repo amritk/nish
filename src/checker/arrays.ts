@@ -32,7 +32,7 @@ import {
   Node,
   NodeKind,
 } from "../syntax/nodes"
-import { StringSet } from "../support/map"
+import { StringMap, StringSet } from "../support/map"
 import { crossesByCopy, parallelRole } from "../features/parallel/parallel"
 import {
   capturedReads,
@@ -55,7 +55,7 @@ import {
   SORT_LOCAL,
 } from "./std-modules"
 import { zeroFilledReferenceMessage } from "../features/fnrefs/fnrefs"
-import { Local, Scope, sourceLocal } from "./symbols"
+import { Local, Scope, sourceLocal, STORAGE_PARAM } from "./symbols"
 import { isNumeric, T_ERROR, T_STRING, T_VOID, TypeTable } from "./types"
 
 /** The method set, in the order the "supported:" message lists them. */
@@ -1058,15 +1058,33 @@ export const isSortInstance = (instance: Instantiation | null): boolean => {
 /** The array root a reference or a mutation names; the empty string when it cannot be named. */
 const UNNAMED: string = ""
 
+/** The expression an array is read from, and the names it goes by. */
+class ArraySource {
+  expr: Node
+  /** `expr` as it is spelled, or `UNNAMED`. */
+  root: string
+  /** The place `expr` reads, once `placed`: `null` when it reads none. */
+  place: ArrayPath | null
+  /** A reference is asked about at every mutation after it, so its place is looked up once. */
+  placed: boolean
+
+  constructor(expr: Node) {
+    this.expr = expr
+    this.root = referenceRoot(expr)
+    this.place = null
+    this.placed = false
+  }
+}
+
 /** One array a call may change the length of, named for the message. */
 class Mutation {
-  root: string
+  array: ArraySource
   /** The element class, so an unnameable receiver cannot invalidate an unrelated array. */
   elem: string
   what: string
 
-  constructor(root: string, elem: string, what: string) {
-    this.root = root
+  constructor(array: Node, elem: string, what: string) {
+    this.array = new ArraySource(array)
     this.elem = elem
     this.what = what
   }
@@ -1075,7 +1093,7 @@ class Mutation {
 /** A live element reference: the local naming it, the array it points into, what invalidated it. */
 class ElementRef {
   local: Local
-  array: string
+  array: ArraySource
   elem: string
   arrayText: string
   /** The mutation that may have moved the storage, or the empty string while the reference is good. */
@@ -1093,7 +1111,7 @@ class ElementRef {
    */
   inBounds: boolean
 
-  constructor(local: Local, array: string, elem: string, arrayText: string) {
+  constructor(local: Local, array: ArraySource, elem: string, arrayText: string) {
     this.local = local
     this.array = array
     this.elem = elem
@@ -1105,7 +1123,7 @@ class ElementRef {
 
   /** Whether a change to `root`'s `elem` slots may reach this reference. */
   reachedBy(root: string, elem: string): boolean {
-    return this.elem === elem && (root === UNNAMED || this.array === UNNAMED || this.array === root)
+    return this.elem === elem && (root === UNNAMED || this.array.root === UNNAMED || this.array.root === root)
   }
 }
 
@@ -1205,13 +1223,7 @@ const collectMutations = (program: CheckedProgram, table: TypeTable, call: Node,
     const elem = inlineArrayElement(program, table, receiver)
     if ((method === "push" || method === "pop") && elem !== "") {
       const args = method === "push" ? "..." : ""
-      out.push(
-        new Mutation(
-          referenceRoot(receiver),
-          elem,
-          `${rootText(program, table, receiver)}.${method}(${args})`
-        )
-      )
+      out.push(new Mutation(receiver, elem, `${rootText(program, table, receiver)}.${method}(${args})`))
     }
   }
   const callee = program.nodeCallees[call.id]
@@ -1226,34 +1238,257 @@ const collectMutations = (program: CheckedProgram, table: TypeTable, call: Node,
     const elem = inlineArrayElement(program, table, arg)
     const at = i + offset
     if (elem !== "" && at < callee.paramTypes.length && !table.isReadonlyArray(callee.paramTypes[at])) {
-      out.push(new Mutation(referenceRoot(arg), elem, `${callee.sourceName}(...)`))
+      out.push(new Mutation(arg, elem, `${callee.sourceName}(...)`))
     }
     i = i + 1
   }
 }
 
 /**
- * What, anywhere inside `node`, may grow or shorten the inline-element array
- * rooted at `root` -- a call's or a `new`'s text, as `collectMutations` names
- * it -- or `""` when nothing does.
+ * One place a body reads an array or an object from: a local, `this`, a field
+ * of another place, or any slot of one. Places a binding or an assignment may
+ * have given the same value are joined into one class, which `joined` leads to.
  */
-const mutationOf = (program: CheckedProgram, table: TypeTable, node: Node, root: string): string => {
-  if (node.kind === NodeKind.Call || node.kind === NodeKind.New) {
-    const found: Mutation[] = []
-    collectMutations(program, table, node, found)
-    for (const m of found) {
-      if (m.root === root) {
-        return m.what
+class ArrayPath {
+  /** The local a name is bound to: two that share a spelling are not one place. */
+  local: Local | null
+  /** The name, the field read, or `SLOT_STEP`. */
+  step: string
+  joined: ArrayPath | null
+  /** The first place read from this class, kept on the place that stands for it. */
+  parts: ArrayPath | null
+  /** The next place in the same list: another part of one class, or another local of one name. */
+  next: ArrayPath | null
+
+  constructor(local: Local | null, step: string, next: ArrayPath | null) {
+    this.local = local
+    this.step = step
+    this.joined = null
+    this.parts = null
+    this.next = next
+  }
+}
+
+/** The step of `a[i]`: every slot is one place, since what `i` and `j` hold is not known. */
+const SLOT_STEP: string = "[]"
+
+/** Before an element class, the place every parameter of that element type is joined with; no name has a space. */
+const PARAMETER_STEP: string = "a parameter of "
+
+/** The place that stands for `path`'s class. The way there is shortened, so a long chain of names is walked once. */
+const classOf = (path: ArrayPath): ArrayPath => {
+  let top = path
+  let up = top.joined
+  while (up !== null) {
+    top = up
+    up = top.joined
+  }
+  let at = path
+  let next = at.joined
+  while (next !== null) {
+    at.joined = top
+    at = next
+    next = at.joined
+  }
+  return top
+}
+
+const sameName = (a: Local | null, b: Local | null): boolean => {
+  if (a === null || b === null) {
+    return a === null && b === null
+  }
+  return a === b
+}
+
+/** The place in the list `first` starts that is `local`'s, or reads `step` when there is none. */
+const placeIn = (first: ArrayPath | null, local: Local | null, step: string): ArrayPath | null => {
+  let path = first
+  while (path !== null) {
+    if (path.step === step && sameName(path.local, local)) {
+      return path
+    }
+    path = path.next
+  }
+  return null
+}
+
+/**
+ * Which of a body's places may hold one array. A join counts for the whole
+ * body, wherever it stands: a loop runs a later binding before an earlier use,
+ * so the order is not asked. What a call answers, a literal's field and what a
+ * callee stores are not followed (docs/security/codegen.md).
+ */
+class ArrayNames {
+  program: CheckedProgram
+  table: TypeTable
+  /** A name's entry in `named`, the list of the places so spelled. */
+  byName: StringMap
+  named: ArrayPath[]
+
+  constructor(program: CheckedProgram, table: TypeTable) {
+    this.program = program
+    this.table = table
+    this.byName = new StringMap()
+    this.named = []
+  }
+
+  /** The class of `local`, or of the name `name` when no local stands for it. */
+  namePlace(local: Local | null, name: string): ArrayPath {
+    const at = this.byName.get(name, -1)
+    const first: ArrayPath | null = at >= 0 && at < this.named.length ? this.named[at] : null
+    const found = placeIn(first, local, name)
+    if (found !== null) {
+      return classOf(found)
+    }
+    const made = new ArrayPath(local, name, null)
+    if (first === null) {
+      this.byName.set(name, this.named.length)
+      this.named.push(made)
+    } else {
+      made.next = first.next
+      first.next = made
+    }
+    return made
+  }
+
+  localPlace(local: Local): ArrayPath {
+    const outer = local.captureOf ?? local
+    return this.namePlace(outer, outer.name)
+  }
+
+  /** The class of what `step` reads from `base`. */
+  partOf(base: ArrayPath, step: string): ArrayPath {
+    const from = classOf(base)
+    const found = placeIn(from.parts, null, step)
+    if (found !== null) {
+      return classOf(found)
+    }
+    const made = new ArrayPath(null, step, from.parts)
+    from.parts = made
+    return made
+  }
+
+  /**
+   * The class of the place `expr` reads, or `null` when it reads none (a call,
+   * a literal). Both arms of a `c ? a : b` or an `a ?? b` may be the value, so
+   * asking joins them.
+   */
+  pathOf(expr: Node): ArrayPath | null {
+    const inner = unwrapParens(expr)
+    if (inner.kind === NodeKind.Ident) {
+      const local = this.program.nodeLocals[inner.id]
+      return local === null ? this.namePlace(null, inner.text) : this.localPlace(local)
+    }
+    if (inner.kind === NodeKind.This) {
+      return this.namePlace(null, "this")
+    }
+    if (inner.kind === NodeKind.Member || inner.kind === NodeKind.Index) {
+      const base = this.pathOf(inner.children[0])
+      return base === null ? null : this.partOf(base, inner.kind === NodeKind.Member ? inner.text : SLOT_STEP)
+    }
+    if (inner.kind === NodeKind.Conditional) {
+      return this.either(inner.children[1], inner.children[2])
+    }
+    if (inner.kind === NodeKind.Binary) {
+      if (inner.text === "??") {
+        return this.either(inner.children[0], inner.children[1])
+      }
+      if (inner.text === "=") {
+        return this.pathOf(inner.children[1])
       }
     }
+    return null
   }
-  for (const child of node.children) {
-    const what = mutationOf(program, table, child, root)
-    if (what !== "") {
-      return what
+
+  either(left: Node, right: Node): ArrayPath | null {
+    const a = this.pathOf(left)
+    const b = this.pathOf(right)
+    if (a === null || b === null) {
+      return a ?? b
+    }
+    this.join(a, b)
+    return classOf(a)
+  }
+
+  /** Make two places one class, and then each pair of places read from them alike. */
+  join(a: ArrayPath, b: ArrayPath): void {
+    const into = classOf(a)
+    const from = classOf(b)
+    if (into === from) {
+      return
+    }
+    from.joined = into
+    let part = from.parts
+    from.parts = null
+    while (part !== null) {
+      const next = part.next
+      // A part can be the class itself (`n = n.next`), so joining two may move `into`.
+      const top = classOf(into)
+      const alike = placeIn(top.parts, null, part.step)
+      if (alike === null) {
+        part.next = top.parts
+        top.parts = part
+      } else {
+        this.join(alike, part)
+      }
+      part = next
     }
   }
-  return ""
+
+  /** Whether a value of `type` can be an array, or lead to one. */
+  mayHoldArray(type: i32): boolean {
+    if (type < 0) {
+      return false
+    }
+    const inner = this.table.stripNull(type)
+    return this.table.isArray(inner) || this.table.isStruct(inner)
+  }
+
+  /** Join `local` with the place `value` reads, if it reads one. */
+  bindLocal(local: Local | null, value: ArrayPath | null): void {
+    if (local !== null && value !== null) {
+      this.join(this.localPlace(local), value)
+    }
+  }
+
+  /** Join a parameter with every other whose elements are its own: a caller may pass one array for both. */
+  joinParameter(name: Node): void {
+    const local = this.program.nodeLocals[name.id]
+    const elem = inlineArrayElement(this.program, this.table, name)
+    if (local === null || elem === "") {
+      return
+    }
+    const from: Local | null = sourceLocal(local)
+    if (from !== null && from.storage === STORAGE_PARAM) {
+      this.bindLocal(from, this.namePlace(null, `${PARAMETER_STEP}${elem}`))
+    }
+  }
+
+  /** Join what every binding, assignment and parameter under `node` gives a second name. */
+  collect(node: Node): void {
+    if (node.kind === NodeKind.VarDecl) {
+      const local = this.program.nodeLocals[node.id]
+      if (local !== null && this.mayHoldArray(local.type)) {
+        this.bindLocal(local, this.pathOf(node.children[2]))
+      }
+    } else if (node.kind === NodeKind.Binary && node.text === "=") {
+      // The value's type, since a target that is a name has none recorded.
+      if (this.mayHoldArray(this.program.nodeTypes[node.children[1].id])) {
+        this.either(node.children[0], node.children[1])
+      }
+    } else if (node.kind === NodeKind.ForOf && node.children[0].kind === NodeKind.Var) {
+      const local = this.program.nodeLocals[node.children[0].children[0].children[0].id]
+      const iterable = this.pathOf(node.children[1])
+      if (local !== null && iterable !== null && this.mayHoldArray(local.type)) {
+        this.bindLocal(local, this.partOf(iterable, SLOT_STEP))
+      }
+    } else if (node.kind === NodeKind.Ident) {
+      this.joinParameter(node)
+    }
+    for (const child of node.children) {
+      this.collect(child)
+    }
+  }
 }
 
 /** Whether a binary operator writes its left operand: `=` and every `op=`. */
@@ -1360,10 +1595,15 @@ class RefWalk {
    */
   held: Node[]
   heldScopes: Local[]
+  /** The body walked, which `names` is read from. */
+  body: Node
+  /** Built by the first question a spelling does not settle; most bodies ask none. */
+  names: ArrayNames | null
 
   constructor(
     program: CheckedProgram,
     table: TypeTable,
+    body: Node,
     ctx: CheckContext | null,
     overwrites: SlotOverwrite[] | null,
     aliased: StringSet
@@ -1380,6 +1620,64 @@ class RefWalk {
     this.aliased = aliased
     this.held = []
     this.heldScopes = []
+    this.body = body
+    this.names = null
+  }
+
+  arrayNames(): ArrayNames {
+    const built = this.names
+    if (built !== null) {
+      return built
+    }
+    const names = new ArrayNames(this.program, this.table)
+    names.collect(this.body)
+    this.names = names
+    return names
+  }
+
+  placeOf(array: ArraySource): ArrayPath | null {
+    if (!array.placed) {
+      array.place = this.arrayNames().pathOf(array.expr)
+      array.placed = true
+    }
+    return array.place
+  }
+
+  /**
+   * Whether `a` and `b`, arrays of one element type, may be one array: spelled
+   * alike, or two names the body may have given one value.
+   */
+  sameArray(a: ArraySource, b: ArraySource): boolean {
+    if (a.root !== UNNAMED && a.root === b.root) {
+      return true
+    }
+    const left = this.placeOf(a)
+    const right = this.placeOf(b)
+    return left !== null && right !== null && classOf(left) === classOf(right)
+  }
+
+  /**
+   * What, anywhere inside `node`, may grow or shorten `array`, whose elements
+   * are `elem` -- a call's or a `new`'s text, as `collectMutations` names it --
+   * or `""` when nothing does.
+   */
+  mutationOf(node: Node, array: ArraySource, elem: string): string {
+    if (node.kind === NodeKind.Call || node.kind === NodeKind.New) {
+      const found: Mutation[] = []
+      collectMutations(this.program, this.table, node, found)
+      for (const m of found) {
+        if (m.elem === elem && this.sameArray(m.array, array)) {
+          return m.what
+        }
+      }
+    }
+    for (const child of node.children) {
+      const what = this.mutationOf(child, array, elem)
+      if (what !== "") {
+        return what
+      }
+    }
+    return ""
   }
 
   /** A `spawn` at `node`: hold every name its task reads until its scope joins. */
@@ -1484,12 +1782,17 @@ class RefWalk {
     return false
   }
 
+  /** Whether the mutation may move or reuse the slot `ref` points at. */
+  movedBy(ref: ElementRef, m: Mutation): boolean {
+    return ref.reachedBy(m.array.root, m.elem) || (ref.elem === m.elem && this.sameArray(ref.array, m.array))
+  }
+
   /** Mark every live reference the mutation may have invalidated. */
   invalidate(m: Mutation): void {
     let i = 0
     while (i < this.live.length) {
       const ref = this.live[i]
-      if (ref.invalidatedBy === "" && ref.reachedBy(m.root, m.elem)) {
+      if (ref.invalidatedBy === "" && this.movedBy(ref, m)) {
         this.live[i].invalidatedBy = m.what
       }
       i = i + 1
@@ -1602,10 +1905,11 @@ class RefWalk {
       const operand = operands[i]
       const source = elementSource(this.program, this.table, operand)
       if (source !== null) {
-        const root = referenceRoot(source)
+        const root = rootText(this.program, this.table, source)
+        const elem = inlineArrayElement(this.program, this.table, source)
         let j = i + 1
-        while (root !== UNNAMED && j < operands.length) {
-          const what = mutationOf(this.program, this.table, operands[j], root)
+        while (j < operands.length) {
+          const what = this.mutationOf(operands[j], new ArraySource(source), elem)
           if (what !== "") {
             this.report(
               operand,
@@ -1641,11 +1945,9 @@ class RefWalk {
     if (source === null) {
       return
     }
-    const root = referenceRoot(source)
-    if (root === UNNAMED) {
-      return
-    }
-    const what = mutationOf(this.program, this.table, node.children[1], root)
+    const root = rootText(this.program, this.table, source)
+    const elem = inlineArrayElement(this.program, this.table, source)
+    const what = this.mutationOf(node.children[1], new ArraySource(source), elem)
     if (what !== "") {
       this.report(
         target,
@@ -1714,7 +2016,7 @@ class RefWalk {
       }
       if (elem !== "" && local !== null) {
         this.live.push(
-          new ElementRef(local, referenceRoot(iterable), elem, rootText(this.program, this.table, iterable))
+          new ElementRef(local, new ArraySource(iterable), elem, rootText(this.program, this.table, iterable))
         )
       }
     }
@@ -1730,19 +2032,25 @@ class RefWalk {
     for (const m of found) {
       // `xs.push(xs[0])`: the argument is read before `nish_array_grow` runs,
       // and the copy into the new slot reads it after.
-      if (m.root !== UNNAMED && !this.reported) {
+      if (!this.reported) {
         for (const arg of node.children[1].children) {
           const source = elementSource(this.program, this.table, arg)
-          if (source !== null && referenceRoot(source) === m.root && !this.reported) {
+          if (source !== null && !this.reported && this.movesSource(m, source)) {
             this.report(
               arg,
-              `\`${m.what}\` reads an element of \`${m.root}\`, and the push may move that storage first; copy the fields you need into locals before pushing`
+              `\`${m.what}\` reads an element of \`${rootText(this.program, this.table, source)}\`, and the push may move that storage first; copy the fields you need into locals before pushing`
             )
           }
         }
       }
       this.invalidate(m)
     }
+  }
+
+  /** Whether the mutation may move the storage an element of `source` is read from. */
+  movesSource(m: Mutation, source: Node): boolean {
+    const elem = inlineArrayElement(this.program, this.table, source)
+    return elem === m.elem && this.sameArray(new ArraySource(source), m.array)
   }
 
   visitDeclaration(node: Node): void {
@@ -1810,7 +2118,7 @@ class RefWalk {
       if (elem !== "") {
         const ref = new ElementRef(
           local,
-          referenceRoot(source),
+          new ArraySource(source),
           elem,
           rootText(this.program, this.table, source)
         )
@@ -1883,7 +2191,7 @@ const declaresUsing = (program: CheckedProgram, block: Node, scope: Local): bool
  * warnings, so every type and binding the walk reads is already recorded.
  */
 export const checkElementReferences = (ctx: CheckContext, body: Node): void => {
-  const walk = new RefWalk(ctx.program, ctx.table, ctx, null, new StringSet())
+  const walk = new RefWalk(ctx.program, ctx.table, body, ctx, null, new StringSet())
   walk.visit(body)
 }
 
@@ -1901,7 +2209,7 @@ export const slotOverwrites = (
   aliased: StringSet
 ): SlotOverwrite[] => {
   const found: SlotOverwrite[] = []
-  const walk = new RefWalk(program, table, null, found, aliased)
+  const walk = new RefWalk(program, table, body, null, found, aliased)
   walk.visit(body)
   return found
 }

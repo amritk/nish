@@ -10846,17 +10846,36 @@ Three consequences, each of them a rule:
   into an element whose right side does, `ps[0].x = grow(ps)` (NL2848,
   `reject_element_store_moves`).
 
+A second name for the *array* counts as the array
+(`tests/cases/reject_arr_ref_alias_*`). After `const qs = ps`, a reference into
+`ps` may not be held across `qs.push(...)`, nor one into `qs` across
+`ps.push(...)`. The names followed are the ones a function's own body gives: a
+`const`, a `let` or an assignment (`qs = ps`, `o.ps = ps`), either side of
+`c ? ps : os` or `m ?? os`, a field (`const qs = this.ps`), a destructured
+field, the variable of a `for (const row of grid)`, and two reads of one array
+of arrays, whose slots are taken to be one array. When `a` and `b` name one
+object, `a.ps` and `b.ps` are one array. Two parameters with one element type
+are taken to be one array as well, since a caller may pass the same one twice
+(`reject_arr_ref_alias_params`). Arrays that nothing in the function joins stay
+apart (`arr_ref_unrelated`).
+
 The rule rejects some programs that would have been safe — a call is taken to
 mutate every mutable array it is handed, because whether the callee pushes is a
 whole-program question the checker does not answer. `readonly T[]` is how a
-signature promises it does not.
+signature promises it does not. A second name likewise counts for the whole
+body, wherever it is given and whatever the variable holds by then
+(`reject_arr_ref_alias_loop`): a variable of its own for the other array keeps
+the two apart.
 
 It also misses a push the call is not handed the array for: a method that
 pushes to `this.ps`, called while a reference into `this.ps` is held, or a
 call handed an object that holds the array. A field store into the element
 is safe whichever way (`tests/cases/cg_sec_element_store_moves`); a held
 reference read afterwards is not yet refused
-([codegen.md](security/codegen.md), CG-15).
+([codegen.md](security/codegen.md), CG-15). Nor is a second name the body does
+not show: an array a call returns, one stored by a constructor, an object or
+array literal or a callee, and one reached through two object parameters
+(CG-18).
 
 ### Fixed-length array fields are stored inline
 
