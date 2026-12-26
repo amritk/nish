@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: afb5eeab3dbad6bd4f2a961e56de52326401e09203934db98c29001f2cae5823
+// vector-contract-sha256: 4bc82dd7b22d55404729d005e07aae3c4859674571bd098b559b8b2bc625fe82
 
 import { Suite } from "nish/testing";
 import { quicPacketNumberDecode, quicVarintPut, quicVarintRead, quicVarintSize } from "nish/net/quic-packet";
@@ -1151,11 +1151,26 @@ const clause_DECODE_TOP_NO_WRAP = (t: Suite): boolean => t.eqI64("[DECODE-TOP-NO
  *   Packet numbers are integers in the range 0 to 2^62-1
  *
  * R-DECODE-LAST — rfc9000-quic-varint §5, DEFINITION:
- *   The packet number after 2^62-1 is 2^62, which no packet carries, so a
- *   packet that truncates to 0 then decodes one window lower. RFC 9000's
- *   Figure 47 answers 2^62 there.
+ *   The packet number after 2^62-1 is 2^62, which no packet carries. When
+ *   largestPn is 2^62-1, a truncated number from 0 to half the window
+ *   therefore decodes one window lower. RFC 9000's Figure 47 answers 2^62
+ *   plus the truncated number there.
  */
 const clause_DECODE_AFTER_LAST = (t: Suite): boolean => t.eqI64("[DECODE-AFTER-LAST] after the last packet number, a window down (R-PN-RANGE, R-DECODE-LAST)", quicPacketNumberDecode(toI64((toU64(1073741823) * 4294967296 + 4294967295)), toI64(0), 1), toI64((toU64(1073741823) * 4294967296 + 4294967040)));
+
+/**
+ * after the last packet number, half a window past it, a window down
+ *
+ * R-PN-RANGE — RFC 9000 §17.1, DEFINITION:
+ *   Packet numbers are integers in the range 0 to 2^62-1
+ *
+ * R-DECODE-LAST — rfc9000-quic-varint §5, DEFINITION:
+ *   The packet number after 2^62-1 is 2^62, which no packet carries. When
+ *   largestPn is 2^62-1, a truncated number from 0 to half the window
+ *   therefore decodes one window lower. RFC 9000's Figure 47 answers 2^62
+ *   plus the truncated number there.
+ */
+const clause_DECODE_AFTER_LAST_HALF = (t: Suite): boolean => t.eqI64("[DECODE-AFTER-LAST-HALF] after the last packet number, half a window past it, a window down (R-PN-RANGE, R-DECODE-LAST)", quicPacketNumberDecode(toI64((toU64(1073741823) * 4294967296 + 4294967295)), toI64(128), 1), toI64((toU64(1073741823) * 4294967296 + 4294967168)));
 
 /**
  * pnLength is 0
@@ -1435,9 +1450,10 @@ const clause_P_DECODE = (t: Suite): boolean => {
  *   Packet numbers are integers in the range 0 to 2^62-1
  *
  * R-DECODE-LAST — rfc9000-quic-varint §5, DEFINITION:
- *   The packet number after 2^62-1 is 2^62, which no packet carries, so a
- *   packet that truncates to 0 then decodes one window lower. RFC 9000's
- *   Figure 47 answers 2^62 there.
+ *   The packet number after 2^62-1 is 2^62, which no packet carries. When
+ *   largestPn is 2^62-1, a truncated number from 0 to half the window
+ *   therefore decodes one window lower. RFC 9000's Figure 47 answers 2^62
+ *   plus the truncated number there.
  */
 const clause_P_DECODE_RANGE = (t: Suite): boolean => {
   const table_l: i64[] = [toI64((toU64(1073741823) * 4294967296 + 4294967291)), toI64((toU64(1073741823) * 4294967296 + 4294966784)), toI64((toU64(1073741823) * 4294967296 + 4294966785)), toI64((toU64(1073741823) * 4294967296 + 4294967294)), toI64((toU64(1073741823) * 4294967296 + 4294967295)), toI64((toU64(1073741823) * 4294967296 + 4294967290)), toI64((toU64(1073741823) * 4294967296 + 4294967151)), toI64((toU64(1073741823) * 4294967296 + 4294966787)), toI64((toU64(1073741823) * 4294967296 + 4294967229)), toI64((toU64(1073741823) * 4294967296 + 4294966847)), toI64((toU64(1073741823) * 4294967296 + 4294966944)), toI64((toU64(1073741823) * 4294967296 + 4294967282)), toI64((toU64(1073741823) * 4294967296 + 4294967197)), toI64((toU64(1073741823) * 4294967296 + 4294966821)), toI64((toU64(1073741823) * 4294967296 + 4294967176)), toI64((toU64(1073741823) * 4294967296 + 4294967191)), toI64((toU64(1073741823) * 4294967296 + 4294967284)), toI64((toU64(1073741823) * 4294967296 + 4294967205)), toI64((toU64(1073741823) * 4294967296 + 4294966841)), toI64((toU64(1073741823) * 4294967296 + 4294966914)), toI64((toU64(1073741823) * 4294967296 + 4294966966)), toI64((toU64(1073741823) * 4294967296 + 4294967187)), toI64((toU64(1073741823) * 4294967296 + 4294966784)), toI64((toU64(1073741823) * 4294967296 + 4294967280)), toI64((toU64(1073741823) * 4294967296 + 4294967289)), toI64((toU64(1073741823) * 4294967296 + 4294966792)), toI64((toU64(1073741823) * 4294967296 + 4294966798)), toI64((toU64(1073741823) * 4294967296 + 4294967286)), toI64((toU64(1073741823) * 4294967296 + 4294967290)), toI64((toU64(1073741823) * 4294967296 + 4294967171)), toI64((toU64(1073741823) * 4294967296 + 4294966791)), toI64((toU64(1073741823) * 4294967296 + 4294966971)), toI64((toU64(1073741823) * 4294967296 + 4294967179))];
@@ -1523,6 +1539,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_DECODE_TOP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DECODE_TOP_NO_WRAP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DECODE_AFTER_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DECODE_AFTER_LAST_HALF(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DECODE_REFUSED_LENGTH_0(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DECODE_REFUSED_LENGTH_5(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DECODE_REFUSED_LARGEST_LOW(t) ? "1" : "0"}`;

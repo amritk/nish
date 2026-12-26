@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/net/quic-packet — QUIC Variable-Length Integers and Packet Numbers",
     "main": "rfc9000-quic-varint",
-    "sha256": "e1a8e2e1ebe64af7f36ea17b50d80277b1e4132c78cebbdf31da6db0a8d824f0"
+    "sha256": "b564b9afb2691ab6099fcff88e0b468758f47fe82e012386ee2e42c3844f6931"
   },
   "sources": [
     {
@@ -110,7 +110,7 @@
       "id": "R-DECODE-LAST",
       "section": "5",
       "level": "DEFINITION",
-      "quote": "The packet number after 2^62-1 is 2^62, which no packet carries, so a packet that truncates to 0 then decodes one window lower. RFC 9000's Figure 47 answers 2^62 there."
+      "quote": "The packet number after 2^62-1 is 2^62, which no packet carries. When largestPn is 2^62-1, a truncated number from 0 to half the window therefore decodes one window lower. RFC 9000's Figure 47 answers 2^62 plus the truncated number there."
     },
     {
       "id": "R-DECODE-REFUSED",
@@ -218,11 +218,9 @@
       "title": "RFC 9000 §A.1: the four-byte sample",
       "covers": ["R-PREFIX", "R-WIDTHS", "R-READ"],
       "source": {
-        "cite": {
-          "source": "rfc9000",
-          "section": "A.1"
-        }
+        "command": "python3 -c 'b = bytes.fromhex(\"9d7f3e7d\"); print(int.from_bytes(b, \"big\") % 2**(8 * len(b) - 2))'"
       },
+      "section": "8",
       "call": "quicVarintRead",
       "args": [
         {
@@ -295,11 +293,9 @@
       "title": "RFC 9000 §A.1: 37 in two bytes",
       "covers": ["R-LONGER", "R-READ"],
       "source": {
-        "cite": {
-          "source": "rfc9000",
-          "section": "A.1"
-        }
+        "command": "python3 -c 'b = bytes.fromhex(\"4025\"); print(int.from_bytes(b, \"big\") % 2**(8 * len(b) - 2))'"
       },
+      "section": "8",
       "call": "quicVarintRead",
       "args": [
         {
@@ -1672,6 +1668,31 @@
       ],
       "expect": {
         "int": "4611686018427387648"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-AFTER-LAST-HALF",
+      "title": "after the last packet number, half a window past it, a window down",
+      "covers": ["R-PN-RANGE", "R-DECODE-LAST"],
+      "source": {
+        "command": "python3 -c 'L, t, w = 4611686018427387903, 128, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": "4611686018427387903"
+        },
+        {
+          "int": 128
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": "4611686018427387776"
       }
     },
     {

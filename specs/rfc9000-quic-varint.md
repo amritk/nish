@@ -29,9 +29,12 @@ A peer chooses every byte these functions read, so each one answers a value
 outside its range for an input it refuses, and never panics.
 
 RFC 9000 Appendix A.1 prints four encodings and a fifth that is longer than
-its value needs. Appendix A.3 prints one packet number, in hexadecimal. The
-other vectors take their expected value from a line of Python that computes it
-from the RFC's formula, which `spec check --run-sources` runs.
+its value needs. Appendix A.3 prints one packet number, in hexadecimal. Two
+vectors that write an A.1 encoding cite the bytes the RFC prints. No check
+compares an integer with the RFC's text, so every other accepted input takes
+its expected value from a line of Python that computes it from the RFC's
+formula, which `spec check --run-sources` runs. A refused input cites the
+section below that refuses it.
 
 # Interface
 
@@ -144,9 +147,10 @@ Definition: Of two packet numbers equally close to the expected one, the
 answer is the higher, as in RFC 9000's Figure 47.
 {: #R-DECODE-TIE}
 
-Definition: The packet number after 2^62-1 is 2^62, which no packet carries,
-so a packet that truncates to 0 then decodes one window lower. RFC 9000's
-Figure 47 answers 2^62 there.
+Definition: The packet number after 2^62-1 is 2^62, which no packet carries.
+When largestPn is 2^62-1, a truncated number from 0 to half the window
+therefore decodes one window lower. RFC 9000's Figure 47 answers 2^62 plus
+the truncated number there.
 {: #R-DECODE-LAST}
 
 ~~~ ts-property
@@ -258,10 +262,10 @@ Out of scope: quicRetryVerify, the Retry packet and its integrity tag, which is 
 | Id | Call | Expected | Covers | Source | Title |
 |----|------|----------|--------|--------|-------|
 | READ-A1-8 | `quicVarintRead([c2 19 7c 5e ff 14 e8 8c], 0, 8)` | `151288809941952652` | R-PREFIX, R-WIDTHS, R-READ | `python3 -c 'b = bytes.fromhex("c2197c5eff14e88c"); print(int.from_bytes(b, "big") % 2**(8 * len(b) - 2))'` | RFC 9000 §A.1: the eight-byte sample |
-| READ-A1-4 | `quicVarintRead([9d 7f 3e 7d], 0, 4)` | `494878333` | R-PREFIX, R-WIDTHS, R-READ | {{Section A.1 of RFC9000}} | RFC 9000 §A.1: the four-byte sample |
+| READ-A1-4 | `quicVarintRead([9d 7f 3e 7d], 0, 4)` | `494878333` | R-PREFIX, R-WIDTHS, R-READ | `python3 -c 'b = bytes.fromhex("9d7f3e7d"); print(int.from_bytes(b, "big") % 2**(8 * len(b) - 2))'` | RFC 9000 §A.1: the four-byte sample |
 | READ-A1-2 | `quicVarintRead([7b bd], 0, 2)` | `15293` | R-PREFIX, R-WIDTHS, R-READ | `python3 -c 'b = bytes.fromhex("7bbd"); print(int.from_bytes(b, "big") % 2**(8 * len(b) - 2))'` | RFC 9000 §A.1: the two-byte sample |
 | READ-A1-1 | `quicVarintRead([25], 0, 1)` | `37` | R-PREFIX, R-WIDTHS, R-READ | `python3 -c 'b = bytes.fromhex("25"); print(int.from_bytes(b, "big") % 2**(8 * len(b) - 2))'` | RFC 9000 §A.1: the one-byte sample |
-| READ-A1-LONGER | `quicVarintRead(the two-byte sequence = 4025, 0, 2)` | `37` | R-LONGER, R-READ | {{Section A.1 of RFC9000}} | RFC 9000 §A.1: 37 in two bytes |
+| READ-A1-LONGER | `quicVarintRead(the two-byte sequence = 4025, 0, 2)` | `37` | R-LONGER, R-READ | `python3 -c 'b = bytes.fromhex("4025"); print(int.from_bytes(b, "big") % 2**(8 * len(b) - 2))'` | RFC 9000 §A.1: 37 in two bytes |
 | READ-OFFSET | `quicVarintRead([ff ff 7b bd], 2, 4)` | `15293` | R-READ | `python3 -c 'b = bytes.fromhex("7bbd"); print(int.from_bytes(b, "big") % 2**(8 * len(b) - 2))'` | an integer that starts at offset 2 |
 | READ-NEXT-BYTES | `quicVarintRead([25 ff ff], 0, 3)` | `37` | R-READ | `python3 -c 'b = bytes.fromhex("25"); print(int.from_bytes(b, "big") % 2**(8 * len(b) - 2))'` | the bytes after the integer are not read |
 | READ-MAX | `quicVarintRead([ff ff ff ff ff ff ff ff], 0, 8)` | `4611686018427387903` | R-WIDTHS, R-READ | `python3 -c 'b = bytes.fromhex("ffffffffffffffff"); print(int.from_bytes(b, "big") % 2**(8 * len(b) - 2))'` | the largest integer, 2^62-1 |
@@ -321,6 +325,7 @@ Out of scope: quicRetryVerify, the Retry packet and its integrity tag, which is 
 | DECODE-TOP | `quicPacketNumberDecode(4611686018427387902, 255, 1)` | `4611686018427387903` | R-CLOSEST, R-DECODE, R-PN-RANGE | `python3 -c 'L, t, w = 4611686018427387902, 255, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'` | the last packet number |
 | DECODE-TOP-NO-WRAP | `quicPacketNumberDecode(4611686018427387902, 0, 1)` | `4611686018427387648` | R-DECODE, R-PN-RANGE | `python3 -c 'L, t, w = 4611686018427387902, 0, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'` | no window above 2^62-1 |
 | DECODE-AFTER-LAST | `quicPacketNumberDecode(4611686018427387903, 0, 1)` | `4611686018427387648` | R-PN-RANGE, R-DECODE-LAST | `python3 -c 'L, t, w = 4611686018427387903, 0, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'` | after the last packet number, a window down |
+| DECODE-AFTER-LAST-HALF | `quicPacketNumberDecode(4611686018427387903, 128, 1)` | `4611686018427387776` | R-PN-RANGE, R-DECODE-LAST | `python3 -c 'L, t, w = 4611686018427387903, 128, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'` | after the last packet number, half a window past it, a window down |
 | DECODE-REFUSED-LENGTH-0 | `quicPacketNumberDecode(0, 0, 0)` | `-1` | R-DECODE-REFUSED | {{refused-packet-numbers}} | pnLength is 0 |
 | DECODE-REFUSED-LENGTH-5 | `quicPacketNumberDecode(0, 0, 5)` | `-1` | R-DECODE-REFUSED | {{refused-packet-numbers}} | pnLength is 5 |
 | DECODE-REFUSED-LARGEST-LOW | `quicPacketNumberDecode(-2, 0, 1)` | `-1` | R-DECODE-REFUSED | {{refused-packet-numbers}} | largestPn is below -1 |
