@@ -237,8 +237,7 @@ export const rayPlane = (ray: Float32Array, nx: f32, ny: f32, nz: f32, d: f32): 
 
 /**
  * The distance along a ray to a triangle, from either side of it. An edge counts
- * as part of the triangle, and one with no area is never met. The method is
- * Moeller and Trumbore's.
+ * as part of the triangle. The method is Moeller and Trumbore's.
  *
  * @param ray the 6 floats of the ray
  * @param ax the first corner's x
@@ -284,9 +283,10 @@ export const rayTriangle = (
   const sx = toF64(ray[0]) - toF64(ax)
   const sy = toF64(ray[1]) - toF64(ay)
   const sz = toF64(ray[2]) - toF64(az)
-  // How far along each side the meeting point is, as a part of it. A ray that
-  // runs along the triangle, or a triangle with no area, has a `det` of 0, and
-  // the division gives an infinity or NaN that the range refuses.
+  // How far along each side the meeting point is, as a part of it. A `det` of
+  // exactly 0, from a ray that runs along the triangle or a triangle with no
+  // area, needs no test of its own: the division then gives an infinity or NaN,
+  // which the range refuses.
   const u = (sx * px + sy * py + sz * pz) / det
   if (!(u >= 0.0 && u <= 1.0)) {
     return -1.0

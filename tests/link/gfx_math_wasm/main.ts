@@ -125,6 +125,8 @@ const turns = (): void => {
   checkArray("quat: tiny axis", q, [ROOT_HALF, 0.0, 0.0, ROOT_HALF])
   quatFromAxis(q, 0, 0.0, 0.0, 0.0, HALF_PI)
   checkArray("quat: no axis", q, [0.0, 0.0, 0.0, 1.0])
+  quatFromAxis(q, 0, 0.0, NOT_A_NUMBER, 0.0, HALF_PI)
+  checkArray("quat: an axis that is not a number", q, [0.0, 0.0, 0.0, 1.0])
 
   quatFromAngles(q, 0, HALF_PI, 0.0, 0.0)
   checkArray("quat: yaw is about +Y", q, [0.0, ROOT_HALF, 0.0, ROOT_HALF])
@@ -174,6 +176,9 @@ const turns = (): void => {
   const none = four(0.0, 0.0, 0.0, 0.0)
   quatNormalize(none, 0)
   checkArray("quat: normalize, no length", none, [0.0, 0.0, 0.0, 1.0])
+  const lost = four(0.0, NOT_A_NUMBER, 0.0, 1.0)
+  quatNormalize(lost, 0)
+  checkArray("quat: normalize, not a number", lost, [0.0, 0.0, 0.0, 1.0])
 
   // A quarter turn about +Z takes +X to +Y.
   const v = new Float32Array(3)
@@ -422,6 +427,12 @@ const culls = (): void => {
   // to 100 as that leaves it.
   verdict("cull: the far plane is at 100", Math.abs(toF64(planes[23]) - 100.0) < 0.001)
   cullEdges("cull", planes)
+  // The near plane is 1 away, so a sphere of 1 about the eye just reaches it.
+  const ones = new Float32Array(4)
+  const zeros = new Float32Array(4)
+  fill(ones, 1.0)
+  verdict("cull: a sphere that only touches", frustumSphere(planes, 0.0, 0.0, 0.0, 1.0))
+  verdict("cull: four that only touch", frustumSpheres4(planes, zeros, zeros, zeros, ones, 0) === 15)
   verdict(
     "cull: far",
     frustumSphere(planes, 0.0, 0.0, -100.9, 1.0) && !frustumSphere(planes, 0.0, 0.0, -101.1, 1.0)
@@ -601,6 +612,9 @@ const hits = (): void => {
   checkValue("sphere: its edge", toF64(raySphere(r, 2.0, 0.0, 0.0, 2.0)), 10.0)
   checkValue("sphere: past its edge", toF64(raySphere(r, 2.001, 0.0, 0.0, 2.0)), -1.0)
   checkValue("sphere: from inside", toF64(raySphere(r, 0.0, 0.0, 9.0, 2.0)), 3.0)
+  checkValue("sphere: from its surface, inwards", toF64(raySphere(r, 0.0, 0.0, 8.0, 2.0)), 0.0)
+  checkValue("sphere: from its surface, outwards", toF64(raySphere(r, 0.0, 0.0, 12.0, 2.0)), 0.0)
+  checkValue("sphere: a radius of 0", toF64(raySphere(r, 0.0, 0.0, 0.0, 0.0)), 10.0)
   checkValue("sphere: behind", toF64(raySphere(back, 0.0, 0.0, 0.0, 2.0)), -1.0)
   checkValue("sphere: a radius below 0", toF64(raySphere(r, 0.0, 0.0, 0.0, -2.0)), -1.0)
   checkValue("sphere: not a number", toF64(raySphere(r, 0.0, 0.0, 0.0, NOT_A_NUMBER)), -1.0)
@@ -612,6 +626,8 @@ const hits = (): void => {
   checkValue("box: beside, along z", toF64(rayBox(middle, 1.0, -1.0, 1.0, 2.0, 1.0, 2.0)), -1.0)
   checkValue("box: along +x", toF64(rayBox(middle, 3.0, -1.0, -1.0, 4.0, 1.0, 1.0)), 3.0)
   checkValue("box: from inside", toF64(rayBox(middle, -1.0, -1.0, -1.0, 4.0, 1.0, 1.0)), 4.0)
+  checkValue("box: from a face, inwards", toF64(rayBox(middle, 0.0, -1.0, -1.0, 4.0, 1.0, 1.0)), 0.0)
+  checkValue("box: from a face, outwards", toF64(rayBox(middle, -4.0, -1.0, -1.0, 0.0, 1.0, 1.0)), 0.0)
   checkValue("box: behind", toF64(rayBox(back, -1.0, -1.0, -1.0, 1.0, 1.0, 1.0)), -1.0)
   // A slope of 3 up for 4 along: it is at x = 4 after 5, where y is 3.
   const slope = ray(0.0, 0.0, 0.0, 0.8, 0.6, 0.0)
@@ -675,6 +691,16 @@ const hits = (): void => {
     "triangle: its corner",
     toF64(rayTriangle(r, 0.0, 0.0, 2.0, 1.0, 0.0, 2.0, 0.0, 1.0, 2.0)),
     8.0
+  )
+  checkValue(
+    "triangle: its second corner",
+    toF64(rayTriangle(r, -1.0, 0.0, 2.0, 0.0, 0.0, 2.0, -1.0, 1.0, 2.0)),
+    8.0
+  )
+  checkValue(
+    "triangle: from on it",
+    toF64(rayTriangle(r, -1.0, -1.0, 10.0, 1.0, -1.0, 10.0, 0.0, 2.0, 10.0)),
+    0.0
   )
   // The middle of the side between the second corner and the third.
   checkValue(

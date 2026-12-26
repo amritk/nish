@@ -43,8 +43,8 @@ export const quatIdentity = (out: Float32Array, at: i32): void => {
  * angle, seen from the axis's tip looking back at the origin, as `mat4Rotate`
  * turns.
  *
- * The axis may have any length. One of no length names no direction, and gets
- * the turn that turns nothing rather than NaN.
+ * The axis may have any length. One of no length, or with a NaN in it, names no
+ * direction, and gets the turn that turns nothing rather than NaN.
  *
  * @param out the array to write into
  * @param at the index of the quaternion's x in it
@@ -136,8 +136,8 @@ export const quatMultiply = (
 }
 
 /**
- * Put a quaternion back to length 1, where it is. One of no length is no turn,
- * and becomes the one that turns nothing rather than NaN.
+ * Put a quaternion back to length 1, where it is. One of no length, or with a
+ * NaN in it, is no turn, and becomes the one that turns nothing rather than NaN.
  *
  * @param q the array that holds it
  * @param at the index of its x

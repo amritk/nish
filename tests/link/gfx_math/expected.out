@@ -2,6 +2,7 @@ PASS quat: identity
 PASS quat: a quarter turn about +Z
 PASS quat: tiny axis
 PASS quat: no axis
+PASS quat: an axis that is not a number
 PASS quat: yaw is about +Y
 PASS quat: pitch is about +X
 PASS quat: roll is about +Z
@@ -13,6 +14,7 @@ PASS quat: multiply, in place of b
 PASS quat: normalize
 PASS quat: normalize, tiny
 PASS quat: normalize, no length
+PASS quat: normalize, not a number
 PASS quat: rotate +X about +Z
 PASS quat: rotate agrees with mat4Rotate
 PASS quat: mat4Compose agrees with mat4Rotate
@@ -46,6 +48,8 @@ PASS cull: right
 PASS cull: bottom
 PASS cull: top
 PASS cull: near
+PASS cull: a sphere that only touches
+PASS cull: four that only touch
 PASS cull: far
 PASS cull: four agree with one
 PASS cull reversed: the middle
@@ -106,6 +110,9 @@ PASS sphere: off the middle
 PASS sphere: its edge
 PASS sphere: past its edge
 PASS sphere: from inside
+PASS sphere: from its surface, inwards
+PASS sphere: from its surface, outwards
+PASS sphere: a radius of 0
 PASS sphere: behind
 PASS sphere: a radius below 0
 PASS sphere: not a number
@@ -116,6 +123,8 @@ PASS box: beside, along y
 PASS box: beside, along z
 PASS box: along +x
 PASS box: from inside
+PASS box: from a face, inwards
+PASS box: from a face, outwards
 PASS box: behind
 PASS box: along its greatest y
 PASS box: one edge of it
@@ -136,6 +145,8 @@ PASS triangle: past the second edge
 PASS triangle: past the third edge
 PASS triangle: past a corner
 PASS triangle: its corner
+PASS triangle: its second corner
+PASS triangle: from on it
 PASS triangle: its far side
 PASS triangle: behind
 PASS triangle: along it

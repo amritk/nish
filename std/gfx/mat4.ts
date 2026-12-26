@@ -181,8 +181,8 @@ export const mat4LookAt = (
  * shader multiplies a world position by.
  *
  * `out` may not be the same array as `a` or `b`: the product is written as it
- * is computed, so an aliased call reads elements it has already overwritten
- * and answers a wrong matrix. It is not detected.
+ * is computed, so an aliased call can read elements it has already overwritten
+ * and answer a wrong matrix. It is not detected.
  *
  * @param out the 16 floats to write; left as it was when it, `a` or `b` is shorter than 16
  * @param a the left matrix, applied second
@@ -386,9 +386,9 @@ export const mat4Compose = (
  * what `rayFromScreen` in `nish/gfx/ray` asks for.
  *
  * The answer is false, with `out` left as it was, when the determinant comes out
- * as exactly 0, as it does for a scale of 0, or is not a finite number. It is no
- * test for a matrix that flattens space: rounding can leave the determinant of
- * one a hair away from 0, and then `out` gets very large numbers.
+ * as exactly 0 or is not a finite number. It is no test for a matrix that
+ * flattens space: rounding can leave the determinant of one a hair away from 0,
+ * and then `out` gets very large numbers.
  *
  * `out` may be the same array as `m`: all of `m` is read first. The method is
  * Laplace's expansion of the determinant by pairs of rows, worked in 64 bits.

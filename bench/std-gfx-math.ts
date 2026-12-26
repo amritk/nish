@@ -131,6 +131,9 @@ export const main = (): i32 => {
     quatIdentity(SPIN, 0)
     quatFromAxis(STEP, 0, 0.0, 1.0, 0.0, angle)
     quatMultiply(SPIN, 0, STEP, 0, SPIN, 0)
+    // Off its length, as a long chain of products leaves a turn, so that the
+    // answer depends on `quatNormalize`.
+    SPIN[3] = SPIN[3] + 0.0625
     if (!lookFrom(Math.sin(heading) * far, 6.0, Math.cos(heading) * far)) {
       return 1
     }
