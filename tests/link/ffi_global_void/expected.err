@@ -1,0 +1,1 @@
+`declare let nothing` is void, and a C variable is a scalar, a `CPtr` or a `declare class`

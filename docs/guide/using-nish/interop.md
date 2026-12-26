@@ -483,11 +483,11 @@ own name. The `.d.ts` gains
 passes a host object short of a function.
 
 The loader passes a function through as it stands when every value crosses
-unchanged (`i32`, `i64`, `f32`, `f64`, an enum, a handle, and a `u8` or `u16`
-argument), and wraps it once, at `load`, when a value needs converting: a `u32`
-or `u64` argument is read unsigned, a `u8` or `u16` result is masked to its
-width (a `u32` or `u64` one wraps as wasm's own conversion to `i32` or `i64`
-makes it), a `boolean` crosses as 0 or 1, and a ranged integer result is
+unchanged (`i32`, `i64`, `f32`, `f64`, an enum, a handle, and a `u8`, `u16`,
+`i8` or `i16` argument), and wraps it once, at `load`, when a value needs
+converting: a `u32` or `u64` argument is read unsigned, a `u8` or `u16` result is
+masked to its width and an `i8` or `i16` one sign-extended from it (a `u32` or
+`u64` one wraps as wasm's own conversion to `i32` or `i64` makes it), a `boolean` crosses as 0 or 1, and a ranged integer result is
 range-checked (`RangeError` naming the function).
 
 `HostHandle<"kind">` names an object the page keeps in its own table: an `i32`
@@ -1268,7 +1268,8 @@ $ $NISH/scripts/build.sh app.ll $NISH/runtime/runtime.c mylib.c -o app
 
 Scalars cross: the integer and float widths (`i32`, `u8`, `u64`, `f64` and
 the rest), `boolean` and `void`. A `u8`, `u16` and `boolean` are C's
-`unsigned char`, `unsigned short` and `_Bool`, and Nish widens them at the call
+`unsigned char`, `unsigned short` and `_Bool`, an `i8` and `i16` are its
+`signed char` and `short`, and Nish widens them at the call
 as the C ABI expects, so `toU8(511)` reaches C as 255. So does a `string` *parameter*, which C reads
 as a NUL-terminated `const char *`:
 
@@ -1780,7 +1781,7 @@ export const main = (): i32 => {
 };
 ```
 
-A field is `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `CPtr`,
+A field is `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `CPtr`,
 `CPtr | null`, or another `declare class`, which is embedded by value as C
 embeds one struct in another. `stamp.at.sec` reads a field of the embedded
 struct in place, and `clock_gettime(1, stamp.at)` hands C its address inside
@@ -1809,7 +1810,7 @@ export const main = (): i32 => {
 A C struct that holds an array, such as OpenSSL's `SHA_CTX` with its
 `unsigned int h[5]`, or Linux's `struct utsname` with its `char` arrays, spells
 that field `Record<integer<0, Hi>, T>`: `T name[Hi + 1]`, laid out inside the
-struct as C lays it out. `T` is `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`
+struct as C lays it out. `T` is `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32`
 or `f64`. Read and write it by index:
 
 <!-- nish:ok -->
@@ -2034,12 +2035,52 @@ wasm32 build without `--profile wasi` has no C library, so `cErrno` is refused
 there. The rules are in
 [`cErrno`](../../reference/language/declarations.md#cerrno-the-errno-a-c-call-left).
 
+### C variables: `declare const` and `declare let`
+
+A variable a C library defines is declared the same way: `declare const` to
+read it, `declare let` to read and write it. The type is written, there is no
+initialiser, and the name is the C symbol:
+
+<!-- nish:ok -->
+```ts
+declare const limit: i32;
+declare let level: i32;
+declare function reload(): void;
+
+export const main = (): i32 => {
+  level = limit;
+  reload();
+  return level;
+};
+```
+
+Each read loads what C holds at that moment, and each assignment stores to it.
+A test does not narrow a C variable, because C may change it before the next
+read, so copy a pointer to a local first: `const held = handle`, then
+`if (held !== null)`. A `char *` variable is a `CPtr`, not a `string`: copy it
+with `readCString`. A `declare class` with fields is the struct itself. Write
+its type with `& CPtr`, `declare const origin: Point & CPtr`, and copy it out
+with `readStruct(origin)`. That call panics on a `NULL` pointer, so it needs a
+build with `--allow-panics`.
+
+A write is refused in a program with threads, because another thread may be
+using the variable: set it through a C function that takes the library's lock.
+A wasm32 module links no C variable, so there each one is refused; declare a
+function that returns the value. C's `errno` is a macro rather than a
+variable, and is read with `cErrno()`. The rules and every refusal are in
+[A C variable](../../reference/language/declarations.md#a-c-variable-declare-const-and-declare-let).
+
+### Sharing one binding between modules
+
 A declared function has no body. One module can bind a library and export
 its functions and opaque classes for the others to import: each module that
 calls one is charged `ffi`, and a `declare class` with fields stays in the
 module that declares it, as
 [A binding exported from one module](../../reference/language/declarations.md#a-binding-exported-from-one-module)
-sets out. A module that imports a binding cannot export it again. Calling C
+sets out. A C variable is exported and imported the same way, but an importer
+only reads it: to change one, export a function that assigns it from the module
+that declares it. A struct variable is not exported. A module that imports a
+binding cannot export it again. Calling C
 has a cost beyond the call: the compiler cannot prove anything about code it
 cannot see, so it drops the optimisation facts (LLVM's `readnone` and
 `willreturn`) it would otherwise give the caller and everything that calls it. The rules are in

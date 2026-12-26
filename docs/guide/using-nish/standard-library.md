@@ -3414,8 +3414,8 @@ page of its own, [Native UI](ui.md). [`nish/ui/app`](#nishuiapp) gives it the wi
 
 Runs a `nish/ui/node` tree in a window, on `nish/gfx`'s frame loop: a `UiApp`
 asks for a frame at the first change, so a program that waits for events sleeps
-until there is one. Your program draws the nodes in its `painter`. See
-[A tree in a window](ui.md#a-tree-in-a-window).
+until there is one. It draws the nodes too, unless your program sets a `painter`
+to do that. See [A tree in a window](ui.md#a-tree-in-a-window).
 
 ## `nish/ui/layout`
 
@@ -3423,6 +3423,14 @@ Where the boxes of that tree go, by the rules of CSS flexbox: `grow`, `shrink`,
 `basis`, wrapping, alignment, margins and limits. `ui.dirty.frame()` runs it, and
 a node then answers `x()`, `y()`, `w()` and `h()`. The page is the same,
 [Native UI](ui.md#where-each-box-goes).
+
+## `nish/ui/paint`, `nish/ui/paint-cpu` and `nish/ui/display-list`
+
+The picture of that tree, which is what a `UiApp` with no `painter` shows. A
+`Paint` makes a `DisplayList` of what the nodes draw and works out which parts
+changed, and a `CpuPainter` draws the list into memory, with no window. A list
+can also hold round corners, gradients, shadows, arcs, images and clips of your
+own. See [Drawing a tree](ui.md#drawing-a-tree).
 
 ## `nish/credential`
 
@@ -3686,6 +3694,7 @@ test vectors. A byte string is a `u8[]`.
 | `nish/crypto/x509-random` | a random P-256 key and certificate serial for `x509`; native only, so a program that imports it does not build for WebAssembly |
 | `nish/crypto/pki-roots` | `pkiLoadSystemRoots()`, the root certificates to trust, parsed: those `SSL_CERT_FILE` and `SSL_CERT_DIR` name when either is set, with no fallback, and otherwise the first system bundle (`pkiSystemBundles()`) and `/etc/ssl/certs`. A block or file it cannot use is counted in `skipped`, never fatal, and only regular files are read; on macOS it reads `/etc/ssl/cert.pem`, not the Keychain, so roots and trust settings added there are missed. Native only |
 | `nish/crypto/pki` | `pkiVerifyServer(chain, hostname, nowMs, store)`, whether a TLS server's chain leads to a root of `pkiTrustStore(roots)` and names the host, as a `PkiResult` of a `code` (`PKI_OK` or a `PKI_ERR_` reason, `pkiReason(code)` its sentence) and the `path`. Checks signatures (ECDSA, Ed25519, RSA and ML-DSA-65), validity, CA and path-length rules, key usages, name constraints and the hostname, never the common name; revocation is not checked. [Verifying TLS certificates](./tls-certificates.md) |
+| `nish/crypto/jwt` | JSON Web Tokens: a `JwtVerifier`'s `verifyString(key, token, now)` checks a token's signature and claims under an HS, RS, ES, EdDSA or ML-DSA-65 key, and `jwtSignString(key, claims)` signs one under an HS, ES256 or EdDSA key; see [JSON Web Tokens](auth.md) |
 | `nish/crypto/sha1` | `sha1(data)`, **not for security**: it is here only because the WebSocket handshake is defined on it |
 
 <!-- allow-panics: calls `std/crypto/base64url.ts` code that keeps panic sites no proof removes yet -->
