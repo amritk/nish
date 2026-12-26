@@ -36657,6 +36657,13 @@ const DECLARED = [
     changelog: "BufferPool.give and giveSecret answer false for a misused give",
     why: "a case new in this change that links nish/net/tls, whose `selectTicket` reads at most `TLS_SERVER_MAX_IDENTITIES` identities (#3963), so its loop has a second condition and the labels and values after it renumber",
   },
+  // `main`'s own omission, not this change's: tests/nish-cmp/mldsa-certificate-chains.js lists the sibling programs.
+  {
+    program: "tests/link/std_postgres_async_reconnect/main.ts",
+    file: "mldsa.ll",
+    changelog: "ML-DSA-65 certificate chains in x509 and pki",
+    why: "std/crypto/x509.ts checks an ML-DSA-65 certificate signature through nish/crypto/mldsa, and this program links it, so it now writes that module",
+  },
   ...["buffer-pool.ll", "bytes.ll", "main.ll", "net_tls_resume_client.ll", "record.ll"].map((file) => ({
     program: "tests/link/net_tls_psk_many/main.ts",
     file,
