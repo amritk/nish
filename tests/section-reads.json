@@ -29956,7 +29956,6 @@
         "std/sound/foley.ts",
         "std/sound/parts.ts",
         "std/testing.ts",
-        "tests/link/gfx_mat4/main.ts",
         "tests/link/gfx_math/main.ts",
         "tests/link/sound_foley/main.ts",
         "tests/link/sound_measure.ts",
