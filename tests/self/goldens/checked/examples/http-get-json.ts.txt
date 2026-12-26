@@ -1972,7 +1972,7 @@ function FetchSyncClient.setProxies(this: FetchSyncClient, httpProxy: string, ht
 function FetchSyncClient.fetch(this: FetchSyncClient, req: HttpRequest): HttpResponse | null -> @nish.FetchSyncClient.fetch [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.FetchSyncClient.drain nish.FetchSyncClient.drop nish.FetchSyncClient.exchange nish.FetchSyncClient.fail nish.FetchSyncClient.refuse nish.HttpClientHop.constructor nish.HttpClientOwn.choose nish.HttpResponse.header nish.httpClientDeadline nish.httpClientIsRedirect nish.httpClientRedirect nish.httpClientTarget
+  calls: nish.FetchSyncClient.drain nish.FetchSyncClient.drop nish.FetchSyncClient.exchange nish.FetchSyncClient.fail nish.FetchSyncClient.refuse nish.HttpClientHop.constructor nish.HttpClientOwn.choose nish.HttpClientOwn.wipe nish.HttpResponse.header nish.httpClientDeadline nish.httpClientIsRedirect nish.httpClientRedirect nish.httpClientTarget
   pointer this: size=224 writesThrough=true captured=true passedTo=nish.FetchSyncClient.drop#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.exchange#0 nish.FetchSyncClient.refuse#0 nish.FetchSyncClient.drain#0
   pointer req: size=40 writesThrough=false captured=false
   stackSites=2 stackLocals=2
@@ -1990,10 +1990,11 @@ function FetchSyncClient.fetch(this: FetchSyncClient, req: HttpRequest): HttpRes
   local +23:13 location: string | null (const)
   callee +23:39 HttpResponse.header -> @nish.HttpResponse.header
   callee +24:66 httpClientIsRedirect -> @nish.httpClientIsRedirect
-  local +27:13 next: Url | null (const)
-  callee +27:32 httpClientRedirect -> @nish.httpClientRedirect
-  callee +29:16 FetchSyncClient.refuse -> @nish.FetchSyncClient.refuse
-  callee +31:7 FetchSyncClient.drain -> @nish.FetchSyncClient.drain
+  callee +27:11 HttpClientOwn.wipe -> @nish.HttpClientOwn.wipe
+  local +31:13 next: Url | null (const)
+  callee +31:32 httpClientRedirect -> @nish.httpClientRedirect
+  callee +33:16 FetchSyncClient.refuse -> @nish.FetchSyncClient.refuse
+  callee +35:7 FetchSyncClient.drain -> @nish.FetchSyncClient.drain
 function FetchSyncClient.close(this: FetchSyncClient): void -> @nish.FetchSyncClient.close [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -30124,11 +30125,11 @@ function readCertificateRequestExtension(r: TlsReader, type: i32, end: i32, view
   local -1:11 schemesLength: i32 (const)
   callee -1:32 tlsWindowLength -> @nish.tlsWindowLength
   callee -1:59 tlsReadU16Vector -> @nish.tlsReadU16Vector
-  callee +1:20 tlsWindowHasU16 -> @nish.tlsWindowHasU16
-  callee +3:9 tlsClientOffersExtension -> @nish.tlsClientOffersExtension
-  callee +3:43 barredFromCertificateRequest -> @nish.barredFromCertificateRequest
-  callee +4:7 tlsFlightRefuseExtension -> @nish.tlsFlightRefuseExtension
-  callee +6:5 tlsReadSkipTo -> @nish.tlsReadSkipTo
+  callee +0:24 tlsWindowHasU16 -> @nish.tlsWindowHasU16
+  callee +7:9 tlsClientOffersExtension -> @nish.tlsClientOffersExtension
+  callee +7:43 barredFromCertificateRequest -> @nish.barredFromCertificateRequest
+  callee +8:7 tlsFlightRefuseExtension -> @nish.tlsFlightRefuseExtension
+  callee +10:5 tlsReadSkipTo -> @nish.tlsReadSkipTo
 function tlsReadServerExtensions(r: TlsReader, view: TlsServerFlightView, message: i32): void -> @nish.tlsReadServerExtensions
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -33901,15 +33902,15 @@ function tlsClientCertificateFromPem(chainPem: string, keyPem: string): TlsClien
   local +0:9 parsed: X509Certificate[] (const)
   callee +0:37 x509ParseChain -> @nish.x509ParseChain
   local +4:9 first: X509Certificate (const)
-  local +8:9 key: Secret<u8[]> | null (const)
-  callee +8:36 x509ParseP256PrivateKey -> @nish.x509ParseP256PrivateKey
-  local +12:9 own: TlsClientCertificate | null (const)
-  callee +12:44 keyIsFor -> @nish.keyIsFor
-  callee +13:7 new TlsClientCertificate -> @nish.TlsClientCertificate.constructor
-  callee +14:9 map<X509Certificate, u8[], (certificate) => ...> -> @nish.map$$X509Certificate$arr.u8$fn.39.nish.tlsClientCertificateFromPem$arrow0
-  callee +18:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +19:24 TlsClientCertificate.sendable -> @nish.TlsClientCertificate.sendable
-  callee +20:5 TlsClientCertificate.wipe -> @nish.TlsClientCertificate.wipe
+  local +5:9 key: Secret<u8[]> | null (const)
+  callee +5:36 x509ParseP256PrivateKey -> @nish.x509ParseP256PrivateKey
+  local +9:9 own: TlsClientCertificate | null (const)
+  callee +9:44 keyIsFor -> @nish.keyIsFor
+  callee +10:7 new TlsClientCertificate -> @nish.TlsClientCertificate.constructor
+  callee +11:9 map<X509Certificate, u8[], (certificate) => ...> -> @nish.map$$X509Certificate$arr.u8$fn.39.nish.tlsClientCertificateFromPem$arrow0
+  callee +15:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +16:24 TlsClientCertificate.sendable -> @nish.TlsClientCertificate.sendable
+  callee +17:5 TlsClientCertificate.wipe -> @nish.TlsClientCertificate.wipe
 function (certificate) => ...(certificate: X509Certificate): u8[] -> @nish.tlsClientCertificateFromPem$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer certificate: size=184 writesThrough=false captured=false

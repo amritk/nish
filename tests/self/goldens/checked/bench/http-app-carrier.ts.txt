@@ -23316,11 +23316,11 @@ function readCertificateRequestExtension(r: TlsReader, type: i32, end: i32, view
   local -1:11 schemesLength: i32 (const)
   callee -1:32 tlsWindowLength -> @nish.tlsWindowLength
   callee -1:59 tlsReadU16Vector -> @nish.tlsReadU16Vector
-  callee +1:20 tlsWindowHasU16 -> @nish.tlsWindowHasU16
-  callee +3:9 tlsClientOffersExtension -> @nish.tlsClientOffersExtension
-  callee +3:43 barredFromCertificateRequest -> @nish.barredFromCertificateRequest
-  callee +4:7 tlsFlightRefuseExtension -> @nish.tlsFlightRefuseExtension
-  callee +6:5 tlsReadSkipTo -> @nish.tlsReadSkipTo
+  callee +0:24 tlsWindowHasU16 -> @nish.tlsWindowHasU16
+  callee +7:9 tlsClientOffersExtension -> @nish.tlsClientOffersExtension
+  callee +7:43 barredFromCertificateRequest -> @nish.barredFromCertificateRequest
+  callee +8:7 tlsFlightRefuseExtension -> @nish.tlsFlightRefuseExtension
+  callee +10:5 tlsReadSkipTo -> @nish.tlsReadSkipTo
 function tlsReadServerExtensions(r: TlsReader, view: TlsServerFlightView, message: i32): void -> @nish.tlsReadServerExtensions
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
