@@ -1,14 +1,15 @@
 # HTTP client
 
-Two modules speak HTTP/1.1 as a client. `nish/net/fetch` is the one a
-program wants: `fetchSync` takes a URL and blocks until the response is in,
-with a timeout on every wait and a cap on every body, and `await fetch(url)`
-does the same without blocking the process, so other tasks run while it waits
-([Fetching without blocking](#fetching-without-blocking)).
-`nish/net/http1-client-codec`, below it, is the protocol alone: it writes a
-request's head and reads the response, bytes in and events out, and opens no
-socket, for a program that runs its own loop. Both are imported like any other
-library module ([`export` and `import`](../../reference/language/declarations.md#export-and-import)).
+Two modules speak HTTP as a client. `nish/net/fetch` is the one a program
+wants, over HTTP/2 or HTTP/1.1 as [the server picks](#http2): `fetchSync`
+takes a URL and blocks until the response is in, with a timeout on every wait
+and a cap on every body, and `await fetch(url)` does the same without blocking
+the process, so other tasks run while it waits ([Fetching without
+blocking](#fetching-without-blocking)). `nish/net/http1-client-codec`, below
+it, is HTTP/1.1 alone: it writes a request's head and reads the response,
+bytes in and events out, and opens no socket, for a program that runs its own
+loop. Both are imported like any other library module ([`export` and
+`import`](../../reference/language/declarations.md#export-and-import)).
 
 ## Fetching a URL
 
@@ -99,11 +100,13 @@ only when nothing is left on it past the response: a server that sends more
 than was asked for, or speaks while the connection sits idle, has it closed,
 and the next fetch opens a new one.
 
-A kept connection the server has closed is seen before the request is sent, and
-the request goes on a fresh one. If the server closes it under the request,
-before a byte of the answer, the request is sent once more on a fresh one for a
-GET, HEAD, OPTIONS, TRACE, PUT or DELETE, never for a POST; a request whose
-answer was cut off part way, or that was never answered, is not sent again.
+A kept connection the server has closed is seen before the request is sent,
+and the request goes on a fresh one. If the server closes it under the
+request, before a byte of the answer, the request is sent once more on a fresh
+one for a GET, HEAD, OPTIONS, TRACE, PUT or DELETE, and for any other method,
+POST included, only when an [HTTP/2](#http2) server says it did not process
+it; a request whose answer was cut off part way, or that was never answered,
+is not sent again.
 
 ## Fetching without blocking
 
@@ -227,7 +230,7 @@ TypeScript uses `fetchSync`.
 | `connectTimeoutMs` | 10,000 | The lookup and the connect, across every address the name has |
 | `readTimeoutMs` | 30,000 | Each wait for the server to send or take a byte |
 | `totalTimeoutMs` | 0 (none) | The whole fetch, redirects and body included |
-| `maxHeaderBytes` | 65,536 | The status line, and the header section |
+| `maxHeaderBytes` | 65,536 | The status line, and the header section, counted the same over HTTP/1.1 and HTTP/2; trailers have as much again. A response may have 256 fields, trailers included |
 | `maxBodyBytes` | 256 MiB | Any body, however it is framed |
 | `followRedirects` | false | Whether a 3xx with a `Location` is followed |
 | `maxRedirects` | 5 | How many hops |
@@ -235,12 +238,15 @@ TypeScript uses `fetchSync`.
 | `useEnvProxy` | true | Whether the proxy variables are read |
 | `rootsPemPath` | null | A PEM file of the roots an https server must chain to, in place of the system's |
 | `distrustSpkiSha256` | null | Keys no certificate of an https server's chain may hold, each the SHA-256 of a subjectPublicKeyInfo |
+| `http2` | true | Whether an https server is [offered HTTP/2](#http2) beside HTTP/1.1 |
 | `decodeContent` | false | Whether a gzip or deflate body is asked for and [decoded](#compressed-responses) |
 | `outbound` | null | The [outbound policy](#fetching-a-url-someone-else-chose) for URLs your program did not choose |
 | `dns` | null | The resolver settings a name is looked up with, a `DnsConfig` as `dnsParseResolvConf` fills it, in place of `/etc/resolv.conf`; `/etc/hosts` is read either way |
 
 A server that sends its body a byte at a time, each inside `readTimeoutMs`,
-holds a fetch until `totalTimeoutMs`: set it when the server is not yours.
+holds a fetch until `totalTimeoutMs`, and so does one that sends HTTP/2 PING
+frames and no answer. `totalTimeoutMs` is off by default: set it when the
+server is not yours.
 The addresses a name has are tried one after another inside
 `connectTimeoutMs`: an address that drops the connection attempt without an
 answer uses up the whole budget, so the addresses after it are not tried and
@@ -280,6 +286,46 @@ that is not 32 bytes fails every https fetch rather than being skipped
 ([Distrusting a key](tls-certificates.md#distrusting-a-key)). A server that does not speak
 TLS, and a body cut off without TLS's `close_notify`, are `HTTP_E_TLS`.
 Revocation is not checked.
+
+### HTTP/2
+
+An https fetch offers the server HTTP/2 and HTTP/1.1, and speaks the one the
+server picks. The response, the options, the errors and the redirects are the
+same over both. Four things you may notice:
+
+- `reason` is `""` over HTTP/2, which has no reason phrase. Decide on `status`.
+- Header names are sent in lower case, and the fields that describe an HTTP/1.1
+  connection (`Connection`, `Keep-Alive`, `Proxy-Connection`, `Upgrade`, and a
+  `TE` other than `trailers`) are left out.
+- A request the server says it did not process is sent once more on a fresh
+  connection, a POST included.
+- A header section, or the trailers, that the server cuts into more than 64
+  frames and one more for every 1,024 bytes of it is refused with
+  `HTTP_E_PROTOCOL`, even under `maxHeaderBytes`. Each frame is checked against
+  the bytes received so far, so small frames first can be refused in a section
+  that would end long enough. HTTP/1.1 has no frames, and so no such limit.
+
+Each fetch is one request on its connection: a `FetchSyncClient` sends the next
+request over the same connection, and `await fetch` opens one for each https
+fetch. An http URL is always fetched over HTTP/1.1. To speak HTTP/1.1 to every
+server, clear the option:
+
+<!-- nish:ok -->
+```ts
+import { HttpOptions, HttpRequest, HttpResponse, fetchSync } from "nish/net/fetch";
+
+export const main = (): i32 => {
+  const options = new HttpOptions();
+  options.http2 = false;
+  const res: HttpResponse | null = fetchSync(new HttpRequest("GET", "https://example.com/"), options);
+  if (res === null) {
+    return 1;
+  }
+  console.log(`${res.status} ${res.reason}`);
+  res.body.readAll(1048576);
+  return 0;
+};
+```
 
 ## Uploading a file
 
