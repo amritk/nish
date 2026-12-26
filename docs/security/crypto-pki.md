@@ -160,7 +160,8 @@ A denied root is dropped wherever it was found, the files included.
 certificate.
 
 The unit and Apple's Security and CoreFoundation frameworks are linked into
-every macOS program that imports `nish/crypto/pki-roots`, even one that calls
+every macOS program that reaches `nish/crypto/pki-roots` or its host module,
+directly or through another module such as `nish/net/fetch`, even one that calls
 only `pkiLoadRoots`, and into no other. An archive built with `--lib static`
 carries the unit but cannot carry the frameworks, so the program that links it
 adds `-framework Security -framework CoreFoundation` itself.
@@ -444,8 +445,8 @@ the file holds it. The two sides are each kept to the safer reading:
   keep the condition. An ignored trust adds no root; it does not remove one the
   file or another domain already gave.
 - A certificate that is not self-issued needs an explicit "trust as root".
-- Settings that cannot be read deny the certificate, and so does a result that
-  is not a number. A setting whose policy cannot be read counts if it denies and
+- Settings that cannot be read deny the certificate, and so does one that is not
+  a dictionary or a result that is not a number. A setting whose policy cannot be read counts if it denies and
   not if it trusts.
 
 **What is left.** When a domain cannot be listed, a certificate's DER cannot be

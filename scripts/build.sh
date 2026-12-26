@@ -711,6 +711,22 @@ for i in ${inputs[@]+"${inputs[@]}"}; do
     *.c) if [ -n "$sqlite_dir" ] && [ "$(cd "$(dirname -- "$i")" && pwd -P)" = "$sqlite_dir" ]; then sqlite_wanted=0; break; fi ;;
   esac
 done
+# Adds the runtime unit $1 beside runtime.c, unless --runtime-from supplies its
+# object. Fails, adding nothing, when the caller named the unit itself.
+side_unit() {
+  local i side
+  for i in ${inputs[@]+"${inputs[@]}"}; do
+    case "$i" in */"$1"|"$1") return 1 ;; esac
+  done
+  if [ -n "$objects_from" ]; then return 0; fi
+  for i in ${inputs[@]+"${inputs[@]}"}; do
+    case "$i" in
+      */runtime.c|runtime.c)
+        side="${i%runtime.c}$1"
+        if [ -f "$side" ]; then inputs+=("$side"); fi ;;
+    esac
+  done
+}
 # The async executor (runtime-async.c) is selected by the IR the same way: a
 # module that declares one of its `nish_async_*` functions -- every program
 # that spawns, awaits a kernel wait or runs an async main does -- gets it
@@ -723,27 +739,12 @@ async_wanted=0
 if [ ${#lls[@]} -gt 0 ] && grep -Eq '^declare [^"]*@nish_async_' "${lls[@]}"; then
   async_wanted=1
 fi
-if [ "$async_wanted" = 1 ]; then
-  for i in ${inputs[@]+"${inputs[@]}"}; do
-    case "$i" in
-      */runtime-async.c|runtime-async.c) async_wanted=0 ;;
-    esac
-  done
-fi
-if [ "$async_wanted" = 1 ] && [ -z "$objects_from" ]; then
-  for i in ${inputs[@]+"${inputs[@]}"}; do
-    case "$i" in
-      */runtime.c|runtime.c)
-        side="${i%runtime.c}runtime-async.c"
-        if [ -f "$side" ]; then inputs+=("$side"); fi ;;
-    esac
-  done
-fi
+if [ "$async_wanted" = 1 ] && ! side_unit runtime-async.c; then async_wanted=0; fi
 # The reader of the macOS trust settings (runtime-keychain.c) is selected by the
-# IR as the executor is: only a macOS build of a program that imports
-# nish/crypto/pki-roots declares `nishpki_trust_read`, so only its link names
-# the two Apple frameworks that unit calls. The host that links a `--lib static`
-# archive names them itself.
+# IR as the executor is: only a macOS build of a program that reaches
+# std/crypto/pki-roots-host, itself or through an import, declares
+# `nishpki_trust_read`, so only its link names the two Apple frameworks that
+# unit calls. The host that links a `--lib static` archive names them itself.
 keychain_wanted=0
 keychain_libs=()
 if [ ${#lls[@]} -gt 0 ] && grep -Eq '^declare [^"]*@nishpki_trust_read\(' "${lls[@]}"; then
@@ -752,22 +753,7 @@ if [ ${#lls[@]} -gt 0 ] && grep -Eq '^declare [^"]*@nishpki_trust_read\(' "${lls
     keychain_libs=(-framework Security -framework CoreFoundation)
   fi
 fi
-if [ "$keychain_wanted" = 1 ]; then
-  for i in ${inputs[@]+"${inputs[@]}"}; do
-    case "$i" in
-      */runtime-keychain.c|runtime-keychain.c) keychain_wanted=0 ;;
-    esac
-  done
-fi
-if [ "$keychain_wanted" = 1 ] && [ -z "$objects_from" ]; then
-  for i in ${inputs[@]+"${inputs[@]}"}; do
-    case "$i" in
-      */runtime.c|runtime.c)
-        side="${i%runtime.c}runtime-keychain.c"
-        if [ -f "$side" ]; then inputs+=("$side"); fi ;;
-    esac
-  done
-fi
+if [ "$keychain_wanted" = 1 ] && ! side_unit runtime-keychain.c; then keychain_wanted=0; fi
 # The graphics shim (runtime/gfx/) is selected by the IR the same way: a module
 # that declares one of its `nishgfx_*` functions gets runtime/gfx/'s units
 # compiled and linked against SDL3 and wgpu-native (`gfx_objects`). Any other
@@ -1427,14 +1413,13 @@ if [ -n "$objects_from" ]; then
   for unit in runtime.c $halves; do
     objects+=("$objects_from/${unit%.c}.o")
   done
-  if [ "$async_wanted" = 1 ]; then
-    [ -f "$objects_from/runtime-async.o" ] || { echo "error: --runtime-from: $objects_from/runtime-async.o is missing" >&2; exit 2; }
-    objects+=("$objects_from/runtime-async.o")
-  fi
-  if [ "$keychain_wanted" = 1 ]; then
-    [ -f "$objects_from/runtime-keychain.o" ] || { echo "error: --runtime-from: $objects_from/runtime-keychain.o is missing" >&2; exit 2; }
-    objects+=("$objects_from/runtime-keychain.o")
-  fi
+  wanted_units=""
+  if [ "$async_wanted" = 1 ]; then wanted_units="runtime-async"; fi
+  if [ "$keychain_wanted" = 1 ]; then wanted_units="$wanted_units runtime-keychain"; fi
+  for unit in $wanted_units; do
+    [ -f "$objects_from/$unit.o" ] || { echo "error: --runtime-from: $objects_from/$unit.o is missing" >&2; exit 2; }
+    objects+=("$objects_from/$unit.o")
+  done
   inputs=("${objects[@]}")
   # clang runs dsymutil itself when one command compiles and links with -g on
   # macOS; a link of objects does not, so it is run here, while the program's

@@ -9542,31 +9542,62 @@ export const stdJsonRecoverSections = async () => {
           ].join("\n")
         )
         const openssl = (...args) => spawnSync("openssl", args, options)
+        const makeKey = (name) =>
+          openssl("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", `${name}.key`)
         const made = authorities.flatMap((ca) => [
-          openssl("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", `${ca}.key`),
+          makeKey(ca),
           openssl(
-            ...["req", "-x509", "-new", "-sha256", "-config", "pki.cnf", "-extensions", "ca", "-days", "2"],
-            ...["-key", `${ca}.key`, "-out", `${ca}.pem`, "-subj", `/CN=nish trust test ${ca} ${process.pid}`]
+            "req",
+            "-x509",
+            "-new",
+            "-sha256",
+            "-config",
+            "pki.cnf",
+            "-extensions",
+            "ca",
+            "-days",
+            "2",
+            "-key",
+            `${ca}.key`,
+            "-out",
+            `${ca}.pem`,
+            "-subj",
+            `/CN=nish trust test ${ca} ${process.pid}`
           ),
-          openssl("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", `${ca}-leaf.key`),
+          makeKey(`${ca}-leaf`),
           openssl(
-            ...["req", "-new", "-sha256", "-config", "pki.cnf", "-key", `${ca}-leaf.key`],
-            ...["-out", `${ca}-leaf.csr`, "-subj", "/CN=localhost"]
+            "req",
+            "-new",
+            "-sha256",
+            "-config",
+            "pki.cnf",
+            "-key",
+            `${ca}-leaf.key`,
+            "-out",
+            `${ca}-leaf.csr`,
+            "-subj",
+            "/CN=localhost"
           ),
           openssl(
-            ...[
-              "x509",
-              "-req",
-              "-sha256",
-              "-in",
-              `${ca}-leaf.csr`,
-              "-CA",
-              `${ca}.pem`,
-              "-CAkey",
-              `${ca}.key`,
-            ],
-            ...["-set_serial", "2", "-days", "1", "-extfile", "pki.cnf", "-extensions", "leaf"],
-            ...["-out", `${ca}-leaf.pem`]
+            "x509",
+            "-req",
+            "-sha256",
+            "-in",
+            `${ca}-leaf.csr`,
+            "-CA",
+            `${ca}.pem`,
+            "-CAkey",
+            `${ca}.key`,
+            "-set_serial",
+            "2",
+            "-days",
+            "1",
+            "-extfile",
+            "pki.cnf",
+            "-extensions",
+            "leaf",
+            "-out",
+            `${ca}-leaf.pem`
           ),
         ])
         check(

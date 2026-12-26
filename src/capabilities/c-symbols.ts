@@ -127,9 +127,11 @@ export const isCLibrarySymbol = (name: string): boolean =>
   name === "CFDataGetBytePtr" ||
   name === "CFDataGetLength" ||
   name === "CFDictionaryContainsKey" ||
+  name === "CFDictionaryGetTypeID" ||
   name === "CFDictionaryGetValue" ||
   name === "CFEqual" ||
   name === "CFGetTypeID" ||
+  name === "CFNumberGetTypeID" ||
   name === "CFNumberGetValue" ||
   name === "CFRelease" ||
   name === "SecCertificateCopyData" ||

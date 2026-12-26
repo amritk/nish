@@ -62,18 +62,20 @@ and from the Keychain's trust settings: the system's, the administrator's and
 the user's. A root that `security add-trusted-cert` or a configuration profile
 trusts for TLS is trusted here too, and one that any of the three denies is
 not, even when the file holds it. Set either variable and the Keychain is not
-read at all. Settings that macOS does not give are counted in the store's
-`skipped`, and a root denied there is not dropped.
+read at all. When macOS cannot list one of the three, the store counts it in
+`skipped`, and a root denied only there is not dropped. When it lists a
+certificate but cannot read its settings, that certificate is denied.
 
 Two kinds of setting are simplified. A trust limited to one application, host
 name or key usage is ignored: it adds no root, and it removes none that the file
-already holds. A deny limited in the same way denies the root for everything. Only roots are looked up: a deny
-on an intermediate or on a server's own certificate has no effect here, so name
-its key with `pkiDistrustSpki`, below.
+already holds. A deny limited in the same way denies the root for everything.
+Only roots are looked up: a deny on an intermediate or on a server's own
+certificate has no effect here, so name its key with `pkiDistrustSpki`, below.
 
-On macOS and Windows a program that imports `nish/crypto/pki-roots` reports the
-`ffi` capability, because it asks the system for the roots. A macOS program that
-links a Nish library built with `--lib static` which imports the module adds
+On macOS and Windows a program that imports `nish/crypto/pki-roots`, or a module
+that does, such as `nish/net/fetch`, reports the `ffi` capability, because it
+asks the system for the roots. A macOS program that links a Nish library built
+with `--lib static` which imports one of them adds
 `-framework Security -framework CoreFoundation` to its own link.
 
 ## Distrusting a key

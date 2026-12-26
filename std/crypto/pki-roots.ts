@@ -197,17 +197,17 @@ const pkiRootsHex = (bytes: u8[]): string => {
 
 /** Keeps `der` as a root when it parses, is not denied, is new, and the cap has room; counts it skipped otherwise, or passes over one already kept. */
 const pkiRootsKeep = (load: PkiRootsLoad, der: u8[]): void => {
-  const cert: X509Certificate | null = x509ParseCertificate(der)
-  if (cert === null) {
-    pkiRootsSkip(load)
-    return
-  }
   const key: string = pkiRootsHex(der)
   if (load.denied.has(key)) {
     pkiRootsSkip(load)
     return
   }
   if (load.seen.has(key)) {
+    return
+  }
+  const cert: X509Certificate | null = x509ParseCertificate(der)
+  if (cert === null) {
+    pkiRootsSkip(load)
     return
   }
   if (toI32(load.out.roots.length) >= PKI_ROOTS_MAX_ROOTS) {

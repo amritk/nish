@@ -19,7 +19,8 @@ import { PkiRootsStore } from "nish/crypto/pki-roots-records"
 /**
  * Where `path` leads when that is a regular file, or `null`: a missing path,
  * a directory, and a FIFO or device, whose `open` could wait forever or whose
- * read never ends, are not a file of roots (PKI-R2).
+ * read never ends, are not a file of roots (PKI-R2). The same check as
+ * `pki-roots-host.darwin.ts`: a fix to one belongs in both.
  *
  * @param path The path to resolve, as given; symbolic links are followed.
  * @returns The resolved path when it is a regular file, or `null`.

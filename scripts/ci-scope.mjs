@@ -474,6 +474,7 @@ export const LANES = [
       "std/crypto/pki-roots-records.ts",
       "runtime/runtime-keychain.c",
       "src/checker/std-modules.ts",
+      "src/codegen/target.ts",
       "src/driver/compilation.ts",
       "src/driver/run-cache.ts",
       "scripts/build.sh",

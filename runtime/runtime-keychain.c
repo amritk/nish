@@ -36,7 +36,7 @@ static int nishpki_policy_is_ssl(CFTypeRef policy) {
   CFDictionaryRef props = SecPolicyCopyProperties((SecPolicyRef)policy);
   if (props == NULL) return -1;
   CFTypeRef oid = CFDictionaryGetValue(props, kSecPolicyOid);
-  int ssl = oid != NULL && CFEqual(oid, kSecPolicyAppleSSL);
+  int ssl = oid == NULL ? -1 : CFEqual(oid, kSecPolicyAppleSSL) != 0;
   CFRelease(props);
   return ssl;
 }
@@ -56,8 +56,8 @@ static int nishpki_self_issued(SecCertificateRef cert) {
    is, one application's or one host name's included, and wins over a trust in
    the same list; a trust counts only when nothing narrows it, because the
    caller's list of roots has nowhere to keep the condition. What cannot be
-   read counts against the certificate: settings or a result as a deny, and a
-   policy as one that covers TLS for a deny and not for a trust. */
+   read counts against the certificate: settings, one of them or a result as a
+   deny, and a policy as one that covers TLS for a deny and not for a trust. */
 static int nishpki_verdict(SecCertificateRef cert, SecTrustSettingsDomain domain) {
   CFArrayRef settings = NULL;
   OSStatus err = SecTrustSettingsCopyTrustSettings(cert, domain, &settings);
@@ -70,13 +70,19 @@ static int nishpki_verdict(SecCertificateRef cert, SecTrustSettingsDomain domain
   int verdict =
       count == 0 && anchor == kSecTrustSettingsResultTrustRoot ? NISHPKI_TRUSTED : NISHPKI_SILENT;
   for (CFIndex i = 0; i < count; i++) {
-    CFDictionaryRef one = (CFDictionaryRef)CFArrayGetValueAtIndex(settings, i);
+    CFTypeRef entry = CFArrayGetValueAtIndex(settings, i);
+    if (entry == NULL || CFGetTypeID(entry) != CFDictionaryGetTypeID()) {
+      verdict = NISHPKI_DENIED;
+      break;
+    }
+    CFDictionaryRef one = (CFDictionaryRef)entry;
     int ssl = nishpki_policy_is_ssl(CFDictionaryGetValue(one, kSecTrustSettingsPolicy));
     if (ssl == 0) continue;
     /* A setting with no result is TrustRoot. */
     int32_t result = kSecTrustSettingsResultTrustRoot;
-    CFNumberRef number = (CFNumberRef)CFDictionaryGetValue(one, kSecTrustSettingsResult);
-    if (number != NULL && !CFNumberGetValue(number, kCFNumberSInt32Type, &result)) {
+    CFTypeRef number = CFDictionaryGetValue(one, kSecTrustSettingsResult);
+    if (number != NULL && (CFGetTypeID(number) != CFNumberGetTypeID() ||
+                           !CFNumberGetValue((CFNumberRef)number, kCFNumberSInt32Type, &result))) {
       result = kSecTrustSettingsResultDeny;
     }
     if (result == kSecTrustSettingsResultDeny) {
