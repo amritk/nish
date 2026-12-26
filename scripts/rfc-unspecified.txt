@@ -71,7 +71,6 @@ std/json-format.ts RFC5321
 std/json-format.ts RFC5322
 std/json-format.ts RFC6570
 std/json-number.ts RFC8259
-std/json-pointer.ts RFC6901
 std/json-tokenizer.ts RFC3629
 std/json-tokenizer.ts RFC8259
 std/json-typed.ts RFC7396
