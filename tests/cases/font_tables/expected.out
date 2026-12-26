@@ -1,0 +1,46 @@
+past the last segment: 1=0 2=3 4=5 9=0
+past the last group: 1=0 2=1 4=3 9=0
+the first of two wide maps: 1=0 2=1 4=3 9=0
+the first of two narrow maps: 1=0 2=3 4=5 9=0
+a narrow map after a wide one: 1=0 2=7 4=9 9=0
+a wide map after a narrow one: 1=0 2=7 4=9 9=0
+a glyph past 65535: 3
+a listed glyph that is missing: 6 0 7
+glyphs the font has not got: 19 0 0
+a character after the last there is: 0
+glyphs of a wide map it has not got: 19 0 0
+coverage of ranges: 0/0 11/0 11/0 11/0 0/0 0/0
+coverage of format 3: 0/0 0/0 0/0 0/0 0/0 0/0
+a glyph that is not covered: 0/0 0/0 11/0 0/0 0/0 0/0
+past the last glyph covered: 0/0 0/0 11/0 0/0 0/0 0/0
+classes by glyph: 11/11 11/11 21/12 21/12 11/11 11/11
+numbers that no glyph has: 11 0 0
+classes by range: 11/11 21/12 21/12 21/12 11/11 11/11
+classes of format 3: 11/11 11/11 11/11 11/11 11/11 11/11
+a class there is no row or column for: 11/11 0/0 0/0 0/0 11/11 11/11
+more covered than there are sets: 0/30 0/40 0/50 0/60 0/70 0/90
+past the last pair: 0/0 0/0 0/50 0/0 0/0 0/0
+values in front of the advance: 0/0 0/40 0/0 0/0 0/0 0/0
+values with no advance: 0/0 0/0 0/0 0/0 0/0 0/0
+values for the second glyph: 0/0 0/40 0/50 0/0 0/0 0/0
+classes with values for the second glyph: 11/11 21/12 21/12 21/12 11/11 11/11
+a set for each glyph of a range: 0/0 40/0 50/0 60/0 0/0 0/0
+the first subtable that has the pair: 0/0 0/40 0/50 0/0 0/0 0/0
+a class of the left that is cut: 40/11
+a class of the right that is cut: 11/50
+a coverage range that is cut: 0/0 0/0 0/0 0/0 0/0 0/0
+a covered glyph that is cut: 0 0
+a row that is too long: font: malformed GPOS table
+a script that is not read: 0/0 0/0 0/0 0/0 0/0 0/0
+the script for the others: 0/0 0/40 0/0 0/0 0/0 0/0
+Latin before the others: 0/0 0/40 0/0 0/0 0/0 0/0
+Latin after the others: 0/0 0/40 0/0 0/0 0/0 0/0
+a kern table that is too short: font: malformed kern table
+past the last pair of a kern table: 0/0 0/40 0/0 0/0 0/0 0/0
+two kern tables: 0/0 0/59536 0/0 0/0 0/0 0/0
+kern beside GPOS: 0/0 0/40 0/0 0/0 0/0 0/0
+the glyph after the last: font: malformed glyph
+no bearing: 4 from 100
+a point of a composite in a composite: 12 from 110: 500,400
+past the points of a glyph after a larger one: 4 from 100: 0,0 false, 0,0 false, ends 4 0 0
+a flag for more points than there are: 4 from 0
