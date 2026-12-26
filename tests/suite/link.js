@@ -9491,7 +9491,8 @@ export const stdJsonRecoverSections = async () => {
 
   // PKI-R7 against the real thing: a root the machine's administrator trusts is
   // trusted by a fetch, and one it denies is not. The change is made in the
-  // admin domain, because one in the user domain asks on the screen, and the
+  // admin domain, because one in the user domain asks on the screen, and root
+  // changes the admin domain on CI's runners without being asked. The
   // certificates go into the System keychain, because the admin domain lists
   // only those it finds there. Both are the whole machine's, so it runs only
   // where NISH_TRUST_SETTINGS_TEST says the machine is a throwaway one: CI's
@@ -9505,13 +9506,11 @@ export const stdJsonRecoverSections = async () => {
       const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "nish-trust-")))
       const file = (name) => path.join(home, name)
       const systemKeychain = "/Library/Keychains/System.keychain"
-      const right = "com.apple.trust-settings.admin"
       const env = { ...process.env }
       delete env.SSL_CERT_FILE
       delete env.SSL_CERT_DIR
       const options = { cwd: home, env, encoding: "utf8", timeout: 60000 }
-      const sudo = (args, extra = {}) =>
-        spawnSync("sudo", ["-n", "/usr/bin/security", ...args], { ...options, ...extra })
+      const sudo = (args) => spawnSync("sudo", ["-n", "/usr/bin/security", ...args], options)
       const failed = (runs) =>
         runs
           .filter((r) => r.status !== 0)
@@ -9521,7 +9520,6 @@ export const stdJsonRecoverSections = async () => {
         sudo(["add-trusted-cert", "-d", "-r", result, "-k", systemKeychain, file(`${ca}.pem`)])
       const authorities = ["good", "bad"]
       let server = null
-      let rule = null
       try {
         // A configuration file rather than `-addext`, which not every LibreSSL has.
         fs.writeFileSync(
@@ -9660,16 +9658,6 @@ export const stdJsonRecoverSections = async () => {
 
         fetches("neither root is trusted before a setting says so", [refused, refused, "kept", "kept"])
 
-        // The change would ask for a password on the screen, sudo or not, until
-        // the right allows it. The rule it had is put back below.
-        rule = sudo(["authorizationdb", "read", right])
-        const allowed = sudo(["authorizationdb", "write", right, "allow"])
-        check(
-          "keychain-roots: the admin trust settings can be changed without a prompt",
-          rule.status === 0 && allowed.status === 0,
-          failed([rule, allowed])
-        )
-
         const trusted = authorities.map((ca) => trust(ca, "trustRoot"))
         check(
           "keychain-roots: security trusts both roots",
@@ -9698,9 +9686,6 @@ export const stdJsonRecoverSections = async () => {
           sudo(["remove-trusted-cert", "-d", file(`${ca}.pem`)])
           const sha1 = new crypto.X509Certificate(fs.readFileSync(file(`${ca}.pem`))).fingerprint
           sudo(["delete-certificate", "-Z", sha1.replaceAll(":", ""), systemKeychain])
-        }
-        if (rule !== null && rule.status === 0) {
-          sudo(["authorizationdb", "write", right], { input: rule.stdout })
         }
         fs.rmSync(home, { recursive: true, force: true })
       }
