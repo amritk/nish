@@ -10852,11 +10852,13 @@ A second name for the *array* counts as the array
 `ps.push(...)`. The names followed are the ones a function's own body gives: a
 `const`, a `let` or an assignment (`qs = ps`, `o.ps = ps`), either side of
 `c ? ps : os` or `m ?? os`, a field (`const qs = this.ps`), a destructured
-field, the variable of a `for (const row of grid)`, and two reads of one array
+field, the variable of a `for (const row of grid)`, an array stored in an array of
+arrays (`grid[0] = ps`, or `push`, `fill` or `set`), and two reads of one array
 of arrays, whose slots are taken to be one array. When `a` and `b` name one
 object, `a.ps` and `b.ps` are one array. Two parameters with one element type
 are taken to be one array as well, since a caller may pass the same one twice
-(`reject_arr_ref_alias_params`). Arrays that nothing in the function joins stay
+(`reject_arr_ref_alias_params`), and so is a slot of a parameter that is an
+array of arrays (`reject_arr_ref_alias_grid_params`). Arrays that nothing in the function joins stay
 apart (`arr_ref_unrelated`).
 
 The rule rejects some programs that would have been safe — a call is taken to
@@ -10873,9 +10875,9 @@ call handed an object that holds the array. A field store into the element
 is safe whichever way (`tests/cases/cg_sec_element_store_moves`); a held
 reference read afterwards is not yet refused
 ([codegen.md](security/codegen.md), CG-15). Nor is a second name the body does
-not show: an array a call returns, one stored by a constructor, an object or
-array literal or a callee, and one reached through two object parameters
-(CG-18).
+not show: an array a call returns or hands to a callback, one stored by a
+constructor, an object or array literal or a callee, and one that `this` or an
+object parameter holds and another parameter may also name (CG-18).
 
 ### Fixed-length array fields are stored inline
 

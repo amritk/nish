@@ -54,10 +54,24 @@ const boxes = (): i32 => {
   return r.a + right.ps.length;
 };
 
+const firstOf = (p: P, ps: P[]): i32 => p.a + ps.length;
+
+/** A call handed one of two arrays does not make the two one array. */
+const chosen = (): i32 => {
+  const ps: P[] = [{ a: 9 }];
+  const qs: P[] = [];
+  const os: P[] = [{ a: 1 }];
+  const sum = firstOf(os[0], ps.length > 1 ? ps : qs);
+  const r = ps[0];
+  qs.push({ a: 10 });
+  return r.a + qs.length + sum;
+};
+
 export const main = (): i32 => {
   console.log(`${locals()}`);
   console.log(`${shadowed()}`);
   console.log(`${collect([{ a: 6 }])}`);
   console.log(`${boxes()}`);
+  console.log(`${chosen()}`);
   return 0;
 };
