@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 43c2e5c0ea5f7c7bb8a9b8875c5eddfef606cf0d6eee7b4aab1c043c99640897
+// vector-contract-sha256: dfe4a8444f959a26470c6ad0df045979d9eb1d8259462ce99ddbca2ad2975f78
 
 import { Suite } from "nish/testing";
 import { isDate, isDateTime, isTime } from "nish/json-format";
@@ -600,6 +600,26 @@ const clause_D_OVER_12 = (t: Suite): boolean => t.eqBool("[D-OVER-12] one day pa
  *   follows:
  */
 const clause_D_LEAP_2020 = (t: Suite): boolean => t.eqBool("[D-LEAP-2020] 29 February of 2020, a multiple of 4 (R-MDAY-MAX)", isDate("2020-02-29"), true);
+
+/**
+ * 29 February of 2016, a multiple of 4 and not of 5
+ *
+ * R-MDAY-MAX — RFC 3339 §5.7, DEFINITION:
+ *   The grammar element date-mday represents the day number within the
+ *   current month. The maximum value varies based on the month and year as
+ *   follows:
+ */
+const clause_D_LEAP_2016 = (t: Suite): boolean => t.eqBool("[D-LEAP-2016] 29 February of 2016, a multiple of 4 and not of 5 (R-MDAY-MAX)", isDate("2016-02-29"), true);
+
+/**
+ * 29 February of 2015, a multiple of 5 and not of 4
+ *
+ * R-MDAY-MAX — RFC 3339 §5.7, DEFINITION:
+ *   The grammar element date-mday represents the day number within the
+ *   current month. The maximum value varies based on the month and year as
+ *   follows:
+ */
+const clause_D_LEAP_2015 = (t: Suite): boolean => t.eqBool("[D-LEAP-2015] 29 February of 2015, a multiple of 5 and not of 4 (R-MDAY-MAX)", isDate("2015-02-29"), false);
 
 /**
  * 29 February of 2000, a multiple of 400
@@ -2726,6 +2746,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_D_MAX_12(t) ? "1" : "0"}`;
   ran = `${ran}${clause_D_OVER_12(t) ? "1" : "0"}`;
   ran = `${ran}${clause_D_LEAP_2020(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_D_LEAP_2016(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_D_LEAP_2015(t) ? "1" : "0"}`;
   ran = `${ran}${clause_D_LEAP_2000(t) ? "1" : "0"}`;
   ran = `${ran}${clause_D_LEAP_1900(t) ? "1" : "0"}`;
   ran = `${ran}${clause_D_LEAP_2100(t) ? "1" : "0"}`;

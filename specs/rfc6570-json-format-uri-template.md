@@ -275,6 +275,10 @@ row holds U+007F to U+009F: a contract cannot write a control character.
 | PCT-G-FIRST | `isUriTemplate("%G2")` | `false` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"%G2"'` | a percent sign without two hexadecimal digits after it |
 | PCT-BRACE | `isUriTemplate("%{a}")` | `false` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"%{a}"'` | a percent sign without two hexadecimal digits after it |
 | PCT-BRACE-ONE | `isUriTemplate("%2{a}")` | `false` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"%2{a}"'` | a percent sign without two hexadecimal digits after it |
+| PCT-THEN-QUOTE | `isUriTemplate("%41\u0027")` | `false` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"%41\u0027"'` | a character no literal has, right after a percent-encoding |
+| PCT-THEN-SPACE | `isUriTemplate("%41 b")` | `false` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"%41 b"'` | a character no literal has, right after a percent-encoding |
+| PCT-THEN-PCT | `isUriTemplate("%41%")` | `false` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"%41%"'` | a character no literal has, right after a percent-encoding |
+| PCT-THEN-OPEN | `isUriTemplate("%41{")` | `false` | R-LITERALS | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"%41{"'` | a character no literal has, right after a percent-encoding |
 | EXPR-EMPTY | `isUriTemplate("{}")` | `false` | R-EXPRESSION | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"{}"'` | no variable |
 | EXPR-OPEN | `isUriTemplate("{a")` | `false` | R-EXPRESSION | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"{a"'` | no closing brace |
 | EXPR-OPEN-ALONE | `isUriTemplate("{")` | `false` | R-EXPRESSION | `python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '"{"'` | an opening brace alone |
@@ -427,6 +431,7 @@ a'b
 a\b
 a`b
 a|b
+%41'
 {|var}
 {|}
 {a|}

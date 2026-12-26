@@ -4,7 +4,7 @@
   "source": {
     "title": "RFC 3339 Date and Time Formats for nish/json-format",
     "main": "rfc3339-json-format-date-time",
-    "sha256": "b2a02817176a7f7a323c1cd95e5cfe2259e2b64b99a7c47833bdcbc38b6bf6cd"
+    "sha256": "14976907824b1fbbb33e284839dc9e0e46a33f7a1cefa7a708a953ced9f6300c"
   },
   "sources": [
     {
@@ -1099,6 +1099,44 @@
       ],
       "expect": {
         "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-LEAP-2016",
+      "title": "29 February of 2016, a multiple of 4 and not of 5",
+      "covers": ["R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2016-02-29\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2016-02-29"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "D-LEAP-2015",
+      "title": "29 February of 2015, a multiple of 5 and not of 4",
+      "covers": ["R-MDAY-MAX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '\"2015-02-29\"'"
+      },
+      "section": "6",
+      "call": "isDate",
+      "args": [
+        {
+          "str": "2015-02-29"
+        }
+      ],
+      "expect": {
+        "bool": false
       }
     },
     {

@@ -113,6 +113,17 @@ isIriReference MUST answer true when the whole string matches the
 {: #R-FRAGMENT gi="blockquote"}
 
 
+> The following rules are the same as those in [RFC3986]:
+> {{Section 2.2 of RFC3987}}
+{: #R-SAME gi="blockquote"}
+
+
+Those rules are `scheme`, `port`, `IP-literal`, `IPvFuture`, `IPv6address`,
+`h16`, `ls32`, `IPv4address`, `dec-octet`, `pct-encoded` and `sub-delims`, with
+the sets built from them, so an ASCII string MUST be answered as the `URI` or
+`URI-reference` rule of RFC 3986 answers it.
+{: #R-ASCII-SAME}
+
 A scheme, a port and an IP literal have no character past ASCII: such a
 character there MUST be answered false.
 {: #R-ASCII-PARTS}
@@ -133,7 +144,8 @@ forall (a: string /* 0..20 "abyzABYZ0189-._~" */) => isIri("s://" + a + "@" + a 
 The rows marked with a section are RFC 3987's own examples, whose `&#x…;`
 stands for one character. The rows of ranges are the two ends of each range and
 the characters next to them, but for U+007F to U+009F: a contract cannot write a
-control character. Every row's source is a reference written from
+control character. The rows named `SAME` are the ASCII rows of
+rfc3986-json-format-uri.md, asked of these two functions. Every row's source is a reference written from
 Section 2.2, which also maps each accepted string to a URI as Section 3.1 does and
 checks that RFC 3986's grammar accepts it.
 
@@ -369,6 +381,257 @@ checks that RFC 3986's grammar accepts it.
 | I-USER-10FFFD | `isIri("s://a􏿽b@h")` | `false` | R-IPRIVATE, R-USERINFO | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a􏿽b@h"'` | U+10FFFD in the userinfo |
 | R-QUERY-10FFFD | `isIriReference("?a􏿽b")` | `true` | R-IPRIVATE, R-QUERY | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"?a􏿽b"'` | U+10FFFD in a relative reference's query |
 | R-PATH-10FFFD | `isIriReference("a􏿽b")` | `false` | R-IPRIVATE, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a􏿽b"'` | U+10FFFD in a relative path |
+| I-SAME-EXAMPLE-1 | `isIri("ftp://ftp.is.co.za/rfc/rfc1808.txt")` | `true` | R-ASCII-SAME, R-IRI, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"ftp://ftp.is.co.za/rfc/rfc1808.txt"'` | RFC 3986 §1.1.2: the ftp example |
+| R-SAME-EXAMPLE-1 | `isIriReference("ftp://ftp.is.co.za/rfc/rfc1808.txt")` | `true` | R-ASCII-SAME, R-REFERENCE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"ftp://ftp.is.co.za/rfc/rfc1808.txt"'` | RFC 3986 §1.1.2: the ftp example as a reference |
+| I-SAME-EXAMPLE-2 | `isIri("http://www.ietf.org/rfc/rfc2396.txt")` | `true` | R-ASCII-SAME, R-IRI, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://www.ietf.org/rfc/rfc2396.txt"'` | RFC 3986 §1.1.2: the http example |
+| R-SAME-EXAMPLE-2 | `isIriReference("http://www.ietf.org/rfc/rfc2396.txt")` | `true` | R-ASCII-SAME, R-REFERENCE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"http://www.ietf.org/rfc/rfc2396.txt"'` | RFC 3986 §1.1.2: the http example as a reference |
+| I-SAME-EXAMPLE-3 | `isIri("ldap://[2001:db8::7]/c=GB?objectClass?one")` | `true` | R-ASCII-SAME, R-IRI, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"ldap://[2001:db8::7]/c=GB?objectClass?one"'` | RFC 3986 §1.1.2: the ldap example |
+| R-SAME-EXAMPLE-3 | `isIriReference("ldap://[2001:db8::7]/c=GB?objectClass?one")` | `true` | R-ASCII-SAME, R-REFERENCE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"ldap://[2001:db8::7]/c=GB?objectClass?one"'` | RFC 3986 §1.1.2: the ldap example as a reference |
+| I-SAME-EXAMPLE-4 | `isIri("mailto:John.Doe@example.com")` | `true` | R-ASCII-SAME, R-IRI, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"mailto:John.Doe@example.com"'` | RFC 3986 §1.1.2: the mailto example |
+| R-SAME-EXAMPLE-4 | `isIriReference("mailto:John.Doe@example.com")` | `true` | R-ASCII-SAME, R-REFERENCE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"mailto:John.Doe@example.com"'` | RFC 3986 §1.1.2: the mailto example as a reference |
+| I-SAME-EXAMPLE-5 | `isIri("news:comp.infosystems.www.servers.unix")` | `true` | R-ASCII-SAME, R-IRI, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"news:comp.infosystems.www.servers.unix"'` | RFC 3986 §1.1.2: the news example |
+| R-SAME-EXAMPLE-5 | `isIriReference("news:comp.infosystems.www.servers.unix")` | `true` | R-ASCII-SAME, R-REFERENCE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"news:comp.infosystems.www.servers.unix"'` | RFC 3986 §1.1.2: the news example as a reference |
+| I-SAME-EXAMPLE-6 | `isIri("tel:+1-816-555-1212")` | `true` | R-ASCII-SAME, R-IRI, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"tel:+1-816-555-1212"'` | RFC 3986 §1.1.2: the tel example |
+| R-SAME-EXAMPLE-6 | `isIriReference("tel:+1-816-555-1212")` | `true` | R-ASCII-SAME, R-REFERENCE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"tel:+1-816-555-1212"'` | RFC 3986 §1.1.2: the tel example as a reference |
+| I-SAME-EXAMPLE-7 | `isIri("telnet://192.0.2.16:80/")` | `true` | R-ASCII-SAME, R-IRI, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"telnet://192.0.2.16:80/"'` | RFC 3986 §1.1.2: the telnet example |
+| R-SAME-EXAMPLE-7 | `isIriReference("telnet://192.0.2.16:80/")` | `true` | R-ASCII-SAME, R-REFERENCE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"telnet://192.0.2.16:80/"'` | RFC 3986 §1.1.2: the telnet example as a reference |
+| I-SAME-EXAMPLE-8 | `isIri("urn:oasis:names:specification:docbook:dtd:xml:4.1.2")` | `true` | R-ASCII-SAME, R-IRI, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"urn:oasis:names:specification:docbook:dtd:xml:4.1.2"'` | RFC 3986 §1.1.2: the urn example |
+| R-SAME-EXAMPLE-8 | `isIriReference("urn:oasis:names:specification:docbook:dtd:xml:4.1.2")` | `true` | R-ASCII-SAME, R-REFERENCE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"urn:oasis:names:specification:docbook:dtd:xml:4.1.2"'` | RFC 3986 §1.1.2: the urn example as a reference |
+| I-SAME-SECTION-3 | `isIri("foo://example.com:8042/over/there?name=ferret#nose")` | `true` | R-ASCII-SAME, R-IRI, R-AUTHORITY, R-QUERY, R-FRAGMENT | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"foo://example.com:8042/over/there?name=ferret#nose"'` | RFC 3986 §3: every component |
+| I-SAME-SECTION-3-URN | `isIri("urn:example:animal:ferret:nose")` | `true` | R-ASCII-SAME, R-IRI | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"urn:example:animal:ferret:nose"'` | RFC 3986 §3: a scheme and a path |
+| R-SAME-RESOLVE-01 | `isIriReference("g")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"g"'` | RFC 3986 §5.4.1: a relative reference, number 2 of the list |
+| I-SAME-RESOLVE-01 | `isIri("g")` | `false` | R-ASCII-SAME, R-IRI, R-SAME, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"g"'` | RFC 3986 §5.4.1: a relative reference is no IRI |
+| R-SAME-RESOLVE-02 | `isIriReference("./g")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"./g"'` | RFC 3986 §5.4.1: a relative reference, number 3 of the list |
+| R-SAME-RESOLVE-03 | `isIriReference("g/")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"g/"'` | RFC 3986 §5.4.1: a relative reference, number 4 of the list |
+| R-SAME-RESOLVE-04 | `isIriReference("/g")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"/g"'` | RFC 3986 §5.4.1: a relative reference, number 5 of the list |
+| I-SAME-RESOLVE-04 | `isIri("/g")` | `false` | R-ASCII-SAME, R-IRI, R-SAME, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"/g"'` | RFC 3986 §5.4.1: a relative reference is no IRI |
+| R-SAME-RESOLVE-05 | `isIriReference("//g")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"//g"'` | RFC 3986 §5.4.1: a relative reference, number 6 of the list |
+| I-SAME-RESOLVE-05 | `isIri("//g")` | `false` | R-ASCII-SAME, R-IRI, R-SAME, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"//g"'` | RFC 3986 §5.4.1: a relative reference is no IRI |
+| R-SAME-RESOLVE-06 | `isIriReference("?y")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"?y"'` | RFC 3986 §5.4.1: a relative reference, number 7 of the list |
+| I-SAME-RESOLVE-06 | `isIri("?y")` | `false` | R-ASCII-SAME, R-IRI, R-SAME, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"?y"'` | RFC 3986 §5.4.1: a relative reference is no IRI |
+| R-SAME-RESOLVE-07 | `isIriReference("g?y")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"g?y"'` | RFC 3986 §5.4.1: a relative reference, number 8 of the list |
+| R-SAME-RESOLVE-08 | `isIriReference("#s")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"#s"'` | RFC 3986 §5.4.1: a relative reference, number 9 of the list |
+| I-SAME-RESOLVE-08 | `isIri("#s")` | `false` | R-ASCII-SAME, R-IRI, R-SAME, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"#s"'` | RFC 3986 §5.4.1: a relative reference is no IRI |
+| R-SAME-RESOLVE-09 | `isIriReference("g#s")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"g#s"'` | RFC 3986 §5.4.1: a relative reference, number 10 of the list |
+| R-SAME-RESOLVE-10 | `isIriReference("g?y#s")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"g?y#s"'` | RFC 3986 §5.4.1: a relative reference, number 11 of the list |
+| R-SAME-RESOLVE-11 | `isIriReference(";x")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '";x"'` | RFC 3986 §5.4.1: a relative reference, number 12 of the list |
+| R-SAME-RESOLVE-12 | `isIriReference("g;x")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"g;x"'` | RFC 3986 §5.4.1: a relative reference, number 13 of the list |
+| R-SAME-RESOLVE-13 | `isIriReference("g;x?y#s")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"g;x?y#s"'` | RFC 3986 §5.4.1: a relative reference, number 14 of the list |
+| R-SAME-RESOLVE-15 | `isIriReference(".")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"."'` | RFC 3986 §5.4.1: a relative reference, number 16 of the list |
+| R-SAME-RESOLVE-16 | `isIriReference("./")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"./"'` | RFC 3986 §5.4.1: a relative reference, number 17 of the list |
+| R-SAME-RESOLVE-17 | `isIriReference("..")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '".."'` | RFC 3986 §5.4.1: a relative reference, number 18 of the list |
+| R-SAME-RESOLVE-18 | `isIriReference("../")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"../"'` | RFC 3986 §5.4.1: a relative reference, number 19 of the list |
+| R-SAME-RESOLVE-19 | `isIriReference("../g")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"../g"'` | RFC 3986 §5.4.1: a relative reference, number 20 of the list |
+| R-SAME-RESOLVE-20 | `isIriReference("../..")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"../.."'` | RFC 3986 §5.4.1: a relative reference, number 21 of the list |
+| R-SAME-RESOLVE-21 | `isIriReference("../../")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"../../"'` | RFC 3986 §5.4.1: a relative reference, number 22 of the list |
+| R-SAME-RESOLVE-22 | `isIriReference("../../g")` | `true` | R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"../../g"'` | RFC 3986 §5.4.1: a relative reference, number 23 of the list |
+| R-SAME-RESOLVE-GH | `isIriReference("g:h")` | `true` | R-ASCII-SAME, R-REFERENCE | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"g:h"'` | RFC 3986 §5.4.1: g:h, which is an IRI |
+| I-SAME-SCHEME-1 | `isIri("a:")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"a:"'` | a scheme of one letter and an empty path |
+| I-SAME-SCHEME-ALL | `isIri("aZz09+-.:")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"aZz09+-.:"'` | every kind of character a scheme has |
+| I-SAME-SCHEME-UPPER | `isIri("HTTP://EXAMPLE.COM/")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"HTTP://EXAMPLE.COM/"'` | a scheme in upper case |
+| I-SAME-SCHEME-DIGIT | `isIri("1a:b")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"1a:b"'` | a digit first |
+| I-SAME-SCHEME-PLUS | `isIri("+a:b")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"+a:b"'` | a plus sign first |
+| I-SAME-SCHEME-EMPTY | `isIri(":b")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '":b"'` | no scheme before the colon |
+| I-SAME-SCHEME-UNDERSCORE | `isIri("a_b:c")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"a_b:c"'` | an underscore in the scheme |
+| I-SAME-SCHEME-PCT | `isIri("a%41:c")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"a%41:c"'` | a percent-encoding in the scheme |
+| I-SAME-SCHEME-SLASH | `isIri("a/b:c")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"a/b:c"'` | a slash before the colon |
+| I-SAME-SCHEME-Q | `isIri("a?b:c")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"a?b:c"'` | a question mark before the colon |
+| I-SAME-SCHEME-NONE | `isIri("abc")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"abc"'` | no colon |
+| I-SAME-SCHEME-FIRST-AT | `isIri("@:x")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"@:x"'` | an at sign for the scheme |
+| I-SAME-SCHEME-FIRST-BRACKET | `isIri("[:x")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"[:x"'` | a bracket for the scheme |
+| I-SAME-SCHEME-FIRST-GRAVE | `isIri("\u0060:x")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"\u0060:x"'` | a grave accent for the scheme |
+| I-SAME-SCHEME-FIRST-BRACE | `isIri("{:x")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"{:x"'` | a brace for the scheme |
+| I-SAME-SCHEME-FIRST-SLASH | `isIri("/:x")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"/:x"'` | a slash for the scheme |
+| I-SAME-SCHEME-FIRST-COMMA | `isIri(",:x")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '",:x"'` | a comma for the scheme |
+| I-SAME-SCHEME-IN-AT | `isIri("a@:x")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"a@:x"'` | an at sign in the scheme |
+| I-SAME-SCHEME-IN-BRACKET | `isIri("a[:x")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"a[:x"'` | a bracket in the scheme |
+| I-SAME-SCHEME-IN-COMMA | `isIri("a,:x")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"a,:x"'` | a comma in the scheme |
+| I-SAME-SCHEME-IN-ASTERISK | `isIri("a*:x")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"a*:x"'` | an asterisk in the scheme |
+| R-SAME-COLON-DIGIT | `isIriReference("1a:b")` | `false` | R-ASCII-SAME, R-NOSCHEME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"1a:b"'` | a colon in the first segment, after no scheme |
+| R-SAME-COLON-FIRST | `isIriReference(":b")` | `false` | R-ASCII-SAME, R-NOSCHEME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '":b"'` | a colon first |
+| R-SAME-COLON-DOT | `isIriReference("./1a:b")` | `true` | R-ASCII-SAME, R-NOSCHEME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"./1a:b"'` | the same after a dot segment, as RFC 3986 §4.2 advises |
+| R-SAME-COLON-SECOND | `isIriReference("a_b/c:d")` | `true` | R-ASCII-SAME, R-NOSCHEME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a_b/c:d"'` | a colon in the second segment |
+| R-SAME-COLON-QUERY | `isIriReference("a_b?c:d")` | `true` | R-ASCII-SAME, R-NOSCHEME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a_b?c:d"'` | a colon in the query |
+| R-SAME-COLON-FRAGMENT | `isIriReference("a_b#c:d")` | `true` | R-ASCII-SAME, R-NOSCHEME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a_b#c:d"'` | a colon in the fragment |
+| R-SAME-COLON-ABSOLUTE | `isIriReference("/a:b")` | `true` | R-ASCII-SAME, R-NOSCHEME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"/a:b"'` | a colon in the first segment of an absolute path |
+| R-SAME-COLON-UNDERSCORE | `isIriReference("a_b:c")` | `false` | R-ASCII-SAME, R-NOSCHEME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a_b:c"'` | a colon after a segment that is no scheme |
+| R-SAME-COLON-AT | `isIriReference("a@b")` | `true` | R-ASCII-SAME, R-RELATIVE, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a@b"'` | an at sign in the first segment |
+| R-SAME-COLON-PCT | `isIriReference("a%3Ab")` | `true` | R-ASCII-SAME, R-RELATIVE, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a%3Ab"'` | a percent-encoded colon in the first segment |
+| I-SAME-PATH-SLASHES | `isIri("s:/a//b")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:/a//b"'` | an empty segment inside a path |
+| I-SAME-PATH-ROOT | `isIri("s:/")` | `true` | R-ASCII-SAME, R-IRI, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:/"'` | a path of one slash |
+| I-SAME-PATH-EMPTY-AUTHORITY | `isIri("s://")` | `true` | R-ASCII-SAME, R-AUTHORITY, R-REG-NAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://"'` | an empty authority |
+| I-SAME-PATH-FILE | `isIri("file:///etc/hosts")` | `true` | R-ASCII-SAME, R-AUTHORITY, R-REG-NAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"file:///etc/hosts"'` | an empty host before a path |
+| I-SAME-PATH-DOUBLE | `isIri("s:////a")` | `true` | R-ASCII-SAME, R-AUTHORITY | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:////a"'` | an empty host before a path of two slashes |
+| I-SAME-PATH-DOUBLE-BRACKET | `isIri("s://a[b")` | `false` | R-ASCII-SAME, R-IRI, R-AUTHORITY | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a[b"'` | two slashes begin an authority, where a bracket is refused |
+| R-SAME-PATH-DOUBLE-PORT | `isIriReference("//a:b")` | `false` | R-ASCII-SAME, R-IRI, R-AUTHORITY | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"//a:b"'` | two slashes begin an authority, whose port is digits |
+| I-SAME-PATH-BRACKET | `isIri("s:a[b]")` | `false` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a[b]"'` | brackets in a path |
+| I-SAME-PATH-COLON | `isIri("s::")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s::"'` | a colon as the path |
+| I-SAME-PATH-BACKSLASH | `isIri("s:\\a")` | `false` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:\\a"'` | a backslash in a path |
+| R-SAME-PATH-BACKSLASH | `isIriReference("\\\\WINDOWS\\fileshare")` | `false` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"\\\\WINDOWS\\fileshare"'` | a Windows share |
+| R-SAME-PATH-BRACKET | `isIriReference("a]")` | `false` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a]"'` | a bracket in a relative path |
+| I-SAME-QUERY-EMPTY | `isIri("s:?")` | `true` | R-ASCII-SAME, R-QUERY | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?"'` | an empty query |
+| I-SAME-QUERY-TWICE | `isIri("s:?a?b")` | `true` | R-ASCII-SAME, R-QUERY | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?a?b"'` | a question mark in the query |
+| I-SAME-QUERY-BRACKET | `isIri("s:?a[0]=1")` | `false` | R-ASCII-SAME, R-QUERY | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?a[0]=1"'` | brackets in the query |
+| I-SAME-QUERY-HOST | `isIri("http://a?b/c")` | `true` | R-ASCII-SAME, R-QUERY, R-AUTHORITY | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a?b/c"'` | a query right after the authority |
+| I-SAME-FRAGMENT-EMPTY | `isIri("s:#")` | `true` | R-ASCII-SAME, R-FRAGMENT | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:#"'` | an empty fragment |
+| I-SAME-FRAGMENT-QUERY | `isIri("s:#a?b/c")` | `true` | R-ASCII-SAME, R-FRAGMENT | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:#a?b/c"'` | a question mark and a slash in the fragment |
+| I-SAME-FRAGMENT-TWICE | `isIri("s:#a#b")` | `false` | R-ASCII-SAME, R-FRAGMENT | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:#a#b"'` | a second number sign |
+| I-SAME-FRAGMENT-BRACKET | `isIri("s:#[")` | `false` | R-ASCII-SAME, R-FRAGMENT | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:#["'` | a bracket in the fragment |
+| I-SAME-FRAGMENT-HOST | `isIri("http://a#b")` | `true` | R-ASCII-SAME, R-FRAGMENT, R-AUTHORITY | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a#b"'` | a fragment right after the authority |
+| R-SAME-FRAGMENT-TWICE | `isIriReference("a#b#c")` | `false` | R-ASCII-SAME, R-FRAGMENT | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a#b#c"'` | a second number sign in a reference |
+| R-SAME-FRAGMENT-BACKSLASH | `isIriReference("#a\\b")` | `false` | R-ASCII-SAME, R-FRAGMENT | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"#a\\b"'` | a backslash in the fragment |
+| I-SAME-PCT | `isIri("s:%00%7E%fF")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%00%7E%fF"'` | percent-encodings in either case |
+| I-SAME-PCT-PATH | `isIri("s:a%2Fb")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a%2Fb"'` | a percent-encoding in the path |
+| I-SAME-PCT-ONE-PATH | `isIri("s:a%2")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a%2"'` | one digit after the percent sign in the path |
+| I-SAME-PCT-NONE-PATH | `isIri("s:%")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%"'` | a percent sign alone in the path |
+| I-SAME-PCT-HOST | `isIri("s://a%2Fb")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a%2Fb"'` | a percent-encoding in the host |
+| I-SAME-PCT-ONE-HOST | `isIri("s://a%2")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a%2"'` | one digit after the percent sign in the host |
+| I-SAME-PCT-NONE-HOST | `isIri("s://%")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://%"'` | a percent sign alone in the host |
+| I-SAME-PCT-USER | `isIri("s://a%2Fb@h")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a%2Fb@h"'` | a percent-encoding in the user |
+| I-SAME-PCT-ONE-USER | `isIri("s://a%2@h")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a%2@h"'` | one digit after the percent sign in the user |
+| I-SAME-PCT-NONE-USER | `isIri("s://%@h")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://%@h"'` | a percent sign alone in the user |
+| I-SAME-PCT-QUERY | `isIri("s:?a%2Fb")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?a%2Fb"'` | a percent-encoding in the query |
+| I-SAME-PCT-ONE-QUERY | `isIri("s:?a%2")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?a%2"'` | one digit after the percent sign in the query |
+| I-SAME-PCT-NONE-QUERY | `isIri("s:?%")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?%"'` | a percent sign alone in the query |
+| I-SAME-PCT-FRAGMENT | `isIri("s:#a%2Fb")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:#a%2Fb"'` | a percent-encoding in the fragment |
+| I-SAME-PCT-ONE-FRAGMENT | `isIri("s:#a%2")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:#a%2"'` | one digit after the percent sign in the fragment |
+| I-SAME-PCT-NONE-FRAGMENT | `isIri("s:#%")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:#%"'` | a percent sign alone in the fragment |
+| I-SAME-PCT-CUT-QUERY | `isIri("s:%2?a")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%2?a"'` | a percent-encoding cut by the query |
+| I-SAME-PCT-CUT-FRAGMENT | `isIri("s:?%2#a")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?%2#a"'` | a percent-encoding cut by the fragment |
+| I-SAME-PCT-CUT-HOST | `isIri("s://%2/a")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://%2/a"'` | a percent-encoding cut by the path |
+| I-SAME-PCT-3047 | `isIri("s:%0G")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%0G"'` | a character next to the hexadecimal digits in ASCII |
+| I-SAME-PCT-4730 | `isIri("s:%G0")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%G0"'` | a character next to the hexadecimal digits in ASCII |
+| I-SAME-PCT-2F30 | `isIri("s:%/0")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%/0"'` | a character next to the hexadecimal digits in ASCII |
+| I-SAME-PCT-303A | `isIri("s:%0:")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%0:"'` | a character next to the hexadecimal digits in ASCII |
+| I-SAME-PCT-3A30 | `isIri("s:%:0")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%:0"'` | a character next to the hexadecimal digits in ASCII |
+| I-SAME-PCT-4030 | `isIri("s:%@0")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%@0"'` | a character next to the hexadecimal digits in ASCII |
+| I-SAME-PCT-3040 | `isIri("s:%0@")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%0@"'` | a character next to the hexadecimal digits in ASCII |
+| I-SAME-PCT-6030 | `isIri("s:%\u00600")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%\u00600"'` | a character next to the hexadecimal digits in ASCII |
+| I-SAME-PCT-6730 | `isIri("s:%g0")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%g0"'` | a character next to the hexadecimal digits in ASCII |
+| I-SAME-PCT-3067 | `isIri("s:%0g")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%0g"'` | a character next to the hexadecimal digits in ASCII |
+| I-SAME-PCT-302F | `isIri("s:%0/")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%0/"'` | a character next to the hexadecimal digits in ASCII |
+| I-SAME-CHAR-21 | `isIri("s:a!")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a!"'` | character 0x21 in a path |
+| I-SAME-CHAR-24 | `isIri("s:a$")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a$"'` | character 0x24 in a path |
+| I-SAME-CHAR-26 | `isIri("s:a&")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a&"'` | character 0x26 in a path |
+| I-SAME-CHAR-27 | `isIri("s:a\u0027")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a\u0027"'` | character 0x27 in a path |
+| I-SAME-CHAR-28 | `isIri("s:a(")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a("'` | character 0x28 in a path |
+| I-SAME-CHAR-29 | `isIri("s:a)")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a)"'` | character 0x29 in a path |
+| I-SAME-CHAR-2A | `isIri("s:a*")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a*"'` | character 0x2a in a path |
+| I-SAME-CHAR-2B | `isIri("s:a+")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a+"'` | character 0x2b in a path |
+| I-SAME-CHAR-2C | `isIri("s:a,")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a,"'` | character 0x2c in a path |
+| I-SAME-CHAR-3B | `isIri("s:a;")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a;"'` | character 0x3b in a path |
+| I-SAME-CHAR-3D | `isIri("s:a=")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a="'` | character 0x3d in a path |
+| I-SAME-CHAR-2D | `isIri("s:a-")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a-"'` | character 0x2d in a path |
+| I-SAME-CHAR-2E | `isIri("s:a.")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a."'` | character 0x2e in a path |
+| I-SAME-CHAR-5F | `isIri("s:a_")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a_"'` | character 0x5f in a path |
+| I-SAME-CHAR-7E | `isIri("s:a~")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a~"'` | character 0x7e in a path |
+| I-SAME-CHAR-3A | `isIri("s:a:")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a:"'` | character 0x3a in a path |
+| I-SAME-CHAR-40 | `isIri("s:a@")` | `true` | R-ASCII-SAME, R-PCHAR | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a@"'` | character 0x40 in a path |
+| I-SAME-CHAR-22 | `isIri("s:a\"")` | `false` | R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a\""'` | character 0x22 in a path |
+| I-SAME-CHAR-3C | `isIri("s:a<")` | `false` | R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a<"'` | character 0x3c in a path |
+| I-SAME-CHAR-3E | `isIri("s:a>")` | `false` | R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a>"'` | character 0x3e in a path |
+| I-SAME-CHAR-5C | `isIri("s:a\\")` | `false` | R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a\\"'` | character 0x5c in a path |
+| I-SAME-CHAR-5E | `isIri("s:a^")` | `false` | R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a^"'` | character 0x5e in a path |
+| I-SAME-CHAR-60 | `isIri("s:a\u0060")` | `false` | R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a\u0060"'` | character 0x60 in a path |
+| I-SAME-CHAR-7B | `isIri("s:a{")` | `false` | R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a{"'` | character 0x7b in a path |
+| I-SAME-CHAR-7C | `isIri("s:a\u007c")` | `false` | R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a\u007c"'` | character 0x7c in a path |
+| I-SAME-CHAR-7D | `isIri("s:a}")` | `false` | R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a}"'` | character 0x7d in a path |
+| I-SAME-CHAR-5B | `isIri("s:a[")` | `false` | R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a["'` | character 0x5b in a path |
+| I-SAME-CHAR-5D | `isIri("s:a]")` | `false` | R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a]"'` | character 0x5d in a path |
+| I-SAME-SPACE | `isIri("http://a b/")` | `false` | R-ASCII-SAME, R-IRI-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a b/"'` | a space in the host |
+| R-SAME-SPACE | `isIriReference("a b")` | `false` | R-ASCII-SAME, R-REFERENCE-ANSWER | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a b"'` | a space in a reference |
+| I-SAME-USER | `isIri("ftp://user:pass@h:21/")` | `true` | R-ASCII-SAME, R-AUTHORITY, R-USERINFO | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"ftp://user:pass@h:21/"'` | a userinfo with a colon, and a port |
+| I-SAME-USER-EMPTY | `isIri("s://@h")` | `true` | R-ASCII-SAME, R-USERINFO | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://@h"'` | an empty userinfo |
+| I-SAME-USER-COLONS | `isIri("s://a:b:c@h")` | `true` | R-ASCII-SAME, R-USERINFO | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a:b:c@h"'` | two colons in the userinfo |
+| I-SAME-USER-SUB-DELIMS | `isIri("s://a!$&\u0027()*+,;=-._~@h")` | `true` | R-ASCII-SAME, R-USERINFO | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a!$&\u0027()*+,;=-._~@h"'` | every sub-delim in the userinfo |
+| I-SAME-USER-TWO-AT | `isIri("s://a@b@h")` | `false` | R-ASCII-SAME, R-USERINFO | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a@b@h"'` | two at signs in the authority |
+| I-SAME-USER-BRACKET | `isIri("s://a[@h")` | `false` | R-ASCII-SAME, R-USERINFO | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a[@h"'` | a bracket in the userinfo |
+| I-SAME-USER-SLASH | `isIri("s://a/b@h")` | `true` | R-ASCII-SAME, R-AUTHORITY | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a/b@h"'` | an at sign after the authority, which is in the path |
+| I-SAME-USER-LITERAL | `isIri("s://u@[::1]:80")` | `true` | R-ASCII-SAME, R-USERINFO, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://u@[::1]:80"'` | a userinfo before an IP literal |
+| I-SAME-HOST-SUB-DELIMS | `isIri("s://a!$&\u0027()*+,;=-._~")` | `true` | R-ASCII-SAME, R-REG-NAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a!$&\u0027()*+,;=-._~"'` | every sub-delim in the host |
+| I-SAME-HOST-256 | `isIri("http://256.1.1.1/")` | `true` | R-ASCII-SAME, R-HOST | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://256.1.1.1/"'` | an octet above 255, which is a reg-name |
+| I-SAME-HOST-ZERO | `isIri("http://01.02.03.04/")` | `true` | R-ASCII-SAME, R-HOST | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://01.02.03.04/"'` | octets with a leading zero, which are a reg-name |
+| I-SAME-PORT-EMPTY | `isIri("http://a:/")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a:/"'` | an empty port |
+| I-SAME-PORT-LARGE | `isIri("http://a:65536")` | `true` | R-ASCII-SAME, R-SAME, R-HOST | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a:65536"'` | a port above 65535 |
+| I-SAME-PORT-ALONE | `isIri("http://:80")` | `true` | R-ASCII-SAME, R-SAME, R-REG-NAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://:80"'` | a port after an empty host |
+| I-SAME-PORT-LETTER | `isIri("http://a:8a")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a:8a"'` | a letter in the port |
+| I-SAME-PORT-TWICE | `isIri("http://a:80:80")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a:80:80"'` | two ports |
+| I-SAME-PORT-SLASH-NEXT | `isIri("http://a:8;")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a:8;"'` | a semicolon in the port |
+| I-SAME-PORT-MINUS | `isIri("http://a:-80")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a:-80"'` | a negative port |
+| I-SAME-PORT-PCT | `isIri("http://a:%38")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a:%38"'` | a percent-encoded digit in the port |
+| I-SAME-V6-FULL | `isIri("s://[1:2:3:4:5:6:7:8]")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:6:7:8]"'` | eight pieces |
+| I-SAME-V6-FULL-V4 | `isIri("s://[1:2:3:4:5:6:1.2.3.4]")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:6:1.2.3.4]"'` | six pieces and an IPv4 address |
+| I-SAME-V6-SEVEN | `isIri("s://[1:2:3:4:5:6:7]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:6:7]"'` | seven pieces |
+| I-SAME-V6-NINE | `isIri("s://[1:2:3:4:5:6:7:8:9]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:6:7:8:9]"'` | nine pieces |
+| I-SAME-V6-SEVEN-V4 | `isIri("s://[1:2:3:4:5:6:7:1.2.3.4]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:6:7:1.2.3.4]"'` | seven pieces and an IPv4 address |
+| I-SAME-V6-FIVE-V4 | `isIri("s://[1:2:3:4:5:1.2.3.4]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:1.2.3.4]"'` | five pieces and an IPv4 address |
+| I-SAME-V6-ANY | `isIri("s://[::]")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::]"'` | the unspecified address |
+| I-SAME-V6-LOOPBACK | `isIri("s://[::1]")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1]"'` | the loopback address |
+| I-SAME-V6-LEAD-7 | `isIri("s://[::2:3:4:5:6:7:8]")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::2:3:4:5:6:7:8]"'` | a leading :: and seven pieces |
+| I-SAME-V6-LEAD-8 | `isIri("s://[::1:2:3:4:5:6:7:8]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1:2:3:4:5:6:7:8]"'` | a leading :: and eight pieces |
+| I-SAME-V6-TRAIL-7 | `isIri("s://[1:2:3:4:5:6:7::]")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:6:7::]"'` | seven pieces and a trailing :: |
+| I-SAME-V6-TRAIL-8 | `isIri("s://[1:2:3:4:5:6:7:8::]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:6:7:8::]"'` | eight pieces and a trailing :: |
+| I-SAME-V6-MID-7 | `isIri("s://[1:2:3::5:6:7:8]")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3::5:6:7:8]"'` | seven pieces around :: |
+| I-SAME-V6-MID-8 | `isIri("s://[1:2:3:4::5:6:7:8]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4::5:6:7:8]"'` | eight pieces around :: |
+| I-SAME-V6-V4-LEAD | `isIri("s://[::ffff:192.0.2.1]")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::ffff:192.0.2.1]"'` | an IPv4-mapped address |
+| I-SAME-V6-V4-ONLY | `isIri("s://[::1.2.3.4]")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.4]"'` | :: and an IPv4 address |
+| I-SAME-V6-V4-MID | `isIri("s://[1:2:3:4:5::1.2.3.4]")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5::1.2.3.4]"'` | five pieces, :: and an IPv4 address |
+| I-SAME-V6-V4-MID-6 | `isIri("s://[1:2:3:4:5:6::1.2.3.4]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:6::1.2.3.4]"'` | six pieces, :: and an IPv4 address |
+| I-SAME-V6-V4-ALONE | `isIri("s://[1.2.3.4]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1.2.3.4]"'` | an IPv4 address alone in brackets |
+| I-SAME-V6-V4-NOT-LAST | `isIri("s://[::1.2.3.4:5]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.4:5]"'` | a piece after the IPv4 address |
+| I-SAME-V6-TWO-GAPS | `isIri("s://[1::2::3]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1::2::3]"'` | two :: |
+| I-SAME-V6-THREE-COLONS | `isIri("s://[1:::2]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:::2]"'` | three colons |
+| I-SAME-V6-ONE-COLON | `isIri("s://[:]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[:]"'` | one colon |
+| I-SAME-V6-LEAD-COLON | `isIri("s://[:1:2:3:4:5:6:7:8]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[:1:2:3:4:5:6:7:8]"'` | one leading colon |
+| I-SAME-V6-LEAD-COLON-7 | `isIri("s://[:2:3:4:5:6:7:8]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[:2:3:4:5:6:7:8]"'` | one leading colon and seven pieces |
+| I-SAME-V6-TRAIL-COLON | `isIri("s://[1:2:3:4:5:6:7:]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:6:7:]"'` | one trailing colon |
+| I-SAME-V6-TRAIL-COLON-GAP | `isIri("s://[1::2:]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1::2:]"'` | one trailing colon after :: |
+| I-SAME-V6-H16-4 | `isIri("s://[::ABCD:ef09]")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::ABCD:ef09]"'` | pieces of four digits in either case |
+| I-SAME-V6-H16-5 | `isIri("s://[::12345]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::12345]"'` | a piece of five digits |
+| I-SAME-V6-H16-G | `isIri("s://[::g]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::g]"'` | a letter past f |
+| I-SAME-V6-ZONE | `isIri("s://[fe80::1%25eth0]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[fe80::1%25eth0]"'` | a zone identifier, which RFC 3986 has no rule for |
+| I-SAME-V6-EMPTY | `isIri("s://[]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[]"'` | nothing between the brackets |
+| I-SAME-V6-SPACE | `isIri("s://[::1 ]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1 ]"'` | a space before the bracket |
+| I-SAME-V6-OCTET-255 | `isIri("s://[::255.249.199.99]")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::255.249.199.99]"'` | the largest octet of each kind |
+| I-SAME-V6-OCTET-0 | `isIri("s://[::0.0.0.0]")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::0.0.0.0]"'` | octets of zero |
+| I-SAME-V6-OCTET-256 | `isIri("s://[::1.2.3.256]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.256]"'` | an octet of 256 |
+| I-SAME-V6-OCTET-260 | `isIri("s://[::1.2.3.260]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.260]"'` | an octet of 260 |
+| I-SAME-V6-OCTET-300 | `isIri("s://[::1.2.3.300]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.300]"'` | an octet of 300 |
+| I-SAME-V6-OCTET-999 | `isIri("s://[::1.2.3.999]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.999]"'` | an octet of 999 |
+| I-SAME-V6-OCTET-1000 | `isIri("s://[::1.2.3.1000]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.1000]"'` | an octet of 1000 |
+| I-SAME-V6-OCTET-01 | `isIri("s://[::1.2.3.01]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.01]"'` | an octet of 01 |
+| I-SAME-V6-OCTET-00 | `isIri("s://[::1.2.3.00]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.00]"'` | an octet of 00 |
+| I-SAME-V6-OCTET-NONE | `isIri("s://[::1.2.3.]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.]"'` | no last octet |
+| I-SAME-V6-OCTET-FIRST-256 | `isIri("s://[::256.2.3.4]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::256.2.3.4]"'` | a first octet of 256 |
+| I-SAME-V6-OCTET-FIRST-01 | `isIri("s://[::01.2.3.4]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::01.2.3.4]"'` | a first octet with a leading zero |
+| I-SAME-V6-OCTET-3 | `isIri("s://[::1.2.3]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3]"'` | three octets |
+| I-SAME-V6-OCTET-5 | `isIri("s://[::1.2.3.4.5]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.4.5]"'` | five octets |
+| I-SAME-V6-OCTET-HEX | `isIri("s://[::1.2.3.a]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.a]"'` | a hexadecimal octet |
+| I-SAME-V6-OCTET-HEX-FIRST | `isIri("s://[::a.2.3.4]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::a.2.3.4]"'` | a hexadecimal first octet |
+| I-SAME-V6-OCTET-DOTS | `isIri("s://[::1..3.4]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1..3.4]"'` | an empty octet |
+| I-SAME-LITERAL-OPEN | `isIri("s://[::1")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1"'` | no closing bracket |
+| I-SAME-LITERAL-CLOSE | `isIri("s://::1]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://::1]"'` | no opening bracket |
+| I-SAME-LITERAL-BARE | `isIri("s://::1")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://::1"'` | an IPv6 address with no brackets |
+| I-SAME-LITERAL-AFTER | `isIri("s://[::1]a")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1]a"'` | text after the bracket |
+| I-SAME-LITERAL-BEFORE | `isIri("s://a[::1]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a[::1]"'` | text before the bracket |
+| I-SAME-LITERAL-PORT | `isIri("s://[::1]:8080/a")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1]:8080/a"'` | a port and a path after the literal |
+| I-SAME-LITERAL-PORT-EMPTY | `isIri("s://[::1]:")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1]:"'` | an empty port after the literal |
+| I-SAME-LITERAL-PORT-LETTER | `isIri("s://[::1]:a")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1]:a"'` | a letter in the port after the literal |
+| I-SAME-LITERAL-TWICE | `isIri("s://[::1][::1]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1][::1]"'` | two literals |
+| I-SAME-LITERAL-QUERY | `isIri("s://[::1]?q#f")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1]?q#f"'` | a query after the literal |
+| R-SAME-LITERAL | `isIriReference("//[2001:db8::7]/a")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"//[2001:db8::7]/a"'` | a literal in a relative reference |
+| R-SAME-LITERAL-BAD | `isIriReference("//[2001:db8::7::]/a")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"//[2001:db8::7::]/a"'` | a bad literal in a relative reference |
+| I-SAME-FUTURE-MIN | `isIri("s://[v1.a]")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1.a]"'` | the shortest IPvFuture |
+| I-SAME-FUTURE-UPPER | `isIri("s://[V1.a]")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[V1.a]"'` | V in upper case, as ABNF's strings are of either case |
+| I-SAME-FUTURE-LONG | `isIri("s://[v1Af09.a:b-._~!$&\u0027()*+,;=]")` | `true` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1Af09.a:b-._~!$&\u0027()*+,;=]"'` | every kind of character after the point |
+| I-SAME-FUTURE-NO-VERSION | `isIri("s://[v.a]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v.a]"'` | no version |
+| I-SAME-FUTURE-BAD-VERSION | `isIri("s://[vg.a]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[vg.a]"'` | a version that is not hexadecimal |
+| I-SAME-FUTURE-NO-POINT | `isIri("s://[v1]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1]"'` | no point |
+| I-SAME-FUTURE-NO-ADDRESS | `isIri("s://[v1.]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1.]"'` | nothing after the point |
+| I-SAME-FUTURE-AT-LETTER | `isIri("s://[w1.a]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[w1.a]"'` | another letter for v |
+| I-SAME-FUTURE-COLON-VERSION | `isIri("s://[v1:a]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1:a]"'` | a colon for the point |
+| I-SAME-FUTURE-BRACKET | `isIri("s://[v1.[]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1.[]"'` | a bracket after the point |
+| I-SAME-FUTURE-SLASHLESS | `isIri("s://[v1.a@b]")` | `false` | R-ASCII-SAME, R-SAME | `python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1.a@b]"'` | an at sign after the point |
 
 The strings the table writes with an escape, each as it is on a line of its own:
 
@@ -398,6 +661,19 @@ s://ab
 s://ab@h
 ?ab
 ab
+`:x
+s:\a
+\\WINDOWS\fileshare
+#a\b
+s:%`0
+s:a'
+s:a"
+s:a\
+s:a`
+s:a|
+s://a!$&'()*+,;=-._~@h
+s://a!$&'()*+,;=-._~
+s://[v1Af09.a:b-._~!$&'()*+,;=]
 ~~~
 
 # Out of Scope

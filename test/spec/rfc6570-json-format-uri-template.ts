@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: b4e7997e0223a9b984ef65587f5adfdf61f42f8dfff52ee641099cac623f0ab0
+// vector-contract-sha256: 4991f3df72b61c61c4b8ee806093bc3372eb884ac754748306e430ce0afa7dc9
 
 import { Suite } from "nish/testing";
 import { isUriTemplate } from "nish/json-format";
@@ -1684,6 +1684,42 @@ const clause_PCT_BRACE = (t: Suite): boolean => t.eqBool("[PCT-BRACE] a percent 
  *   %x5F / %x61-7A / %x7E / ucschar / iprivate / pct-encoded
  */
 const clause_PCT_BRACE_ONE = (t: Suite): boolean => t.eqBool("[PCT-BRACE-ONE] a percent sign without two hexadecimal digits after it (R-LITERALS)", isUriTemplate("%2{a}"), false);
+
+/**
+ * a character no literal has, right after a percent-encoding
+ *
+ * R-LITERALS — RFC 6570 §2.1, DEFINITION:
+ *   literals = %x21 / %x23-24 / %x26 / %x28-3B / %x3D / %x3F-5B / %x5D /
+ *   %x5F / %x61-7A / %x7E / ucschar / iprivate / pct-encoded
+ */
+const clause_PCT_THEN_QUOTE = (t: Suite): boolean => t.eqBool("[PCT-THEN-QUOTE] a character no literal has, right after a percent-encoding (R-LITERALS)", isUriTemplate("%41'"), false);
+
+/**
+ * a character no literal has, right after a percent-encoding
+ *
+ * R-LITERALS — RFC 6570 §2.1, DEFINITION:
+ *   literals = %x21 / %x23-24 / %x26 / %x28-3B / %x3D / %x3F-5B / %x5D /
+ *   %x5F / %x61-7A / %x7E / ucschar / iprivate / pct-encoded
+ */
+const clause_PCT_THEN_SPACE = (t: Suite): boolean => t.eqBool("[PCT-THEN-SPACE] a character no literal has, right after a percent-encoding (R-LITERALS)", isUriTemplate("%41 b"), false);
+
+/**
+ * a character no literal has, right after a percent-encoding
+ *
+ * R-LITERALS — RFC 6570 §2.1, DEFINITION:
+ *   literals = %x21 / %x23-24 / %x26 / %x28-3B / %x3D / %x3F-5B / %x5D /
+ *   %x5F / %x61-7A / %x7E / ucschar / iprivate / pct-encoded
+ */
+const clause_PCT_THEN_PCT = (t: Suite): boolean => t.eqBool("[PCT-THEN-PCT] a character no literal has, right after a percent-encoding (R-LITERALS)", isUriTemplate("%41%"), false);
+
+/**
+ * a character no literal has, right after a percent-encoding
+ *
+ * R-LITERALS — RFC 6570 §2.1, DEFINITION:
+ *   literals = %x21 / %x23-24 / %x26 / %x28-3B / %x3D / %x3F-5B / %x5D /
+ *   %x5F / %x61-7A / %x7E / ucschar / iprivate / pct-encoded
+ */
+const clause_PCT_THEN_OPEN = (t: Suite): boolean => t.eqBool("[PCT-THEN-OPEN] a character no literal has, right after a percent-encoding (R-LITERALS)", isUriTemplate("%41{"), false);
 
 /**
  * no variable
@@ -3804,6 +3840,10 @@ export const main = (): i32 => {
   ran = `${ran}${clause_PCT_G_FIRST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_PCT_BRACE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_PCT_BRACE_ONE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_PCT_THEN_QUOTE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_PCT_THEN_SPACE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_PCT_THEN_PCT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_PCT_THEN_OPEN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXPR_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXPR_OPEN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_EXPR_OPEN_ALONE(t) ? "1" : "0"}`;

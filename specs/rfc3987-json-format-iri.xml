@@ -120,6 +120,14 @@ for every other string.</t>
         <t>ifragment = *( ipchar / "/" / "?" )
 <xref section="2.2" sectionFormat="of" target="RFC3987"/></t>
       </blockquote>
+      <blockquote anchor="R-SAME">
+        <t>The following rules are the same as those in [RFC3986]:
+<xref section="2.2" sectionFormat="of" target="RFC3987"/></t>
+      </blockquote>
+      <t anchor="R-ASCII-SAME">Those rules are <tt>scheme</tt>, <tt>port</tt>, <tt>IP-literal</tt>, <tt>IPvFuture</tt>, <tt>IPv6address</tt>,
+<tt>h16</tt>, <tt>ls32</tt>, <tt>IPv4address</tt>, <tt>dec-octet</tt>, <tt>pct-encoded</tt> and <tt>sub-delims</tt>, with
+the sets built from them, so an ASCII string <bcp14>MUST</bcp14> be answered as the <tt>URI</tt> or
+<tt>URI-reference</tt> rule of RFC 3986 answers it.</t>
       <t anchor="R-ASCII-PARTS">A scheme, a port and an IP literal have no character past ASCII: such a
 character there <bcp14>MUST</bcp14> be answered false.</t>
       <sourcecode type="ts-property"><![CDATA[
@@ -137,7 +145,8 @@ forall (a: string /* 0..20 "abyzABYZ0189-._~" */) => isIri("s://" + a + "@" + a 
       <t>The rows marked with a section are RFC 3987's own examples, whose <tt>&amp;#x…;</tt>
 stands for one character. The rows of ranges are the two ends of each range and
 the characters next to them, but for U+007F to U+009F: a contract cannot write a
-control character. Every row's source is a reference written from
+control character. The rows named <tt>SAME</tt> are the ASCII rows of
+rfc3986-json-format-uri.md, asked of these two functions. Every row's source is a reference written from
 Section 2.2, which also maps each accepted string to a URI as Section 3.1 does and
 checks that RFC 3986's grammar accepts it.</t>
       <table>
@@ -2682,6 +2691,2767 @@ checks that RFC 3986's grammar accepts it.</t>
               <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a􏿽b"'</tt></td>
             <td align="left">U+10FFFD in a relative path</td>
           </tr>
+          <tr>
+            <td align="left">I-SAME-EXAMPLE-1</td>
+            <td align="left">
+              <tt>isIri("ftp://ftp.is.co.za/rfc/rfc1808.txt")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"ftp://ftp.is.co.za/rfc/rfc1808.txt"'</tt></td>
+            <td align="left">RFC 3986 §1.1.2: the ftp example</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-EXAMPLE-1</td>
+            <td align="left">
+              <tt>isIriReference("ftp://ftp.is.co.za/rfc/rfc1808.txt")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-REFERENCE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"ftp://ftp.is.co.za/rfc/rfc1808.txt"'</tt></td>
+            <td align="left">RFC 3986 §1.1.2: the ftp example as a reference</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-EXAMPLE-2</td>
+            <td align="left">
+              <tt>isIri("http://www.ietf.org/rfc/rfc2396.txt")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://www.ietf.org/rfc/rfc2396.txt"'</tt></td>
+            <td align="left">RFC 3986 §1.1.2: the http example</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-EXAMPLE-2</td>
+            <td align="left">
+              <tt>isIriReference("http://www.ietf.org/rfc/rfc2396.txt")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-REFERENCE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"http://www.ietf.org/rfc/rfc2396.txt"'</tt></td>
+            <td align="left">RFC 3986 §1.1.2: the http example as a reference</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-EXAMPLE-3</td>
+            <td align="left">
+              <tt>isIri("ldap://[2001:db8::7]/c=GB?objectClass?one")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"ldap://[2001:db8::7]/c=GB?objectClass?one"'</tt></td>
+            <td align="left">RFC 3986 §1.1.2: the ldap example</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-EXAMPLE-3</td>
+            <td align="left">
+              <tt>isIriReference("ldap://[2001:db8::7]/c=GB?objectClass?one")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-REFERENCE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"ldap://[2001:db8::7]/c=GB?objectClass?one"'</tt></td>
+            <td align="left">RFC 3986 §1.1.2: the ldap example as a reference</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-EXAMPLE-4</td>
+            <td align="left">
+              <tt>isIri("mailto:John.Doe@example.com")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"mailto:John.Doe@example.com"'</tt></td>
+            <td align="left">RFC 3986 §1.1.2: the mailto example</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-EXAMPLE-4</td>
+            <td align="left">
+              <tt>isIriReference("mailto:John.Doe@example.com")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-REFERENCE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"mailto:John.Doe@example.com"'</tt></td>
+            <td align="left">RFC 3986 §1.1.2: the mailto example as a reference</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-EXAMPLE-5</td>
+            <td align="left">
+              <tt>isIri("news:comp.infosystems.www.servers.unix")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"news:comp.infosystems.www.servers.unix"'</tt></td>
+            <td align="left">RFC 3986 §1.1.2: the news example</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-EXAMPLE-5</td>
+            <td align="left">
+              <tt>isIriReference("news:comp.infosystems.www.servers.unix")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-REFERENCE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"news:comp.infosystems.www.servers.unix"'</tt></td>
+            <td align="left">RFC 3986 §1.1.2: the news example as a reference</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-EXAMPLE-6</td>
+            <td align="left">
+              <tt>isIri("tel:+1-816-555-1212")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"tel:+1-816-555-1212"'</tt></td>
+            <td align="left">RFC 3986 §1.1.2: the tel example</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-EXAMPLE-6</td>
+            <td align="left">
+              <tt>isIriReference("tel:+1-816-555-1212")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-REFERENCE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"tel:+1-816-555-1212"'</tt></td>
+            <td align="left">RFC 3986 §1.1.2: the tel example as a reference</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-EXAMPLE-7</td>
+            <td align="left">
+              <tt>isIri("telnet://192.0.2.16:80/")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"telnet://192.0.2.16:80/"'</tt></td>
+            <td align="left">RFC 3986 §1.1.2: the telnet example</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-EXAMPLE-7</td>
+            <td align="left">
+              <tt>isIriReference("telnet://192.0.2.16:80/")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-REFERENCE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"telnet://192.0.2.16:80/"'</tt></td>
+            <td align="left">RFC 3986 §1.1.2: the telnet example as a reference</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-EXAMPLE-8</td>
+            <td align="left">
+              <tt>isIri("urn:oasis:names:specification:docbook:dtd:xml:4.1.2")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"urn:oasis:names:specification:docbook:dtd:xml:4.1.2"'</tt></td>
+            <td align="left">RFC 3986 §1.1.2: the urn example</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-EXAMPLE-8</td>
+            <td align="left">
+              <tt>isIriReference("urn:oasis:names:specification:docbook:dtd:xml:4.1.2")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-REFERENCE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"urn:oasis:names:specification:docbook:dtd:xml:4.1.2"'</tt></td>
+            <td align="left">RFC 3986 §1.1.2: the urn example as a reference</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SECTION-3</td>
+            <td align="left">
+              <tt>isIri("foo://example.com:8042/over/there?name=ferret#nose")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI, R-AUTHORITY, R-QUERY, R-FRAGMENT</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"foo://example.com:8042/over/there?name=ferret#nose"'</tt></td>
+            <td align="left">RFC 3986 §3: every component</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SECTION-3-URN</td>
+            <td align="left">
+              <tt>isIri("urn:example:animal:ferret:nose")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"urn:example:animal:ferret:nose"'</tt></td>
+            <td align="left">RFC 3986 §3: a scheme and a path</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-01</td>
+            <td align="left">
+              <tt>isIriReference("g")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"g"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 2 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-RESOLVE-01</td>
+            <td align="left">
+              <tt>isIri("g")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI, R-SAME, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"g"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference is no IRI</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-02</td>
+            <td align="left">
+              <tt>isIriReference("./g")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"./g"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 3 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-03</td>
+            <td align="left">
+              <tt>isIriReference("g/")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"g/"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 4 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-04</td>
+            <td align="left">
+              <tt>isIriReference("/g")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"/g"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 5 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-RESOLVE-04</td>
+            <td align="left">
+              <tt>isIri("/g")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI, R-SAME, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"/g"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference is no IRI</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-05</td>
+            <td align="left">
+              <tt>isIriReference("//g")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"//g"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 6 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-RESOLVE-05</td>
+            <td align="left">
+              <tt>isIri("//g")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI, R-SAME, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"//g"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference is no IRI</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-06</td>
+            <td align="left">
+              <tt>isIriReference("?y")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"?y"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 7 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-RESOLVE-06</td>
+            <td align="left">
+              <tt>isIri("?y")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI, R-SAME, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"?y"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference is no IRI</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-07</td>
+            <td align="left">
+              <tt>isIriReference("g?y")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"g?y"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 8 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-08</td>
+            <td align="left">
+              <tt>isIriReference("#s")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"#s"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 9 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-RESOLVE-08</td>
+            <td align="left">
+              <tt>isIri("#s")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI, R-SAME, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"#s"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference is no IRI</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-09</td>
+            <td align="left">
+              <tt>isIriReference("g#s")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"g#s"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 10 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-10</td>
+            <td align="left">
+              <tt>isIriReference("g?y#s")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"g?y#s"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 11 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-11</td>
+            <td align="left">
+              <tt>isIriReference(";x")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '";x"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 12 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-12</td>
+            <td align="left">
+              <tt>isIriReference("g;x")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"g;x"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 13 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-13</td>
+            <td align="left">
+              <tt>isIriReference("g;x?y#s")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"g;x?y#s"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 14 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-15</td>
+            <td align="left">
+              <tt>isIriReference(".")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"."'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 16 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-16</td>
+            <td align="left">
+              <tt>isIriReference("./")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"./"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 17 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-17</td>
+            <td align="left">
+              <tt>isIriReference("..")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '".."'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 18 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-18</td>
+            <td align="left">
+              <tt>isIriReference("../")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"../"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 19 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-19</td>
+            <td align="left">
+              <tt>isIriReference("../g")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"../g"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 20 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-20</td>
+            <td align="left">
+              <tt>isIriReference("../..")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"../.."'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 21 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-21</td>
+            <td align="left">
+              <tt>isIriReference("../../")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"../../"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 22 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-22</td>
+            <td align="left">
+              <tt>isIriReference("../../g")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"../../g"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: a relative reference, number 23 of the list</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-RESOLVE-GH</td>
+            <td align="left">
+              <tt>isIriReference("g:h")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-REFERENCE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"g:h"'</tt></td>
+            <td align="left">RFC 3986 §5.4.1: g:h, which is an IRI</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-1</td>
+            <td align="left">
+              <tt>isIri("a:")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"a:"'</tt></td>
+            <td align="left">a scheme of one letter and an empty path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-ALL</td>
+            <td align="left">
+              <tt>isIri("aZz09+-.:")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"aZz09+-.:"'</tt></td>
+            <td align="left">every kind of character a scheme has</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-UPPER</td>
+            <td align="left">
+              <tt>isIri("HTTP://EXAMPLE.COM/")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"HTTP://EXAMPLE.COM/"'</tt></td>
+            <td align="left">a scheme in upper case</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-DIGIT</td>
+            <td align="left">
+              <tt>isIri("1a:b")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"1a:b"'</tt></td>
+            <td align="left">a digit first</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-PLUS</td>
+            <td align="left">
+              <tt>isIri("+a:b")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"+a:b"'</tt></td>
+            <td align="left">a plus sign first</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-EMPTY</td>
+            <td align="left">
+              <tt>isIri(":b")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '":b"'</tt></td>
+            <td align="left">no scheme before the colon</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-UNDERSCORE</td>
+            <td align="left">
+              <tt>isIri("a_b:c")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"a_b:c"'</tt></td>
+            <td align="left">an underscore in the scheme</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-PCT</td>
+            <td align="left">
+              <tt>isIri("a%41:c")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"a%41:c"'</tt></td>
+            <td align="left">a percent-encoding in the scheme</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-SLASH</td>
+            <td align="left">
+              <tt>isIri("a/b:c")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"a/b:c"'</tt></td>
+            <td align="left">a slash before the colon</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-Q</td>
+            <td align="left">
+              <tt>isIri("a?b:c")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"a?b:c"'</tt></td>
+            <td align="left">a question mark before the colon</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-NONE</td>
+            <td align="left">
+              <tt>isIri("abc")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"abc"'</tt></td>
+            <td align="left">no colon</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-FIRST-AT</td>
+            <td align="left">
+              <tt>isIri("@:x")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"@:x"'</tt></td>
+            <td align="left">an at sign for the scheme</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-FIRST-BRACKET</td>
+            <td align="left">
+              <tt>isIri("[:x")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"[:x"'</tt></td>
+            <td align="left">a bracket for the scheme</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-FIRST-GRAVE</td>
+            <td align="left">
+              <tt>isIri("\u0060:x")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"\u0060:x"'</tt></td>
+            <td align="left">a grave accent for the scheme</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-FIRST-BRACE</td>
+            <td align="left">
+              <tt>isIri("{:x")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"{:x"'</tt></td>
+            <td align="left">a brace for the scheme</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-FIRST-SLASH</td>
+            <td align="left">
+              <tt>isIri("/:x")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"/:x"'</tt></td>
+            <td align="left">a slash for the scheme</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-FIRST-COMMA</td>
+            <td align="left">
+              <tt>isIri(",:x")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '",:x"'</tt></td>
+            <td align="left">a comma for the scheme</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-IN-AT</td>
+            <td align="left">
+              <tt>isIri("a@:x")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"a@:x"'</tt></td>
+            <td align="left">an at sign in the scheme</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-IN-BRACKET</td>
+            <td align="left">
+              <tt>isIri("a[:x")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"a[:x"'</tt></td>
+            <td align="left">a bracket in the scheme</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-IN-COMMA</td>
+            <td align="left">
+              <tt>isIri("a,:x")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"a,:x"'</tt></td>
+            <td align="left">a comma in the scheme</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SCHEME-IN-ASTERISK</td>
+            <td align="left">
+              <tt>isIri("a*:x")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"a*:x"'</tt></td>
+            <td align="left">an asterisk in the scheme</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-COLON-DIGIT</td>
+            <td align="left">
+              <tt>isIriReference("1a:b")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-NOSCHEME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"1a:b"'</tt></td>
+            <td align="left">a colon in the first segment, after no scheme</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-COLON-FIRST</td>
+            <td align="left">
+              <tt>isIriReference(":b")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-NOSCHEME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '":b"'</tt></td>
+            <td align="left">a colon first</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-COLON-DOT</td>
+            <td align="left">
+              <tt>isIriReference("./1a:b")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-NOSCHEME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"./1a:b"'</tt></td>
+            <td align="left">the same after a dot segment, as RFC 3986 §4.2 advises</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-COLON-SECOND</td>
+            <td align="left">
+              <tt>isIriReference("a_b/c:d")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-NOSCHEME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a_b/c:d"'</tt></td>
+            <td align="left">a colon in the second segment</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-COLON-QUERY</td>
+            <td align="left">
+              <tt>isIriReference("a_b?c:d")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-NOSCHEME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a_b?c:d"'</tt></td>
+            <td align="left">a colon in the query</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-COLON-FRAGMENT</td>
+            <td align="left">
+              <tt>isIriReference("a_b#c:d")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-NOSCHEME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a_b#c:d"'</tt></td>
+            <td align="left">a colon in the fragment</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-COLON-ABSOLUTE</td>
+            <td align="left">
+              <tt>isIriReference("/a:b")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-NOSCHEME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"/a:b"'</tt></td>
+            <td align="left">a colon in the first segment of an absolute path</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-COLON-UNDERSCORE</td>
+            <td align="left">
+              <tt>isIriReference("a_b:c")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-NOSCHEME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a_b:c"'</tt></td>
+            <td align="left">a colon after a segment that is no scheme</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-COLON-AT</td>
+            <td align="left">
+              <tt>isIriReference("a@b")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a@b"'</tt></td>
+            <td align="left">an at sign in the first segment</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-COLON-PCT</td>
+            <td align="left">
+              <tt>isIriReference("a%3Ab")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-RELATIVE, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a%3Ab"'</tt></td>
+            <td align="left">a percent-encoded colon in the first segment</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PATH-SLASHES</td>
+            <td align="left">
+              <tt>isIri("s:/a//b")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:/a//b"'</tt></td>
+            <td align="left">an empty segment inside a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PATH-ROOT</td>
+            <td align="left">
+              <tt>isIri("s:/")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:/"'</tt></td>
+            <td align="left">a path of one slash</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PATH-EMPTY-AUTHORITY</td>
+            <td align="left">
+              <tt>isIri("s://")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-AUTHORITY, R-REG-NAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://"'</tt></td>
+            <td align="left">an empty authority</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PATH-FILE</td>
+            <td align="left">
+              <tt>isIri("file:///etc/hosts")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-AUTHORITY, R-REG-NAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"file:///etc/hosts"'</tt></td>
+            <td align="left">an empty host before a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PATH-DOUBLE</td>
+            <td align="left">
+              <tt>isIri("s:////a")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-AUTHORITY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:////a"'</tt></td>
+            <td align="left">an empty host before a path of two slashes</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PATH-DOUBLE-BRACKET</td>
+            <td align="left">
+              <tt>isIri("s://a[b")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI, R-AUTHORITY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a[b"'</tt></td>
+            <td align="left">two slashes begin an authority, where a bracket is refused</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-PATH-DOUBLE-PORT</td>
+            <td align="left">
+              <tt>isIriReference("//a:b")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI, R-AUTHORITY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"//a:b"'</tt></td>
+            <td align="left">two slashes begin an authority, whose port is digits</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PATH-BRACKET</td>
+            <td align="left">
+              <tt>isIri("s:a[b]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a[b]"'</tt></td>
+            <td align="left">brackets in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PATH-COLON</td>
+            <td align="left">
+              <tt>isIri("s::")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s::"'</tt></td>
+            <td align="left">a colon as the path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PATH-BACKSLASH</td>
+            <td align="left">
+              <tt>isIri("s:\\a")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:\\a"'</tt></td>
+            <td align="left">a backslash in a path</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-PATH-BACKSLASH</td>
+            <td align="left">
+              <tt>isIriReference("\\\\WINDOWS\\fileshare")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"\\\\WINDOWS\\fileshare"'</tt></td>
+            <td align="left">a Windows share</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-PATH-BRACKET</td>
+            <td align="left">
+              <tt>isIriReference("a]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a]"'</tt></td>
+            <td align="left">a bracket in a relative path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-QUERY-EMPTY</td>
+            <td align="left">
+              <tt>isIri("s:?")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-QUERY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?"'</tt></td>
+            <td align="left">an empty query</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-QUERY-TWICE</td>
+            <td align="left">
+              <tt>isIri("s:?a?b")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-QUERY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?a?b"'</tt></td>
+            <td align="left">a question mark in the query</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-QUERY-BRACKET</td>
+            <td align="left">
+              <tt>isIri("s:?a[0]=1")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-QUERY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?a[0]=1"'</tt></td>
+            <td align="left">brackets in the query</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-QUERY-HOST</td>
+            <td align="left">
+              <tt>isIri("http://a?b/c")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-QUERY, R-AUTHORITY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a?b/c"'</tt></td>
+            <td align="left">a query right after the authority</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-FRAGMENT-EMPTY</td>
+            <td align="left">
+              <tt>isIri("s:#")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-FRAGMENT</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:#"'</tt></td>
+            <td align="left">an empty fragment</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-FRAGMENT-QUERY</td>
+            <td align="left">
+              <tt>isIri("s:#a?b/c")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-FRAGMENT</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:#a?b/c"'</tt></td>
+            <td align="left">a question mark and a slash in the fragment</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-FRAGMENT-TWICE</td>
+            <td align="left">
+              <tt>isIri("s:#a#b")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-FRAGMENT</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:#a#b"'</tt></td>
+            <td align="left">a second number sign</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-FRAGMENT-BRACKET</td>
+            <td align="left">
+              <tt>isIri("s:#[")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-FRAGMENT</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:#["'</tt></td>
+            <td align="left">a bracket in the fragment</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-FRAGMENT-HOST</td>
+            <td align="left">
+              <tt>isIri("http://a#b")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-FRAGMENT, R-AUTHORITY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a#b"'</tt></td>
+            <td align="left">a fragment right after the authority</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-FRAGMENT-TWICE</td>
+            <td align="left">
+              <tt>isIriReference("a#b#c")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-FRAGMENT</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a#b#c"'</tt></td>
+            <td align="left">a second number sign in a reference</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-FRAGMENT-BACKSLASH</td>
+            <td align="left">
+              <tt>isIriReference("#a\\b")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-FRAGMENT</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"#a\\b"'</tt></td>
+            <td align="left">a backslash in the fragment</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT</td>
+            <td align="left">
+              <tt>isIri("s:%00%7E%fF")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%00%7E%fF"'</tt></td>
+            <td align="left">percent-encodings in either case</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-PATH</td>
+            <td align="left">
+              <tt>isIri("s:a%2Fb")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a%2Fb"'</tt></td>
+            <td align="left">a percent-encoding in the path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-ONE-PATH</td>
+            <td align="left">
+              <tt>isIri("s:a%2")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a%2"'</tt></td>
+            <td align="left">one digit after the percent sign in the path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-NONE-PATH</td>
+            <td align="left">
+              <tt>isIri("s:%")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%"'</tt></td>
+            <td align="left">a percent sign alone in the path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-HOST</td>
+            <td align="left">
+              <tt>isIri("s://a%2Fb")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a%2Fb"'</tt></td>
+            <td align="left">a percent-encoding in the host</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-ONE-HOST</td>
+            <td align="left">
+              <tt>isIri("s://a%2")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a%2"'</tt></td>
+            <td align="left">one digit after the percent sign in the host</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-NONE-HOST</td>
+            <td align="left">
+              <tt>isIri("s://%")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://%"'</tt></td>
+            <td align="left">a percent sign alone in the host</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-USER</td>
+            <td align="left">
+              <tt>isIri("s://a%2Fb@h")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a%2Fb@h"'</tt></td>
+            <td align="left">a percent-encoding in the user</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-ONE-USER</td>
+            <td align="left">
+              <tt>isIri("s://a%2@h")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a%2@h"'</tt></td>
+            <td align="left">one digit after the percent sign in the user</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-NONE-USER</td>
+            <td align="left">
+              <tt>isIri("s://%@h")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://%@h"'</tt></td>
+            <td align="left">a percent sign alone in the user</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-QUERY</td>
+            <td align="left">
+              <tt>isIri("s:?a%2Fb")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?a%2Fb"'</tt></td>
+            <td align="left">a percent-encoding in the query</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-ONE-QUERY</td>
+            <td align="left">
+              <tt>isIri("s:?a%2")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?a%2"'</tt></td>
+            <td align="left">one digit after the percent sign in the query</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-NONE-QUERY</td>
+            <td align="left">
+              <tt>isIri("s:?%")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?%"'</tt></td>
+            <td align="left">a percent sign alone in the query</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-FRAGMENT</td>
+            <td align="left">
+              <tt>isIri("s:#a%2Fb")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:#a%2Fb"'</tt></td>
+            <td align="left">a percent-encoding in the fragment</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-ONE-FRAGMENT</td>
+            <td align="left">
+              <tt>isIri("s:#a%2")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:#a%2"'</tt></td>
+            <td align="left">one digit after the percent sign in the fragment</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-NONE-FRAGMENT</td>
+            <td align="left">
+              <tt>isIri("s:#%")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:#%"'</tt></td>
+            <td align="left">a percent sign alone in the fragment</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-CUT-QUERY</td>
+            <td align="left">
+              <tt>isIri("s:%2?a")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%2?a"'</tt></td>
+            <td align="left">a percent-encoding cut by the query</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-CUT-FRAGMENT</td>
+            <td align="left">
+              <tt>isIri("s:?%2#a")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:?%2#a"'</tt></td>
+            <td align="left">a percent-encoding cut by the fragment</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-CUT-HOST</td>
+            <td align="left">
+              <tt>isIri("s://%2/a")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://%2/a"'</tt></td>
+            <td align="left">a percent-encoding cut by the path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-3047</td>
+            <td align="left">
+              <tt>isIri("s:%0G")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%0G"'</tt></td>
+            <td align="left">a character next to the hexadecimal digits in ASCII</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-4730</td>
+            <td align="left">
+              <tt>isIri("s:%G0")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%G0"'</tt></td>
+            <td align="left">a character next to the hexadecimal digits in ASCII</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-2F30</td>
+            <td align="left">
+              <tt>isIri("s:%/0")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%/0"'</tt></td>
+            <td align="left">a character next to the hexadecimal digits in ASCII</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-303A</td>
+            <td align="left">
+              <tt>isIri("s:%0:")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%0:"'</tt></td>
+            <td align="left">a character next to the hexadecimal digits in ASCII</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-3A30</td>
+            <td align="left">
+              <tt>isIri("s:%:0")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%:0"'</tt></td>
+            <td align="left">a character next to the hexadecimal digits in ASCII</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-4030</td>
+            <td align="left">
+              <tt>isIri("s:%@0")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%@0"'</tt></td>
+            <td align="left">a character next to the hexadecimal digits in ASCII</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-3040</td>
+            <td align="left">
+              <tt>isIri("s:%0@")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%0@"'</tt></td>
+            <td align="left">a character next to the hexadecimal digits in ASCII</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-6030</td>
+            <td align="left">
+              <tt>isIri("s:%\u00600")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%\u00600"'</tt></td>
+            <td align="left">a character next to the hexadecimal digits in ASCII</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-6730</td>
+            <td align="left">
+              <tt>isIri("s:%g0")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%g0"'</tt></td>
+            <td align="left">a character next to the hexadecimal digits in ASCII</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-3067</td>
+            <td align="left">
+              <tt>isIri("s:%0g")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%0g"'</tt></td>
+            <td align="left">a character next to the hexadecimal digits in ASCII</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PCT-302F</td>
+            <td align="left">
+              <tt>isIri("s:%0/")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:%0/"'</tt></td>
+            <td align="left">a character next to the hexadecimal digits in ASCII</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-21</td>
+            <td align="left">
+              <tt>isIri("s:a!")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a!"'</tt></td>
+            <td align="left">character 0x21 in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-24</td>
+            <td align="left">
+              <tt>isIri("s:a$")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a$"'</tt></td>
+            <td align="left">character 0x24 in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-26</td>
+            <td align="left">
+              <tt>isIri("s:a&amp;")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a&amp;"'</tt></td>
+            <td align="left">character 0x26 in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-27</td>
+            <td align="left">
+              <tt>isIri("s:a\u0027")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a\u0027"'</tt></td>
+            <td align="left">character 0x27 in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-28</td>
+            <td align="left">
+              <tt>isIri("s:a(")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a("'</tt></td>
+            <td align="left">character 0x28 in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-29</td>
+            <td align="left">
+              <tt>isIri("s:a)")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a)"'</tt></td>
+            <td align="left">character 0x29 in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-2A</td>
+            <td align="left">
+              <tt>isIri("s:a*")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a*"'</tt></td>
+            <td align="left">character 0x2a in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-2B</td>
+            <td align="left">
+              <tt>isIri("s:a+")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a+"'</tt></td>
+            <td align="left">character 0x2b in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-2C</td>
+            <td align="left">
+              <tt>isIri("s:a,")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a,"'</tt></td>
+            <td align="left">character 0x2c in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-3B</td>
+            <td align="left">
+              <tt>isIri("s:a;")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a;"'</tt></td>
+            <td align="left">character 0x3b in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-3D</td>
+            <td align="left">
+              <tt>isIri("s:a=")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a="'</tt></td>
+            <td align="left">character 0x3d in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-2D</td>
+            <td align="left">
+              <tt>isIri("s:a-")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a-"'</tt></td>
+            <td align="left">character 0x2d in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-2E</td>
+            <td align="left">
+              <tt>isIri("s:a.")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a."'</tt></td>
+            <td align="left">character 0x2e in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-5F</td>
+            <td align="left">
+              <tt>isIri("s:a_")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a_"'</tt></td>
+            <td align="left">character 0x5f in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-7E</td>
+            <td align="left">
+              <tt>isIri("s:a~")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a~"'</tt></td>
+            <td align="left">character 0x7e in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-3A</td>
+            <td align="left">
+              <tt>isIri("s:a:")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a:"'</tt></td>
+            <td align="left">character 0x3a in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-40</td>
+            <td align="left">
+              <tt>isIri("s:a@")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a@"'</tt></td>
+            <td align="left">character 0x40 in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-22</td>
+            <td align="left">
+              <tt>isIri("s:a\"")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a\""'</tt></td>
+            <td align="left">character 0x22 in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-3C</td>
+            <td align="left">
+              <tt>isIri("s:a&lt;")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a&lt;"'</tt></td>
+            <td align="left">character 0x3c in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-3E</td>
+            <td align="left">
+              <tt>isIri("s:a&gt;")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a&gt;"'</tt></td>
+            <td align="left">character 0x3e in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-5C</td>
+            <td align="left">
+              <tt>isIri("s:a\\")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a\\"'</tt></td>
+            <td align="left">character 0x5c in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-5E</td>
+            <td align="left">
+              <tt>isIri("s:a^")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a^"'</tt></td>
+            <td align="left">character 0x5e in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-60</td>
+            <td align="left">
+              <tt>isIri("s:a\u0060")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a\u0060"'</tt></td>
+            <td align="left">character 0x60 in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-7B</td>
+            <td align="left">
+              <tt>isIri("s:a{")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a{"'</tt></td>
+            <td align="left">character 0x7b in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-7C</td>
+            <td align="left">
+              <tt>isIri("s:a\u007c")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a\u007c"'</tt></td>
+            <td align="left">character 0x7c in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-7D</td>
+            <td align="left">
+              <tt>isIri("s:a}")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a}"'</tt></td>
+            <td align="left">character 0x7d in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-5B</td>
+            <td align="left">
+              <tt>isIri("s:a[")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a["'</tt></td>
+            <td align="left">character 0x5b in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-CHAR-5D</td>
+            <td align="left">
+              <tt>isIri("s:a]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-PCHAR, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s:a]"'</tt></td>
+            <td align="left">character 0x5d in a path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-SPACE</td>
+            <td align="left">
+              <tt>isIri("http://a b/")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-IRI-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a b/"'</tt></td>
+            <td align="left">a space in the host</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-SPACE</td>
+            <td align="left">
+              <tt>isIriReference("a b")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-REFERENCE-ANSWER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"a b"'</tt></td>
+            <td align="left">a space in a reference</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-USER</td>
+            <td align="left">
+              <tt>isIri("ftp://user:pass@h:21/")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-AUTHORITY, R-USERINFO</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"ftp://user:pass@h:21/"'</tt></td>
+            <td align="left">a userinfo with a colon, and a port</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-USER-EMPTY</td>
+            <td align="left">
+              <tt>isIri("s://@h")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-USERINFO</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://@h"'</tt></td>
+            <td align="left">an empty userinfo</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-USER-COLONS</td>
+            <td align="left">
+              <tt>isIri("s://a:b:c@h")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-USERINFO</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a:b:c@h"'</tt></td>
+            <td align="left">two colons in the userinfo</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-USER-SUB-DELIMS</td>
+            <td align="left">
+              <tt>isIri("s://a!$&amp;\u0027()*+,;=-._~@h")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-USERINFO</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a!$&amp;\u0027()*+,;=-._~@h"'</tt></td>
+            <td align="left">every sub-delim in the userinfo</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-USER-TWO-AT</td>
+            <td align="left">
+              <tt>isIri("s://a@b@h")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-USERINFO</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a@b@h"'</tt></td>
+            <td align="left">two at signs in the authority</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-USER-BRACKET</td>
+            <td align="left">
+              <tt>isIri("s://a[@h")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-USERINFO</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a[@h"'</tt></td>
+            <td align="left">a bracket in the userinfo</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-USER-SLASH</td>
+            <td align="left">
+              <tt>isIri("s://a/b@h")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-AUTHORITY</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a/b@h"'</tt></td>
+            <td align="left">an at sign after the authority, which is in the path</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-USER-LITERAL</td>
+            <td align="left">
+              <tt>isIri("s://u@[::1]:80")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-USERINFO, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://u@[::1]:80"'</tt></td>
+            <td align="left">a userinfo before an IP literal</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-HOST-SUB-DELIMS</td>
+            <td align="left">
+              <tt>isIri("s://a!$&amp;\u0027()*+,;=-._~")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-REG-NAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a!$&amp;\u0027()*+,;=-._~"'</tt></td>
+            <td align="left">every sub-delim in the host</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-HOST-256</td>
+            <td align="left">
+              <tt>isIri("http://256.1.1.1/")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-HOST</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://256.1.1.1/"'</tt></td>
+            <td align="left">an octet above 255, which is a reg-name</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-HOST-ZERO</td>
+            <td align="left">
+              <tt>isIri("http://01.02.03.04/")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-HOST</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://01.02.03.04/"'</tt></td>
+            <td align="left">octets with a leading zero, which are a reg-name</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PORT-EMPTY</td>
+            <td align="left">
+              <tt>isIri("http://a:/")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a:/"'</tt></td>
+            <td align="left">an empty port</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PORT-LARGE</td>
+            <td align="left">
+              <tt>isIri("http://a:65536")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME, R-HOST</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a:65536"'</tt></td>
+            <td align="left">a port above 65535</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PORT-ALONE</td>
+            <td align="left">
+              <tt>isIri("http://:80")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME, R-REG-NAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://:80"'</tt></td>
+            <td align="left">a port after an empty host</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PORT-LETTER</td>
+            <td align="left">
+              <tt>isIri("http://a:8a")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a:8a"'</tt></td>
+            <td align="left">a letter in the port</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PORT-TWICE</td>
+            <td align="left">
+              <tt>isIri("http://a:80:80")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a:80:80"'</tt></td>
+            <td align="left">two ports</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PORT-SLASH-NEXT</td>
+            <td align="left">
+              <tt>isIri("http://a:8;")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a:8;"'</tt></td>
+            <td align="left">a semicolon in the port</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PORT-MINUS</td>
+            <td align="left">
+              <tt>isIri("http://a:-80")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a:-80"'</tt></td>
+            <td align="left">a negative port</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-PORT-PCT</td>
+            <td align="left">
+              <tt>isIri("http://a:%38")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"http://a:%38"'</tt></td>
+            <td align="left">a percent-encoded digit in the port</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-FULL</td>
+            <td align="left">
+              <tt>isIri("s://[1:2:3:4:5:6:7:8]")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:6:7:8]"'</tt></td>
+            <td align="left">eight pieces</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-FULL-V4</td>
+            <td align="left">
+              <tt>isIri("s://[1:2:3:4:5:6:1.2.3.4]")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:6:1.2.3.4]"'</tt></td>
+            <td align="left">six pieces and an IPv4 address</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-SEVEN</td>
+            <td align="left">
+              <tt>isIri("s://[1:2:3:4:5:6:7]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:6:7]"'</tt></td>
+            <td align="left">seven pieces</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-NINE</td>
+            <td align="left">
+              <tt>isIri("s://[1:2:3:4:5:6:7:8:9]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:6:7:8:9]"'</tt></td>
+            <td align="left">nine pieces</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-SEVEN-V4</td>
+            <td align="left">
+              <tt>isIri("s://[1:2:3:4:5:6:7:1.2.3.4]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:6:7:1.2.3.4]"'</tt></td>
+            <td align="left">seven pieces and an IPv4 address</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-FIVE-V4</td>
+            <td align="left">
+              <tt>isIri("s://[1:2:3:4:5:1.2.3.4]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:1.2.3.4]"'</tt></td>
+            <td align="left">five pieces and an IPv4 address</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-ANY</td>
+            <td align="left">
+              <tt>isIri("s://[::]")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::]"'</tt></td>
+            <td align="left">the unspecified address</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-LOOPBACK</td>
+            <td align="left">
+              <tt>isIri("s://[::1]")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1]"'</tt></td>
+            <td align="left">the loopback address</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-LEAD-7</td>
+            <td align="left">
+              <tt>isIri("s://[::2:3:4:5:6:7:8]")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::2:3:4:5:6:7:8]"'</tt></td>
+            <td align="left">a leading :: and seven pieces</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-LEAD-8</td>
+            <td align="left">
+              <tt>isIri("s://[::1:2:3:4:5:6:7:8]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1:2:3:4:5:6:7:8]"'</tt></td>
+            <td align="left">a leading :: and eight pieces</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-TRAIL-7</td>
+            <td align="left">
+              <tt>isIri("s://[1:2:3:4:5:6:7::]")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:6:7::]"'</tt></td>
+            <td align="left">seven pieces and a trailing ::</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-TRAIL-8</td>
+            <td align="left">
+              <tt>isIri("s://[1:2:3:4:5:6:7:8::]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:6:7:8::]"'</tt></td>
+            <td align="left">eight pieces and a trailing ::</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-MID-7</td>
+            <td align="left">
+              <tt>isIri("s://[1:2:3::5:6:7:8]")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3::5:6:7:8]"'</tt></td>
+            <td align="left">seven pieces around ::</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-MID-8</td>
+            <td align="left">
+              <tt>isIri("s://[1:2:3:4::5:6:7:8]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4::5:6:7:8]"'</tt></td>
+            <td align="left">eight pieces around ::</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-V4-LEAD</td>
+            <td align="left">
+              <tt>isIri("s://[::ffff:192.0.2.1]")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::ffff:192.0.2.1]"'</tt></td>
+            <td align="left">an IPv4-mapped address</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-V4-ONLY</td>
+            <td align="left">
+              <tt>isIri("s://[::1.2.3.4]")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.4]"'</tt></td>
+            <td align="left">:: and an IPv4 address</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-V4-MID</td>
+            <td align="left">
+              <tt>isIri("s://[1:2:3:4:5::1.2.3.4]")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5::1.2.3.4]"'</tt></td>
+            <td align="left">five pieces, :: and an IPv4 address</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-V4-MID-6</td>
+            <td align="left">
+              <tt>isIri("s://[1:2:3:4:5:6::1.2.3.4]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:6::1.2.3.4]"'</tt></td>
+            <td align="left">six pieces, :: and an IPv4 address</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-V4-ALONE</td>
+            <td align="left">
+              <tt>isIri("s://[1.2.3.4]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1.2.3.4]"'</tt></td>
+            <td align="left">an IPv4 address alone in brackets</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-V4-NOT-LAST</td>
+            <td align="left">
+              <tt>isIri("s://[::1.2.3.4:5]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.4:5]"'</tt></td>
+            <td align="left">a piece after the IPv4 address</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-TWO-GAPS</td>
+            <td align="left">
+              <tt>isIri("s://[1::2::3]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1::2::3]"'</tt></td>
+            <td align="left">two ::</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-THREE-COLONS</td>
+            <td align="left">
+              <tt>isIri("s://[1:::2]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:::2]"'</tt></td>
+            <td align="left">three colons</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-ONE-COLON</td>
+            <td align="left">
+              <tt>isIri("s://[:]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[:]"'</tt></td>
+            <td align="left">one colon</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-LEAD-COLON</td>
+            <td align="left">
+              <tt>isIri("s://[:1:2:3:4:5:6:7:8]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[:1:2:3:4:5:6:7:8]"'</tt></td>
+            <td align="left">one leading colon</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-LEAD-COLON-7</td>
+            <td align="left">
+              <tt>isIri("s://[:2:3:4:5:6:7:8]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[:2:3:4:5:6:7:8]"'</tt></td>
+            <td align="left">one leading colon and seven pieces</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-TRAIL-COLON</td>
+            <td align="left">
+              <tt>isIri("s://[1:2:3:4:5:6:7:]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1:2:3:4:5:6:7:]"'</tt></td>
+            <td align="left">one trailing colon</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-TRAIL-COLON-GAP</td>
+            <td align="left">
+              <tt>isIri("s://[1::2:]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[1::2:]"'</tt></td>
+            <td align="left">one trailing colon after ::</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-H16-4</td>
+            <td align="left">
+              <tt>isIri("s://[::ABCD:ef09]")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::ABCD:ef09]"'</tt></td>
+            <td align="left">pieces of four digits in either case</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-H16-5</td>
+            <td align="left">
+              <tt>isIri("s://[::12345]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::12345]"'</tt></td>
+            <td align="left">a piece of five digits</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-H16-G</td>
+            <td align="left">
+              <tt>isIri("s://[::g]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::g]"'</tt></td>
+            <td align="left">a letter past f</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-ZONE</td>
+            <td align="left">
+              <tt>isIri("s://[fe80::1%25eth0]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[fe80::1%25eth0]"'</tt></td>
+            <td align="left">a zone identifier, which RFC 3986 has no rule for</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-EMPTY</td>
+            <td align="left">
+              <tt>isIri("s://[]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[]"'</tt></td>
+            <td align="left">nothing between the brackets</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-SPACE</td>
+            <td align="left">
+              <tt>isIri("s://[::1 ]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1 ]"'</tt></td>
+            <td align="left">a space before the bracket</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-OCTET-255</td>
+            <td align="left">
+              <tt>isIri("s://[::255.249.199.99]")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::255.249.199.99]"'</tt></td>
+            <td align="left">the largest octet of each kind</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-OCTET-0</td>
+            <td align="left">
+              <tt>isIri("s://[::0.0.0.0]")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::0.0.0.0]"'</tt></td>
+            <td align="left">octets of zero</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-OCTET-256</td>
+            <td align="left">
+              <tt>isIri("s://[::1.2.3.256]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.256]"'</tt></td>
+            <td align="left">an octet of 256</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-OCTET-260</td>
+            <td align="left">
+              <tt>isIri("s://[::1.2.3.260]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.260]"'</tt></td>
+            <td align="left">an octet of 260</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-OCTET-300</td>
+            <td align="left">
+              <tt>isIri("s://[::1.2.3.300]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.300]"'</tt></td>
+            <td align="left">an octet of 300</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-OCTET-999</td>
+            <td align="left">
+              <tt>isIri("s://[::1.2.3.999]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.999]"'</tt></td>
+            <td align="left">an octet of 999</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-OCTET-1000</td>
+            <td align="left">
+              <tt>isIri("s://[::1.2.3.1000]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.1000]"'</tt></td>
+            <td align="left">an octet of 1000</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-OCTET-01</td>
+            <td align="left">
+              <tt>isIri("s://[::1.2.3.01]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.01]"'</tt></td>
+            <td align="left">an octet of 01</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-OCTET-00</td>
+            <td align="left">
+              <tt>isIri("s://[::1.2.3.00]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.00]"'</tt></td>
+            <td align="left">an octet of 00</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-OCTET-NONE</td>
+            <td align="left">
+              <tt>isIri("s://[::1.2.3.]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.]"'</tt></td>
+            <td align="left">no last octet</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-OCTET-FIRST-256</td>
+            <td align="left">
+              <tt>isIri("s://[::256.2.3.4]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::256.2.3.4]"'</tt></td>
+            <td align="left">a first octet of 256</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-OCTET-FIRST-01</td>
+            <td align="left">
+              <tt>isIri("s://[::01.2.3.4]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::01.2.3.4]"'</tt></td>
+            <td align="left">a first octet with a leading zero</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-OCTET-3</td>
+            <td align="left">
+              <tt>isIri("s://[::1.2.3]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3]"'</tt></td>
+            <td align="left">three octets</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-OCTET-5</td>
+            <td align="left">
+              <tt>isIri("s://[::1.2.3.4.5]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.4.5]"'</tt></td>
+            <td align="left">five octets</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-OCTET-HEX</td>
+            <td align="left">
+              <tt>isIri("s://[::1.2.3.a]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1.2.3.a]"'</tt></td>
+            <td align="left">a hexadecimal octet</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-OCTET-HEX-FIRST</td>
+            <td align="left">
+              <tt>isIri("s://[::a.2.3.4]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::a.2.3.4]"'</tt></td>
+            <td align="left">a hexadecimal first octet</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-V6-OCTET-DOTS</td>
+            <td align="left">
+              <tt>isIri("s://[::1..3.4]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1..3.4]"'</tt></td>
+            <td align="left">an empty octet</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-LITERAL-OPEN</td>
+            <td align="left">
+              <tt>isIri("s://[::1")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1"'</tt></td>
+            <td align="left">no closing bracket</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-LITERAL-CLOSE</td>
+            <td align="left">
+              <tt>isIri("s://::1]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://::1]"'</tt></td>
+            <td align="left">no opening bracket</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-LITERAL-BARE</td>
+            <td align="left">
+              <tt>isIri("s://::1")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://::1"'</tt></td>
+            <td align="left">an IPv6 address with no brackets</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-LITERAL-AFTER</td>
+            <td align="left">
+              <tt>isIri("s://[::1]a")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1]a"'</tt></td>
+            <td align="left">text after the bracket</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-LITERAL-BEFORE</td>
+            <td align="left">
+              <tt>isIri("s://a[::1]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://a[::1]"'</tt></td>
+            <td align="left">text before the bracket</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-LITERAL-PORT</td>
+            <td align="left">
+              <tt>isIri("s://[::1]:8080/a")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1]:8080/a"'</tt></td>
+            <td align="left">a port and a path after the literal</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-LITERAL-PORT-EMPTY</td>
+            <td align="left">
+              <tt>isIri("s://[::1]:")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1]:"'</tt></td>
+            <td align="left">an empty port after the literal</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-LITERAL-PORT-LETTER</td>
+            <td align="left">
+              <tt>isIri("s://[::1]:a")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1]:a"'</tt></td>
+            <td align="left">a letter in the port after the literal</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-LITERAL-TWICE</td>
+            <td align="left">
+              <tt>isIri("s://[::1][::1]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1][::1]"'</tt></td>
+            <td align="left">two literals</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-LITERAL-QUERY</td>
+            <td align="left">
+              <tt>isIri("s://[::1]?q#f")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[::1]?q#f"'</tt></td>
+            <td align="left">a query after the literal</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-LITERAL</td>
+            <td align="left">
+              <tt>isIriReference("//[2001:db8::7]/a")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"//[2001:db8::7]/a"'</tt></td>
+            <td align="left">a literal in a relative reference</td>
+          </tr>
+          <tr>
+            <td align="left">R-SAME-LITERAL-BAD</td>
+            <td align="left">
+              <tt>isIriReference("//[2001:db8::7::]/a")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri-reference '"//[2001:db8::7::]/a"'</tt></td>
+            <td align="left">a bad literal in a relative reference</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-FUTURE-MIN</td>
+            <td align="left">
+              <tt>isIri("s://[v1.a]")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1.a]"'</tt></td>
+            <td align="left">the shortest IPvFuture</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-FUTURE-UPPER</td>
+            <td align="left">
+              <tt>isIri("s://[V1.a]")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[V1.a]"'</tt></td>
+            <td align="left">V in upper case, as ABNF's strings are of either case</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-FUTURE-LONG</td>
+            <td align="left">
+              <tt>isIri("s://[v1Af09.a:b-._~!$&amp;\u0027()*+,;=]")</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1Af09.a:b-._~!$&amp;\u0027()*+,;=]"'</tt></td>
+            <td align="left">every kind of character after the point</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-FUTURE-NO-VERSION</td>
+            <td align="left">
+              <tt>isIri("s://[v.a]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v.a]"'</tt></td>
+            <td align="left">no version</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-FUTURE-BAD-VERSION</td>
+            <td align="left">
+              <tt>isIri("s://[vg.a]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[vg.a]"'</tt></td>
+            <td align="left">a version that is not hexadecimal</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-FUTURE-NO-POINT</td>
+            <td align="left">
+              <tt>isIri("s://[v1]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1]"'</tt></td>
+            <td align="left">no point</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-FUTURE-NO-ADDRESS</td>
+            <td align="left">
+              <tt>isIri("s://[v1.]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1.]"'</tt></td>
+            <td align="left">nothing after the point</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-FUTURE-AT-LETTER</td>
+            <td align="left">
+              <tt>isIri("s://[w1.a]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[w1.a]"'</tt></td>
+            <td align="left">another letter for v</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-FUTURE-COLON-VERSION</td>
+            <td align="left">
+              <tt>isIri("s://[v1:a]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1:a]"'</tt></td>
+            <td align="left">a colon for the point</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-FUTURE-BRACKET</td>
+            <td align="left">
+              <tt>isIri("s://[v1.[]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1.[]"'</tt></td>
+            <td align="left">a bracket after the point</td>
+          </tr>
+          <tr>
+            <td align="left">I-SAME-FUTURE-SLASHLESS</td>
+            <td align="left">
+              <tt>isIri("s://[v1.a@b]")</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-ASCII-SAME, R-SAME</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc3987-json-format-iri.ref.py iri '"s://[v1.a@b]"'</tt></td>
+            <td align="left">an at sign after the point</td>
+          </tr>
         </tbody>
       </table>
       <t>The strings the table writes with an escape, each as it is on a line of its own:</t>
@@ -2711,6 +5481,19 @@ s://ab
 s://ab@h
 ?ab
 ab
+`:x
+s:\a
+\\WINDOWS\fileshare
+#a\b
+s:%`0
+s:a'
+s:a"
+s:a\
+s:a`
+s:a|
+s://a!$&'()*+,;=-._~@h
+s://a!$&'()*+,;=-._~
+s://[v1Af09.a:b-._~!$&'()*+,;=]
 ]]></artwork>
     </section>
     <section anchor="out-of-scope">
@@ -2797,160 +5580,291 @@ ab
     </references>
   </back>
   <!-- ##markdown-source:
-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
-L9bb/wNTdK4rwtMAAA==
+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
+VUrFiTlbHGpMf/md+PkwbJOYZ005YxxuRQm58JEnBRlaF7r5/OWvX/yDcF2Q
+TY8K09HidWG0m4RcOOmSnAxTF5XS5X8K7tSwSYKJmrZPo/koCQlx0yYdI6ZC
+NUqhF+IVehHgk3qEQ/NREhLiplA6RpRCJUbM+W4NMec7opsupYs5NBUlKRdO
+6iQnQ+vCiDk/rCHm/EB006V0MYemoiTlwkmX5GSYuoRjzg/iY84PRA9dWibm
+0HyUhIS4aZOOEVOhcMz5QXzM+YHooUvLxByaj5KQEDeF0jGiFNphxJwf1xBz
+fiS66Z10MYemoiTlwkmd5GRoXRgx58UaYs4LopveSRdzaCpKUi6cdElOhqlL
+OOa8EB9zXhA99M4yMYfmoyQkxE2bdIyYCoVjzgvxMecF0UPvLBNzaD5KQkLc
+FErHiFJol445r74VH3OwTZfQbrqYQ1NRknLho04KMrQudMx59VvxMQfb9Kik
+izk0FSUpF066JCfD1EWldBEdc7BJgknqmEPzURIS4qZNOkZMhWqUQqJjDjZJ
+8Ekdc2g+SkJC3BRKx4hSaI8Rc9awnvOKXALZSxdzaCpKUi6c1ElOhtaFEXPW
+sJ7zilwC2UsXc2gqSlIunHRJToapSzjmiF/PeUWufuwtE3NoPkpCQty0SceI
+qVA45ohfz3lFrn7sLRNzaD5KQkLcFErHiFJonxFz1rCe84pcAtlPF3NoKkpS
+LpzUSU6G1oURc9awnvOKXALZTxdzaCpKUi6cdElOhqlLOOaIX895Ra5+7C8T
+c2g+SkJC3LRJx4ipUDjmiF/PeUWufuwvE3NoPkpCQtwUSseIPouBEXPWsJ7z
+ilwCOUgXc2gqSlIunNRJToZ1RgYVc9awnvOKXAI5SBdzaCpKUi6cdElOhqlL
+OOaIX895Ra5+HCwTc2g+SkJC3LRJx4ipUDjmiF/PeUWufhwsE3NoPkpCQtwU
+SseIdepMOOa8XsN6zmtyCeQwXcyhqShJufBRJwUZWhc65rxew3rOa3IJ5DBd
+zKGpKEm5cNIlORmmLiqli+iY85pc/ThcJubQfJSEhLhpk44RU6EapZDomPOa
+XP04XCbm0HyUhIS4KZSOEaXQESPmrGE95zW5BHKULubQVJSkXDipk5wMrQsj
+5qxhPec1uQRylC7m0FSUpFw46ZKcDFOXcMwRv57zmlz9OFom5tB8lISEuGmT
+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
+82Sl/X+pKnGqxZkBAA==
 
 -->
 

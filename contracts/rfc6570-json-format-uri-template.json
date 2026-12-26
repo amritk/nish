@@ -4,7 +4,7 @@
   "source": {
     "title": "RFC 6570 URI Templates for nish/json-format",
     "main": "rfc6570-json-format-uri-template",
-    "sha256": "7ad708d1fc23d555ed1ea1fc7bf4da8e6477c86a63b438c1c136f4c1fe34f88b"
+    "sha256": "f5fe661ee9fd73049af1ee849696eecfe35d05002c2b0d2124e7facf5aef4fa1"
   },
   "sources": [
     {
@@ -2474,6 +2474,82 @@
       "args": [
         {
           "str": "%2{a}"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PCT-THEN-QUOTE",
+      "title": "a character no literal has, right after a percent-encoding",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"%41\\u0027\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "%41'"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PCT-THEN-SPACE",
+      "title": "a character no literal has, right after a percent-encoding",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"%41 b\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "%41 b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PCT-THEN-PCT",
+      "title": "a character no literal has, right after a percent-encoding",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"%41%\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "%41%"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PCT-THEN-OPEN",
+      "title": "a character no literal has, right after a percent-encoding",
+      "covers": ["R-LITERALS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6570-json-format-uri-template.ref.py uri-template '\"%41{\"'"
+      },
+      "section": "6",
+      "call": "isUriTemplate",
+      "args": [
+        {
+          "str": "%41{"
         }
       ],
       "expect": {

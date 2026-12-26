@@ -226,6 +226,8 @@ Python's `datetime`.
 | D-MAX-12 | `isDate("2021-12-31")` | `true` | R-MDAY, R-MDAY-MAX | `python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '"2021-12-31"'` | the last day of month 12 |
 | D-OVER-12 | `isDate("2021-12-32")` | `false` | R-MDAY, R-MDAY-MAX | `python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '"2021-12-32"'` | one day past the end of month 12 |
 | D-LEAP-2020 | `isDate("2020-02-29")` | `true` | R-MDAY-MAX | `python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '"2020-02-29"'` | 29 February of 2020, a multiple of 4 |
+| D-LEAP-2016 | `isDate("2016-02-29")` | `true` | R-MDAY-MAX | `python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '"2016-02-29"'` | 29 February of 2016, a multiple of 4 and not of 5 |
+| D-LEAP-2015 | `isDate("2015-02-29")` | `false` | R-MDAY-MAX | `python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '"2015-02-29"'` | 29 February of 2015, a multiple of 5 and not of 4 |
 | D-LEAP-2000 | `isDate("2000-02-29")` | `true` | R-MDAY-MAX | `python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '"2000-02-29"'` | 29 February of 2000, a multiple of 400 |
 | D-LEAP-1900 | `isDate("1900-02-29")` | `false` | R-MDAY-MAX | `python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '"1900-02-29"'` | 29 February of 1900, a multiple of 100 and not of 400 |
 | D-LEAP-2100 | `isDate("2100-02-29")` | `false` | R-MDAY-MAX | `python3 -I ../specs/rfc3339-json-format-date-time.ref.py date '"2100-02-29"'` | 29 February of 2100, a multiple of 100 and not of 400 |
