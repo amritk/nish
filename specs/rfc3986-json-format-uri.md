@@ -267,6 +267,9 @@ string.
 | U-SCHEME-IN-ASTERISK | `isUri("a*:x")` | `false` | R-SCHEME | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"a*:x"'` | an asterisk in the scheme |
 | R-COLON-DIGIT | `isUriReference("1a:b")` | `false` | R-NO-COLON | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '"1a:b"'` | a colon in the first segment, after no scheme |
 | R-COLON-FIRST | `isUriReference(":b")` | `false` | R-NO-COLON | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '":b"'` | a colon first |
+| R-COLON-ZERO | `isUriReference("0:b")` | `false` | R-NO-COLON | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '"0:b"'` | a colon after a zero |
+| R-COLON-AFTER-DOT | `isUriReference(".:b")` | `false` | R-NO-COLON | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '".:b"'` | a colon after a dot |
+| R-FIRST-NINE | `isUriReference("9a")` | `true` | R-RELATIVE, R-PCHAR | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '"9a"'` | a digit first in a relative path |
 | R-COLON-DOT | `isUriReference("./1a:b")` | `true` | R-NO-COLON | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '"./1a:b"'` | the same after a dot segment, as §4.2 advises |
 | R-COLON-SECOND | `isUriReference("a_b/c:d")` | `true` | R-NO-COLON | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '"a_b/c:d"'` | a colon in the second segment |
 | R-COLON-QUERY | `isUriReference("a_b?c:d")` | `true` | R-NO-COLON | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '"a_b?c:d"'` | a colon in the query |
@@ -290,6 +293,8 @@ string.
 | U-QUERY-EMPTY | `isUri("s:?")` | `true` | R-QUERY | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s:?"'` | an empty query |
 | U-QUERY-TWICE | `isUri("s:?a?b")` | `true` | R-QUERY | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s:?a?b"'` | a question mark in the query |
 | U-QUERY-BRACKET | `isUri("s:?a[0]=1")` | `false` | R-QUERY | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s:?a[0]=1"'` | brackets in the query |
+| U-QUERY-DOLLAR | `isUri("s:?$[")` | `false` | R-QUERY | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s:?$["'` | a bracket after a dollar sign in the query |
+| U-QUERY-FRAGMENT-BRACKET | `isUri("s:?a#[")` | `false` | R-QUERY, R-FRAGMENT | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s:?a#["'` | a bracket in the fragment after a query |
 | U-QUERY-HOST | `isUri("http://a?b/c")` | `true` | R-QUERY, R-AUTHORITY | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"http://a?b/c"'` | a query right after the authority |
 | U-FRAGMENT-EMPTY | `isUri("s:#")` | `true` | R-FRAGMENT | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s:#"'` | an empty fragment |
 | U-FRAGMENT-QUERY | `isUri("s:#a?b/c")` | `true` | R-FRAGMENT | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s:#a?b/c"'` | a question mark and a slash in the fragment |
@@ -299,6 +304,7 @@ string.
 | R-FRAGMENT-TWICE | `isUriReference("a#b#c")` | `false` | R-FRAGMENT | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '"a#b#c"'` | a second number sign in a reference |
 | R-FRAGMENT-BACKSLASH | `isUriReference("#a\\b")` | `false` | R-FRAGMENT | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '"#a\\b"'` | a backslash in the fragment |
 | U-PCT | `isUri("s:%00%7E%fF")` | `true` | R-PCT | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s:%00%7E%fF"'` | percent-encodings in either case |
+| U-PCT-A | `isUri("s:%aA%Aa")` | `true` | R-PCT | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s:%aA%Aa"'` | the first hexadecimal letter in either case |
 | U-PCT-PATH | `isUri("s:a%2Fb")` | `true` | R-PCT | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s:a%2Fb"'` | a percent-encoding in the path |
 | U-PCT-ONE-PATH | `isUri("s:a%2")` | `false` | R-PCT | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s:a%2"'` | one digit after the percent sign in the path |
 | U-PCT-NONE-PATH | `isUri("s:%")` | `false` | R-PCT | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s:%"'` | a percent sign alone in the path |
@@ -402,6 +408,7 @@ string.
 | U-V6-ONE-COLON | `isUri("s://[:]")` | `false` | R-IPV6 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[:]"'` | one colon |
 | U-V6-LEAD-COLON | `isUri("s://[:1:2:3:4:5:6:7:8]")` | `false` | R-IPV6 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[:1:2:3:4:5:6:7:8]"'` | one leading colon |
 | U-V6-LEAD-COLON-7 | `isUri("s://[:2:3:4:5:6:7:8]")` | `false` | R-IPV6 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[:2:3:4:5:6:7:8]"'` | one leading colon and seven pieces |
+| U-V6-LEAD-COLON-ONE | `isUri("s://[:12]")` | `false` | R-IPV6 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[:12]"'` | one leading colon and one piece |
 | U-V6-TRAIL-COLON | `isUri("s://[1:2:3:4:5:6:7:]")` | `false` | R-IPV6 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[1:2:3:4:5:6:7:]"'` | one trailing colon |
 | U-V6-TRAIL-COLON-GAP | `isUri("s://[1::2:]")` | `false` | R-IPV6 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[1::2:]"'` | one trailing colon after :: |
 | U-V6-H16-4 | `isUri("s://[::ABCD:ef09]")` | `true` | R-H16 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[::ABCD:ef09]"'` | pieces of four digits in either case |
@@ -425,6 +432,8 @@ string.
 | U-V6-OCTET-3 | `isUri("s://[::1.2.3]")` | `false` | R-LS32 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[::1.2.3]"'` | three octets |
 | U-V6-OCTET-5 | `isUri("s://[::1.2.3.4.5]")` | `false` | R-LS32 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[::1.2.3.4.5]"'` | five octets |
 | U-V6-OCTET-HEX | `isUri("s://[::1.2.3.a]")` | `false` | R-LS32 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[::1.2.3.a]"'` | a hexadecimal octet |
+| U-V6-OCTET-COLON | `isUri("s://[::1.2.3.4:]")` | `false` | R-LS32 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[::1.2.3.4:]"'` | a colon after the IPv4 address |
+| U-V6-OCTET-LONG | `isUri("s://[::1.2.3.4294967297]")` | `false` | R-LS32 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[::1.2.3.4294967297]"'` | an octet of 2^32 + 1 |
 | U-V6-OCTET-HEX-FIRST | `isUri("s://[::a.2.3.4]")` | `false` | R-LS32 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[::a.2.3.4]"'` | a hexadecimal first octet |
 | U-V6-OCTET-DOTS | `isUri("s://[::1..3.4]")` | `false` | R-LS32 | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[::1..3.4]"'` | an empty octet |
 | U-LITERAL-OPEN | `isUri("s://[::1")` | `false` | R-IP-LITERAL | `python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '"s://[::1"'` | no closing bracket |

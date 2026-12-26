@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 6d9f671b56fddfd5a8d5cf8bcdb3a8ad7b16ea7b368702c5e2a080e95834cc90
+// vector-contract-sha256: 6310fdc4f61ece47468d8ee39fdfda5169335f4f92d362e4053fbcf523251fb3
 
 import { Suite } from "nish/testing";
 import { isIri, isIriReference } from "nish/json-format";
@@ -4719,6 +4719,51 @@ const clause_R_SAME_COLON_DIGIT = (t: Suite): boolean => t.eqBool("[R-SAME-COLON
 const clause_R_SAME_COLON_FIRST = (t: Suite): boolean => t.eqBool("[R-SAME-COLON-FIRST] a colon first (R-ASCII-SAME, R-NOSCHEME)", isIriReference(":b"), false);
 
 /**
+ * a colon after a zero
+ *
+ * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
+ *   Those rules are scheme, port, IP-literal, IPvFuture, IPv6address, h16,
+ *   ls32, IPv4address, dec-octet, pct-encoded and sub-delims, with the sets
+ *   built from them, so an ASCII string MUST be answered as the URI or
+ *   URI-reference rule of RFC 3986 answers it.
+ *
+ * R-NOSCHEME — RFC 3987 §2.2, DEFINITION:
+ *   ipath-noscheme = isegment-nz-nc *( "/" isegment )
+ */
+const clause_R_SAME_COLON_ZERO = (t: Suite): boolean => t.eqBool("[R-SAME-COLON-ZERO] a colon after a zero (R-ASCII-SAME, R-NOSCHEME)", isIriReference("0:b"), false);
+
+/**
+ * a colon after a dot
+ *
+ * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
+ *   Those rules are scheme, port, IP-literal, IPvFuture, IPv6address, h16,
+ *   ls32, IPv4address, dec-octet, pct-encoded and sub-delims, with the sets
+ *   built from them, so an ASCII string MUST be answered as the URI or
+ *   URI-reference rule of RFC 3986 answers it.
+ *
+ * R-NOSCHEME — RFC 3987 §2.2, DEFINITION:
+ *   ipath-noscheme = isegment-nz-nc *( "/" isegment )
+ */
+const clause_R_SAME_COLON_AFTER_DOT = (t: Suite): boolean => t.eqBool("[R-SAME-COLON-AFTER-DOT] a colon after a dot (R-ASCII-SAME, R-NOSCHEME)", isIriReference(".:b"), false);
+
+/**
+ * a digit first in a relative path
+ *
+ * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
+ *   Those rules are scheme, port, IP-literal, IPvFuture, IPv6address, h16,
+ *   ls32, IPv4address, dec-octet, pct-encoded and sub-delims, with the sets
+ *   built from them, so an ASCII string MUST be answered as the URI or
+ *   URI-reference rule of RFC 3986 answers it.
+ *
+ * R-RELATIVE — RFC 3987 §2.2, DEFINITION:
+ *   irelative-ref = irelative-part [ "?" iquery ] [ "#" ifragment ]
+ *
+ * R-PCHAR — RFC 3987 §2.2, DEFINITION:
+ *   ipchar = iunreserved / pct-encoded / sub-delims / ":" / "@"
+ */
+const clause_R_SAME_FIRST_NINE = (t: Suite): boolean => t.eqBool("[R-SAME-FIRST-NINE] a digit first in a relative path (R-ASCII-SAME, R-RELATIVE, R-PCHAR)", isIriReference("9a"), true);
+
+/**
  * the same after a dot segment, as RFC 3986 §4.2 advises
  *
  * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
@@ -5063,6 +5108,37 @@ const clause_I_SAME_QUERY_TWICE = (t: Suite): boolean => t.eqBool("[I-SAME-QUERY
 const clause_I_SAME_QUERY_BRACKET = (t: Suite): boolean => t.eqBool("[I-SAME-QUERY-BRACKET] brackets in the query (R-ASCII-SAME, R-QUERY)", isIri("s:?a[0]=1"), false);
 
 /**
+ * a bracket after a dollar sign in the query
+ *
+ * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
+ *   Those rules are scheme, port, IP-literal, IPvFuture, IPv6address, h16,
+ *   ls32, IPv4address, dec-octet, pct-encoded and sub-delims, with the sets
+ *   built from them, so an ASCII string MUST be answered as the URI or
+ *   URI-reference rule of RFC 3986 answers it.
+ *
+ * R-QUERY — RFC 3987 §2.2, DEFINITION:
+ *   iquery = *( ipchar / iprivate / "/" / "?" )
+ */
+const clause_I_SAME_QUERY_DOLLAR = (t: Suite): boolean => t.eqBool("[I-SAME-QUERY-DOLLAR] a bracket after a dollar sign in the query (R-ASCII-SAME, R-QUERY)", isIri("s:?$["), false);
+
+/**
+ * a bracket in the fragment after a query
+ *
+ * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
+ *   Those rules are scheme, port, IP-literal, IPvFuture, IPv6address, h16,
+ *   ls32, IPv4address, dec-octet, pct-encoded and sub-delims, with the sets
+ *   built from them, so an ASCII string MUST be answered as the URI or
+ *   URI-reference rule of RFC 3986 answers it.
+ *
+ * R-QUERY — RFC 3987 §2.2, DEFINITION:
+ *   iquery = *( ipchar / iprivate / "/" / "?" )
+ *
+ * R-FRAGMENT — RFC 3987 §2.2, DEFINITION:
+ *   ifragment = *( ipchar / "/" / "?" )
+ */
+const clause_I_SAME_QUERY_FRAGMENT_BRACKET = (t: Suite): boolean => t.eqBool("[I-SAME-QUERY-FRAGMENT-BRACKET] a bracket in the fragment after a query (R-ASCII-SAME, R-QUERY, R-FRAGMENT)", isIri("s:?a#["), false);
+
+/**
  * a query right after the authority
  *
  * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
@@ -5193,6 +5269,20 @@ const clause_R_SAME_FRAGMENT_BACKSLASH = (t: Suite): boolean => t.eqBool("[R-SAM
  *   The following rules are the same as those in [RFC3986]:
  */
 const clause_I_SAME_PCT = (t: Suite): boolean => t.eqBool("[I-SAME-PCT] percent-encodings in either case (R-ASCII-SAME, R-SAME)", isIri("s:%00%7E%fF"), true);
+
+/**
+ * the first hexadecimal letter in either case
+ *
+ * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
+ *   Those rules are scheme, port, IP-literal, IPvFuture, IPv6address, h16,
+ *   ls32, IPv4address, dec-octet, pct-encoded and sub-delims, with the sets
+ *   built from them, so an ASCII string MUST be answered as the URI or
+ *   URI-reference rule of RFC 3986 answers it.
+ *
+ * R-SAME — RFC 3987 §2.2, DEFINITION:
+ *   The following rules are the same as those in [RFC3986]:
+ */
+const clause_I_SAME_PCT_A = (t: Suite): boolean => t.eqBool("[I-SAME-PCT-A] the first hexadecimal letter in either case (R-ASCII-SAME, R-SAME)", isIri("s:%aA%Aa"), true);
 
 /**
  * a percent-encoding in the path
@@ -6695,6 +6785,20 @@ const clause_I_SAME_V6_LEAD_COLON = (t: Suite): boolean => t.eqBool("[I-SAME-V6-
 const clause_I_SAME_V6_LEAD_COLON_7 = (t: Suite): boolean => t.eqBool("[I-SAME-V6-LEAD-COLON-7] one leading colon and seven pieces (R-ASCII-SAME, R-SAME)", isIri("s://[:2:3:4:5:6:7:8]"), false);
 
 /**
+ * one leading colon and one piece
+ *
+ * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
+ *   Those rules are scheme, port, IP-literal, IPvFuture, IPv6address, h16,
+ *   ls32, IPv4address, dec-octet, pct-encoded and sub-delims, with the sets
+ *   built from them, so an ASCII string MUST be answered as the URI or
+ *   URI-reference rule of RFC 3986 answers it.
+ *
+ * R-SAME — RFC 3987 §2.2, DEFINITION:
+ *   The following rules are the same as those in [RFC3986]:
+ */
+const clause_I_SAME_V6_LEAD_COLON_ONE = (t: Suite): boolean => t.eqBool("[I-SAME-V6-LEAD-COLON-ONE] one leading colon and one piece (R-ASCII-SAME, R-SAME)", isIri("s://[:12]"), false);
+
+/**
  * one trailing colon
  *
  * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
@@ -7015,6 +7119,34 @@ const clause_I_SAME_V6_OCTET_5 = (t: Suite): boolean => t.eqBool("[I-SAME-V6-OCT
  *   The following rules are the same as those in [RFC3986]:
  */
 const clause_I_SAME_V6_OCTET_HEX = (t: Suite): boolean => t.eqBool("[I-SAME-V6-OCTET-HEX] a hexadecimal octet (R-ASCII-SAME, R-SAME)", isIri("s://[::1.2.3.a]"), false);
+
+/**
+ * a colon after the IPv4 address
+ *
+ * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
+ *   Those rules are scheme, port, IP-literal, IPvFuture, IPv6address, h16,
+ *   ls32, IPv4address, dec-octet, pct-encoded and sub-delims, with the sets
+ *   built from them, so an ASCII string MUST be answered as the URI or
+ *   URI-reference rule of RFC 3986 answers it.
+ *
+ * R-SAME — RFC 3987 §2.2, DEFINITION:
+ *   The following rules are the same as those in [RFC3986]:
+ */
+const clause_I_SAME_V6_OCTET_COLON = (t: Suite): boolean => t.eqBool("[I-SAME-V6-OCTET-COLON] a colon after the IPv4 address (R-ASCII-SAME, R-SAME)", isIri("s://[::1.2.3.4:]"), false);
+
+/**
+ * an octet of 2^32 + 1
+ *
+ * R-ASCII-SAME — rfc3987-json-format-iri §5, MUST:
+ *   Those rules are scheme, port, IP-literal, IPvFuture, IPv6address, h16,
+ *   ls32, IPv4address, dec-octet, pct-encoded and sub-delims, with the sets
+ *   built from them, so an ASCII string MUST be answered as the URI or
+ *   URI-reference rule of RFC 3986 answers it.
+ *
+ * R-SAME — RFC 3987 §2.2, DEFINITION:
+ *   The following rules are the same as those in [RFC3986]:
+ */
+const clause_I_SAME_V6_OCTET_LONG = (t: Suite): boolean => t.eqBool("[I-SAME-V6-OCTET-LONG] an octet of 2^32 + 1 (R-ASCII-SAME, R-SAME)", isIri("s://[::1.2.3.4294967297]"), false);
 
 /**
  * a hexadecimal first octet
@@ -7951,6 +8083,9 @@ export const main = (): i32 => {
   ran = `${ran}${clause_I_SAME_SCHEME_IN_ASTERISK(t) ? "1" : "0"}`;
   ran = `${ran}${clause_R_SAME_COLON_DIGIT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_R_SAME_COLON_FIRST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_R_SAME_COLON_ZERO(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_R_SAME_COLON_AFTER_DOT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_R_SAME_FIRST_NINE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_R_SAME_COLON_DOT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_R_SAME_COLON_SECOND(t) ? "1" : "0"}`;
   ran = `${ran}${clause_R_SAME_COLON_QUERY(t) ? "1" : "0"}`;
@@ -7974,6 +8109,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_I_SAME_QUERY_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_QUERY_TWICE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_QUERY_BRACKET(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_I_SAME_QUERY_DOLLAR(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_I_SAME_QUERY_FRAGMENT_BRACKET(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_QUERY_HOST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_FRAGMENT_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_FRAGMENT_QUERY(t) ? "1" : "0"}`;
@@ -7983,6 +8120,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_R_SAME_FRAGMENT_TWICE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_R_SAME_FRAGMENT_BACKSLASH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_PCT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_I_SAME_PCT_A(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_PCT_PATH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_PCT_ONE_PATH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_PCT_NONE_PATH(t) ? "1" : "0"}`;
@@ -8086,6 +8224,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_I_SAME_V6_ONE_COLON(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_V6_LEAD_COLON(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_V6_LEAD_COLON_7(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_I_SAME_V6_LEAD_COLON_ONE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_V6_TRAIL_COLON(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_V6_TRAIL_COLON_GAP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_V6_H16_4(t) ? "1" : "0"}`;
@@ -8109,6 +8248,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_I_SAME_V6_OCTET_3(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_V6_OCTET_5(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_V6_OCTET_HEX(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_I_SAME_V6_OCTET_COLON(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_I_SAME_V6_OCTET_LONG(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_V6_OCTET_HEX_FIRST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_V6_OCTET_DOTS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_I_SAME_LITERAL_OPEN(t) ? "1" : "0"}`;

@@ -4,7 +4,7 @@
   "source": {
     "title": "RFC 3986 URIs and URI References for nish/json-format",
     "main": "rfc3986-json-format-uri",
-    "sha256": "73b76c90c791f8756ec3b89af81aa34a2a9cf2965c5a344c57c5f2462eb4f9ce"
+    "sha256": "5a25a30827e1f5d8ebe8b688332ce0f00aaea17c2ec3ec805b9004d80bef2dee"
   },
   "sources": [
     {
@@ -1557,6 +1557,63 @@
     },
     {
       "kind": "vector",
+      "id": "R-COLON-ZERO",
+      "title": "a colon after a zero",
+      "covers": ["R-NO-COLON"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"0:b\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "0:b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-COLON-AFTER-DOT",
+      "title": "a colon after a dot",
+      "covers": ["R-NO-COLON"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\".:b\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": ".:b"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "R-FIRST-NINE",
+      "title": "a digit first in a relative path",
+      "covers": ["R-RELATIVE", "R-PCHAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri-reference '\"9a\"'"
+      },
+      "section": "6",
+      "call": "isUriReference",
+      "args": [
+        {
+          "str": "9a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
       "id": "R-COLON-DOT",
       "title": "the same after a dot segment, as §4.2 advises",
       "covers": ["R-NO-COLON"],
@@ -1994,6 +2051,44 @@
     },
     {
       "kind": "vector",
+      "id": "U-QUERY-DOLLAR",
+      "title": "a bracket after a dollar sign in the query",
+      "covers": ["R-QUERY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:?$[\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:?$["
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-QUERY-FRAGMENT-BRACKET",
+      "title": "a bracket in the fragment after a query",
+      "covers": ["R-QUERY", "R-FRAGMENT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:?a#[\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:?a#["
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
       "id": "U-QUERY-HOST",
       "title": "a query right after the authority",
       "covers": ["R-QUERY", "R-AUTHORITY"],
@@ -2157,6 +2252,25 @@
       "args": [
         {
           "str": "s:%00%7E%fF"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-PCT-A",
+      "title": "the first hexadecimal letter in either case",
+      "covers": ["R-PCT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s:%aA%Aa\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s:%aA%Aa"
         }
       ],
       "expect": {
@@ -4122,6 +4236,25 @@
     },
     {
       "kind": "vector",
+      "id": "U-V6-LEAD-COLON-ONE",
+      "title": "one leading colon and one piece",
+      "covers": ["R-IPV6"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[:12]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[:12]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
       "id": "U-V6-TRAIL-COLON",
       "title": "one trailing colon",
       "covers": ["R-IPV6"],
@@ -4551,6 +4684,44 @@
       "args": [
         {
           "str": "s://[::1.2.3.a]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-COLON",
+      "title": "a colon after the IPv4 address",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1.2.3.4:]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1.2.3.4:]"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-V6-OCTET-LONG",
+      "title": "an octet of 2^32 + 1",
+      "covers": ["R-LS32"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3986-json-format-uri.ref.py uri '\"s://[::1.2.3.4294967297]\"'"
+      },
+      "section": "6",
+      "call": "isUri",
+      "args": [
+        {
+          "str": "s://[::1.2.3.4294967297]"
         }
       ],
       "expect": {

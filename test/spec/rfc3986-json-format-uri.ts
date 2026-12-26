@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: bde883813445242b967a4688824578e0065998c3799a3949899b58d44dfe8fc3
+// vector-contract-sha256: f2ce4d0343551489df910da7ccc54e06b0872373acb5c8d8914c40a181a70a93
 
 import { Suite } from "nish/testing";
 import { isUri, isUriReference } from "nish/json-format";
@@ -777,6 +777,35 @@ const clause_R_COLON_DIGIT = (t: Suite): boolean => t.eqBool("[R-COLON-DIGIT] a 
 const clause_R_COLON_FIRST = (t: Suite): boolean => t.eqBool("[R-COLON-FIRST] a colon first (R-NO-COLON)", isUriReference(":b"), false);
 
 /**
+ * a colon after a zero
+ *
+ * R-NO-COLON — RFC 3986 §3.3, DEFINITION:
+ *   a URI reference (Section 4.1) may be a relative-path reference, in which
+ *   case the first path segment cannot contain a colon (":") character.
+ */
+const clause_R_COLON_ZERO = (t: Suite): boolean => t.eqBool("[R-COLON-ZERO] a colon after a zero (R-NO-COLON)", isUriReference("0:b"), false);
+
+/**
+ * a colon after a dot
+ *
+ * R-NO-COLON — RFC 3986 §3.3, DEFINITION:
+ *   a URI reference (Section 4.1) may be a relative-path reference, in which
+ *   case the first path segment cannot contain a colon (":") character.
+ */
+const clause_R_COLON_AFTER_DOT = (t: Suite): boolean => t.eqBool("[R-COLON-AFTER-DOT] a colon after a dot (R-NO-COLON)", isUriReference(".:b"), false);
+
+/**
+ * a digit first in a relative path
+ *
+ * R-RELATIVE — RFC 3986 §4.2, DEFINITION:
+ *   relative-ref = relative-part [ "?" query ] [ "#" fragment ]
+ *
+ * R-PCHAR — RFC 3986 §3.3, DEFINITION:
+ *   pchar = unreserved / pct-encoded / sub-delims / ":" / "@"
+ */
+const clause_R_FIRST_NINE = (t: Suite): boolean => t.eqBool("[R-FIRST-NINE] a digit first in a relative path (R-RELATIVE, R-PCHAR)", isUriReference("9a"), true);
+
+/**
  * the same after a dot segment, as §4.2 advises
  *
  * R-NO-COLON — RFC 3986 §3.3, DEFINITION:
@@ -991,6 +1020,25 @@ const clause_U_QUERY_TWICE = (t: Suite): boolean => t.eqBool("[U-QUERY-TWICE] a 
 const clause_U_QUERY_BRACKET = (t: Suite): boolean => t.eqBool("[U-QUERY-BRACKET] brackets in the query (R-QUERY)", isUri("s:?a[0]=1"), false);
 
 /**
+ * a bracket after a dollar sign in the query
+ *
+ * R-QUERY — RFC 3986 §3.4, DEFINITION:
+ *   query = *( pchar / "/" / "?" )
+ */
+const clause_U_QUERY_DOLLAR = (t: Suite): boolean => t.eqBool("[U-QUERY-DOLLAR] a bracket after a dollar sign in the query (R-QUERY)", isUri("s:?$["), false);
+
+/**
+ * a bracket in the fragment after a query
+ *
+ * R-QUERY — RFC 3986 §3.4, DEFINITION:
+ *   query = *( pchar / "/" / "?" )
+ *
+ * R-FRAGMENT — RFC 3986 §3.5, DEFINITION:
+ *   fragment = *( pchar / "/" / "?" )
+ */
+const clause_U_QUERY_FRAGMENT_BRACKET = (t: Suite): boolean => t.eqBool("[U-QUERY-FRAGMENT-BRACKET] a bracket in the fragment after a query (R-QUERY, R-FRAGMENT)", isUri("s:?a#["), false);
+
+/**
  * a query right after the authority
  *
  * R-QUERY — RFC 3986 §3.4, DEFINITION:
@@ -1067,6 +1115,14 @@ const clause_R_FRAGMENT_BACKSLASH = (t: Suite): boolean => t.eqBool("[R-FRAGMENT
  *   pct-encoded = "%" HEXDIG HEXDIG
  */
 const clause_U_PCT = (t: Suite): boolean => t.eqBool("[U-PCT] percent-encodings in either case (R-PCT)", isUri("s:%00%7E%fF"), true);
+
+/**
+ * the first hexadecimal letter in either case
+ *
+ * R-PCT — RFC 3986 §2.1, DEFINITION:
+ *   pct-encoded = "%" HEXDIG HEXDIG
+ */
+const clause_U_PCT_A = (t: Suite): boolean => t.eqBool("[U-PCT-A] the first hexadecimal letter in either case (R-PCT)", isUri("s:%aA%Aa"), true);
 
 /**
  * a percent-encoding in the path
@@ -2040,6 +2096,16 @@ const clause_U_V6_LEAD_COLON = (t: Suite): boolean => t.eqBool("[U-V6-LEAD-COLON
 const clause_U_V6_LEAD_COLON_7 = (t: Suite): boolean => t.eqBool("[U-V6-LEAD-COLON-7] one leading colon and seven pieces (R-IPV6)", isUri("s://[:2:3:4:5:6:7:8]"), false);
 
 /**
+ * one leading colon and one piece
+ *
+ * R-IPV6 — rfc3986-json-format-uri §5, MUST:
+ *   An IPv6 address between the brackets MUST be one of the nine forms of
+ *   the IPv6address rule: eight 16-bit pieces, or up to seven with one "::"
+ *   for the rest, where an IPv4 address counts as the last two.
+ */
+const clause_U_V6_LEAD_COLON_ONE = (t: Suite): boolean => t.eqBool("[U-V6-LEAD-COLON-ONE] one leading colon and one piece (R-IPV6)", isUri("s://[:12]"), false);
+
+/**
  * one trailing colon
  *
  * R-IPV6 — rfc3986-json-format-uri §5, MUST:
@@ -2228,6 +2294,22 @@ const clause_U_V6_OCTET_5 = (t: Suite): boolean => t.eqBool("[U-V6-OCTET-5] five
  *   ls32 = ( h16 ":" h16 ) / IPv4address
  */
 const clause_U_V6_OCTET_HEX = (t: Suite): boolean => t.eqBool("[U-V6-OCTET-HEX] a hexadecimal octet (R-LS32)", isUri("s://[::1.2.3.a]"), false);
+
+/**
+ * a colon after the IPv4 address
+ *
+ * R-LS32 — RFC 3986 §3.2.2, DEFINITION:
+ *   ls32 = ( h16 ":" h16 ) / IPv4address
+ */
+const clause_U_V6_OCTET_COLON = (t: Suite): boolean => t.eqBool("[U-V6-OCTET-COLON] a colon after the IPv4 address (R-LS32)", isUri("s://[::1.2.3.4:]"), false);
+
+/**
+ * an octet of 2^32 + 1
+ *
+ * R-LS32 — RFC 3986 §3.2.2, DEFINITION:
+ *   ls32 = ( h16 ":" h16 ) / IPv4address
+ */
+const clause_U_V6_OCTET_LONG = (t: Suite): boolean => t.eqBool("[U-V6-OCTET-LONG] an octet of 2^32 + 1 (R-LS32)", isUri("s://[::1.2.3.4294967297]"), false);
 
 /**
  * a hexadecimal first octet
@@ -3266,6 +3348,9 @@ export const main = (): i32 => {
   ran = `${ran}${clause_U_SCHEME_IN_ASTERISK(t) ? "1" : "0"}`;
   ran = `${ran}${clause_R_COLON_DIGIT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_R_COLON_FIRST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_R_COLON_ZERO(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_R_COLON_AFTER_DOT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_R_FIRST_NINE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_R_COLON_DOT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_R_COLON_SECOND(t) ? "1" : "0"}`;
   ran = `${ran}${clause_R_COLON_QUERY(t) ? "1" : "0"}`;
@@ -3289,6 +3374,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_U_QUERY_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_QUERY_TWICE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_QUERY_BRACKET(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_U_QUERY_DOLLAR(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_U_QUERY_FRAGMENT_BRACKET(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_QUERY_HOST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_FRAGMENT_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_FRAGMENT_QUERY(t) ? "1" : "0"}`;
@@ -3298,6 +3385,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_R_FRAGMENT_TWICE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_R_FRAGMENT_BACKSLASH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_PCT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_U_PCT_A(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_PCT_PATH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_PCT_ONE_PATH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_PCT_NONE_PATH(t) ? "1" : "0"}`;
@@ -3401,6 +3489,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_U_V6_ONE_COLON(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_V6_LEAD_COLON(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_V6_LEAD_COLON_7(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_U_V6_LEAD_COLON_ONE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_V6_TRAIL_COLON(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_V6_TRAIL_COLON_GAP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_V6_H16_4(t) ? "1" : "0"}`;
@@ -3424,6 +3513,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_U_V6_OCTET_3(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_V6_OCTET_5(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_V6_OCTET_HEX(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_U_V6_OCTET_COLON(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_U_V6_OCTET_LONG(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_V6_OCTET_HEX_FIRST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_V6_OCTET_DOTS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_U_LITERAL_OPEN(t) ? "1" : "0"}`;
