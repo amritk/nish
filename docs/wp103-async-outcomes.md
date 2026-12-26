@@ -314,13 +314,22 @@ meaning in silence.
   std/async.ts); pass `-o <dir>/` to write one .ll per module``. The second
   file holds no function, only the header and the module flags. A test case that
   uses a bounded wait gains a second checked golden.
-- **Nothing for any other program.** Of the programs in `tests/cases`,
-  `tests/link`, `bench`, `examples` and `docs/cookbook` that import
+- **Two `std/` modules stop compiling until S2 rewrites them,** and so does
+  every program that imports one, whether or not it names `nish:async`.
+  `std/net/fetch.ts:3768` and `:3770` put the answer in a `boolean`, and so do
+  `std/net/postgres-async.ts:1018` and `:1020`. The spike compiled
+  `tests/link/net_fetch_async/main.ts` to ``Cannot assign WaitOutcome to
+  boolean variable `ready` ``, twice; `main`'s compiler accepts it. Both ran with `--allow-panics`, which
+  that program needs. `tests/link/tfb_async_db/main.ts` gave eight such errors:
+  two in `postgres-async.ts`, four in its own `main.ts` and two in its
+  `backend.ts`.
+- **No other IR changed where it was compared.** Of the programs in
+  `tests/cases`, `tests/link`, `bench`, `examples` and `docs/cookbook` that import
   `nish:async`, `main`'s compiler built 15 on their own. The spike wrote the
   same IR, byte for byte, for 13. The other two,
   `docs/cookbook/async-cancel.ts` and `tests/cases/async_cancel.ts`, print a
   bounded wait's `boolean` and are now refused; S2 rewrites them. Programs that
-  do not compile on their own were not compared.
+  do not compile on their own, or need a flag to, were not compared.
 - **`n1` needs a message of its own.** The program is refused already. S2 adds
   the comparison to write instead.
 - **`n4`'s list must name `WaitOutcome`.** The spike did not extend the export
@@ -381,9 +390,18 @@ would not hold, or where the wrong thing would be cancelled.
 
 - **A task `spawn`ed inside a lane.** Its first resume runs in place, in
   `nish_async_start`, while the lane is current, and it can outlive the join.
-  `nish_async_start` and `nish_async_enter` save the current lane and clear it;
-  `nish_async_settle` and `nish_async_leave` put it back. For `start`, the
-  saved lane fits in the `nish_async_inline` entry the task already has.
+  `nish_async_start` saves the current lane in the `nish_async_inline` entry the
+  task already has, and clears it; `nish_async_settle` puts it back.
+  `nish_async_enter` only clears it, and `nish_async_leave` clears it again:
+  in emitted code the loop in `driverText` is their only caller, and it runs
+  when every lane has been left, so there is none to save. (The C probes in
+  `tests/link` call both too, outside any lane.)
+
+  A spawned call that never suspends is not a task. `emitSpawn` runs it to its
+  end in place, as a plain call, so it keeps the lane and `cancelled()` in it
+  answers for the lane. It already answers for its caller this way: in a
+  spawned task that has called `cancel(taskId())`, a leaf it spawns printed
+  `cancelled()` as `true`, and a call it spawns that waits printed `false`.
 - **A task's deadline.** `nish_async_arm` makes it with `nish_async_wait_new`,
   and it belongs to the task. It records no lane.
 - **The cancel's scan skips `cancels` slots,** as `nish_async_cancel_task`
@@ -406,13 +424,14 @@ what `cancel(taskId())` does today, and it takes the same path.
   was queued.
 - If the caller suspends again, the queued resume polls every lane. One whose
   wait is still pending gets -1 and suspends again.
-- If the caller finishes before its queue entry is taken,
+- If a spawned caller finishes before its queue entry is taken,
   `nish_async_unqueue` removes the entry; `nish_async_done` and
-  `nish_async_settle` both call it. `main`'s task is static and never recycled,
-  so its entry cannot dangle.
+  `nish_async_settle` both call it. For `main`, `nish_async_done` returns before
+  that call and the entry stays queued. That is safe: `main`'s task is static
+  and never recycled, so the entry cannot dangle.
 
 The step runs after the ended lane has left, with the caller's own lane
-current. S4 pins the last case above with a C probe.
+current. S4 pins the spawned half of the last case with a C probe.
 
 ## The joins
 
@@ -515,7 +534,7 @@ it refuses, so S2, S4 and S5 each move it with its pins.
 | --- | --- | --- |
 | The lane pointer in `nish_wait` | every async program, for each wait slot | 48 to 56 bytes, by `sizeof` on Linux x86-64 |
 | A chain walk in `cancelled()` and the two guards | every async program; outside a lane it is one load and one test | not measured |
-| Saving and clearing the lane round a task's resume | every async program | not measured |
+| Saving the lane round a task's first resume, clearing it round the others | every program that spawns a call that waits | not measured |
 | A lane record | each call of an all-`Result` `awaitAll` or a `raceAll` | 16 bytes of frame |
 | Enter, leave and the answer test | the same joins | not measured |
 | The cancel's scan | a join that cancels | linear in the wait slots |
@@ -527,9 +546,12 @@ it refuses, so S2, S4 and S5 each move it with its pins.
 bytes. S2 and S4 each record what they add, and raise the ceiling only if the
 growth does not fit.
 
-No check in this repository runs the kqueue or `_WIN32` paths of
-`runtime-async.c`. They get the same changes at the matching sites, and the
-security record says they were not run.
+No check runs the kqueue paths of `runtime-async.c` today: the macOS job that
+would is switched off in `ci.yml`. The `windows` section runs the `_WIN32` ones,
+under Wine and natively, but its programs wait on sockets only and reach none of
+the `_WIN32` `Failed` rows above (ASYNC-23 in
+[the security record](security/async.md)). Both get the same changes at the
+matching sites, and the security record says which of them were not run.
 
 ## Decisions
 
@@ -559,10 +581,13 @@ The approved plan assumes these:
 - A bounded wait's answer used as a condition is refused with a message naming
   the comparison.
 
-This note adds two, both from the spike and both S2's to build:
+This note adds two more, both from the spike and both S2's to build:
 
 - `nish/async` written directly is refused, as `nish/secret` is.
 - An import of `WaitOutcome` is refused under `--emit-ts`.
+
+It also settles one case the plan leaves open, for S4: a spawned call that never
+suspends keeps its caller's lane, because it is a call and not a task.
 
 ## Out of scope
 
