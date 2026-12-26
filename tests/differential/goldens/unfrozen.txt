@@ -496,6 +496,10 @@ cases/foreach_nested added after R6: no rewriter to freeze it with
 cases/generic_interface_class_arg added after R6: no rewriter to freeze it with
 cases/host_handle_native added after R6: no rewriter to freeze it with
 cases/hygiene_quiet added after R6: no rewriter to freeze it with
+cases/i8_i16_arith added after R6: no rewriter to freeze it with
+cases/i8_i16_const_fold added after R6: no rewriter to freeze it with
+cases/i8_i16_overflow added after R6: no rewriter to freeze it with
+cases/i8_i16_places added after R6: no rewriter to freeze it with
 cases/interop_rng_loop added after R6: no rewriter to freeze it with
 cases/io_create_exclusive added after R6: no rewriter to freeze it with
 cases/io_fd_results added after R6: no rewriter to freeze it with
@@ -793,6 +797,7 @@ cases/port_num_ushr added after R6: no rewriter to freeze it with
 cases/port_num_ushr_const_quiet added after R6: no rewriter to freeze it with
 cases/port_num_ushr_count added after R6: no rewriter to freeze it with
 cases/port_num_ushr_quiet added after R6: no rewriter to freeze it with
+cases/port_num_ushr_small_signed added after R6: no rewriter to freeze it with
 cases/port_num_wide added after R6: no rewriter to freeze it with
 cases/port_num_wide_quiet added after R6: no rewriter to freeze it with
 cases/port_num_wrap added after R6: no rewriter to freeze it with

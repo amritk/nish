@@ -1120,7 +1120,8 @@ export const main = async (): Promise<i32> => {
 - **Run each query in a spawned task.** The task's memory, and every buffer,
   row and string its query built, is freed when the task ends, so a server
   that runs thousands of queries stays the same size. A query awaited in
-  `main` keeps about 9 KB until `main` returns.
+  `main` keeps about 9 KB until `main` returns. `pgAsyncConnect` keeps
+  nothing, connected or not, so a loop in `main` may call it to reconnect.
 - **Claim, query, release, once each.** A ticket names one connection and one
   claim of it. Give it to `pgAsyncRelease` exactly once, with the result's
   `reusable`: a second release, or a ticket from before `close()`, panics, so

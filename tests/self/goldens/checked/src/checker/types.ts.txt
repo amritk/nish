@@ -17,34 +17,36 @@ import Array.prototype.map from "nish/array" -> generic function map
 const T_ERROR: i32 = 0 [exported]
 const T_I32: i32 = 1 [exported]
 const T_I64: i32 = 2 [exported]
-const T_U8: i32 = 3 [exported]
-const T_U16: i32 = 4 [exported]
-const T_U32: i32 = 5 [exported]
-const T_U64: i32 = 6 [exported]
-const T_F32: i32 = 7 [exported]
-const T_F64: i32 = 8 [exported]
-const T_BOOL: i32 = 9 [exported]
-const T_STRING: i32 = 10 [exported]
-const T_VOID: i32 = 11 [exported]
-const T_CPTR: i32 = 12 [exported]
+const T_I8: i32 = 3 [exported]
+const T_I16: i32 = 4 [exported]
+const T_U8: i32 = 5 [exported]
+const T_U16: i32 = 6 [exported]
+const T_U32: i32 = 7 [exported]
+const T_U64: i32 = 8 [exported]
+const T_F32: i32 = 9 [exported]
+const T_F64: i32 = 10 [exported]
+const T_BOOL: i32 = 11 [exported]
+const T_STRING: i32 = 12 [exported]
+const T_VOID: i32 = 13 [exported]
+const T_CPTR: i32 = 14 [exported]
 const CPTR_NAME: string = "CPtr" [exported]
-const T_FIRST_DERIVED: i32 = 13
-const K_ARRAY: i32 = 13 [exported]
-const K_STRUCT: i32 = 14 [exported]
-const K_NULLABLE: i32 = 15 [exported]
-const K_RESULT: i32 = 16 [exported]
-const K_ENUM: i32 = 17 [exported]
-const K_MAYBE: i32 = 18
-const K_RANGED: i32 = 19
-const K_ENUM_MEMBER: i32 = 20
+const T_FIRST_DERIVED: i32 = 15
+const K_ARRAY: i32 = 15 [exported]
+const K_STRUCT: i32 = 16 [exported]
+const K_NULLABLE: i32 = 17 [exported]
+const K_RESULT: i32 = 18 [exported]
+const K_ENUM: i32 = 19 [exported]
+const K_MAYBE: i32 = 20
+const K_RANGED: i32 = 21
+const K_ENUM_MEMBER: i32 = 22
 const MEMBER_TABLE_LIMIT: i32 = 4096
-const K_UNION: i32 = 21
-const K_VECTOR: i32 = 22
-const K_REGION: i32 = 23
-const K_MASK: i32 = 24
-const K_HOST_HANDLE: i32 = 25
-const K_FNREF: i32 = 26
-const K_DYN: i32 = 27
+const K_UNION: i32 = 23
+const K_VECTOR: i32 = 24
+const K_REGION: i32 = 25
+const K_MASK: i32 = 26
+const K_HOST_HANDLE: i32 = 27
+const K_FNREF: i32 = 28
+const K_DYN: i32 = 29
 const R_UNKNOWN: i32 = 0 [exported]
 const R_OK: i32 = 1 [exported]
 const R_ERR: i32 = 2 [exported]
@@ -265,6 +267,9 @@ function isForeignScalar(t: i32): boolean -> @isForeignScalar
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function isFloat(type: i32): boolean -> @isFloat [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function isNarrowSigned(type: i32): boolean -> @isNarrowSigned [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function isUnsigned(type: i32): boolean -> @isUnsigned [exported]

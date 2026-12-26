@@ -1,4 +1,4 @@
-// One class of the set keeps `p` and the other does not: NL2926.
+// One class of the set keeps `p` and the other does not: NL2938.
 import { Dyn } from "nish:dyn"
 
 class Point {

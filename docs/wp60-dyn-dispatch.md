@@ -35,13 +35,13 @@ since WP51, an array of function references indexed by `kind`.
 > NL2048, NL2774, NL2778, NL2780 or NL2556 for a stage 1 refusal, read those.
 
 > **As built, stage 2.** The codes are the next free ones when it landed:
-> the escape join is NL2926 (for NL2771), a `Dyn<I>` across C or a host
-> signature NL2924 (NL2772), a class that does not declare `implements I`
-> NL2921 (NL2773), `Dyn` of an interface with no method NL2920 and of anything
-> but one type argument NL2919 (both NL2775), a conversion from a plain `I` or
-> to another interface's `Dyn` NL2922 (NL2776), a stored `Dyn<I>` NL2923
+> the escape join is NL2938 (for NL2771), a `Dyn<I>` across C or a host
+> signature NL2936 (NL2772), a class that does not declare `implements I`
+> NL2933 (NL2773), `Dyn` of an interface with no method NL2932 and of anything
+> but one type argument NL2931 (both NL2775), a conversion from a plain `I` or
+> to another interface's `Dyn` NL2934 (NL2776), a stored `Dyn<I>` NL2935
 > (NL2779) and the wide set NL9031 (NL9020). A field read through a `Dyn<I>` is
-> NL2925, which this note did not propose. Where this note says one of the
+> NL2937, which this note did not propose. Where this note says one of the
 > bracketed numbers, read the other. What else differs is in §9, stage 2.
 
 This note asks whether Nish can admit the thing those programs are spelling —

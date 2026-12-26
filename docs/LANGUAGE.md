@@ -184,8 +184,9 @@ crosses to C, then the exact rules.
   `u32 + i32` and `f32 + f64` are type errors. Convert with `toI32`, `toU8`,
   `toF64` and the rest ([Type rules](#type-rules)).
 - **Signed overflow panics** ([Semantics decisions](#semantics-decisions)),
-  in `i32` and `i64` alike; `wrappingAdd`, `wrappingSub` and `wrappingMul`
-  from [`nish:unsafe`](#nishunsafe-unchecked-access-and-defined-wrapping)
+  in `i8`, `i16`, `i32` and `i64` alike; on an `i32` or `i64`, `wrappingAdd`,
+  `wrappingSub` and `wrappingMul` from
+  [`nish:unsafe`](#nishunsafe-unchecked-access-and-defined-wrapping)
   wrap instead. [Unsigned integers](#unsigned-integers) always wrap. An
   `i64` takes a literal only by context.
 - **Strings are immutable.** Sharing one is always safe, and nothing is ever
@@ -229,6 +230,8 @@ type `--emit-header` writes; a dash means the type cannot cross to C.
 | `f64`, `number` in f64 mode | `double` | 8 / 8 | `double` |
 | `f32` | `float` | 4 / 4 | `float` |
 | `i64` | `i64` | 8 / 8 | `int64_t` |
+| `i8` | `i8` | 1 / 1 | `int8_t` |
+| `i16` | `i16` | 2 / 2 | `int16_t` |
 | `u8` | `i8` | 1 / 1 | `uint8_t` |
 | `u16` | `i16` | 2 / 2 | `uint16_t` |
 | `u32` | `i32` | 4 / 4 | `uint32_t` |
@@ -308,7 +311,7 @@ interned, and two types are the same type exactly when they are the same
 
 ### Type rules
 
-- **Accepted type syntax**: `number`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
+- **Accepted type syntax**: `number`, `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`,
   `f32`, `f64`, `boolean`,
   `string`, `void`, `T[]`, `Array<T>` (exactly one type argument:
   `` `Array` needs exactly one type argument ``), `readonly T[]` and
@@ -325,7 +328,7 @@ interned, and two types are the same type exactly when they are the same
   `` Unsupported type `...` `` / `` Unsupported type reference `...` ``
   (`src/checker/annotations.ts`; `tests/cases/reject_union_type`, `reject_function_type`).
   `keyof T` is one of those, `` Unsupported type `keyof T` (Phase 1 supports
-  number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void) ``
+  number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void) ``
   (NL2038), and it is refused in a generic declaration nothing instantiates too, because the
   rule is a pass over the whole module rather than a step in resolving an
   annotation (`reject_type_keyof`, `reject_type_keyof_template`). `keyof` is
@@ -345,7 +348,7 @@ interned, and two types are the same type exactly when they are the same
   mode is `Cannot initialize f64 variable ... with i32` *(CLI only)*;
   `x + n` with `x: i64`, `n: number` is rejected
   (`tests/cases/reject_i64_mixed`); convert explicitly with `toI32`,
-  `toI64`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64`
+  `toI64`, `toI8`, `toI16`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64`
   (`tests/cases/conversions`, `u_conv_roundtrip`, `f32_conversions`). Width and
   signedness are part of the
   type, so `f32 + f64` is
@@ -551,7 +554,7 @@ call gives, `` Non-integer literal `1.5` where i32 is expected ``
 is a plain name: `b.xs.push(0)` is not (`reject_push_field_literal`). "Known type" means an already-checked
 left operand, a variable, a field or element of one of those, a call to a
 user function or to
-`toI32/toI64/toU8/toU16/toU32/toU64/toF64`, or a method call (`a.b()`,
+`toI32/toI64/toI8/toI16/toU8/toU16/toU32/toU64/toF64`, or a method call (`a.b()`,
 `this.rng.f64()`). An operand of any other shape gives the literal its type
 only when that type is `f64` or `f32`: in i32 mode `6.283185307179586 *
 this.rng.f64()` and `500 + 9000 * u` with `u: f64` are float arithmetic
@@ -601,6 +604,35 @@ makes it fit, so written bare it is
 `` Literal `9223372036854775808` does not fit in i64 ``. `--emit-ts` writes
 each of these as a `bigint` literal of the same digits, so every backend prints
 the same integer (`tests/differential/emit-ts.js`).
+
+### Small signed integers
+
+`i8` and `i16` are signed integers of 8 and 16 bits: C's `signed char` and
+`short`. They keep every rule of `i32` at their own width, and the `i32` column
+of the table under [Unsigned integers](#unsigned-integers) reads for them too:
+
+- **Arithmetic is checked at the type's own width.** `+`, `-`, `*`, unary `-`
+  and `++` are `llvm.s{add,sub,mul}.with.overflow.i8` or `.i16` and a branch to
+  the panic, so `(127: i8) + 1` is "attempt to add with overflow" where
+  `(255: u8) + 1` is `0`. The compiler never proves an `i8` or `i16` operation
+  to fit: each one needs `--allow-panics`. Where a value wide enough for the
+  answer will do, compute in `i32` and convert the result
+  (`tests/cases/i8_i16_arith`).
+- **A literal has to fit.** `const a: i8 = 128` is
+  `` Literal `128` does not fit in i8 `` (`tests/cases/reject_i8_literal`).
+- **Mixing is an error**, with `i32` and with the unsigned type of the same
+  width alike (`tests/cases/reject_i16_mixed`).
+- **They are stored at their own size** in a field, an array element, an inline
+  array and a `Result` (`tests/cases/i8_i16_places`), and cross to C
+  [sign-extended](#calling-c).
+
+A foreign buffer of either (`i8[]` as a `declare function` parameter) is refused
+as before, and `wrappingAdd`, `wrappingSub` and `wrappingMul` take `i32` and
+`i64` only. `--emit-ts` writes both types as `number` and keeps the check and
+the wrap of each conversion. A computed shift count is the exception: natively it
+is masked to `7` or `15` and in TypeScript to `31`, so `x << n` differs once `n`
+reaches the width, as it does for a `u8` and a `u16`, and `nish port` does not
+report it.
 
 ### Unsigned integers
 
@@ -702,8 +734,8 @@ over a width may spell either (`tests/cases/u_shift_logical`).
 The count is **masked to the operand width** rather than left undefined, which
 is what makes `x << 33` mean `x << 1` instead of the poison LLVM produces for a
 shift at or beyond the width. The mask is `31` at 32 bits and `63` at 64,
-matching JavaScript; `u8` and `u16` mask to `7` and `15`, their own widths,
-since JavaScript has no narrow unsigned type to be compatible with
+matching JavaScript; `i8` and `u8` mask to `7`, `i16` and `u16` to `15`, their
+own widths, since JavaScript has no narrow integer type to be compatible with
 (`tests/cases/bit_shift_narrow`). A literal count is masked in the emitter and
 written out already masked, so `x << 3` is one instruction and no `and` reaches
 the IR; only a computed count costs the mask
@@ -1423,7 +1455,7 @@ costs, and one that does not outlive its function becomes an entry-block
 
 A `Result` **crossing a call boundary** is different, and this is the one
 place its representation is not a pointer. When both payload types are
-scalars of at most four bytes — `void`, `boolean`, `u8`, `u16`, `i32`/`number`,
+scalars of at most four bytes — `void`, `boolean`, `i8`, `i16`, `u8`, `u16`, `i32`/`number`,
 `u32`, `f32` — it is returned *and* passed as one `i64` instead:
 
 ```
@@ -1907,11 +1939,12 @@ or `IfStatement` (`tests/cases/reject_top_level_stmt`); a top-level `let`
 names the reason instead (`` Top-level `let` is not supported; a module has no
 top-level code, so only `const` is available ``,
 `reject_const_top_level_let`), and `var` is refused wherever it is written
-([Forbidden constructs](#forbidden-constructs-phase-0-validator)). Modules have no top-level code, so there is no
-initialisation order to worry about — which is exactly why a top-level `const`
-must be a value the compiler can compute for itself. The one piece of state a
-module keeps is [module storage](#module-storage), a `const` array laid out
-and zero-filled at compile time, which is a declaration, not code.
+([Forbidden constructs](#forbidden-constructs-phase-0-validator)). A module has
+no top-level code to run, which is why a top-level `const` must be a value the
+compiler can compute for itself; the one order it keeps is that a constant
+[stands below the constants it reads](#module-constants). The one piece of
+state a module keeps is [module storage](#module-storage), a `const` array laid
+out and zero-filled at compile time, which is a declaration, not code.
 
 ### Top-level code
 
@@ -2175,12 +2208,13 @@ global variable**: no symbol is emitted, no initialiser runs, and every use of
 the name lowers to the value itself — `AREA` below is the literal `64` in the
 IR, not a load (`tests/cases/const_basic`, `const_fold`, `dump_checked_const`).
 That is what lets a module keep its table of kinds and limits while still
-having no top-level code and therefore no initialisation order.
+having no top-level code. Under Node the declarations do run, from the top, so
+their order is held to what works there (below).
 
 - **The type annotation is required**, as on every other top-level declaration
   (`` Module constant `answer` needs a type annotation ``,
   `tests/cases/reject_const_no_annotation`), and so is an initialiser.
-- **The type must be a number type — `i32`, `i64`, `u8`, `u16`, `u32`,
+- **The type must be a number type — `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`,
   `u64`, `f32`, `f64` or `number` — or `boolean` or `string`.**
   A class or interface constant would need an allocation, and there is
   no code to run it (`` must be a number, boolean, string, or a `readonly`
@@ -2191,10 +2225,10 @@ having no top-level code and therefore no initialisation order.
   [module storage](#module-storage).
 - **The initialiser is an ordinary Nish expression restricted to literals
   and other constants**: the operators of [Operators](#operators) over numeric,
-  boolean, and string literals, other module constants (declared anywhere in
+  boolean, and string literals, other module constants (declared above it in
   the module, or imported), parentheses, and the
-  [numeric conversions](#numeric-conversions) `toI32`, `toI64`, `toU8`,
-  `toU16`, `toU32`, `toU64`, `toF32` and `toF64`. Anything else — any other
+  [numeric conversions](#numeric-conversions) `toI32`, `toI64`, `toI8`,
+  `toI16`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32` and `toF64`. Anything else — any other
   call, a `new` (other than [module storage](#module-storage)'s), a local, a
   parameter — is
   `` A module constant's initialiser must be a literal, another constant, or arithmetic over them ``
@@ -2264,10 +2298,32 @@ having no top-level code and therefore no initialisation order.
   (`tests/cases/reject_const_assign`, `reject_const_incdec`).
 - **A local shadows a constant of the same name**, as it would in TypeScript:
   the scope chain is consulted first (`tests/cases/const_shadow`).
-- **A constant may name a constant declared later**, in the same module or in
-  an imported one, because folding is by need rather than in source order. A
-  cycle is `` Module constant `A` is defined in terms of itself ``
-  (`tests/cases/reject_const_cycle`).
+- **A constant names only constants declared above it.** Under Node an
+  initialiser runs where it stands, so reading a constant further down the file
+  throws as the module loads. That read is refused, for a native build too:
+  `` `LAST` is declared below the module constant `COUNT` on line 4 that reaches it ``
+  (NL2657, `tests/cases/reject_const_declared_below`). It is the wording
+  [top-level code](#top-level-code) has, and the fix is the same: move the
+  constant that is read up. The rule holds for a constant table's elements and
+  for a module storage's length (`reject_const_declared_below_table`,
+  `reject_const_declared_below_storage`), and for an operand that `&&` or `||`
+  would skip (`reject_const_declared_below_skipped`).
+  - A function or arrow body and a class field's initialiser run later, so
+    they may read a constant declared anywhere in the module
+    (`tests/link/const_read_later`). In a file with
+    [top-level code](#top-level-code), declare constants above the first
+    statement: a call that runs before the constant's line fails under Node.
+    The compiler looks for one by name within the file, so it does not see a
+    call made through another module.
+  - **An imported constant is not checked for order**
+    (`tests/link/const_import_order`). A module runs after the modules it
+    imports, except in an import cycle, where the program's entry decides
+    which runs first and one of them can read the other's constant too early.
+    The compiler does not report that: the native program runs, and under
+    Node the read throws `Cannot access 'Z' before initialization`. A
+    constants module that imports nothing is in no cycle.
+  - A cycle is `` Module constant `A` is defined in terms of itself ``
+    (`tests/cases/reject_const_cycle`).
 - **A string constant is a value**, so it is a receiver like any other string:
   `NAME.length` is the folded literal's byte length
   (`tests/cases/const_string_member`).
@@ -2289,7 +2345,7 @@ code runs to build it and nothing can write it (`tests/cases/const_array_u8`,
 parameter all work, and `CLASS[c]` with `c: u8` into a 256-entry table is one
 load the bounds prover has already discharged.
 
-- **The element type is `u8`, `u16`, `u32`, `i32`, `i64` or `f64`** — the
+- **The element type is `i8`, `i16`, `u8`, `u16`, `u32`, `i32`, `i64` or `f64`** — the
   numbers whose bytes are their value. Anything else is
   `` Constant table `XS` cannot hold string ``
   (`tests/cases/reject_const_array_element_type`).
@@ -2585,7 +2641,8 @@ program twice, with one golden between them.
   `interface Point` instead.
 - **Order does not matter.** An alias may name a class, an interface or an
   alias declared further down the file, because resolution is by need rather
-  than in source order — the rule module constants follow. A cycle is
+  than in source order: a type is erased, so no order can fail under Node as
+  a [module constant](#module-constants)'s can. A cycle is
   `` Type alias `Feet` is defined in terms of itself ``
   (`tests/cases/reject_type_alias_cycle`), the wording the constant cycle uses,
   because it is the same mistake.
@@ -7785,7 +7842,7 @@ areaOf(s);
   (`tests/cases/dyn_declared_order`). A class that does
   not declare `implements Shape` is
   `` a `Circle` cannot be a `Dyn<Shape>`: it does not declare `implements Shape` ``
-  (NL2921; `tests/cases/reject_dyn_not_implemented`,
+  (NL2933; `tests/cases/reject_dyn_not_implemented`,
   `tests/link/dyn_not_implemented`).
 - **A call is one switch on the tag.** `s.area()` calls
   `$dyn.<n>.Shape.area.<k>`, a dispatcher that switches on the tag with a
@@ -7826,7 +7883,7 @@ areaOf(s);
   keeps it and another does not, the call would allocate for both, so it is
   refused:
   `` this call of `read` through `Dyn<Reader>` can reach `Keeps.read`, which keeps `p`, and `Reads.read`, which does not, so whichever class runs, the call would allocate `p` in the arena; ... ``
-  (NL2926; `reject_dyn_escape_join`, `tests/link/dyn_escape_join`). When every
+  (NL2938; `reject_dyn_escape_join`, `tests/link/dyn_escape_join`). When every
   member keeps it, the call compiles and the object is in the arena, as for a
   direct call (`dyn_argument_kept`; `dyn_receiver_kept` for the receiver).
 - **A task cannot be given one**: `spawn` refuses a `Dyn` argument as it does
@@ -7834,30 +7891,30 @@ areaOf(s);
 - **`Dyn<I>` takes one interface that declares a method.** Any other
   argument count is
   `` `Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>` ``
-  (NL2919, `tests/link/dyn_arity`), and an interface with no method is
+  (NL2931, `tests/link/dyn_arity`), and an interface with no method is
   `` a `Dyn<Point>` needs an interface that declares a method: `Point` has none to dispatch ``
-  (NL2920; `reject_dyn_layout_iface`, `tests/link/dyn_layout_iface`).
+  (NL2932; `reject_dyn_layout_iface`, `tests/link/dyn_layout_iface`).
 - **Only a class instance becomes a `Dyn`.** A plain `Shape`, or a
   `Dyn<Shape>` widened to another interface, names no class to tag:
   `` a `Shape` cannot become a `Dyn<Shape>`: a plain interface value names no class, so there is no tag to give it; convert the class instance where it is made ``
-  (NL2922; `reject_dyn_from_plain`, `reject_dyn_widen`,
+  (NL2934; `reject_dyn_from_plain`, `reject_dyn_widen`,
   `tests/link/dyn_from_plain`).
 - **A `Dyn` lives in locals, parameters and returns.** A field, an array
   element or a `Map` type argument of type `Dyn<I>` is
   `` a `Dyn<Shape>` lives in locals, parameters and returns: storing one in a field is not supported yet; keep the class's own `kind` field and `switch` on it ``
-  (NL2923; `reject_dyn_stored_field`, `reject_dyn_stored_array`,
+  (NL2935; `reject_dyn_stored_field`, `reject_dyn_stored_array`,
   `reject_dyn_stored_map`, `tests/link/dyn_stored_field`).
 - **A `Dyn` does not cross C or the host.** Its tag is an index this
   program's dispatchers read, so a host-visible function that takes or
   returns one is
   `` Parameter `s` of `areaOf` is a `Dyn<Shape>`: C cannot hold it, because its tag is an index this program's dispatchers read, not a type C can name ``
-  (NL2924; `reject_dyn_host_export`, `tests/link/dyn_host_export`), and a
+  (NL2936; `reject_dyn_host_export`, `tests/link/dyn_host_export`), and a
   `declare function` parameter refuses it as it does any other struct
   (`reject_dyn_ffi`).
 - **Only methods are read through a `Dyn`.** A field, even one the
   interface declares, is
   `` a `Dyn<Shape>` has no field `side` to read: call one of its interface's methods instead ``
-  (NL2925; `reject_dyn_field_declared`, `tests/link/dyn_field`).
+  (NL2937; `reject_dyn_field_declared`, `tests/link/dyn_field`).
 - **`nish --emit-ts` writes the import as `type Dyn<I> = I;`**, so under Node
   a `Dyn<Shape>` is the object itself and the call is JavaScript's own
   (`tests/emit-ts/imports/dyn`).
@@ -7883,7 +7940,7 @@ The spelling is TypeScript's own ambient declaration, and `declare` is a
 **A parameter is a scalar, a `CPtr`, a borrowed `string`, a typed-array
 buffer with its count or a borrowed `declare class`; a return is a scalar, a `CPtr` or
 a copied `string`** — `i32`,
-`i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `boolean`, `void`, the foreign
+`i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `boolean`, `void`, the foreign
 pointer below, `string` and `string | null` in either position, and
 [a buffer](#a-typed-array-parameter-a-buffer-and-its-count) and
 [a C struct](#a-declare-class-a-c-struct-lent-by-pointer) as a parameter. Any
@@ -7909,7 +7966,8 @@ stay correct without knowing anything about the callee.
 ABIs give the caller that job and a callee clang built reads the whole
 register, so the `declare` and every `call` carry `zeroext` on each such
 parameter and result; `toU8(511)` reaches C as 255
-(`tests/cases/ffi_narrow_zeroext`):
+(`tests/cases/ffi_narrow_zeroext`). A **parameter** carries it on every target;
+a **result** only where the C ABI promises it, [below](#calling-c):
 
 ```llvm
 declare i32 @widen_u8(i8 zeroext)
@@ -7917,7 +7975,25 @@ declare zeroext i1 @is_odd(i32)
   %3 = call i32 @widen_u8(i8 zeroext %2)
 ```
 
-Nish has no signed integer narrower than `i32`, so no argument takes `signext`.
+An `i8` or `i16` crosses as C's `signed char` or `short` the same way, with
+`signext` where those have `zeroext`; `toI8(-3)` reaches C as -3
+(`tests/cases/ffi_small_signed`):
+
+```llvm
+declare i32 @widen_i8(i8 signext)
+declare signext i16 @halve_i16(i16 signext)
+```
+
+A callee clang built for AArch64 Linux or 64-bit Windows leaves the high bits of
+a narrow result undefined, and a C caller there those of a narrow argument. So
+on `aarch64-unknown-linux-gnu` and `x86_64-w64-windows-gnu` a narrow or `boolean`
+**result**, and a narrow or `boolean` **parameter of a Nish function C calls
+back**, has no `zeroext` or `signext`, and Nish extends the value itself where it
+widens it (`tests/cases/ffi_narrow_aarch64`, `ffi_narrow_windows`):
+
+```llvm
+declare i8 @ext8(i32)
+```
 
 #### A `string` parameter: borrowed for the length of the call
 
@@ -8266,10 +8342,12 @@ ffi.ok:
   `using` handle runs at scope exit is the compiler's call, not the program's,
   and is not captured.
 - **Not a global.** errno is a macro over a thread-local accessor in every
-  libc, so there is no `errno` symbol to declare, and `declare let errno: i32`
-  is the parser's
-  `` a module holds only `function`, `class`, `interface`, `const`, `type`, `enum` and `import`, found `IDENT` ``
-  (`reject_ffi_errno_global`).
+  libc, so there is no `errno` symbol to declare as
+  [a C variable](#a-c-variable-declare-const-and-declare-let), and
+  `declare let errno: i32` is refused:
+  `` `declare let errno` is refused: C's `errno` is a macro over a
+  thread-local, not a variable to link against, so read it with `cErrno()`
+  from `nish:unsafe` `` (NL2921, `reject_ffi_errno_let`).
 - **Refused:** an argument (`` `cErrno` expects exactly 0 arguments, got 1 ``,
   `reject_ffi_errno_arg`), a call without the import (NL2456,
   `reject_ffi_errno_import`), and a freestanding wasm32 build, which has no
@@ -8720,7 +8798,7 @@ declare i32 @clock_gettime(i32, %struct.Timespec*)
 - **A `CPtr` field is the target's `void *`**: eight bytes natively, four under
   `--profile wasi` (wasm32), where the struct's size and offsets are the ones
   clang gives the same C struct for that target (`tests/ffi-struct.js`).
-- **A field is `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `CPtr`,
+- **A field is `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `CPtr`,
   `CPtr | null`, or another `declare class`, embedded by value** — C's
   `struct timespec it_value;`, not a pointer to one. A `number` field is
   refused whatever the mode and however it is spelled — in parentheses, through a
@@ -8785,7 +8863,7 @@ declare i32 @clock_gettime(i32, %struct.Timespec*)
     16777216: `` its key must be `integer<0, Hi>` `` (NL2813,
     `tests/link/ffi_array_field_key`: a range from 1, a `string` key, a
     length past the limit).
-  - **An element is `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32` or
+  - **An element is `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32` or
     `f64`**: `` which has no C element layout `` (NL2814,
     `ffi_array_field_element`: a `CPtr` and a `declare class` element).
   - **An index is checked.** The index is any value an array index takes,
@@ -8959,6 +9037,109 @@ ffi.null:
   C by pointer like any other `declare class`. It is now an opaque pointer, and
   `new Db()` is NL2806: a program that built one declares the C function that
   makes it instead, or gives the class the fields C lays out.
+
+#### A C variable: `declare const` and `declare let`
+
+**`declare const name: T` reads a variable C defines, and `declare let
+name: T` reads and writes one** (WP99 S8). The symbol is the name, as it is
+for a `declare function`, and the program links whatever defines it:
+
+```ts
+declare const limit: i32
+declare let level: i32
+declare function reload(): void
+
+export const main = (): i32 => {
+  level = limit
+  reload()
+  return level
+}
+```
+
+```llvm
+@limit = external global i32
+@level = external global i32
+  %0 = load i32, i32* @limit
+  store i32 %0, i32* @level
+  call void @reload()
+  %1 = load i32, i32* @level
+```
+
+**Every read is a load where the source makes it, and every write a store.**
+The value is C's to change between any two of them, so it is never folded,
+and a test of it narrows nothing: copy it to a local first
+(`const held = handle`, then `held !== null`). `=`, the compound assignments,
+`++` and `--` all write (`tests/cases/ffi_global`). The load is an ordinary
+one, not a `volatile` one, so LLVM may merge two reads with no call or store
+between them: read a variable a signal handler or a device changes through a
+C function.
+
+**The type is written, and is what C declared**: `i8`, `i16`, `i32`, `i64`,
+`u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `boolean` (C's `_Bool`), `CPtr`, an opaque
+`declare class`, either pointer with `| null`, or a `declare class` with
+fields, joined with `& CPtr`. Nothing here checks it against C's own declaration; `nish c-import`
+writes it from the header.
+
+**A `Name` variable is not checked for `NULL`.** A `declare function` that
+returns `Name` is checked at the call, but a read of `declare let held: Cell`
+is the plain load above, and a `NULL` in it goes back to C as a `Cell`.
+Declare the variable `Cell | null` unless C sets it before any Nish code runs
+and never clears it. `nish c-import` writes `| null` for every pointer the
+header does not mark `_Nonnull`.
+
+**A `declare class` with fields declares the struct itself, not a pointer to
+one**, and is written with `& CPtr`: `declare const origin: Point & CPtr` is
+C's `extern struct point origin;`. `Point` is its layout, and the `CPtr` is what
+the name reads as, the struct's address, so
+[`readStruct`](#readstruct-a-struct-out-of-memory-c-owns) copies the fields
+out: `const now: Point = readStruct(origin)`. `readStruct` may panic
+(`ffi-null`), so a default build refuses the call: build with
+`--allow-panics`. This is the only place Nish takes an `&` between types, and
+the only pair: a plain `Point`, a `| null` or a third member is refused
+(`tests/link/ffi_global_struct_bare`). The struct is not written whole, so it
+is never `declare let`. Its layout stays in its module, so an `export` of the
+variable is refused: export a function that returns the field.
+
+Every other variable is exported and imported like a `declare function`, under
+its own name or with `as`, and an importing module reads the same symbol.
+**Only the module that declares a variable writes it**, as a TypeScript import
+is read-only: export a function there that does the write
+(`tests/link/ffi_global_modules`). Two modules may each declare one variable,
+with one type. A struct variable is declared in one module only, because each
+module's `Point` is a type of its own: export a function there that reads it.
+A local or a parameter of the same name hides it, as it hides any module name.
+
+A read or a write charges `ffi` to the function that makes it, so
+`--deny ffi` refuses the program with the chain from `main`
+(`tests/link/ffi_global_deny_ffi`).
+
+| Refused | Code | Case |
+| --- | --- | --- |
+| any C variable in a wasm32 or page module, which links none | NL2920 | `ffi_global_wasm32` |
+| `errno` | NL2921 | `ffi_global_errno`, `reject_ffi_errno_let` |
+| no type annotation | NL2922 | `ffi_global_untyped`, `ffi_global_joined_untyped` |
+| an initialiser: C defines the first value | NL2923 | `ffi_global_initialiser` |
+| a struct variable that is not `Point & CPtr`, is nullable, or is a `declare let` | NL2924 | `ffi_global_struct_bare`, `ffi_global_struct_joined_null`, `ffi_global_struct_joined_more`, `ffi_global_struct_null`, `ffi_global_struct_let` |
+| `string`: a `char *` variable is a `CPtr`, since C may move or free the text between two reads | NL2925 | `ffi_global_string` |
+| an imported C variable used as a type | NL2926 | `ffi_global_import_type` |
+| any other type: an array, a class, `void`, or `&` on a type that is not a struct, an opaque class included | NL2927 | `ffi_global_array`, `ffi_global_void`, `ffi_global_joined_scalar`, `ffi_global_joined_opaque` |
+| a write to a `declare const` | NL2928 | `ffi_global_const_write`, `ffi_global_const_bump` |
+| a write to an imported variable | NL2929 | `ffi_global_import_write`, `ffi_global_import_compound`, `ffi_global_import_bump` |
+| an `export` of a struct variable | NL2930 | `ffi_global_struct_export` |
+| a ranged integer, a promise C never made | NL2385 | `ffi_global_range` |
+| a name that starts `nish_` | NL2220 | `ffi_global_nish_prefix` |
+| a write in a program with threads | NL3069 | `ffi_global_threads`, `ffi_global_threads_flag` |
+| `main`, `_start`, or a C library function the compiler or its runtime calls: other C library names are not checked | NL3070 | `ffi_global_libc_function`, `ffi_global_main`, `ffi_global_start` |
+| two declarations of one variable whose types differ | NL3071 | `ffi_global_two_types`, `ffi_global_two_structs` |
+| a function with the variable's name, unless it is private to a module that names no such variable (`ffi_global_private_function`) in a build without `--no-strict-exports` | NL3072 | `ffi_global_function_clash`, `ffi_global_alias_clash`, `ffi_global_public_function` |
+
+**A program with threads reads a C variable and never writes one.** Nothing in
+the declaration says which thread owns it, so a write under `--threads`, or in
+any module of a program that imports `nish/threads`, is NL3069: set it through
+a C function that takes the library's own lock. A read is accepted, because a
+variable set once at start-up is the common case
+(`tests/link/ffi_global_threads_read`), but it is a plain load: a variable
+another thread may be writing is read through a C function too.
 
 #### A binding exported from one module
 
@@ -9339,8 +9520,9 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   takes it. The loader passes a function through by reference when every
   value crosses as it stands, and wraps it once, at `load`, when a value
   converts. A `u32` or `u64` argument arrives signed and is read unsigned
-  (`>>> 0`, `BigInt.asUintN(64, …)`); a `u8` or `u16` argument needs nothing,
-  since the module zero-extends it. A `u8` or `u16` result is masked, a
+  (`>>> 0`, `BigInt.asUintN(64, …)`); an `i8`, `i16`, `u8` or `u16` argument
+  needs nothing, since the module extends it. A `u8` or `u16` result is masked,
+  an `i8` or `i16` one is sign-extended from its low bits, a
   `boolean` crosses as 0 or 1, and a ranged integer result is checked by the
   loader's `rangeOut` (`RangeError` naming the function).
 - **`--emit-ts` keeps the import** as written, pointing at the host file, so
@@ -9597,10 +9779,10 @@ for (const { x, y } of points) { ... }
 - **A `for...of` head** destructures each element of an array
   (`destructure_for_of`). Over a `Set` or an iterator it is NL2785
   (`reject_destructure_for_of_set`). Over a `Map` it is NL2375, the
-  refusal any `for...of` over a `Map` gets, before the pattern is read: a
-  `Map`'s entries are `[key, value]` pairs of two types, a tuple, which this
-  version does not have (`reject_destructure_for_of_map`,
-  `reject_map_iter_entries`).
+  refusal any `for...of` over a `Map` gets, before the pattern is read:
+  `m.forEach((value, key) => ...)` visits each key with its value, and a walk
+  of `m.keys()` with `m.get(k)` is the one that can stop early
+  (`reject_destructure_for_of_map`, `reject_map_iter_entries`).
 - A name is a fresh local: `let` names may be assigned, `const` names may
   not. A struct's fields are read through its pointer, so
   `const { x } = p` on a stack-allocated `p` costs one load
@@ -9729,7 +9911,7 @@ switch (node.kind) {
 }
 ```
 
-- The discriminant is an **integer** (`i32`, `i64`, `u8`, `u16`, `u32`, `u64`;
+- The discriminant is an **integer** (`i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`;
   so a `number` in the default mode but not under `--number-mode f64`) or a
   **`enum`** of either kind ([Enums](#enums)), which is an `i32` in the jump
   table: a string enum switches on its members' ordinals, never on their
@@ -10024,7 +10206,7 @@ under [Semantics decisions](#semantics-decisions).
 | `** **=` | not supported | – |
 | `+x` | not supported | – |
 
-**`+ - * / %`** take two numbers of one type (`i32`, `i64`, `u8`, `u16`,
+**`+ - * / %`** take two numbers of one type (`i32`, `i64`, `i8`, `i16`, `u8`, `u16`,
 `u32`, `u64`, `f32`, or `f64`) and give that type. On the signed integer
 widths an overflow branches to `nish_panic_overflow`
 ([Semantics decisions](#semantics-decisions)); it is plain through a
@@ -10074,8 +10256,8 @@ check that branches to `nish_panic_div`
 **`<< >> >>>`** take two integers of one type and give that type. `>>` is
 sign-filling on a signed type and zero-filling on an unsigned one, so `>>`
 and `>>>` are the same instruction there; `>>>` is always zero-filling. The
-count is masked to the operand width (31, 63, or 7/15 on the narrow unsigned
-widths); see [Shifts](#shifts).
+count is masked to the operand width (31, 63, or 7/15 on the 8- and
+16-bit widths); see [Shifts](#shifts).
 
 - *Lowering:* `shl`; `>>` is `ashr` (sign-filling) on a signed type and
   `lshr` (zero-filling) on an unsigned one; `>>>` is always `lshr`. A
@@ -10090,8 +10272,8 @@ widths); see [Shifts](#shifts).
 - *Tests:* `bit_not`; `reject_bit_not`
   (`` Operator `~` requires an integer operand, got f64 ``)
 
-**`< <= > >=`** take two numbers of one type (`i32`, `i64`, the unsigned
-widths, `f32`, or `f64`), and nothing else, and give a `boolean`.
+**`< <= > >=`** take two numbers of one type (`i32`, `i64`, `i8`, `i16`, the
+unsigned widths, `f32`, or `f64`), and nothing else, and give a `boolean`.
 
 - *Lowering:* `icmp slt ...` signed, `icmp ult ...` unsigned, `fcmp olt ...`
   for both float widths.
@@ -10233,7 +10415,7 @@ the validator ([Forbidden constructs](#expressions-1)).
 
 ### Checked integer division
 
-`a / b` and `a % b` on `i32` or `i64` follow Rust, not C: the divisor is
+`a / b` and `a % b` on a signed integer follow Rust, not C: the divisor is
 checked first, and a zero divisor or `MIN / -1` (`-2147483648 / -1`,
 `-9223372036854775808 / -1`, and the same for `%`) prints
 `attempt to divide by zero` or `attempt to divide with overflow` to stderr
@@ -10310,7 +10492,7 @@ divide with overflow` is simply unreachable on an unsigned type.
   `reject_arr_new_string`: `` would zero-fill with null string values ``).
   A length no array can hold panics with `array length out of range` before
   anything is allocated: past 2^31 − 1 under `--number-mode i32`, past 2^53
-  under `f64`, a negative `i32` or `i64` (a ranged integer is read as an
+  under `f64`, a negative `i8`, `i16`, `i32` or `i64` (a ranged integer is read as an
   `i32`, so it is checked as one), or a NaN. A narrower unsigned length and a
   literal or named integer `const` from 0 to 2^31 − 1 are not checked (`tests/cases/cg_sec_new_array_guard`, `cg_sec_new_array_negative`,
   `tests/link/cg_sec_new_array_*`; [docs/security/codegen.md](security/codegen.md), CG-1 and CG-2).
@@ -11316,13 +11498,14 @@ the rules are here.
 
 | Function | Takes | Gives |
 | --- | --- | --- |
-| `toI32`, `toI64`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64` | any number | the type it names |
+| `toI32`, `toI64`, `toI8`, `toI16`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64` | any number | the type it names |
 | `f64ToBits`, `bitsToF64` | `f64`, `i64` | `i64`, `f64` |
 | `f32ToBits`, `bitsToF32` | `f32`, `i32` | `i32`, `f32` |
 | `Number` | `string \| i32 \| i64 \| f64 \| boolean` | `f64` |
 | `parseInt`, `parseFloat` | `string` | `i32`, `f64` |
 
-**To an integer (`toI32`, `toI64`, `toU8`, `toU16`, `toU32`, `toU64`).** An
+**To an integer (`toI32`, `toI64`, `toI8`, `toI16`, `toU8`, `toU16`, `toU32`,
+`toU64`).** An
 integer source wider than the target wraps: it keeps its low bits. One of the
 same width keeps every bit, whatever its signedness. A narrower one is
 extended by its **own** signedness, sign-extended when it is signed and
@@ -11431,7 +11614,7 @@ Reference: [`nish:unsafe`](reference/nish-unsafe.md).
 | `wrappingMul(a: T, b: T): T` | `mul`, never `nsw` and never checked | none | `unsafe_wrapping`; `reject_unsafe_type` |
 | `readCString(p: CPtr): string` | a NULL test that panics `ffi-null`, then a call to `@nish.ffi.str`, the scan-and-copy a `string` result of a `declare function` uses ([`readCString`](#readcstring-a-string-out-of-a-buffer-c-owns)) | read; allocates; may panic | `ffi_owned_string`, `panics_ffi_read_cstring_null`; `reject_unsafe_read_cstring`, `reject_ffi_owned_string_arena` |
 | `readStruct(p: CPtr): T` | a NULL test that panics `ffi-null`, then `nish_alloc_struct` of the layout's size and one `llvm.memcpy` into it, `T` the `declare class` the context names ([`readStruct`](#readstruct-a-struct-out-of-memory-c-owns)) | read; allocates; may panic | `ffi_struct_read`, `panics_ffi_read_struct_null`; `reject_unsafe_read_struct_context`, `_null`, `_type_args` |
-| `cErrno(): i32` | a `load i32` of `@nish_errno_slot`; naming it brackets every `declare function` call with a zero of errno and a save into the slot ([`cErrno`](#cerrno-the-errno-a-c-call-left)) | read | `ffi_errno`, `ffi_errno_threads`; `reject_ffi_errno_arg`, `reject_ffi_errno_import`, `reject_ffi_errno_wasm`, `reject_ffi_errno_global` |
+| `cErrno(): i32` | a `load i32` of `@nish_errno_slot`; naming it brackets every `declare function` call with a zero of errno and a save into the slot ([`cErrno`](#cerrno-the-errno-a-c-call-left)) | read | `ffi_errno`, `ffi_errno_threads`; `reject_ffi_errno_arg`, `reject_ffi_errno_import`, `reject_ffi_errno_wasm`, `reject_ffi_errno_let` |
 | `readCBytes(p: CPtr, n: i32): u8[]` | the check that `n` is not negative, unless it is proven, then a new `u8[]` of `n` bytes and one `llvm.memcpy` into it ([`readCBytes`](#readcbytes-and-writecbytes-bytes-copied-out-of-and-into-c-memory)) | read; allocates; may panic | `ffi_bytes`, `panics_ffi_read_c_bytes_count`; `reject_unsafe_c_bytes`, `reject_ffi_bytes_arena`, `reject_ffi_read_c_bytes_deny` |
 | `writeCBytes(p: CPtr, src: readonly u8[]): void` | one `llvm.memmove` of `src.length` bytes to `p`; a statement | write | `ffi_bytes`; `reject_unsafe_c_bytes`, `reject_ffi_write_c_bytes_deny` |
 
@@ -11443,8 +11626,8 @@ Reference: [`nish:unsafe`](reference/nish-unsafe.md).
   be shadowed, as every builtin import (above). A user function of the same
   name, with no import, is the user's function, as with every builtin.
 - **`uncheckedGet` and `uncheckedSet` take an array of numbers**: `i32`,
-  `i64`, `u8`, `u16`, `u32`, `u64`, `f32` or `f64` elements, and nothing else
-  is `` `uncheckedGet` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or f64), got string[] ``
+  `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32` or `f64` elements, and nothing else
+  is `` `uncheckedGet` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or f64), got string[] ``
   (NL2455). A number is copied in and out and held by nothing, so the store
   needs none of the escape and inline-array reasoning `xs[i] = v` carries. The
   index is an `i32`, and an `f64` one is
@@ -11806,7 +11989,7 @@ otherwise.
 
 - **`T` is `u32` or `u64`, one type for every operand.** A mask is a bit
   pattern, and the unsigned words are the only types whose all-ones is not also
-  a number with a sign: `i32`, `i64`, the narrow `u8` and `u16`, a ranged
+  a number with a sign: `i32`, `i64`, the narrow `i8`, `i16`, `u8` and `u16`, a ranged
   integer (an `i32` underneath, and named so), `f32`, `f64` and `boolean` are
   each `` `ctEq` takes u32 or u64 operands (convert with toU32 or toU64), got i64 ``
   (NL2399). A boolean in particular is not a mask: `ctEq` makes the mask
@@ -15601,13 +15784,17 @@ written in Nish in [`std/collections.ts`](../std/collections.ts), which a
 module loads by naming `Map` or `Set` in a type or after `new`, and the layout
 and every decision below are [wp32-map.md](wp32-map.md)'s.
 
-- **The members are JavaScript's, less what this version defers**
+- **The members are JavaScript's, less what Nish refuses**
   (`tests/cases/map_key_str`, `set_str`). `size` cannot be assigned:
   `` `size` of `Map<string, i32>` is read-only `` (`reject_map_size_assign`).
   What `get` answers, and the iterators `keys()` and `values()`, have rules of
-  their own, below. There is no `entries`, because a `[key, value]` pair is a
-  two-type tuple (`reject_map_entries`, `reject_map_iter_entries_call`):
-  `m.forEach((value, key) => ...)` visits each key with its value.
+  their own, below. A `Map` or `Set` has no `entries`
+  (`reject_map_entries`, `reject_map_iter_entries_call`):
+  `m.forEach((value, key) => ...)` visits each key with its value, and
+  `for...of` walks a `Set`'s elements. A walk that has to stop early, or to
+  assign a local of the function around it, walks `m.keys()` and calls
+  `m.get(k)`: a `forEach` callback cannot `break`, `return` from that function,
+  assign its locals or read its `let`s.
 - **`forEach` is the `for...of` walk with the callback inlined.**
   The checker rewrites the call to a template of `std/collections.ts`
   (`forEachEntry`, `forEachValue`, `forEachElement`), whose body is the
@@ -15936,10 +16123,12 @@ and every decision below are [wp32-map.md](wp32-map.md)'s.
     | a `return`, or a concise arrow body | ` cannot be returned` | `reject_map_iter_returned` (NL2374) |
     | anywhere else, a dropped result or an uncalled `m.keys` included | `` can only be the iterable of a `for...of` `` | `reject_map_iter_statement`, `reject_map_iter_uncalled`, `reject_map_values` (NL2358) |
 
-    `for (const e of m)` over a `Map` itself would walk `entries()`, whose
-    `[key, value]` pairs are two-type tuples:
-    `` `for...of` over `Map<string, i32>` needs `entries()` ``, with the
-    rewrite, `for (const k of m.keys())` (`reject_map_iter_entries`, NL2375).
+    `for...of` over a `Map` itself is refused:
+    `` `for...of` over `Map<string, i32>` is refused ``, with every rewrite,
+    `for (const k of m.keys())` (with `m.get(k)`, the walk of keys and values
+    that can stop early), a walk of `values()`, or
+    `forEach((value, key) => ...)`, which visits each key with its value
+    (`reject_map_iter_entries`, NL2375).
     It reports once: the variable is an error that its body reads without a
     second report (`reject_map_iter_recovery`). A spread is refused as it is
     in any array literal (`reject_map_iter_spread`, NL2237), `for...in` is Phase 0's NL1056 as it is over
@@ -17175,7 +17364,7 @@ the one you need.
 #### Integers that do not fit
 
 **Signed integer overflow is a checked panic; `wrappingAdd`,
-`wrappingSub` and `wrappingMul` from `nish:unsafe` wrap.** Every user-level `i32`/`i64` `add`/`sub`/
+`wrappingSub` and `wrappingMul` from `nish:unsafe` wrap.** Every user-level `i8`/`i16`/`i32`/`i64` `add`/`sub`/
 `mul` — the binary operators, unary minus, `op=` on locals, fields and
 elements, `++`/`--` — either fits its type or stops the program with Rust's
 words, `attempt to add with overflow` (`subtract`, `multiply`, `negate`
@@ -17266,10 +17455,10 @@ refused with exit 2 and a line naming the `wrapping*` functions
 - **Shift counts are masked**, never undefined. `a << b` uses `b & 31` on a
   32-bit type and `b & 63` on a 64-bit one, so `x << 33` is `x << 1` and
   `x << -1` is `x << 31`, exactly as in JavaScript, rather than the poison LLVM
-  produces for a shift at or beyond the operand's width. The narrow unsigned
-  widths mask to their own width (`b & 7` on a `u8`, `b & 15` on a `u16`):
-  JavaScript has no `u8` to be compatible with, and masking to the width is the
-  rule the other types already follow.
+  produces for a shift at or beyond the operand's width. The narrow
+  widths mask to their own width (`b & 7` on an `i8` or a `u8`, `b & 15` on an
+  `i16` or a `u16`): JavaScript has neither to be compatible with, and masking to
+  the width is the rule the other types already follow.
 
   A constant count is masked at compile time and emits no `and` at all; a
   variable one costs one instruction, which is the price of a language whose
@@ -18925,7 +19114,7 @@ already notice it. The rows, one code each in band NL8xxx:
 | NL8005 | `new Array<T>(n)` of numbers or booleans, unless `n` is zero | leaves holes, which read as `undefined` |
 | NL8006 | `/` on integers | keeps the fraction |
 | NL8007 | `+`, `-` or `*` on `u8`, `u16` or `u32` | keeps counting past the top |
-| NL8008 | `>>>` with an `i32` result | reads the result as unsigned |
+| NL8008 | `>>>` with an `i32`, `i16` or `i8` result | reads the result as unsigned, and shifts 32 bits |
 | NL8009 | an `i64` or `u64` | loses digits past 2^53 |
 | NL8012 | a generic nothing calls, whose body needs types to translate (`--emit-ts` only) | throws if it is called |
 
@@ -19000,9 +19189,9 @@ arrays are silent, `port_array_quiet`, `port_array_quiet_f64`).
 of its own type's conversion (`toI32(a / b)` does not warn)
 
 **Read as TypeScript, it** divides exactly and keeps the fraction. **`review`:**
-the division wrapped in its type's own conversion, `toI32(a / b)`, `toU8`,
-`toU16` or `toU32` (`q /= d` becomes `q = toI32(q / d)`), which emits no
-instruction here and truncates the quotient under Node; none in a generic body,
+the division wrapped in its type's own conversion, `toI32(a / b)`, `toI8`,
+`toI16`, `toU8`, `toU16` or `toU32` (`q /= d` becomes `q = toI32(q / d)`), which
+emits no instruction here and truncates the quotient under Node; none in a generic body,
 whose one rewrite would serve every instantiation, for `/=` on anything but a
 name (`p.x /= 2`), which the rewrite would evaluate twice, for a `/=` on a
 ranged target, whose type is the range and not the conversion's, for a `/=`
@@ -19033,10 +19222,10 @@ mask (`(a + b) & 0xff`) or `>>> 0` still warns and adds an `and` or `lshr` here,
 and `toU8` and its kin saturate under Node where the native value wraps
 (`tests/fix/port-nofix-wrap`).
 
-##### NL8008: `i32 >>>`
+##### NL8008: signed `>>>`
 
-**Reported at (3.1):** `>>>` or `>>>=` whose result is `i32`, unless the count
-is a constant `k` — a literal, or a `const` that folds to one — with `k & 31`
+**Reported at (3.1):** `>>>` or `>>>=` whose result is `i8` or `i16`, where
+TypeScript shifts 32 bits, or `i32`, unless the count is a constant `k` — a literal, or a `const` that folds to one — with `k & 31`
 not 0: such a shift is at most 2^31 − 1, so it reads back the same both ways
 (`-16 >>> 2` is `1073741820` in each), and `x >>> 0` or a count that is not a
 constant is reported.
@@ -19797,7 +19986,7 @@ when signed
 
 ##### `overflow`: a number that does not fit
 
-**`overflow`**: a signed `i32`/`i64` `+`, `-`, `*`, unary `-`, `++`, `--` or
+**`overflow`**: a signed `i8`/`i16`/`i32`/`i64` `+`, `-`, `*`, unary `-`, `++`, `--` or
 `op=` whose result does not fit: `attempt to add with overflow` and its
 siblings
 
@@ -20498,7 +20687,12 @@ operands, compute in `u32`/`u64` (the width's unsigned type), or write the
 operator's drop-in `nish:unsafe` form: `wrappingAdd(x, y)`, `wrappingSub(x, y)`,
 `wrappingMul(x, y)`, `x = wrappingAdd(x, y)` for an `op=`, `wrappingSub(0, x)`
 for a negation and `x = wrappingAdd(x, 1)` or `x = wrappingSub(x, 1)` for `++`
-and `--`.
+and `--`. An `i8` or `i16` operator is never proven, whatever bounds its
+operands, and has no such form: its hint is to compute in `i32` and convert the
+result with `toI8` or `toI16`. The `i32` operation is proven by a guard that
+holds each operand between 0 and a limit. The walk records no lower bound below
+zero, so where an operand may be negative the hint is the `wrapping*` form,
+which is exact on widened `i8`s or `i16`s (`small_signed_prelude`).
 
 A proven one is accepted, and so is every `wrapping*` call, which is defined to
 wrap and is not a site (`tests/cases/reject_deny_panics_overflow`,
@@ -21789,6 +21983,9 @@ messages are exact for the cases cited; other entries quote the checker
 - **constant initialiser that is not constant**:
   `A module constant's initialiser must be a literal, another constant, or arithmetic over them`
   (`reject_const_not_constant`)
+- **a constant that reads one declared below it**:
+  `` `LAST` is declared below the module constant `COUNT` on line 4 that reaches it: under Node a top-level statement runs where it stands, before the declarations after it exist, so declare it above that line ``
+  (`reject_const_declared_below`, `_table`, `_storage`, `_skipped`)
 - **constant cycle**: `` Module constant `A` is defined in terms of itself ``
   (`reject_const_cycle`)
 - **assignment to a module constant**:
@@ -22001,7 +22198,7 @@ messages are exact for the cases cited; other entries quote the checker
   `` `Math.sqrt` requires an f64 argument, got i32 (use --number-mode f64 or toF64(x)) ``
   (`reject_math_i32`)
 - **conversion of a non-number**:
-  `` `toI32` expects a number (i32, i64, u8, u16, u32, u64, f32, or f64), got string ``
+  `` `toI32` expects a number (i32, i64, i8, i16, u8, u16, u32, u64, f32, or f64), got string ``
   (`reject_toi32_string`)
 - **I/O with the wrong type**:
   `` `readFileSync` expects an argument of type string, got i32 ``

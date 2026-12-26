@@ -16,11 +16,11 @@ std/gfx.ts: runs a game in a window or offscreen through std/gpu and the runtime
 std/gfx.wasm32.ts: the wasm32 twin of std/gfx.ts, built only for --target wasm32 and driven by nish/page/gfx's WebGPU, which a native counted run cannot load
 std/gfx/actions.ts: pure action bindings over a std/gfx runner's input; no counted program reads a window's input
 std/gfx/audio.ts: pure sound and voice tables a std/gfx runner plays; no counted program plays a sound
-std/gfx/framebuffer.ts: pure pixel staging for a std/gfx runner to upload; no counted program presents a frame
 std/gfx/mat4.ts: pure 4x4 matrix arithmetic into a caller-owned array for a 3D camera; no counted program draws in 3D, and tests/link/gfx_mat4 pins every function's values
 std/gfx/mesh.ts: pure mesh, shader-descriptor and draw recording for a std/gfx runner to replay on a GPU device; no counted program draws a mesh
 std/gfx/pass.ts: pure pass, target and shader recording for a std/gfx runner to replay on a GPU device; no counted program records a pass
-std/gfx/sprite.ts: pure sprite, atlas and camera staging for a std/gfx runner to draw; no counted program draws sprites
+std/gfx/stream.ts: a live sound stream paced by the device's clock through nish-gfx.c; a counted run links no shim and plays no sound
+std/gfx/stream.wasm32.ts: the wasm32 twin of std/gfx/stream.ts, built only for --target wasm32 and drained by nish/page/gfx's WebAudio, which a native counted run cannot load
 std/gfx/texture.ts: pure texel staging for a std/gfx runner to upload; no counted program adds a texture
 std/gfx/touch.ts: pure touch sticks and gestures over a std/gfx runner's input; no counted program reads a window's input
 std/gpu/buffer.ts: uploads its bytes to a GPU buffer through the runtime/gfx binding, which needs a GPU device to run

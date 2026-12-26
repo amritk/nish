@@ -236,6 +236,7 @@ import {
 import { STRING_STD_SPECIFIER } from "../features/builder/builder"
 import { BUILDER_WASM_MESSAGE, builderFindings, threadMakerMessage } from "../features/builder/check"
 import { BUILDER_TEXT } from "../features/builder/module"
+import { refuseCGlobals } from "../features/module-storage/c-global-rules"
 import { twinMismatch } from "../features/module-storage/twins"
 import {
   HOST_IMPORT_MODULE,
@@ -2516,6 +2517,7 @@ export class Compilation {
     }
     spellCSymbolsApart(checked, this.opts.strictExports)
     this.rejectForeignShadows()
+    refuseCGlobals(checked, this.table, this.opts.strictExports, this.opts.threads, this.sink)
     if (this.sink.hasErrors()) {
       return false
     }

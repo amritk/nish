@@ -49,8 +49,10 @@
 #       *-linux-gnu) walked to null in Xcode's lldb with tools/lldb/ref32.py,
 #       and the same walk decoded as zero-based failing.
 # cross-macos: `nish --link --target` for the other macOS architecture, on a
-#       macOS runner, checked with lipo. It runs for the Release PR and the
-#       release, not for what an ordinary pull request changes in the code.
+#       macOS runner, checked with lipo, and the macOS half of the release
+#       guide's workflow (docs/guide/using-nish/releasing-binaries.md). It runs
+#       for the Release PR and the release, not for what an ordinary pull
+#       request changes in the code.
 # lint: the typecheck (`npm run check`, once per push rather than once per
 #       shard), package-lock.json against package.json with no registry
 #       involved, `npm run lint` when package.json defines it (no-op
@@ -71,14 +73,16 @@
 #       windows-native and postgres-live, unless it changes the code only that
 #       job runs (cross-macos has no such exception), and the aarch64 rows of
 #       bootstrap and nish-cmp-elision, to the Release PR and the release, which
-#       run every lane and row
-#       (docs/wp10-ci.md, "Deferred lanes"; ci:full runs them).
-#       lint always runs; the test shards and examples are skipped too, but
-#       only for a pull request every changed path of which the suite never
-#       reads (SUITE_UNREAD in scripts/ci-scope.mjs: .claude/plans/ and the
-#       docs/*.md notes no code names). One that changes nothing else but the
-#       CI files and package.json creates shard 1 alone, which runs only the
-#       sections that read those files (CONTROL and FOCUS there).
+#       run every lane and row (docs/wp10-ci.md, "Deferred lanes"; ci:full
+#       runs them, and so does each change the script fails closed on, such as
+#       a deleted file or an edit to this file's top-level env).
+#       lint always runs. The test shards run the sections, golden cases and
+#       link programs that read a changed file, on as few machines as those
+#       need (relatedChecks and dealRelated in scripts/ci-scope.mjs;
+#       docs/wp10-ci.md, "The related checks"): the whole suite over nine for
+#       src/, runtime/, the harness and any file nothing is known to read, and
+#       none for a path the suite never reads. The jobs that build or compare
+#       the compiler are off for a change outside src/ and runtime/.
 #       `ci-gate` needs every job and fails unless each one scope selected
 #       succeeded and every other was skipped: it is the one check branch
 #       protection has to require.
@@ -213,30 +217,40 @@ jobs:
       # `nish-cmp-elision` take only the x86_64-linux seed row (the `seeds`
       # job's `rows_native` and `cmp_native`); `all` otherwise.
       rows: ${{ steps.scope.outputs.rows }}
-      # The `test` shards to run, a JSON list: all nine; `[1]` on a pull
-      # request that changes only the CI files and package.json (CONTROL),
-      # with `focus` naming the filters it runs in place of the suite; `[]`
-      # on one every changed path of which the suite never reads
-      # (SUITE_UNREAD: .claude/plans/ and the docs/*.md notes no code names).
+      # The `test` shards to run, a JSON list: all nine, as few as the related
+      # checks need, or `[]` when the suite reads no changed path.
       shards: ${{ steps.scope.outputs.shards }}
-      focus: ${{ steps.scope.outputs.focus }}
-      # What each of those shards runs in place of its share of the suite, as
-      # JSON (`{"s1":"sandbox cpu-level"}`), and the sections a receipt left to CI, a
-      # JSON list that is empty on every run no receipt spoke for
-      # (docs/wp10-ci.md, "A receipt for checks already run").
-      filters: ${{ steps.scope.outputs.filters }}
+      # What each of those shards runs, as JSON by its number (`s1`): the
+      # arguments of its suite run (`args`), the filters it runs one at a time
+      # (`words`: FOCUS, and the sections a receipt left to CI), and what the
+      # steps of the job go by (`needs`: NEEDS in scripts/ci-scope.mjs).
+      plan: ${{ steps.scope.outputs.plan }}
+      # The --delegate-* flags for the checks another job of this run makes:
+      # none for a job that is off.
+      delegate: ${{ steps.scope.outputs.delegate }}
+      # `runtime-net`'s own flag, empty unless the shards run the whole suite.
+      delegate_ir: ${{ steps.scope.outputs.delegate_ir }}
+      # The sections a receipt left to CI, a JSON list that is empty on every
+      # run no receipt spoke for (docs/wp10-ci.md, "A receipt for checks
+      # already run").
       rest: ${{ steps.scope.outputs.rest }}
       examples: ${{ steps.scope.outputs.examples }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The last three are what a receipt is judged against: the Node
-          # `engines` allows, and the sections the suite has.
+          # What the related checks are chosen from: the programs and the
+          # modules they import, and the reads and the costs each section
+          # has on record. package.json is for a receipt: the Node `engines`
+          # allows. Every other file is named by the index alone.
           sparse-checkout: |
             scripts/ci-scope.mjs
+            scripts/section-reads.mjs
             package.json
-            tests/run.js
-            tests/suite/
+            docs/cookbook/
+            examples/
+            src/
+            std/
+            tests/
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Decide the lanes
@@ -258,8 +272,8 @@ jobs:
 
   test:
     name: test (${{ matrix.os }}, shard ${{ matrix.shard }}/9)
-    # Not created for a pull request that changes only paths the suite never
-    # reads (SUITE_UNREAD in scripts/ci-scope.mjs), which has no `test` rows.
+    # Not created for a pull request the suite reads no changed path of, which
+    # has no `test` rows. The name keeps `/9` whatever the number of rows.
     needs: scope
     if: needs.scope.outputs.shards != '[]'
     runs-on: ${{ matrix.os }}
@@ -353,9 +367,9 @@ jobs:
         # change.
         os: [ubuntu-latest] # , macos-latest -- see the four checks above
         # `npm test` is split nine ways by `--shard` (tests/run.js, "Shards"):
-        # shard 1 runs the sections after the tests/link programs that are not
-        # dealt (`DEALT_SECTIONS`), shard 2 the `simd` group the steps below
-        # read, and the programs and the other sections are dealt by their
+        # in a run of everything, shard 1 runs the sections after the
+        # tests/link programs that are not dealt (`DEALT_SECTIONS`), shard 2
+        # the `simd` group some steps below read, and the programs and the other sections are dealt by their
         # cost in tests/shard-costs.json so that the nine finish together.
         # One unsharded run took 25 minutes. The `/9` in the Test step is
         # `SHARDS` in scripts/ci-scope.mjs, and a check in tests/run.js holds
@@ -414,7 +428,7 @@ jobs:
       # qemu-user, libc6-dev-arm64-cross and libgcc-13-dev-arm64-cross are the
       # aarch64 glibc sysroot and emulator the `cross_link` section links
       # `nish --link --target aarch64-unknown-linux-gnu` against and runs the
-      # result under; without them its cross checks are counted skips.
+      # result under; there a missing one fails the section.
       - name: Install LLVM 18 + lld (Ubuntu)
         if: runner.os == 'Linux'
         timeout-minutes: 5
@@ -430,11 +444,10 @@ jobs:
       # Wine's closure (libwine, libvpx, x264, x265, ...) is too large to pull
       # into all nine shards at once: when it was, seven of them ran out of
       # their three one-minute download attempts (#3076). So it is installed
-      # only in the shard the windows section runs in, the one
-      # `DEALT_SECTIONS` pins the `sqliteLink` group to (a check in
-      # tests/run.js holds this `if:` to it), under a cache key of its own.
+      # only in the shard the windows section runs in (`wine` of NEEDS in
+      # scripts/ci-scope.mjs), under a cache key of its own.
       - name: Install mingw-w64 + Wine (the windows section's shard)
-        if: runner.os == 'Linux' && matrix.shard == 3
+        if: runner.os == 'Linux' && contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'wine')
         timeout-minutes: 5
         uses: ./.github/actions/apt-install
         with:
@@ -487,10 +500,10 @@ jobs:
 
       # The playground's toolchain (YoWASP clang and wasm-ld, pinned by
       # playground/package-lock.json) for tests/run.js's `playground` section,
-      # which runs in shard 1 only; without it that section is a counted skip.
+      # in the shard it runs in; without it that section is a counted skip.
       # `host-datagram-e2e` and `realtime-bench` drive the browser it brings.
       - name: Install the playground's dependencies
-        if: matrix.shard == 1 && (needs.scope.outputs.focus == '' || contains(fromJSON(needs.scope.outputs.rest), 'playground') || contains(fromJSON(needs.scope.outputs.rest), 'host-datagram-e2e') || contains(fromJSON(needs.scope.outputs.rest), 'realtime-bench'))
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'browser')
         run: npm ci --ignore-scripts --prefix playground
 
       # The section's page checks drive the playground in headless Chromium,
@@ -500,7 +513,7 @@ jobs:
       # browsers path follows it, so the install and the Test step share one
       # path through PLAYWRIGHT_BROWSERS_PATH.
       - name: Install Chromium for the playground's page checks
-        if: matrix.shard == 1 && (needs.scope.outputs.focus == '' || contains(fromJSON(needs.scope.outputs.rest), 'playground') || contains(fromJSON(needs.scope.outputs.rest), 'host-datagram-e2e') || contains(fromJSON(needs.scope.outputs.rest), 'realtime-bench'))
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'browser')
         run: |
           browsers="$RUNNER_TEMP/ms-playwright"
           echo "PLAYWRIGHT_BROWSERS_PATH=$browsers" >> "$GITHUB_ENV"
@@ -549,7 +562,7 @@ jobs:
       # Release PR's dispatched run and the release never restore one, and they
       # are what a key that missed a read is caught by.
       - name: The link programs' results from an earlier run
-        if: github.event_name == 'pull_request' && needs.scope.outputs.focus == ''
+        if: github.event_name == 'pull_request' && fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].args != ''
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/cache/link-results
@@ -557,6 +570,11 @@ jobs:
           restore-keys: |
             link-results-2-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-
 
+      # ARGS is this shard's share: `--shard N/9` of the whole suite, or the
+      # exact names of the related sections, link programs and cases dealt to
+      # it. DELEGATE is the next three flags, each only while the job it hands
+      # a check to runs too.
+      #
       # `--seed` rather than NISH_BOOTSTRAP: the variable also turns on
       # `tests/nish-cmp.js`, which the `nish-cmp` job below already runs, one
       # row per seed, and whose `cmpSince` rule that job's matrix states.
@@ -567,7 +585,7 @@ jobs:
       # its own copy of that check as delegated to the row instead of spending
       # about eighty seconds of this job, the longest in the file, on it again.
       # The WP14 section of tests/run.js says when it honours the flag, and a
-      # check there fails if this step asks for it while `bootstrap` has
+      # check there fails if `bootstrap` has
       # stopped running `scripts/bootstrap.sh --verify`.
       #
       # `--delegate-sanitizers` likewise: the `fuzz-smoke` job builds every
@@ -575,8 +593,8 @@ jobs:
       # (`scripts/fuzz.sh --smoke`), then runs `node tests/run.js
       # runtime_sanitize`, so the suite counts its `runtime_sanitize` and
       # `fuzz:` replay checks as delegated to that job instead of building and
-      # running them a second time. A check in tests/run.js fails if this step
-      # asks for it while `fuzz-smoke` has stopped running either.
+      # running them a second time. A check in tests/run.js fails if
+      # `fuzz-smoke` has stopped running either.
       #
       # `--delegate-bench-timing`, which tests/run.js honours on a
       # `pull_request` event alone: there the crypto-bench section still
@@ -611,13 +629,18 @@ jobs:
       # the lines after the cut were never printed, so the steps below would
       # fail on a missing line with no word of why.
       - name: Test
-        if: needs.scope.outputs.focus == ''
+        id: lists
+        if: fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].args != ''
         env:
           WASI_SYSROOT: /usr
           SHARD: ${{ matrix.shard }}
+          ARGS: ${{ fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].args }}
+          DELEGATE: ${{ needs.scope.outputs.delegate }}
         run: |
           set +e
-          npm test -- --seed build/seed/bin/nish --delegate-fixed-point --delegate-sanitizers --delegate-bench-timing --link-results "build/cache/link-results/shard-$SHARD.json" --shard "$SHARD/9" | tee --output-error=warn "$RUNNER_TEMP/test.log"
+          read -ra args <<< "$ARGS"
+          read -ra delegate <<< "$DELEGATE"
+          npm test -- --seed build/seed/bin/nish "${delegate[@]}" --link-results "build/cache/link-results/shard-$SHARD.json" "${args[@]}" | tee --output-error=warn "$RUNNER_TEMP/test.log"
           status=("${PIPESTATUS[@]}")
           echo "npm=${status[0]} tee=${status[1]}" > "$RUNNER_TEMP/test.status"
           if [ "${status[0]}" = 0 ] && ! grep -Eq '^[0-9]+ passed, 0 failed(, [0-9]+ skipped)?(, [0-9]+ delegated)?\.$' "$RUNNER_TEMP/test.log"; then
@@ -626,36 +649,39 @@ jobs:
           fi
           exit "${status[0]}"
 
-      # The suite's sections that read the CI files, for a change to nothing but
-      # those and package.json: one run for each filter in FOCUS
-      # (scripts/ci-scope.mjs), since tests/run.js takes one. Every filter runs
-      # whatever the one before it did, and each must print its summary line
-      # and pass something: a filter that names no section any more would
-      # otherwise be green for having run nothing.
+      # The suite's sections that read the CI files, for a change to those or
+      # package.json, beside what the Test step ran: one run for each filter in
+      # FOCUS (scripts/ci-scope.mjs), since tests/run.js takes one. Every filter
+      # runs whatever the one before it did, a red Test step included, and each
+      # must print its summary line and pass something: a filter that names no
+      # section any more would otherwise be green for having run nothing.
       #
       # The same step runs the sections a receipt left to CI (REST), the ones
       # that skipped something where they ran. Such a section may have every
-      # check of its own skipped here too, or handed to another job by the
-      # flags the Test step passes, so it needs a check that passed, was
-      # skipped or was delegated: a name that runs nothing is still red.
+      # check of its own skipped here too, or handed to another job by
+      # DELEGATE, so it needs a check that passed, was skipped or was
+      # delegated: a name that runs nothing is still red.
       - name: Test the sections that read the CI files
-        if: needs.scope.outputs.focus != ''
+        if: ${{ (success() || steps.lists.outcome == 'failure') && fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].words != '' }}
         env:
           WASI_SYSROOT: /usr
-          FOCUS: ${{ fromJSON(needs.scope.outputs.filters)[format('s{0}', matrix.shard)] || needs.scope.outputs.focus }}
+          WORDS: ${{ fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].words }}
+          DELEGATE: ${{ needs.scope.outputs.delegate }}
           REST: ${{ needs.scope.outputs.rest }}
         run: |
           set +e
           failed=0
-          teed=0
+          before="$(sed -n 's/^npm=\([0-9]*\) .*/\1/p' "$RUNNER_TEMP/test.status" 2> /dev/null)"
+          teed="$(sed -n 's/.* tee=//p' "$RUNNER_TEMP/test.status" 2> /dev/null)"
+          before="${before:-0}"
+          teed="${teed:-0}"
           delegate=()
           ran='^[1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?(, [0-9]+ delegated)?\.$'
           if [ "${REST:-[]}" != "[]" ]; then
-            delegate=(--delegate-fixed-point --delegate-sanitizers --delegate-bench-timing)
+            read -ra delegate <<< "$DELEGATE"
             ran='^([1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?(, [0-9]+ delegated)?|0 passed, 0 failed(, [0-9]+ (skipped|delegated))+)\.$'
           fi
-          : > "$RUNNER_TEMP/test.log"
-          for filter in $FOCUS; do
+          for filter in $WORDS; do
             echo "== node tests/run.js $filter" | tee -a "$RUNNER_TEMP/test.log"
             npm test -- --seed build/seed/bin/nish "${delegate[@]}" "$filter" | tee --output-error=warn "$RUNNER_TEMP/focus.log"
             status=("${PIPESTATUS[@]}")
@@ -667,7 +693,8 @@ jobs:
               failed=1
             fi
           done
-          echo "npm=$failed tee=$teed" > "$RUNNER_TEMP/test.status"
+          [ "$before" = 0 ] && before="$failed"
+          echo "npm=$before tee=$teed" > "$RUNNER_TEMP/test.status"
           exit "$failed"
 
       # The shard's summary line, every FAIL line with its detail and every
@@ -684,15 +711,15 @@ jobs:
 
       # WP79 S3: every .exe the windows section linked and passed under Wine,
       # with the manifest that section writes and the script that runs it, for
-      # the windows-native job. Only the windows section's shard has them; it
-      # uploads after a red Test step too, since the manifest lists only the
-      # programs that passed. The fixture directories the programs read go
+      # the windows-native job. Only the shard with the windows section has them
+      # (`wine`, as above); it uploads after a red Test step too, since the
+      # manifest lists only the programs that passed. The fixture directories the programs read go
       # with them, at their paths from the repository root: the native job
       # checks nothing out, since Git for Windows refuses the whole tree over
       # one reserved name (tests/link/ffi_nul_guarded/nul.ts), sparse cone or
       # not.
       - name: Upload the Windows executables
-        if: ${{ !cancelled() && matrix.shard == 3 }}
+        if: ${{ !cancelled() && contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'wine') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-exe
@@ -724,20 +751,20 @@ jobs:
           key: link-results-2-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       # The steps from here on run in one shard each: each answers once for
-      # the commit, and every shard built the same compiler. Those that read
-      # the `simd` group's binaries or lines run in shard 2, where the deal
-      # pins that group (`DEALT_SECTIONS.simd.pinned`, which a check in
-      # tests/run.js holds these `if:`s to); the rest in shard 1. Those that
-      # require a line of the suite read it from the Test step's log rather
-      # than run its section again, which built stage1 anew each time: three
-      # minutes of shard 1, then the longest of the four.
+      # the commit, and every shard built the same compiler. A step that reads
+      # a section's binaries or lines runs in the shard that ran the section
+      # (NEEDS in scripts/ci-scope.mjs, which a check in tests/run.js holds
+      # these `if:`s to). Those that require a line of the suite read it from
+      # the Test step's log rather than run its section again, which built
+      # stage1 anew each time: three minutes of shard 1, then the longest of
+      # the four.
 
-      # WP38 S1 and S6a: the `simd` section (shard 2) passes when a kernel's paths
+      # WP38 S1 and S6a: the `simd` section passes when a kernel's paths
       # agree, which they also do when the AVX2 path did not run at all. These
       # runners have AVX2, so here the drivers the suite built must name it, as
       # the `simd-arm64` job's line must name the NEON path.
       - name: The AVX2 path ran
-        if: matrix.shard == 2
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           set -o pipefail
           build/test/simd/index-of-any | grep -E '^index-of-any: [0-9]+ cases agree across scalar base avx2;'
@@ -747,18 +774,18 @@ jobs:
       # with the reference alone on a CPU without AES-NI. These runners have it
       # (the section also requires the path wherever /proc/cpuinfo names it).
       - name: The AES-NI path ran
-        if: matrix.shard == 2
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           set -o pipefail
           build/test/simd/aes-gcm | grep -E '^aes-gcm: [0-9]+ cases agree across aesni-pclmul;'
 
-      # WP38 S5's lowering: the `aes kernel` section (shard 2) checks a natively
+      # WP38 S5's lowering: the `aes kernel` section checks a natively
       # built AES program against its bitsliced walker, and requires the kernels
       # to run wherever /proc/cpuinfo names the instructions. A runner that masked
       # them would take the section's other arm and stay green, so the line that
       # says the kernels ran is required here, where they are known to exist.
       - name: The lowered AES program ran the kernels
-        if: matrix.shard == 2
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           grep -E '^PASS  aes kernel: crypto_aes_agree with NISH_AES unset calls all four kernels' "$RUNNER_TEMP/test.log"
 
@@ -767,7 +794,7 @@ jobs:
       # section stays green. These runners' kernels have Landlock ABI 3 or
       # later, so the lines that say a scope held are required here.
       - name: The Landlock directory scopes ran
-        if: matrix.shard == 1 && (needs.scope.outputs.focus == '' || contains(fromJSON(needs.scope.outputs.rest), 'sandbox'))
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'landlock')
         run: |
           uname -r
           printf '#include <stdio.h>\n#include <sys/syscall.h>\n#include <unistd.h>\nint main(void) { printf("Landlock ABI %%ld\\n", syscall(444, NULL, 0, 1)); return 0; }\n' \
@@ -782,7 +809,7 @@ jobs:
       # name both the SHA-NI and the AVX2 path and the lowered programs must
       # have called the kernel.
       - name: The SHA-NI path ran
-        if: matrix.shard == 2
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           set -o pipefail
           build/test/simd/sha256 | grep -E '^sha256: [0-9]+ cases agree across sha-ni and avx2;'
@@ -792,7 +819,7 @@ jobs:
       # The ChaCha20 kernel, likewise: these runners have AVX2, so the driver
       # must name that path and the lowered program must have called it.
       - name: The AVX2 ChaCha20 path ran
-        if: matrix.shard == 2
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           set -o pipefail
           build/test/simd/chacha20 | grep -E '^chacha20: [0-9]+ cases agree across avx2;'
@@ -804,7 +831,7 @@ jobs:
       # These runners have both, so the lines that say the kernel ran are
       # required here.
       - name: The PCLMULQDQ CRC-32 path ran
-        if: matrix.shard == 2
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           set -o pipefail
           build/test/simd/crc32 | grep -E '^crc32: [0-9]+ cases agree across pclmul;'
@@ -816,7 +843,7 @@ jobs:
       # reference alone without SSSE3 and the `adler32 kernel` section on its
       # soft arm, and these runners have SSSE3, so the kernel lines are required.
       - name: The SSSE3 Adler-32 path ran
-        if: matrix.shard == 2
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'simd')
         run: |
           set -o pipefail
           build/test/simd/adler32 | grep -E '^adler32: [0-9]+ cases agree across ssse3;'
@@ -828,7 +855,7 @@ jobs:
       # -O3`, and skips without either tool. The line that says the map's loop
       # vectorised is required here, where both are installed.
       - name: parallelMapInto's element loop vectorises
-        if: matrix.shard == 1 && (needs.scope.outputs.focus == '' || contains(fromJSON(needs.scope.outputs.rest), 'par_map_vector'))
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'par-map-vector')
         run: |
           grep -E "^PASS  par_map_vector: opt -O3 vectorises parallelMapInto's element loop" "$RUNNER_TEMP/test.log"
 
@@ -837,7 +864,7 @@ jobs:
       # it would take the skip and stay green, so the line that says the binary
       # ran and printed what the baseline prints is required here.
       - name: A --cpu x86-64-v3 binary runs and prints what the baseline prints
-        if: matrix.shard == 1 && (needs.scope.outputs.focus == '' || contains(fromJSON(needs.scope.outputs.rest), 'cpu-level'))
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'cpu-level')
         run: |
           grep -E '^PASS  cpu level: a --cpu x86-64-v3 link of hello prints what the baseline link prints' "$RUNNER_TEMP/test.log"
 
@@ -847,7 +874,7 @@ jobs:
       # each profile's link, and the reader's own negative case, were read are
       # required here (docs/security/runtime.md, RT-HARDEN).
       - name: Every profile's link is hardened, read from its headers
-        if: matrix.shard == 1 && (needs.scope.outputs.focus == '' || contains(fromJSON(needs.scope.outputs.rest), 'hardening'))
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'hardening')
         run: |
           for what in "a --profile debug link" "a --profile speed link" "a --profile size link" "a nish run binary"; do
             grep -F "PASS  hardening: $what of hello is PIE, full RELRO, a non-executable stack and control-flow protected" "$RUNNER_TEMP/test.log"
@@ -870,7 +897,7 @@ jobs:
       # here can hand it a stale one, and when the suite fails this step and
       # every step after it are skipped.
       - name: Keep the compiler the suite tested
-        if: matrix.shard == 1 && needs.scope.outputs.focus == ''
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'bench')
         run: cp build/nish-test build/nish
 
       # bench/crc32.mjs builds bench/crc32.ts with the compiler just kept and
@@ -878,14 +905,14 @@ jobs:
       # against the one it pins: the benchmark the PR tables come from still
       # measures the same answers.
       - name: The CRC-32 benchmark answers the same on both paths
-        if: matrix.shard == 1 && needs.scope.outputs.focus == ''
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'bench')
         run: node bench/crc32.mjs --check
 
       # bench/adler32.mjs the same way: the bench's own kernel, the Nish loop
       # and the shipped adler32Update with NISH_ADLER32 unset, each checksum
       # against the one it pins.
       - name: The Adler-32 benchmark answers the same on every path
-        if: matrix.shard == 1 && needs.scope.outputs.focus == ''
+        if: contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, 'bench')
         run: node bench/adler32.mjs --check
 
       # The diagnostic-code registry's `gen-diagnostic-codes.mjs --check` and
@@ -904,11 +931,12 @@ jobs:
   # examples: the checks that drive a linked compiler over examples/ and
   # docs/IR_COOKBOOK.md rather than through `npm test`: the smoke test, the IR
   # cookbook staleness check and the binary size table. They ran after the
-  # suite on test shard 1, about 80 s on the critical path of every run; here
+  # suite on the first test shard, about 80 s on the critical path of every run; here
   # they run beside the shards on their own runner. The compiler comes from
   # the same cache key the shards link (tests/self/compiler-cache.js), so it is
   # the binary the suite tests. It runs when the whole suite does, and
-  # `ci-gate` needs it.
+  # for a change to an example, a script or a std/ module an example imports
+  # (`examples` of relatedChecks); `ci-gate` needs it.
   examples:
     name: examples
     needs: scope
@@ -1524,7 +1552,7 @@ jobs:
       # src/ linked by this row's seed into build/self/compile -- the same
       # `--link` the cache action makes, so it comes through the cache, keyed
       # on this row's seed. Where that seed is the one the `test` job fetches,
-      # the key is the `test` job's and the binary is the one its shard 1 saved.
+      # the key is the `test` job's and the binary is the one its first shard saved.
       - name: Build the candidate
         uses: ./.github/actions/compiler-cache
         with:
@@ -1630,7 +1658,7 @@ jobs:
 
       # The same seed, and the same compiler `npm test` builds in the `test`
       # job; see there. It comes through the same cache, so on a hit this job
-      # reuses the binary the `test` job's shard 1 saved.
+      # reuses the binary the `test` job's first shard saved.
       - name: Fetch the seed
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1903,6 +1931,7 @@ jobs:
     name: runtime-net (macos-latest, shard ${{ matrix.shard }}/3)
     # Disabled with macOS CI: it kept failing. Delete this line to bring it back.
     if: false
+    needs: scope
     runs-on: macos-latest
     timeout-minutes: 20
     strategy:
@@ -1983,16 +2012,19 @@ jobs:
       # `--delegate-ir-checks`: a mac links and runs each program, which is
       # what only a mac can answer, and leaves every check of the compile (the
       # goldens, llvm-as and opt, declares, --emit-panics, the programs that
-      # are a rejection alone) to the `test` job, which makes them for every
-      # program on Linux with the same compiler. tests/run.js counts them as
-      # delegated, and fails if the `test` job stops running every program.
+      # are a rejection alone) to the `test` job, which makes them on Linux
+      # with the same compiler. The flag comes from `scope`, which gives it
+      # only when the `test` job runs every program; otherwise this job makes
+      # them itself. tests/run.js counts them as delegated.
       - name: The net_ sections, natively on Darwin
         if: ${{ !cancelled() }}
         env:
           SHARD: ${{ matrix.shard }}
+          DELEGATE_IR: ${{ needs.scope.outputs.delegate_ir }}
         run: |
           set -o pipefail
-          node tests/run.js net_ --shard "$SHARD/3" --delegate-ir-checks | tee "$RUNNER_TEMP/net.log"
+          read -ra delegate <<< "$DELEGATE_IR" || true
+          node tests/run.js net_ --shard "$SHARD/3" "${delegate[@]}" | tee "$RUNNER_TEMP/net.log"
           grep -E '^[1-9][0-9]* passed, 0 failed(, [0-9]+ delegated)?\.$' "$RUNNER_TEMP/net.log"
           if grep -E '^SKIP  ' "$RUNNER_TEMP/net.log"; then exit 1; fi
 
@@ -2252,8 +2284,12 @@ jobs:
   # WP78 S2: `nish --link --target` for the other macOS architecture, against
   # the SDK xcrun names. The `test` job reads the compiler's arguments through
   # stand-ins on Linux; this job links the Mach-O and asks lipo what it holds.
-  # It is a release check: its lane has no `pullRequestPaths`, so a pull request
-  # runs it only with `ci:full` or by editing this job.
+  # The same section builds the release guide's macOS binaries with that page's
+  # own commands. It is a release check: its lane has no `pullRequestPaths`, so
+  # a pull request that only edits code does not run it. `ci:full` runs it, and
+  # so does what scripts/ci-scope.mjs fails closed on: an edit to this job, to
+  # an action it uses or to the top-level `env`, a deleted file, a rename across
+  # any lane's read set, or a file list the script cannot read.
   cross-macos:
     name: cross link (macos-latest)
     needs: scope
@@ -2307,6 +2343,7 @@ jobs:
           node tests/run.js cross_link | tee "$log"
           grep -E '^[1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?\.$' "$log"
           grep -E '^PASS  cross_link: --link --target (x86_64|aarch64)-apple-darwin links a Mach-O for (x86_64|arm64) alone$' "$log"
+          grep -E "^PASS  cross_link: the release guide's lipo command makes one binary for both architectures, and it runs$" "$log"
           if grep -E '^SKIP  ' "$log"; then exit 1; fi
 
   # WP89 S3: runtime/gfx/ against the SDL3 and wgpu-native that
@@ -2627,7 +2664,7 @@ jobs:
       # runtime_sanitize run below copies it from build/cache rather than
       # linking one of its own. stage2 is not needed: the
       # `bootstrap (x86_64-linux)` row asserts IR(stage1) == IR(stage2).
-      # The `test` job's shard 1 saves a miss; this job only reads.
+      # The `test` job's first shard saves a miss; this job only reads.
       - name: The compiler under test
         timeout-minutes: 10
         uses: ./.github/actions/compiler-cache
@@ -2935,7 +2972,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: scripts/ci-scope.mjs
+          # The script and the two modules it imports.
+          sparse-checkout: |
+            scripts/ci-scope.mjs
+            scripts/section-reads.mjs
+            tests/suite/sections.js
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Every selected job succeeded

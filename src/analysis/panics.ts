@@ -48,7 +48,7 @@ import { ROOT_PACKAGE } from "../driver/packages"
 import { CheckedProgram, FunctionSig, isArraySliceInstance } from "../checker/program"
 import { isSimdAccess } from "../features/simd/simd"
 import { addJsonQuoted, StringBuilder } from "../support/strings"
-import { T_I32, T_STRING, TypeTable, isUnsigned } from "../checker/types"
+import { T_I32, T_STRING, TypeTable, isNarrowSigned, isUnsigned } from "../checker/types"
 import { isWindowGuard } from "../contracts/window"
 
 // The kinds. The number is internal and never reused, so a kind added later
@@ -1896,17 +1896,27 @@ const sliceAdvice = (program: CheckedProgram, node: Node): string => {
 /**
  * A signed operation not proven to fit: bound it so the bounds walk proves it,
  * or, where it is meant to wrap, say so with an unsigned type of its width or
- * the drop-in `nish:unsafe` form of its operator, which is never checked.
+ * the drop-in `nish:unsafe` form of its operator, which is never checked. The
+ * walk proves no `i8` or `i16` operation and those forms are `i32`'s and
+ * `i64`'s, so a narrow one is computed in `i32` and converted back.
  */
 const overflowAdvice = (program: CheckedProgram, table: TypeTable, node: Node): string => {
   const op = node.text
   const type = program.nodeTypes[node.children[0].id]
   const signed = type >= 0 ? table.typeName(table.baseOf(type)) : "i32"
-  const unsigned = signed === "i64" ? "u64" : "u32"
+  if (type >= 0 && isNarrowSigned(table.baseOf(type))) {
+    return (
+      `this \`${op}\` is not proven to fit \`${signed}\` here, and a signed overflow panics: no \`${signed}\` ` +
+      `operation is ever proven, so compute in \`i32\` and convert the result with \`toI${signed.slice(1)}\`, which keeps ` +
+      "its low bits: a guard that holds each `i32` between 0 and a limit proves the operation, and where one may be " +
+      `negative, \`${wrappingForm(node)}\` from \`nish:unsafe\` is exact on widened \`${signed}\`s`
+    )
+  }
+  const wraps = `compute in \`${signed === "i64" ? "u64" : "u32"}\` or write it as \`${wrappingForm(node)}\` from \`nish:unsafe\``
   return (
     `this \`${op}\` is not proven to fit \`${signed}\` here, and a signed overflow panics: bound its operands with a ` +
     "test the checker reads — a loop below a length or a limit, or a guard on the value — so the result is proven to fit, " +
-    `or, if it is meant to wrap, compute in \`${unsigned}\` or write it as \`${wrappingForm(node)}\` from \`nish:unsafe\``
+    `or, if it is meant to wrap, ${wraps}`
   )
 }
 

@@ -424,6 +424,21 @@ imports the file.
 Test vectors from Project Wycheproof (https://github.com/C2SP/wycheproof). Copyright 2016-2026 The Wycheproof Authors. Used under the Apache License, Version 2.0; see tests/link/crypto_wycheproof_p384/LICENSE-wycheproof.
 ```
 
+### `tests/link/crypto_jwt_wycheproof/LICENSE-wycheproof`
+
+More of [Project Wycheproof](https://github.com/C2SP/wycheproof)'s test
+vectors, under the same Apache License, Version 2.0, with its own copy of the
+licence text beside them. `vectors.ts` in
+[`tests/link/crypto_jwt_wycheproof/`](tests/link/crypto_jwt_wycheproof/) holds
+the JSON Web Signature, JSON Web Key and JSON Web Crypto cases, rewritten from
+upstream's JSON as Nish source by `generate.mjs` beside it; it names the
+upstream files and commit it was taken from and says what was changed, as the
+licence's section 4 asks of a modified file.
+
+```notice
+Test vectors from Project Wycheproof (https://github.com/C2SP/wycheproof). Copyright 2016-2026 The Wycheproof Authors. Used under the Apache License, Version 2.0; see tests/link/crypto_jwt_wycheproof/LICENSE-wycheproof.
+```
+
 ### `tests/link/crypto_mldsa/LICENSE-wycheproof`
 
 More of [Project Wycheproof](https://github.com/C2SP/wycheproof)'s test
@@ -873,6 +888,7 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/link/crypto_wycheproof/pbkdf2.ts` | Wycheproof `testvectors_v1/pbkdf2_hmacsha256_test.json` at `3fa63dd`: all 60 cases, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof/x25519.ts` | Wycheproof `testvectors_v1/x25519_test.json` at `3fa63dd`: all 518 cases, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof_p384/ecdsa_secp384r1.ts` | Wycheproof `testvectors_v1/` at `3fa63dd`: all 504 cases of `ecdsa_secp384r1_sha384_test.json`, all 280 of `ecdsa_secp384r1_sha384_p1363_test.json`, all 472 of `ecdsa_secp384r1_sha256_test.json`, all 542 of `ecdsa_secp384r1_sha512_test.json` and all 318 of `ecdsa_secp384r1_sha512_p1363_test.json`, with each file's group keys, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof_p384/LICENSE-wycheproof` |
+| `tests/link/crypto_jwt_wycheproof/vectors.ts` | Wycheproof `testvectors_v1/` at `3fa63dd`: all 401 cases of `json_web_signature_test.json`, all 26 of `json_web_key_test.json` and the 49 signed cases of `json_web_crypto_test.json`, with each group's keys and the ids of its 34 encrypted cases, as Nish source | Apache-2.0 | `tests/link/crypto_jwt_wycheproof/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof_aead/chacha20_poly1305.ts` | Wycheproof `testvectors_v1/chacha20_poly1305_test.json` at `3fa63dd`: all 325 cases, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof_aead/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof_aead/aes_gcm_192.ts` | Wycheproof `testvectors_v1/aes_gcm_test.json` at `3fa63dd`: the 103 cases with a 192-bit key, which `tests/link/crypto_wycheproof/aes_gcm.ts` leaves out, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof_aead/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof_rsa/pkcs1v15_2048.ts` | Wycheproof `testvectors_v1/` at `3fa63dd`: all the cases of `rsa_signature_2048_sha256_test.json`, `_sha384_test.json` and `_sha512_test.json`, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof_rsa/LICENSE-wycheproof` |
@@ -954,6 +970,18 @@ against, so a modified copy is caught.
 `rfcs/rfc3986.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc3986.txt>, notices intact.
 
+`rfcs/rfc6901.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc6901.txt>, notices intact.
+
+`rfcs/rfc9000.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc9000.txt>, notices intact.
+
+`rfcs/rfc9110.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc9110.txt>, notices intact.
+
+`rfcs/rfc9964.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc9964.txt>, notices intact.
+
 | RFC | Title | Stream | Copyright |
 | --- | --- | --- | --- |
 | 2046 | Multipurpose Internet Mail Extensions (MIME) Part Two: Media Types | IETF | none printed; published in 1996, before the IETF Trust |
@@ -975,6 +1003,10 @@ against, so a modified copy is caught.
 | 9001 | Using TLS to Secure QUIC | IETF | © 2021 IETF Trust and the persons identified as the document authors |
 | 9636 | The Time Zone Information Format (TZif) | IETF | © 2024 IETF Trust and the persons identified as the document authors |
 | 3986 | Uniform Resource Identifier (URI): Generic Syntax | IETF | © The Internet Society (2005) |
+| 6901 | JavaScript Object Notation (JSON) Pointer | IETF | © 2013 IETF Trust and the persons identified as the document authors |
+| 9000 | QUIC: A UDP-Based Multiplexed and Secure Transport | IETF | © 2021 IETF Trust and the persons identified as the document authors |
+| 9110 | HTTP Semantics | IETF | © 2022 IETF Trust and the persons identified as the document authors |
+| 9964 | ML-DSA for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE) | IETF | © 2026 IETF Trust and the persons identified as the document authors |
 
 They are redistributed under BCP 78 and the IETF Trust's Legal Provisions
 Relating to IETF Documents (<https://trustee.ietf.org/license-info>), §3.c.i:
@@ -1009,16 +1041,22 @@ grant may not apply (§8); their excerpts rely on §3.c.iii alone, as do those o
 RFC 3986, 4231 and 4648, which were published before the IETF Trust's Legal
 Provisions and carry The Internet Society's notice, and of RFC 2046, published
 before them with no copyright notice. These portions are derived from IETF
-RFC 2046, 3986, 4231, 4648, 5802, 5869, 6234, 6455, 6979, 7578, 7677, 7748,
-7914, 8017, 8032, 8439, 8446, 9001 and 9636; please reproduce this note if
-possible.
+RFC 2046, 3986, 4231, 4648, 5802, 5869, 6234, 6455, 6901, 6979, 7578, 7677,
+7748, 7914, 8017, 8032, 8439, 8446, 9001, 9110, 9636 and 9964; please reproduce
+this note if possible.
 
-`.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9636}.xml` are the `<reference>`
+Portions of the QUIC varint contract, spec and test are likewise derived from
+IETF RFC 9000; please reproduce this note if possible.
+
+`.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6901,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9110,9636,9964}.xml` are the `<reference>`
 elements kramdown-rfc fetched from the IETF BibXML Service
 (<https://bib.ietf.org/>), kept unedited so `scripts/build-spec.sh` builds
 offline; `specs/*.xml` embeds them in its back matter. Each is bibliographic
 metadata of the RFC it names and, where it reproduces that RFC's abstract, an
 excerpt under the Legal Provisions above.
+
+`.refcache/reference.RFC.9000.xml` is the same: the `<reference>` element for
+RFC 9000 from the IETF BibXML Service, kept unedited.
 
 ## Public-domain algorithms
 

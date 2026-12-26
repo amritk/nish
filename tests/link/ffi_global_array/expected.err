@@ -1,0 +1,1 @@
+`declare const table` is i32[], and a C variable is a scalar, a `CPtr` or a `declare class`

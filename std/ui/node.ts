@@ -230,8 +230,8 @@ export class UiNode {
   fontPx: i32 = 16
   /** The colour of the text. */
   ink: i32 = 0
-  /** The colour behind the content. */
-  fill: i32 = 0
+  /** The colour behind the content. Below 0, what is under the node shows there. */
+  fill: i32 = -1
   /** @internal */
   readonly id: i32
   /** @internal */
@@ -1141,9 +1141,9 @@ export class UiNode {
   }
 
   /**
-   * Sets the colour behind the content.
+   * Sets the colour behind the content, padding and border.
    *
-   * @param v - the colour.
+   * @param v - the colour, or a negative value for none, as at the start.
    * @returns the node.
    */
   background(v: i32): UiNode {
@@ -1996,6 +1996,15 @@ export class UiNode {
     return bytes === null ? toI32(this.label.length) : bytes.length
   }
 
+  /** @internal */
+  glyph(i: i32): u8 {
+    const { label, bytes } = this
+    if (bytes !== null) {
+      return bytes.byte(i)
+    }
+    return i >= 0 && i < toI32(label.length) ? toU8(label.charCodeAt(i)) : 0
+  }
+
   /**
    * The text the node shows.
    *
@@ -2223,6 +2232,15 @@ export class Ui {
   readonly bools: Store<Binding<boolean>>
   /** @internal */
   readonly texts: Store<Binding<TextBuf>>
+  /** Every node, in the order they were made. @internal */
+  readonly nodes: UiNode[] = []
+  // What `viewport` was last given. A size is negative when there is no limit.
+  /** @internal */
+  windowW: i32 = -1
+  /** @internal */
+  windowH: i32 = -1
+  /** @internal */
+  scale: f64 = 1
   // Lent to `Layout.resize` for the tops it finds, and empty between two calls.
   private readonly stale: UiNode[] = []
 
@@ -2296,6 +2314,9 @@ export class Ui {
    */
   viewport(w: i32, h: i32, scale: f64): void {
     const { stale } = this
+    this.windowW = w
+    this.windowH = h
+    this.scale = scale > 0 && scale <= 1000 ? scale : 1
     this.layout.resize(w, h, scale, stale)
     for (const n of stale) {
       this.dirty.content(n)
@@ -2306,6 +2327,7 @@ export class Ui {
   // Marked from the start, or a node that keeps every default would never be laid out.
   private make(isRow: boolean): UiNode {
     const n = new UiNode(this, isRow)
+    this.nodes.push(n)
     this.dirty.content(n)
     return n
   }

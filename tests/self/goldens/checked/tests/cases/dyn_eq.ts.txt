@@ -41,9 +41,9 @@ function pick(wide: boolean, s: Square, r: Rect): Dyn<Shape> -> @pick
   pointer r: size=8 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function main(): void -> @nish_main [exported entry]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: Rect.constructor Square.constructor nish_alloc_struct nish_print pick
+  calls: Rect.constructor Square.constructor nish_alloc_struct nish_arena_mark nish_arena_release nish_print pick
   stackSites=0 stackLocals=0
   local +0:9 s: Square (const)
   callee +0:13 new Square -> @Square.constructor

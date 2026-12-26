@@ -184,6 +184,7 @@ import {
   K_NULLABLE,
   K_RESULT,
   K_STRUCT,
+  isNarrowSigned,
   T_BOOL,
   T_I32,
   T_STRING,
@@ -238,14 +239,33 @@ import { ContractBreak, contractViolation } from "../contracts/violation"
 /** `sizeof(%struct.nish_array)`: `{ i64 len, i64 cap, i8* data }` (WP4 layout). */
 export const ARRAY_HEADER_BYTES: i32 = 24
 
+/** The pointer types a value of one type reaches (`FactCollector.reachedOf`). */
+class ReachedTypes {
+  /** The types met before the walk stopped: every one of them unless `anything`. */
+  types: i32[]
+  /** Whether the value may reach memory of any type. */
+  anything: boolean
+
+  constructor() {
+    this.types = []
+    this.anything = false
+  }
+}
+
 /** One module and the parent links its analyses walk. */
 export class AnalysisUnit {
   program: CheckedProgram
   parents: ParentTable
+  /**
+   * `FactCollector.reachedOf` by type id, `null` where it has not been asked.
+   * A checked module's structs keep their fields, so an answer stays right.
+   */
+  reached: (ReachedTypes | null)[]
 
   constructor(program: CheckedProgram, parents: ParentTable) {
     this.program = program
     this.parents = parents
+    this.reached = []
   }
 }
 
@@ -4419,17 +4439,44 @@ class FactCollector {
     if (a === b && a >= 0) {
       return !this.isPlainValue(this.table.stripNull(a))
     }
-    const left: i32[] = []
-    const right: i32[] = []
-    if (!this.reachedTypes(a, left) || !this.reachedTypes(b, right)) {
+    const left = this.reachedOf(a)
+    if (left.anything) {
       return true
     }
-    for (const t of left) {
-      if (right.indexOf(t) >= 0) {
+    const right = this.reachedOf(b)
+    if (right.anything) {
+      return true
+    }
+    for (const t of left.types) {
+      if (right.types.indexOf(t) >= 0) {
         return true
       }
     }
     return false
+  }
+
+  /**
+   * What a value of `type` reaches (`reachedTypes`), walked once per module:
+   * every pair of arguments of every call asks, and a syntax tree node reaches
+   * dozens of types.
+   */
+  reachedOf(type: i32): ReachedTypes {
+    const seen = this.unit.reached
+    const known: ReachedTypes | null = type >= 0 && type < seen.length ? seen[type] : null
+    if (known !== null) {
+      return known
+    }
+    const made = new ReachedTypes()
+    made.anything = !this.reachedTypes(type, made.types)
+    if (type >= 0) {
+      while (seen.length <= type) {
+        seen.push(null)
+      }
+      if (type < seen.length) {
+        seen[type] = made
+      }
+    }
+    return made
   }
 
   /** Adds to `out` the pointer types a value of `from` reaches (`typesMeet`); false when that may be any. */
@@ -4583,6 +4630,9 @@ class FactCollector {
     this.collectClassFacts(node)
     this.collectResultFacts(node)
     this.collectArrayFacts(node)
+    if (program.cGlobalList.length > 0) {
+      this.collectCGlobalFacts(node)
+    }
     this.collectDivisionFacts(node)
     this.collectOverflowFacts(node)
     this.collectRangeFacts(node)
@@ -5138,6 +5188,29 @@ class FactCollector {
         return // own alloca (WP6)
       }
       this.facts.readsMemory = true
+    }
+  }
+
+  /**
+   * A C extern variable (WP99 S8). The variable is C's as a `declare function`'s
+   * body is, so naming it is `ffi`, whether the name is read, written, or only
+   * the address of a struct. Asked only of a module that declares or imports one.
+   */
+  collectCGlobalFacts(node: Node): void {
+    const program = this.unit.program
+    const info = program.cGlobalAt(node.id)
+    if (info !== null) {
+      this.facts.readsMemory = true
+      if (this.known !== null) {
+        this.facts.offerCapability(CAP_FFI, info.name, node, 0)
+      }
+      return
+    }
+    const writes =
+      (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) ||
+      (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--"))
+    if (writes && program.cGlobalAt(node.children[0].id) !== null) {
+      this.facts.effect = EFFECT_WRITE
     }
   }
 
@@ -9526,6 +9599,13 @@ export const returnAttributes = (table: TypeTable, type: i32, deref: i32, abi: i
   attrs.push("noundef")
   if (type === T_BOOL) {
     attrs.push("zeroext")
+    return attrs
+  }
+  // A C caller takes a `signed char` or `short` as already sign-extended. The
+  // parameters carry no `signext`: LLVM would trust it, and a call from Nish
+  // does not extend its operands.
+  if (isNarrowSigned(type)) {
+    attrs.push("signext")
     return attrs
   }
   if (type === T_STRING) {

@@ -112,6 +112,23 @@ const WIDTH_TYPES: string =
   " i32 i64 u8 u16 u32 u64 f32 f64 integer Int32Array Float32Array Float64Array BigInt64Array "
 
 /**
+ * The width types `nish/runtime` does not declare, so the output declares each
+ * one the module spells (`narrowAliases`).
+ */
+const NARROW_TYPES: string = " i8 i16 "
+
+/**
+ * The declarations of the `NARROW_TYPES` in `names`, or "" for none. Each answer
+ * is a whole literal, so the driver's loop over the modules keeps no string.
+ */
+export const narrowAliases = (names: StringSet): string => {
+  if (names.has("i8")) {
+    return names.has("i16") ? "type i8 = number\ntype i16 = number\n" : "type i8 = number\n"
+  }
+  return names.has("i16") ? "type i16 = number\n" : ""
+}
+
+/**
  * What the output declares where the module spells the ambient `HostHandle`:
  * `nish/runtime` has none. It is runtime/nish.d.ts's shape, keyed by a string
  * and not a `unique symbol`, since two declarations of a `unique symbol` are
@@ -216,6 +233,8 @@ export class Walk {
   failureTypes: StringSet
   /** Every width type the module spells, in first-use order. */
   widths: StringSet
+  /** The `NARROW_TYPES` the module spells, which the output declares for itself (`narrowAliases`). */
+  narrows: StringSet
   /** Every identifier the module spells but an ambient call's callee: the names a helper must not be imported as. */
   names: StringSet
   /**
@@ -367,6 +386,7 @@ export class Walk {
       addFailureType(this.failureTypes, imp)
     }
     this.widths = new StringSet()
+    this.narrows = new StringSet()
     this.hostHandle = false
     this.names = new StringSet()
     this.typeNames = new StringSet()
@@ -680,6 +700,10 @@ const ambientCallee = (walk: Walk, node: Node): string => {
 const observe = (walk: Walk, node: Node): string => {
   if (node.kind === NodeKind.TypeRef && listedWord(WIDTH_TYPES, node.text)) {
     walk.widths.add(node.text)
+    return ""
+  }
+  if (node.kind === NodeKind.TypeRef && listedWord(NARROW_TYPES, node.text)) {
+    walk.narrows.add(node.text)
     return ""
   }
   if ((node.kind === NodeKind.TypeRef || node.kind === NodeKind.Ident) && walk.failureTypes.has(node.text)) {
@@ -1076,6 +1100,56 @@ const statementText = (walk: Walk, stmt: Node, out: Operands, slot: i32): void =
 }
 
 /**
+ * Whether `text`, from offset `at`, opens with a token that continues an
+ * expression on the line before it: `(`, `[`, a template, `/`, or a lone `+`
+ * or `-`. `++` and `--` do not, since the postfix ones stay on their line.
+ */
+const joinsLine = (text: string, at: i32): boolean => {
+  if (at >= text.length) {
+    return false
+  }
+  const c = text.charCodeAt(at)
+  if (c === 43 || c === 45) {
+    return at + 1 >= text.length || text.charCodeAt(at + 1) !== c
+  }
+  return c === 40 || c === 47 || c === 91 || c === 96
+}
+
+/**
+ * Puts a `;` before `stmt`, whose text is slot `slot` of `out`, where that text
+ * would be read as more of `previous`, the statement before it in the same
+ * list. That takes a `previous` the source ends by its line alone, and a
+ * rewrite of one of the two: `u++ > 3 && f(u)` gains a leading `(`, and
+ * `u++`, which nothing can continue, becomes `u = (u + 1) >>> 0`, which a `(`
+ * can. A rewritten block statement still ends in `}`, which already ends it.
+ *
+ * A type alias is the other way about, since Node erases it with the first `;`
+ * after it. One that has its `;` can leave the statement above it to be joined,
+ * so a second is written; one that ends by its line gets none, which would be
+ * erased as its own, and Node keeps the statements around it apart.
+ */
+const separate = (
+  walk: Walk,
+  previous: Node,
+  previousChanged: boolean,
+  stmt: Node,
+  out: Operands,
+  slot: i32
+): void => {
+  const text = walk.source.text
+  const last = previous.end > 0 ? text.charCodeAt(previous.end - 1) : 59
+  if ((last === 59) !== (previous.kind === NodeKind.TypeAlias)) {
+    return
+  }
+  const joined = joinsLine(text, stmt.start)
+  const joins = out.changed[slot] ? joinsLine(out.texts[slot], 0) : joined
+  if (joins && (!joined || (previousChanged && last !== 125))) {
+    out.texts[slot] = `;${out.changed[slot] ? out.texts[slot] : walk.spanOf(stmt)}`
+    out.changed[slot] = true
+  }
+}
+
+/**
  * Whether the text of `node`, a body no instance reaches, would need the types
  * the checker never gave it, as its spelling shows: a 64-bit integer, which is
  * a `bigint` here and mixes with no `number`, an f32, whose literals round, or
@@ -1122,6 +1196,9 @@ const bodyIndex = (node: Node): i32 => {
 const observeWidths = (walk: Walk, node: Node): void => {
   if (node.kind === NodeKind.TypeRef && listedWord(WIDTH_TYPES, node.text)) {
     walk.widths.add(node.text)
+  }
+  if (node.kind === NodeKind.TypeRef && listedWord(NARROW_TYPES, node.text)) {
+    walk.narrows.add(node.text)
   }
   if (node.kind === NodeKind.TypeRef && node.text === "HostHandle") {
     walk.hostHandle = true
@@ -1234,6 +1311,8 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
   const walked = writtenChildren(node)
   const outerList = walk.list
   const outerAt = walk.listAt
+  // The statement of this list before child `i`, by index.
+  let previous = -1
   let i = 0
   while (i < walked) {
     operands.texts.push("")
@@ -1262,6 +1341,21 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
       if (readsLocal(walk, node, i)) {
         walk.localsRead = true
       }
+    }
+    // Statements stand in a Block, or in the List of a `case`. A moved
+    // initializer lies outside its Block, and the names of a pattern
+    // `for...of` span nothing: neither comes before the statement after it.
+    const child = node.children[i]
+    if (
+      (node.kind === NodeKind.Block || node.kind === NodeKind.List) &&
+      child.start >= node.start &&
+      child.start < child.end &&
+      child.end <= node.end
+    ) {
+      if (previous >= 0 && child.kind === NodeKind.ExprStmt) {
+        separate(walk, node.children[previous], operands.changed[previous], child, operands, i)
+      }
+      previous = i
     }
     if (operands.changed[i]) {
       operands.any = true
@@ -1652,6 +1746,8 @@ const dynAliases = (stmt: Node): string => {
  */
 export const emitModule = (walk: Walk, file: Node, edits: Edit[]): void => {
   collectNames(walk, file)
+  let previous: Node | null = null
+  let previousChanged = false
   // An entry's top-level code is written back where it stands
   // (`src/checker/script.ts`), so the `main` built around it is not written at all.
   for (const stmt of sourceOrder(file)) {
@@ -1697,11 +1793,14 @@ export const emitModule = (walk: Walk, file: Node, edits: Edit[]): void => {
       if (values.length > 0) {
         edits.push(new Edit(stmt.end, stmt.end, values))
       }
+      previous = stmt
+      previousChanged = false
       continue
     }
     if (
-      (stmt.kind === NodeKind.FunctionDecl || stmt.kind === NodeKind.Class) &&
-      (stmt.flags & FLAG_FOREIGN) !== 0
+      stmt.kind === NodeKind.DeclareVar ||
+      ((stmt.kind === NodeKind.FunctionDecl || stmt.kind === NodeKind.Class) &&
+        (stmt.flags & FLAG_FOREIGN) !== 0)
     ) {
       walk.refuse(stmt, FOREIGN_REFUSAL)
       continue
@@ -1710,9 +1809,14 @@ export const emitModule = (walk: Walk, file: Node, edits: Edit[]): void => {
     holder.texts.push("")
     holder.changed.push(false)
     changedText(walk, stmt, holder, 0)
+    if (previous !== null) {
+      separate(walk, previous, previousChanged, stmt, holder, 0)
+    }
     if (holder.changed[0]) {
       edits.push(new Edit(stmt.start, stmt.end, holder.texts[0]))
     }
+    previous = stmt
+    previousChanged = holder.changed[0]
   }
 }
 

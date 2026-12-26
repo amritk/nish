@@ -39,8 +39,9 @@ crosses to C, then the exact rules.
   `u32 + i32` and `f32 + f64` are type errors. Convert with `toI32`, `toU8`,
   `toF64` and the rest ([Type rules](#type-rules)).
 - **Signed overflow panics** ([Semantics decisions](semantics-decisions.md)),
-  in `i32` and `i64` alike; `wrappingAdd`, `wrappingSub` and `wrappingMul`
-  from [`nish:unsafe`](builtins.md#nishunsafe-unchecked-access-and-defined-wrapping)
+  in `i8`, `i16`, `i32` and `i64` alike; on an `i32` or `i64`, `wrappingAdd`,
+  `wrappingSub` and `wrappingMul` from
+  [`nish:unsafe`](builtins.md#nishunsafe-unchecked-access-and-defined-wrapping)
   wrap instead. [Unsigned integers](#unsigned-integers) always wrap. An
   `i64` takes a literal only by context.
 - **Strings are immutable.** Sharing one is always safe, and nothing is ever
@@ -84,6 +85,8 @@ type `--emit-header` writes; a dash means the type cannot cross to C.
 | `f64`, `number` in f64 mode | `double` | 8 / 8 | `double` |
 | `f32` | `float` | 4 / 4 | `float` |
 | `i64` | `i64` | 8 / 8 | `int64_t` |
+| `i8` | `i8` | 1 / 1 | `int8_t` |
+| `i16` | `i16` | 2 / 2 | `int16_t` |
 | `u8` | `i8` | 1 / 1 | `uint8_t` |
 | `u16` | `i16` | 2 / 2 | `uint16_t` |
 | `u32` | `i32` | 4 / 4 | `uint32_t` |
@@ -170,7 +173,7 @@ interned, and two types are the same type exactly when they are the same
 
 ## Type rules
 
-**Accepted type syntax**: `number`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
+**Accepted type syntax**: `number`, `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`,
 `f32`, `f64`, `boolean`,
 `string`, `void`, `T[]`, `Array<T>` (exactly one type argument:
 `` `Array` needs exactly one type argument ``), `readonly T[]` and
@@ -187,7 +190,7 @@ name of a class or interface declared or imported in the module. Anything else i
 `` Unsupported type `...` `` / `` Unsupported type reference `...` ``
 (`src/checker/annotations.ts`; `tests/cases/reject_union_type`, `reject_function_type`).
 `keyof T` is one of those, `` Unsupported type `keyof T` (Phase 1 supports
-number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void) ``
+number, i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void) ``
 (NL2038), and it is refused in a generic declaration nothing instantiates too, because the
 rule is a pass over the whole module rather than a step in resolving an
 annotation (`reject_type_keyof`, `reject_type_keyof_template`). `keyof` is
@@ -208,7 +211,7 @@ A union of tagged classes and interfaces is a
 mode is `Cannot initialize f64 variable ... with i32` *(CLI only)*;
 `x + n` with `x: i64`, `n: number` is rejected
 (`tests/cases/reject_i64_mixed`); convert explicitly with `toI32`,
-`toI64`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64`
+`toI64`, `toI8`, `toI16`, `toU8`, `toU16`, `toU32`, `toU64`, `toF32`, `toF64`
 (`tests/cases/conversions`, `u_conv_roundtrip`, `f32_conversions`). Width and
 signedness are part of the
 type, so `f32 + f64` is
@@ -422,7 +425,7 @@ call gives, `` Non-integer literal `1.5` where i32 is expected ``
 is a plain name: `b.xs.push(0)` is not (`reject_push_field_literal`). "Known type" means an already-checked
 left operand, a variable, a field or element of one of those, a call to a
 user function or to
-`toI32/toI64/toU8/toU16/toU32/toU64/toF64`, or a method call (`a.b()`,
+`toI32/toI64/toI8/toI16/toU8/toU16/toU32/toU64/toF64`, or a method call (`a.b()`,
 `this.rng.f64()`). An operand of any other shape gives the literal its type
 only when that type is `f64` or `f32`: in i32 mode `6.283185307179586 *
 this.rng.f64()` and `500 + 9000 * u` with `u: f64` are float arithmetic
@@ -472,6 +475,35 @@ makes it fit, so written bare it is
 `` Literal `9223372036854775808` does not fit in i64 ``. `--emit-ts` writes
 each of these as a `bigint` literal of the same digits, so every backend prints
 the same integer (`tests/differential/emit-ts.js`).
+
+## Small signed integers
+
+`i8` and `i16` are signed integers of 8 and 16 bits: C's `signed char` and
+`short`. They keep every rule of `i32` at their own width, and the `i32` column
+of the table under [Unsigned integers](#unsigned-integers) reads for them too:
+
+- **Arithmetic is checked at the type's own width.** `+`, `-`, `*`, unary `-`
+  and `++` are `llvm.s{add,sub,mul}.with.overflow.i8` or `.i16` and a branch to
+  the panic, so `(127: i8) + 1` is "attempt to add with overflow" where
+  `(255: u8) + 1` is `0`. The compiler never proves an `i8` or `i16` operation
+  to fit: each one needs `--allow-panics`. Where a value wide enough for the
+  answer will do, compute in `i32` and convert the result
+  (`tests/cases/i8_i16_arith`).
+- **A literal has to fit.** `const a: i8 = 128` is
+  `` Literal `128` does not fit in i8 `` (`tests/cases/reject_i8_literal`).
+- **Mixing is an error**, with `i32` and with the unsigned type of the same
+  width alike (`tests/cases/reject_i16_mixed`).
+- **They are stored at their own size** in a field, an array element, an inline
+  array and a `Result` (`tests/cases/i8_i16_places`), and cross to C
+  [sign-extended](declarations.md#calling-c).
+
+A foreign buffer of either (`i8[]` as a `declare function` parameter) is refused
+as before, and `wrappingAdd`, `wrappingSub` and `wrappingMul` take `i32` and
+`i64` only. `--emit-ts` writes both types as `number` and keeps the check and
+the wrap of each conversion. A computed shift count is the exception: natively it
+is masked to `7` or `15` and in TypeScript to `31`, so `x << n` differs once `n`
+reaches the width, as it does for a `u8` and a `u16`, and `nish port` does not
+report it.
 
 ## Unsigned integers
 
@@ -573,8 +605,8 @@ over a width may spell either (`tests/cases/u_shift_logical`).
 The count is **masked to the operand width** rather than left undefined, which
 is what makes `x << 33` mean `x << 1` instead of the poison LLVM produces for a
 shift at or beyond the width. The mask is `31` at 32 bits and `63` at 64,
-matching JavaScript; `u8` and `u16` mask to `7` and `15`, their own widths,
-since JavaScript has no narrow unsigned type to be compatible with
+matching JavaScript; `i8` and `u8` mask to `7`, `i16` and `u16` to `15`, their
+own widths, since JavaScript has no narrow integer type to be compatible with
 (`tests/cases/bit_shift_narrow`). A literal count is masked in the emitter and
 written out already masked, so `x << 3` is one instruction and no `and` reaches
 the IR; only a computed count costs the mask

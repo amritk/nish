@@ -52,7 +52,7 @@ the one you need.
 ## Integers that do not fit
 
 **Signed integer overflow is a checked panic; `wrappingAdd`,
-`wrappingSub` and `wrappingMul` from `nish:unsafe` wrap.** Every user-level `i32`/`i64` `add`/`sub`/
+`wrappingSub` and `wrappingMul` from `nish:unsafe` wrap.** Every user-level `i8`/`i16`/`i32`/`i64` `add`/`sub`/
 `mul` — the binary operators, unary minus, `op=` on locals, fields and
 elements, `++`/`--` — either fits its type or stops the program with Rust's
 words, `attempt to add with overflow` (`subtract`, `multiply`, `negate`
@@ -144,10 +144,10 @@ zero divisor (`attempt to divide by zero`) or `MIN / -1`
 **Shift counts are masked**, never undefined. `a << b` uses `b & 31` on a
 32-bit type and `b & 63` on a 64-bit one, so `x << 33` is `x << 1` and
 `x << -1` is `x << 31`, exactly as in JavaScript, rather than the poison LLVM
-produces for a shift at or beyond the operand's width. The narrow unsigned
-widths mask to their own width (`b & 7` on a `u8`, `b & 15` on a `u16`):
-JavaScript has no `u8` to be compatible with, and masking to the width is the
-rule the other types already follow.
+produces for a shift at or beyond the operand's width. The narrow
+widths mask to their own width (`b & 7` on an `i8` or a `u8`, `b & 15` on an
+`i16` or a `u16`): JavaScript has neither to be compatible with, and masking to
+the width is the rule the other types already follow.
 
 A constant count is masked at compile time and emits no `and` at all; a
 variable one costs one instruction, which is the price of a language whose
@@ -289,11 +289,13 @@ read (`tests/cases/arr_push`).
 
 ## Functions and methods
 
-- **Method dispatch is static.** `x.m()` calls the `m` declared by `x`'s
-  type, decided at compile time. There is no vtable and no virtual dispatch,
-  and since WP25 there is no inheritance either, so there is no override for
-  one to disagree about: every method call in a program names one symbol
-  (see [Classes](declarations.md#classes)).
+- **Method dispatch is static unless it is written `Dyn<I>`.** `x.m()`
+  calls the `m` declared by `x`'s type, decided at compile time. There is no
+  vtable, and since WP25 there is no inheritance either, so there is no
+  override for one to disagree about (see [Classes](declarations.md#classes)). The one
+  choice at run time is a call on a [`Dyn<I>`](declarations.md#dynamic-dispatch-dyni): a
+  `switch` on the value's tag with a direct call per class in its set, and
+  no switch at all when the set has one class.
 - **Parameters are immutable** and used as SSA values; locals use
   `alloca`/`load`/`store` and are promoted by `mem2reg`.
 - **Only an `export`ed function is an external C symbol**; the rest are

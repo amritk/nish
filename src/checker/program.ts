@@ -1691,6 +1691,54 @@ export class StructInfo {
 }
 
 /**
+ * WP99 S8: a C extern variable, `declare const environ: CPtr` or
+ * `declare let optind: i32` at the top level. It is storage C owns, so it is
+ * never folded and never narrowed: each read is a fresh load of `@name`, and
+ * two reads may differ. Kept apart from `ConstInfo`, whose readers may treat
+ * the name as the value it folded to.
+ */
+export class CGlobalInfo {
+  name: string
+  /** What the name reads as: the declared type, or `CPtr` where `layout` is set. */
+  type: i32
+  /** `declare let`: the program may write it. */
+  mutable: boolean
+  exported: boolean
+  /** The declarator, whose first child is the name a diagnostic points at. */
+  decl: Node
+  origin: SourceFile
+  /**
+   * The `declare class` a struct variable is declared with, or `null`. C holds
+   * the struct itself under the name, not a pointer to it, so the name reads
+   * as its address and `readStruct` copies it out.
+   */
+  layout: StructInfo | null
+
+  constructor(name: string, type: i32, mutable: boolean, decl: Node, origin: SourceFile) {
+    this.name = name
+    this.type = type
+    this.mutable = mutable
+    this.exported = false
+    this.decl = decl
+    this.origin = origin
+    this.layout = null
+  }
+}
+
+/** One write of a `declare let` variable, which a build with threads refuses once every module is loaded. */
+export class CGlobalWrite {
+  info: CGlobalInfo
+  source: SourceFile
+  at: Node
+
+  constructor(info: CGlobalInfo, source: SourceFile, at: Node) {
+    this.info = info
+    this.source = source
+    this.at = at
+  }
+}
+
+/**
  * A module constant. It emits no symbol — every reference folds to the value —
  * so this record is the whole of its existence. The value lives in the field
  * its type selects: `intValue` for the integer widths and `boolean`,
@@ -1717,6 +1765,8 @@ export class ConstInfo {
   /** Memoised fold, and the in-progress mark that catches a cycle. */
   folded: boolean
   folding: boolean
+  /** The first constant above this one that reads it, or null (`noteLateRead`, `src/checker/constants.ts`). */
+  lateReader: ConstInfo | null
   /**
    * WP50 S3: module storage, `const sim = new Array<Sim>(4)` at the top level
    * (`src/features/module-storage/storage.ts`). It is not folded to a value: it names a global
@@ -1766,6 +1816,7 @@ export class ConstInfo {
     this.scope = null
     this.folded = false
     this.folding = false
+    this.lateReader = null
   }
 
   /** Whether `intValue` is the number itself: false for a `u64` past `i64`'s top, held as its bits. */
@@ -1971,14 +2022,16 @@ export class ImportBinding {
   sig: FunctionSig | null
   struct: StructInfo | null
   constant: ConstInfo | null
+  /** Or the C variable an `export declare const` or `export declare let` names (WP99 S8). */
+  cGlobal: CGlobalInfo | null
   /**
-   * Set instead of the three above when the specifier is a `nish:` module: the
+   * Set instead of the four above when the specifier is a `nish:` module: the
    * import names a builtin, so there is no signature to bind and no symbol to
    * declare, only the canonical spelling the builtin checkers are keyed by.
    */
   builtin: BuiltinExport | null
   /**
-   * Set instead of the four above when the imported name is an exported generic
+   * Set instead of the five above when the imported name is an exported generic
    * function (WP18 G7). There is no one signature to bind: the import names a
    * template, and each type-argument tuple a call site here picks becomes a
    * symbol of its own, defined by the module that declares it and listed in
@@ -1997,6 +2050,7 @@ export class ImportBinding {
     this.sig = null
     this.struct = null
     this.constant = null
+    this.cGlobal = null
     this.builtin = null
     this.template = null
     this.structTemplate = null
@@ -2188,6 +2242,11 @@ export class CheckedProgram {
   /** Name -> index into `constantList`, for the constants visible here. */
   constants: StringMap
   constantList: ConstInfo[]
+  /** Name -> index into `cGlobalList`, for the C extern variables visible here (WP99 S8). */
+  cGlobals: StringMap
+  cGlobalList: CGlobalInfo[]
+  /** Every checked write of one, once per instance of a generic body that holds it. */
+  cGlobalWrites: CGlobalWrite[]
   /** Local name -> index into `builtinImportList`, for the `nish:` imports. */
   builtinImports: StringMap
   builtinImportList: BuiltinExport[]
@@ -2421,6 +2480,13 @@ export class CheckedProgram {
   nodeLocals: (Local | null)[]
   /** Identifier node id -> the module constant it names, when it is not a variable. */
   nodeConstants: (ConstInfo | null)[]
+  /**
+   * Identifier node id -> the C extern variable it reads or writes (WP99 S8),
+   * read through `cGlobalAt`: it is only as long as the last such use needs, so
+   * a module that names none pays nothing. One table serves every generic
+   * instance, because a name binds to the same variable in each.
+   */
+  nodeCGlobals: (CGlobalInfo | null)[]
   /** Call node id -> the callee, free functions and methods alike. */
   nodeCallees: (FunctionSig | null)[]
   /**
@@ -2644,6 +2710,9 @@ export class CheckedProgram {
     this.deferredDynArgs = []
     this.constants = new StringMap()
     this.constantList = []
+    this.cGlobals = new StringMap()
+    this.cGlobalList = []
+    this.cGlobalWrites = []
     this.aliases = new StringMap()
     this.aliasList = []
     this.templates = new StringMap()
@@ -2716,6 +2785,7 @@ export class CheckedProgram {
     this.nodeTypes = new Array<i32>(nodeCount)
     this.nodeLocals = new Array<Local | null>(nodeCount)
     this.nodeConstants = new Array<ConstInfo | null>(nodeCount)
+    this.nodeCGlobals = []
     this.nodeCallees = new Array<FunctionSig | null>(nodeCount)
     this.nodeFnRefs = new Array<FunctionSig | null>(nodeCount)
     this.refCalls = []
@@ -3046,6 +3116,39 @@ export class CheckedProgram {
   addConstant(info: ConstInfo): void {
     this.constants.set(info.name, this.constantList.length)
     this.constantList.push(info)
+  }
+
+  /** The C extern variable called `name` in this module, or `null`. */
+  cGlobal(name: string): CGlobalInfo | null {
+    if (this.cGlobalList.length === 0) {
+      return null // asked of every name in the program, and most declare none
+    }
+    const at = this.cGlobals.get(name, -1)
+    return at < 0 ? null : this.cGlobalList[at]
+  }
+
+  /** `name` is the local one, which an import may have renamed; `info.name` stays C's. */
+  addCGlobal(name: string, info: CGlobalInfo): void {
+    this.cGlobals.set(name, this.cGlobalList.length)
+    this.cGlobalList.push(info)
+  }
+
+  /** Record that identifier node `id` names the C variable `info`. */
+  bindCGlobal(id: i32, info: CGlobalInfo): void {
+    const none: CGlobalInfo | null = null
+    while (this.nodeCGlobals.length < id) {
+      this.nodeCGlobals.push(none)
+    }
+    if (id < this.nodeCGlobals.length) {
+      this.nodeCGlobals[id] = info
+    } else {
+      this.nodeCGlobals.push(info)
+    }
+  }
+
+  /** The C variable identifier node `id` names, or `null`. */
+  cGlobalAt(id: i32): CGlobalInfo | null {
+    return id < this.nodeCGlobals.length ? this.nodeCGlobals[id] : null
   }
 
   /** The `type` alias called `name` in this module, or `null`. */

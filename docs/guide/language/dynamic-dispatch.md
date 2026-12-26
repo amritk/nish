@@ -97,7 +97,7 @@ longer. If a loop like that matters to your program, time both.
 A `Dyn<Shape>` lives in a local, a parameter or a return. Storing one in a
 field, an array or a `Map` is not supported yet:
 
-<!-- nish:err NL2923 -->
+<!-- nish:err NL2935 -->
 ```ts
 import { Dyn } from "nish:dyn";
 
@@ -135,7 +135,7 @@ field, add a method that returns it.
 A plain `Shape` does not know which class it came from, so it cannot become a
 `Dyn<Shape>`:
 
-<!-- nish:err NL2922 -->
+<!-- nish:err NL2934 -->
 ```ts
 import { Dyn } from "nish:dyn";
 
@@ -167,7 +167,7 @@ stores the object it is given and another's only reads it, a call through a
 `Dyn` that could reach either would have to allocate for both. The compiler
 refuses the call and names the class that keeps the object:
 
-<!-- nish:err NL2926 -->
+<!-- nish:err NL2938 -->
 ```ts
 import { Dyn } from "nish:dyn";
 

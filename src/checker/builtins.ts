@@ -54,6 +54,8 @@ import {
   T_I32,
   T_I64,
   T_STRING,
+  T_I16,
+  T_I8,
   T_U16,
   T_U32,
   T_U64,
@@ -159,6 +161,12 @@ export const conversionTarget = (name: string): i32 => {
   }
   if (name === "toI64") {
     return T_I64
+  }
+  if (name === "toI8") {
+    return T_I8
+  }
+  if (name === "toI16") {
+    return T_I16
   }
   if (name === "toU8") {
     return T_U8
@@ -549,7 +557,7 @@ const checkUncheckedAccess = (ctx: CheckContext, call: Node, scope: Scope, name:
     if (!ctx.table.isArray(array) || !isNumeric(ctx.table.refOf(array))) {
       ctx.error(
         receiver,
-        `\`${name}\` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or f64), got ${ctx.table.typeName(array)}`
+        `\`${name}\` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or f64), got ${ctx.table.typeName(array)}`
       )
     } else if (store && ctx.table.isReadonlyArray(array)) {
       ctx.error(receiver, readonlyWriteMessage(ctx, array, `\`${name}\` through`))
@@ -1223,7 +1231,7 @@ export const checkBuiltinFunctionNamed = (
       if (got !== T_ERROR && !isNumeric(got)) {
         ctx.error(
           args.children[0],
-          `\`${name}\` expects a number (i32, i64, u8, u16, u32, u64, f32, or f64), got ${ctx.table.typeName(got)}`
+          `\`${name}\` expects a number (i32, i64, i8, i16, u8, u16, u32, u64, f32, or f64), got ${ctx.table.typeName(got)}`
         )
       }
     }
