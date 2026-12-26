@@ -43863,16 +43863,16 @@ function pkiRootsKeep(load: PkiRootsLoad, der: u8[]): void -> @nish.pkiRootsKeep
   sharedWrite: +0:3
   calls: nish.Set$str.add nish.Set$str.has nish.pkiRootsHex nish.pkiRootsSkip nish.x509ParseCertificate nish_array_grow
   pointer load: size=32 writesThrough=false captured=false passedTo=nish.pkiRootsSkip#0 nish.pkiRootsSkip#0 nish.pkiRootsSkip#0
-  pointer der: size=0 writesThrough=false captured=false passedTo=nish.x509ParseCertificate#0 nish.pkiRootsHex#0
+  pointer der: size=0 writesThrough=false captured=false passedTo=nish.pkiRootsHex#0 nish.x509ParseCertificate#0
   stackSites=0 stackLocals=0
-  local -18:9 cert: X509Certificate | null (const)
-  callee -18:40 x509ParseCertificate -> @nish.x509ParseCertificate
+  local -18:9 key: string (const)
+  callee -18:23 pkiRootsHex -> @nish.pkiRootsHex
+  callee -17:7 Set<string>.has -> @nish.Set$str.has
   callee -16:5 pkiRootsSkip -> @nish.pkiRootsSkip
-  local -13:9 key: string (const)
-  callee -13:23 pkiRootsHex -> @nish.pkiRootsHex
-  callee -12:7 Set<string>.has -> @nish.Set$str.has
-  callee -11:5 pkiRootsSkip -> @nish.pkiRootsSkip
-  callee -8:7 Set<string>.has -> @nish.Set$str.has
+  callee -13:7 Set<string>.has -> @nish.Set$str.has
+  local -10:9 cert: X509Certificate | null (const)
+  callee -10:40 x509ParseCertificate -> @nish.x509ParseCertificate
+  callee -8:5 pkiRootsSkip -> @nish.pkiRootsSkip
   callee -4:5 pkiRootsSkip -> @nish.pkiRootsSkip
   callee -1:3 Set<string>.add -> @nish.Set$str.add
 function pkiRootsBlock(load: PkiRootsLoad, text: string, from: i32, to: i32): void -> @nish.pkiRootsBlock
