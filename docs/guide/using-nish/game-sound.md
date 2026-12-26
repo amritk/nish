@@ -422,10 +422,10 @@ server processor, with every voice moving:
 
 | voices heard | a program | a page with SIMD | a page without |
 | --- | ---: | ---: | ---: |
-| 16 | 0.5 % | 0.7 % | 2.4 % |
-| 32 | 1.0 % | 1.3 % | 4.7 % |
-| 64 | 2.0 % | 2.7 % | 9.1 % |
-| 64, on speakers | 0.6 % | 1.0 % | 2.2 % |
+| 16 | 0.5 % | 0.8 % | 2.5 % |
+| 32 | 1.0 % | 1.5 % | 4.9 % |
+| 64 | 2.0 % | 2.9 % | 9.7 % |
+| 64, on speakers | 0.7 % | 1.0 % | 2.3 % |
 
 A page's module is linked without SIMD unless you ask for it with
 `--cpu simd128`, as [a game that draws a lot](gfx-games.md#in-a-browser)
