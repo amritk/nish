@@ -8,6 +8,8 @@ import { DisplayList, opaque, Picture, Shape } from 'nish/ui/display-list'
 import { makeUi, Ui, UiNode } from 'nish/ui/node'
 import { Paint } from 'nish/ui/paint'
 import { CpuPainter } from 'nish/ui/paint-cpu'
+import { Face, TextLines } from 'nish/ui/text'
+import { fixture } from '../cases/ui_text_lines/spell'
 
 const WIDE: i32 = 48
 const HIGH: i32 = 32
@@ -256,6 +258,58 @@ const tree = (): void => {
   screen.print('tree')
 }
 
+// Text in a font of its own: broken and cut, at quarters of a pixel, too large for an
+// atlas, and in more sizes than there are atlases for.
+const fonts = (): void => {
+  const font = fixture()
+  if (font === null) {
+    return
+  }
+  const face = new Face(font)
+  const lines = makeScreen()
+  if (lines !== null) {
+    const { ui } = lines
+    ui.font(face)
+    const n = ui.text('AVé fox jumps over').fontSize(13).maxLines(2).color(0x2050c0)
+    ui.column().width(WIDE).height(HIGH).background(0xf0f0d0).child(n)
+    lines.frame()
+    lines.print('font-lines')
+  }
+  const text = new TextLines()
+  const list = new DisplayList()
+  text.read(face, 'lt')
+  text.fit(20, 100, 0)
+  for (let i: i32 = 0; i < 4; i++) {
+    list.typeset(toF64(i) * 11.25 + 1, 4, 1, BLACK, text)
+  }
+  text.read(face, 'g')
+  text.fit(20, 100, 0)
+  list.pushOpacity(0.5)
+  list.typeset(20, 8, 1, RED, text)
+  list.popOpacity()
+  show('font-quarters', list)
+  const large = makeScreen()
+  if (large !== null) {
+    const { ui } = large
+    ui.font(face)
+    const n = ui.text('o').fontSize(2100).absolute().left(-85).top(-1200).color(0x20a040)
+    ui.row().width(WIDE).height(HIGH).child(n)
+    large.frame()
+    large.print('font-large')
+  }
+  const sizes = makeScreen()
+  if (sizes !== null) {
+    const { ui } = sizes
+    ui.font(face)
+    const board = ui.row().width(WIDE).height(HIGH)
+    for (let i: i32 = 0; i < 10; i++) {
+      board.child(ui.text('R').fontSize(8 + i).absolute().left((i % 5) * 9).top(i < 5 ? 0 : 12))
+    }
+    sizes.frame()
+    sizes.print('font-sizes')
+  }
+}
+
 export const main = (): i32 => {
   const list = new DisplayList()
   rects(list)
@@ -295,5 +349,6 @@ export const main = (): i32 => {
   show('opacity', list)
   tree()
   damage()
+  fonts()
   return 0
 }
