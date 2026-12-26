@@ -26,8 +26,8 @@ headings, so the citations below name Section 2, whose text holds Sections
 
 {::boilerplate bcp14-tagged}
 
-RFC 1950 prints no sample stream. Every expected value below but one null
-comes from Python's zlib, which `spec check --run-sources` runs. Where the
+RFC 1950 prints no sample stream. Every expected value below comes
+from Python's zlib, which `spec check --run-sources` runs. Where the
 stream is malformed the command prints `null` only when zlib refuses it for
 the reason the row names, so each row's stream is known to be wrong in one
 way.
@@ -47,8 +47,9 @@ export const zlibDecompress = (src: u8[] /* window */, out: u8[] /* out 70000 */
 
 Each function answers the index one past the last byte it wrote, or a
 negative code. The contract reads every negative code as `null`; the title of
-a row names the code nish answers, and tests/link/std\_compress pins the
-codes themselves.
+a row names the code nish answers. tests/link/std\_compress compares answers
+with the constants by name, so it holds which code is answered and not the
+number it stands for.
 
 # Compressing {#compress}
 
@@ -107,6 +108,10 @@ forall (d: u8[] /* 0..64 */, level: i32 /* 7..9 */) => zlibCompress(d, level).sl
 > CM = 15 is reserved.
 > {{Section 2 of RFC1950}}
 {: #R-CM gi="blockquote"}
+
+> A compliant decompressor must give an error indication if CM is not one of the values defined in this specification (only the value 8 is permitted in this version), since another value could indicate the presence of new features that would cause subsequent data to be interpreted incorrectly.
+> {{Section 2 of RFC1950}}
+{: #R-CM-8 gi="blockquote"}
 
 > A decompressor may ignore FLEVEL and still be compliant.
 > {{Section 2 of RFC1950}}
@@ -189,8 +194,8 @@ forall (d: u8[] /* 0..256 */, n: i32 /* 0..4095 */, level: i32 /* 0..9 */) =>
 {: #R-APPENDED gi="blockquote"}
 
 The window is one zlib stream, so bytes after ADLER32 are bytes that are not
-part of it. Python's zlib leaves them to its caller, so no command answers
-for this one.
+part of it. Python's zlib hands them back to its caller as `unused_data`; nish
+refuses them, and the command prints `null` when there are any.
 
 zlibDecompress MUST return null for a window with bytes after the checksum.
 {: #R-ZLIB-TRAILING}
@@ -226,7 +231,7 @@ its reach. A level outside 0 to 9 and a negative limit panic, which no row
 can expect. The `/* out */` form always gives an output with room to spare, and the
 `/* window */` form always gives a window inside its array, so
 DEFLATE\_NO\_ROOM and DEFLATE\_ERR\_WINDOW are left to
-tests/link/std\_compress, tests/link/compress\_compress\_window and tests/link/compress\_decompress\_window.
+tests/link/std\_compress and tests/link/std\_http\_compress\_window.
 
 Out of scope: ZLIB\_ERR\_HEADER, a constant a vector or property cannot call; rows FCHECK to CINFO-15 name it
 
@@ -259,10 +264,10 @@ A row writes the empty value, "" (0 octets), as `[]`.
 | ADLER-BLOCK | `zlibDecompress([78 da ed c1 31 01 00 00 00 c2 a0 fe a9 67 0d 0f a0 00 00 00 00 00 b8 30 8e 29 9c 8b], 70000)` | `5553 × ff` | R-UNZLIB, R-ADLER | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("78daedc13101000000c2a0fea9670d0fa00000000000b8308e299c8b")).hex())'` | 5553 bytes of 0xff, one past the run Adler-32 sums before it reduces |
 | FCHECK | `zlibDecompress([78 9d cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)` | `null` | R-FCHECK, R-CHECK | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"789dcb48cdc9c957c8402701680308b1\")).hex())\nexcept zlib.error as e: print(\"null\" if \"incorrect header check\" in str(e) else e)")'` | FCHECK off by one bit: ZLIB_ERR_HEADER |
 | FCHECK-CMF | `zlibDecompress([68 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)` | `null` | R-FCHECK, R-CHECK | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"689ccb48cdc9c957c8402701680308b1\")).hex())\nexcept zlib.error as e: print(\"null\" if \"incorrect header check\" in str(e) else e)")'` | a CMF the FCHECK does not match: ZLIB_ERR_HEADER |
-| CM-7 | `zlibDecompress([77 85 cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)` | `null` | R-CM | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"7785cb48cdc9c957c8402701680308b1\")).hex())\nexcept zlib.error as e: print(\"null\" if \"unknown compression method\" in str(e) else e)")'` | CM 7 with a good FCHECK: ZLIB_ERR_HEADER |
+| CM-7 | `zlibDecompress([77 85 cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)` | `null` | R-CM-8 | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"7785cb48cdc9c957c8402701680308b1\")).hex())\nexcept zlib.error as e: print(\"null\" if \"unknown compression method\" in str(e) else e)")'` | CM 7 with a good FCHECK: ZLIB_ERR_HEADER |
 | CM-15 | `zlibDecompress([7f 83 cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)` | `null` | R-CM | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"7f83cb48cdc9c957c8402701680308b1\")).hex())\nexcept zlib.error as e: print(\"null\" if \"unknown compression method\" in str(e) else e)")'` | CM 15, reserved, with a good FCHECK: ZLIB_ERR_HEADER |
-| CM-0 | `zlibDecompress([70 9e cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)` | `null` | R-CM | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"709ecb48cdc9c957c8402701680308b1\")).hex())\nexcept zlib.error as e: print(\"null\" if \"unknown compression method\" in str(e) else e)")'` | CM 0 with a good FCHECK: ZLIB_ERR_HEADER |
-| CM-9 | `zlibDecompress([79 94 cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)` | `null` | R-CM | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"7994cb48cdc9c957c8402701680308b1\")).hex())\nexcept zlib.error as e: print(\"null\" if \"unknown compression method\" in str(e) else e)")'` | CM 9 with a good FCHECK: ZLIB_ERR_HEADER |
+| CM-0 | `zlibDecompress([70 9e cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)` | `null` | R-CM-8 | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"709ecb48cdc9c957c8402701680308b1\")).hex())\nexcept zlib.error as e: print(\"null\" if \"unknown compression method\" in str(e) else e)")'` | CM 0 with a good FCHECK: ZLIB_ERR_HEADER |
+| CM-9 | `zlibDecompress([79 94 cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)` | `null` | R-CM-8 | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"7994cb48cdc9c957c8402701680308b1\")).hex())\nexcept zlib.error as e: print(\"null\" if \"unknown compression method\" in str(e) else e)")'` | CM 9 with a good FCHECK: ZLIB_ERR_HEADER |
 | CINFO-8 | `zlibDecompress([88 98 cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)` | `null` | R-CINFO | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"8898cb48cdc9c957c8402701680308b1\")).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid window size\" in str(e) else e)")'` | CINFO 8 with a good FCHECK: ZLIB_ERR_HEADER |
 | CINFO-15 | `zlibDecompress([f8 9b cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70000)` | `null` | R-CINFO | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"f89bcb48cdc9c957c8402701680308b1\")).hex())\nexcept zlib.error as e: print(\"null\" if \"invalid window size\" in str(e) else e)")'` | CINFO 15 with a good FCHECK: ZLIB_ERR_HEADER |
 | FDICT | `zlibDecompress([78 bb 06 2c 02 15 cb 48 cd c9 c9 07 00 06 2c 02 15], 70000)` | `null` | R-FDICT | `python3 -c 'exec("import zlib\ntry: print(zlib.decompress(bytes.fromhex(\"78bb062c0215cb48cdc9c90700062c0215\")).hex())\nexcept zlib.error as e: print(\"null\" if \"Error 2 \" in str(e) else e)")'` | FDICT with a dictionary nish has no way to be given: ZLIB_ERR_DICTIONARY |
@@ -283,4 +288,5 @@ A row writes the empty value, "" (0 octets), as `[]`.
 | LIMIT-EXACT | `zlibDecompress([78 da ed c1 01 01 00 00 00 80 90 fe af ee 08 0a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6a 00 0f 00 01], 65536)` | `65536 × 00` | R-UNZLIB, R-ZLIB-LIMIT | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("78daedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a000f0001")).hex())'` | 65536 zero bytes with room for exactly that many |
 | LIMIT-1024 | `zlibDecompress([78 da ed c1 01 01 00 00 00 80 90 fe af ee 08 0a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6a 00 0f 00 01], 1024)` | `null` | R-ZLIB-LIMIT | `python3 -c 'import zlib; d = zlib.decompressobj(15); r = d.decompress(bytes.fromhex("78daedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006a000f0001"), 1024); print(r.hex() if d.eof else "null")'` | 65536 zero bytes past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT |
 | LIMIT-MAX | `zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 2147483647)` | `"hello hello hello hello"` | R-UNZLIB, R-ZLIB-LIMIT | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("789ccb48cdc9c957c8402701680308b1")).hex())'` | the largest limit there is, past the end of the output buffer |
-| TRAILING | `zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1 00], 70000)` | `null` | R-ZLIB-TRAILING | {{trailing}} | one byte after the checksum: DEFLATE_ERR_TRAILING |
+| TRAILING | `zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1 00], 70000)` | `null` | R-ZLIB-TRAILING | `python3 -c 'import zlib; d = zlib.decompressobj(15); r = d.decompress(bytes.fromhex("789ccb48cdc9c957c8402701680308b100")); print("null" if d.eof and d.unused_data else r.hex())'` | one byte after the checksum: DEFLATE_ERR_TRAILING |
+| LIMIT-PAST-OUT | `zlibDecompress([78 9c cb 48 cd c9 c9 57 c8 40 27 01 68 03 08 b1], 70010)` | `"hello hello hello hello"` | R-UNZLIB, R-ZLIB-LIMIT | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("789ccb48cdc9c957c8402701680308b1")).hex())'` | a limit ten bytes past the end of the output buffer |

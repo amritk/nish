@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 943ab9cb160047a89cef3b550c94ffb7b1740736d85acbd3782cbd0c275f17f0
+// vector-contract-sha256: 08d92e9cb01f1b3dbca975e2054264960bf107bfdf761fdeb04dd1e57c8b0a08
 
 import { Suite } from "nish/testing";
 import { gzipCompress, gzipDecompress } from "nish/compress/gzip";
@@ -1551,6 +1551,26 @@ const clause_LIMIT_MAX = (t: Suite): boolean => {
     return t.fail("[LIMIT-MAX] the largest limit there is, past the end of the output buffer (R-GUNZIP, R-GZIP-LIMIT)", `${of.why}`);
   }
   return t.eqStr("[LIMIT-MAX] the largest limit there is, past the end of the output buffer (R-GUNZIP, R-GZIP-LIMIT)", hexOrNull(o_r), "68656c6c6f2068656c6c6f2068656c6c6f2068656c6c6f");
+};
+
+/**
+ * a limit eight bytes past the end of the output buffer
+ *
+ * R-GUNZIP — rfc1952-gzip §4, MUST:
+ *   gzipDecompress MUST write the bytes a gzip member holds and return the
+ *   index one past the last of them.
+ *
+ * R-GZIP-LIMIT — rfc1952-gzip §7, MUST:
+ *   gzipDecompress MUST return null for members that hold more bytes between
+ *   them than its limit.
+ */
+const clause_LIMIT_PAST_OUT = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_gzipDecompress(of, unhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 70008);
+  if (of.why.length > 0) {
+    return t.fail("[LIMIT-PAST-OUT] a limit eight bytes past the end of the output buffer (R-GUNZIP, R-GZIP-LIMIT)", `${of.why}`);
+  }
+  return t.eqStr("[LIMIT-PAST-OUT] a limit eight bytes past the end of the output buffer (R-GUNZIP, R-GZIP-LIMIT)", hexOrNull(o_r), "68656c6c6f2068656c6c6f2068656c6c6f2068656c6c6f");
 };
 
 /**
@@ -3221,6 +3241,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_LIMIT_EXACT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_1024(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_MAX(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LIMIT_PAST_OUT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_HEADER_PLAIN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_HEADER_FAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_HEADER_BEST(t) ? "1" : "0"}`;

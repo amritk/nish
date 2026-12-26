@@ -3,22 +3,22 @@
     {
       "file": "std/compress/gzip.ts",
       "line": 74,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress_gzip_errors pins the exact value."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
     },
     {
       "file": "std/compress/gzip.ts",
       "line": 77,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress_gzip_errors pins the exact value."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
     },
     {
       "file": "std/compress/gzip.ts",
       "line": 80,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress_gzip_errors pins the exact value."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
     },
     {
       "file": "std/compress/gzip.ts",
       "line": 100,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_gzip_window_codes pins the exact value."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
     },
     {
       "file": "std/compress/gzip.ts",
@@ -103,7 +103,7 @@
     {
       "file": "std/compress/gzip.ts",
       "line": 262,
-      "reason": "The resume state for a header whose input ended inside a name, read only when GzipReader calls again with more input. gzipDecompress reads each header once, after a reset. tests/link/std_gzip_split_header covers it."
+      "reason": "Equivalent. scan.at is 0, or the length of a header read so far, which is at least ten."
     },
     {
       "file": "std/compress/gzip.ts",
@@ -183,17 +183,17 @@
     {
       "file": "std/compress/gzip.ts",
       "line": 392,
-      "reason": "In GzipCompressor.compressSmall, which gzipCompress and gzipDecompress never call; the contract leaves the class out of scope, and tests/link/std_gzip_small covers it."
+      "reason": "In GzipCompressor.compressSmall, which gzipCompress and gzipDecompress never call; the contract leaves the class out of scope. DEFLATE needs at least one byte more than the header and the trailer, so a room of exactly 18 is refused on either side of the test."
     },
     {
       "file": "std/compress/gzip.ts",
       "line": 395,
-      "reason": "In GzipCompressor.compressSmall, which gzipCompress and gzipDecompress never call; the contract leaves the class out of scope, and tests/link/std_gzip_small covers it."
+      "reason": "In GzipCompressor.compressSmall, which gzipCompress and gzipDecompress never call; the contract leaves the class out of scope. The third argument chooses only the XFL byte, a hint that no decoder acts on (RFC 1952 section 2.3.1). No test pins that byte for compressSmall."
     },
     {
       "file": "std/compress/gzip.ts",
       "line": 396,
-      "reason": "In GzipCompressor.compressSmall, which gzipCompress and gzipDecompress never call; the contract leaves the class out of scope, and tests/link/std_gzip_small covers it."
+      "reason": "In GzipCompressor.compressSmall, which gzipCompress and gzipDecompress never call; the contract leaves the class out of scope. The header fits whenever the test above it passes, so body is ten or more and the test is false."
     },
     {
       "file": "std/compress/gzip.ts",
@@ -203,7 +203,7 @@
     {
       "file": "std/compress/gzip.ts",
       "line": 407,
-      "reason": "In GzipCompressor.compressSmall, which gzipCompress and gzipDecompress never call; the contract leaves the class out of scope, and tests/link/std_gzip_small covers it."
+      "reason": "In GzipCompressor.compressSmall, which gzipCompress and gzipDecompress never call; the contract leaves the class out of scope. The end of the DEFLATE stream is past the ten bytes of header, and a refusal is DEFLATE_NO_ROOM."
     },
     {
       "file": "std/compress/gzip.ts",

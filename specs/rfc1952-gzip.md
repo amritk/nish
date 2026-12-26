@@ -50,8 +50,9 @@ export const gzipDecompress = (src: u8[] /* window */, out: u8[] /* out 70000 */
 
 Each function answers the index one past the last byte it wrote, or a
 negative code. The contract reads every negative code as `null`; the title of
-a row names the code nish answers, and tests/link/std\_compress and
-tests/link/std\_compress\_gzip\_errors pin the codes themselves.
+a row names the code nish answers. tests/link/std\_compress and
+tests/link/std\_compress\_gzip\_errors compare answers with the constants by
+name, so they hold which code is answered and not the number it stands for.
 
 # Compressing {#compress}
 
@@ -338,3 +339,4 @@ A row writes the empty value, "" (0 octets), as `[]`.
 | LIMIT-EXACT | `gzipDecompress([1f 8b 08 00 00 00 00 00 00 ff ed c1 01 01 00 00 00 80 90 fe af ee 08 0a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6a eb 8e 97 d7 00 00 01 00], 65536)` | `65536 × 00` | R-GUNZIP, R-GZIP-LIMIT | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("1f8b08000000000000ffedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006aeb8e97d700000100"), 31).hex())'` | 65536 zero bytes with room for exactly that many |
 | LIMIT-1024 | `gzipDecompress([1f 8b 08 00 00 00 00 00 00 ff ed c1 01 01 00 00 00 80 90 fe af ee 08 0a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 6a eb 8e 97 d7 00 00 01 00], 1024)` | `null` | R-GZIP-LIMIT | `python3 -c 'import zlib; d = zlib.decompressobj(31); r = d.decompress(bytes.fromhex("1f8b08000000000000ffedc101010000008090feafee080a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006aeb8e97d700000100"), 1024); print(r.hex() if d.eof else "null")'` | 65536 zero bytes past a limit of 1024: DEFLATE_ERR_OUTPUT_LIMIT |
 | LIMIT-MAX | `gzipDecompress([1f 8b 08 00 00 00 00 00 00 ff cb 48 cd c9 c9 57 c8 40 27 01 e3 51 3d 8d 17 00 00 00], 2147483647)` | `"hello hello hello hello"` | R-GUNZIP, R-GZIP-LIMIT | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 31).hex())'` | the largest limit there is, past the end of the output buffer |
+| LIMIT-PAST-OUT | `gzipDecompress([1f 8b 08 00 00 00 00 00 00 ff cb 48 cd c9 c9 57 c8 40 27 01 e3 51 3d 8d 17 00 00 00], 70008)` | `"hello hello hello hello"` | R-GUNZIP, R-GZIP-LIMIT | `python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex("1f8b08000000000000ffcb48cdc9c957c8402701e3513d8d17000000"), 31).hex())'` | a limit eight bytes past the end of the output buffer |

@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/deflate — raw DEFLATE",
     "main": "rfc1951-deflate",
-    "sha256": "f673589625745e5f6ffb0eb06b3460bc790b3bafe53f667cb61eb7149367618f"
+    "sha256": "8bcc06c61ae9e85bdbc4ef9d6b963ac3a8f42627b3f8358d79a4dd61c21b6c15"
   },
   "sources": [
     {
@@ -134,7 +134,7 @@
       "id": "R-CODE-SET",
       "section": "6",
       "level": "MUST",
-      "quote": "deflateDecompress MUST return null for a dynamic block whose code lengths are over-subscribed, whose code lengths are incomplete (one distance code of one bit aside), or whose end of block has no code."
+      "quote": "deflateDecompress MUST return null for a dynamic block with an over-subscribed set of code lengths, with an incomplete one, or with no code for the end of block."
     },
     {
       "id": "R-REPEAT",
@@ -1729,6 +1729,50 @@
     },
     {
       "kind": "vector",
+      "id": "DYNAMIC-ONLY-END",
+      "title": "the literal/length set may be incomplete when it is one code of one bit, here the end of block",
+      "covers": ["R-INFLATE", "R-CODE-SET"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"05e081080000000020f85b1f\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "05e081080000000020f85b1f"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "hex": ""
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DYNAMIC-TWICE",
+      "title": "two dynamic blocks: the second leaves out code lengths and distances the first one used",
+      "covers": ["R-INFLATE", "R-FINAL", "R-CODE-SET"],
+      "source": {
+        "command": "python3 -c 'import zlib; print(zlib.decompress(bytes.fromhex(\"04e00190244992244902000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000b1a87964f5ecfd03000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020b67bdfefefdf7ffffbbffff7fffdfffeff0a0603080000008000000000000000000000000038000000000000000000000000000000000000007c6c\"), -15).hex())'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "04e00190244992244902000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000b1a87964f5ecfd03000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020b67bdfefefdf7ffffbbffff7fffdfffeff0a0603080000008000000000000000000000000038000000000000000000000000000000000000007c6c"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "ascii": "abcdefghijklmnoabc"
+      }
+    },
+    {
+      "kind": "vector",
       "id": "LIMIT-EXACT",
       "title": "65536 zero bytes with room for exactly that many",
       "covers": ["R-INFLATE-LIMIT"],
@@ -1854,6 +1898,28 @@
         },
         {
           "int": 3
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LIMIT-NEG",
+      "title": "a negative limit is refused, even for a stream that holds nothing: DEFLATE_ERR_WINDOW",
+      "covers": ["R-INFLATE-LIMIT"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "0300"
+        },
+        {
+          "int": -1
         }
       ],
       "expect": {
@@ -2479,7 +2545,7 @@
     {
       "kind": "vector",
       "id": "UNUSED-DISTANCE-LAST",
-      "title": "the unused code beside a single distance code, with no byte after it: DEFLATE_ERR_SYMBOL",
+      "title": "the unused code beside a single distance code, in the last bits of the stream: DEFLATE_ERR_TRUNCATED",
       "covers": ["R-ONE-DISTANCE"],
       "source": {
         "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0dc0010900000080a0adfe3f517a\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
@@ -2523,7 +2589,7 @@
     {
       "kind": "vector",
       "id": "NO-DISTANCE-LAST",
-      "title": "a match in a block with no distance codes, with no byte after it: DEFLATE_ERR_SYMBOL",
+      "title": "a match in a block with no distance codes, in the last bits of the stream: DEFLATE_ERR_TRUNCATED",
       "covers": ["R-NO-DISTANCE"],
       "source": {
         "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0dc0010900000080a0adfe3f5158\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid distance code\\\" in str(e) else e)\")'"
@@ -2834,13 +2900,35 @@
       "title": "an incomplete code length code: DEFLATE_ERR_HUFFMAN",
       "covers": ["R-CODE-SET"],
       "source": {
-        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"05c001080000000020000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid code lengths set\\\" in str(e) else e)\")'"
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"05e00109000000002064b37f2911\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid code lengths set\\\" in str(e) else e)\")'"
       },
       "section": "12",
       "call": "deflateDecompress",
       "args": [
         {
-          "hex": "05c001080000000020000000"
+          "hex": "05e00109000000002064b37f2911"
+        },
+        {
+          "int": 70000
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LENGTHS-NONE",
+      "title": "a code length code with no codes, so no end of block: DEFLATE_ERR_SYMBOL",
+      "covers": ["R-CODE-SET"],
+      "source": {
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"0500000000000000000000000000000000000000000000000000000000000000000000000000000000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"missing end-of-block\\\" in str(e) else e)\")'"
+      },
+      "section": "12",
+      "call": "deflateDecompress",
+      "args": [
+        {
+          "hex": "0500000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
         },
         {
           "int": 70000
@@ -2878,13 +2966,13 @@
       "title": "a repeat with no length before it: DEFLATE_ERR_HUFFMAN",
       "covers": ["R-REPEAT"],
       "source": {
-        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"05c0050900000000a000000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid bit length repeat\\\" in str(e) else e)\")'"
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"05e005090000000020c433ff9f1201\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid bit length repeat\\\" in str(e) else e)\")'"
       },
       "section": "12",
       "call": "deflateDecompress",
       "args": [
         {
-          "hex": "05c0050900000000a000000000"
+          "hex": "05e005090000000020c433ff9f1201"
         },
         {
           "int": 70000
@@ -2900,13 +2988,13 @@
       "title": "code 16 past the last code length: DEFLATE_ERR_HUFFMAN",
       "covers": ["R-REPEAT"],
       "source": {
-        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"05c0050900000000a0adfe3f61000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid bit length repeat\\\" in str(e) else e)\")'"
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"05e1050900000000206cf3ff2943\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid bit length repeat\\\" in str(e) else e)\")'"
       },
       "section": "12",
       "call": "deflateDecompress",
       "args": [
         {
-          "hex": "05c0050900000000a0adfe3f61000000"
+          "hex": "05e1050900000000206cf3ff2943"
         },
         {
           "int": 70000
@@ -2922,13 +3010,13 @@
       "title": "code 18 past the last code length: DEFLATE_ERR_HUFFMAN",
       "covers": ["R-REPEAT"],
       "source": {
-        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"05c0050900000000a0adfe3fe1000000\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid bit length repeat\\\" in str(e) else e)\")'"
+        "command": "python3 -c 'exec(\"import zlib\\ntry: print(zlib.decompress(bytes.fromhex(\\\"05e081080000000020b0ed2f3580\\\"), -15).hex())\\nexcept zlib.error as e: print(\\\"null\\\" if \\\"invalid bit length repeat\\\" in str(e) else e)\")'"
       },
       "section": "12",
       "call": "deflateDecompress",
       "args": [
         {
-          "hex": "05c0050900000000a0adfe3fe1000000"
+          "hex": "05e081080000000020b0ed2f3580"
         },
         {
           "int": 70000
@@ -3054,7 +3142,7 @@
       "title": "one byte after the final block: DEFLATE_ERR_TRAILING",
       "covers": ["R-INFLATE-TRAILING"],
       "source": {
-        "spec": "8"
+        "command": "python3 -c 'import zlib; d = zlib.decompressobj(-15); r = d.decompress(bytes.fromhex(\"4b04020000\")); print(\"null\" if d.eof and d.unused_data else r.hex())'"
       },
       "section": "12",
       "call": "deflateDecompress",
@@ -3245,6 +3333,63 @@
         }
       },
       "samples": 31
+    },
+    {
+      "kind": "property",
+      "id": "P-STORED-LARGE",
+      "title": "the same framing at the third block",
+      "covers": ["R-DEFLATE-STORED"],
+      "forall": [
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 131071,
+          "max": 131078
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "len",
+            "args": [
+              {
+                "op": "unwrap",
+                "args": [
+                  {
+                    "call": "deflateCompress",
+                    "args": [
+                      {
+                        "op": "zeros",
+                        "args": [
+                          {
+                            "var": "n"
+                          }
+                        ]
+                      },
+                      {
+                        "int": 0
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "+",
+            "args": [
+              {
+                "var": "n"
+              },
+              {
+                "int": 15
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 8
     },
     {
       "kind": "property",
@@ -3748,7 +3893,7 @@
     {
       "kind": "property",
       "id": "P-ROUND-TRIP-TEXT",
-      "title": "the same for bytes of a small alphabet, which take dynamic codes",
+      "title": "the same for bytes of a small alphabet, which repeat often",
       "covers": ["R-DEFLATE", "R-INFLATE", "R-FULL-RANGE"],
       "forall": [
         {
@@ -6384,7 +6529,7 @@
     {
       "kind": "property",
       "id": "P-ROUND-TRIP-MANY-LONG",
-      "title": "the same for a text where most of the characters it uses are so rare that they take a code of 15 bits, which gives that code length itself a code of one bit",
+      "title": "the same for a text with so many rare characters that a dozen or more take a code of 15 bits",
       "covers": ["R-DEFLATE", "R-INFLATE"],
       "forall": [
         {
@@ -7961,7 +8106,7 @@
     {
       "kind": "property",
       "id": "P-ROUND-TRIP-DISTANCES",
-      "title": "the same for random bytes that come back at the least and the greatest distance of the distance symbols from 4 bytes to 3,073",
+      "title": "the same for random bytes that come back at the least and the greatest distance of each distance symbol from 4 bytes to 3,073, all but 6",
       "covers": ["R-DEFLATE", "R-INFLATE"],
       "forall": [
         {
@@ -11065,11 +11210,11 @@
     },
     {
       "name": "DEFLATE_ERR_HUFFMAN",
-      "reason": "a constant a vector or property cannot call; rows LITERAL-OVER to HDIST-32 name it"
+      "reason": "a constant a vector or property cannot call; rows LITERAL-OVER to HDIST-32 name it, all but LENGTHS-NONE"
     },
     {
       "name": "DEFLATE_ERR_SYMBOL",
-      "reason": "a constant a vector or property cannot call; rows SYMBOL-286 to NO-DISTANCE name it"
+      "reason": "a constant a vector or property cannot call; rows SYMBOL-286 to NO-DISTANCE-EARLY name it, all but the two whose Id ends in LAST, and so does LENGTHS-NONE"
     },
     {
       "name": "DEFLATE_ERR_DISTANCE",
@@ -11085,7 +11230,7 @@
     },
     {
       "name": "DEFLATE_ERR_WINDOW",
-      "reason": "a constant a vector or property cannot call; the window form never passes a bad window"
+      "reason": "a constant a vector or property cannot call; row LIMIT-NEG names it, and the window form never passes a bad window"
     },
     {
       "name": "DEFLATE_ERR_LEVEL",
@@ -11152,52 +11297,52 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 76,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress and tests/link/compress_compress_window pin the exact value."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 79,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress and tests/link/compress_compress_window pin the exact values, all but DEFLATE_ERR_SYMBOL's."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 82,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress and tests/link/compress_compress_window pin the exact values, all but DEFLATE_ERR_SYMBOL's."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 85,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress and tests/link/compress_compress_window pin the exact values, all but DEFLATE_ERR_SYMBOL's."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 92,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress and tests/link/compress_compress_window pin the exact values, all but DEFLATE_ERR_SYMBOL's."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 95,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress and tests/link/compress_compress_window pin the exact values, all but DEFLATE_ERR_SYMBOL's."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. tests/link/std_compress compares two results with the literal -6, which pins it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 98,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress and tests/link/compress_compress_window pin the exact values, all but DEFLATE_ERR_SYMBOL's."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 101,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress and tests/link/compress_compress_window pin the exact values, all but DEFLATE_ERR_SYMBOL's."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 104,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress and tests/link/compress_compress_window pin the exact values, all but DEFLATE_ERR_SYMBOL's."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 112,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress and tests/link/compress_compress_window pin the exact values, all but DEFLATE_ERR_SYMBOL's."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -11227,7 +11372,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 130,
-      "reason": "Compressor tuning: how hard to look for a match. RFC 1951 section 4 leaves the search to the compressor, so any value gives a valid stream, and the round-trip properties hold that every stream decodes to its data."
+      "reason": "The size of the hash table. With one entry more the last is spare. With one fewer, only the last bucket is lost, and no row sees whether an input reaches it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -11237,12 +11382,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 136,
-      "reason": "Compressor tuning: how hard to look for a match. RFC 1951 section 4 leaves the search to the compressor, so any value gives a valid stream, and the round-trip properties hold that every stream decodes to its data."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 139,
-      "reason": "Compressor tuning: how hard to look for a match. RFC 1951 section 4 leaves the search to the compressor, so any value gives a valid stream, and the round-trip properties hold that every stream decodes to its data."
+      "reason": "compressSmall only, which RFC 1951's one-shot exports do not call. tests/link/compress_small covers it."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -11512,12 +11657,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 579,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+      "reason": "count[0] is set to 0 after the loop that counts, and the last entry holds something only when a compressor is used again. The one-shot call makes a fresh one."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 584,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+      "reason": "Lengths are 0 to 15, and count[0] is cleared after the loop, so the arms move only what no length reaches. A length of 15 needs a tree that deep, whose symbol counts grow like the Fibonacci numbers, and no input a row holds has one."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -11532,12 +11677,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 607,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+      "reason": "Equivalent. Reversing a code of one bit changes nothing, and nothing reads next[0]."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 612,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+      "reason": "Equivalent. Lengths are 0 to 15, next[0] is 0, and no block writes a symbol without a length."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -13097,7 +13242,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1700,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+      "reason": "The state is fresh for the first block. For a later one the mutant keeps the last block's symbol counts, which only adds to the weights of its codes. Any weights give a complete code, which RFC 1951 allows, and the properties hold that the stream decodes."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -13312,7 +13457,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 1784,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+      "reason": "The length of a match. The mutants keep a shorter match or none, so the stream is longer and decodes to the same data."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -14152,7 +14297,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2149,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -14167,7 +14312,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2153,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -14182,17 +14327,17 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2167,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2169,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2170,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -14612,7 +14757,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2426,
-      "reason": "the mutant that stops at every code length writes all 19 lengths of the code length code, trailing zeros included: a longer block header that RFC 1951 section 3.2.7 allows and every decoder reads the same, so the round trip holds; P-ROUND-TRIP-MANY-LONG kills the mutant of this line that drops a length in use"
+      "reason": "The mutant that stops at every code length writes all 19 lengths of the code length code, trailing zeros included: a longer block header that RFC 1951 section 3.2.7 allows and every decoder reads the same, so the round trip holds; P-ROUND-TRIP-MANY-LONG kills the mutant of this line that drops a length in use"
     },
     {
       "file": "std/compress/deflate.ts",
@@ -14627,17 +14772,17 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2441,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2442,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2443,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -14652,12 +14797,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2450,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2454,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -14737,22 +14882,22 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2473,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2474,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2475,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2477,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -14822,57 +14967,57 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2497,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2498,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2499,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2503,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2506,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2507,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2508,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2509,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2510,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2511,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2512,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -14887,7 +15032,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2517,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -14927,12 +15072,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2529,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2530,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -14947,7 +15092,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2537,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -14962,37 +15107,37 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2542,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2543,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2544,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2547,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2548,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2549,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 2550,
-      "reason": "Only a size estimate, which chooses among a stored, a fixed and a dynamic block or asks whether the block fits. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3), and a one-shot out buffer always has room."
+      "reason": "A size estimate, which chooses among a stored, a fixed and a dynamic block, or the test of whether the block fits in out. Each of the three is a valid way to write the block (RFC 1951 section 3.2.3). The out buffer of a row has far more room than the surviving variants ask for, so none of them refuses a block."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15196,11 +15341,6 @@
     },
     {
       "file": "std/compress/deflate.ts",
-      "line": 3203,
-      "reason": "The mutant copies one more entry, which the next copy or the tables of longer codes overwrite before it is read."
-    },
-    {
-      "file": "std/compress/deflate.ts",
       "line": 3210,
       "reason": "The kind of a table. Any number that is not another kind's tells them apart as well."
     },
@@ -15292,32 +15432,32 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3293,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Read only when a decompressor is used again: the constructor sets it, and the one-shot call resets it before the first read."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3294,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Read only when a decompressor is used again: the constructor sets it, and the one-shot call resets it before the first read."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3295,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Read only when a decompressor is used again: the constructor sets it, and the one-shot call resets it before the first read."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3296,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Read only when a decompressor is used again: the constructor sets it, and the one-shot call resets it before the first read."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3297,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Read only when a decompressor is used again: the constructor sets it, and the one-shot call resets it before the first read."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3298,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Read only when a decompressor is used again: the constructor sets it, and the one-shot call resets it before the first read."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15327,22 +15467,22 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3300,
-      "reason": "Read only when a compressor or decompressor is used again. The one-shot calls make a fresh one, which sets this before it is read."
+      "reason": "Equivalent. The entry of literal 0 is the number 0, which a new array already holds."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3306,
-      "reason": "The loops that fill the length and distance bases. The mutant writes one entry more than any symbol reads."
+      "reason": "Equivalent. The entry of code length symbol 0 is the number 0, which a new array already holds."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3309,
-      "reason": "The loops that fill the length and distance bases. The mutant writes one entry more than any symbol reads."
+      "reason": "The lengths of the fixed literal/length code. The mutant writes one more, past the 288 that build reads."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3315,
-      "reason": "The loops that fill the length and distance bases. The mutant writes one entry more than any symbol reads."
+      "reason": "The lengths of the fixed distance code. The mutant writes one more, past the 32 that build reads."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15482,7 +15622,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3419,
-      "reason": "The mutant clears one count more or less than the sixteen a length reads. The array is fresh, and a length past 15 never occurs."
+      "reason": "Equivalent. count[0] is set back to 0 every time it has been read, so it need not be cleared here."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15962,7 +16102,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3876,
-      "reason": "Clears code-length lengths that a fresh Inflater already has at zero."
+      "reason": "Equivalent. The array is made with 19 entries, so the test is never true."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -15972,7 +16112,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3881,
-      "reason": "Clears code-length lengths that a fresh Inflater already has at zero."
+      "reason": "Equivalent. deflateClOrder answers 0 to 18 for every index the loop gives it, so the test is never true."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16052,12 +16192,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3949,
-      "reason": "A code-length code is refused unless it is complete, so its table has no such entry, and the refusals read as null."
+      "reason": "Only a code length code with no symbols leaves such an entry, since build refuses any other incomplete one. Its first symbol is refused here or by a later test, and both read as null."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 3951,
-      "reason": "A code-length code is refused unless it is complete, so its table has no such entry, and the refusals read as null."
+      "reason": "Only a code length code with no symbols gets here, since build refuses any other incomplete one. The mutant changes which refusal it gets, and both read as null."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16082,7 +16222,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3971,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+      "reason": "Equivalent. The loop runs while i is below hlit + hdist, at most 316, so i never reaches the array's 320 entries."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16097,7 +16237,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 3999,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+      "reason": "Equivalent. i counts up from 0, so it is never negative."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16107,7 +16247,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4010,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+      "reason": "The array always has 320 entries, so the size test never decides. A code set without the end of block code is refused here, or where the input ends with the block unfinished, and both read as null."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16217,7 +16357,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4269,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16287,17 +16427,17 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4407,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. The fast loop goes on with the status set and refuses the stream when it ends."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The fast loop goes on with the status set and refuses the stream when it ends."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 4419,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken."
+      "reason": "at is never negative, and it is 0 only at the start of a window at index 0. The /* out */ form starts at a nonzero index."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 4421,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. The fast loop goes on with the status set and refuses the stream when it ends."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The fast loop goes on with the status set and refuses the stream when it ends."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16387,12 +16527,12 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4506,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 4508,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16412,7 +16552,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4520,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16457,7 +16597,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4545,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16482,7 +16622,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4560,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16502,17 +16642,17 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4565,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 4567,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
     },
     {
       "file": "std/compress/deflate.ts",
       "line": 4569,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16537,7 +16677,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4579,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16587,7 +16727,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4607,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16617,7 +16757,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4631,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The mutant refuses the same stream with another code, or refuses it at a later test."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -16737,7 +16877,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 4756,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. "
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. "
     },
     {
       "file": "std/compress/deflate.ts",

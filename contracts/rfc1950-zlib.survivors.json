@@ -3,17 +3,17 @@
     {
       "file": "std/compress/zlib.ts",
       "line": 41,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress pins the exact value."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
     },
     {
       "file": "std/compress/zlib.ts",
       "line": 44,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress pins the exact value."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
     },
     {
       "file": "std/compress/zlib.ts",
       "line": 47,
-      "reason": "An error code: every refusal reads as null in the contract, so only the code's sign is observable. tests/link/std_compress pins the exact value."
+      "reason": "An error code. The contract reads every refusal as null, so only the code's sign is observable. The link tests compare a result with the constant by its name, so the number itself is not pinned."
     },
     {
       "file": "std/compress/zlib.ts",

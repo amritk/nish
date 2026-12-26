@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: cdeca729feaec55e9e1b4329d97c6acea4e7d095f063efbc233db930ab085f62
+// vector-contract-sha256: bf324758e3b4863a0c52e6e581cb3e6f166cb33a4ed9ae6be88bb9edf05db9fe
 
 import { Suite } from "nish/testing";
 import { zlibCompress, zlibDecompress } from "nish/compress/zlib";
@@ -587,16 +587,20 @@ const clause_FCHECK_CMF = (t: Suite): boolean => {
 /**
  * CM 7 with a good FCHECK: ZLIB_ERR_HEADER
  *
- * R-CM — RFC 1950 §2, DEFINITION:
- *   CM = 15 is reserved.
+ * R-CM-8 — RFC 1950 §2, DEFINITION:
+ *   A compliant decompressor must give an error indication if CM is not one
+ *   of the values defined in this specification (only the value 8 is
+ *   permitted in this version), since another value could indicate the
+ *   presence of new features that would cause subsequent data to be
+ *   interpreted incorrectly.
  */
 const clause_CM_7 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
   const o_r = plain_zlibDecompress(of, unhex("7785cb48cdc9c957c8402701680308b1"), 70000);
   if (of.why.length > 0) {
-    return t.fail("[CM-7] CM 7 with a good FCHECK: ZLIB_ERR_HEADER (R-CM)", `${of.why}`);
+    return t.fail("[CM-7] CM 7 with a good FCHECK: ZLIB_ERR_HEADER (R-CM-8)", `${of.why}`);
   }
-  return t.eqStr("[CM-7] CM 7 with a good FCHECK: ZLIB_ERR_HEADER (R-CM)", hexOrNull(o_r), "null");
+  return t.eqStr("[CM-7] CM 7 with a good FCHECK: ZLIB_ERR_HEADER (R-CM-8)", hexOrNull(o_r), "null");
 };
 
 /**
@@ -617,31 +621,39 @@ const clause_CM_15 = (t: Suite): boolean => {
 /**
  * CM 0 with a good FCHECK: ZLIB_ERR_HEADER
  *
- * R-CM — RFC 1950 §2, DEFINITION:
- *   CM = 15 is reserved.
+ * R-CM-8 — RFC 1950 §2, DEFINITION:
+ *   A compliant decompressor must give an error indication if CM is not one
+ *   of the values defined in this specification (only the value 8 is
+ *   permitted in this version), since another value could indicate the
+ *   presence of new features that would cause subsequent data to be
+ *   interpreted incorrectly.
  */
 const clause_CM_0 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
   const o_r = plain_zlibDecompress(of, unhex("709ecb48cdc9c957c8402701680308b1"), 70000);
   if (of.why.length > 0) {
-    return t.fail("[CM-0] CM 0 with a good FCHECK: ZLIB_ERR_HEADER (R-CM)", `${of.why}`);
+    return t.fail("[CM-0] CM 0 with a good FCHECK: ZLIB_ERR_HEADER (R-CM-8)", `${of.why}`);
   }
-  return t.eqStr("[CM-0] CM 0 with a good FCHECK: ZLIB_ERR_HEADER (R-CM)", hexOrNull(o_r), "null");
+  return t.eqStr("[CM-0] CM 0 with a good FCHECK: ZLIB_ERR_HEADER (R-CM-8)", hexOrNull(o_r), "null");
 };
 
 /**
  * CM 9 with a good FCHECK: ZLIB_ERR_HEADER
  *
- * R-CM — RFC 1950 §2, DEFINITION:
- *   CM = 15 is reserved.
+ * R-CM-8 — RFC 1950 §2, DEFINITION:
+ *   A compliant decompressor must give an error indication if CM is not one
+ *   of the values defined in this specification (only the value 8 is
+ *   permitted in this version), since another value could indicate the
+ *   presence of new features that would cause subsequent data to be
+ *   interpreted incorrectly.
  */
 const clause_CM_9 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
   const o_r = plain_zlibDecompress(of, unhex("7994cb48cdc9c957c8402701680308b1"), 70000);
   if (of.why.length > 0) {
-    return t.fail("[CM-9] CM 9 with a good FCHECK: ZLIB_ERR_HEADER (R-CM)", `${of.why}`);
+    return t.fail("[CM-9] CM 9 with a good FCHECK: ZLIB_ERR_HEADER (R-CM-8)", `${of.why}`);
   }
-  return t.eqStr("[CM-9] CM 9 with a good FCHECK: ZLIB_ERR_HEADER (R-CM)", hexOrNull(o_r), "null");
+  return t.eqStr("[CM-9] CM 9 with a good FCHECK: ZLIB_ERR_HEADER (R-CM-8)", hexOrNull(o_r), "null");
 };
 
 /**
@@ -1010,6 +1022,26 @@ const clause_TRAILING = (t: Suite): boolean => {
     return t.fail("[TRAILING] one byte after the checksum: DEFLATE_ERR_TRAILING (R-ZLIB-TRAILING)", `${of.why}`);
   }
   return t.eqStr("[TRAILING] one byte after the checksum: DEFLATE_ERR_TRAILING (R-ZLIB-TRAILING)", hexOrNull(o_r), "null");
+};
+
+/**
+ * a limit ten bytes past the end of the output buffer
+ *
+ * R-UNZLIB — rfc1950-zlib §4, MUST:
+ *   zlibDecompress MUST write the bytes a zlib stream holds and return the
+ *   index one past the last of them.
+ *
+ * R-ZLIB-LIMIT — rfc1950-zlib §7, MUST:
+ *   zlibDecompress MUST return null for a stream that holds more bytes than
+ *   its limit.
+ */
+const clause_LIMIT_PAST_OUT = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_zlibDecompress(of, unhex("789ccb48cdc9c957c8402701680308b1"), 70010);
+  if (of.why.length > 0) {
+    return t.fail("[LIMIT-PAST-OUT] a limit ten bytes past the end of the output buffer (R-UNZLIB, R-ZLIB-LIMIT)", `${of.why}`);
+  }
+  return t.eqStr("[LIMIT-PAST-OUT] a limit ten bytes past the end of the output buffer (R-UNZLIB, R-ZLIB-LIMIT)", hexOrNull(o_r), "68656c6c6f2068656c6c6f2068656c6c6f2068656c6c6f");
 };
 
 /**
@@ -2602,6 +2634,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_LIMIT_1024(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_MAX(t) ? "1" : "0"}`;
   ran = `${ran}${clause_TRAILING(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LIMIT_PAST_OUT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_HEADER_0(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_HEADER_1(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_HEADER_2(t) ? "1" : "0"}`;

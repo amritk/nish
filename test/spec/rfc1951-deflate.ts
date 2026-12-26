@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 94db73f1103e1a5307b92a8c15a8aa9be2d66876e3d243a8d62c28d3c0c2d2f9
+// vector-contract-sha256: bb985b275a2470853c8f4a56c7f67256bb1c39ccc719267e02bbff3c46ef94e7
 
 import { Suite } from "nish/testing";
 import { deflateCompress, deflateDecompress } from "nish/compress/deflate";
@@ -1417,6 +1417,52 @@ const clause_DYNAMIC_MAX = (t: Suite): boolean => {
 };
 
 /**
+ * the literal/length set may be incomplete when it is one code of one bit, here the end of block
+ *
+ * R-INFLATE — rfc1951-deflate §5, MUST:
+ *   deflateDecompress MUST write the bytes a raw DEFLATE stream holds and
+ *   return the index one past the last of them.
+ *
+ * R-CODE-SET — rfc1951-deflate §6, MUST:
+ *   deflateDecompress MUST return null for a dynamic block with an
+ *   over-subscribed set of code lengths, with an incomplete one, or with no
+ *   code for the end of block.
+ */
+const clause_DYNAMIC_ONLY_END = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("05e081080000000020f85b1f"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[DYNAMIC-ONLY-END] the literal/length set may be incomplete when it is one code of one bit, here the end of block (R-INFLATE, R-CODE-SET)", `${of.why}`);
+  }
+  return t.eqStr("[DYNAMIC-ONLY-END] the literal/length set may be incomplete when it is one code of one bit, here the end of block (R-INFLATE, R-CODE-SET)", hexOrNull(o_r), "");
+};
+
+/**
+ * two dynamic blocks: the second leaves out code lengths and distances the first one used
+ *
+ * R-INFLATE — rfc1951-deflate §5, MUST:
+ *   deflateDecompress MUST write the bytes a raw DEFLATE stream holds and
+ *   return the index one past the last of them.
+ *
+ * R-FINAL — RFC 1951 §3, DEFINITION:
+ *   Each block of compressed data begins with 3 header bits containing the
+ *   following data: first bit BFINAL next 2 bits BTYPE
+ *
+ * R-CODE-SET — rfc1951-deflate §6, MUST:
+ *   deflateDecompress MUST return null for a dynamic block with an
+ *   over-subscribed set of code lengths, with an incomplete one, or with no
+ *   code for the end of block.
+ */
+const clause_DYNAMIC_TWICE = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("04e00190244992244902000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000b1a87964f5ecfd03000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020b67bdfefefdf7ffffbbffff7fffdfffeff0a0603080000008000000000000000000000000038000000000000000000000000000000000000007c6c"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[DYNAMIC-TWICE] two dynamic blocks: the second leaves out code lengths and distances the first one used (R-INFLATE, R-FINAL, R-CODE-SET)", `${of.why}`);
+  }
+  return t.eqStr("[DYNAMIC-TWICE] two dynamic blocks: the second leaves out code lengths and distances the first one used (R-INFLATE, R-FINAL, R-CODE-SET)", hexOrNull(o_r), "6162636465666768696a6b6c6d6e6f616263");
+};
+
+/**
  * 65536 zero bytes with room for exactly that many
  *
  * R-INFLATE-LIMIT — rfc1951-deflate §9, MUST:
@@ -1510,6 +1556,22 @@ const clause_LIMIT_MATCH = (t: Suite): boolean => {
     return t.fail("[LIMIT-MATCH] a match one byte past the limit: DEFLATE_ERR_OUTPUT_LIMIT (R-INFLATE-LIMIT)", `${of.why}`);
   }
   return t.eqStr("[LIMIT-MATCH] a match one byte past the limit: DEFLATE_ERR_OUTPUT_LIMIT (R-INFLATE-LIMIT)", hexOrNull(o_r), "null");
+};
+
+/**
+ * a negative limit is refused, even for a stream that holds nothing: DEFLATE_ERR_WINDOW
+ *
+ * R-INFLATE-LIMIT — rfc1951-deflate §9, MUST:
+ *   deflateDecompress MUST return null for a stream that holds more bytes
+ *   than its limit.
+ */
+const clause_LIMIT_NEG = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("0300"), (-1));
+  if (of.why.length > 0) {
+    return t.fail("[LIMIT-NEG] a negative limit is refused, even for a stream that holds nothing: DEFLATE_ERR_WINDOW (R-INFLATE-LIMIT)", `${of.why}`);
+  }
+  return t.eqStr("[LIMIT-NEG] a negative limit is refused, even for a stream that holds nothing: DEFLATE_ERR_WINDOW (R-INFLATE-LIMIT)", hexOrNull(o_r), "null");
 };
 
 /**
@@ -1960,7 +2022,7 @@ const clause_NO_DISTANCE = (t: Suite): boolean => {
 };
 
 /**
- * the unused code beside a single distance code, with no byte after it: DEFLATE_ERR_SYMBOL
+ * the unused code beside a single distance code, in the last bits of the stream: DEFLATE_ERR_TRUNCATED
  *
  * R-ONE-DISTANCE — RFC 1951 §3, DEFINITION:
  *   If only one distance code is used, it is encoded using one bit, not zero
@@ -1971,9 +2033,9 @@ const clause_UNUSED_DISTANCE_LAST = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
   const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f517a"), 70000);
   if (of.why.length > 0) {
-    return t.fail("[UNUSED-DISTANCE-LAST] the unused code beside a single distance code, with no byte after it: DEFLATE_ERR_SYMBOL (R-ONE-DISTANCE)", `${of.why}`);
+    return t.fail("[UNUSED-DISTANCE-LAST] the unused code beside a single distance code, in the last bits of the stream: DEFLATE_ERR_TRUNCATED (R-ONE-DISTANCE)", `${of.why}`);
   }
-  return t.eqStr("[UNUSED-DISTANCE-LAST] the unused code beside a single distance code, with no byte after it: DEFLATE_ERR_SYMBOL (R-ONE-DISTANCE)", hexOrNull(o_r), "null");
+  return t.eqStr("[UNUSED-DISTANCE-LAST] the unused code beside a single distance code, in the last bits of the stream: DEFLATE_ERR_TRUNCATED (R-ONE-DISTANCE)", hexOrNull(o_r), "null");
 };
 
 /**
@@ -1994,7 +2056,7 @@ const clause_UNUSED_DISTANCE_EARLY = (t: Suite): boolean => {
 };
 
 /**
- * a match in a block with no distance codes, with no byte after it: DEFLATE_ERR_SYMBOL
+ * a match in a block with no distance codes, in the last bits of the stream: DEFLATE_ERR_TRUNCATED
  *
  * R-NO-DISTANCE — RFC 1951 §3, DEFINITION:
  *   One distance code of zero bits means that there are no distance codes
@@ -2004,9 +2066,9 @@ const clause_NO_DISTANCE_LAST = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
   const o_r = plain_deflateDecompress(of, unhex("0dc0010900000080a0adfe3f5158"), 70000);
   if (of.why.length > 0) {
-    return t.fail("[NO-DISTANCE-LAST] a match in a block with no distance codes, with no byte after it: DEFLATE_ERR_SYMBOL (R-NO-DISTANCE)", `${of.why}`);
+    return t.fail("[NO-DISTANCE-LAST] a match in a block with no distance codes, in the last bits of the stream: DEFLATE_ERR_TRUNCATED (R-NO-DISTANCE)", `${of.why}`);
   }
-  return t.eqStr("[NO-DISTANCE-LAST] a match in a block with no distance codes, with no byte after it: DEFLATE_ERR_SYMBOL (R-NO-DISTANCE)", hexOrNull(o_r), "null");
+  return t.eqStr("[NO-DISTANCE-LAST] a match in a block with no distance codes, in the last bits of the stream: DEFLATE_ERR_TRUNCATED (R-NO-DISTANCE)", hexOrNull(o_r), "null");
 };
 
 /**
@@ -2074,9 +2136,9 @@ const clause_DISTANCE_FAR_EARLY = (t: Suite): boolean => {
  * over-subscribed literal/length codes: DEFLATE_ERR_HUFFMAN
  *
  * R-CODE-SET — rfc1951-deflate §6, MUST:
- *   deflateDecompress MUST return null for a dynamic block whose code
- *   lengths are over-subscribed, whose code lengths are incomplete (one
- *   distance code of one bit aside), or whose end of block has no code.
+ *   deflateDecompress MUST return null for a dynamic block with an
+ *   over-subscribed set of code lengths, with an incomplete one, or with no
+ *   code for the end of block.
  */
 const clause_LITERAL_OVER = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
@@ -2091,9 +2153,9 @@ const clause_LITERAL_OVER = (t: Suite): boolean => {
  * incomplete literal/length codes: DEFLATE_ERR_HUFFMAN
  *
  * R-CODE-SET — rfc1951-deflate §6, MUST:
- *   deflateDecompress MUST return null for a dynamic block whose code
- *   lengths are over-subscribed, whose code lengths are incomplete (one
- *   distance code of one bit aside), or whose end of block has no code.
+ *   deflateDecompress MUST return null for a dynamic block with an
+ *   over-subscribed set of code lengths, with an incomplete one, or with no
+ *   code for the end of block.
  */
 const clause_LITERAL_UNDER = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
@@ -2108,9 +2170,9 @@ const clause_LITERAL_UNDER = (t: Suite): boolean => {
  * over-subscribed distance codes: DEFLATE_ERR_HUFFMAN
  *
  * R-CODE-SET — rfc1951-deflate §6, MUST:
- *   deflateDecompress MUST return null for a dynamic block whose code
- *   lengths are over-subscribed, whose code lengths are incomplete (one
- *   distance code of one bit aside), or whose end of block has no code.
+ *   deflateDecompress MUST return null for a dynamic block with an
+ *   over-subscribed set of code lengths, with an incomplete one, or with no
+ *   code for the end of block.
  */
 const clause_DISTANCE_OVER = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
@@ -2125,9 +2187,9 @@ const clause_DISTANCE_OVER = (t: Suite): boolean => {
  * incomplete distance codes: DEFLATE_ERR_HUFFMAN
  *
  * R-CODE-SET — rfc1951-deflate §6, MUST:
- *   deflateDecompress MUST return null for a dynamic block whose code
- *   lengths are over-subscribed, whose code lengths are incomplete (one
- *   distance code of one bit aside), or whose end of block has no code.
+ *   deflateDecompress MUST return null for a dynamic block with an
+ *   over-subscribed set of code lengths, with an incomplete one, or with no
+ *   code for the end of block.
  */
 const clause_DISTANCE_UNDER = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
@@ -2142,9 +2204,9 @@ const clause_DISTANCE_UNDER = (t: Suite): boolean => {
  * literal/length codes over-subscribed by one code of 15 bits: DEFLATE_ERR_HUFFMAN
  *
  * R-CODE-SET — rfc1951-deflate §6, MUST:
- *   deflateDecompress MUST return null for a dynamic block whose code
- *   lengths are over-subscribed, whose code lengths are incomplete (one
- *   distance code of one bit aside), or whose end of block has no code.
+ *   deflateDecompress MUST return null for a dynamic block with an
+ *   over-subscribed set of code lengths, with an incomplete one, or with no
+ *   code for the end of block.
  */
 const clause_LITERAL_OVER_15 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
@@ -2159,9 +2221,9 @@ const clause_LITERAL_OVER_15 = (t: Suite): boolean => {
  * literal/length codes one code of 15 bits short of complete: DEFLATE_ERR_HUFFMAN
  *
  * R-CODE-SET — rfc1951-deflate §6, MUST:
- *   deflateDecompress MUST return null for a dynamic block whose code
- *   lengths are over-subscribed, whose code lengths are incomplete (one
- *   distance code of one bit aside), or whose end of block has no code.
+ *   deflateDecompress MUST return null for a dynamic block with an
+ *   over-subscribed set of code lengths, with an incomplete one, or with no
+ *   code for the end of block.
  */
 const clause_LITERAL_UNDER_15 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
@@ -2176,9 +2238,9 @@ const clause_LITERAL_UNDER_15 = (t: Suite): boolean => {
  * distance codes over-subscribed by one code of 15 bits: DEFLATE_ERR_HUFFMAN
  *
  * R-CODE-SET — rfc1951-deflate §6, MUST:
- *   deflateDecompress MUST return null for a dynamic block whose code
- *   lengths are over-subscribed, whose code lengths are incomplete (one
- *   distance code of one bit aside), or whose end of block has no code.
+ *   deflateDecompress MUST return null for a dynamic block with an
+ *   over-subscribed set of code lengths, with an incomplete one, or with no
+ *   code for the end of block.
  */
 const clause_DISTANCE_OVER_15 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
@@ -2193,9 +2255,9 @@ const clause_DISTANCE_OVER_15 = (t: Suite): boolean => {
  * distance codes one code of 15 bits short of complete: DEFLATE_ERR_HUFFMAN
  *
  * R-CODE-SET — rfc1951-deflate §6, MUST:
- *   deflateDecompress MUST return null for a dynamic block whose code
- *   lengths are over-subscribed, whose code lengths are incomplete (one
- *   distance code of one bit aside), or whose end of block has no code.
+ *   deflateDecompress MUST return null for a dynamic block with an
+ *   over-subscribed set of code lengths, with an incomplete one, or with no
+ *   code for the end of block.
  */
 const clause_DISTANCE_UNDER_15 = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
@@ -2210,9 +2272,9 @@ const clause_DISTANCE_UNDER_15 = (t: Suite): boolean => {
  * an over-subscribed code length code: DEFLATE_ERR_HUFFMAN
  *
  * R-CODE-SET — rfc1951-deflate §6, MUST:
- *   deflateDecompress MUST return null for a dynamic block whose code
- *   lengths are over-subscribed, whose code lengths are incomplete (one
- *   distance code of one bit aside), or whose end of block has no code.
+ *   deflateDecompress MUST return null for a dynamic block with an
+ *   over-subscribed set of code lengths, with an incomplete one, or with no
+ *   code for the end of block.
  */
 const clause_LENGTHS_OVER = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
@@ -2227,13 +2289,13 @@ const clause_LENGTHS_OVER = (t: Suite): boolean => {
  * an incomplete code length code: DEFLATE_ERR_HUFFMAN
  *
  * R-CODE-SET — rfc1951-deflate §6, MUST:
- *   deflateDecompress MUST return null for a dynamic block whose code
- *   lengths are over-subscribed, whose code lengths are incomplete (one
- *   distance code of one bit aside), or whose end of block has no code.
+ *   deflateDecompress MUST return null for a dynamic block with an
+ *   over-subscribed set of code lengths, with an incomplete one, or with no
+ *   code for the end of block.
  */
 const clause_LENGTHS_UNDER = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("05c001080000000020000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05e00109000000002064b37f2911"), 70000);
   if (of.why.length > 0) {
     return t.fail("[LENGTHS-UNDER] an incomplete code length code: DEFLATE_ERR_HUFFMAN (R-CODE-SET)", `${of.why}`);
   }
@@ -2241,12 +2303,29 @@ const clause_LENGTHS_UNDER = (t: Suite): boolean => {
 };
 
 /**
+ * a code length code with no codes, so no end of block: DEFLATE_ERR_SYMBOL
+ *
+ * R-CODE-SET — rfc1951-deflate §6, MUST:
+ *   deflateDecompress MUST return null for a dynamic block with an
+ *   over-subscribed set of code lengths, with an incomplete one, or with no
+ *   code for the end of block.
+ */
+const clause_LENGTHS_NONE = (t: Suite): boolean => {
+  const of: OutFault = new OutFault();
+  const o_r = plain_deflateDecompress(of, unhex("0500000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 70000);
+  if (of.why.length > 0) {
+    return t.fail("[LENGTHS-NONE] a code length code with no codes, so no end of block: DEFLATE_ERR_SYMBOL (R-CODE-SET)", `${of.why}`);
+  }
+  return t.eqStr("[LENGTHS-NONE] a code length code with no codes, so no end of block: DEFLATE_ERR_SYMBOL (R-CODE-SET)", hexOrNull(o_r), "null");
+};
+
+/**
  * no code for the end of block: DEFLATE_ERR_HUFFMAN
  *
  * R-CODE-SET — rfc1951-deflate §6, MUST:
- *   deflateDecompress MUST return null for a dynamic block whose code
- *   lengths are over-subscribed, whose code lengths are incomplete (one
- *   distance code of one bit aside), or whose end of block has no code.
+ *   deflateDecompress MUST return null for a dynamic block with an
+ *   over-subscribed set of code lengths, with an incomplete one, or with no
+ *   code for the end of block.
  */
 const clause_NO_END = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
@@ -2266,7 +2345,7 @@ const clause_NO_END = (t: Suite): boolean => {
  */
 const clause_REPEAT_FIRST = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("05c0050900000000a000000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05e005090000000020c433ff9f1201"), 70000);
   if (of.why.length > 0) {
     return t.fail("[REPEAT-FIRST] a repeat with no length before it: DEFLATE_ERR_HUFFMAN (R-REPEAT)", `${of.why}`);
   }
@@ -2282,7 +2361,7 @@ const clause_REPEAT_FIRST = (t: Suite): boolean => {
  */
 const clause_REPEAT_PAST = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("05c0050900000000a0adfe3f61000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05e1050900000000206cf3ff2943"), 70000);
   if (of.why.length > 0) {
     return t.fail("[REPEAT-PAST] code 16 past the last code length: DEFLATE_ERR_HUFFMAN (R-REPEAT)", `${of.why}`);
   }
@@ -2298,7 +2377,7 @@ const clause_REPEAT_PAST = (t: Suite): boolean => {
  */
 const clause_REPEAT_ZERO_PAST = (t: Suite): boolean => {
   const of: OutFault = new OutFault();
-  const o_r = plain_deflateDecompress(of, unhex("05c0050900000000a0adfe3fe1000000"), 70000);
+  const o_r = plain_deflateDecompress(of, unhex("05e081080000000020b0ed2f3580"), 70000);
   if (of.why.length > 0) {
     return t.fail("[REPEAT-ZERO-PAST] code 18 past the last code length: DEFLATE_ERR_HUFFMAN (R-REPEAT)", `${of.why}`);
   }
@@ -2433,6 +2512,35 @@ const clause_P_STORED_SIZE = (t: Suite): boolean => {
     }
   }
   return t.pass("[P-STORED-SIZE] stored data takes five bytes of framing for each block of up to 65535 bytes, and comes back (R-DEFLATE-STORED, R-LEN) — 31 samples");
+};
+
+/**
+ * the same framing at the third block
+ *
+ * R-DEFLATE-STORED — rfc1951-deflate §3, MUST:
+ *   For a window of one byte or more, deflateCompress at level 0 MUST write
+ *   stored blocks only.
+ */
+const clause_P_STORED_LARGE = (t: Suite): boolean => {
+  const table_n: i32[] = [131077, 131071, 131072, 131078, 131074, 131075, 131073, 131076];
+  for (let i: i32 = 0; i < 8 && i < table_n.length; i += 1) {
+    const r_n: i32 = table_n[i];
+    const v_n: i32 = r_n;
+    const u: Unwrap = new Unwrap();
+    const of: OutFault = new OutFault();
+    const holds: boolean = (toI32(u.get(plain_deflateCompress(of, fillBytes(0, v_n), 0)).length) === wrappingAdd(v_n, 15));
+    if (of.why.length > 0) {
+      return t.fail("[P-STORED-LARGE] the same framing at the third block (R-DEFLATE-STORED)", `sample ${i + 1} of 8 (n = ${v_n}): ${of.why}`);
+    }
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-STORED-LARGE] the same framing at the third block (R-DEFLATE-STORED)", `sample ${i + 1} of 8 (n = ${v_n}): ${why}`);
+    }
+  }
+  return t.pass("[P-STORED-LARGE] the same framing at the third block (R-DEFLATE-STORED) — 8 samples");
 };
 
 /**
@@ -3068,7 +3176,7 @@ const clause_P_ROUND_TRIP_MATCHES = (t: Suite): boolean => {
 };
 
 /**
- * the same for bytes of a small alphabet, which take dynamic codes
+ * the same for bytes of a small alphabet, which repeat often
  *
  * R-DEFLATE — rfc1951-deflate §3, MUST:
  *   deflateCompress MUST write a raw DEFLATE stream that holds the window's
@@ -3297,17 +3405,17 @@ const clause_P_ROUND_TRIP_TEXT = (t: Suite): boolean => {
     const v_e: u8[] | null = plain_deflateCompress(of, utf8Bytes(v_t), v_level);
     const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_t.length))), utf8Bytes(v_t)));
     if (of.why.length > 0) {
-      return t.fail("[P-ROUND-TRIP-TEXT] the same for bytes of a small alphabet, which take dynamic codes (R-DEFLATE, R-INFLATE, R-FULL-RANGE)", `sample ${i + 1} of 200 (len(t) = ${toI32(v_t.length)}, level = ${v_level}): ${of.why}`);
+      return t.fail("[P-ROUND-TRIP-TEXT] the same for bytes of a small alphabet, which repeat often (R-DEFLATE, R-INFLATE, R-FULL-RANGE)", `sample ${i + 1} of 200 (len(t) = ${toI32(v_t.length)}, level = ${v_level}): ${of.why}`);
     }
     if (u.sawNull || !holds) {
       let why: string = "the assertion is false";
       if (u.sawNull) {
         why = "unwrap met a null";
       }
-      return t.fail("[P-ROUND-TRIP-TEXT] the same for bytes of a small alphabet, which take dynamic codes (R-DEFLATE, R-INFLATE, R-FULL-RANGE)", `sample ${i + 1} of 200 (len(t) = ${toI32(v_t.length)}, level = ${v_level}): ${why}`);
+      return t.fail("[P-ROUND-TRIP-TEXT] the same for bytes of a small alphabet, which repeat often (R-DEFLATE, R-INFLATE, R-FULL-RANGE)", `sample ${i + 1} of 200 (len(t) = ${toI32(v_t.length)}, level = ${v_level}): ${why}`);
     }
   }
-  return t.pass("[P-ROUND-TRIP-TEXT] the same for bytes of a small alphabet, which take dynamic codes (R-DEFLATE, R-INFLATE, R-FULL-RANGE) — 200 samples");
+  return t.pass("[P-ROUND-TRIP-TEXT] the same for bytes of a small alphabet, which repeat often (R-DEFLATE, R-INFLATE, R-FULL-RANGE) — 200 samples");
 };
 
 /**
@@ -4125,7 +4233,7 @@ const clause_P_ROUND_TRIP_LONG_CODE = (t: Suite): boolean => {
 };
 
 /**
- * the same for a text where most of the characters it uses are so rare that they take a code of 15 bits, which gives that code length itself a code of one bit
+ * the same for a text with so many rare characters that a dozen or more take a code of 15 bits
  *
  * R-DEFLATE — rfc1951-deflate §3, MUST:
  *   deflateCompress MUST write a raw DEFLATE stream that holds the window's
@@ -4258,17 +4366,17 @@ const clause_P_ROUND_TRIP_MANY_LONG = (t: Suite): boolean => {
     const v_e: u8[] | null = plain_deflateCompress(of, v_d, v_level);
     const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_d.length))), v_d));
     if (of.why.length > 0) {
-      return t.fail("[P-ROUND-TRIP-MANY-LONG] the same for a text where most of the characters it uses are so rare that they take a code of 15 bits, which gives that code length itself a code of one bit (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 10 (len(p) = ${toI32(v_p.length)}, len(q) = ${toI32(v_q.length)}, len(r) = ${toI32(v_r.length)}, len(s) = ${toI32(v_s.length)}, len(t) = ${toI32(v_t.length)}, len(u) = ${toI32(v_u.length)}, len(v) = ${toI32(v_v.length)}, len(w) = ${toI32(v_w.length)}, level = ${v_level}): ${of.why}`);
+      return t.fail("[P-ROUND-TRIP-MANY-LONG] the same for a text with so many rare characters that a dozen or more take a code of 15 bits (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 10 (len(p) = ${toI32(v_p.length)}, len(q) = ${toI32(v_q.length)}, len(r) = ${toI32(v_r.length)}, len(s) = ${toI32(v_s.length)}, len(t) = ${toI32(v_t.length)}, len(u) = ${toI32(v_u.length)}, len(v) = ${toI32(v_v.length)}, len(w) = ${toI32(v_w.length)}, level = ${v_level}): ${of.why}`);
     }
     if (u.sawNull || !holds) {
       let why: string = "the assertion is false";
       if (u.sawNull) {
         why = "unwrap met a null";
       }
-      return t.fail("[P-ROUND-TRIP-MANY-LONG] the same for a text where most of the characters it uses are so rare that they take a code of 15 bits, which gives that code length itself a code of one bit (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 10 (len(p) = ${toI32(v_p.length)}, len(q) = ${toI32(v_q.length)}, len(r) = ${toI32(v_r.length)}, len(s) = ${toI32(v_s.length)}, len(t) = ${toI32(v_t.length)}, len(u) = ${toI32(v_u.length)}, len(v) = ${toI32(v_v.length)}, len(w) = ${toI32(v_w.length)}, level = ${v_level}): ${why}`);
+      return t.fail("[P-ROUND-TRIP-MANY-LONG] the same for a text with so many rare characters that a dozen or more take a code of 15 bits (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 10 (len(p) = ${toI32(v_p.length)}, len(q) = ${toI32(v_q.length)}, len(r) = ${toI32(v_r.length)}, len(s) = ${toI32(v_s.length)}, len(t) = ${toI32(v_t.length)}, len(u) = ${toI32(v_u.length)}, len(v) = ${toI32(v_v.length)}, len(w) = ${toI32(v_w.length)}, level = ${v_level}): ${why}`);
     }
   }
-  return t.pass("[P-ROUND-TRIP-MANY-LONG] the same for a text where most of the characters it uses are so rare that they take a code of 15 bits, which gives that code length itself a code of one bit (R-DEFLATE, R-INFLATE) — 10 samples");
+  return t.pass("[P-ROUND-TRIP-MANY-LONG] the same for a text with so many rare characters that a dozen or more take a code of 15 bits (R-DEFLATE, R-INFLATE) — 10 samples");
 };
 
 /**
@@ -4571,7 +4679,7 @@ const clause_P_ROUND_TRIP_ALL_SYMBOLS = (t: Suite): boolean => {
 };
 
 /**
- * the same for random bytes that come back at the least and the greatest distance of the distance symbols from 4 bytes to 3,073
+ * the same for random bytes that come back at the least and the greatest distance of each distance symbol from 4 bytes to 3,073, all but 6
  *
  * R-DEFLATE — rfc1951-deflate §3, MUST:
  *   deflateCompress MUST write a raw DEFLATE stream that holds the window's
@@ -4616,17 +4724,17 @@ const clause_P_ROUND_TRIP_DISTANCES = (t: Suite): boolean => {
     const v_e: u8[] | null = plain_deflateCompress(of, v_x, v_level);
     const holds: boolean = (!isNullBytes(v_e) && bytesEq(u.get(plain_deflateDecompress(of, u.get(v_e), toI32(v_x.length))), v_x));
     if (of.why.length > 0) {
-      return t.fail("[P-ROUND-TRIP-DISTANCES] the same for random bytes that come back at the least and the greatest distance of the distance symbols from 4 bytes to 3,073 (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 12 (len(r) = ${toI32(v_r.length)}, level = ${v_level}): ${of.why}`);
+      return t.fail("[P-ROUND-TRIP-DISTANCES] the same for random bytes that come back at the least and the greatest distance of each distance symbol from 4 bytes to 3,073, all but 6 (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 12 (len(r) = ${toI32(v_r.length)}, level = ${v_level}): ${of.why}`);
     }
     if (u.sawNull || !holds) {
       let why: string = "the assertion is false";
       if (u.sawNull) {
         why = "unwrap met a null";
       }
-      return t.fail("[P-ROUND-TRIP-DISTANCES] the same for random bytes that come back at the least and the greatest distance of the distance symbols from 4 bytes to 3,073 (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 12 (len(r) = ${toI32(v_r.length)}, level = ${v_level}): ${why}`);
+      return t.fail("[P-ROUND-TRIP-DISTANCES] the same for random bytes that come back at the least and the greatest distance of each distance symbol from 4 bytes to 3,073, all but 6 (R-DEFLATE, R-INFLATE)", `sample ${i + 1} of 12 (len(r) = ${toI32(v_r.length)}, level = ${v_level}): ${why}`);
     }
   }
-  return t.pass("[P-ROUND-TRIP-DISTANCES] the same for random bytes that come back at the least and the greatest distance of the distance symbols from 4 bytes to 3,073 (R-DEFLATE, R-INFLATE) — 12 samples");
+  return t.pass("[P-ROUND-TRIP-DISTANCES] the same for random bytes that come back at the least and the greatest distance of each distance symbol from 4 bytes to 3,073, all but 6 (R-DEFLATE, R-INFLATE) — 12 samples");
 };
 
 /**
@@ -6198,12 +6306,15 @@ export const main = (): i32 => {
   ran = `${ran}${clause_DYNAMIC_ONE_DISTANCE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DYNAMIC_CROSS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_DYNAMIC_MAX(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DYNAMIC_ONLY_END(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_DYNAMIC_TWICE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_EXACT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_1024(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_MAX(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_STORED(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_LITERAL(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LIMIT_MATCH(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LIMIT_NEG(t) ? "1" : "0"}`;
   ran = `${ran}${clause_CUT_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_CUT_STORED_LEN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_CUT_STORED_DATA(t) ? "1" : "0"}`;
@@ -6249,6 +6360,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_DISTANCE_UNDER_15(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LENGTHS_OVER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_LENGTHS_UNDER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LENGTHS_NONE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_NO_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_REPEAT_FIRST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_REPEAT_PAST(t) ? "1" : "0"}`;
@@ -6260,6 +6372,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_DISTANCE_FAR_32768(t) ? "1" : "0"}`;
   ran = `${ran}${clause_TRAILING(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_STORED_SIZE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_STORED_LARGE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_RUN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_LEVEL(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_EMPTY(t) ? "1" : "0"}`;
