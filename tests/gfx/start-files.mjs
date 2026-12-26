@@ -19,6 +19,7 @@ const SCENARIOS = {
   sound: { sound: true },
   passes: { passes: true },
   mesh: { passes: true, mesh: true },
+  image: { passes: true, image: true },
   broken: { passes: true, broken: true },
   refused: { gpu: false },
 }
@@ -84,7 +85,11 @@ if (wanted.mesh) {
     module.storage[name] = new Float32Array(64)
   })
 }
+if (wanted.image) {
+  module.layout.GFX_IMAGE_TABLE = { at: 16384, length: 256 }
+}
 // biome-ignore-end lint/style/useNamingConvention: the module's storage names
+const answer = {}
 const game = {
   start: () => {},
   step: () => {
@@ -96,12 +101,19 @@ const game = {
       module.storage.GFX_RUNS.set([1, 0, 0, 2])
     }
   },
+  // Only an image scenario reports what the page had fetched by `setup`.
+  ...(wanted.image
+    ? {
+        setup: () => {
+          answer.atSetup = [...files]
+        },
+      }
+    : {}),
   // A hook that records nothing: with the pass storage, a game's own passes.
   ...(wanted.passes ? { scene: () => undefined } : {}),
   ...module,
 }
 const errors = []
-const answer = {}
 let running = null
 try {
   running = await startGfx(canvas, "http://page.test/main.wasm", {

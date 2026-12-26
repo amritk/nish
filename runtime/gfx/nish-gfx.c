@@ -2614,7 +2614,7 @@ int32_t nishPageGfxImageWrite(const uint8_t *pixels, uint32_t at, uint32_t n, in
   const NishGfxImage *im = &images[image];
   if (im->texture == NULL || layer < 0 || layer >= im->layers) return 0;
   if (x < 0 || y < 0 || width < 1 || height < 1) return 0;
-  if (width > im->width || height > im->height || x > im->width - width || y > im->height - height) return 0;
+  if (x > im->width - width || y > im->height - height) return 0;
   if ((uint64_t)width * (uint64_t)height * im->texel != n) return 0;
   image_upload(im, pixels + at, layer, x, y, width, height);
   return 1;

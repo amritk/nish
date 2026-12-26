@@ -132,16 +132,12 @@ export const gfxImage = (desc: GfxImageDesc): i32 => {
   if (pixelBytes === 0) {
     return -1
   }
-  const n: f64 = GFX_PASS_STATE[GFX_PASS_IMAGES_AT]
-  if (!(n >= 0.0) || n >= toF64(GFX_MAX_IMAGES)) {
-    return -1
-  }
   const bytes: f64 =
     GFX_PASS_STATE[GFX_PASS_IMAGE_BYTES_AT] + toF64(width) * toF64(height) * toF64(layers) * toF64(pixelBytes)
   if (bytes > toF64(GFX_MAX_IMAGE_BYTES)) {
     return -1
   }
-  const id: i32 = toI32(n)
+  const id: i32 = toI32(GFX_PASS_STATE[GFX_PASS_IMAGES_AT])
   if (id < 0 || id >= GFX_MAX_IMAGES) {
     return -1
   }
@@ -156,7 +152,7 @@ export const gfxImage = (desc: GfxImageDesc): i32 => {
   GFX_IMAGE_TABLE[at + 1] = height
   GFX_IMAGE_TABLE[at + 2] = layers
   GFX_IMAGE_TABLE[at + 3] = format
-  GFX_PASS_STATE[GFX_PASS_IMAGES_AT] = n + 1.0
+  GFX_PASS_STATE[GFX_PASS_IMAGES_AT] = toF64(id) + 1.0
   GFX_PASS_STATE[GFX_PASS_IMAGE_BYTES_AT] = bytes
   return id
 }

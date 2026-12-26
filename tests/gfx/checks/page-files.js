@@ -17,6 +17,7 @@ const AUDIO = "page-gfx-audio.mjs"
 const STREAM = "page-gfx-stream.mjs"
 const ADVICE = "page-gfx-advice.mjs"
 const MESH = "page-gfx-mesh.mjs"
+const IMAGE = "page-gfx-image.mjs"
 const SOCKET = "page-socket.mjs"
 const NO_ADAPTER = "nish/page/gfx: no WebGPU adapter answers"
 const NO_SPRITE_FILE = `nish/page/gfx: ${SPRITE} did not load, which a game that draws sprites needs: no such file`
@@ -140,6 +141,23 @@ const CHECKS = [
     },
   },
   {
+    what: "a game that links nish/gfx/image has the image file before `setup` makes its first image, and no other",
+    scenario: "image",
+    want: { atSetup: [IMAGE], started: [IMAGE], files: [IMAGE], errors: [] },
+  },
+  {
+    what: "an image file that did not load is named, and the device goes",
+    scenario: "image",
+    missing: true,
+    want: {
+      threw: {
+        message: `nish/page/gfx: ${IMAGE} did not load, which a game that makes images needs: no such file`,
+        advice: null,
+      },
+      destroyed: true,
+    },
+  },
+  {
     what: "a device that refuses a game's pass resources is named to the page, and the device goes",
     scenario: "broken",
     want: { threw: { message: "no pipeline layout", advice: null }, destroyed: true },
@@ -171,6 +189,13 @@ const MUTANTS = [
   {
     guard: "fetches the mesh file for every game that draws its own passes",
     was: "if (game.layout?.GFX_MESH_INSTANCES !== undefined) {",
+    to: "if (true) {",
+    scenario: "passes",
+    moves: "files",
+  },
+  {
+    guard: "fetches the image file for every game that draws its own passes",
+    was: "if (game.layout?.GFX_IMAGE_TABLE !== undefined) {",
     to: "if (true) {",
     scenario: "passes",
     moves: "files",
@@ -304,7 +329,7 @@ const MUTANTS = [
 /** The page copied to `dir`/`name` with `edits`, its optional files recording that they ran, or each failing when `missing` is true or names it. */
 const pagesOf = (dir, name, edits, missing) => {
   const page = writePages(dir, name, edits)
-  for (const file of [SPRITE, AUDIO, STREAM, MESH, ADVICE, SOCKET]) {
+  for (const file of [SPRITE, AUDIO, STREAM, MESH, IMAGE, ADVICE, SOCKET]) {
     const at = path.join(dir, name, file)
     const fails = missing === true || missing === file ? 'throw new TypeError("no such file");\n' : ""
     fs.writeFileSync(

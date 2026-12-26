@@ -1,0 +1,5 @@
+image -1
+size -1 by -1
+write refused
+bind 0 refused
+unbind taken
