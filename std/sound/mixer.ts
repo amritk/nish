@@ -2,23 +2,24 @@
  * `nish/sound/mixer` — sounds placed in a world, and heard by two ears in it.
  *
  * A `SoundWorld` owns every sound of a game and plays up to 256 of them at a
- * time, and up to 64 are heard, by how loud they are. Each has a place, and what reaches the ears
- * follows from it: how loud and how dull it is from the distance, how late it
- * arrives and how its pitch bends from the time the sound takes to travel, and
- * where it seems to be from what `nish/sound/ears` knows of a head.
+ * time. The 64 loudest are heard. Each has a place, and what reaches the ears
+ * follows from it. The distance sets how loud and how dull it is, the time the
+ * sound takes to travel sets how late it arrives and how its pitch bends, and
+ * `nish/sound/ears` gives it the direction it seems to come from.
  *
- *     import { gfxStreamNeeds, gfxStreamPush } from "nish/gfx/stream";
  *     import { SOUND_NOW, SoundWorld } from "nish/sound/mixer";
  *
- *     const world = new SoundWorld();
- *     const shot = world.add(samples);            // at load
- *     // Each frame of the game:
- *     world.listen(x, y, z, fx, fy, fz, 0.0, 1.0, 0.0);
- *     const voice = world.playAt(shot, 20.0, 0.0, -5.0, 1.0, SOUND_NOW);
- *     world.moveTo(voice, 21.0, 0.0, -5.0);
- *     const frames = gfxStreamNeeds();
- *     world.mix(out, frames);                     // left, right, left, right
- *     gfxStreamPush(out, frames);
+ *     export const main = (): i32 => {
+ *       const world = new SoundWorld();
+ *       const shot = world.add(new Array<f32>(4800));        // at load
+ *       const out = new Float32Array(256);
+ *       // Each frame of the game:
+ *       world.listen(0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0);
+ *       const voice = world.playAt(shot, 20.0, 0.0, -5.0, 1.0, SOUND_NOW);
+ *       world.moveTo(voice, 21.0, 0.0, -5.0);
+ *       world.mix(out, 128);                                 // left, right, left, right
+ *       return 0;
+ *     };
  *
  * Places are in metres, in the convention of `nish/gfx/mat4`: right-handed, up
  * is +y, and a listener that has not been turned looks down -z. Samples are
@@ -44,8 +45,9 @@
  * Nothing here fails. A sound that does not fit is `SOUND_NO_SOUND`, a voice
  * that cannot play is `SOUND_NO_VOICE`, and every call takes either and does
  * nothing. `refused` counts the voices. A voice that has ended is the same as
- * none, even when another has taken its place since. Every index is guarded by
- * a length test, so a `--deny-panics` program can call all of it.
+ * none, even when others have taken its place since. Its number is given out
+ * again once 4,194,304 others have had that place. Every index is guarded by a
+ * length test, so a `--deny-panics` program can call all of it.
  *
  * Pure: no capability, no I/O and no clock but its own count of frames.
  */
@@ -1105,8 +1107,11 @@ export class SoundWorld {
    * What is heard starts when it arrives: the distance over 343 metres a
    * second, less the lead that `setLead` sets. The start is exact to the
    * frame while fewer than 64 voices are heard, with those still dying away
-   * counted, though the ears add up to 34 frames, 0.7 ms, of their own. A voice that has to wait for another to give
-   * way comes in a few milliseconds late.
+   * counted, though the ears add up to 34 frames, 0.7 ms, of their own.
+   *
+   * A sound that has to wait for another to give way comes in a few
+   * milliseconds late, and starts from its first sample. One from `addLoop`
+   * keeps its time instead, and fades in where it would have been.
    *
    * @param sound what `add` or `addLoop` answered
    * @param x how far right, in metres, to a million either way
@@ -1136,7 +1141,7 @@ export class SoundWorld {
    *   none
    * @param startFrame the frame it starts on, as `playAt` takes it. The first
    *   sample is on that frame, unless the note has to wait for another voice to
-   *   give way
+   *   give way. It then waits as a sound of `playAt` does
    * @param rate how fast it is played, which is its pitch: 2 is an octave up.
    *   It is held to 1/16 to 16
    * @param gain its gain, 0 to 1,000

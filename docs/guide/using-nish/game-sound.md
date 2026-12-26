@@ -262,19 +262,40 @@ Every call is listed in the
 ### Hear it
 
 In a game, mix what [`nish/gfx/stream`](gfx-games.md#sound-made-while-the-game-runs)
-asks for in each step, and push it:
+asks for in each step, and push it. Keep the world and the buffer in an object:
+`mix` writes to the buffer, and a constant of the module cannot be passed to
+something that writes to it.
 
+<!-- nish:ok -->
 ```ts
-import { gfxStreamLead, gfxStreamNeeds, gfxStreamPush, GFX_STREAM_QUEUE_MAX } from "nish/gfx/stream"
+import { gfxStreamLead, gfxStreamNeeds, gfxStreamPush } from "nish/gfx/stream"
+import { SoundWorld } from "nish/sound/mixer"
 
-const out = new Float32Array(2 * GFX_STREAM_QUEUE_MAX)
+/** The sound of the game: one for the whole of it. */
+class GameSound {
+  readonly world: SoundWorld
+  readonly out: Float32Array
 
-// In the step hook, after every listen, playAt and moveTo of this step:
-const frames = gfxStreamNeeds()
-if (frames > 0) {
-  world.setLead(toF64(gfxStreamLead()))
-  world.mix(out, frames)
-  gfxStreamPush(out, frames)
+  constructor() {
+    this.world = new SoundWorld()
+    this.out = new Float32Array(16384) // 2 * GFX_STREAM_QUEUE_MAX
+  }
+
+  /** Call it in the step hook, after every listen, playAt and moveTo of the step. */
+  play(): void {
+    const frames = gfxStreamNeeds()
+    if (frames > 0) {
+      this.world.setLead(toF64(gfxStreamLead()))
+      this.world.mix(this.out, frames)
+      gfxStreamPush(this.out, frames)
+    }
+  }
+}
+
+export const main = (): i32 => {
+  const sound = new GameSound() // before runApp
+  sound.play() // in each step
+  return 0
 }
 ```
 
@@ -317,9 +338,14 @@ your settings menu.
 A world plays up to 256 voices, and up to 64 of them are heard. When more could
 be, the quietest give way, over 5 milliseconds. A voice that is not heard keeps
 its place in its sound, so it comes back where it should be, once it is half as
-loud again as one that is heard. A sound that starts while all 64 are busy comes
-in a few milliseconds late, when another has given way. When a voice
-matters more than its loudness says, as a line of speech does, call
+loud again as one that is heard.
+
+While all 64 are busy, eight louder sounds can start at the same moment and be
+heard at once. The ones after those wait for others to give way, about 5
+milliseconds for each eight. A sound that waits still starts from its beginning,
+so a shot keeps its crack. A loop fades in where it would have been.
+
+When a voice matters more than its loudness says, as a line of speech does, call
 `setPriority(voice, 1)`: it goes ahead of every voice with a lower number.
 
 A play that cannot be is answered with `SOUND_NO_VOICE`, and `world.refused()`
@@ -403,11 +429,35 @@ sample passes 1. A mix that stays under 0.8 is not changed at all.
 An engine or the wind is made block by block, not played from the bank.
 `playLive` starts a voice at a place that plays what you push to it:
 
+<!-- nish:ok -->
 ```ts
-const wind = world.playLive(0.0, 10.0, -30.0, 1.0)
+import { SOUND_NO_VOICE, SoundWorld } from "nish/sound/mixer"
+import { Noise } from "nish/sound/parts"
 
-// Before each mix of `frames` frames, with `block` filled by your own parts:
-world.pushLive(wind, block, frames)
+const BLOCK: i32 = 128
+
+export const main = (): i32 => {
+  const world = new SoundWorld()
+  const gusts = new Noise(48000, 1)
+  const block = new Array<f32>(BLOCK)
+  const out = new Float32Array(256) // left, right, left, right, ...
+
+  const wind = world.playLive(0.0, 10.0, -30.0, 1.0)
+  if (wind === SOUND_NO_VOICE) {
+    return 1
+  }
+  for (let k: i32 = 0; k < 100; k++) {
+    gusts.pink(block) // make the next samples
+    world.pushLive(wind, block, BLOCK) // hand them over
+    world.mix(out, BLOCK) // and mix as many
+  }
+  console.log(`the wind blows: ${world.playing(wind)}`)
+  return 0
+}
+```
+
+```
+the wind blows: true
 ```
 
 There can be 16 live voices, and each holds up to 4,096 samples. One that runs
