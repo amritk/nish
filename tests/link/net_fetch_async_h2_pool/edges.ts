@@ -2,6 +2,7 @@
 // it: the one that holds the reading leaves, the connection is replaced while
 // they are in line, the pool is closed, the server dies without a word.
 import { awaitAll, cancelAfter, sleep, spawn, taskId } from "nish:async"
+import { netClose, netLocalPort, tcpListen } from "nish:net"
 import { monotonicNanos } from "nish:process"
 import { FetchPool, HTTP_E_CANCELLED, HTTP_E_NONE, HTTP_E_POOL_FULL, HTTP_E_READ_TIMEOUT, HTTP_E_TOTAL_TIMEOUT, HttpOptions } from "nish/net/fetch"
 import { trusting } from "../net_http_fetch_tls/client"
@@ -173,14 +174,19 @@ async function snapshot(t: Tally, narrow: string, pem: string): Promise<void> {
   await ask(`${narrow}/keep`, plain)
 }
 
-/** Blocks the whole process for `ms`, so that what the server sends meanwhile and a deadline are found together. */
-async function blocked(ms: i32, url: string, options: HttpOptions): Promise<i32> {
-  await ask(url, options)
+/** Makes the fetch of `b`, then blocks the whole process for `ms`. */
+async function blocking(b: Batch, ms: i32): Promise<i32> {
+  const v: i32 = await one(b, 0)
   const until: i64 = monotonicNanos() + toI64(ms) * toI64(1000000)
   while (monotonicNanos() < until) {}
-  return 0
+  return v
 }
 
+/**
+ * One stream, and two fetches in line for it, woken together when it comes
+ * free. The first has fields no HEADERS block can hold, so it is refused where
+ * it stands, and its task then blocks past the deadline of the second.
+ */
 async function overdue(t: Tally, single: string, pem: string): Promise<void> {
   const plain: HttpOptions = trusting(pem)
   const short: HttpOptions = trusting(pem)
@@ -189,15 +195,37 @@ async function overdue(t: Tally, single: string, pem: string): Promise<void> {
   await together(new Batch(`${single}/echo/`, plain, pool), 1)
   await ask(`${single}/log`, plain)
   const held: Batch = new Batch(`${single}/stay/`, plain, pool)
+  let long: string = "0123456789abcdef"
+  while (toI32(long.length) < 300000) {
+    long = `${long}${long}`
+  }
+  const large: Batch = new Batch(`${single}/${long}`, plain, pool)
   const queued: Batch = new Batch(`${single}/queued/`, short, pool)
   queued.method = "POST"
   queued.body = small()
   held.clear(1)
+  large.clear(1)
   queued.clear(1)
-  const [_a, _b, _c] = await awaitAll(one(held, 0), one(queued, 0), blocked(900, `${single}/free-100`, plain))
+  const [_a, _b, _c, _d] = await awaitAll(one(held, 0), blocking(large, 900), one(queued, 0), ask(`${single}/free-100`, plain))
   const log: string = await ask(`${single}/log`, plain)
-  t.check(said(`${queued.codes[0]}, ${log}`, held.codes[0] === HTTP_E_NONE && queued.codes[0] === HTTP_E_TOTAL_TIMEOUT && timesIn(log, "POST /queued/0") === 0), "a request whose turn comes after its totalTimeoutMs is not sent")
+  t.check(said(`${large.codes[0]} ${queued.codes[0]}, ${log}`, held.codes[0] === HTTP_E_NONE && large.codes[0] !== HTTP_E_NONE && queued.codes[0] === HTTP_E_TOTAL_TIMEOUT && timesIn(log, "POST /queued/0") === 0), "a request whose turn comes after its totalTimeoutMs is not sent")
   await ask(`${single}/keep`, plain)
+}
+
+/** Fetches in line behind ones that cannot open the connection: the port takes connections and says nothing. */
+async function unopened(t: Tally, pem: string): Promise<void> {
+  const silent: i32 = tcpListen("127.0.0.1", 0, 16)
+  const options: HttpOptions = trusting(pem)
+  options.connectTimeoutMs = 400
+  options.readTimeoutMs = 400
+  const b: Batch = new Batch(`https://127.0.0.1:${netLocalPort(silent)}/`, options, new FetchPool())
+  await together(b, 4)
+  let told: i32 = 0
+  for (const text of b.texts) {
+    told += text !== "" && text === b.texts[0] ? 1 : 0
+  }
+  t.check(said(b.texts.join(" | "), told === 4), "a fetch in line for a connection nobody could open says what stopped the one that tried")
+  netClose(silent)
 }
 
 /** A server that allows no stream and sends PINGs says nothing to a fetch in line. */
@@ -235,5 +263,6 @@ export async function edges(t: Tally, wide: string, narrow: string, single: stri
   await snapshot(t, narrow, pem)
   await overdue(t, single, pem)
   await barred(t, wide, pem)
+  await unopened(t, pem)
   proxies(t, trusting(pem))
 }

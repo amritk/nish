@@ -475,6 +475,12 @@ export class PoolSite {
       }
     }
     link.last = last
+    // The client asks for those above `last` elsewhere, and this link may outlast it: nobody waits here.
+    for (const e of link.open) {
+      if (e.stream > last) {
+        e.held = false
+      }
+    }
     // Behind the server's back: its own `goaway` names the last it read.
     const frame: u8[] = [0, 0, 8, 7, 0, 0, 0, 0, 0, 0, 0, toU8(last / 256), toU8(last % 256), 0, 0, 0, 0]
     this.raw(slot, frame)
