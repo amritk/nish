@@ -434,7 +434,7 @@ class Bus {
   gain: f32 = 1.0
   /** The bus that ducks it, or -1. */
   under: i32 = -1
-  /** Whether nothing was played on it in this block. */
+  /** Whether nothing was played on it in this block, which leaves its samples 0. */
   silent: boolean = true
 }
 
@@ -1562,8 +1562,11 @@ export class SoundWorld {
     }
     for (const b of buses) {
       b.volume.step(frames)
-      hush(b.left)
-      hush(b.right)
+      if (!b.silent) {
+        hush(b.left)
+        hush(b.right)
+        b.silent = true
+      }
     }
     // Backwards, because one that ends is replaced by the last.
     for (let i: i32 = toI32(this.live.length) - 1; i >= 0; i--) {
@@ -1836,6 +1839,7 @@ export class SoundWorld {
     const bus: i32 = v.bus
     if (bus >= 0 && bus < toI32(this.buses.length)) {
       const b = this.buses[bus]
+      b.silent = false
       if (v.kind !== NOTE && this.useEars) {
         s.rightEar.aim(this.ears, v.right, v.up, v.behind)
         s.leftEar.aim(this.ears, -v.right, v.up, v.behind)
@@ -1898,9 +1902,8 @@ export class SoundWorld {
     for (const b of buses) {
       // No more than a full duck needs, or one after a loud sound would hold
       // on for as long as the sound takes to fade from there.
-      const raw: f32 = Math.max(peakOf(b.left, n), peakOf(b.right, n))
+      const raw: f32 = b.silent ? 0.0 : Math.max(peakOf(b.left, n), peakOf(b.right, n))
       const peak = Math.min(toF64(raw) * b.volume.value(), DUCK_FULL)
-      b.silent = raw === 0.0
       b.level += ((peak - b.level) * frames) / (frames + (peak > b.level ? DUCK_CLOSE : DUCK_OPEN))
     }
     const veil: f32 = this.veil
