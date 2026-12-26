@@ -222,7 +222,7 @@ function exportsOf(instance, state) {
     STIR: { at: raw["nish_storage_12_STIR.data"].value, length: 10, stride: 8 },
     IDS: { at: raw["nish_storage_12_IDS.data"].value, length: 16, stride: 4 },
     U: { at: raw["nish_storage_12_U.data"].value, length: 16, stride: 4 },
-    GFX_PASS_STATE: { at: raw["nish_storage_13_GFX_PASS_STATE.data"].value, length: 31, stride: 8 },
+    GFX_PASS_STATE: { at: raw["nish_storage_13_GFX_PASS_STATE.data"].value, length: 33, stride: 8 },
     GFX_PASS_TARGETS: { at: raw["nish_storage_13_GFX_PASS_TARGETS.data"].value, length: 56, stride: 8 },
     GFX_PASS_SHADERS: { at: raw["nish_storage_13_GFX_PASS_SHADERS.data"].value, length: 608, stride: 4 },
     GFX_PASS_COMPUTES: { at: raw["nish_storage_13_GFX_PASS_COMPUTES.data"].value, length: 32, stride: 4 },
@@ -230,11 +230,11 @@ function exportsOf(instance, state) {
     GFX_PASS_SHADER_BYTES: { at: raw["nish_storage_13_GFX_PASS_SHADER_BYTES.data"].value, length: 65536, stride: 4 },
     GFX_PASS_SHADER_ERRORS: { at: raw["nish_storage_13_GFX_PASS_SHADER_ERRORS.data"].value, length: 8192, stride: 4 },
     GFX_PASS_COMPUTE_ERRORS: { at: raw["nish_storage_13_GFX_PASS_COMPUTE_ERRORS.data"].value, length: 2048, stride: 4 },
-    GFX_PASS_COMMANDS: { at: raw["nish_storage_13_GFX_PASS_COMMANDS.data"].value, length: 2816, stride: 8 },
+    GFX_PASS_COMMANDS: { at: raw["nish_storage_13_GFX_PASS_COMMANDS.data"].value, length: 3072, stride: 8 },
     GFX_PASS_UNIFORMS: { at: raw["nish_storage_13_GFX_PASS_UNIFORMS.data"].value, length: 4096, stride: 4 },
     GFX_PASS_PENDING: { at: raw["nish_storage_13_GFX_PASS_PENDING.data"].value, length: 32, stride: 4 },
     GFX_PASS_WRITES: { at: raw["nish_storage_13_GFX_PASS_WRITES.data"].value, length: 65536, stride: 4 },
-    GFX_PASS_BINDS: { at: raw["nish_storage_13_GFX_PASS_BINDS.data"].value, length: 5, stride: 4 },
+    GFX_PASS_BINDS: { at: raw["nish_storage_13_GFX_PASS_BINDS.data"].value, length: 6, stride: 4 },
   };
   let cached = null;
   /** Typed arrays over the current buffer; the same object until memory grows. */
@@ -289,7 +289,7 @@ function exportsOf(instance, state) {
         STIR: new Float64Array(buffer, layout.STIR.at, 10),
         IDS: new Int32Array(buffer, layout.IDS.at, 16),
         U: new Float32Array(buffer, layout.U.at, 16),
-        GFX_PASS_STATE: new Float64Array(buffer, layout.GFX_PASS_STATE.at, 31),
+        GFX_PASS_STATE: new Float64Array(buffer, layout.GFX_PASS_STATE.at, 33),
         GFX_PASS_TARGETS: new Float64Array(buffer, layout.GFX_PASS_TARGETS.at, 56),
         GFX_PASS_SHADERS: new Int32Array(buffer, layout.GFX_PASS_SHADERS.at, 608),
         GFX_PASS_COMPUTES: new Int32Array(buffer, layout.GFX_PASS_COMPUTES.at, 32),
@@ -297,11 +297,11 @@ function exportsOf(instance, state) {
         GFX_PASS_SHADER_BYTES: new Int32Array(buffer, layout.GFX_PASS_SHADER_BYTES.at, 65536),
         GFX_PASS_SHADER_ERRORS: new Int32Array(buffer, layout.GFX_PASS_SHADER_ERRORS.at, 8192),
         GFX_PASS_COMPUTE_ERRORS: new Int32Array(buffer, layout.GFX_PASS_COMPUTE_ERRORS.at, 2048),
-        GFX_PASS_COMMANDS: new Float64Array(buffer, layout.GFX_PASS_COMMANDS.at, 2816),
+        GFX_PASS_COMMANDS: new Float64Array(buffer, layout.GFX_PASS_COMMANDS.at, 3072),
         GFX_PASS_UNIFORMS: new Float32Array(buffer, layout.GFX_PASS_UNIFORMS.at, 4096),
         GFX_PASS_PENDING: new Float32Array(buffer, layout.GFX_PASS_PENDING.at, 32),
         GFX_PASS_WRITES: new Float32Array(buffer, layout.GFX_PASS_WRITES.at, 65536),
-        GFX_PASS_BINDS: new Int32Array(buffer, layout.GFX_PASS_BINDS.at, 5),
+        GFX_PASS_BINDS: new Int32Array(buffer, layout.GFX_PASS_BINDS.at, 6),
       },
     };
     return cached;

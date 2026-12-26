@@ -511,6 +511,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-games" }]
                 }
               },
+              "/gfx-images": {
+                "type": "page",
+                "title": "Images on shapes",
+                "filepath": "docs/guide/using-nish/gfx-images.md",
+                "head": {
+                  "title": "Images on shapes · Nish",
+                  "meta": [{ "property": "og:title", "content": "Images on shapes" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-images" }]
+                }
+              },
               "/gfx-math": {
                 "type": "page",
                 "title": "Matrices for a 3D camera",
@@ -2259,6 +2269,21 @@
                               ]
                             }
                           },
+                          "/image": {
+                            "type": "page",
+                            "title": "image",
+                            "filepath": "docs/reference/gfx/image.md",
+                            "head": {
+                              "title": "image · Nish",
+                              "meta": [{ "property": "og:title", "content": "image" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/image"
+                                }
+                              ]
+                            }
+                          },
                           "/input": {
                             "type": "page",
                             "title": "input",
@@ -2673,6 +2698,36 @@
                         "type": "group",
                         "title": "sound",
                         "children": {
+                          "/effects": {
+                            "type": "page",
+                            "title": "effects",
+                            "filepath": "docs/reference/sound/effects.md",
+                            "head": {
+                              "title": "effects · Nish",
+                              "meta": [{ "property": "og:title", "content": "effects" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/sound/effects"
+                                }
+                              ]
+                            }
+                          },
+                          "/foley": {
+                            "type": "page",
+                            "title": "foley",
+                            "filepath": "docs/reference/sound/foley.md",
+                            "head": {
+                              "title": "foley · Nish",
+                              "meta": [{ "property": "og:title", "content": "foley" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/sound/foley"
+                                }
+                              ]
+                            }
+                          },
                           "/parts": {
                             "type": "page",
                             "title": "parts",
@@ -3089,6 +3144,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/compress/gzip"
+                                }
+                              ]
+                            }
+                          },
+                          "/inflate-reader": {
+                            "type": "page",
+                            "title": "inflate-reader",
+                            "filepath": "docs/reference/compress/inflate-reader.md",
+                            "head": {
+                              "title": "inflate-reader · Nish",
+                              "meta": [{ "property": "og:title", "content": "inflate-reader" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/compress/inflate-reader"
                                 }
                               ]
                             }
