@@ -7203,8 +7203,10 @@ opened from an object the lender was lent beside, such as a struct it filled
 in (`_struct`), or the struct another handle keeps in a field. A class of
 numbers, booleans and strings, or an array of them, can hold no pointer and
 carries no tie. An interface, a union or a function counts as able to hold
-one, even an interface of plain numbers. Opening a `using` from what a handle
-that has closed left behind is refused too: after its block, or on a later
+one, even an interface of plain numbers.
+
+**What a closed handle left behind opens nothing.** Opening a `using` from it
+is refused: after the closed handle's block, or on a later
 pass of the loop that opened it (`reject_handle_tie_using`). So declare the
 struct in the block, or the loop body, that opens the handle filling it.
 
