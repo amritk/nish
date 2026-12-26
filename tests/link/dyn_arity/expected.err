@@ -1,0 +1,1 @@
+main.ts:5:20: error: `Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>`
