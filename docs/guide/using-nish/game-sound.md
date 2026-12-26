@@ -174,3 +174,188 @@ every part.
 Noise comes from the seed you give it, so the same calls make the same sound
 every time. Give two sounds two seeds when they play together, or they will be
 the same noise twice.
+
+## Whole sounds, ready made
+
+For the sounds most games need, you do not have to join the parts yourself.
+`nish/sound/foley` makes footsteps, hits, scrapes and breaks, and
+`nish/sound/effects` makes the short sounds a game answers with. Each call
+returns one whole sound as a new `f32[]`, so call it while the game loads and
+play the result later, as with the bell above.
+
+The last number of every call is a **seed**. The same seed gives the same sound
+every time. Another seed gives another sound of the same kind, as two real steps
+on the same gravel are never quite alike. An effect whose `vary` you set to 0 can
+sound the same with every seed.
+
+## Footsteps
+
+A `Footsteps` is one walker. Tell it the ground, how the feet land, the
+walker's weight in kilograms and how many different steps to make. Then tell it
+how far the walker moved in each frame. `moved` says when a step is due, and
+`next` picks one, never the same one twice in a row:
+
+<!-- nish:ok -->
+```ts
+import { Footsteps, Gait, Surface } from "nish/sound/foley"
+
+export const main = (): i32 => {
+  // Eight different steps of an 80 kg walker on gravel, made once at start-up.
+  const steps = new Footsteps(48000, Surface.Gravel, Gait.Walk, 80.0, 8, 1)
+
+  // Ten seconds of a game at 60 frames a second, walking 1.4 metres a second.
+  let played: i32 = 0
+  for (let frame: i32 = 0; frame < 600; frame++) {
+    if (steps.moved(1.4 / 60.0)) {
+      const sound = steps.next()
+      if (sound.length > 0) {
+        // Play `sound` here.
+        played++
+      }
+    }
+  }
+  console.log(`${played} steps in ten seconds`)
+  return 0
+}
+```
+
+```
+18 steps in ten seconds
+```
+
+Give each ground its own `Footsteps`, and use the one under the walker's feet. A
+runner is `Gait.Run`, which has a longer stride, and `Gait.Crouch` is quiet with
+a short one. `Gait.Jump` and `Gait.Land` are not about distance, so `moved` is
+always false for them: play `next` when the jump or the landing happens.
+
+To play a step through `nish/gfx/audio`, add each of `steps.sounds` at start-up
+as the bell was added, and keep the ids in the same order. `nextIndex` then
+chooses as `next` does, but says where the step is in `sounds`, which is also
+where its id is:
+
+<!-- nish:ok -->
+```ts
+import { gfxAddSound32, gfxPlaySound } from "nish/gfx/audio"
+import { Footsteps, Gait, Surface } from "nish/sound/foley"
+
+export const main = (): i32 => {
+  // Six steps on wood, and the id of each.
+  const steps = new Footsteps(48000, Surface.Wood, Gait.Walk, 80.0, 6, 1)
+  const ids: i32[] = []
+  for (const sound of steps.sounds) {
+    ids.push(gfxAddSound32(sound, 48000))
+  }
+
+  // In the frame loop, with how far the walker moved in this frame.
+  if (steps.moved(0.8)) {
+    const pick = steps.nextIndex()
+    if (pick >= 0 && pick < ids.length) {
+      gfxPlaySound(ids[pick], 0.6, 0.0)
+    }
+  }
+  console.log(`${ids.length} steps to choose from`)
+  return 0
+}
+```
+
+```
+6 steps to choose from
+```
+
+`nish/gfx/audio` holds at most 64 sounds, with 1,048,576 samples between them,
+about 22 seconds at 48,000 a second, and a sound once added stays. Eight walking
+steps for each of the twelve grounds are 96 sounds, and they do not all fit. Add
+only the grounds your game walks on, or make fewer steps of each. A sound that
+did not fit has the id `GFX_NO_SOUND`.
+
+`footstep` makes a single step, if you want to choose for yourself.
+
+## Hits, scrapes and breaks
+
+These three take what the thing is made of, how big it is in metres, and how hard
+it is hit, from 0 to 1:
+
+<!-- nish:ok -->
+```ts
+import { impact, Material, scrape, shatter } from "nish/sound/foley"
+
+const RATE: i32 = 48000
+
+/** The loudest sample, as a percentage. */
+const loudest = (sound: readonly f32[]): f64 => {
+  let most: f32 = 0.0
+  for (const sample of sound) {
+    most = Math.max(most, Math.abs(sample))
+  }
+  return Math.round(toF64(most) * 100.0)
+}
+
+export const main = (): i32 => {
+  const tap = impact(RATE, Material.Metal, 0.4, 0.1, 1)
+  const clang = impact(RATE, Material.Metal, 0.4, 1.0, 1)
+  // A wooden crate dragged for a second and a half, and a window breaking.
+  const drag = scrape(RATE, Material.Wood, 0.8, 0.5, 1.5, 1)
+  const smash = shatter(RATE, Material.Glass, 1.0, 0.9, 1)
+  console.log(`tap ${loudest(tap)} percent, clang ${loudest(clang)} percent`)
+  console.log(`drag ${drag.length} samples, smash ${loudest(smash)} percent`)
+  return 0
+}
+```
+
+```
+tap 24 percent, clang 95 percent
+drag 72000 samples, smash 80 percent
+```
+
+More force is louder and, in all but the smallest things, also brighter, as it is
+when you really hit something. So make a soft hit with less force instead of
+playing a hard one quietly. A
+bigger thing sounds lower. In a game, make a soft, a middling and a hard hit of
+each thing at start-up, and choose by the speed of the collision.
+
+## Effects
+
+An `Effect` starts as one of the named sounds in `Start`. Some are lifelike:
+`Knife`, `Door`, `Clothing`, `Gear`, `Hit`, `Headshot` and `Explosion`. Others
+belong to an arcade: `Laser`, `Jump`, `Pickup`, `PowerUp`, `HitMarker`,
+`MenuMove`, `MenuSelect` and `MenuBack`. Every setting is a field that you can
+change before `render` makes the sound:
+
+<!-- nish:ok -->
+```ts
+import { Effect, Shape, Start } from "nish/sound/effects"
+
+export const main = (): i32 => {
+  // Four lasers, alike but not the same, so that rapid fire does not sound stuck.
+  const laser = new Effect(Start.Laser)
+  const shots: f32[][] = []
+  for (let seed: i32 = 1; seed <= 4; seed++) {
+    shots.push(laser.render(48000, seed))
+  }
+
+  // Your own pickup: a softer tone, and a tune of three notes instead of two.
+  const coin = new Effect(Start.Pickup)
+  coin.shape = Shape.Triangle
+  coin.notes = [1.0, 1.25, 1.5]
+  coin.fall = 0.5
+  const found = coin.render(48000, 1)
+
+  console.log(`${shots.length} lasers, and a pickup of ${found.length} samples`)
+  return 0
+}
+```
+
+```
+4 lasers, and a pickup of 27167 samples
+```
+
+An effect is a tone, a hiss, something struck and something rubbed, added
+together. `tone`, `hiss`, `struck` and `rubbed` say how much there is of each,
+and 0 leaves it out. The tone starts at `hz` and slides to `hzTo` in `slide`
+seconds. When `slide` is 0 it stays at `hz`, and `hzTo` is not used. `times` and `gap` repeat the whole of it, which is how the
+door slams and then its latch follows. `vary` is how far apart two seeds are.
+
+Every ready-made sound starts and ends in silence, so none of them clicks, and
+none goes above 0.95. The [`nish/sound/foley`](../../reference/sound/foley.md)
+and [`nish/sound/effects`](../../reference/sound/effects.md) references list
+every ground, material and field with its range.
