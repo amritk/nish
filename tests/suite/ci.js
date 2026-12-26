@@ -2755,6 +2755,26 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       alone.length > 0 && stepProblems.length === 0,
       stepProblems.join("\n")
     )
+    // A skip nothing is left to CI for has to be one CI's own run makes.
+    const suiteText = ciScope
+      .suiteFiles(root)
+      .map((f) => f.text)
+      .join("\n")
+    const skipProblems = [
+      ...ciLocal.CI_SKIPS.filter((start) => !suiteText.includes(`"${start}`)).map(
+        (start) => `no skip of the suite starts "${start}"`
+      ),
+      ...(/^\s*NISH_BOOTSTRAP:|NISH_BOOTSTRAP=/m.test(
+        [workflow.slice(0, workflow.indexOf("\njobs:")), ciJob(workflow, "test")].join("\n")
+      )
+        ? ["the `test` job sets NISH_BOOTSTRAP, so its suite makes no such skip"]
+        : []),
+    ]
+    check(
+      "ci-receipt: each skip in CI_SKIPS is one the suite makes and CI's `test` job makes too",
+      skipProblems.length === 0,
+      skipProblems.join("\n")
+    )
     const flags = ciLocal.suiteArgs(steps).join(" ")
     let shapeless = ""
     try {
@@ -2926,6 +2946,10 @@ const debug = () => skip("gdb is not installed")
 if (selects("compact debugger")) { if (stub === "tools") debug() }
 if (selects("wine") && stub === "tools") skip("wine is not installed")
 if (stub === "nameless") skip("nobody's")
+if (stub === "released") {
+  if (process.env.NISH_BOOTSTRAP) throw new Error("NISH_BOOTSTRAP reached the suite")
+  skip(ciLocal.CI_SKIPS[0] + ", so it did not run")
+}
 ${lots.join("\n")}
 const root = process.cwd()
 const NISH = root
@@ -3094,6 +3118,13 @@ ${step("The AVX2 path ran", "simd", `run: |\n          grep '^PASS  avx2' "$RUNN
           want: 0,
           says: 'left to CI: simd\n  the step "The AVX2 path ran" did not pass here',
           rest: ["simd"],
+        }),
+        ...local("released", {
+          stub: "released",
+          env: { NISH_BOOTSTRAP: "/seed" },
+          want: 0,
+          says: "wrote to",
+          rest: [],
         }),
         ...local("focused", {
           file: ".github/dependabot.yml",

@@ -60,6 +60,13 @@ if ! clang -print-file-name=libclang_rt.fuzzer-"$(uname -m)".a 2>/dev/null | gre
   { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libclang-rt-18-dev; } || true
 fi
 
+# The WASI sysroot the wasm32-wasi checks link against, and compiler-rt's wasm32
+# builtins. Without them those checks skip, and `npm run ci:local` leaves their
+# sections to CI. Non-fatal, as each skip names what is missing.
+if [ ! -d /usr/lib/wasm32-wasi ]; then
+  { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends wasi-libc libclang-rt-18-dev-wasm32; } || true
+fi
+
 # The seed: the last released compiler, in build/seed (scripts/fetch-seed.sh).
 # `npm test` and `npm run build` build the compiler from it, and would fetch
 # it themselves; fetching here is so the session starts with one. Non-fatal,

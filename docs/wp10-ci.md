@@ -625,7 +625,10 @@ branch of `origin`: it never rewrites a pushed commit and never makes an empty
 one. It asks `scripts/ci-scope.mjs` what the branch selects against its merge
 base with `main`, and runs the [selected lists](#the-related-checks), or the
 whole suite, with the arguments `ci.yml`'s
-`Test` step passes and `WASI_SYSROOT=/usr` unless one is set. It then runs the
+`Test` step passes, `WASI_SYSROOT=/usr` unless one is set, and `NISH_BOOTSTRAP`
+unset. That last is as the `test` job has it: a cloud session's start-up hook
+sets the variable, and with it the suite makes the comparison with the last
+release that the pull request's `nish-cmp` job makes anyway. It then runs the
 steps those sections need, from their scripts in `ci.yml`. On success it
 adds one trailer to the commit:
 
@@ -635,7 +638,9 @@ Checked-Locally: v1 tree=<git tree of the commit> node=<major> tests=all rest=<n
 
 `rest` names every section that skipped something, for a tool the machine lacks
 or another Node version. The command prints each one with its reason, so the
-missing tool can be installed and the run repeated. A step that looks for one
+missing tool can be installed and the run repeated. A skip the `test` job makes
+too (`CI_SKIPS` in the script) names nothing, since running its section there
+would skip the same. A step that looks for one
 section's lines and does not find them here, as `The AVX2 path ran` does, puts
 that section in `rest` too. A failed check, any other failed step, or a skip no
 section answers for writes no receipt. Exit 0 is a receipt written or none
