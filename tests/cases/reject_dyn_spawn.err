@@ -1,0 +1,1 @@
+`spawn` hands `work` an argument of type Dyn<Shape>, which lives in the spawner's region

@@ -26,6 +26,7 @@ import { emitIndex, emitNumberFromI64, emitOffset, emitRangeCheck, loadData, loa
 import { emitConversion, emitFfiNullTest, emitPanicTail, panicTailCallees } from "./builtins"
 import { loadField, structInfoOf } from "./classes"
 import { referenceTag } from "../features/fnrefs/emit"
+import { emitDynEquality } from "../features/dyn/emit"
 import { templateParts } from "./util"
 import { IRBlock, IRModule } from "./ir"
 import { INDEX_OF_ANY_KERNEL, REGEX_SCAN_KERNEL } from "../features/simd/kernels"
@@ -1148,6 +1149,9 @@ export const emitStrictEquality = (emitter: Emitter, expr: Node): string => {
       `call zeroext i1 ${emitter.useRuntime("nish_str_eq")}(i8* ${lhs}, i8* ${rhs})`
     )
     return negate ? emitter.fn.emitValue(`xor i1 ${eq}, true`) : eq
+  }
+  if (emitter.table.hasDyn && emitter.table.isDyn(type)) {
+    return emitDynEquality(emitter, type, lhs, rhs, negate)
   }
   // `T | null` compares against the literal `null` by pointer; the checker
   // allows nothing else.

@@ -37,7 +37,7 @@ import {
   resolveType,
 } from "./annotations"
 import { LANGUAGE } from "../driver/branding"
-import { rejectStoredMask } from "../features/simd/simd"
+import { rejectStored } from "../features/dyn/refuse"
 import { rejectForeignPointer } from "./annotations"
 import { rejectHandleArgument } from "../features/handles/handles"
 import { CheckContext } from "./context"
@@ -1285,7 +1285,7 @@ const instantiateStructHere = (
     if (rejectOpaque(site.asker, arg, `a type argument of \`${template.sourceName}\``, at)) {
       return null
     }
-    if (rejectStoredMask(site.asker, arg, `a type argument of \`${template.sourceName}\``, at)) {
+    if (rejectStored(site.asker, arg, `a type argument of \`${template.sourceName}\``, at)) {
       return null
     }
     if (rejectHandleArgument(site.asker, arg, at)) {
@@ -1601,7 +1601,7 @@ const instantiateHere = (
     if (rejectOpaque(site.asker, arg, `a type argument of \`${template.sourceName}\``, at)) {
       return null
     }
-    if (rejectStoredMask(site.asker, arg, `a type argument of \`${template.sourceName}\``, at)) {
+    if (rejectStored(site.asker, arg, `a type argument of \`${template.sourceName}\``, at)) {
       return null
     }
     if (rejectHandleArgument(site.asker, arg, at)) {
