@@ -9616,7 +9616,10 @@ export const stdJsonRecoverSections = async () => {
         const fetches = (name, want) => {
           const r = spawnSync(
             exe,
-            [...ports.map((port) => `https://localhost:${port}/`), ...authorities.map((ca) => file(`${ca}.pem`))],
+            [
+              ...ports.map((port) => `https://localhost:${port}/`),
+              ...authorities.map((ca) => file(`${ca}.pem`)),
+            ],
             options
           )
           check(`keychain-roots: ${name}`, r.status === 0 && r.stdout === `${want.join("\n")}\n`, shown(r))
@@ -9646,7 +9649,12 @@ export const stdJsonRecoverSections = async () => {
 
         const denied = trust("bad", "deny")
         check("keychain-roots: security denies one of them", denied.status === 0, shown(denied))
-        fetches("a root the admin settings deny is not, and the other still is", [answered, refused, "kept", "dropped"])
+        fetches("a root the admin settings deny is not, and the other still is", [
+          answered,
+          refused,
+          "kept",
+          "dropped",
+        ])
 
         const removed = sudo(["remove-trusted-cert", "-d", file("good.pem")])
         check("keychain-roots: security removes the other's setting", removed.status === 0, shown(removed))

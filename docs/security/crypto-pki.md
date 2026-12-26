@@ -153,9 +153,11 @@ record for a certificate they trust or deny for TLS: a kind byte (0 trusted, 1
 denied), a three-byte big-endian length, and the DER. In the admin and user
 domains, a certificate whose settings neither trust nor deny it for TLS gets no
 record. In the system domain it is a trusted one, because macOS falls back
-there to the anchor it ships. A denied root is dropped wherever it was found,
-the files included. `PKI_ROOTS_SYSTEM_STORE` is in `sources` when the settings
-trust or deny any certificate.
+there to the anchor it ships.
+
+A denied root is dropped wherever it was found, the files included.
+`PKI_ROOTS_SYSTEM_STORE` is in `sources` when the settings trust or deny any
+certificate.
 
 The unit and Apple's Security and CoreFoundation frameworks are linked into
 every macOS program that imports `nish/crypto/pki-roots`, even one that calls
@@ -420,14 +422,16 @@ its own, and the "records:" checks of `crypto_pki_roots_denied` cut its list
 short. A store large enough to reach the caps cannot be built under Wine or on
 a CI runner in a test's time, and the windows section builds no FIFO or device to name.
 
-### PKI-R7 (Low, fixed): the macOS Keychain's trust settings are read
+### PKI-R7 (Low): the macOS Keychain is not read
+
+Fixed by WP75 S2.
 
 **Before.** On macOS the loader read one file, `/etc/ssl/cert.pem`, a static
 snapshot shipped with the OS. A root that an administrator, a configuration
 profile or a user had trusted in the Keychain was refused, and a root one of
 them had denied was still trusted.
 
-**After** (WP75 S2). With neither `SSL_CERT_FILE` nor `SSL_CERT_DIR` set, the
+**After.** With neither `SSL_CERT_FILE` nor `SSL_CERT_DIR` set, the
 loader reads the file and then the system, admin and user trust settings,
 through `nishpki_trust_read` ("Where the roots come from" above). A root they
 trust for TLS is added, and a root any of them denies is left out even when
