@@ -391,7 +391,8 @@ const patternSize = (p: string): i32 => {
       while (i < n && unitAt(p, i) !== 93) {
         i = addSizes(i, unitAt(p, i) === 92 ? 2 : 1)
       }
-      last = addSizes(1, below(i - from + 1) / 16)
+      const width: i32 = from >= 0 && i > from ? i - from : 0
+      last = addSizes(1, width / 16)
       total = addSizes(total, last)
       i = addSizes(i, 1)
     } else {
@@ -514,7 +515,7 @@ const isHuge = (doc: JsonDocument, x: i32): boolean => {
   while (unitAt(text, i) === 48) {
     i = addSizes(i, 1)
   }
-  const places: i32 = i < n ? n - i : 0
+  const places: i32 = i >= 0 && i < n ? n - i : 0
   let past: boolean = places > 16 || unitAt(text, i) !== 49
   for (let k: i32 = addSizes(i, 1); k < n && !past; k++) {
     past = unitAt(text, k) !== 48
@@ -551,11 +552,11 @@ const measure = (doc: JsonDocument, v: JsonValue, most: i32): i32 => {
       }
     }
   }
-  return huge ? 0 - size : size
+  return huge && size > 0 ? 0 - size : size
 }
 
 /** The count in what `measure` answered. */
-const measuredSize = (size: i32): i32 => (size < 0 ? 0 - size : size)
+const measuredSize = (size: i32): i32 => (size < 0 ? heldSize(-toI64(size)) : size)
 
 /** One reason a value is invalid, with the fields ajv gives its errors. */
 export class SchemaError {
@@ -1757,7 +1758,8 @@ class JsonSchemaRun {
     s.push(this.reach)
     const tracks: boolean =
       cell(this.t.nodeTracks, node) === 1 || (reach === JSON_SCHEMA_IN_PLACE && this.has(JSON_SCHEMA_TRACK))
-    this.flags = (this.flags & (JSON_SCHEMA_QUIET | JSON_SCHEMA_CHOICE)) | extra | (tracks ? JSON_SCHEMA_TRACK : 0)
+    this.flags =
+      (this.flags & (JSON_SCHEMA_QUIET | JSON_SCHEMA_CHOICE)) | extra | (tracks ? JSON_SCHEMA_TRACK : 0)
     this.reach = reach
     this.start = toI32(this.marks.length)
     this.begin(node, value)
@@ -1807,7 +1809,11 @@ class JsonSchemaRun {
       kind === JSON_SCHEMA_REF ||
       kind === JSON_SCHEMA_DYNAMIC_REF ||
       kind === JSON_SCHEMA_DEPENDENT_SCHEMAS
-    if (reached !== JSON_SCHEMA_IN_PLACE || !this.has(JSON_SCHEMA_TRACK) || !(passed ? kind !== JSON_SCHEMA_NOT : conjunct)) {
+    if (
+      reached !== JSON_SCHEMA_IN_PLACE ||
+      !this.has(JSON_SCHEMA_TRACK) ||
+      !(passed ? kind !== JSON_SCHEMA_NOT : conjunct)
+    ) {
       cutTo(this.marks, start)
     }
   }
