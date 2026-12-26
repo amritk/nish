@@ -1,10 +1,11 @@
 // Packs the JSON-Schema-Test-Suite's draft 2020-12 groups, all but the formats
 // tests/json-schema-suite-format packs, into `cases.txt`: the first nineteen
 // files are what the keyword helpers and `nish schema` are held to, and
-// `std/json-schema.ts` is held to every one. It is one group per line, each the upstream JSON with the whitespace between its
-// tokens dropped and nothing else changed: a number keeps its spelling (`1.0`,
-// `1e308`), which JSON.parse would lose. A line is `<file> <group>`; the format
-// is specified in tests/json-schema-suite/README.md.
+// `std/json-schema.ts` is held to every one. It is one group per line, each the
+// upstream JSON with the whitespace between its tokens dropped and nothing else
+// changed: a number keeps its spelling (`1.0`, `1e308`), which JSON.parse would
+// lose. A line is `<file> <group>`; the format is specified in
+// tests/json-schema-suite/README.md.
 //
 //   node tests/json-schema-suite/pack.js            clone the pinned commit (or take the cached one), rewrite cases.txt
 //   node tests/json-schema-suite/pack.js --check    verify cases.txt; nothing is fetched or written
