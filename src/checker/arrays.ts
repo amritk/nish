@@ -22,7 +22,14 @@ import {
   WANT_INFERRED,
 } from "./expressions"
 import { isArrayWriteMethod, storesInlineElements, unwrapParens } from "../codegen/util"
-import { checkGenericCall, genericCallSpelling, indexOfName } from "./generics"
+import {
+  checkGenericCallBound,
+  genericCallSpelling,
+  indexOfName,
+  isContextualLiteral,
+  REDUCE_ACCUMULATOR,
+  reduceAccumulatorText,
+} from "./generics"
 import { checkIndexArgument, isGlobalMapType, mapReadSpelling } from "./members"
 import {
   FLAG_GATHERED,
@@ -56,11 +63,11 @@ import {
 } from "./std-modules"
 import { zeroFilledReferenceMessage } from "../features/fnrefs/fnrefs"
 import { Local, Scope, sourceLocal } from "./symbols"
-import { isNumeric, T_ERROR, T_STRING, T_VOID, TypeTable } from "./types"
+import { isNumeric, T_ERROR, T_F64, T_I32, T_I64, T_STRING, T_VOID, TypeTable } from "./types"
 
 /** The method set, in the order the "supported:" message lists them. */
 const ARRAY_METHODS: string =
-  "push, pop, indexOf, join, set, fill, sort, map, filter, some, every, findIndex, forEach, slice"
+  "push, pop, indexOf, join, set, fill, sort, map, filter, some, every, findIndex, forEach, reduce, slice"
 
 /**
  * `[a, b]`. An empty literal takes its type from context, since there is
@@ -530,12 +537,13 @@ const checkSort = (ctx: CheckContext, call: Node, access: Node, args: Node, scop
     )
     return T_ERROR
   }
-  return checkAsTemplateCall(ctx, call, access, args, SORT_LOCAL, scope)
+  return checkAsTemplateCall(ctx, call, access, args, SORT_LOCAL, scope, "", -1)
 }
 
 /**
  * `xs.m(args)` rewritten in place into the call `template(xs, args)` of the
  * template imported under `local`, and checked as one: `sort` and the `std/array` methods all take this path.
+ * `preset`, where it is not empty, is a type parameter bound to `presetType` beforehand.
  */
 const checkAsTemplateCall = (
   ctx: CheckContext,
@@ -543,7 +551,9 @@ const checkAsTemplateCall = (
   access: Node,
   args: Node,
   local: string,
-  scope: Scope
+  scope: Scope,
+  preset: string,
+  presetType: i32
 ): i32 => {
   const template = ctx.template(local)
   if (template === null) {
@@ -569,7 +579,7 @@ const checkAsTemplateCall = (
   // again after checking: escape analysis reads from them where the receiver
   // goes, and most of these templates can hand it, or its elements, back.
   ctx.program.gathered = true
-  return checkGenericCall(ctx, call, template, scope)
+  return checkGenericCallBound(ctx, call, template, scope, preset, presetType)
 }
 
 /**
@@ -597,7 +607,7 @@ const callbackArity = (ctx: CheckContext, arg: Node, scope: Scope): i32 => {
  * an instantiation that calls it directly. JavaScript passes a third
  * argument, the array; Nish passes none, and a callback that asks for it is
  * refused, since the receiver is already in hand. `thisArg` is refused as a
- * second argument.
+ * second argument. `reduce` has rules of its own (`checkReduce`).
  */
 const checkCallbackMethod = (ctx: CheckContext, call: Node, access: Node, args: Node, scope: Scope): i32 => {
   const name = access.text
@@ -619,7 +629,80 @@ const checkCallbackMethod = (ctx: CheckContext, call: Node, access: Node, args: 
     access,
     args,
     arrayMethodLocal(arrayMethodTemplate(name, pick)),
-    scope
+    scope,
+    "",
+    -1
+  )
+}
+
+/** What a first value of `reduce` that is no number or boolean by its spelling alone is called, or `""`. */
+const builtInitialValue = (init: Node): string => {
+  if (init.kind === NodeKind.Array) {
+    return "an array"
+  }
+  if (init.kind === NodeKind.Object) {
+    return "an object"
+  }
+  return init.kind === NodeKind.String || init.kind === NodeKind.Template ? "`string`" : ""
+}
+
+/**
+ * `xs.reduce(f, init)`: a call of `std/array.ts`'s `reduce`, or of
+ * `reduceIndexed` when `f` takes the index too. The accumulator has the type
+ * of `init`, and `reduceAccumulatorText` refuses one that is not a number
+ * or a boolean. A bare literal has no type of its own: it takes the element
+ * type of an `f64`, `i32` or `i64` array, so `xs.reduce((a, x) => a + x, 0)`
+ * is the sum of any of them, and the number mode's type over every other
+ * array. A narrow or unsigned element type is not taken, since a sum in it
+ * would wrap where Node's does not.
+ *
+ * `reduce` with no `init` is refused: JavaScript throws on an empty array
+ * then, and nothing here could answer for it.
+ */
+const checkReduce = (
+  ctx: CheckContext,
+  call: Node,
+  access: Node,
+  args: Node,
+  receiver: i32,
+  scope: Scope
+): i32 => {
+  if (args.children.length === 1) {
+    ctx.error(
+      call,
+      "`reduce` needs a second argument, the accumulator's first value: without one JavaScript starts from element 0 and throws on an empty array; pass the value an empty array should answer, `xs.reduce(f, 0)`"
+    )
+    return T_ERROR
+  }
+  if (!checkBuiltinArity(ctx, call, "reduce", args, 2)) {
+    return T_ERROR
+  }
+  const arity = callbackArity(ctx, args.children[0], scope)
+  if (arity > 3) {
+    ctx.error(
+      args.children[0],
+      `The callback of \`reduce\` takes ${arity} parameters, and Nish passes at most three, the accumulator, the element and its index: JavaScript's fourth, the array itself, is the receiver the call already names, so read that instead`
+    )
+    return T_ERROR
+  }
+  const init = args.children[1]
+  const built = builtInitialValue(unwrapParens(init))
+  if (built.length > 0) {
+    ctx.error(init, reduceAccumulatorText(built))
+    return T_ERROR
+  }
+  const elem = ctx.table.refOf(receiver)
+  const adopts = isContextualLiteral(init) && (elem === T_F64 || elem === T_I32 || elem === T_I64)
+  const template = arrayMethodTemplate("reduce", arity === 3 ? 1 : 0)
+  return checkAsTemplateCall(
+    ctx,
+    call,
+    access,
+    args,
+    arrayMethodLocal(template),
+    scope,
+    adopts ? REDUCE_ACCUMULATOR : "",
+    elem
   )
 }
 
@@ -657,7 +740,7 @@ export const checkCollectionForEach = (
   if (isMap) {
     template = arity === 2 ? FOR_EACH_ENTRY : FOR_EACH_VALUE
   }
-  return checkAsTemplateCall(ctx, call, access, args, collectionForEachLocal(template), scope)
+  return checkAsTemplateCall(ctx, call, access, args, collectionForEachLocal(template), scope, "", -1)
 }
 
 /**
@@ -677,7 +760,9 @@ const checkArraySlice = (ctx: CheckContext, call: Node, access: Node, args: Node
     access,
     args,
     arrayMethodLocal(arrayMethodTemplate("slice", count)),
-    scope
+    scope,
+    "",
+    -1
   )
 }
 
@@ -706,6 +791,9 @@ export const checkArrayMethod = (
   if (name === "slice") {
     return checkArraySlice(ctx, call, access, args, scope)
   }
+  if (name === "reduce") {
+    return checkReduce(ctx, call, access, args, receiver, scope)
+  }
   if (arrayMethodTemplateCount(name) > 0) {
     return checkCallbackMethod(ctx, call, access, args, scope)
   }
@@ -713,6 +801,13 @@ export const checkArrayMethod = (
     ctx.errorAtProperty(
       access,
       "`find` is not supported: TypeScript types its answer `T | undefined`, and Nish has no `undefined`, so a test of it would pass `tsc` and mean something else under Node; use `findIndex` and index the array, `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }`"
+    )
+    return T_ERROR
+  }
+  if (name === "reduceRight" || name === "findLast" || name === "findLastIndex") {
+    ctx.errorAtProperty(
+      access,
+      `\`${name}\` walks the array from its last element, and no array method of Nish does: write the loop that counts down, \`for (let i = xs.length - 1; i >= 0; i--) { ... xs[i] ... }\``
     )
     return T_ERROR
   }

@@ -4697,6 +4697,7 @@ const mentionsArrayMethod = (text: string): boolean =>
   text.indexOf("every") >= 0 ||
   text.indexOf("findIndex") >= 0 ||
   text.indexOf("forEach") >= 0 ||
+  text.indexOf("reduce") >= 0 ||
   text.indexOf("slice") >= 0
 
 /** The names of the `.map(...)`-like calls under `node` that `std/array.ts` answers (`importArrayMethods`). */

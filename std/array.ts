@@ -10,16 +10,16 @@
  *     };
  *
  * **A program does not need to import this module.** A `.map(...)`,
- * `.filter(...)`, `.some(...)`, `.every(...)`, `.findIndex(...)`,
- * `.forEach(...)` or `.slice(...)` call on an array is what loads it (the checker's
+ * `.filter(...)`, `.some(...)`, `.every(...)`, `.findIndex(...)`, `.forEach(...)`,
+ * `.reduce(...)` or `.slice(...)` call on an array is what loads it (the checker's
  * `importArrayMethods`), and the checker routes the call to the template here
  * that matches it: `xs.map(f)` is `map(xs, f)` when `f` takes one parameter
  * and `mapIndexed(xs, f)` when it takes two. `f` is a compile-time function
  * parameter, so each callback is an instantiation of its own whose body calls
  * it directly — there is no function pointer, and importing a template here
  * by name and calling it gives the same code as the method. Under Node,
- * `--emit-ts` leaves `map`, `filter`, `some`, `every`, `findIndex` and
- * `forEach` as the
+ * `--emit-ts` leaves `map`, `filter`, `some`, `every`, `findIndex`,
+ * `forEach` and `reduce` as the
  * platform's own `Array.prototype` methods, writes `slice` as the runtime's
  * checked `sliceArray`, and copies an answer that holds records inline with
  * `copyRecords`, so nothing here runs there.
@@ -363,4 +363,50 @@ export const grow = <T>(xs: T[], n: i32): T[] => {
     }
   }
   return xs
+}
+
+/**
+ * One value made from every element of `xs`: what `xs.reduce(f, init)`
+ * compiles to when `f` takes the accumulator and the element. An `xs` with no
+ * elements answers `init`.
+ *
+ * The accumulator is a number or a boolean, of the type `init` has, and any
+ * other type is refused. This loop adds no check of its own: an overflow is
+ * whatever the arithmetic inside `f` does, so a sum that may not fit an `i32`
+ * folds from an `f64` or `i64` first value.
+ *
+ * @param xs the array read; it is not changed.
+ * @param f called once per element, in order, with what the call before it answered.
+ * @param init the accumulator of the first call.
+ * @returns what the last call of `f` answered.
+ */
+export const reduce = <T, A>(xs: readonly T[], f: (acc: A, x: T) => A, init: A): A => {
+  let acc = init
+  const n = xs.length
+  for (let i: number = 0; i < n && i < xs.length; i++) {
+    acc = f(acc, xs[i])
+  }
+  return acc
+}
+
+/**
+ * `reduce` for a callback that takes the index too: what `xs.reduce(f, init)`
+ * compiles to when `f` takes three parameters.
+ *
+ * @param xs the array read; it is not changed.
+ * @param f called once per element, in order, with what the call before it answered, the element and its index.
+ * @param init the accumulator of the first call.
+ * @returns what the last call of `f` answered.
+ */
+export const reduceIndexed = <T, A>(
+  xs: readonly T[],
+  f: (acc: A, x: T, i: number) => A,
+  init: A
+): A => {
+  let acc = init
+  const n = xs.length
+  for (let i: number = 0; i < n && i < xs.length; i++) {
+    acc = f(acc, xs[i], i)
+  }
+  return acc
 }

@@ -40,6 +40,7 @@ import {
   captureOuter,
   checkGenericCall,
   outerFunctionMessage,
+  reduceStartHint,
   refuseOnce,
   regionOuterFunction,
   thisCaptureMessageFor,
@@ -1954,7 +1955,7 @@ const checkOperator = (
       const hint =
         left === T_STRING || right === T_STRING
           ? " (no implicit string conversion; use a template literal)"
-          : ""
+          : reduceStartHint(ctx, left, right)
       return ctx.errorType(
         expr,
         `Operator \`+\` requires two operands of the same numeric type or two strings, got ${ctx.table.typeName(left)} and ${ctx.table.typeName(right)}${hint}`
