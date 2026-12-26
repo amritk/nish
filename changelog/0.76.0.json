@@ -1,0 +1,1767 @@
+{
+  "version": "0.76.0",
+  "date": "2026-12-26",
+  "tag": "v0.76.0",
+  "range": {
+    "from": "v0.75.0",
+    "to": "3ee5fca41"
+  },
+  "entries": [
+    {
+      "id": "wp111-s16-udpsendbatch-takes-an-ecn-mark-a",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": true,
+      "title": "WP111 S16 — udpSendBatch takes an ECN mark a message, and Http3Server batches its sends",
+      "body": "Http3Server hands the kernel the datagrams of every connection's flush\ntogether, up to eight messages a system call, each with its own ECN mark. When\nthe kernel refuses one, the server goes on message by message, so a refused\naddress costs only its own datagram.\n\nBREAKING CHANGE: udpSendBatch takes a new argument, ecns, between segs and\ncount: one mark a message, 0 for none. A call that marks nothing passes an\narray of zeros. macOS and Windows refuse a marked batch with Err(95) before\nsending any of it, as they do a segmented one.\n\nA new guide page shows a fixed-tick datagram server. The other ways to\nreceive, wake and size buffers that were raced did not win and are recorded\nin the benchmark's README.\n\nMeasured: median input to answer 8 to 14 % faster at 48 to 128 clients, on 4 cores of a 2.30 GHz Xeon over loopback; p99 tick lateness at 128 clients did not move\nRefs: bench/realtime/README.md, docs/guide/using-nish/datagram-server.md, docs/security/http3.md\nTests: tests/cases/net_udp_batch, tests/cases/net_udp_batch_gso, tests/link/net_http3_server\nVerified: two adversarial review rounds, CI green\n\nFixes #3818",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "efa6a13"
+      ],
+      "pr": 3949,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "wp78-s2-the-other-macos-architecture-on-a",
+      "type": "feat",
+      "scope": "cli",
+      "breaking": false,
+      "title": "WP78 S2 — the other macOS architecture on a macOS host",
+      "body": "On a Mac, `nish --link --target x86_64-apple-darwin` or `aarch64-apple-darwin` now builds a Mach-O binary for that architecture, against the SDK `xcrun --show-sdk-path` names. Before this, a macOS `--target` on a Mac was treated as a native link, so asking for the other architecture did not link for it. One SDK holds both architectures, so there is no sysroot to name, and two builds join into one universal binary with `lipo -create`.\n\n`scripts/build.sh` refuses, before any compile, a host that is not macOS, a `--sysroot`, a missing SDK, and `--cpu x86-64-v3` for an ARM triple.\n\nThe new `cross-macos` CI job links one SQLite program for each architecture and asks `lipo` what it holds. It is a release check: it runs on the Release PR, on the release and with `ci:full`, not for the code an ordinary pull request changes.\n\nFixes #2091\nRefs: docs/guide/using-nish/cross-compiling.md\nTests: tests/run.js cross_link, tests/run.js ci-scope\nVerified: pr-adversary 2 rounds and 3 delta passes, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "dc4319b"
+      ],
+      "pr": 3961,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "number-the-differing-line-in-std-testing-s",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "number the differing line in std/testing's eqLines as an f64",
+      "body": "`Suite.eqLines` threw `TypeError: Cannot mix BigInt and other types` under Node's prelude instead of reporting the line that differs: it numbered the line as an `i64`, which is a BigInt there. The number is now an `f64`, which holds every `i32` index and its successor exactly, so Node and the native build print the same report.\n\nThe cost paragraph of `std/net/sse.ts` now says when `lastEventId` allocates: a string when it answers an id, nothing on null.\n\nRefs: #3926, #3747\nTests: tests/run.js std_testing_node\nVerified: pr-adversary 1 round and 2 delta passes, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "12f1323"
+      ],
+      "pr": 3951,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "wp70-s2-jsonc-parser-s-recovery-as-stoplight",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP70 S2 — jsonc-parser's recovery, as @stoplight/json drives it",
+      "body": "nish/json-recover reads a JSON text the strict parser refuses. It reports every\nsyntax error and repeated key with its range, and builds the tree of what could\nbe read in a JsonDocument. Its answers are jsonc-parser 2.2.1's, as\n@stoplight/json 3.21.7 drives it for Spectral. It is a module of its own:\nJsonTokenizer and JsonDocument.parse are unchanged, and a valid document pays\nnothing.\n\nIt differs from Spectral on purpose in four places: nesting stops at maxDepth,\n64 at most, with an error; a repeated key keeps its first place with the last\nvalue; an unclosed comment ends with the text; and members after a key with no\nvalue stay in the object the text puts them in.\n\nMeasured: 42,119,165 instructions for std-json-recover, a new row; 1,000 reads of a 182,001-byte text with one reader peak at 13,292 KB resident\nRefs: docs/wp70-linter-surface.md, docs/security/json.md\nTests: tests/link/std_json_recover, tests/json-recover\nVerified: pr-adversary 3 rounds, CI green\n\nFixes #2041",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "621f70b"
+      ],
+      "pr": 3953,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "wp111-s5-shadow-maps-and-an-antialiased-pass",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP111 S5 — shadow maps and an antialiased pass straight into the window",
+      "body": "A nish/gfx 3D program can draw its frame into the window's own texture, with\nfour samples and no scene copy, and shade it with a shadow map.\n\nA depth target declared sampled is bound with gfxBindDepth and read through a\ncomparison sampler. app.windowSamples, app.windowDepth and app.windowSrgb\nconfigure the window; a program then opens gfxPass(GFX_TARGET_WINDOW, ...) with\nshaders of format GFX_FORMAT_WINDOW. The runner owns the multisampled colour\nand depth, resolves them at the end of the last window pass and keeps neither.\nSprites and the overlay go on top in one more pass, and with none of them\ntheir buffers are not written. A frame that breaks a rule is marked not ready\nand drawn through the scene path; a window option that is not known makes\nrunApp answer 1.\n\nA window frame runs at scale 1, because dynamic resolution needs the upscale.\n\nMeasured: nish-gfx.c .text 24,611 to 28,499 bytes at clang -O2; page-gfx.mjs 23,133 to 24,958 bytes as page-sizes measures it\nRefs: docs/guide/using-nish/gfx-games.md, docs/security/gfx.md\nTests: tests/gfx/checks/shadow.js, tests/gfx/triangle.c\nVerified: two adversarial review rounds, CI green\n\nFixes #3793",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ba916c2"
+      ],
+      "pr": 3957,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "wp97-s6-the-nish-store-with-react-vue",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "WP97 S6 — the Nish store, with React, Vue and Solid bindings",
+      "body": "A wasm entry that nish/vite loads can now be a store: a component re-renders\nwhen a Nish call changes the state it shows. An entry opts in through the\nplugin's `store` option, which names the exports that only read (`readOnly`);\nevery other export call moves the store's version and tells its subscribers.\nAn entry outside the option generates the same module as before.\n\nSvelte reads the store directly with `derived`. nish/react and nish/vue\n(`useNish`) and nish/solid (`createNish`, Solid 1 and 2) are small bindings\nover the same contract, and each framework is an optional peer. A `read` that\ncalls a write throws.\n\nThe store has its own guide page. The interop page also states a limit\nnish/vite already had: it cannot build an entry of several Nish files.\n\nbiome.json turns the React lint domain off outside bench/vite-route, because\ndeclaring react as a peer turns those rules on for the whole repository.\n\nRefs: docs/wp97-web-frameworks.md, docs/guide/using-nish/store.md\nTests: node tests/run.js web_store\nVerified: pr-adversary 6 rounds, CI green\n\nFixes #2722",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "9c78b43"
+      ],
+      "pr": 3960,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "name-the-store-in-its-guide-page-s",
+      "type": "docs",
+      "scope": "interop",
+      "breaking": false,
+      "title": "name the store in its guide page's title",
+      "body": "The guide page for the Nish store was titled \"Sharing a module's state with a page\", so a reader scanning the site's menu for the store did not find it. It is now \"The Nish store: sharing state with a page\": the page's heading, its sidebar, tab and social titles, and the links to it from the guide index and the interop page. The page also opens with a sentence that names the store.\n\nThe file name and the route `/using-nish/store` are unchanged.\n\nRefs: docs/guide/using-nish/store.md\nTests: node docs/check-links.mjs, node tests/run.js guide\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "994e4f1"
+      ],
+      "pr": 4007,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "declare-every-program-main-moves-past-0-75",
+      "type": "test",
+      "scope": "self",
+      "breaking": false,
+      "title": "declare every program main moves past 0.75.0 in nish-cmp",
+      "body": "## Summary\n\n`nish-cmp` has failed on every pull request since 0.75.0 became the reference. Three changes merged after the `v0.75.0` tag, and each left corpus programs out of `DECLARED`. This declares all 59 files, each under the changelog words of the change that moved it.\n\n#3995 names the first two changes. The third, #3957, showed up only in the job's second pass (`--no-sidecars`), which CI does not reach while the first pass is red.\n\n## Changes\n\nOnly `tests/nish-cmp.js` changes.\n\n| Change | Files | What moved |\n| --- | ---: | --- |\n| #3949, batched HTTP/3 sends | 15 | `Http3Server` grows from 288 to 352 bytes, so the modules and headers that lay it out change: `net_http3_file_date`, `net_http3_file_date_f64`, `net_static_slow_reader` |\n| #3951, `eqLines` counts as an `f64` | 41 | the same three lines of `testing.ll` in each program |\n| #3957, shadow maps and the window pass | 3 | `GFX_APP` grows from 16 slots to 19 in `clock.ll`: `std-ui-app`, `ui_app_events`, `ui_app_frame` |\n\nNo `changelog:` string is new: the entries reuse the three constants already in the file.\n\n**How each file was attributed.** I built the compiler at each commit from the tag to #3957 and compared adjacent pairs over the affected programs. Each file moves at exactly one commit, and the files that moved are exactly the 59 undeclared ones. All three moves are what those changes meant to do.\n\n**Overlap with #3876.** That pull request also declares 32 of these files, the first pass's six for #3949 and 26 for #3951, under the same changelog words. Whichever merges second drops its copies.\n\n## Testing\n\nCompared `main` at `9c78b4372` with 0.75.0, using the commands of CI's `nish-cmp` job:\n\n| Pass | Undeclared before | Undeclared after |\n| --- | ---: | ---: |\n| with sidecars (3270 programs) | 32 | 0 |\n| `--no-sidecars` (the 855 refused by both) | 27 | 0 |\n\nThe job's two fuzz steps agree on 200 of 200 programs each, and the elision lane's soundness run agrees on 1821 of 1821. All of this ran on x86-64 Linux; CI's aarch64 and x86-64 `nish-cmp` rows are both green.\n\n- [x] `npm run check` passes (the ambient type-check of `src/`, `std/` and `tests/nish/`)\n- [x] Every CI `test (…, shard N/9)` row green and undegraded at `fbdd307f0` (no `DEGRADED:` line); skips by shard, 1 to 9: 4, 10, 1, 2, 1, 5, 2, 1, 33, all for tools or privileges the runner lacks\n- [x] `node tests/run.js nish-cmp` passes (20 passed, 0 failed; without a seed, since the full comparison was run directly)\n- [x] `npm run lint` passes, and so do `npm run lint:dead` and `node docs/check-links.mjs`\n\n## Related issues\n\nFixes #3995\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "e669202"
+      ],
+      "pr": 4008,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "the-sandbox-keeps-to-its-documented-rules-for",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "the sandbox keeps to its documented rules for file metadata",
+      "body": "Under `--sandbox`, a program that reaches `process.spawn` and `net` without\n`fs.write` for every directory follows the documented rule for file metadata\nthrough io_uring as well as through ordinary calls. `io_uring_setup` and\n`io_uring_register` answer `EPERM` in that program and in the programs it\nstarts.\n\nA `NET_LISTEN_RING` listener there serves through the fixed set of rings made\nat start, so the number of ring listeners it can open follows `nish.netRings`,\nas it already did without `process.spawn`. A program whose `main` reaches\n`fs.write` for every directory is unchanged.\n\nRefs: docs/guide/using-nish/sandbox.md, docs/security/sandbox.md\nTests: tests/run.js (sandbox), tests/link/sandbox_fixtures/probe.c, tests/link/sandbox_fixtures/ringspawn.ts\nVerified: pr-adversary 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "a2510b0"
+      ],
+      "pr": 3985,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "prepare-the-suite-to-be-split-3987",
+      "type": "test",
+      "breaking": false,
+      "title": "prepare the suite to be split",
+      "body": "`tests/run.js` is about 74,000 lines, and the next change splits it into one file per area under `tests/suite/`. This puts everything that split needs by hand on `main`, so the split itself is only a script's output. No section moves here and no check is removed.\n\n`tests/suite-source.js` gives the suite's files, their text and one ordered list of top-level statements. The checks that read the suite's own source go through it, so they answer the same before and after the split: the shard deal, the verify memo, the hand-built `.ll` paths, the unrouted compiles, the section words, the file listings and the programs `speed-link` requires.\n\n`scripts/split-suite.mjs` writes the split from a table of areas. `--check` compares a checkout with the split of its merge base, and `--adopt <commit>` brings an open branch over the split, refusing any commit that is not exactly the split of its parent.\n\nThe `split-suite` section splits a small suite and a copy of the real one, compares every block and declaration by its text, and fails when a reader of the suite's source collects anything different from the split files. Until the split lands, a top-level block added to `tests/run.js` needs an area in the script's table.\n\nFixes #3966\n\nRefs: .claude/plans/related-ci.plan.md\nTests: node tests/run.js split-suite, speed-link, ci-scope, allow-panics\nVerified: pr-adversary 3+1 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "cb381a4"
+      ],
+      "pr": 3987,
+      "author": "Redis Stasa",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "measure-the-c-runtime-as-native-objects-in",
+      "type": "docs",
+      "scope": "cli",
+      "breaking": false,
+      "title": "measure the C runtime as native objects in a speed link",
+      "body": "The benchmarks page now records what linking the C runtime as native objects\ndoes in the speed profile: alone, with thin LTO, and with lld's\n`--lto-partitions`. Each option links faster at the median, but each makes at\nleast 62 of the 102 counted programs run more instructions, so the shipped\nlink does not change. The section keeps the experimental patch and lists what\nwas not tested. Both READMEs name `--lto-partitions` and say when\n`scripts/build.sh` passes it.",
+      "metrics": [
+        "cold link of net_relay_f64, median of 5: 16.65 s on main, 13.81 s native, 7.37 s native + thin LTO, 10.80 s native + partitions; A-vs-A band 27.2%, so native alone is inside it"
+      ],
+      "refs": [
+        "#915",
+        "docs/BENCHMARKS.md"
+      ],
+      "tests": [],
+      "commits": [
+        "f7b4f89"
+      ],
+      "pr": 3994,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "a-client-level-case-for-each-http-2",
+      "type": "test",
+      "scope": "interop",
+      "breaking": false,
+      "title": "a client-level case for each HTTP/2 frame error it refuses",
+      "body": "Adds a test through the HTTP/2 client itself for each frame error #3982 lists. The client already refused every one of them correctly, so this is tests and the security record's case names only; `std/` is unchanged.\n\n- `tests/link/net_http2_client_errors/checks.ts` (shared by its `_f64` twin): 17 cases, 18 output lines (244 to 262). Each sends one frame that is well formed but for the rule its name gives, and checks the GOAWAY or RST_STREAM the client answers.\n  - PROTOCOL_ERROR: DATA, HEADERS, PRIORITY, RST_STREAM, PUSH_PROMISE and CONTINUATION on stream 0; SETTINGS and GOAWAY on a stream; a MAX_FRAME_SIZE above 2^24 - 1.\n  - FRAME_SIZE_ERROR: a SETTINGS acknowledgement with a payload; a GOAWAY of seven bytes; a WINDOW_UPDATE of three and of five; padded DATA with no pad length; HEADERS too short for its priority; a PUSH_PROMISE too short for its stream.\n  - Stream PROTOCOL_ERROR: a PRIORITY that depends on its own stream, after which the connection goes on.\n- `docs/security/http2-client.md`: the new case names in the \"Protocol errors refused\" table. Its row for malformed frames now says the stream error is for a PRIORITY of the wrong length; one on stream 0 is a connection error, as the client already answered.\n\nEach case was run with its check removed, one removal at a time, in a copy of the tree (i32 mode):\n\n| Check removed | What fails |\n| --- | --- |\n| `http2ParseFrame`, PRIORITY on stream 0 | \"a PRIORITY on stream 0\" |\n| `http2ParseFrame`, SETTINGS on a stream | \"SETTINGS on a stream\" |\n| `http2ParseFrame`, GOAWAY on a stream | \"a GOAWAY on a stream\" |\n| `http2ParseFrame`, SETTINGS acknowledgement length | \"a SETTINGS acknowledgement with a payload\" |\n| `http2ParseFrame`, GOAWAY length | \"a GOAWAY of seven bytes\" |\n| `http2ParseFrame`, WINDOW_UPDATE length, below 4 / above 4 | \"a WINDOW_UPDATE of three bytes\" / \"of five bytes\" |\n| `http2FrameUnpad`, `length < head` | \"padded DATA with no pad length\", \"HEADERS too short for its priority\", \"a PUSH_PROMISE too short for its stream\" |\n| `http2FramePriority`, self-dependency | \"a PRIORITY that depends on its own stream\" (and the existing \"a stream that depends on itself\") |\n| `http2SettingError`, MAX_FRAME_SIZE upper bound | \"a frame size over 2^24 - 1\" |\n\n**Five stream-0 cases do not fail when only the parser's check is removed**, because the client refuses the frame a second time with the same code. They pin the client's answer, not the parser's check alone, and fail once the backstops go too:\n\n| Case | Also removed before it fails |\n| --- | --- |\n| \"DATA on stream 0\" | `isIdle(0)`; the program then stops at this case instead of printing it |\n| \"HEADERS on stream 0\", \"a CONTINUATION on stream 0\" | `handleContinuation`'s no-block check and `isIdle(0)` |\n| \"a RST_STREAM on stream 0\" | `isIdle(0)` |\n| \"a PUSH_PROMISE on stream 0\" | `handleFrame`'s refusal of every push |\n\nFixes #3982",
+      "metrics": [],
+      "refs": [
+        "docs/security/http2-client.md"
+      ],
+      "tests": [
+        "node tests/run.js net_http2_client_errors"
+      ],
+      "commits": [
+        "f214a95"
+      ],
+      "pr": 4006,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "add-the-callback-and-array-global-stage-to",
+      "type": "docs",
+      "scope": "interop",
+      "breaking": false,
+      "title": "add the callback and array-global stage to the WP99 plan",
+      "body": "The WP99 plan now matches the decisions made on 2026-12-24. It gains one stage, S25, which gives `nish c-import` the callback parameters and C array globals that S13 needs and no other stage binds. S8 and S9 are narrowed to what their pull requests build, and every stage names what it owns and what it merges after.",
+      "metrics": [],
+      "refs": [
+        "#2790",
+        "#4012"
+      ],
+      "tests": [
+        "none",
+        "plan and design note only"
+      ],
+      "commits": [
+        "c9b7423"
+      ],
+      "pr": 4013,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "correct-the-instruction-files-and-the-attribution-hook",
+      "type": "fix",
+      "scope": "hooks",
+      "breaking": false,
+      "title": "correct the instruction files and the attribution hook",
+      "body": "The attribution hook now reads a commit's message file in more of the shell forms that name one: before shell syntax, with an escaped space or a quoted part, through `..` out of a directory the same command makes, and when another argument names a git command. Five sentences in the instruction files that pointed to the wrong place or were false are corrected, among them the rule for when a runtime unit's ceiling moves.\n\nFixes #3826",
+      "metrics": [],
+      "refs": [
+        "#3768",
+        "#3755"
+      ],
+      "tests": [
+        ".claude/hooks/no-attribution.test.mjs"
+      ],
+      "commits": [
+        "16b90dc"
+      ],
+      "pr": 3770,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "cover-the-content-decoder-s-untested-paths-3945",
+      "type": "test",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "cover the content decoder's untested paths",
+      "body": "The content decoder behind `fetchSync` and the async `fetch` had paths no check reached. `net_http_fetch` and `net_fetch_async_coding` now cover malformed gzip headers and trailers, two codings in two `Content-Encoding` fields, a preset dictionary, `HEAD`, a negative `maxBodyBytes`, and a gzip header on each side of the 16,384-byte limit. No check found a fault, and `std/net/fetch.ts` is unchanged.\n\nThe bomb checks now measure the arena inside one reserved chunk, so each fails when refusing a decompression bomb keeps more memory than the figure measured on Linux x64. `docs/security/fetch.md` now says which client each check covers and that neither clamp has an observable effect. The HTTP client guide states the gzip header limit and its error, `HTTP_E_PROTOCOL`.\n\nRefs: #3926, #3747\nTests: tests/link/net_http_fetch, tests/link/net_fetch_async_coding\nVerified: pr-adversary 4 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "e1a5245"
+      ],
+      "pr": 3945,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "publish-nishlang-com-on-every-merge-to-main",
+      "type": "docs",
+      "scope": "cli",
+      "breaking": false,
+      "title": "publish nishlang.com on every merge to main",
+      "body": "`publishOnMerge` in `scalar.config.json` now controls publishing, instead of a\ntoggle in the Scalar dashboard. Every merge to `main` goes live, pages about\nunreleased features included.\n\nThe Demos route also named its target with `to`, which a sidebar link does not\ntake: it is `url`. `scalar project check-config` refused the whole file for it.",
+      "metrics": [],
+      "refs": [
+        "docs/README.md#writing-a-guide-page"
+      ],
+      "tests": [],
+      "commits": [
+        "ee1577f"
+      ],
+      "pr": 4015,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "wp111-s6-what-a-frame-and-a-start",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP111 S6 — what a frame and a start cost in the page runtime",
+      "body": "A nish/gfx page makes less garbage a frame, spends less time replaying a\nframe, and shows its first frame a little sooner.\n\nThe replay makes its pass descriptor, attachments, clear colours, submit list\nand dynamic offsets once, and sets every field of them for each pass, so no\nstate of another pass or of a destroyed texture stays.\n\nstartGfx asks for the adapter and device before it fetches the module, with\npowerPreference: \"high-performance\" unless the page says otherwise, and starts\nevery pipeline before it waits for any. An adapter or device that arrives\nafter a failed load or a close is destroyed.\n\nThe bench scene culls four boxes at a time with nish:simd. The page downloads\nmore than before, and garbage a frame is still over its 64 B budget: what is\nleft is in the frame loop. Nothing here was timed on a GPU; Chromium drew in\nsoftware.\n\nMeasured: garbage a frame 2985 to 559.6 B; encoding a frame 315 to 295 us (bands 5, 0) and 307.5 to 290 us (bands 5, 5), with a third run in a slow spell inside its band; time to first frame 584.4 to 575.9 ms (bands 7.78, 2.06), one run of three inside its band; first-paint download 85.55 to 87.88 kB\nRefs: bench/realtime/README.md, docs/wp111-realtime-3d-pages.md\nTests: tests/gfx/window-run.mjs, tests/gfx/start-asked.mjs, bench/realtime/garbage.mjs\nVerified: three adversarial review rounds, CI green\n\nFixes #3794",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "2417a24"
+      ],
+      "pr": 3991,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "wp108-measure-a-language-server-in-nish-and",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "WP108 — measure a language server in Nish and plan its gaps",
+      "body": "A probe under `bench/wp108-language-server` holds 200 files, each with a syntax\ntree, symbols and imports, and loops on edits and queries. With two regions a\nfile its memory stays level at about 54 MB over 40,000 edits. The same program\nin the arena grows by 0.73 MB an edit. So a language server is practical today,\nwith workarounds.\n\nThe note ranks what got in the way: one region a file, the natural design,\nholds 27 times the memory of a region a lifetime; closures that cross modules\nhit compiler bugs; and the ordinary string copies do not count as copies inside a region.\nThe plan answers with a guide page and a soak test, bug fixes, a clearer\ndiagnostic, and one checker change that waits for a decision.\n\nNo API change, and no IR moves.",
+      "metrics": [
+        "37.8 MB against 674.7 MB resident after 1,000 edits, 5 rounds, no spread"
+      ],
+      "refs": [
+        "docs/wp108-language-server-memory.md"
+      ],
+      "tests": [
+        "bench/wp108-language-server/refusals.mjs"
+      ],
+      "commits": [
+        "b379809"
+      ],
+      "pr": 3706,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "pq-signatures-m1-ml-dsa-65-verify-in",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "PQ signatures M1 — ML-DSA-65 verify in std/crypto/mldsa",
+      "body": "nish/crypto/mldsa answers whether a pure ML-DSA-65 signature (FIPS 204) is\nvalid: mldsa65Verify(pub, msg, ctx, sig). A malformed key, signature or context\nanswers false, never a panic. The context has no default, so a caller that has\nnone writes []. This is stage M1 of the PQ signatures package; X.509 and JWT\nwill call it.\n\nThe module is written from the standard over nish/crypto/sha3, and every index,\noverflow and divide site is proven, so a --deny-panics caller can use it. Key\ngeneration, signing, ML-DSA-44 and -87, HashML-DSA and the external-mu\ninterface are out of scope. A caller cannot free the roughly 8 KB a call\nallocates, which the security record keeps open as MLDSA-5.\n\nThe tests carry 15 of NIST's ACVP cases, with NIST's notice and a statement of\nthe change, and all 210 of C2SP's Wycheproof cases, under Apache-2.0.\n\nMeasured: about 2.1 million instructions per verification of a 64-byte message\nRefs: docs/security/crypto-mldsa.md, specs/fips204-mldsa.md\nTests: tests/link/crypto_mldsa, tests/link/crypto_mldsa_f64, tests/link/crypto_mldsa_proven\n\nFixes #3897\nPart of #3910",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "7a53b75"
+      ],
+      "pr": 3958,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "say-which-classes-keep-their-name-in-the",
+      "type": "docs",
+      "scope": "interop",
+      "breaking": false,
+      "title": "say which classes keep their name in the C header",
+      "body": "Only an exported class or interface has a stable name in the C header. The header renames a private one's struct when another file of the program declares a class or interface of the same name, so C code that names a private class can stop compiling when an unrelated file changes. The guide's C section now says so, and says to export any class or interface the C code uses.\n\nThe contributor docs named the wrong command for the ratchet on unproven indexes in src/. It runs in `node tests/run.js selfhost`, not in `node tests/run.js performance`, so a new NL9007 in src/ passed the documented local run and failed in CI. Every place that made the claim now names `selfhost`.\n\nRefs: docs/guide/using-nish/interop.md, .claude/selfhost.md\nTests: node tests/run.js guide, node docs/check-links.mjs\n\n\nFixes #3999\nFixes #3998",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "a0d6f67"
+      ],
+      "pr": 4009,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "tls-certificate-jwt-and-postgres-checks-follow-their",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "TLS, certificate, JWT and Postgres checks follow their documented rules",
+      "body": "TLS, certificate, JWT and Postgres checks follow their documented rules.\n\n- A TLS server reads at most four of the identities a resuming client offers\n  (`TLS_SERVER_MAX_IDENTITIES`). A longer offer gets a full handshake.\n- A certificate path fails with `PKI_ERR_NAME_CONSTRAINTS` when the base of a\n  DNS name constraint is not a well-formed name.\n- `verifyString` and `verify` on a JWT verifier clear the claims of the\n  previous token first, and leave none after a refused one.\n- A Postgres connection URL's `sslmode` is read: `require`, `verify-ca` and\n  `verify-full` set `PgTarget.tls`, and an unknown value is refused with\n  `PG_TARGET_BAD_SSLMODE`. The carrier refuses a pool whose settings ask for\n  less than the target does. `std/net/postgres-async.ts` does not read\n  `PgTarget.tls`; its guide section says so.\n\nRefs: docs/guide/using-nish/postgres.md\nTests: tests/link/net_tls_psk_many, tests/link/crypto_pki_dns_constraint, tests/link/crypto_jwt_reuse, tests/link/std_postgres_sslmode\nVerified: pr-adversary 1 round and 1 delta pass, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "25cb0e2"
+      ],
+      "pr": 3963,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "wp62-s5-the-schema-corpus-and-the-guide",
+      "type": "feat",
+      "scope": "cli",
+      "breaking": false,
+      "title": "WP62 S5 — the schema corpus and the guide page",
+      "body": "`nish schema` is now held to four whole schemas as well as to its keyword families, takes `--defs-only` and `--presence`, and has a guide page.\n\n- `--defs-only` writes the classes of `$defs` and none for the root.\n- `--presence` gives each optional property without a `default` a `hasX` field, which says whether the input had it.\n- Keywords beside `oneOf`, `anyOf`, `allOf` or the `$ref` of an `allOf` branch are refused when leaving them out could change what the class accepts. They were dropped in silence. What says nothing more, such as `nullable: false` or an empty `properties`, still generates.\n- A union's tag may have both `const` and `enum`, as Pydantic writes it, when the `enum` holds the `const`.\n- An annotation no comment can carry is a warning that names its pointer. Every warning writes the schema's control characters as escapes, as a refusal does.\n- A map field's `description` and `default` are written as a comment on the field, so `--check` reports a module written before this as different until it is written again.\n- `std/json-typed` can decode a JsonNumber field without --allow-panics: `text()` gives the empty string for a `count` set outside its bytes, where it could panic. A decoded number has the same text as before.\n\nFixes #1971\nFixes #3610\nFixes #3723\n\nRefs: docs/guide/using-nish/schema-classes.md, docs/wp62-json-schema-classes.md\nTests: tests/schema, tests/schema-corpus, tests/link/schema_presence, tests/link/json_constraint_number_no_panic\nVerified: adversarial review 3+1 rounds and a check of each later change, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "af8317e"
+      ],
+      "pr": 3891,
+      "author": "Redis Stasa",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "add-nish-glob-fast-glob-s-and-minimatch",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "add nish/glob, fast-glob's and minimatch's dialects (WP70 S6)",
+      "body": "nish/glob matches paths against the two glob dialects Spectral reads:\nfast-glob 3.2's for document arguments, and minimatch 3's, with matchBase, for\noverrides[].files. globCompile and minimatchCompile compile a pattern once.\nGlob.matches is linear in the path for any pattern and allocates nothing, and\nGlob.viable says whether a directory can hold a match. globExpand and\nglobExpandWithin list the files in readdirSync walk order, deduplicated; they\nreach fs.read only, and end on a symlink cycle.\n\nBraces compile to alternatives and {1..3} to one number test, so neither\nmultiplies the pattern except in the places docs/security/glob.md lists, which\nare capped. A pattern past a cap is a Result error.\n\nNo upstream code was ported. The answers are compared with recorded output of\nthe packages over 898 patterns and 109 pattern lists, and each difference is\nlisted with its reason in tests/glob/known.js.\n\nMeasured: 265,474,336 instructions for std-glob, a new row\nRefs: docs/wp70-linter-surface.md, docs/security/glob.md\nTests: tests/link/std_glob, tests/link/std_glob_caps, tests/glob, tests/fuzz/targets/glob.ts\nVerified: pr-adversary 4 rounds, CI green\n\nFixes #2045",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "a1f795c"
+      ],
+      "pr": 3670,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "wp109-s7-a-faster-json-writer-3989",
+      "type": "perf",
+      "scope": "json",
+      "breaking": false,
+      "title": "WP109 S7 — a faster JSON writer",
+      "body": "`JsonWriter` writes the same bytes in less time. No API, escaping or refusal\nbehaviour changes.\n\n- A string or key with nothing to escape is tested and copied four bytes at a\n  time, and an integer from 0 to 999 is stored without a call.\n- Strings of one or two bytes, and short strings that are mostly escapes, are\n  slower: the plain path is tried first and its work is thrown away when it\n  meets an escape. Eight newlines cost 1.7x the instructions they did.\n\nThe gain on a served request is not established: on the shared machine it was\nmeasured on, two copies of one binary differed by as much as the change did.\n\nMeasured: bench/json-writer, medians of 18 interleaved rounds on 4 vCPUs:\nminified 1.47x (band 3.0%), indented 1.16x (band 2.9%), eight doubles flat.\nThe HTTP Arena /json body takes 19.1% fewer instructions. The timings were\ntaken before the last review fixes; the instruction count was taken again.",
+      "metrics": [],
+      "refs": [
+        "#3764",
+        "docs/security/json.md"
+      ],
+      "tests": [
+        "tests/link/std_json_writer_plain",
+        "tests/link/std_json_writer_arena",
+        "tests/run.js std_json_writer_plain"
+      ],
+      "commits": [
+        "7884630"
+      ],
+      "pr": 3989,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "compare-the-lowest-of-a-few-runs-in",
+      "type": "test",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "compare the lowest of a few runs in the peak-memory checks",
+      "body": "The `fnref` peak-memory checks compared one reading of a program's peak at two\nloop lengths, and one reading can be a whole 128 KB out with no leak, so they\nfailed by chance. Each program is now built once and run five times, on one CPU\nwith address randomisation off, and its lowest reading is compared. The longer\nloop is 100000x the case's own instead of 10000x, so a slower leak shows. The\n128 KB bound has not moved, and nothing is retried after a failure.\n\nTwo programs made to leak go through the same check and must fail it. On a host\nwhose kernel counts pages in steps too large to tell, a control is a counted\nskip.\n\nFixes #3986",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "node tests/run.js fnref"
+      ],
+      "commits": [
+        "f209dd5"
+      ],
+      "pr": 4029,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "grants-follow-the-package-directory-3900",
+      "type": "fix",
+      "scope": "cli",
+      "breaking": false,
+      "title": "grants follow the package directory",
+      "body": "A capability grant (`nish.capabilities.dependencies`) and a link grant\n(`nish.link.dependencies`) are for one package directory: the one the root\npackage resolves the name to. Another package of the same name needs a grant\nof its own, and the error names both directories.\n\n- A dependency is its real directory, so a linked workspace package and a\n  hoisted dependency keep their grants, and the import order does not change\n  which package a module is in.\n- The root's own name for a package picks its grant, whatever name its manifest\n  gives.\n- The reach report has one row per package directory. The lockfile keeps the\n  plain name for the root's own package and writes `name@./path` for another of\n  the same name. A lockfile with one package per name stays valid.\n- A module in no package is charged to each dependency that uses it. Under\n  `--sandbox` the root keeps what only its own calls use.\n\nRefs: docs/guide/using-nish/cli.md\nTests: tests/link/caps_same_name_nested, tests/link/caps_same_name_lock, tests/link/caps_same_name_sandbox, tests/link/link_same_name_nested, node tests/run.js capabilities\nVerified: pr-adversary 5 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "60c46c3"
+      ],
+      "pr": 3900,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "wp109-s11-the-gaps-nobody-has-explained-and",
+      "type": "perf",
+      "scope": "net",
+      "breaking": false,
+      "title": "WP109 S11 — the gaps nobody has explained, and the ties: an HTTP server makes slots and requests when first used",
+      "body": "An HTTP server used to allocate a record for every connection it might ever\nhold, and 65,536 requests, before the first client arrived. It also walked every\nslot once a second, which delayed any request that arrived during the walk. Slot\nrecords and requests are now made when first used and then reused. Limits,\nrefusals and the API do not change.\n\nThe HTTP Arena entry also stops pinning its workers. A worker pinned to a CPU\nthe load generator was using waited for it while other CPUs sat idle. Where the\nserver has CPUs of its own, unpinning gains nothing measurable.\n\nTwo profiles stay open: latency-1m's p99 is 18% and 31% behind the leader in two\ncopies of the same build, with overlapping ranges, and async holds about 280 MiB\nagainst the leader's 106 with no measured cause.\n\nMeasured: medians of 5 interleaved rounds on 4 vCPUs shared with the load\ngenerator, two copies of this build against the previous one. connections-1m\nmemory 892 to 57 MiB, p99 1,632 to 293 and 314 us. limited-conn 1.34x and 1.39x\n(4% between copies), echo-ws-limited 1.30x and 1.40x (8%). baseline's gain is\nnot shown: its copies differ by 20%. Taken before the last merges of main.",
+      "metrics": [],
+      "refs": [
+        "#3764",
+        "docs/security/http-server.md",
+        "docs/wp71-httparena.md"
+      ],
+      "tests": [
+        "tests/link/net_http_server_lazy_slots",
+        "tests/link/net_http_server_lazy_pool",
+        "tests/link/net_prefork_spread"
+      ],
+      "commits": [
+        "8fc9d0e"
+      ],
+      "pr": 3997,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "a-class-or-interface-may-be-renamed-on",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "a class or interface may be renamed on import",
+      "body": "`import { Point as P } from \"./shapes\"` now works when `Point` is a class or\nan interface. It used to be refused with NL2120. Functions, constants, enums,\ntype aliases and generic classes could already be renamed.\n\nThe local name binds the exporter's type, and the type keeps the symbol it was\ndeclared with, so a generated C header and a `.d.ts` still say `Point`. An\nerror message may use either name. Because the import binds only `P`, the\nimporting module may keep a private `Point` of its own, except under\n`--no-strict-exports`, where every class keeps its bare name.\n\nRefs: docs/LANGUAGE.md, docs/wp57-module-scoped-names.md\nTests: tests/link/class_import_rename, tests/link/class_import_rename_pair,\ntests/link/class_import_rename_private, tests/link/class_import_rename_swap,\ntests/link/class_import_rename_uses, tests/link/iface_import_rename\nVerified: ci-gate green on 15aff458, `selfhost` and `nish-cmp` included\n\nPart of #3905\nFixes #1982",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "9968ee5"
+      ],
+      "pr": 3990,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "declare-each-change-s-nish-cmp-differences-in",
+      "type": "test",
+      "scope": "self",
+      "breaking": false,
+      "title": "declare each change's nish-cmp differences in a file of its own",
+      "body": "`tests/nish-cmp.js` compares the last release's output with this tree's and\nfails on a difference no declaration names. Every change that moves the output\nadded its declarations to one list in that 37,000-line file, so pull requests\nthat had nothing else in common conflicted there.\n\nA change now declares its differences in `tests/nish-cmp/<change>.js`. The\nrunner reads those files before the older list, which stays where it is, so a\nbranch that still adds to it keeps working. The release-note words, the unused\nentries and the refusal of an entry that names nothing work as they did. A file\nthat would not be loaded, or an entry that is malformed or repeated, stops the\nrun before anything is compiled.",
+      "metrics": [],
+      "refs": [
+        "tests/nish-cmp/README.md"
+      ],
+      "tests": [
+        "tests/nish-cmp-checks.js"
+      ],
+      "commits": [
+        "7eb1643"
+      ],
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "keep-a-returned-sort-or-wrap-result-for",
+      "type": "fix",
+      "scope": "checker",
+      "breaking": false,
+      "title": "keep a returned sort or wrap result for its caller",
+      "body": "The value that `xs.sort(cmp)`, `e.wrap(code, message)` or another method a\ntemplate answers gives back is now kept for the caller of the function that\nreturns it. The checker rewrites these calls into a call that takes the\nreceiver as an argument, and escape analysis now sees that the receiver is\nreturned.\n\n- A loop that sorts an array and drops it, or keeps only a value that is not\n  the array, still gives its memory back each pass. The analysis follows the\n  answer through locals, one-expression bodies and other calls; where it cannot\n  follow, the array is kept.\n- An answer written straight into an object literal, a constructor's argument,\n  an array literal or `Ok(...)` inside a loop no longer gives its memory back\n  each pass. `docs/LANGUAGE.md` lists these shapes.\n- A receiver handed to such a method may lose `readonly` or `nocapture`, and a\n  helper that only hands its argument back no longer keeps it past the caller's\n  scope.",
+      "metrics": [
+        "8.5 MB peak for a dropped sort over 20 million passes, unchanged; 917.5 MB, from 8.5 MB, where the answer goes straight into a literal; self-compile +0.688% instructions"
+      ],
+      "refs": [
+        "docs/LANGUAGE.md",
+        "docs/security/codegen.md",
+        "#3865"
+      ],
+      "tests": [
+        "tests/cases/arr_sort_returned",
+        "tests/cases/error_wrap_returned",
+        "tests/cases/arr_sort_loop",
+        "tests/cases/arr_sort_loop_kept",
+        "node tests/run.js gathered-guard"
+      ],
+      "commits": [
+        "044efc4"
+      ],
+      "pr": 3876,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "wp111-s7-record-why-the-nish-gfx-worker",
+      "type": "docs",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP111 S7 — record why the nish/gfx worker layout did not ship",
+      "body": "A nish/gfx page keeps running the game on the page's own thread. A layout that\nruns it in a worker was built and raced, and is not in this release.\n\nThe rule was fixed before the race: the worker had to lower the p99 frame\ninterval under page work by more than the noise band, not raise input to draw,\nand stay inside the first-paint and first-frame budgets. It met all of that but\nfirst paint, where the page and its worker each download the same runtime files\nfrom a server that sends no caching headers. The bench README has both races,\nhow far to trust them, and what would reopen the question.\n\nCI's shard 1 is also dealt fewer link programs: `shardOne` in\n`tests/shard-costs.json` goes from 594 to 789 s, the median of five green runs.\nThe job was cut at its 25-minute limit twice with no check failing.\n\nMeasured: p99 frame interval with 4 ms of page work 110.6 to 103.1 ms (bands 0.24, 2.25); first-paint download 87.94 to 148.7 kB against a budget of 100 kB. Chromium drew in software, and the page's own p99 moved by more than the worker's margin between two races\nRefs: #4003, bench/realtime/README.md, docs/wp111-realtime-3d-pages.md\nVerified: two adversarial review rounds and two delta passes, CI green\n\nFixes #3804",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "2947896"
+      ],
+      "pr": 4005,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "name-only-a-fix-that-compiles-for-a",
+      "type": "fix",
+      "scope": "checker",
+      "breaking": false,
+      "title": "name only a fix that compiles for a function parameter in a region arrow",
+      "body": "NL2335 told the reader to hand a captured function parameter in as\n`regionWith`'s, `enterWith`'s or `childWith`'s argument. A function parameter\nis not a value, so that advice never compiled. The message now names a fix\nonly where one compiles: call `f` outside the arrow and hand its answer in as\n`regionWith`'s or `enterWith`'s argument, when the answer is a number, a\n`boolean` or an `enum`. For any other use it says the work has to be done\noutside the arrow, and an assignment is told that a function parameter cannot\nbe assigned at all.\n\nA captured local, an ordinary parameter and `this` keep the message they had.\nNothing that was refused is now accepted, and no emitted code changes.\n\nFixes #3902\n\nRefs: docs/LANGUAGE.md\nTests: tests/link/region_capture_function_param, tests/link/region_capture_function_param_fixes, tests/wordings/nl2335_region_function_param\nVerified: pr-adversary 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "5e91830"
+      ],
+      "pr": 4033,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "compare-main-with-each-new-release-right-after",
+      "type": "ci",
+      "breaking": false,
+      "title": "compare main with each new release right after it is published",
+      "body": "Publishing a release moves the reference `nish-cmp` compares `main` with. After\n0.75.0 that left differences on `main` undeclared, and every up-to-date pull\nrequest was red for about 8 hours with nothing saying that `main` was the cause.\n\nThe Release workflow now ends by dispatching `nish-cmp-main.yml`, which compares\nthe current `main` with that release on the rows and in both passes pull requests\nare checked on. A difference nothing declares is filed as one issue, with every\nfile and the commits after the release tag. A rerun updates that issue, and\ncloses it once `main` agrees. Publishing never waits for it, and an ordinary pull\nrequest gets no new job.\n\n`tests/nish-cmp.js --report <file>` writes the whole result as JSON.",
+      "metrics": [],
+      "refs": [
+        "docs/wp10-ci.md"
+      ],
+      "tests": [
+        "node tests/run.js nish-cmp-main"
+      ],
+      "commits": [
+        "88f549d"
+      ],
+      "pr": 4023,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "wp49-s6-serve-reads-each-clock-once-a",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP49 S6 — serve reads each clock once a turn, towards the async entries within the explicit ones' noise band on plaintext, json and db",
+      "body": "`serve` used to read the wall clock and the monotonic clock for every\nconnection it answered. It now reads them once a turn and once a sent batch;\nonly an answer sent on its own still reads them for its connection. The turn's\nreading is let go before the turn returns, so a slow handler does not cost\nanother connection its keep-alive or its timeouts. The `Date` of the answers\nafter a pass's first batch can be a little older than before. No API changes.\n\nThis is part of WP49 stage 6, whose gate is not met: 10 of 25 cells of the\nTechEmpower comparison are still outside the explicit entries' band in one run\nand 8 in another. The stage stays open. Two other cuts were measured and\ndropped, answering one connection at a time and polling a descriptor before\nregistering it with epoll, because each lost more on one cell than it gained.\n\nThe security record gains SERVE-21 (Low, holds) for the shared reading and\nSERVE-22 (Low, open): a partial head pipelined behind an answer that fits the\noutput buffer still loses the handler's time from its timeout, as before.\n\nMeasured: medians of 11 interleaved rounds on 4 vCPUs, against main at\nb799229ca, with the gap between two copies of the base as the band: /plaintext\n256 +3.5% (0.8%), /json 16 +2.6% (1.3%), /json 256 +2.6% (1.4%), /db 64 +1.0%\n(0.7%), /wait +7.9% (0.3%). The rounds spread far more than the bands, so the\ngain is not sized; no cell's median fell. For 640 requests, wall-clock readings\nfall from 897 to 261 and monotonic ones from 2,315 to 1,807.\nRefs: docs/BENCHMARKS.md, docs/security/serve.md, docs/wp49-async-server.md\nTests: tests/link/net_serve_slow_handlers, tests/link/net_serve_many_bursts\n\nPart of #3760\nFixes #3582\nFixes #3583\nRefs #1637\nRefs #3370",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "0db34b7"
+      ],
+      "pr": 3857,
+      "author": "Redis Stasa",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "load-yaml-non-finite-numbers-and-resolved-keys",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "load YAML non-finite numbers and resolved keys on request",
+      "body": "YamlJsonLoader gains two options, both off by default, so an existing caller\ngets the answers it got before. A linter that follows Spectral has to see the\ndocument js-yaml builds, not only the part of it JSON can carry.\n\nnonFinite loads .inf, -.inf and .nan as numbers whose f64 read is an infinity\nor NaN, where the default refuses them. isFinite answers for a value. NaN fails\nevery comparison and equals nothing for const, enum and uniqueItems.\nJsonWriter and stringify write null; YamlWriter writes the YAML spelling.\n\nresolvedKeys spells a non-string scalar key as JavaScript's String() of its\nvalue: 0x10 is \"16\", 1.0 is \"1\" and ~ is \"null\". A big integer key is spelled\nexactly, and each stored copy of a key counts against the loader's byte cap.\n\nRefs: docs/wp70-linter-surface.md, docs/security/yaml.md\nTests: tests/link/std_yaml_json_options, tests/link/std_json_value\nVerified: pr-adversary 2 rounds, CI green\n\nFixes #2042",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "4221878"
+      ],
+      "pr": 3948,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "two-memories-by-default-for-the-wasm-host",
+      "type": "feat",
+      "scope": "cli",
+      "breaking": true,
+      "title": "two memories by default for the wasm-host profile",
+      "body": "A `--target wasm32` compile and a `--profile wasm-host` link without\n`--threads` now use two memories by default. The program's arena, storage and\nstack are in a memory the module does not export, so a page can no longer\nwrite over them. The exported `memory` holds a mirror of the storage and an\nexchange area for the values that cross.\n\n- `--memories 1` on `nish` and `scripts/build.sh`, or `NISH_WASM_MEMORIES=1`,\n  keeps the one-memory module for engines without multi-memory, such as Safari.\n- `scripts/build.sh --exchange <MiB>` sizes the exchange area. The default is 1.\n- The code that copies values between the memories is linked only when an\n  export the web loader carries needs it.\n\nBREAKING CHANGE: a `wasm-host` page module now needs an engine with\nmulti-memory. Pass `--memories 1` to both `nish` and `scripts/build.sh` to keep\nthe one-memory module; a Vite build sets `NISH_WASM_MEMORIES=1` in its\nenvironment. Host code that read program storage through the exported `memory`\nnow reads the mirror there.\n\n\nVerified: pr-adversary 5 rounds and 2 delta passes, CI green\nTests: node tests/run.js wasm-memories wasm-size wasm-host\nFixes #1953\nFixes #3548",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "35f58f4"
+      ],
+      "pr": 3544,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "raise-the-test-job-s-time-limit-from",
+      "type": "ci",
+      "breaking": false,
+      "title": "raise the test job's time limit from 25 to 40 minutes",
+      "body": "Shard 1 of the `test` job was sometimes cancelled at 25 minutes on slow\nrunners with every check passing, which failed `ci-gate` and cost another\nfull run. The higher limit lets a slow run finish; it makes nothing faster.",
+      "metrics": [],
+      "refs": [
+        "#4003"
+      ],
+      "tests": [],
+      "commits": [
+        "6a1fcb9"
+      ],
+      "pr": 4049,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "split-semantics-decisions-into-pages-that-start-simple",
+      "type": "docs",
+      "breaking": false,
+      "title": "split Semantics decisions into pages that start simple",
+      "body": "## Summary\n\nThe docs read badly on a phone: rules of several hundred words sat inside nested bullets, and Semantics decisions was a single 185 KB page. This splits that page up, gives the memory model a page of its own, and rewrites every page of it so a new programmer can start at the top and stop when they know enough.\n\n## Changes\n\n- **Semantics decisions is now 16 pages.** The memory model is at `/reference/language/memory-model`; the other 14 parts are under `/reference/language/semantics-decisions/`. The old page is an overview: the differences from JavaScript at a glance, the rules by topic, and a card for each part. It keeps an anchor for every part, so old links such as `semantics-decisions#panic-sites` land next to the card.\n- **Every page starts simple.** One sentence that says what the topic is, a small program and what it prints, a table of the common cases, then the exact rules under headings. The rule text is kept. The exceptions are a few counts that no longer matched their lists (\"fourteen\", \"seven kinds\", \"five warnings\") and introductions replaced by the new openings.\n- **The portability table** had cells of about 200 words. It is now a short table plus a heading for each code.\n- **Long list items are written as paragraphs.** `scripts/flat-lists.mjs` does this to every generated page, and `tests/run.js` (\"guide\") fails a guide page with a list item over 100 words. 14 guide pages, `docs/RUN_UNDER_NODE.md`, `docs/INSTALL.md` and `std/README.md` were changed to match.\n- **`scripts/language-pages.mjs`** says which sections of `docs/LANGUAGE.md` are split. `gen-reference.mjs` and `docs/check-links.mjs` both read it, so another section can be split by adding a line.\n- **Small fixes on the way:** two code spans that Markdown rendered wrongly, and the documented `--json` shape was missing the `doc` key the compiler prints.\n\nNo compiler, runtime or `std/*.ts` code changes.\n\nTo review, read the pages under `docs/reference/language/`. The `docs/LANGUAGE.md` diff is large because bullets became paragraphs. An open PR that edits the same rules will conflict there.\n\n## Text carried over from `main`\n\n`main` changed the old page and `docs/LANGUAGE.md` after this branch was cut. Each change, and where it is now. \"Same section\" means the section of `docs/LANGUAGE.md` it was already in, outside *Semantics decisions*, and the generated page of that section.\n\n**Inside *Semantics decisions***\n\n| Change on `main` | Where it is now |\n| --- | --- |\n| `array-length`: `readCBytes`, and how its length is proved | `semantics-decisions/panic-sites.md` |\n| `contract`: functions that hold no contract, the field guard, judging per call, the three kinds of callee | `semantics-decisions/panic-sites.md` |\n| \"Calling other code\": a guard at the call can remove the site | `semantics-decisions/the-no-panic-scope.md` |\n| \"The standard library is not yet wholly panic-free\", rewritten | `semantics-decisions/the-no-panic-scope.md` |\n| \"Checks that belong to the caller\": a call that proves a caller contract | `semantics-decisions/panics-the-standard-library-keeps.md` |\n| Retention: \"six warnings\" | `semantics-decisions/retention-as-an-error.md` |\n\n**Elsewhere in `docs/LANGUAGE.md`, same section**\n\n- Function values: no rest, default, function or `MutexGuard` parameter\n- Enum and non-literal field initializers (#3626)\n- The generic constraint paragraph, private classes of one name in two modules, and what an instantiation is named after (#3974); the `Map` name clash, NL3030; the private `PlainDate` in Temporal\n- Captures of `region`, `enter` and `child`, and the builtins that check a body (#3864); NL2335 and NL2501\n- `spawn` destination methods; `Mutex` string methods and the NL2469 message\n- `copyBytes` forwarded or passed as a value; `readCBytes` and `writeCBytes` (#3646)\n- `new Array` whose fill is left out, `withCapacity` and `grow` (#3640)\n- Store-check proofs and bitwise index operators (#3837); the *Forbidden constructs* rows for index assignment and numeric-shaped operators\n- `nish:string`: module table, exports and \"Builders\" (#3707); the `nish:unsafe` counts, table and paragraphs\n- `udpSendBatch` `ecns` (#3949); JSON `maxMultipleOfSteps` and one pattern compile per decoder (#3877)\n- Capabilities: the ten `unsafe` exports, and the sandbox's `io_uring` rules (#3985)\n- Two memories (#3544), in `result-and-error-handling.md` (an export's `string` result) and `declarations.md`: module storage, the `memory` function name, \"A page module has two memories by default\", a host import's string argument, buffer windows and the view the page gets, `views()` and the layout, the 4 KiB panic message, and what survives a panic\n- Classes and interfaces may be renamed on import (#3990), in `declarations.md`: the new rule and its cases, and the alias, enum and generic-class sentences that contrasted with the old one\n- A grant is for one package directory (#3900), in `builtins.md`: what a dependency is, files shared between packages, and the `name@./path` row of the lockfile\n- A function parameter refused in a `region` arrow, and its fix (#4033), in `builtins.md`\n- Loops that sort, and `e.wrap` keeping its `cause` (#3876), in `builtins.md`\n- Temporal: which class or interface of that name is refused, in `builtins.md`\n\n**Hand-written pages:** renaming an import (`modules.md`), `--memories`, grants per package and the lockfile row (`cli.md`), the page's view of `memory` (`interop.md`), `sslmode` and its error code (`postgres.md`); field initializers and private classes (`classes-and-interfaces.md`, `modules.md`), `--include` (`c-import.md`), `x-nish` (`cli.md`), the ECN mark (`cross-compiling.md`), builders and the kept-memory sentence (`generating-files.md`), `maxMultipleOfSteps` (`standard-library.md`), the destination and `Mutex` methods (`threads.md`), line numbers in `docs/security/handler.md`, and `std/README.md`. New long lists in `functions.md`, `datagram-server.md` and `sqlite.md` were split with their words unchanged.\n\nA script checked that each changed word of `main` since the merge base is on this branch. It was run again after the last merge, which brought in #3544: all 464 changes are here. Five fresh readings, the last one after that merge, compared the old and new text rule by rule. They found no lost diagnostic, flag, number or link. They did find one missing rule (which uses keep a pushed `string`), one tail-call condition stated too widely, and new openings that promised more than the rule below them. All are fixed here.\n\n## Open pull requests that need to move text\n\n#3544 has merged and its text is carried over above. Each open pull request was test-merged with `main` and with this branch. These gain conflicts from this one:\n\n- **#3822 and #3924** edit the old *Semantics decisions* text or its page. Merge `main`, put the text in `docs/LANGUAGE.md` under the heading it belongs to, and run `node scripts/gen-reference.mjs`.\n- **#3682** in `cli.md`, and **#3838** in `c-import.md`.\n- **#3649 and #3763** already conflict with `main` widely and also touch these pages.\n\n## Testing\n\n- [x] `npm run check` passes (the ambient type-check of `src/`, `std/` and `tests/nish/`)\n- [x] Every CI `test (…, shard N/9)` row green and undegraded on the current head: 78,373 passed, 0 failed; the 59 skips are tools or hosts the runner lacks (gfx libraries, AArch64, user namespaces, a newer OpenSSL)\n- [x] `node tests/run.js <filter>` passes for each section or program the change touches: `guide` (1280 passed), `panics` (704), `ci-scope` (76)\n- [x] `npm run lint` passes, and `npm run lint:dead`\n- [x] Markdown changed: `node docs/check-links.mjs` passes\n- [ ] New construct: not applicable\n- [x] `docs/LANGUAGE.md` updated; the title is a conventional commit subject\n- [ ] Runtime size: not applicable, no `runtime/*.c` unit changed\n\nAlso run, all passing: `gen-reference.mjs --check`, `route-head.mjs --check`, `flat-lists.test.mjs`, `gen-diagnostic-codes.mjs --check`, the `--check` of `examples/break-web/build.mjs`, `examples/gfx/demos/build.mjs` and `docs/cookbook/regen.sh`. Regenerating the goldens moved none. The profile-guided commands on that page were not run to the end, because the machine used has no `libclang-rt-18-dev`. New pages were checked at iPhone width by placing their HTML in the live site; a real preview deploy has not been looked at.\n\n## Related issues\n\nNone.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "33d5b2c"
+      ],
+      "pr": 3758,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "do-not-repeat-checks-the-session-ran-4028",
+      "type": "ci",
+      "breaking": false,
+      "title": "do not repeat checks the session ran",
+      "body": "A session that ran the suite before it pushed waited for CI to run the same\nsuite on the same tree. `npm run ci:local` now runs what CI's `test` job would\nrun for the branch and records it as a `Checked-Locally:` trailer on the last\ncommit. When both the author and the login that triggered the run are in the\nrepository variable `NISH_RECEIPT_LOGINS`, CI runs only the sections the\nreceipt leaves over; every other job runs as before. While the variable is\nunset nothing changes.\n\nA receipt is a record, not a proof, so one tree in ten runs the whole\nselection anyway. A change to CI's own files, to `tests/run.js` or to a file a\njob off x64 Linux names voids it. `docs/wp10-ci.md` has the format, the\nrefusals and where the variable is set.\n\nFixes #3970",
+      "metrics": [],
+      "refs": [
+        "docs/wp10-ci.md"
+      ],
+      "tests": [
+        "node tests/run.js ci-receipt"
+      ],
+      "commits": [
+        "c84ac3e"
+      ],
+      "pr": 4028,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-24"
+    },
+    {
+      "id": "add-std-ui-layout-flexbox-layout-for-std",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "add std/ui/layout, flexbox layout for std/ui",
+      "body": "`std/ui` now lays out its tree by the CSS flexbox algorithm (CSS Flexible Box\nLayout Level 1, plus `aspect-ratio` and absolute children). A frame lays out\nonly the dirty subtrees, so a change inside a box of fixed width and height\nstops there. Edges are rounded from absolute positions, so neighbours never\ngap or overlap.\n\n`.flex(v)` and `.bindFlex(r)` are gone: write `.grow`, `.shrink` and `.basis`,\nor their `bind` twins. The rules are tested against 514 of the 722 flex\nfixtures of Taffy (MIT, notice in `tests/cases/LICENSE-taffy`); 198 need a\nproperty `std/ui` does not have, and 10 are disabled upstream.\n\nMeasured: 10,000 nodes in about 4.9 ms a frame, a changed leaf in a fixed box in under 1 µs; medians on a shared machine with spreads over 100%, so sizes only\nTests: tests/cases/ui_layout_dirty\n\nPart of #3616\nFixes #2428",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ee1cb0c"
+      ],
+      "pr": 3836,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "emit-ts-keeps-the-grouping-of-a-compound",
+      "type": "fix",
+      "scope": "codegen",
+      "breaking": false,
+      "title": "--emit-ts keeps the grouping of a compound assignment's right side",
+      "body": "`x op= e` groups all of `e`, so `p -= w > 0 ? w : 1` needs no parentheses in\nthe source. Where --emit-ts writes the assignment out as `x = x op e` it did\nnot add them: that line became `p = ((p - w > 0 ? w : 1) | 0)` and gave a\ndifferent number under Node than natively. The right side is now parenthesised\nthere unless it is already a single operand or a unary expression, for f32 and\nevery integer type. A right side that is an argument of a helper call, and an\nordinary binary expression, are written as before.\n\nTests: tests/emit-ts/numbers/compound\nFixes #4047",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "d030b51"
+      ],
+      "pr": 4061,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "split-tests-run-js-by-area-4016",
+      "type": "test",
+      "breaking": false,
+      "title": "split tests/run.js by area",
+      "body": "`tests/run.js` was one file of 77,252 lines. Its sections are now one file per\narea under `tests/suite/`, with what two or more areas share in\n`tests/suite/harness.js`. `tests/run.js` keeps the order of the run, the end of\nthe shard deal and the summary. Every check still runs once, in the same order.\n\nThe diff is the output of `node scripts/split-suite.mjs` with nothing edited by\nhand. A branch that edited `tests/run.js` takes the split with\n`node scripts/split-suite.mjs --adopt <this commit>`.\n\nFixes #3967",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "scripts/split-suite.mjs --check"
+      ],
+      "commits": [
+        "5b82cc4"
+      ],
+      "pr": 4016,
+      "author": "Redis Stasa",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "tell-agents-to-run-ci-local-before-they",
+      "type": "docs",
+      "breaking": false,
+      "title": "tell agents to run ci:local before they push",
+      "body": "`CLAUDE.md`, `AGENTS.md` and the testing guide now say when an agent runs\n`npm run ci:local` before a push, and when it leaves the suite to CI: a change\nthat selects the whole suite in a cloud session, an account that is not\nlisted, a change that voids a receipt, or a machine missing a tool. They also\nsay how to read a run whose `test` rows are fewer than nine: the summary of\n`scope` names the reason, and a green `ci-gate` is still required.\n\nFixes #4024",
+      "metrics": [],
+      "refs": [
+        "docs/wp10-ci.md#a-receipt-for-checks-already-run"
+      ],
+      "tests": [],
+      "commits": [
+        "7b65ee0"
+      ],
+      "pr": 4059,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "plan-one-signals-store-for-nish-ui-and",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "plan one signals store for nish/ui and web pages (WP97 S9 to S14)",
+      "body": "## Summary\n\nPlans one store, built on `nish/signals`, that both a `nish/ui` app and a web page use. It adds S9 to S14 to WP97 (parent #2716). This PR changes plan files only. Nothing is built, and no stage starts from it.\n\nThe state lives in one exported Nish class. Its public fields are signals and its public methods are actions. A `nish/ui` window uses the class as it is. A page calls `createStore(Todos)` and gets a typed wrapper, where `useNish(todos.items)` re-renders only when `items` changes.\n\nIt is part of WP97 and not WP92 because the work is in the page's code, the Vite plugin and the framework bindings, which WP97 owns. Only S11's list signal touches WP92's module.\n\n**Approved.** The owner approved the plan and building S9 to S14 on 2026-12-25 (#4050), in the plan's order. The pause on new stages (until 15 or fewer pull requests are open) still applies.\n\n## Changes\n\n- `.claude/plans/wp97-web-frameworks.plan.md`:\n  - S9 (#4050): `nish/vite` builds an entry that imports other modules\n  - S10 (#4051): a page passes a string to a wasm export\n  - S11 (#4052): `ListSignal`, a list that knows which items changed\n  - S12 (#4053): an exported store class reaches the page\n  - S13 (#4054): `nish/store`, `createStore` and the signal hooks. It takes in #4017.\n  - S14 (#4055): the new store replaces the `store` option, once 0.76.0 is out\n  - The owner's four answers of 2026-12-25, the defaults the plan sets, and seven acceptance checks\n- `.claude/plans/json-typed-flat-views.plan.md`: two sentences point at S13 and S14.\n\n## Plan review\n\nOne fresh reviewer read the plan against the code. The findings that change the design were reproduced with small programs or read in the source before the plan was edited.\n\nFixed in the plan:\n\n- **S10 had the string calling convention wrong.** An export takes one pointer to a counted string, not a pointer and a length. The stage now adds a runtime helper, and owns the runtime, emitter and link-script files that needs.\n- **S9 did not say what `vite serve` does.** Served as TypeScript, `std/signals.ts` calls builtins a browser lacks. An entry that reads a `nish/` package module now runs as wasm there.\n- **S11's `retain` did not compile as written.** It now takes a named function type. The constructor, `epoch()` and what each read tracks are spelled out.\n- **S12 promised that `private` hides anything.** It does not: a store cannot hold a `Map` or `Set` even in a private field, because the root-storage rules refuse them. The plan says so and gives the rewrite.\n- **S12 said a generated module had a precedent.** It has none. The stage now owns the driver, and says how the module is named, written and kept out of diagnostics.\n- **S13** now names its declaration-file generator, orders itself against S5, tests a server-side load, and measures the new store against the old one. The plan no longer reads as if a plain JavaScript timing were a wasm one.\n- **S10 and S14** say that they edit existing checks. S12 runs the `wasm` and `host-import` sections.\n- **Acceptance:** two checks could not have been run as written, and now can. The timed run covers S9 to S13, because S14 waits for a release.\n\nKept, with a reason:\n\n- **The plan's assumptions are not decision blocks.** They are defaults the plan sets, and it says so. `needs-decision` on these stages means only that building them is not approved.\n\nNot covered by this plan: the compiler stops with `index out of range: 2 >= 2` on a generic method, inside a generic class, that takes a function type written in place. S11 works around it. No issue is filed for it yet.\n\nNo second review was run, because the fixes added, removed and reordered no stage.\n\n## Testing\n\nPlan files only, so no `test` section applies and none was run.\n\n- [x] `npm run check` passes\n- [x] `npm run lint` passes\n- [x] `node docs/check-links.mjs` passes (5863 links)\n- [x] The plan's front matter parses, and `plan-issues.py check` accepts it with 14 stages\n- [ ] CI on the current head\n\nNew construct, `docs/LANGUAGE.md`, IR cookbook and runtime size: not applicable, nothing is built here.\n\n## Related issues\n\nPart of #2716. Files #4050, #4051, #4052, #4053, #4054 and #4055. Closes nothing.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "c4c3f22"
+      ],
+      "pr": 4056,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "run-four-more-wycheproof-files-against-std-crypto",
+      "type": "test",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "run four more Wycheproof files against std/crypto",
+      "body": "Four parts of std/crypto had Wycheproof vectors that no test ran. The suites\nnow run them, and every one agrees, so no std/ code changes.\n\n- ed25519: 210 cases through ed25519Verify. The 29 marked acceptable use\n  small-order or mixed-order keys, and the suite pins that they verify\n  (decision ECC-5 in docs/security/crypto-ecc.md).\n- ECDSA P-384 in DER with SHA-256, SHA-384 and SHA-512: 1,518 cases, read by\n  std's own DER reader in place of a helper the tests kept for themselves.\n- PBKDF2-HMAC-SHA256: 60 cases.\n- ChaCha20 with a counter: 14 of 42 cases. The other 28 are XChaCha20, which\n  std does not have.\n\nEach suite asserts how many cases it ran and that every invalid one is refused.",
+      "metrics": [],
+      "refs": [
+        "docs/security/crypto-ecc.md",
+        "docs/security/crypto-p384.md",
+        "docs/security/crypto-aead.md"
+      ],
+      "tests": [
+        "tests/link/crypto_ed25519",
+        "tests/link/crypto_p384",
+        "tests/link/std_pbkdf2",
+        "tests/link/crypto_chacha20poly1305"
+      ],
+      "commits": [
+        "6ddecf1"
+      ],
+      "pr": 4022,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "add-a-release-recipe-for-linux-and-macos",
+      "type": "feat",
+      "scope": "cli",
+      "breaking": false,
+      "title": "add a release recipe for Linux and macOS on x86-64 and ARM64",
+      "body": "A new guide page, \"Releasing binaries\", gives a GitHub Actions workflow that turns a version tag into a release of your program for Linux and macOS, each on x86-64 and ARM64. Two build jobs cover the four: a Linux runner cross-links ARM64 Linux, and a macOS runner builds both macOS architectures. Every archive is listed with its sha256 sum and attested. The page also says how to check a download, which glibc and macOS versions the binaries need, and how to join the two macOS builds into one universal binary.\n\nThe macOS half needs a release newer than 0.75.0, which builds both binaries for the runner whichever macOS triple it is given. The workflow checks each binary with `lipo -verify_arch` and stops on a wrong one.\n\nAsking for a macOS binary on Linux is still refused with NL3068, and the message now names that page.\n\n`node tests/run.js cross_link` reads the build and archive commands out of the page and runs them on `examples/release-binaries`, so the page cannot drift from what works. The steps that install, attest, upload and publish need GitHub and are not run.\n\nFixes #2092\nRefs: docs/guide/using-nish/releasing-binaries.md\nTests: tests/run.js cross_link, tests/link/cross_no_sysroot_refused, tests/link/cross_darwin_refused\nVerified: pr-adversary 4 rounds and 5 delta passes, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "d34466d"
+      ],
+      "pr": 4014,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "postgresql-bench-figures-give-queries-per-second-with",
+      "type": "docs",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "PostgreSQL bench figures give queries per second with IQR and band",
+      "body": "bench/README.md's PostgreSQL figures come from one 12-round run of\nbench/postgres/run.mjs, with queries per second as median, IQR and noise band\nfor every workload on every side, and one Measured line per workload. On one\nconnection the module saves client CPU, not throughput: the server sets the\nqueries per second. Prose that quotes an earlier run now says so.\n\nrun.mjs names the libpq its C twin loads, from PQlibVersion, where it printed\npg_config's version, which can be another release.\n\nMeasured: pk 44,663 qps against libpq's 44,671 (band 0.9%), client CPU -18.6% (band 0.5%); list 452 against 455 (band 2.0%), CPU -26.3% (band 0.2%); insert 8,170 against 8,595 (band 6.9%), CPU -4.0%, inside the noise\nRefs: bench/README.md\nVerified: pr-adversary 1 round, CI green\nFixes #948",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ea3cefe"
+      ],
+      "pr": 4071,
+      "author": "Redis Stasa",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "nish-net-oidc-no-longer-verifies-with-a",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "nish/net/oidc no longer verifies with a JWK whose key_ops leaves out verify",
+      "body": "oidcParseJwks checked a JWK's `use` but never read `key_ops`, so a key\npublished for encryption alone, with no `use`, was taken for verifying\nsignatures (OIDC-10, Low: only the configured issuer can publish such a key).\n\nA key whose `key_ops` leaves out \"verify\" is now skipped, and so is one whose\n`use` and `key_ops` disagree. A key with no `key_ops` is read as before. A\n`key_ops` that is not an array of strings, or that names a value twice, refuses\nthe whole set with OIDC_ERR_JSON, as a `use` that is not a string already does.\n\nWycheproof's JSON Web Signature, Key and Crypto vectors now run against the JWT\nand JWK code: 398 of the 510 cases, with the rest left out by count because they\nneed an algorithm or encryption Nish does not have. Nine of the 398 differ from\nupstream's verdict, and docs/security/oidc.md names each one. Two of those are\nRSA keys with the ROCA weakness, which Nish still accepts.",
+      "metrics": [],
+      "refs": [
+        "docs/security/oidc.md",
+        "docs/security/crypto-jwt.md"
+      ],
+      "tests": [
+        "tests/suite/cli.js (std/net/oidc)",
+        "tests/link/crypto_jwt_wycheproof"
+      ],
+      "commits": [
+        "7b48e3e"
+      ],
+      "pr": 4025,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "link-a-static-or-shared-library-for-a",
+      "type": "feat",
+      "scope": "cli",
+      "breaking": false,
+      "title": "link a static or shared library for a C host with --lib",
+      "body": "`nish lib.ts --link libx.a --lib static` and `--link libx.so --lib shared`\nwrite a library a C host links, instead of a program. Only the module's\nexports and the `nish_` entry points are visible. `--lib` needs\n`--emit-header`, whose checks decide what C can call, and exits 2 without it.\n\n`runtime/nish.h` gives the host `NISH_LIB_THREADS` and `NISH_LIB_ABI`, which\nrecord how the host was compiled. `nish_init` compares both with the library\nand stops a host that differs, with a sentence that names the fix.\n`nish_set_panic_hook` names a function that runs once before a panic ends the\nprocess; nothing unwinds into the host.\n\n`scripts/build.sh --target` for the other macOS architecture now passes the\nSDK to every step.\n\nRefs: docs/guide/using-nish/building-a-library.md, docs/security/c-import.md\nTests: tests/suite/link.js (interop-lib), tests/interop/lib-output/host.c\nFixes #2805",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "b4675c1"
+      ],
+      "pr": 3682,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "wp61-s3-the-typed-json-guide-page-error",
+      "type": "docs",
+      "scope": "guide",
+      "breaking": false,
+      "title": "WP61 S3 — the Typed JSON guide page, error-code table and benchmarks",
+      "body": "Typed JSON has a guide page of its own, `docs/guide/using-nish/typed-json.md`,\nwith a table of every `JSON_DECODE_*` code: its value, what raises it and where\n`errorAt` points. A check fails when the module exports a code the table lacks.\n`standard-library.md` keeps a short summary under each of its old headings.\n\n`bench/json-compare` runs typed, constrained, coercing and serializing work in\nNish, Bun and Node, and every side must agree on a checksum. The instruction\ngate now also counts a coerce decode, `std-json-coerce`.\n\nA coerce class decoding clean input runs 1.24% more instructions than its\nstrict twin, against a target of none; the design note records the miss. It\nalso records that the unconstrained gate has room today: the decode can get\nabout 4.9% slower before CI fails.\n\nMeasured: median ms per document, 16 to 22 interleaved rounds, bands 0.3% to 1.2%: typed citm 1.472 against Bun 3.836 and Node 5.407; constrained 1.510 against 3.942 and 5.389; coerce 0.0211 against 0.0544 and 0.0476\nRefs: docs/guide/using-nish/typed-json.md, docs/wp61-json-typed-checks.md\nTests: tests/suite/docs.js (guide_typed_json), tests/suite/bench.js (json-compare)\nVerified: pr-adversary 3 rounds, CI green\nFixes #1976",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "136000a"
+      ],
+      "pr": 4079,
+      "author": "Redis Stasa",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "emit-ts-keeps-a-rewritten-statement-apart-from",
+      "type": "fix",
+      "scope": "interop",
+      "breaking": false,
+      "title": "--emit-ts keeps a rewritten statement apart from the line above",
+      "body": "A statement `--emit-ts` rewrote could start with `(` or `[` where its source\ndid not: `u++ > 3 && say(u)` on a `u32` becomes `(u = (u + 1) >>> 0, ...)`.\nAfter a line with no semicolon JavaScript reads that as a call of the line\nabove, so the program crashed under Node, or ran the wrong thing, while the\nnative build was right. The composer now writes a `;` before such a statement\nin every list of statements: a block, a `case`, the top level. It writes none\nbefore a body without braces, which a `;` would empty, and none after a type\nalias that its line ends, where Node's own type stripping keeps the lines\napart.",
+      "metrics": [],
+      "refs": [
+        "docs/LANGUAGE.md"
+      ],
+      "tests": [
+        "tests/emit-ts/layout/statements.ts"
+      ],
+      "commits": [
+        "1e1d4ff"
+      ],
+      "pr": 4083,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "wp32-s8-the-refusals-of-a-map-s",
+      "type": "fix",
+      "scope": "checker",
+      "breaking": false,
+      "title": "WP32 S8 — the refusals of a Map's entries read as rules",
+      "body": "`for...of` over a `Map` (NL2375) and `entries()` on a `Map` or `Set` (NL2356)\nwere refused as missing \"in this version\", for want of a tuple type. No such\nloop is planned, because `m.forEach((value, key) => ...)` already visits each\nkey with its value, with no allocation and no second lookup. Both messages now\nstate the rule and name what to write instead: `forEach`, `keys()` or\n`values()` for a `Map`, and `for...of` for a `Set`.\n\nThe guide and the language reference say the same, and name what a `forEach`\ncallback cannot do: `break`, return from the function around it, assign that\nfunction's locals or read its `let`s. Such a walk uses `keys()` and `get`.\nNo program moves between accepted and refused.\n\nRefs: docs/guide/language/maps-and-sets.md, docs/wp32-map.md\nTests: tests/cases/reject_map_iter_entries, tests/cases/reject_map_entries, tests/cases/reject_set_entries\nVerified: pr-adversary 2 rounds and a delta pass, CI green\nFixes #1575",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "e5d2343"
+      ],
+      "pr": 4078,
+      "author": "Redis Stasa",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "declare-const-and-declare-let-bind-a-c",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "declare const and declare let bind a C global variable",
+      "body": "A program reads and writes a C `extern` variable. `declare const name: T`\nreads it and `declare let name: T` also writes it; both charge `ffi`. `T` is\na foreign scalar, `boolean`, a `CPtr` or a C struct. A struct variable is\n`declare const origin: Point & CPtr`: the class gives the layout, and the\nname is the struct's address, which `readStruct(origin)` copies out.\n\nEvery read is a fresh load, because C may change a variable Nish only reads.\nA variable is refused where it would race or cannot link: a write in a\nprogram that can start a thread, any C variable on wasm32, a `string` type,\nand `errno`. Only the module that declares a variable writes it, and an\nimporting module reads the same symbol.\n\n`nish c-import` writes these declarations for a header's `extern` variables,\nand lists each one it leaves out with the reason.\n\nRefs: docs/LANGUAGE.md, docs/guide/using-nish/interop.md, docs/guide/using-nish/c-import.md\nTests: tests/cases/ffi_global, tests/link/ffi_global_modules, tests/link/ffi_global_threads_read, tests/c-import/globals.h\nFixes #2799",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "0521e5d"
+      ],
+      "pr": 3649,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "record-that-a-slot-free-readrow-is-no",
+      "type": "docs",
+      "scope": "sqlite",
+      "breaking": false,
+      "title": "record that a slot-free readRow is no faster",
+      "body": "`Cursor.readRow` crosses the FFI once a row: the adapter writes a 9-byte slot\nper column and `std/sqlite.ts` decodes them. Writing the integers straight into\na buffer instead was tried and showed no gain beyond the noise, so the slots\nstay. The figures, the criterion and the patch are in `docs/BENCHMARKS.md`, so\nnobody has to try it again. The runs do not rule out a gain or a loss smaller\nthan their run-to-run spread.\n\n`readRow` also no longer forms a pointer past the end of the caller's text\nbuffer once a row needs more bytes than it holds. Nothing was read or written\nthrough that pointer. Tests now cover a row a write has moved, the extreme i64\nvalues, NULL, a row past 2^31 - 1 bytes, and the bytes after the text buffer.\nNo API change.\n\nFixes #2262\n\nMeasured: no gain shown on `feed-cursor-row`: -34 / -67 ns and -3 / +79 ns a call (minimum / median, positive is faster) in two runs of about 12,100 ns, against bands of 25 / 40 ns; the medians moved 146 ns between runs\nRefs: docs/BENCHMARKS.md, docs/security/sqlite.md\nTests: tests/runtime/sqlite-moved-row-test.c, tests/link/std_sqlite_cursor_row\nVerified: pr-adversary 1 round and 2 delta passes, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "b4e11d1"
+      ],
+      "pr": 4086,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "httphandler-answers-the-newest-request-first-and-sheds",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "HttpHandler answers the newest request first and sheds under overload",
+      "body": "HttpHandler can now stay useful when requests arrive faster than the\nprogram answers them. HttpRequest.queuedAt records when a request entered\nthe queue, and HttpHandler.oldestWaitMs() reports how long the oldest one\nhas waited. Both limits below are off by default.\n\nPast HandlerLimits.lifoAfterMs, take and ready give out the newest request,\nwhose client is most likely still there, and go back to the oldest first\nonce the queue catches up. A connection's pipelined answers keep their\norder. Which of its pipelined requests count as new is not promised, so\nthis limit alone does not share the server fairly between connections.\n\nPast HandlerLimits.shedAfterMs, wait answers a queued request 503 with\nRetry-After itself and does not hand it to the program. shed() counts\nthem. It bounds the wait of an old request that newer ones keep overtaking,\nso set it above lifoAfterMs whenever that is set.\n\nThe limits act only on requests left queued between two waits, so they\nmatter to a program that takes a bounded number of requests a turn.\n\nRefs: docs/security/handler.md, HANDLER-20 to HANDLER-23\nTests: tests/link/net_handler_lifo, tests/link/net_handler_shed\nVerified: pr-adversary 3+1 rounds, CI green\n\nFixes #2050\nFixes #2051",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "1fbcc8b"
+      ],
+      "pr": 4080,
+      "author": "Redis Stasa",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "record-what-each-section-reads-4093",
+      "type": "test",
+      "breaking": false,
+      "title": "record what each section reads",
+      "body": "The suite can now run an exact list of sections, link programs or cases:\n`node tests/run.js --sections a,b`, `--links x,y` and `--cases p,q`. An\nunknown name, an empty selection, or a list combined with the one-word filter\nis an error, so a typo cannot pass as an empty run.\n\n`tests/section-reads.json` says which repository files each section opens or\nlists. `npm run section-reads` writes it by running each section alone under\n`strace`; the sections a trace cannot run have rows written by hand. A\n`section-reads` section fails on a missing row, a leftover one, or a row that\nnames a file that is gone.\n\nNothing here changes what CI runs. A later stage reads the table to run only\nthe sections a pull request touches.\n\nFixes #3968",
+      "metrics": [],
+      "refs": [
+        ".claude/testing.md"
+      ],
+      "tests": [
+        "node tests/run.js section-reads"
+      ],
+      "commits": [
+        "f918ca5"
+      ],
+      "pr": 4093,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "add-the-nish-ui-display-list-and-cpu",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "add the nish/ui display list and CPU reference painter",
+      "body": "`nish/ui` draws. `Paint` turns the dirty part of a tree into a display list that names no backend, and `CpuPainter` draws that list into a `nish/term-pixels` `Framebuffer`, touching only the damaged rectangles. It is the reference the later painters are compared with.\n\nA `UiApp` now presents this picture unless the program sets its own `painter`. A program written for 0.75.0 that set none used to show nothing; to keep that, set a `painter`, even an empty one. A window over the runner's pixel cap is drawn smaller and stretched, and `Framebuffer.tryResize` keeps the room it already holds.\n\nMeasured: instruction counts, std-ui-node +0.007%, std-ui-app +0.034%, std-ui-paint new at 240,541,091 (valgrind 3.22.0)\nTests: tests/cases/ui_paint_*, tests/ui-pixels\nFixes #2429",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "557d8b9"
+      ],
+      "pr": 4087,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "wp109-s12-measure-everything-again-4099",
+      "type": "docs",
+      "scope": "net",
+      "breaking": false,
+      "title": "WP109 S12 — measure everything again",
+      "body": "All 21 HttpArena profiles are measured again with one local build, against the\nsame four board entries. Nish is first or tied for first on 15. It is second to\nthe tuned proa on five: json-comp (0.74 of its rate), static-h3 (0.81),\nbaseline-h3 (0.86), 8gbit (0.86) and static-h2 (0.92), each with an open\ndecision. unary-grpc cannot be ranked: its band was over 25% in two\nmeasurements. No profile that was first or tied before has a worse place now.\n\nThe build is not a release, and HttpArena's own 64-CPU machine was not measured.\n\ngenhttp-ioxide pins YamlDotNet 18.1.0, which a published advisory stops from\nrestoring. The benchmark image moves it to 18.1.2, and the report says that\nside is no longer exactly its pinned commit. The harness also accepts and\nchecks a second measurement of a profile whose first band was too wide.\n\nMeasured: medians of 5 interleaved rounds a side on 4 vCPUs, 730 samples, none\nfailed. The band, the largest gap between two copies of the same Nish build in\na round, is 4.5% to 24.6% on the 20 ranked profiles.",
+      "metrics": [],
+      "refs": [
+        "#3764",
+        "docs/wp109-httparena-first.md"
+      ],
+      "tests": [
+        "node tests/run.js httparena"
+      ],
+      "commits": [
+        "7ee1c94"
+      ],
+      "pr": 4099,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "measure-newest-first-and-shedding-past-saturation-and",
+      "type": "docs",
+      "scope": "interop",
+      "breaking": false,
+      "title": "measure newest first and shedding past saturation, and decline them as defaults",
+      "body": "The handler-ring bench can now run HttpHandler's lifoAfterMs and shedAfterMs\nagainst oldest first on one build, and docs/BENCHMARKS.md records the result:\nneither passed the bar set before the runs, which was a lower p50 and p99 in\nevery saturated round with no loss of throughput and no change at a light load.\nBoth limits stay off by default.\n\nNewest first alone lowers the median in every saturated round and raises the\np99 in 14 of the 15. With shedding as well, the tail falls in every round only\nat the longer of the two pairs of limits tried, where the server refused 15% to\n41% of the requests.\n\nMeasured: at 90,000 connections and a 1.6 s think, medians of 5 interleaved rounds, newest first takes the p50 from 85.0 to 1.4 ms and the p99 from 406 to 2,392 ms; req/s between two identical copies differ by up to 13.1% in a round\nRefs: docs/BENCHMARKS.md#newest-first-and-shedding-under-overload\nVerified: pr-adversary 1 round, CI green\n\nFixes #2052\nPart of #4065",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "7eea5a3"
+      ],
+      "pr": 4100,
+      "author": "Redis Stasa",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "refuse-a-module-constant-that-reads-one-declared",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": true,
+      "title": "refuse a module constant that reads one declared below it",
+      "body": "A module constant whose initialiser read a constant declared further down the\nfile compiled and printed the right value natively, but the same program under\nNode, as written or converted by `--emit-ts`, threw\n`Cannot access 'LAST' before initialization` as the module loaded. The checker\nnow refuses it for every build, with the wording and the code (NL2657)\ntop-level code already had:\n\n    const COUNT: i32 = LAST + 1\n    const LAST: i32 = 7\n\nThe fix is one line: move the constant that is read up.\n\n    const LAST: i32 = 7\n    const COUNT: i32 = LAST + 1\n\nA constant table's elements and a module storage's length follow the same\nrule. The body of a function or an arrow, and a class field's initialiser, run\nlater, so they may still read a constant declared further down. A constant\nimported from another module is not checked for order, so two modules that\nimport each other can still fail under Node.\n\nBREAKING CHANGE: a module constant may no longer read one declared below it\nin the same module (NL2657). Move the constant that is read above it.",
+      "metrics": [],
+      "refs": [
+        "docs/LANGUAGE.md#module-constants"
+      ],
+      "tests": [
+        "tests/cases/reject_const_declared_below",
+        "tests/link/const_declared_below_once",
+        "tests/link/const_read_later",
+        "tests/link/const_import_order"
+      ],
+      "commits": [
+        "bb04b91"
+      ],
+      "pr": 4103,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "i8-and-i16-and-c-import-maps-signed",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "i8 and i16, and c-import maps signed char, short, _Bool and plain char",
+      "body": "`i8` and `i16` are Nish types, and `nish c-import` binds the C functions and\nvariables it used to leave out for a `signed char`, `short`, `_Bool` or plain\n`char`. In `ncurses.h` the bound functions go from 357 to 434.\n\nArithmetic on both types is checked, like `i32`: an overflow panics and never\nwraps. `toI8` and `toI16` truncate an integer and saturate an `f64`. Both\ncross the C boundary the way the target's C ABI says. AArch64 Linux and\n64-bit Windows leave the high bits of a narrow value undefined, so Nish\nextends it there. The same rule now covers `u8`, `u16` and `boolean`, which\nwere wrong on those targets.\n\nC leaves the sign of plain `char` to the target. A module generated from a\nheader that depends on it records the sign it assumed, and a build for a\ntarget with the other sign refuses the module with NL3073.\n\nThe compiler also walks the types an argument reaches once per type instead\nof once per argument, so it compiles itself with fewer instructions and\nemits the same code.\n\nMeasured: self-compile 12,817,997,110 to 10,654,663,918 instructions (-16.9%) from the type walk alone, one container, valgrind 3.22.0\nRefs: docs/LANGUAGE.md, docs/IR_COOKBOOK.md, docs/guide/using-nish/c-import.md\nTests: tests/cases/ffi_narrow_aarch64, tests/cases/ffi_narrow_windows\nFixes #2793",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "5c55a4a"
+      ],
+      "pr": 3822,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "c-import-writes-handle-classes-for-owned-results",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "c-import writes handle classes for owned results, and C wrappers for macros and static inline functions",
+      "body": "`nish c-import` turns a function result the C header marks\n`__attribute__((ownership_returns(T)))` into a handle class. Its\n`[Symbol.dispose]` calls the function marked `ownership_takes(T, n)`, which\nthe module does not export, and every other function that takes the object\nis a method that borrows it. Who frees an object comes only from the header:\nwithout a mark, the result stays a `CPtr`.\n\nFunction-like macros and `static inline` functions are bound too. A new\n`macros` override gives a macro its C signature, and c-import writes a\ncompanion C file with one real function for each. clang compiles that file\nand refuses a signature whose pointers do not fit. A `static inline`\nfunction that does not compile is left out and listed, and the rest are\nwritten.\n\nRefs: docs/guide/using-nish/c-import.md, docs/security/c-import.md\nTests: tests/c-import/owned.h, tests/c-import/wrappers.h, tests/link/c_import_zlib_wrappers\nFixes #2800",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "2b593e2"
+      ],
+      "pr": 3838,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "run-only-the-related-checks-4109",
+      "type": "ci",
+      "breaking": false,
+      "title": "run only the related checks",
+      "body": "A pull request now runs the sections, cases and link programs that read its files, on one to nine test shards or none, instead of the whole suite on nine. scripts/ci-scope.mjs takes the union, over the changed files, of what reads each one, from the recorded rows of tests/section-reads.json and the import graph from std/ to the cases and link programs. A change to src/, runtime/ or the test harness still runs everything, and so does a file nothing is known to read. An error while planning fails ci-gate.\n\nci-gate green on the current head is now the merge gate, and the ci:full label asks for every job. A change to std/ alone no longer starts fuzz-smoke: new fuzz inputs for it come from the weekly fuzz run, the Release PR, a compiler change or ci:full.\n\nMeasured: over the 59 pull requests replayed from after the suite was split into files, test machine minutes go from 7,591 to 5,389 and jobs from 1,399 to 804; 34 of them still run everything\nRefs: docs/wp10-ci.md\nTests: tests/ci-scope/related.js, tests/suite/ci.js\n\nPart of #3977\nFixes #3969",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "13b6352"
+      ],
+      "pr": 4109,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "compile-wasm32-goldens-for-one-memory-in-the",
+      "type": "test",
+      "scope": "self",
+      "breaking": false,
+      "title": "compile wasm32 goldens for one memory in the Nish runner",
+      "body": "Since a wasm32 compile defaults to two memories (#3544), `tests/run.js` passes `--memories 1` for a wasm32 golden case that names no count. The golden runner written in Nish did not, and CI walks the corpus through it only on the Release PR, so six cases failed there after every pull request had passed. The runner now applies the same rule, and the suite runs it over the `host_import` cases too, so a difference in this rule fails on the pull request that makes it.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "node tests/run.js nish-runner section-reads; build/nish-runner over the whole corpus"
+      ],
+      "commits": [
+        "6dd7a1d"
+      ],
+      "pr": 4133,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "pq-signatures-m3-verify-ml-dsa-65-jwts",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "PQ signatures M3 — verify ML-DSA-65 JWTs",
+      "body": "`JwtVerifier` now verifies ML-DSA-65 JWTs as RFC 9964 defines them.\n`jwtMlDsa65Key(pub)` makes the key from the raw 1,952-byte public key and\nanswers `null` for any other length. The verifier decides the algorithm from\nthe key, never from the token, so a token that names ML-DSA-65 under another\nkey, or another algorithm under an ML-DSA-65 key, is refused. The signature is\nchecked with the empty context, as the RFC requires. This is verification\nonly: nothing here signs a token.\n\nEvery verifier's signature buffer grows by 2,285 bytes, whatever its key: one\nconstant size avoids a branch and an allocation path per key.\n\nThe security record leaves two Low findings open. A program that keeps its key\nor its verifier between tokens cannot free the memory each check uses, about\n13 KB a refused ML-DSA-65 token (JWT-1), and an application can call\n`verifyOnce`, which exists for the RFC's test vectors (JWT-14).\n\nFixes #3899",
+      "metrics": [],
+      "refs": [
+        "docs/security/crypto-jwt.md"
+      ],
+      "tests": [
+        "tests/link/crypto_jwt",
+        "tests/link/crypto_jwt_refusals",
+        "test/spec/rfc9964-mldsa-jose.ts"
+      ],
+      "commits": [
+        "f2332ce"
+      ],
+      "pr": 4081,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "a-pgasyncpool-reconnect-gives-back-what-it-allocates",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "a PgAsyncPool reconnect gives back what it allocates",
+      "body": "A program that redialled a `PgAsyncPool` connection from a loop in `main` grew\nby about 10 KiB a connect, or 18 KiB with SCRAM, whether the connect worked,\nwas refused or failed its handshake. The memory was given back only when the\ncaller's scope ended, which for `main` is the end of the program.\n`pgAsyncConnect` now gives back what each connect allocates, so the resident\nset stays flat.\n\nThe handshake runs in functions that store nothing they allocate, and the SCRAM\nproof is computed in scratch memory the pool owns and reuses. A connect makes no\ncopy of the password, and wipes the keyed HMAC pads, the SCRAM keys, the proof,\nthe server's signature and the nonce's raw bytes on every way out. Before, a\nconnect abandoned between its proof and the server's signature did not wipe the\nexpected signature. There is no new public name.\n\nFixes #1325\nPart of #4064",
+      "metrics": [
+        "resident set growth over 3000 connects after 500 to warm up: refused 31540 to 124 KiB, failed handshake 31908 to 0, trust 31456 to 0, SCRAM 54896 to 0"
+      ],
+      "refs": [
+        "docs/security/postgres.md (PG-50)"
+      ],
+      "tests": [
+        "tests/link/std_postgres_async_reconnect",
+        "tests/link/std_postgres_async_handshake",
+        "tests/link/std_postgres_async_tls_panic"
+      ],
+      "commits": [
+        "2c61643"
+      ],
+      "pr": 4082,
+      "author": "Redis Stasa",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "x25519-on-five-51-bit-limbs-where-the",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "x25519 on five 51-bit limbs where the wide multiply is native",
+      "body": "`std/crypto/x25519.ts` gains a second field, five 51-bit limbs in `u64`, and the\nladder runs on it where `mulHighIsNative()` answers true (x86-64 and AArch64).\nA multiply is 25 wide products instead of 100 narrow ones. wasm32 and Node keep\nthe ten-limb field, whose code is unchanged, and so does Ed25519. The API does\nnot change.\n\nNo carry is found by a comparison, so the ladder has no flag-dependent\ninstruction to follow, and the checks read its machine code on x86-64,\nx86-64-v3 and AArch64. The ladder allocates its field elements once and wipes\nthem all; no field operation allocates.\n\nFixes #2048\nPart of #3917",
+      "metrics": [
+        "x25519 and x25519-base 2.35x to 2.42x faster natively (medians of 12 interleaved rounds, two runs; an identical copy of the base read 0.990x to 1.024x); the wasm32 module is the same size"
+      ],
+      "refs": [
+        "docs/security/crypto-ecc.md (ECC-15)",
+        "docs/BENCHMARKS.md",
+        "docs/wp41-mul-high.md"
+      ],
+      "tests": [
+        "tests/cases/ct_asm_x25519",
+        "tests/link/crypto_x25519_ten_limbs"
+      ],
+      "commits": [
+        "d8038d5"
+      ],
+      "pr": 4032,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "plan-wp113-a-small-3d-toolkit-for-nish",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "plan WP113, a small 3D toolkit for nish/gfx",
+      "body": "Eight stages: images any 3D shape can sample, mipmaps, 3D maths, basic\nshapes, WGSL functions, bloom, a gallery demo that uses them, and picture\nfiles. The PNG decoder stays in WP92 S10, so only the last stage waits for\nthat plan.",
+      "metrics": [],
+      "refs": [
+        "#4122"
+      ],
+      "tests": [],
+      "commits": [
+        "8a2c00e"
+      ],
+      "pr": 4132,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "hold-json-pointer-syntax-and-escaping-to-rfc",
+      "type": "test",
+      "scope": "spec",
+      "breaking": false,
+      "title": "hold JSON Pointer syntax and escaping to RFC 6901 (VSPEC S4)",
+      "body": "`specs/rfc6901-json-pointer.md` quotes RFC 6901's ABNF and escaping rule, and\nits generated test holds `isJsonPointer` and `jsonPointerEscape` in\n`std/json-pointer.ts` to them: 49 rows and 10 properties, with expected values\nfrom a Python reference written from the RFC. The refusals include a missing\nleading `/`, a URI fragment, and `~` followed by anything but `0` or `1`. No\ndefect was found, and `std/` is unchanged.\n\n`jsonPointerResolve` stays out of scope, because vector cannot build the\n`JsonDocument` it takes; `tests/link/std_json_pointer` still covers it. The\nmodule leaves `scripts/rfc-unspecified.txt`, so that baseline falls from 220\nlines to 219.\n\nFixes #2677\nPart of #2673",
+      "metrics": [],
+      "refs": [
+        "specs/rfc6901-json-pointer.md"
+      ],
+      "tests": [
+        "test/spec/rfc6901-json-pointer.ts"
+      ],
+      "commits": [
+        "d9cdeea"
+      ],
+      "pr": 4134,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "wp112-s2-a-live-stereo-stream-on-the",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP112 S2 — a live stereo stream, on the desktop and in the browser",
+      "body": "`nish/gfx/stream` plays stereo sound a game computes while it runs, on the\ndesktop and in the browser. The game asks how many frames are needed, makes\nthem and pushes them, and the blocks join without gaps. The stream runs 32 ms\nahead at first. When a slow step lets it run dry, the player hears silence, one\nunderrun is counted, and the lead grows by about 11 ms, up to 99 ms. Nothing is\nallocated after set-up, and a push that does not fit is refused whole and\ncounted, never a panic. `gfxAddSound32` in `nish/gfx/audio` takes `f32` sounds.\n\nA game without a stream builds to the same size as before. In a browser that\nrefuses a 48 kHz context, each block is resampled alone and may click where it\njoins the next; the guide says so.\n\nMeasured: a desktop game that streams grows by 2,336 bytes, a browser game by 1,790 bytes of wasm (694 gzipped); the shim's .text at -Oz goes from 29,146 to 29,986 bytes\nFixes #3932\nPart of #3930",
+      "metrics": [],
+      "refs": [
+        "docs/guide/using-nish/gfx-games.md",
+        "docs/security/gfx.md"
+      ],
+      "tests": [
+        "tests/link/gfx_stream",
+        "tests/gfx/checks/stream.js",
+        "tests/gfx/stream-run.mjs"
+      ],
+      "commits": [
+        "5b49d87"
+      ],
+      "pr": 4141,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "hold-quic-varints-and-packet-numbers-to-rfc",
+      "type": "test",
+      "scope": "spec",
+      "breaking": false,
+      "title": "hold QUIC varints and packet numbers to RFC 9000 (VSPEC S3)",
+      "body": "`specs/rfc9000-quic-varint.md` quotes RFC 9000 Sections 16 and 17.1 and\nAppendix A, and its generated test holds `quicVarintRead`, `quicVarintPut`,\n`quicVarintSize` and `quicPacketNumberDecode` in `std/net/quic-packet.ts` to\nthem: 72 rows and 6 properties. They cover every Appendix A.1 sample, the least\nand greatest value of each length, the edges of the packet-number window, and\n25 refusals. No defect was found, and `std/` is unchanged.\n\nWhen the largest packet number is 2^62-1, the pseudocode of Appendix A.3 can\ngive a number no packet can carry. The spec pins what the module answers there,\none window lower. The RFC 9000 line of `std/net/quic-packet.ts` leaves\n`scripts/rfc-unspecified.txt`, so that baseline falls from 219 lines to 218.\n\nFixes #2676\nPart of #2673",
+      "metrics": [],
+      "refs": [
+        "specs/rfc9000-quic-varint.md"
+      ],
+      "tests": [
+        "test/spec/rfc9000-quic-varint.ts"
+      ],
+      "commits": [
+        "71e9829"
+      ],
+      "pr": 4135,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "hold-http-date-and-field-validity-to-rfc",
+      "type": "test",
+      "scope": "spec",
+      "breaking": false,
+      "title": "hold HTTP-date and field validity to RFC 9110 (VSPEC S14)",
+      "body": "`specs/rfc9110-http-fields.md` quotes RFC 9110's rules for tokens, field names,\nfield values and HTTP-date (Sections 5.1, 5.5, 5.6.2 and 5.6.7), and its\ngenerated test holds `httpFieldNameValid`, `httpFieldValueValid` and\n`httpDateWrite` in `std/net/http-fields.ts` to them: 93 rows and 11 properties.\nThe date rows cover the RFC's own example, both ends of every month, the leap\ndays of 2000, 2100 and 2400, and the refusals before 1970 and after 9999.\n`std/` is unchanged.\n\n`httpFieldsCheckOutgoing` stays outside the spec, because vector has no type\nfor its list of octet strings. The value rows pin the module's documented\ncheck, which is narrower than Section 5.5; the spec's note states the\ndifference. The RFC 9110 line of `std/net/http-fields.ts` leaves\n`scripts/rfc-unspecified.txt`, so that baseline falls from 218 lines to 217.\n\nFixes #3674\nPart of #2673",
+      "metrics": [],
+      "refs": [
+        "specs/rfc9110-http-fields.md"
+      ],
+      "tests": [
+        "test/spec/rfc9110-http-fields.ts"
+      ],
+      "commits": [
+        "556609e"
+      ],
+      "pr": 4145,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "hold-websocketisutf8-to-rfc-3629-vspec-s15-4154",
+      "type": "test",
+      "scope": "spec",
+      "breaking": false,
+      "title": "hold websocketIsUtf8 to RFC 3629 (VSPEC S15)",
+      "body": "`specs/rfc3629-websocket-utf8.md` quotes RFC 3629's definition of UTF-8\n(Sections 1, 3 and 4), and its generated test holds `websocketIsUtf8` in\n`std/net/websocket.ts` to it: 58 rows and 8 properties. The rows cover the\nRFC's own examples, the edges of each sequence length, overlong forms,\nsurrogates, values past U+10FFFF, stray and missing continuation octets, and\nbad octets in and around the 16- and 64-octet blocks of the ASCII skip.\n`std/` is unchanged.\n\nA reference script gives every row's expected answer from the RFC's grammar\nand fails unless Python's strict decoder agrees. The RFC 3629 line of\n`std/net/websocket.ts` leaves `scripts/rfc-unspecified.txt`, so that baseline\nfalls from 217 lines to 216.\n\nFixes #3675\nPart of #2673",
+      "metrics": [],
+      "refs": [
+        "specs/rfc3629-websocket-utf8.md"
+      ],
+      "tests": [
+        "test/spec/rfc3629-websocket-utf8.ts"
+      ],
+      "commits": [
+        "5728f84"
+      ],
+      "pr": 4154,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "carve-the-wall-in-the-opening-of-nish",
+      "type": "feat",
+      "scope": "cli",
+      "breaking": false,
+      "title": "carve the wall in the opening of nish break",
+      "body": "`nish break`, and the game in the docs homepage terminal, now open with the\ntitle wall being carved out of a screen full of bricks. Bricks light across\nthe dark in a wave, balls break in from below and split up to sixteen, a\nshockwave clears what they leave, and only the title's own wall stands. The\nopening used to break up the text of `nish --help`, which never matched the\nterminal the player had just typed in; nothing hands the game a help text any\nmore.\n\nIt is 414 steps (3.45 s) and the same for the same seed. Any key skips to the\ntitle, and Q or Esc quits the terminal game.",
+      "metrics": [
+        "slowest opening frame 0.56-0.71 ms before, 5.82-6.38 ms after (medians of three rounds of 9 runs, 960x540, high effects, native; max 8.15 ms)"
+      ],
+      "refs": [
+        "#3973"
+      ],
+      "tests": [
+        "tests/link/break_intro",
+        "tests/link/break_core_wasm",
+        "tests/break-web/check.mjs"
+      ],
+      "commits": [
+        "6126c50"
+      ],
+      "pr": 3984,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "wp59-s4-the-security-record-wh-10-s",
+      "type": "docs",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP59 S4 — the security record, WH-10's \"what stays\" closed",
+      "body": "The security record for wasm-host pages now covers the default two-memory build.\n\n- WH-10's remaining surface is closed there. The arena, the kept graph and the\n  descriptors are in a memory the module does not export, so a page that\n  overwrites all of `memory` between calls changes no answer.\n- One-memory builds keep it: `--memories 1`, `NISH_WASM_MEMORIES=1`,\n  `--threads`, and IR compiled for one memory. The record defines them once.\n- WH-13 (Low, open) is new. The module's raw exports still take addresses in the\n  unexported memory, so a page that calls them itself, not through the loader,\n  can read or rewrite the kept graph. No check in the suite covers it.\n- The WP59, WP50 and WP55 notes describe the second memory as landed.\n\nRefs: docs/security/wasm-host.md\nTests: node tests/run.js wasm-host persist wasm-memories\nVerified: pr-adversary 3 rounds, CI green\nFixes #1964",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ff12a65"
+      ],
+      "pr": 4155,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-25"
+    },
+    {
+      "id": "plan-wp114-big-3d-scenes-and-moving-characters",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "plan WP114, big 3D scenes and moving characters for nish/gfx",
+      "body": "Six stages: meshes sent straight to the GPU, 256 draws a frame, characters\nthat move on skeletons, meshes that change every frame, one save on a page\nand on the desktop, and a full-size scene measured by bench/realtime. The\nplan is approved and filed as #4146, with a sub-issue for each stage.",
+      "metrics": [],
+      "refs": [
+        ".claude/plans/wp114-big-3d-scenes.plan.md"
+      ],
+      "tests": [],
+      "commits": [
+        "094ca8f"
+      ],
+      "pr": 4153,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "fail-ci-on-a-paragraph-or-list-item",
+      "type": "docs",
+      "breaking": false,
+      "title": "fail CI on a paragraph or list item over 120 words, with today's breaches listed",
+      "body": "The 120-word limit on a paragraph or list item was prose that nothing\nenforced. `node docs/check-links.mjs`, which the lint job already runs, now\nfails on a longer one in the pages docs/README.md names. Today's breaches\n(1677 in 174 files) are listed in scripts/long-paragraphs.txt as a count\nper file, which `--update` can only lower, so the limit binds new text now\nand the old text is split page by page.\n\ndocs/INSTALL.md and docs/RUN_UNDER_NODE.md are split until they hold none.\n\nRefs: #1296\nTests: tests/check-links.test.mjs\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "37a659c"
+      ],
+      "pr": 4077,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "check-that-a-panicking-fuzz-target-is-reported",
+      "type": "test",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "check that a panicking fuzz target is reported as a crash",
+      "body": "`npm test` replays every fuzz target's corpus and calls it clean when nothing crashes. Nothing showed that a target which panics is reported as a crash rather than a pass. This adds a target that fails on purpose and requires libFuzzer's crash status, 77, for each way it fails.\n\n- `tests/fuzz/selftest/`: the target `panics.ts` and one input per failure: a `panic`, an `expect` of an `Err`, an index out of range, a division by zero, and `none`, which returns. It is outside `tests/fuzz/targets/`, so neither `--smoke` nor `fuzz.yml` fuzzes it.\n- `scripts/fuzz.sh`: `FUZZ_DIR` names the directory that holds `targets/`, `corpus/` and `regressions/`. The default is `tests/fuzz`, as before.\n- `tests/suite/runtime.js`, `fuzz` section: `--replay` of the self-test must exit 77, then the built binary must exit 77 on each failing input and 0 on `none`. Every verdict is an exit status; no message text is read. The per-target replays and this one share a helper.\n- `tests/fuzz/README.md` describes the self-test.\n\nDecided: the self-test is not delegated under `--delegate-sanitizers` — `fuzz-smoke` runs only `fuzz.sh --smoke` and `runtime_sanitize`, so no other job would run it. CI's `test` job does.\nDecided: each input also runs on its own — `--replay` stops at the first crash, so alone it would check one failure.\n\nFixes #1954",
+      "metrics": [],
+      "refs": [
+        "tests/fuzz/README.md"
+      ],
+      "tests": [
+        "tests/fuzz/selftest"
+      ],
+      "commits": [
+        "25956d0"
+      ],
+      "pr": 4069,
+      "author": "Redis Stasa",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "wp112-s1-the-parts-every-sound-is-made",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP112 S1 — the parts every sound is made of",
+      "body": "`nish/sound/parts` is a new `std/` module with the parts every sound is made of.\nEach one works on a block of `f32[]` the caller owns: sources (`Sine`, `Wave`,\n`Fm`, `Noise`, `Modes`, `Pluck`), curves (`Adsr`, `Decay`, `Blast`) and\ntreatments (`Filter`, `Delay`, `resample`, `mixInto`, `multiplyInto`, `fade`,\n`softClip`, `normalise`). Only a constructor allocates, and no `sin`, `exp` or\n`pow` is called per sample.\n\nA bad setting becomes the nearest one that works and a bad sample is read as\nsilence, so a sound keeps playing and nothing panics. A setting that changes\nmoves in a straight line across one block; a large move across a short block can\nstill click, and the guide says so. The new guide page builds a worked sound.\n\nNothing was ported: the pull request names, part by part, where each idea is\nfrom. A program that does not import the module builds to the same bytes.\n\nMeasured: the dearest part, `Fm.fill`, takes 11.11 ns a sample, 0.053 % of one core at 48 kHz; A-vs-A within 3.6 %\nFixes #3931\nPart of #3930\n\nRefs: docs/guide/using-nish/game-sound.md, docs/BENCHMARKS.md\nTests: tests/link/sound_parts\nVerified: pr-adversary 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "da1c444"
+      ],
+      "pr": 4142,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "a-package-links-archives-objects-frameworks-and-what",
+      "type": "feat",
+      "scope": "cli",
+      "breaking": false,
+      "title": "a package links archives, objects, frameworks and what pkg-config answers",
+      "body": "`nish.link` in `package.json` takes eight more keys beside `libraries` and\n`sources`: `pkgConfig`, `includeDirs`, `defines`, `libraryDirs`,\n`staticLibraries`, `objects`, `frameworks` and `rpath`. Include paths and\ndefines reach only the C sources of the package that names them.\n\nEach key is a grant. A dependency's entry is linked only when the root\npackage names that exact entry under `nish.link.dependencies` (NL3061), and\nan entry the build cannot take is refused rather than skipped (NL3060).\n`pkg-config` runs only for a compile that links, and a word of its answer\nother than a checked `-I`, `-L`, `-D` or `-l` refuses the whole answer. A\ndirectory it names that does not exist is ignored, as a C compiler ignores\nit.\n\nLinks for macOS are tested with a stand-in compiler, not on a Mac.\n\nRefs: docs/guide/using-nish/interop.md, docs/security/package-link.md\nTests: tests/link/pkg_link_flags, tests/link/pkg_link_source_twice, tests/suite/cli.js (package-link)\nFixes #2802",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "68b4acc"
+      ],
+      "pr": 4156,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "wp76-s2-h2-negotiated-by-alpn-under-fetchsync",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP76 S2 — h2 negotiated by ALPN under fetchSync, FetchSyncClient and fetch, on by default",
+      "body": "An https fetch now offers h2 and http/1.1 by ALPN, under `fetchSync`,\n`FetchSyncClient` and `fetch`. When the server picks h2 the request goes as\none HTTP/2 stream, and the caller gets the same response an HTTP/1.1 fetch\ngives, with the same redirects, proxies, timeouts and body limit. It is on by\ndefault; `http2 = false` on the `HttpOptions` offers only HTTP/1.1. An\n`http://` fetch is unchanged.\n\n`FetchSyncClient` keeps its connection for the next fetch, and an async fetch\nopens its own. A connection is reused only when the origin, trust roots,\ndistrusted keys, proxy, `OutboundPolicy` and header and body limits all match.\nOver HTTP/1.1 too, a client already in use now opens a new connection when its\nproxy credentials, roots or distrusted keys change; it used to keep the old\none. A request the server says it did not process is sent again once.\n\n`maxHeaderBytes` counts the same over both protocols, trailers included.\n`nish/net/http2-client`, `nish/net/http2-frame` and `nish/net/hpack` gain\nfunctions that answer a `Result` where the client could panic, so a program\nthat fetches still compiles under `--deny-panics`.\n\nRefs: docs/security/fetch.md, docs/security/http2-client.md\nTests: tests/link/net_http_fetch_tls, tests/link/net_fetch_async_https, tests/link/net_http2_client_errors\nFixes #2087\n\nVerified: pr-adversary 3 rounds and 3 delta passes, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "363cee1"
+      ],
+      "pr": 4076,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "nish-schema-emit-schema-writes-the-schema-of",
+      "type": "feat",
+      "scope": "cli",
+      "breaking": false,
+      "title": "nish schema --emit-schema writes the schema of a generated module",
+      "body": "`nish schema --emit-schema module.ts -o schema.json` reads a module `nish schema` wrote and writes a draft 2020-12 schema for it. Before it writes anything it generates the module again from that schema, and refuses unless every byte below the header is the same, so nothing in a module is lost in silence.\n\n- `--check` compares with the file on disk, with the exit codes of the forward direction: 0 written or current, 1 refused or stale, 2 usage.\n- A module something else wrote, or an edited one `nish schema` could not have written, is refused. The message names the first line that differs where it can.\n- What a flag or a hint decided and a schema cannot say comes back as `x-nish`. A module with no root class becomes `$defs` only.\n- `nish schema` imports `JsonNumber` only in a module that uses it, and a module with no root class says so in its header, so `--check` reports such a module written before this as different until it is written again.\n- `--allow-unknown` naming a keyword `nish schema` already reads now changes nothing about how that keyword is read. Beside a `$ref`, naming one that would change the schema was dropped in silence and is now refused.\n- A map of maps of numbers under `--exact-numbers` imports `JsonNumber`. The module did not compile without it.\n\nFixes #3612\n\nRefs: docs/guide/using-nish/schema-classes.md, docs/wp62-json-schema-classes.md, docs/security/schema.md\nTests: tests/schema, tests/schema-corpus\nVerified: adversarial review 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "efb3cad"
+      ],
+      "pr": 4101,
+      "author": "Redis Stasa",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "wp113-s5-shader-functions-to-call-from-your",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP113 S5 — shader functions to call from your own shader",
+      "body": "`nish/gfx/wgsl` gives a program WGSL functions to join in front of a\nshader of its own: tone mapping (`WGSL_TONE`), sRGB both ways\n(`WGSL_SRGB`), noise (`WGSL_NOISE`), one physically based light\n(`WGSL_LIGHT`), bump mapping (`WGSL_BUMP`) and soft shadows\n(`WGSL_SHADOW`). They are plain strings of functions, with no bindings\nand no settings object, and a program carries only the strings it names.\n\nEvery function is drawn natively and in the browser and read back\nagainst a reference written in the check. A new guide page builds one\nlit, shadowed, tone-mapped program from them, and says which half\nencodes sRGB on each kind of window.\n\nRefs: docs/guide/using-nish/gfx-shaders.md\nTests: tests/gfx/checks/wgsl.js\nFixes #4127\n\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "2e9e5ce"
+      ],
+      "pr": 4159,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "wp60-s2-dyn-of-an-interface-in-locals",
+      "type": "feat",
+      "scope": "codegen",
+      "breaking": false,
+      "title": "WP60 S2 — Dyn of an interface in locals, parameters, returns and calls",
+      "body": "## Summary\n\n`Dyn<I>`, from `nish:dyn`, holds an object of any class that implements interface `I`, and a call through it runs the method of the object's own class. It can be a local, a parameter or a return value. Fields, arrays, maps and `Result` are refused for now (stages 3 and 4).\n\nFixes #1901\nPart of #3988\n\nThe speed gate misses on two of its 15 cases, and the owner has accepted both on #1901: `periodic` K=2 (about 12% slower than a hand-written `switch`, decision of 2026-12-24) and `strategy` K=16 (0.6% slower, decision of 2026-12-26). The other 13 cases stay strict and pass. The figures are under \"The gate\".\n\n## Changes\n\n- **Representation.** A `Dyn<I>` value is `{ i32, %struct.I* }`: a 1-based class tag and the object pointer. When the whole program converts exactly one class to `Dyn<I>`, there is no tag: the value is the object's pointer and the call is direct (`dyn_set_of_one_direct`).\n- **Dispatch.** A call goes to a dispatcher, `$dyn.<module>.<I>.<method>.<n>`, whose `switch` calls each class's method directly, the last one as `default`. It switches over the classes that can reach that place (`dyn_places`). A store the pass cannot follow widens the place to every converted class (`dyn_unfollowed`, `dyn_async`).\n- **No conversion.** When the program converts no class, no such call can run, and the dispatcher is a trap (`dyn_no_conversion`).\n- **Equality.** `===` and `!==` compare the object pointer and the class. The pointer alone is not enough: two classes without fields can share an address (`dyn_eq_no_fields`, which fails without the class comparison).\n- **Escape analysis.** The dispatcher is recorded as a method of its interface, so the escape and attribute passes read its arms as ordinary direct calls. Where one class keeps an argument and another does not, passing a stack object is refused (NL2938).\n- **Classes a module never imports.** A module that calls through a `Dyn` declares the types it is handed: the converted classes, and what the interface's methods take and return. It does so only in a program that imports `nish:dyn`, so every other program's IR is unchanged (`tests/link/dyn_unnamed_class`, `dyn_unnamed_signature` and `dyn_unnamed_in_template`, each also with `-g`).\n- **Debug profile.** Under `--profile debug`, each dispatcher checks that its tag belongs to its set and panics when it does not. The speed profile emits no check.\n- **Same-named classes.** Two modules may each keep a private class of one name; the sets and the dispatcher symbols tell them apart (`tests/link/dyn_private_clash`).\n- **emit-ts** writes `nish:dyn` as a local `type Dyn<I> = I`.\n\n| Code | Refused |\n| --- | --- |\n| NL2931 | the wrong number of type arguments |\n| NL2932 | an interface that declares no method |\n| NL2933 | a class that does not implement the interface |\n| NL2934 | a plain interface value, or a `Dyn<J>` widened to `Dyn<I>` |\n| NL2935 | storing it in a field, array, map or `Result` |\n| NL2936 | passing it across C or the host |\n| NL2937 | reading a field through it |\n| NL2938 | the escape join |\n| NL9031 (warning) | more than eight classes at one call |\n\nAn arrow stored as a value cannot capture one: that is the existing NL2888 (`reject_dyn_closure_capture`). NL2907 (a method call on a plain interface value) now names both ways out, `<T extends I>` and `Dyn<I>`.\n\n### The IR\n\nEvery added case has its golden `.ll` beside it. The four shapes they are built from:\n\nA call `s.area()` where a `Square` or a `Strip` can reach (`docs/IR_COOKBOOK.md`):\n\n```llvm\ndefine internal noundef i32 @$dyn.0.Shape.area.0({ i32, %struct.Shape* } noundef %this) #0 {\nentry:\n  %0 = extractvalue { i32, %struct.Shape* } %this, 0\n  switch i32 %0, label %sw.default [\n    i32 1, label %sw.case\n  ]\n\nsw.case:\n  %1 = extractvalue { i32, %struct.Shape* } %this, 1\n  %2 = bitcast %struct.Shape* %1 to %struct.Square*\n  %3 = call i32 @Square.area(%struct.Square* %2)\n  ret i32 %3\n\nsw.default:\n  %4 = extractvalue { i32, %struct.Shape* } %this, 1\n  %5 = bitcast %struct.Shape* %4 to %struct.Strip*\n  %6 = call i32 @Strip.area(%struct.Strip* %5)\n  ret i32 %6\n}\n```\n\nThe same call when the program converts one class (`dyn_set_of_one_direct`) is a direct call of that class's method on a bare pointer.\n\nA dispatcher in a program that converts no class (`dyn_no_conversion`):\n\n```llvm\ndefine internal noundef nonnull align 8 i8* @use({ i32, %struct.Shape* } noundef %s) #0 {\nentry:\n  call void @$dyn.0.Shape.touch.0({ i32, %struct.Shape* } %s)\n  %0 = call i8* @$dyn.0.Shape.name.1({ i32, %struct.Shape* } %s)\n  %1 = call i8* @nish_str_concat(i8* %0, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))\n  %2 = call i32 @$dyn.0.Shape.id.2({ i32, %struct.Shape* } %s, i32 1)\n  %3 = call i8* @nish_str_from_i32(i32 %2)\n  %4 = call i8* @nish_str_concat(i8* %1, i8* %3)\n  ret i8* %4\n}\n```\n\n`a === b` (`dyn_eq_no_fields`); `!==` is `icmp ne` twice and an `or`:\n\n```llvm\ndefine internal noundef zeroext i1 @same({ i32, %struct.Shape* } noundef %a, { i32, %struct.Shape* } noundef %b) #0 {\nentry:\n  %0 = extractvalue { i32, %struct.Shape* } %a, 1\n  %1 = extractvalue { i32, %struct.Shape* } %b, 1\n  %2 = icmp eq %struct.Shape* %0, %1\n  %3 = extractvalue { i32, %struct.Shape* } %a, 0\n  %4 = extractvalue { i32, %struct.Shape* } %b, 0\n  %5 = icmp eq i32 %3, %4\n  %6 = and i1 %2, %5\n  ret i1 %6\n}\n```\n\n## The gate\n\n`bench/wp60-dyn/run.sh` builds the design note's §3.6 programs with K real classes behind `Dyn<Base>` and compares each with the hand-written `kind` switch in interleaved rounds. The band is what the hand program shows against a copy of itself. It was measured on two machines, 9 rounds each, checksums ok every time.\n\n| Run | `strategy` K=16 | `periodic` K=2 | The other 13 cases | `reg2` |\n| --- | --- | --- | --- | --- |\n| First machine | 1.000x (±0.1%) | 1.119x (±0.6%) **miss** | 0.190x to 1.000x, in band | 0.482x |\n| Second machine, unpinned | 1.014x (±1.2%) **miss** | 1.115x (±12.7%) | 0.209x to 1.002x, in band | 0.503x |\n| Second machine, pinned, idle | 1.006x (±0.5%) **miss** | 1.112x (±6.7%) **miss** | 0.203x to 1.000x, in band | 0.495x |\n\nLater commits leave the IR of all 32 gate programs identical to the measured copies, so the figures hold for this head.\n\n<details><summary>First machine (d77405086 against main at ba916c2e)</summary>\n\n| shape | case | hand ms (spread) | copy ms (spread) | dyn ms (spread) | A-vs-A | dyn/hand | verdict |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| strategy | s2_strategy_k2 | 106 (-0.2%/+0.3%) | 106 (-0.2%/+0.3%) | 106 (-0.3%/+0.2%) | ±0.1% | 1.000x | in band |\n| strategy | s2_strategy_k4 | 158 (-0.2%/+0.4%) | 158 (-0.3%/+0.3%) | 158 (-0.1%/+0.7%) | ±0.1% | 1.000x | in band |\n| strategy | s2_strategy_k8 | 158 (-0.1%/+0.4%) | 158 (-0.2%/+0.1%) | 158 (-0.1%/+0.2%) | ±0.1% | 1.000x | in band |\n| strategy | s2_strategy_k13 | 220 (-0.2%/+0.2%) | 220 (-0.2%/+0.8%) | 220 (-0.2%/+0.3%) | ±0.1% | 1.000x | in band |\n| strategy | s2_strategy_k16 | 158 (-0.2%/+0.3%) | 158 (-0.3%/+0.2%) | 158 (-0.1%/+0.1%) | ±0.1% | 1.000x | in band |\n| periodic | s2_periodic_k2 | 212 (-0.1%/+0.2%) | 212 (-0.1%/+0.2%) | 238 (-0.2%/+0.2%) | ±0.6% | 1.119x | MISS |\n| periodic | s2_periodic_k4 | 245 (-0.6%/+0.5%) | 244 (-0.3%/+0.4%) | 210 (-0.3%/+0.4%) | ±0.6% | 0.856x | in band |\n| periodic | s2_periodic_k8 | 985 (-2.7%/+4.5%) | 987 (-3.3%/+3.4%) | 277 (-2.3%/+2.2%) | ±0.6% | 0.281x | in band |\n| periodic | s2_periodic_k13 | 1505 (-1.5%/+2.9%) | 1500 (-1.2%/+0.9%) | 605 (-5.0%/+3.9%) | ±0.6% | 0.402x | in band |\n| periodic | s2_periodic_k16 | 1410 (-1.0%/+0.4%) | 1402 (-1.0%/+0.5%) | 268 (-0.4%/+1.2%) | ±0.6% | 0.190x | in band |\n| aperiodic | s2_aperiodic_k2 | 392 (-0.1%/+0.2%) | 392 (-0.1%/+0.3%) | 391 (-0.1%/+0.1%) | ±0.2% | 0.998x | in band |\n| aperiodic | s2_aperiodic_k4 | 1340 (-0.2%/+0.1%) | 1339 (-0.1%/+0.2%) | 1240 (-0.2%/+0.2%) | ±0.2% | 0.926x | in band |\n| aperiodic | s2_aperiodic_k8 | 1980 (-0.1%/+0.2%) | 1980 (-0.1%/+0.1%) | 1606 (-0.1%/+0.1%) | ±0.2% | 0.811x | in band |\n| aperiodic | s2_aperiodic_k13 | 2460 (-0.2%/+0.2%) | 2464 (-0.4%/+0.8%) | 2144 (-0.1%/+0.3%) | ±0.2% | 0.871x | in band |\n| aperiodic | s2_aperiodic_k16 | 2428 (-0.5%/+0.4%) | 2424 (-0.2%/+0.5%) | 1791 (-0.1%/+0.1%) | ±0.2% | 0.738x | in band |\n| reg2 | reg2 | 103 (-1.7%/+3.9%) | 103 (-1.2%/+1.3%) | 50 (-0.7%/+4.7%) | ±0.5% | 0.482x | in band |\n\n</details>\n\n<details><summary>Second machine, not pinned, other work running</summary>\n\n| shape | case | hand ms (spread) | copy ms (spread) | dyn ms (spread) | A-vs-A | dyn/hand | verdict |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| strategy | s2_strategy_k2 | 108 (-1.7%/+3.8%) | 107 (-0.7%/+2.7%) | 107 (-1.1%/+4.7%) | ±1.2% | 0.993x | in band |\n| strategy | s2_strategy_k4 | 160 (-0.7%/+2.1%) | 159 (-0.8%/+2.6%) | 160 (-1.0%/+2.7%) | ±1.2% | 1.002x | in band |\n| strategy | s2_strategy_k8 | 160 (-0.8%/+9.3%) | 159 (-0.5%/+3.6%) | 159 (-0.4%/+7.5%) | ±1.2% | 0.997x | in band |\n| strategy | s2_strategy_k13 | 222 (-0.9%/+8.8%) | 220 (-0.2%/+1.9%) | 222 (-1.0%/+2.1%) | ±1.2% | 1.000x | in band |\n| strategy | s2_strategy_k16 | 159 (-0.3%/+3.0%) | 159 (-0.7%/+4.4%) | 161 (-1.6%/+9.6%) | ±1.2% | 1.014x | MISS |\n| periodic | s2_periodic_k2 | 219 (-2.6%/+12.3%) | 220 (-2.9%/+14.0%) | 244 (-2.5%/+25.1%) | ±12.7% | 1.115x | in band |\n| periodic | s2_periodic_k4 | 250 (-0.8%/+6.6%) | 251 (-1.4%/+9.0%) | 230 (-7.7%/+35.9%) | ±12.7% | 0.919x | in band |\n| periodic | s2_periodic_k8 | 745 (-20.3%/+32.7%) | 840 (-27.7%/+12.0%) | 284 (-2.4%/+6.7%) | ±12.7% | 0.381x | in band |\n| periodic | s2_periodic_k13 | 1413 (-9.7%/+5.8%) | 1392 (-20.2%/+6.9%) | 449 (-21.7%/+26.4%) | ±12.7% | 0.317x | in band |\n| periodic | s2_periodic_k16 | 1353 (-14.6%/+2.0%) | 1331 (-16.1%/+3.7%) | 283 (-4.8%/+15.5%) | ±12.7% | 0.209x | in band |\n| aperiodic | s2_aperiodic_k2 | 395 (-0.9%/+6.5%) | 394 (-0.4%/+30.9%) | 395 (-1.0%/+39.6%) | ±3.2% | 0.999x | in band |\n| aperiodic | s2_aperiodic_k4 | 1381 (-2.3%/+32.2%) | 1388 (-3.0%/+17.7%) | 1269 (-1.4%/+34.3%) | ±3.2% | 0.919x | in band |\n| aperiodic | s2_aperiodic_k8 | 2004 (-1.2%/+5.3%) | 2068 (-3.8%/+2.8%) | 1628 (-2.8%/+19.4%) | ±3.2% | 0.812x | in band |\n| aperiodic | s2_aperiodic_k13 | 2525 (-2.8%/+5.3%) | 2496 (-0.8%/+7.9%) | 2185 (-1.5%/+2.5%) | ±3.2% | 0.865x | in band |\n| aperiodic | s2_aperiodic_k16 | 2473 (-2.1%/+5.9%) | 2471 (-1.8%/+11.3%) | 1834 (-2.3%/+6.5%) | ±3.2% | 0.741x | in band |\n| reg2 | reg2 | 100 (-3.2%/+3.0%) | 101 (-8.5%/+3.5%) | 50 (-1.7%/+5.7%) | ±0.7% | 0.503x | in band |\n\n</details>\n\n<details><summary>Second machine, pinned to CPU 2, idle</summary>\n\n| shape | case | hand ms (spread) | copy ms (spread) | dyn ms (spread) | A-vs-A | dyn/hand | verdict |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| strategy | s2_strategy_k2 | 108 (-0.9%/+2.2%) | 108 (-0.8%/+2.6%) | 108 (-0.4%/+3.8%) | ±0.5% | 0.997x | in band |\n| strategy | s2_strategy_k4 | 161 (-0.8%/+3.2%) | 160 (-0.5%/+0.8%) | 160 (-0.3%/+0.6%) | ±0.5% | 0.994x | in band |\n| strategy | s2_strategy_k8 | 160 (-0.5%/+0.2%) | 161 (-0.9%/+2.5%) | 161 (-0.7%/+3.9%) | ±0.5% | 1.000x | in band |\n| strategy | s2_strategy_k13 | 222 (-0.6%/+1.7%) | 222 (-0.6%/+2.6%) | 221 (-0.2%/+2.3%) | ±0.5% | 0.996x | in band |\n| strategy | s2_strategy_k16 | 160 (-0.6%/+5.5%) | 161 (-0.2%/+2.1%) | 161 (-0.8%/+3.3%) | ±0.5% | 1.006x | MISS |\n| periodic | s2_periodic_k2 | 218 (-1.8%/+45.6%) | 217 (-1.4%/+1.7%) | 242 (-1.0%/+14.2%) | ±6.7% | 1.112x | MISS |\n| periodic | s2_periodic_k4 | 252 (-2.2%/+22.3%) | 255 (-2.7%/+24.5%) | 214 (-1.0%/+36.6%) | ±6.7% | 0.851x | in band |\n| periodic | s2_periodic_k8 | 813 (-20.5%/+23.9%) | 867 (-31.2%/+14.7%) | 287 (-3.1%/+14.1%) | ±6.7% | 0.354x | in band |\n| periodic | s2_periodic_k13 | 1464 (-6.6%/+5.0%) | 1484 (-28.1%/+3.1%) | 515 (-32.5%/+21.4%) | ±6.7% | 0.352x | in band |\n| periodic | s2_periodic_k16 | 1375 (-13.4%/+2.6%) | 1359 (-13.6%/+3.5%) | 279 (-2.9%/+9.9%) | ±6.7% | 0.203x | in band |\n| aperiodic | s2_aperiodic_k2 | 405 (-3.1%/+24.2%) | 396 (-0.8%/+21.5%) | 394 (-0.5%/+4.9%) | ±2.8% | 0.972x | in band |\n| aperiodic | s2_aperiodic_k4 | 1356 (-1.0%/+12.5%) | 1381 (-2.6%/+4.7%) | 1264 (-1.7%/+21.1%) | ±2.8% | 0.932x | in band |\n| aperiodic | s2_aperiodic_k8 | 2013 (-1.3%/+24.0%) | 2070 (-4.2%/+5.3%) | 1664 (-3.0%/+9.0%) | ±2.8% | 0.827x | in band |\n| aperiodic | s2_aperiodic_k13 | 2479 (-0.6%/+11.2%) | 2489 (-1.0%/+7.3%) | 2201 (-2.5%/+13.5%) | ±2.8% | 0.888x | in band |\n| aperiodic | s2_aperiodic_k16 | 2495 (-2.2%/+10.2%) | 2462 (-0.8%/+4.5%) | 1834 (-1.8%/+23.8%) | ±2.8% | 0.735x | in band |\n| reg2 | reg2 | 103 (-12.1%/+3.3%) | 104 (-3.9%/+1.1%) | 51 (-1.0%/+5.0%) | ±1.0% | 0.495x | in band |\n\n</details>\n\nThe design note's I2 now excepts these cases, and the guide says a hand-written `switch` is faster in the `periodic` one. Tags follow the order the classes are declared, which moved `periodic` K=2 from 1.258x to 1.119x, and an unrelated edit does not renumber them (`dyn_declared_order`).\n\n## Conditions in the guide, and the programs that try them\n\n| Guide sentence | Program |\n| --- | --- |\n| the `switch` lists classes the program converts, fewer where the compiler can follow them | `dyn_places`, `dyn_places_members` |\n| it lists them all after an `await`, or where it cannot follow | `dyn_async`, `dyn_unfollowed` |\n| an exported function may take or return a `Dyn` only in a native `--link` build that nothing outside can call into | `tests/link/dyn_unnamed_signature` runs; the same shape of program was refused with a `declare function`, with `-o` alone, for wasm32, under `--profile wasi`, and with `--emit-header`, `--emit-dts` or `--emit-napi` |\n| `===` asks whether two hold the same object | `dyn_eq`, `dyn_eq_one`, `dyn_eq_no_fields` |\n| a `Dyn` lives in a local, parameter or return, nowhere else | `reject_dyn_stored_*`, `reject_dyn_closure_capture`, `reject_dyn_ffi`, `reject_dyn_host_export` |\n| the refusal when one class keeps its argument | `dyn_escape_a`, `dyn_escape_c`, `dyn_escape_elsewhere`, `reject_dyn_escape_join` |\n\n## Notes for review\n\n- **Two guards have no test**, because no program found reaches them, both in `src/features/dyn/places.ts`: `alone` (two signatures under one symbol) and `lost` (a captured parameter whose place is not found). Each widens the set to every converted class, so it can only cost speed.\n- **`tests/nish-cmp/dyn-interface-dispatch.js`** declares this change's new programs, and the four `src/features/dyn/` modules under #3876's text (\"keep a returned sort or wrap result for its caller\"): this branch's compiler and main's write identical output for those four, and only the released reference differs.\n- `scripts/old-idioms.txt` lowers one count.\n\n## Testing\n\nRun at `1764434ef`, each with its exit status read, all 0 and with no failure:\n\n- `npm run check`, `npm run lint`, `npm run lint:dead`, `node docs/check-links.mjs`, the diagnostic-code and reference checks, the cookbook, break-web and gfx-demo `--check`s, the self goldens and `tests/nish-cmp.js`.\n- `node tests/run.js` for `selfhost` (318 passed, with the performance ratchet), `performance` (563), `wasi` with `WASI_SYSROOT=/usr` (219, nothing skipped), `dyn_` (214), `iface_` (87), `generic` (550), `fnref` (437), `closure` (147), `dbg_` (80), `debug` (165), `emit-ts` (534), `res_` (4853), `error_` (97), `failure_` (153), `guide` (1313), `differential`, `cookbook`, `codes`, `wordings`, `section-reads` and `gathered-guard`.\n- CI on that commit: `ci-gate` green, all nine `test` shards with 0 failed and none degraded. The skips are for tools or kernel features the runners lack: a `-record_size_limit` in OpenSSL's `s_client`, h2load, llvm-dwarfdump, user namespaces, a macOS keychain, SDL3 and wgpu-native, and SIMD cross targets.\n\nThree merges of `main` follow it: #4142 (`std/sound`), then #4156 (`nish.link` inputs) and #4076 (HTTP/2 in `std/net`), then #4101 (`nish schema`) and #4159 (`std/gfx/wgsl`). None touches the code this PR changes, and the only conflicts were generated goldens, regenerated. After the second one `ci-gate` was green, and `selfhost` (319), `wasi` (219), `dyn_`, `iface_`, `generic`, `fnref`, `dbg_`, `differential`, `nish-cmp` and `pkg_link` passed locally. At the head, check, lint, `lint:dead`, links and the generated-file checks above pass again, and CI runs on it.\n\n#4156's linked objects and archives cannot call into a program with a `Dyn` in an exported signature: such a build gives every function but the entry internal linkage.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "7702797"
+      ],
+      "pr": 3924,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "stop-merges-to-main-from-conflicting-with-the",
+      "type": "ci",
+      "breaking": false,
+      "title": "stop merges to main from conflicting with the release pull request",
+      "body": "* ci: stop merges to main from conflicting with the release pull request\n\nAn approved Release PR stays at one commit while main moves on, so any file\nthat both of them write is a merge conflict. The release rebuilt the docs\nsite's break game, only because the compiler's version was inside its shell\nand its manifest, so every merge that moved `nish --help`, the game or its\npage conflicted with a locked release. 0.76.0 hit it twice.\n\nThe version is now alone in docs/site/break/version.mjs, the only file of that\nbuild a release changes, and the release writes it with the other version\nlines instead of installing LLVM and rebuilding. The rest of the build holds\nthe help as a template, so it is the same at any version. The release job\nstages its files by name and fails if anything else changed, so a new\ngenerated file cannot bring the conflict back unnoticed.\n\nThe section-reads row for the release checks gains docs/site/break by hand: a\ntrace in a fresh cloud container reads the whole tree there, with or without\nthis change.\n\nTests: release-pr, break-web\n\n* test: run the release job's staging lines against a stray file\n\nThe check that keeps the Release PR to its own files only read the guard's\ntext, so a guard that no longer failed would have passed. It now runs the\nworkflow's own lines on a changed and on a new file, and expects a refusal.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "4c46e55"
+      ],
+      "pr": 4171,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "run-what-a-pull-request-changed-and-take",
+      "type": "ci",
+      "breaking": false,
+      "title": "run what a pull request changed, and take a cloud session's local run as proof",
+      "body": "none of this changes the compiler or the library.",
+      "metrics": [],
+      "refs": [
+        "docs/wp10-ci.md",
+        "#3964",
+        "#4028",
+        "#4136"
+      ],
+      "tests": [
+        "node tests/run.js ci-scope",
+        "ci-receipt",
+        "ci.yml"
+      ],
+      "commits": [
+        "0a03b31"
+      ],
+      "pr": 4175,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "pq-signatures-m2-ml-dsa-65-certificate-chains",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "PQ signatures M2 — ML-DSA-65 certificate chains in x509 and pki",
+      "body": "`pkiVerifyServer` accepts a chain signed with ML-DSA-65 as RFC 9881 defines\nit, for any certificate of the chain, and refuses one whose signature,\nalgorithm identifier, key length or key usage breaks that RFC.\n\nA TLS client now connects to a server whose P-256, P-384 or RSA certificate\nwas issued by a CA that signs with ML-DSA-65. A server whose own key is\nML-DSA-65 is still refused, because the client offers no signature scheme that\ncan use one. This does not protect a TLS connection from a quantum attacker:\nthe leaf key is still classical.\n\n`std/crypto/x509.ts` gains `x509VerifyMlDsa65`, `x509MlDsaKeyUsageSound`,\n`X509_SIG_ML_DSA_65` and `X509_KEY_ML_DSA_65`. `std/crypto/pki.ts` verifies an\nML-DSA-65 signature under an ML-DSA-65 key only, and holds the leaf and every\nintermediate to the key usages of RFC 9881 section 5. A root's keyUsage is\nstill not read. ML-DSA-44, ML-DSA-87 and the pre-hashed forms stay unknown\nalgorithms.\n\nPart of #3910\n\nFixes #3898",
+      "metrics": [
+        "the worst chain of ML-DSA-65 issuers takes 11 ms at the size a TLS message allows and 195 ms (186 to 318) at the 1 MiB limit, medians of 10 runs; examples/http-get-json.ts, stripped, grows 1.6% at --profile speed and 1.5% at --profile size"
+      ],
+      "refs": [
+        "docs/security/crypto-pki.md",
+        "docs/security/crypto-x509.md",
+        "specs/rfc9881-mldsa-x509.md"
+      ],
+      "tests": [
+        "tests/link/crypto_pki",
+        "tests/link/crypto_pki_limbo",
+        "tests/link/net_tls_client_tcp",
+        "test/spec/rfc9881-mldsa-x509.ts"
+      ],
+      "commits": [
+        "2b0ae5f"
+      ],
+      "pr": 4085,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "wp113-s3-turns-cameras-culling-and-rays-4164",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP113 S3 — turns, cameras, culling and rays",
+      "body": "`nish/gfx` could place a camera and little else, so a 3D program had to\nwrite its own turns, culling and picking. That maths is now in the\nlibrary:\n\n- `nish/gfx/mat4` gains `mat4Orthographic`, `mat4Rotate`, `mat4Compose`\n  and `mat4Invert`, which returns `false` for a matrix with no inverse.\n- `nish/gfx/quat` is new: turns from an axis or from angles, joined,\n  blended the short way round and applied to a point.\n- `nish/gfx/cull` is new: the planes of a camera's view, and spheres\n  tested against them one or four at a time.\n- `nish/gfx/ray` is new: a ray from a point on the screen, and where it\n  meets a sphere, a box, a plane or a triangle.\n- `nish/gfx/ease` is new: movement that settles the same way at any\n  frame rate.\n\nA function that writes takes an array the caller owns and an index, and\nwrites nothing when the index does not fit. None of them allocates, and\nall compile under `--deny-panics`.\n\nMeasured: the realtime scene culls in 13.23 to 13.28 us with the library, against 12.98 to 13.47 us with its own loop, level within the bands (0.05 to 0.8 us)\nRefs: docs/guide/using-nish/gfx-math.md\nTests: tests/link/gfx_math, tests/link/gfx_mat4, bench/std-gfx-math.ts\nFixes #4125\n\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "583eae4"
+      ],
+      "pr": 4164,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "the-linux-secret-service-backend-through-secret-tool",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "the Linux Secret Service backend through secret-tool, and the auto backend",
+      "body": "On Linux, `nish/credential` can now keep its secrets in the Secret Service\n(`CRED_BACKEND_SECRET_SERVICE`), and `CRED_BACKEND_AUTO` uses the system's\nown store where it works and files where it does not. This is stage S3 of\nWP77, the last one. CI tests the new backend against a stand-in for\n`secret-tool` only: its runners have neither `secret-tool` nor a keyring\ndaemon, so the four checks against the real ones were run by hand.\n\n- Secret Service backend (`std/credential.ts`): runs `secret-tool store`,\n  `lookup`, `search` and `clear` with the attributes after `--`. The secret\n  goes in on standard input, as base64 behind a prefix, and is never an\n  argument.\n- Finding `secret-tool`: only absolute `PATH` entries count. With none,\n  nothing is started and the call is `CRED_E_STORE`.\n- Size limit: `secret-tool` keeps 8,192 bytes, drops the rest and exits with\n  0. A secret over 6,129 bytes is refused before anything is started.\n- Missing or locked: `lookup` and `clear` exit with 1 for both, so a\n  `search` follows to tell them apart. A locked item is an error, not \"not\n  found\".\n- A partial `clear`: `clear` ends with 0 when it removed the unlocked\n  matches and left a locked one. A `search` follows every `clear` that\n  finished, and while an item is left, or the `search` fails, `delete` is\n  `CRED_E_STORE` and the account stays listed.\n- Auto backend: Keychain on macOS, Secret Service on Linux, a file when that\n  store is absent or refuses. The index records which backend holds each\n  account, and the new `backendOf(account)` reads it. A later `set` moves\n  the secret and removes the old copy. While an old item may still be in the\n  system's store beside a file, the index says so (`file+secret-service …`),\n  and `delete` removes both before it answers `CRED_OK`.\n- Reading during a move: `get`, `backendOf` and `accounts` hold no lock, so\n  where a secret is missing they read the index again and look once more if\n  the account's line changed.\n- Stale index lines (item 1 of #3976): `set` with a named backend now\n  replaces a line whose own backend holds nothing. Item 2 of that issue is\n  not in this change.\n- Docs: the credentials guide page, the reference page, and\n  `docs/security/credential.md` with CRED-12 to CRED-16 (three decided, two\n  open).\n\nWhat to know about it:\n\n- Auto can store a secret unencrypted and answer `CRED_OK` (CRED-12). The\n  plan decided this; the guide says it in bold, and a program that must not\n  use files names a backend.\n- A stopped tool is not a refusal (CRED-15). If `secret-tool` or `security`\n  does not finish, the item may exist, so the account stays listed. A\n  stopped `store` makes auto fail instead of writing a file. When only the\n  clean-up of the old item stops, the file already holds the new secret, and\n  the index keeps naming the old item.\n- `delete` can remove another program's item (CRED-16, open). `secret-tool`\n  matches every item with at least the given attributes, so one with the\n  same service and account and more of its own is removed too.\n- The Secret Service may not encrypt either (CRED-5). gnome-keyring keeps a\n  keyring without a password in plain text, so the guide no longer promises\n  encryption.\n- If the old item cannot be removed, `set` fails with `CRED_E_STORE`. The\n  old secret stays the stored one only when it can still be read back\n  (compared with `timingSafeEqual`). Otherwise it may be the item that\n  `clear` removed, so the new secret stays in the file, the index names\n  both, and `detail()` says that an old copy may be left.\n- A later `set` can answer `CRED_OK` beside that old copy, when it has to\n  use the file again. The guide and CRED-15 say so; the index keeps naming\n  the copy, and `delete` removes it.\n- macOS is taken at its word (CRED-15): nothing looks for a second item\n  after `delete-generic-password`. That was not tried here.\n- Whoever controls `PATH` gets the secrets (CRED-14). Directory owners and\n  modes are not checked.\n\nPart of #4073\nFixes #2084",
+      "metrics": [
+        "bench/std-credential.ts runs 167,116,806 instructions against 166,469,791 before the change (+0.39%), one count each in the same container"
+      ],
+      "refs": [
+        "docs/guide/using-nish/credentials.md",
+        "docs/security/credential.md"
+      ],
+      "tests": [
+        "tests/link/std_credential_secret_service",
+        "the credential-secret-service section of tests/suite/link.js"
+      ],
+      "commits": [
+        "3018b0e"
+      ],
+      "pr": 4084,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "add-truetype-fonts-the-glyph-atlas-and-text",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "add TrueType fonts, the glyph atlas and text layout",
+      "body": "`nish/ui` draws text in a font your program loads. Give a tree a face with `ui.font(face)` or a node its own with `node.font`, and its texts are measured, broken into lines, limited with `node.maxLines`, cut with \"…\" and drawn in it. Without a font, text stays in the 5 by 7 bitmap font. Nish ships no font.\n\n`nish/font/ttf` and `nish/font/raster` read a TrueType file and draw its glyphs. They refuse a malformed font with a `Result` and have no panic site. OpenType fonts with CFF outlines are refused, and a font's hinting instructions are not run. `nish/ui/atlas` and `nish/ui/text` hold the glyph bitmaps and the line layout.\n\nMeasured: instruction counts, std-ui-paint -3.709%, std-ui-app +0.108%, std-ui-node +0.031%, std-ui-layout +0.002%; std-font new at 202,900,390 and std-ui-text new at 85,763,913 (valgrind 3.22.0)\nRefs: docs/security/font.md, docs/guide/using-nish/ui-text.md\nTests: tests/cases/font_*, tests/cases/ui_text_*, tests/cases/ui_atlas_shelves, tests/ui-pixels, tests/fuzz/targets/ttf.ts\nFixes #2430",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "809ad1d"
+      ],
+      "pr": 4120,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "run-the-golden-runner-job-under-the-ci",
+      "type": "ci",
+      "breaking": false,
+      "title": "run the golden runner job under the ci:full label",
+      "body": "The `runner` job walks the whole corpus through the golden runner written in\nNish. It ran only on the Release PR and the tag, so a pull request that asked\nfor everything with `ci:full` still skipped it. `scope` now writes a `runner`\noutput, true whenever a run asks for everything, and the job's `if:` reads it.\n`scope` decides because it reads the labels from the API, so a label added\nbefore \"Re-run all jobs\" counts; the event a re-run keeps does not have it.\n\nA run dispatched on any branch, a merge queue's run and NISH_CI_SCOPE=full\nnow run the job as well. Any other pull request still skips it.",
+      "metrics": [],
+      "refs": [
+        "#4138"
+      ],
+      "tests": [
+        "tests/suite/ci.js"
+      ],
+      "commits": [
+        "c23d163"
+      ],
+      "pr": 4181,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "wp113-s1-images-a-3d-shape-can-sample",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP113 S1 — images a 3D shape can sample",
+      "body": "A shader in `nish/gfx` could sample only the targets passes draw, so a 3D\nshape had no way to carry a picture. `nish/gfx/image` makes GPU images from\npixels a program holds, natively and in a browser:\n\n- `gfxImage` makes an image with layers, in sRGB (the default), RGBA8 or\n  the new one-channel R8. There may be 64 images, 8192 a side, 256 layers\n  and 512 MiB in all.\n- `gfxImageWrite` and `gfxImageWriteRect` put pixels in, a whole layer or a\n  part of one.\n- `gfxBindImage` gives a pass or mesh draw up to four images, at bindings\n  10 to 13, with a repeating sampler at 14. An empty slot reads white.\n- `gfxSceneEncodes` says whether the scene target encodes to sRGB itself,\n  so a last shader knows whether to.\n\nA call that cannot be met answers -1 or `false`, and none panics. A page\nfetches the image code only when its game makes images. The pass layout now\nholds the image bindings, so a program that calls `nish/gpu/sys` itself can\nno longer fill the whole of that layout.\n\nA browser draw whose bind group is cached now leaves 0.02 B of garbage,\nagainst 40.03 B before.\n\nMeasured: encoding a frame of the realtime scene stays at 460 us, within a band of 10 to 30 us\nRefs: docs/guide/using-nish/gfx-images.md, docs/security/gfx.md\nTests: tests/gfx/checks/image.js, tests/link/gfx_image, tests/gfx/image-garbage.mjs\nFixes #4123\n\nVerified: pr-adversary 2 rounds and a delta pass, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "3ee5fca"
+      ],
+      "pr": 4165,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-26"
+    }
+  ]
+}
