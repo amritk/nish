@@ -23,7 +23,9 @@ PASS  and one that goes is as much lower
 PASS  a leap across the map does not bend the pitch
 PASS  a full turn in a second has no click over -60 dB on the left
 PASS  nor on the right
-PASS  and is louder on the left at first, then on the right
+PASS  a turn in twenty seconds has no click either
+PASS  and still turns
+PASS  the full turn is louder on the left at first, then on the right
 PASS  through speakers every direction has the same power
 PASS  and one click stays one sample, with no filter and no delay
 PASS  the right speaker has what is on the right
@@ -88,4 +90,4 @@ PASS  a sound that is not there is refused
 PASS  no handle is no voice
 PASS  and nothing played
 PASS  the names are as they were
-nish/sound/mixer: 90 passed, 0 failed, 0 skipped
+nish/sound/mixer: 92 passed, 0 failed, 0 skipped

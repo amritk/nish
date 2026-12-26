@@ -44,7 +44,7 @@
  *
  * Pure: no capability, no I/O and no clock.
  */
-import { add, loadF32x4, mul, splatF32x4, store } from "nish:simd"
+import { add, extract, loadF32x4, mul, splatF32x4, store, sub } from "nish:simd"
 
 /** The samples a second the table is made for. */
 const RATE: f64 = 48000.0
@@ -55,20 +55,20 @@ export const EAR_HISTORY: i32 = 64
 /** The samples after the block that `Ear.add` may read, and whose value does not matter. */
 export const EAR_SPARE: i32 = 16
 
-/** The taps of the filter that is run: a multiple of eight, which one sweep of it takes. */
-const TAPS: i32 = 32
+/** The taps of the filter that is run: a multiple of four, which is how many are read at once. */
+const TAPS: i32 = 24
 
 /**
- * The taps a direction uses. The other five are room to slide it: three for
- * the cubic that puts it between two samples, and two for a delay that moves.
+ * The taps a direction uses. The other four are room to slide it: three for
+ * the cubic that puts it between two samples, and one for a delay that moves.
  */
-const SHAPE: i32 = 27
+const SHAPE: i32 = 20
 
 /** Where a direction's first tap is. A row runs backwards, last tap first, to meet its samples in memory order. */
-const NEWEST: i32 = 31
+const NEWEST: i32 = 23
 
 /** The room of one direction in an `Ear`: its taps, and zeros for the cubic to run into. */
-const ROOM: i32 = 40
+const ROOM: i32 = 32
 
 /** The rings of directions, from straight down to straight up. */
 const RINGS: i32 = 9
@@ -93,6 +93,12 @@ const HEAD: f64 = 0.0875
 const SOUND_SPEED: f64 = 343.0
 
 const HALF_TURN: f64 = 3.141592653589793
+
+/**
+ * How far round a sound goes before the ear is aimed again: a quarter of a
+ * degree. People tell two directions apart from about one.
+ */
+const HOLD: f64 = 0.0043633
 
 /** Brown and Duda's five echoes: how strong each is. */
 const ECHO_GAIN: readonly f64[] = [0.5, -1.0, 0.5, -0.25, 0.25]
@@ -223,7 +229,7 @@ export class Ears {
    * @param y how far up
    * @param z how far behind; ahead is below 0, as in `nish/gfx/mat4`. All
    *   zero, or a value that is not a finite number, is straight ahead
-   * @param into the block that gets the filter, last tap first: its first 32
+   * @param into the block that gets the filter, last tap first: its first 24
    *   samples are overwritten, and fewer than that leaves it alone
    * @returns the delay in samples, 0 when the ear faces the sound and at most
    *   31.5 when the head is between them
@@ -319,8 +325,8 @@ const slide = (from: f32[], by: f32, to: f32[]): void => {
 export class Ear {
   private taps: f32[]
   private nextTaps: f32[]
-  private readonly from: f32[]
-  private readonly to: f32[]
+  private from: f32[]
+  private to: f32[]
   private x: f64 = 0.0
   private y: f64 = 0.0
   private z: f64 = 0.0
@@ -330,8 +336,8 @@ export class Ear {
   private nextDelay: f32 = 0.0
   private placed: boolean = false
   private moving: boolean = false
-  /** Whether `to` is the filter for `taps` and `delay` as they are now. */
-  private ready: boolean = false
+  /** The whole samples left out of `to`, which is the filter for `taps` and `delay`, or -1 when it is not. */
+  private lag: i32 = -1
 
   /** An ear that has not been aimed. Until it is, it hears nothing. */
   constructor() {
@@ -352,8 +358,10 @@ export class Ear {
 
   /**
    * Say where the sound is by the end of the next block. It moves there in a
-   * straight line across the block, and its delay by two samples at most, so a
-   * sound that leaps from one side to the other takes a few blocks to cross.
+   * straight line across the block, and its delay by one sample at most, so a
+   * sound that leaps from one side to the other takes 32 blocks to cross. A
+   * direction within a quarter of a degree of the last one it took is taken
+   * for the same, which people cannot tell apart and is the cheaper to hear.
    *
    * @param ears the table
    * @param x how far right; for the left ear, how far left
@@ -363,7 +371,7 @@ export class Ear {
    */
   aim(ears: Ears, x: f64, y: f64, z: f64): void {
     // A sound that stays put needs no blend, which is the dearer way to hear it.
-    if (this.placed && x === this.x && y === this.y && z === this.z && this.delay === this.goal) {
+    if (this.placed && this.delay === this.goal && this.near(x, y, z)) {
       return
     }
     const want: f32 = ears.look(x, y, z, this.nextTaps)
@@ -372,7 +380,7 @@ export class Ear {
     this.z = z
     this.goal = want
     if (this.placed) {
-      this.nextDelay = Math.min(Math.max(want, this.delay - 2.0), this.delay + 2.0)
+      this.nextDelay = Math.min(Math.max(want, this.delay - 1.0), this.delay + 1.0)
       this.moving = true
       return
     }
@@ -381,7 +389,22 @@ export class Ear {
     this.nextDelay = want
     this.placed = true
     this.moving = false
-    this.ready = false
+    this.lag = -1
+  }
+
+  /**
+   * Whether a direction is too close to the one last aimed at to be heard as
+   * another. It is measured from there and not from the last call, so a sound
+   * that creeps round is moved on when it has gone far enough.
+   */
+  private near(x: f64, y: f64, z: f64): boolean {
+    const { x: a, y: b, z: c } = this
+    const u = b * z - c * y
+    const v = c * x - a * z
+    const w = a * y - b * x
+    const apart = u * u + v * v + w * w
+    const together = a * x + b * y + c * z
+    return (x === a && y === b && z === c) || (together > 0.0 && apart < HOLD * HOLD * together * together)
   }
 
   /**
@@ -408,35 +431,35 @@ export class Ear {
     }
     const whole: f32 = toF32(lag)
     const first: i32 = at - lag - NEWEST
+    if (this.lag !== lag) {
+      slide(this.taps, this.delay - whole, this.to)
+      this.lag = lag
+    }
     if (!this.moving) {
-      if (!this.ready) {
-        slide(this.taps, this.delay - whole, this.to)
-        this.ready = true
-      }
       hear(line, first, this.to, out, frames)
       return
     }
-    slide(this.taps, this.delay - whole, this.from)
+    // Where the last block ended is where this one starts.
+    const start = this.to
+    this.to = this.from
+    this.from = start
     slide(this.nextTaps, this.nextDelay - whole, this.to)
-    hearMoving(line, first, this.from, this.to, out, frames)
+    hearMoving(line, first, start, this.to, out, frames)
     const spent = this.taps
     this.taps = this.nextTaps
     this.nextTaps = spent
     this.delay = this.nextDelay
     this.moving = false
-    this.ready = false
   }
 }
 
 /**
- * Add `line`, through the 32 taps of `h`, to `out`. `first` is the sample that
+ * Add `line`, through the 24 taps of `h`, to `out`. `first` is the sample that
  * the first tap meets.
  *
- * Eight taps are run over the whole block before the next eight, so a sample
- * of `out` is loaded and stored four times rather than thirty-two. That beat
- * a sum of products a sample at a time, which has to gather four lanes into
- * one number, and a plain loop, on both targets: `bench/sound-mixer.ts race`
- * runs them side by side.
+ * Eight taps are swept over the whole block before the next eight, so each is
+ * spread over a vector once a block and stays in a register.
+ * `bench/sound-mixer.ts race` runs it beside a plain loop.
  */
 const hear = (line: f32[], first: i32, h: f32[], out: f32[], frames: i32): void => {
   if (first < -LONGEST || first > LONGEST || frames > LONGEST) {
@@ -466,59 +489,43 @@ const hear = (line: f32[], first: i32, h: f32[], out: f32[], frames: i32): void 
 }
 
 /**
- * `hear`, with the taps going from `from` to `to` in a straight line across
- * the block. They step every eight samples, a sixth of a millisecond.
+ * `hear`, with taps that go from `from` to `to` in a straight line across the
+ * block. They step every eight samples, a sixth of a millisecond.
+ *
+ * Four taps are swept at a time, not eight: four taps and their four steps
+ * leave room in the sixteen registers of a plain x86-64 for the sums.
  */
 const hearMoving = (line: f32[], first: i32, from: f32[], to: f32[], out: f32[], frames: i32): void => {
   if (first < -LONGEST || first > LONGEST || frames < 1 || frames > LONGEST) {
     return
   }
-  const share: f32 = toF32(1.0) / toF32((frames + 7) >> 3)
-  for (let k: i32 = 0; k < TAPS && k <= toI32(from.length) - 8 && k <= toI32(to.length) - 8; k += 8) {
-    let h0 = splatF32x4(from[k])
-    let h1 = splatF32x4(from[k + 1])
-    let h2 = splatF32x4(from[k + 2])
-    let h3 = splatF32x4(from[k + 3])
-    let h4 = splatF32x4(from[k + 4])
-    let h5 = splatF32x4(from[k + 5])
-    let h6 = splatF32x4(from[k + 6])
-    let h7 = splatF32x4(from[k + 7])
-    const d0 = splatF32x4((to[k] - from[k]) * share)
-    const d1 = splatF32x4((to[k + 1] - from[k + 1]) * share)
-    const d2 = splatF32x4((to[k + 2] - from[k + 2]) * share)
-    const d3 = splatF32x4((to[k + 3] - from[k + 3]) * share)
-    const d4 = splatF32x4((to[k + 4] - from[k + 4]) * share)
-    const d5 = splatF32x4((to[k + 5] - from[k + 5]) * share)
-    const d6 = splatF32x4((to[k + 6] - from[k + 6]) * share)
-    const d7 = splatF32x4((to[k + 7] - from[k + 7]) * share)
+  const share = splatF32x4(toF32(1.0) / toF32((frames + 7) >> 3))
+  for (let k: i32 = 0; k < TAPS && k <= toI32(from.length) - 4 && k <= toI32(to.length) - 4; k += 4) {
+    const old = loadF32x4(from, k)
+    const step = mul(sub(loadF32x4(to, k), old), share)
+    const d0 = splatF32x4(extract(step, 0))
+    const d1 = splatF32x4(extract(step, 1))
+    const d2 = splatF32x4(extract(step, 2))
+    const d3 = splatF32x4(extract(step, 3))
+    let h0 = splatF32x4(extract(old, 0))
+    let h1 = splatF32x4(extract(old, 1))
+    let h2 = splatF32x4(extract(old, 2))
+    let h3 = splatF32x4(extract(old, 3))
     for (let i: i32 = 0; i < frames && i <= toI32(out.length) - 8; i += 8) {
       const at: i32 = first + k + i
-      if (at < 0 || at > toI32(line.length) - 15) {
+      if (at < 0 || at > toI32(line.length) - 11) {
         return
       }
       h0 = add(h0, d0)
       h1 = add(h1, d1)
       h2 = add(h2, d2)
       h3 = add(h3, d3)
-      h4 = add(h4, d4)
-      h5 = add(h5, d5)
-      h6 = add(h6, d6)
-      h7 = add(h7, d7)
-      // Each load is of samples in a row, so the two halves share most of them.
-      const x4 = loadF32x4(line, at + 4)
-      const x5 = loadF32x4(line, at + 5)
-      const x6 = loadF32x4(line, at + 6)
-      const x7 = loadF32x4(line, at + 7)
       const a = add(mul(h0, loadF32x4(line, at)), mul(h1, loadF32x4(line, at + 1)))
       const b = add(mul(h2, loadF32x4(line, at + 2)), mul(h3, loadF32x4(line, at + 3)))
-      const c = add(mul(h4, x4), mul(h5, x5))
-      const d = add(mul(h6, x6), mul(h7, x7))
-      store(add(loadF32x4(out, i), add(add(a, b), add(c, d))), out, i)
-      const e = add(mul(h0, x4), mul(h1, x5))
-      const f = add(mul(h2, x6), mul(h3, x7))
-      const g = add(mul(h4, loadF32x4(line, at + 8)), mul(h5, loadF32x4(line, at + 9)))
-      const h = add(mul(h6, loadF32x4(line, at + 10)), mul(h7, loadF32x4(line, at + 11)))
-      store(add(loadF32x4(out, i + 4), add(add(e, f), add(g, h))), out, i + 4)
+      store(add(loadF32x4(out, i), add(a, b)), out, i)
+      const c = add(mul(h0, loadF32x4(line, at + 4)), mul(h1, loadF32x4(line, at + 5)))
+      const d = add(mul(h2, loadF32x4(line, at + 6)), mul(h3, loadF32x4(line, at + 7)))
+      store(add(loadF32x4(out, i + 4), add(c, d)), out, i + 4)
     }
   }
 }

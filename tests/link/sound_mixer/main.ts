@@ -348,7 +348,18 @@ const turning = (t: Suite): void => {
   }
   t.ok("a full turn in a second has no click over -60 dB on the left", beside(take.left, 500.0, 4000, 60000) < 0.001)
   t.ok("nor on the right", beside(take.right, 500.0, 4000, 60000) < 0.001)
-  t.ok("and is louder on the left at first, then on the right", loudnessDb(take.left, 15000, 18000) - loudnessDb(take.right, 15000, 18000) > 0.15 && loudnessDb(take.right, 39000, 42000) - loudnessDb(take.left, 39000, 42000) > 0.15)
+  // Slow enough for the ears to be aimed only every few blocks.
+  const slow = small()
+  const creep = new Take(60000)
+  slow.playAt(slow.addLoop(tone(48000, 500.0, 0.5), 0), 0.0, 0.0, -1.0, 1.0, SOUND_NOW)
+  while (creep.taken() < 60000) {
+    const a = toF64(creep.taken()) * (TURN / 960000.0)
+    slow.listen(0.0, 0.0, 0.0, Math.sin(a), 0.0, -Math.cos(a), 0.0, 1.0, 0.0)
+    creep.more(slow, 128)
+  }
+  t.ok("a turn in twenty seconds has no click either", beside(creep.left, 500.0, 4000, 60000) < 0.001 && beside(creep.right, 500.0, 4000, 60000) < 0.001)
+  t.ok("and still turns", loudnessDb(creep.left, 57000, 60000) - loudnessDb(creep.right, 57000, 60000) > 0.04)
+  t.ok("the full turn is louder on the left at first, then on the right", loudnessDb(take.left, 15000, 18000) - loudnessDb(take.right, 15000, 18000) > 0.15 && loudnessDb(take.right, 39000, 42000) - loudnessDb(take.left, 39000, 42000) > 0.15)
 }
 
 /** The answer to a click at an angle from ahead, through speakers. */
@@ -524,7 +535,12 @@ const crowd = (t: Suite): void => {
   t.ok("and the next is refused", world.playAt(hum, 0.0, 0.0, -1.0, 1.0, SOUND_NOW) === SOUND_NO_VOICE && world.refused() === 1)
   take.until(world, 4096)
   t.ok("64 of them are heard", world.heard() === SOUND_HEARD)
-  t.nearF64("as loud as 64 are", loudnessDb(take.right, 2048, 4096), -26.9, 0.5)
+  // One voice, as loud as those 64 add up to.
+  const single = small()
+  const alone = new Take(4096)
+  single.playAt(single.addLoop(tone(48000, 1000.0, 0.5), 0), 0.0, 0.0, -1.0, 0.128, SOUND_NOW)
+  alone.until(single, 4096)
+  t.nearF64("as loud as 64 are", loudnessDb(take.right, 2048, 4096) - loudnessDb(alone.right, 2048, 4096), 0.0, 0.05)
   world.stop(first)
   t.ok("a stopped voice is over at once", !world.playing(first))
   take.until(world, 8192)

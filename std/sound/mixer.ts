@@ -63,6 +63,7 @@ import {
   splatF32x4,
   store,
   sub,
+  sum,
 } from "nish:simd"
 import { EAR_HISTORY, EAR_SPARE, Ear, Ears } from "nish/sound/ears"
 
@@ -470,6 +471,110 @@ const makeLayers = (): Slope[] => {
 }
 
 /**
+ * `count` samples of a sound into `out` from `to`. The first is read `t` past
+ * the bank's sample `at + 1`, and each of the others one sample and `drift`
+ * further than the one before, so four in a row are worked out together.
+ *
+ * It answers how many it did, which is a multiple of four.
+ */
+const readRow = (bank: f32[], at: i32, t: f32, drift: f32, out: f32[], to: i32, count: i32): i32 => {
+  if (at < 0 || at > LARGEST_BANK || to < 0 || to > LINE_AT + BLOCK || count > BLOCK) {
+    return 0
+  }
+  const one = splatF32x4(1.0)
+  const two = splatF32x4(2.0)
+  const half = splatF32x4(0.5)
+  const sixth = splatF32x4(toF32(1.0 / 6.0))
+  const ahead = splatF32x4(drift * 4.0)
+  let t4 = add(splatF32x4(t), mul(splatF32x4(drift), f32x4(0.0, 1.0, 2.0, 3.0)))
+  let i: i32 = 0
+  // A sound that stays put is as far past a sample each time.
+  const even = drift === 0.0
+  const up1 = add(t4, one)
+  const back1 = sub(t4, one)
+  const far1 = sub(t4, two)
+  const w0 = mul(mul(t4, mul(back1, far1)), sixth)
+  const w1 = mul(mul(up1, mul(back1, far1)), half)
+  const w2 = mul(mul(mul(up1, t4), far1), half)
+  const w3 = mul(mul(mul(up1, t4), back1), sixth)
+  while (i >= 0 && i <= BLOCK && i <= count - 4) {
+    const from: i32 = at + i
+    const into: i32 = to + i
+    if (from > toI32(bank.length) - 7 || into > toI32(out.length) - 4) {
+      return i
+    }
+    const x0 = loadF32x4(bank, from)
+    const x1 = loadF32x4(bank, from + 1)
+    const x2 = loadF32x4(bank, from + 2)
+    const x3 = loadF32x4(bank, from + 3)
+    if (even) {
+      store(add(sub(mul(w3, x3), mul(w0, x0)), sub(mul(w1, x1), mul(w2, x2))), out, into)
+    } else {
+      const up = add(t4, one)
+      const back = sub(t4, one)
+      const far = sub(t4, two)
+      const inner = mul(back, far)
+      const outer = mul(up, t4)
+      const wide = sub(mul(mul(outer, back), x3), mul(mul(t4, inner), x0))
+      const near = sub(mul(mul(up, inner), x1), mul(mul(outer, far), x2))
+      store(add(mul(wide, sixth), mul(near, half)), out, into)
+      t4 = add(t4, ahead)
+    }
+    i += 4
+  }
+  return i
+}
+
+/**
+ * How many samples from `t`, each `drift` further past its own sample, stay
+ * between that sample and the next. No more than a block is asked about.
+ */
+const rowOf = (t: f64, drift: f64): i32 => {
+  if (drift === 0.0) {
+    return BLOCK
+  }
+  const room = drift > 0.0 ? (1.0 - t) / drift : t / -drift
+  const whole: i32 = room < toF64(BLOCK) ? toI32(room) : BLOCK
+  return whole >= 0 && whole < BLOCK ? whole + 1 : BLOCK
+}
+
+/**
+ * `readRow` for a sound that is bent too far to have four samples in a row:
+ * `count` samples, the first from `place` and each `step` further.
+ *
+ * It answers how many it did.
+ */
+const readBent = (bank: f32[], start: i32, place: f64, step: f64, out: f32[], to: i32, count: i32): i32 => {
+  if (start < BEFORE || start > LARGEST_BANK || to < 0 || to > LINE_AT + BLOCK || count > BLOCK) {
+    return 0
+  }
+  // The four weights of the cubic, each by the powers of how far past it is.
+  const w0 = f32x4(0.0, 1.0, 0.0, 0.0)
+  const w1 = f32x4(-0.33333334, -0.5, 1.0, -0.16666667)
+  const w2 = f32x4(0.5, -1.0, 0.5, 0.0)
+  const w3 = f32x4(-0.16666667, 0.5, -0.5, 0.16666667)
+  // Two is added so that dropping the fraction rounds down.
+  let next: f64 = place + 2.0
+  for (let i: i32 = 0; i < count; i++) {
+    const whole: i32 = toI32(next)
+    const into: i32 = to + i
+    if (whole < 0 || whole > LARGEST_BANK || into >= toI32(out.length)) {
+      return i
+    }
+    // The sample before the one it is past, which the cubic starts from.
+    const at: i32 = start - 3 + whole
+    if (at < 0 || at > toI32(bank.length) - 4) {
+      return i
+    }
+    const t = splatF32x4(toF32(next - toF64(whole)))
+    const w = add(w0, mul(t, add(w1, mul(t, add(w2, mul(t, w3))))))
+    out[into] = sum(mul(w, loadF32x4(bank, at)))
+    next += step
+  }
+  return count
+}
+
+/**
  * `frames` samples of a sound into `out` at `LINE_AT`, read from place `from`
  * and `step` further each time. Between two samples it takes the cubic through
  * four (Lagrange's formula), which answers a sample itself, bit for bit, when
@@ -488,26 +593,17 @@ const readSound = (bank: f32[], sound: Sound, from: f64, step: f64, out: f32[], 
   const end: f64 = toF64(length) + (loop >= 0 ? 1.0 : 2.0)
   const again: f64 = toF64(loop) + 1.0
   const span: f64 = toF64(length) - toF64(loop)
-  const drift: f32 = toF32(step - 1.0)
-  const drift4 = mul(splatF32x4(drift), f32x4(0.0, 1.0, 2.0, 3.0))
-  const one = splatF32x4(1.0)
-  const two = splatF32x4(2.0)
-  const half = splatF32x4(0.5)
-  const sixth = splatF32x4(toF32(1.0 / 6.0))
+  // A step this near to one moves less in a block than a place can tell.
+  const drift: f64 = Math.abs(step - 1.0) < 0.000000001 ? 0.0 : step - 1.0
   let back: f64 = 0.0
   let i: i32 = 0
   while (i >= 0 && i < frames) {
     const to: i32 = LINE_AT + i
-    if (to > toI32(out.length) - 4) {
+    if (to >= toI32(out.length)) {
       return back
     }
     let place: f64 = from + toF64(i) * step - back
-    if (place >= end) {
-      if (loop < 0) {
-        out[to] = 0.0
-        i += 1
-        continue
-      }
+    if (place >= end && loop >= 0) {
       const over = Math.floor((place - again) / span) * span
       back += over
       place -= over
@@ -519,51 +615,29 @@ const readSound = (bank: f32[], sound: Sound, from: f64, step: f64, out: f32[], 
     }
     // Two is added so that dropping the fraction rounds down.
     const whole: i32 = toI32(place + 2.0)
-    const last: f64 = place + 3.0 * step
     if (whole < 0 || whole > LARGEST_BANK) {
       return back
     }
     // The sample before the one it is past, which the cubic starts from.
     const at: i32 = start - 3 + whole
-    const t: f32 = toF32(place + 2.0 - toF64(whole))
-    if (
-      i <= frames - 4 &&
-      last < end &&
-      toI32(last + 2.0) === whole + 3 &&
-      at >= 0 &&
-      at <= toI32(bank.length) - 7
-    ) {
-      // Four places with four samples in a row to their left, which is all
-      // but a few when the pitch hardly bends.
-      const t4 = add(splatF32x4(t), drift4)
-      const up = add(t4, one)
-      const back4 = sub(t4, one)
-      const far = sub(t4, two)
-      const inner = mul(back4, far)
-      const outer = mul(up, t4)
-      const wide = sub(
-        mul(mul(outer, back4), loadF32x4(bank, at + 3)),
-        mul(mul(t4, inner), loadF32x4(bank, at))
-      )
-      const near = sub(
-        mul(mul(up, inner), loadF32x4(bank, at + 1)),
-        mul(mul(outer, far), loadF32x4(bank, at + 2))
-      )
-      store(add(mul(wide, sixth), mul(near, half)), out, to)
-      i += 4
-      continue
+    const past: f64 = place + 2.0 - toF64(whole)
+    const left = (end - place) / step
+    const stay: i32 = left < toF64(BLOCK) ? toI32(left) : BLOCK
+    const row: i32 = Math.min(Math.min(rowOf(past, drift), stay), frames - i)
+    let done: i32 = 0
+    if (row >= 4) {
+      done = readRow(bank, at, toF32(past), toF32(drift), out, to, row)
     }
-    if (at >= 0 && at <= toI32(bank.length) - 4) {
-      const back1: f32 = t - 1.0
-      const far1: f32 = t - 2.0
-      const up1: f32 = t + 1.0
-      const inner1: f32 = back1 * far1
-      const outer1: f32 = up1 * t
-      out[to] =
-        (outer1 * back1 * bank[at + 3] - t * inner1 * bank[at]) * toF32(1.0 / 6.0) +
-        (up1 * inner1 * bank[at + 1] - outer1 * far1 * bank[at + 2]) * 0.5
+    if (done <= 0) {
+      // The end of a row is read singly, for the next may be a long one.
+      const few: i32 = Math.abs(drift) < 0.05 ? 1 : Math.max(stay, 1)
+      done = readBent(bank, start, place, step, out, to, Math.min(few, frames - i))
     }
-    i += 1
+    // Neither can happen: the place was tested above.
+    if (done <= 0 || done > BLOCK) {
+      return back
+    }
+    i += done
   }
   return back
 }
@@ -598,23 +672,30 @@ const readRing = (ring: Ring, out: f32[], frames: i32): void => {
  * open it is goes from the slot's to `open` in steps of sixteen samples, and
  * the gain in a straight line.
  *
- * Each four samples are worked out from the one before them and not from each
- * other, by writing the filter out four times over.
+ * Each eight samples are worked out from the one before them and not from each
+ * other, by writing the filter out eight times over.
  */
 const dullen = (line: f32[], slot: Slot, open: f32, gain: f32, frames: i32): void => {
   if (frames < 1 || frames > BLOCK) {
     return
   }
   const still = slot.open === open
+  if (still && open === toF32(1.0)) {
+    // A filter that is wide open answers what it is given.
+    const last: i32 = LINE_AT + frames - 1
+    slot.held = last < toI32(line.length) ? line[last] : 0.0
+    raise(line, slot.gain, gain, frames)
+    slot.gain = gain
+    return
+  }
   const openStep: f32 = ((open - slot.open) * 16.0) / toF32(frames)
   const gainStep: f32 = (gain - slot.gain) / toF32(frames)
-  const gain4 = splatF32x4(gainStep)
-  const lanes = f32x4(1.0, 2.0, 3.0, 4.0)
-  const first = splatF32x4(slot.gain)
+  const gain4 = splatF32x4(gainStep * 4.0)
+  let g = add(splatF32x4(slot.gain), mul(splatF32x4(gainStep), f32x4(1.0, 2.0, 3.0, 4.0)))
   let a: f32 = slot.open
   let y: f32 = slot.held
   let i: i32 = 0
-  while (i >= 0 && i <= BLOCK && i <= frames - 4) {
+  while (i >= 0 && i <= BLOCK && i <= frames - 8) {
     a = still || i > frames - 16 ? open : a + openStep
     const b: f32 = toF32(1.0) - a
     const ab: f32 = a * b
@@ -625,18 +706,29 @@ const dullen = (line: f32[], slot: Slot, open: f32, gain: f32, frames: i32): voi
     const w2 = f32x4(0.0, 0.0, a, ab)
     const w3 = f32x4(0.0, 0.0, 0.0, a)
     const wy = f32x4(b, bb, bb * b, bb * bb)
+    const wz = mul(wy, splatF32x4(bb * bb))
     const stop: i32 = still ? frames : i + 16
-    while (i >= 0 && i <= BLOCK && i < stop && i <= frames - 4) {
+    while (i >= 0 && i <= BLOCK && i < stop && i <= frames - 8) {
       const at: i32 = LINE_AT + i
-      if (at < 0 || at > toI32(line.length) - 4) {
+      if (at < 0 || at > toI32(line.length) - 8) {
         return
       }
-      const early = add(mul(splatF32x4(line[at]), w0), mul(splatF32x4(line[at + 1]), w1))
-      const late = add(mul(splatF32x4(line[at + 2]), w2), mul(splatF32x4(line[at + 3]), w3))
-      const y4 = add(add(early, late), mul(splatF32x4(y), wy))
-      y = extract(y4, 3)
-      store(mul(y4, add(first, mul(gain4, add(splatF32x4(toF32(i)), lanes)))), line, at)
-      i += 4
+      const p0 = loadF32x4(line, at)
+      const q0 = loadF32x4(line, at + 4)
+      const p1 = add(mul(splatF32x4(extract(p0, 0)), w0), mul(splatF32x4(extract(p0, 1)), w1))
+      const p2 = add(mul(splatF32x4(extract(p0, 2)), w2), mul(splatF32x4(extract(p0, 3)), w3))
+      const q1 = add(mul(splatF32x4(extract(q0, 0)), w0), mul(splatF32x4(extract(q0, 1)), w1))
+      const q2 = add(mul(splatF32x4(extract(q0, 2)), w2), mul(splatF32x4(extract(q0, 3)), w3))
+      const p = add(p1, p2)
+      const q = add(add(q1, q2), mul(splatF32x4(extract(p, 3)), wy))
+      const held = splatF32x4(y)
+      const z = add(q, mul(held, wz))
+      y = extract(z, 3)
+      store(mul(add(p, mul(held, wy)), g), line, at)
+      g = add(g, gain4)
+      store(mul(z, g), line, at + 4)
+      g = add(g, gain4)
+      i += 8
     }
   }
   while (i < frames) {
@@ -652,6 +744,25 @@ const dullen = (line: f32[], slot: Slot, open: f32, gain: f32, frames: i32): voi
   slot.held = Math.abs(y) < toF32(0.000000000000001) ? 0.0 : y
   slot.open = open
   slot.gain = gain
+}
+
+/** Multiply the block of `line` by a gain that moves from `gain` to `gainTo`. */
+const raise = (line: f32[], gain: f32, gainTo: f32, frames: i32): void => {
+  if (frames < 1 || frames > BLOCK) {
+    return
+  }
+  const change = splatF32x4((gainTo - gain) / toF32(frames))
+  const first = splatF32x4(gain)
+  const lanes = f32x4(1.0, 2.0, 3.0, 4.0)
+  // The last four may run past the block, into samples nothing reads.
+  for (let i: i32 = 0; i < frames; i += 4) {
+    const at: i32 = LINE_AT + i
+    if (at < 0 || at > toI32(line.length) - 4) {
+      return
+    }
+    const g = add(first, mul(change, add(splatF32x4(toF32(i)), lanes)))
+    store(mul(loadF32x4(line, at), g), line, at)
+  }
 }
 
 /** Add a block, read from `at` in `line`, to `out`, at a gain that moves from `gain` to `gainTo`. */
@@ -682,14 +793,14 @@ const hush = (out: f32[]): void => {
   }
 }
 
-/** The largest sample of a block, whichever way it goes. */
+/** The largest sample of a block, whichever way it goes. What is not a number does not count. */
 const peakOf = (xs: f32[], frames: i32): f32 => {
-  let peak: f32 = 0.0
-  for (let i: i32 = 0; i < frames && i < toI32(xs.length); i++) {
-    const x: f32 = Math.abs(xs[i])
-    peak = x > peak ? x : peak
+  let peak = splatF32x4(0.0)
+  for (let i: i32 = 0; i < frames && i <= toI32(xs.length) - 4; i += 4) {
+    const x = abs(loadF32x4(xs, i))
+    peak = select(gt(x, peak), x, peak)
   }
-  return peak
+  return Math.max(Math.max(extract(peak, 0), extract(peak, 1)), Math.max(extract(peak, 2), extract(peak, 3)))
 }
 
 /**
