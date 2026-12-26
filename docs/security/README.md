@@ -80,7 +80,7 @@ the record that found it. The notes below the table name each such finding.
 | Async server | [serve.md](serve.md) | `std/net/serve.ts` | 0 / 1 / 1 / 1 | 0 / 0 / 0 / 2 |
 | One HTTP server for HTTP/1.1, 2 and 3 | [http-server.md](http-server.md) | `std/net/http-server.ts` | 0 / 0 / 7 / 2 | 0 / 0 / 1 / 5 |
 | Upstream HTTP calls | [upstream.md](upstream.md) | `std/net/upstream.ts` | 0 / 0 / 3 / 1 | 0 / 0 / 0 / 0 ²⁶ |
-| The wasm-host boundary: module storage, windows, panics and `nish/page` | [wasm-host.md](wasm-host.md) | `runtime/page.mjs`, `runtime/page.d.ts`, `std/host/ring.ts`; the `nish.panic` import in `runtime/runtime-wasm.c`; the generated loader's `panicText`, `panicOf`, `guardLoader` (`refuse`, `typedIn`, `stringOut`), `payloadIn`, `resultIn`, `arrayIn`, `hostImportsOf` (`text`), `pushHostEntry` and `layoutLoader`, and the wrapper's `wasmTypedIn`, `wasmPayloadWriter` and `refused`, in `src/interop/wasm.ts`; `emitHostWindow` and `emitHostString` in `src/codegen/strings.ts`, `hostWindowProven` in `src/analysis/attributes.ts`, `src/features/module-storage/storage.ts`, and `std/host/text.ts`; root storage's keep (`nish_runtime_root_keep` and its trace) in `runtime/runtime-wasm.c` and its descriptors in `src/features/module-storage/root.ts` | 0 / 1 / 3 / 5 ²⁸ | 0 / 0 / 0 / 2 |
+| The wasm-host boundary: module storage, windows, panics and `nish/page` | [wasm-host.md](wasm-host.md) | `runtime/page.mjs`, `runtime/page.d.ts`, `std/host/ring.ts`; the `nish.panic` import in `runtime/runtime-wasm.c`; the generated loader's `panicText`, `panicOf`, `guardLoader` (`refuse`, `typedIn`, `stringOut`), `payloadIn`, `resultIn`, `arrayIn`, `hostImportsOf` (`text`), `pushHostEntry` and `layoutLoader`, and the wrapper's `wasmTypedIn`, `wasmPayloadWriter` and `refused`, in `src/interop/wasm.ts`; `emitHostWindow` and `emitHostString` in `src/codegen/strings.ts`, `hostWindowProven` in `src/analysis/attributes.ts`, `src/features/module-storage/storage.ts`, and `std/host/text.ts`; root storage's keep (`nish_runtime_root_keep` and its trace) and the second memory's copies and crossings in `runtime/runtime-wasm.c`, `runtime/wasm-memories.mjs`, and its descriptors in `src/features/module-storage/root.ts` | 0 / 1 / 3 / 5 ²⁸ | 0 / 0 / 0 / 3 |
 | `nish/host/socket` and its page half | [host-socket.md](host-socket.md) | `std/host/socket.wasm32.ts`, `std/host/socket.ts`, `runtime/page-socket.mjs`, `runtime/page-socket.d.ts`, `runtime/page-parts.mjs`, `runtime/page-parts.d.ts`; where `startGame` in `runtime/page-game.mjs` and `startGfx` in `runtime/page-gfx.mjs` load the parts, and where `startGame` calls them around each step and `createGfxLoop` around each frame's steps and update | 0 / 0 / 1 / 2 | 0 / 0 / 0 / 3 |
 | `nish/host/datagram` and its page half | [host-datagram.md](host-datagram.md) | `std/host/datagram.wasm32.ts`, `std/host/datagram.ts`, `runtime/page-datagram.mjs`, `runtime/page-datagram.d.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 |
 | `nish/host/fetch` and its page half | [host-fetch.md](host-fetch.md) | `std/host/fetch.wasm32.ts`, `std/host/fetch.ts`, `runtime/page-fetch.mjs`, `runtime/page-fetch.d.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 |
@@ -89,7 +89,7 @@ the record that found it. The notes below the table name each such finding.
 | Header import, `nish c-import`, and C callbacks | [c-import.md](c-import.md) | `src/tools/c-import/c-import.ts`, `src/tools/c-import/model.ts`, `src/tools/c-import/cjson.ts`, `src/tools/c-import/ast-stream.ts`, `src/tools/c-import/ownership.ts`, `src/tools/c-import/handles.ts`, `src/tools/c-import/companion.ts`; the NL3062 data-model refusal in `src/driver/compilation.ts`; the build's plain-`char` sign in `src/checker/visibility.ts`; the NL3073 refusal and the C callback refusals in `src/features/fnrefs/fnrefs.ts` and its C-ABI entry and guard in `src/features/fnrefs/emit.ts`; the panic hook and `nish_init` a C host calls in `runtime/runtime.c`, and `--lib` in `scripts/build.sh` | 0 / 0 / 3 / 5 | 0 / 0 / 0 / 2 ³¹ |
 | Protobuf wire format | [protobuf.md](https://github.com/amritk/nish/blob/main/docs/security/protobuf.md) | `std/net/protobuf.ts`; `src/tools/proto/lex.ts`, `src/tools/proto/parse.ts`, `src/tools/proto/emit.ts`, `src/tools/proto/cli.ts` and the `decode` methods they write | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | gRPC calls, unary and streaming | [grpc.md](https://github.com/amritk/nish/blob/main/docs/security/grpc.md) | `std/net/grpc.ts` | 0 / 0 / 2 / 0 | 0 / 0 / 0 / 0 ³³ |
-| Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `runtime/page-gfx-advice.mjs`, `runtime/page-gfx-audio.mjs`, `runtime/page-gfx-input.mjs`, `runtime/page-gfx-mesh.mjs`, `runtime/page-gfx-sprite.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts`, `std/ui/app.ts`, `examples/gfx/demos/web/coi-sw.js`, `examples/gfx/demos/web/_headers` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 29 ³⁴ |
+| Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `runtime/page-gfx-advice.mjs`, `runtime/page-gfx-audio.mjs`, `runtime/page-gfx-input.mjs`, `runtime/page-gfx-mesh.mjs`, `runtime/page-gfx-sprite.mjs`, `runtime/page-gfx-stream.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts`, `std/ui/app.ts`, `examples/gfx/demos/web/coi-sw.js`, `examples/gfx/demos/web/_headers` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 29 ³⁴ |
 | multipart/form-data and media types | [multipart.md](https://github.com/amritk/nish/blob/main/docs/security/multipart.md) | `std/net/multipart.ts`; `std/net/multipart-random.ts`; the media-type section of `std/net/http-fields.ts` (`MediaType`, `mediaTypeParse`, `formDataDispositionParse`, `mediaTypeParam` and their helpers) | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 2 ³⁵ |
 | TZif zone files and zone ids | [temporal-tz.md](https://github.com/amritk/nish/blob/main/docs/security/temporal-tz.md) | `std/temporal-tzif.ts`, `std/temporal-tzif-load.ts`, `std/temporal-tzdata.ts`, `std/temporal-tzdata-embedded.ts` | 0 / 0 / 0 / 5 | 0 / 0 / 0 / 1 ³⁷ |
 | SHA-3 and SHAKE | [crypto-sha3.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-sha3.md) | `std/crypto/sha3.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 3 ³⁹ |
@@ -99,7 +99,7 @@ the record that found it. The notes below the table name each such finding.
 | std/crypto under Valgrind | [ct-memcheck.md](https://github.com/amritk/nish/blob/main/docs/security/ct-memcheck.md) | `tests/ct-memcheck.js`, `tests/ct-memcheck/`, the `ct_memcheck` section of `tests/run.js` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | Server-sent events | [sse.md](https://github.com/amritk/nish/blob/main/docs/security/sse.md) | `std/net/sse.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 ⁴¹ |
 | `nish schema`: the text of the module and the messages it writes | [schema.md](https://github.com/amritk/nish/blob/main/docs/security/schema.md) | `src/tools/schema/emit.ts`, `src/tools/schema/cli.ts` | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 1 |
-| **Total** ⁸ | | | **3 / 25 / 136 / 297** | **0 / 1 / 8 / 136** |
+| **Total** ⁸ | | | **3 / 25 / 136 / 297** | **0 / 1 / 8 / 137** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -561,14 +561,20 @@ the record that found it. The notes below the table name each such finding.
     UPSTREAM-1 to UPSTREAM-6 are properties checked and found to hold.
 27. QM-3, QM-4 and QM-5 (Low) are accepted, with the reason in their record,
     and are not counted.
-28. WH-10 (Low), the root-storage trace believing a graph the page forged,
-    was left open by WP55 and fixed by bounding every pointer and length the
-    trace reads to the arena; it is counted as a fixed Low. Those bounds do
-    not cover the trace's descriptors: WH-12 (Low), a forged descriptor slot
+28. WH-10 (Low), the root-storage trace believing a graph the page forged, was
+    left open by WP55 and fixed by bounding every pointer and length the trace
+    reads to the arena; it is counted as a fixed Low. Those bounds do not
+    cover the trace's descriptors: WH-12 (Low), a forged descriptor slot
     offset that has the compaction write outside the arena, is open and
-    untested, and the Total moves by it: open +1 Low. WH-11, a tag a
-    page writes into a function-typed field of an `--emit-dts` or `--emit-napi` build, is a
-    property checked and found to hold, and is not counted.
+    untested, and the Total moves by it: open +1 Low. WP59's second memory
+    closes what WH-10 left for a two-memory build, not for a one-memory build
+    with root storage (the record lists which builds link one memory), and
+    moves no count. WH-13 (Low), a page that calls the module's raw exports
+    round the loader still reaching memory 0, through any export with a
+    parameter that lowers to a pointer into it, is open and untested by the
+    suite: open +1 Low. WH-11, a tag a page writes into a function-typed
+    field of an `--emit-dts` or `--emit-napi` build, is a property checked
+    and found to hold, and is not counted.
 29. Fixed in review: OIDC-5 (Medium, a cross-origin `jwks_uri` reached
     internal addresses) and OIDC-6 to OIDC-9 (Low). OIDC-1 to OIDC-4 (Low)
     are accepted, with the reason in their record, and are not counted:

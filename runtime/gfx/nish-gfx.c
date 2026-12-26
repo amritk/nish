@@ -2539,6 +2539,10 @@ void nishgfx_audio_stop(int32_t voice);
 void nishgfx_audio_gain(double gain);
 int32_t nishgfx_audio_busy(int32_t voice);
 double nishgfx_audio_peak(void);
+int32_t nishgfx_stream_open(double gain);
+int32_t nishgfx_stream_push(const float *samples, uint64_t n, int32_t frames);
+int32_t nishgfx_stream_queued(void);
+void nishgfx_stream_close(void);
 
 /* The limit on the voices' sum, as page-gfx-audio.mjs's curveOf: each sample
  * is left alone up to 0.8, then bent towards 1, which it never reaches. SDL's
@@ -2691,4 +2695,89 @@ int32_t nishgfx_audio_busy(int32_t voice) {
 double nishgfx_audio_peak(void) {
   AudioBits top = {.bits = SDL_GetAtomicU32(&audio_top)};
   return (double)top.value;
+}
+
+/* WP112 S2: the live stereo stream of std/gfx/stream.ts, one more
+ * SDL_AudioStream on the voices' device, so the same gain and limit reach it.
+ * With no device it drains by the clock, as a voice does, so a game makes the
+ * same blocks with or without one. */
+#define STREAM_RATE 48000
+static bool stream_tried = false;
+static SDL_AudioStream *stream_out = NULL;
+/* When a stream with no device runs dry, on SDL_GetTicksNS's clock. */
+static Uint64 stream_due = 0;
+
+/* Opens the stream, and the device when no sound has, once until a close.
+ * `gain` is the device's, as nishgfx_audio_gain takes it, and is set by every
+ * call: the runner sets it after a turn, and a block pushed in the turn that
+ * mutes may play before that. Answers 1 when blocks will reach the device,
+ * else 0. */
+int32_t nishgfx_stream_open(double gain) {
+  audio_open();
+  nishgfx_audio_gain(gain);
+  if (stream_tried) return stream_out != NULL ? 1 : 0;
+  stream_tried = true;
+  if (audio_device == 0) return 0;
+  const SDL_AudioSpec spec = {SDL_AUDIO_F32, 2, STREAM_RATE};
+  SDL_AudioStream *made = SDL_CreateAudioStream(&spec, NULL);
+  if (made == NULL) return 0;
+  /* The limit multiplies by AUDIO_SUM: at any other gain the level is wrong. */
+  if (!SDL_SetAudioStreamGain(made, 1.0f / AUDIO_SUM) || !SDL_BindAudioStream(audio_device, made)) {
+    SDL_DestroyAudioStream(made);
+    return 0;
+  }
+  stream_out = made;
+  return 1;
+}
+
+/* Queues `frames` stereo frames, left then right, of `samples` (`n` floats),
+ * each sample held to -AUDIO_SUM to AUDIO_SUM, the sums the limit bends, and a
+ * NaN as 0. Answers `frames`, or 0 with nothing queued for fewer than one
+ * frame, more than `samples` holds, or a queue SDL cannot grow, which also
+ * drops what was queued. */
+int32_t nishgfx_stream_push(const float *samples, uint64_t n, int32_t frames) {
+  if (samples == NULL || frames < 1 || (uint64_t)frames > n / 2u) return 0;
+  if (stream_out == NULL) {
+    Uint64 now = SDL_GetTicksNS();
+    if (stream_due < now) stream_due = now;
+    stream_due += (Uint64)frames * SDL_NS_PER_SECOND / STREAM_RATE;
+    return frames;
+  }
+  float chunk[2 * AUDIO_CHUNK];
+  for (int32_t at = 0; at < frames; at += AUDIO_CHUNK) {
+    int32_t count = 2 * (frames - at < AUDIO_CHUNK ? frames - at : AUDIO_CHUNK);
+    const float *from = samples + 2 * (size_t)at;
+    for (int32_t i = 0; i < count; i++) {
+      float v = from[i];
+      chunk[i] = v != v ? 0.0f : v > -AUDIO_SUM ? (v < AUDIO_SUM ? v : AUDIO_SUM) : -AUDIO_SUM;
+    }
+    if (!SDL_PutAudioStreamData(stream_out, chunk, count * (int)sizeof(float))) {
+      SDL_ClearAudioStream(stream_out);
+      return 0;
+    }
+  }
+  return frames;
+}
+
+/* The frames pushed and not yet taken by the device, 0 when it has run dry.
+ * At a device rate other than STREAM_RATE the resampler holds the last few
+ * frames back until more come, so dry is having nothing to give, not an empty
+ * queue. */
+int32_t nishgfx_stream_queued(void) {
+  if (stream_out == NULL) {
+    Uint64 now = SDL_GetTicksNS();
+    return stream_due > now ? (int32_t)((stream_due - now) * STREAM_RATE / SDL_NS_PER_SECOND) : 0;
+  }
+  if (SDL_GetAudioStreamAvailable(stream_out) <= 0) return 0;
+  int bytes = SDL_GetAudioStreamQueued(stream_out);
+  return bytes > 0 ? bytes / (int)(2 * sizeof(float)) : 0;
+}
+
+/* Drops what is queued and closes the stream; the device stays open for the
+ * voices, and the next open starts afresh. */
+void nishgfx_stream_close(void) {
+  SDL_DestroyAudioStream(stream_out);
+  stream_out = NULL;
+  stream_due = 0;
+  stream_tried = false;
 }

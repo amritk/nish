@@ -326,6 +326,39 @@ export const discAlpha = (view: View, cx: f64, cy: f64, r: f64, colour: i32, alp
 }
 
 /**
+ * A ring of radius `r` and thickness `width` at `cx`, `cy`, blended by `alpha`
+ * (0..1): a shockwave. Its edge is not anti-aliased, as it is only ever seen
+ * moving.
+ */
+export const ring = (view: View, cx: f64, cy: f64, r: f64, width: f64, colour: i32, alpha: f64): void => {
+  const px: f64 = pixelX(view, cx)
+  const py: f64 = pixelY(view, cy)
+  const outer: f64 = (r + width / 2.0) * view.scale
+  const inner: f64 = Math.max(r - width / 2.0, 0.0) * view.scale
+  const weight: i32 = rasterWeight(alpha)
+  const pixels: Int32Array = rasterFrame(view.pixels)
+  const from: i32 = Math.max(rasterPixel(py - outer), 0)
+  const to: i32 = Math.min(rasterPixel(py + outer + 1.0), view.height)
+  for (let y: i32 = from; y < to; y++) {
+    const dy: f64 = toF64(y) + 0.5 - py
+    const reach: f64 = outer * outer - dy * dy
+    if (reach <= 0.0) {
+      continue
+    }
+    const half: f64 = Math.sqrt(reach)
+    // A row that misses the hole is one run, split at the centre into two
+    // that meet: both round the same place, so no pixel is blended twice.
+    const gap: f64 = Math.sqrt(Math.max(inner * inner - dy * dy, 0.0))
+    const x0: i32 = rasterPixel(px - half + 0.5)
+    const x1: i32 = rasterPixel(px - gap + 0.5)
+    const x2: i32 = rasterPixel(px + gap + 0.5)
+    const x3: i32 = rasterPixel(px + half + 0.5)
+    rasterRect(pixels, view.width, view.height, x0, y, x1, y + 1, colour, weight)
+    rasterRect(pixels, view.width, view.height, x2, y, x3, y + 1, colour, weight)
+  }
+}
+
+/**
  * Light added around `cx`, `cy` out to radius `r`, brightest at the centre:
  * the halo a ball or an explosion casts. `strength` scales it (1 adds the full
  * colour at the centre).

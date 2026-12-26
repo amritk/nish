@@ -1,0 +1,2609 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc3629-websocket-utf8",
+  "source": {
+    "title": "nish/net/websocket — whether a window of bytes is UTF-8",
+    "main": "rfc3629-websocket-utf8",
+    "sha256": "f5dbac60f8c647f730a713a0686949874644e2c0696203a1ef3d9cf5bb6631c8"
+  },
+  "sources": [
+    {
+      "id": "rfc3629-websocket-utf8",
+      "path": "../specs/rfc3629-websocket-utf8.xml"
+    },
+    {
+      "id": "rfc3629",
+      "rfc": 3629,
+      "path": "../rfcs/rfc3629.txt",
+      "file": "rfcs/rfc3629.txt",
+      "sha256": "a2a3a39457d30420c812f87a38cc2b9194832f6982ef17e619de7d816879d6a6"
+    }
+  ],
+  "target": {
+    "module": "nish/net/websocket"
+  },
+  "requirements": [
+    {
+      "id": "R-LENGTHS",
+      "source": "rfc3629",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "In UTF-8, characters from the U+0000..U+10FFFF range (the UTF-16 accessible range) are encoded using sequences of 1 to 4 octets."
+    },
+    {
+      "id": "R-SYNTAX",
+      "source": "rfc3629",
+      "section": "4",
+      "level": "DEFINITION",
+      "quote": "An octet sequence is valid UTF-8 only if it matches the following syntax, which is derived from the rules for encoding UTF-8 and is expressed in the ABNF of [RFC2234]."
+    },
+    {
+      "id": "R-ANSWER",
+      "section": "3",
+      "level": "MUST",
+      "quote": "websocketIsUtf8 MUST return true when the whole window matches that syntax, an empty window included, and false when it does not."
+    },
+    {
+      "id": "R-INVALID",
+      "source": "rfc3629",
+      "section": "3",
+      "level": "MUST",
+      "quote": "Implementations of the decoding algorithm above MUST protect against decoding invalid sequences."
+    },
+    {
+      "id": "R-ONE-WAY",
+      "source": "rfc3629",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "It is important to note that the rows of the table are mutually exclusive, i.e., there is only one valid way to encode a given character."
+    },
+    {
+      "id": "R-SURROGATE",
+      "source": "rfc3629",
+      "section": "3",
+      "level": "DEFINITION",
+      "quote": "The definition of UTF-8 prohibits encoding character numbers between U+D800 and U+DFFF, which are reserved for use with the UTF-16 encoding form (as surrogate pairs) and do not directly represent characters."
+    },
+    {
+      "id": "R-NEVER",
+      "source": "rfc3629",
+      "section": "1",
+      "level": "DEFINITION",
+      "quote": "The octet values C0, C1, F5 to FF never appear."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "websocketIsUtf8",
+      "params": [
+        {
+          "name": "buf",
+          "type": "bytes",
+          "form": "window"
+        }
+      ],
+      "returns": "bool"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "U-GLYPH",
+      "title": "RFC 3629 §7: A, NOT IDENTICAL TO, ALPHA, full stop",
+      "covers": ["R-LENGTHS", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 41e289a2ce912e"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "41e289a2ce912e"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-KOREAN",
+      "title": "RFC 3629 §7: the Korean \"hangugeo\"",
+      "covers": ["R-LENGTHS", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py ed959ceab5adec96b4"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "ed959ceab5adec96b4"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-JAPANESE",
+      "title": "RFC 3629 §7: the Japanese \"nihongo\"",
+      "covers": ["R-LENGTHS", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py e697a5e69cace8aa9e"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "e697a5e69cace8aa9e"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-BOM",
+      "title": "RFC 3629 §7: U+233B4 after a byte order mark",
+      "covers": ["R-LENGTHS", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py efbbbff0a38eb4"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "efbbbff0a38eb4"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-EMPTY",
+      "title": "no octets are zero characters",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "",
+          "label": "empty (length 0 octets)"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-0000",
+      "title": "U+0000 in one octet",
+      "covers": ["R-LENGTHS", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 00"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "00"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-007F",
+      "title": "U+007F, the last of one octet",
+      "covers": ["R-LENGTHS", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 7f"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "7f"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-0080",
+      "title": "U+0080, the first of two octets",
+      "covers": ["R-LENGTHS", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py c280"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "c280"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-07FF",
+      "title": "U+07FF, the last of two octets",
+      "covers": ["R-LENGTHS", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py dfbf"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "dfbf"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-0800",
+      "title": "U+0800, the first of three octets",
+      "covers": ["R-LENGTHS", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py e0a080"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "e0a080"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-D7FF",
+      "title": "U+D7FF, the last before the surrogates",
+      "covers": ["R-LENGTHS", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py ed9fbf"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "ed9fbf"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-E000",
+      "title": "U+E000, the first after the surrogates",
+      "covers": ["R-LENGTHS", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py ee8080"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "ee8080"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FFFF",
+      "title": "U+FFFF, the last of three octets",
+      "covers": ["R-LENGTHS", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py efbfbf"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "efbfbf"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-10000",
+      "title": "U+10000, the first of four octets",
+      "covers": ["R-LENGTHS", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py f0908080"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "f0908080"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-40000",
+      "title": "U+40000, the first the lead F1 encodes",
+      "covers": ["R-LENGTHS", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py f1808080"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "f1808080"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-FFFFF",
+      "title": "U+FFFFF, the last the lead F3 encodes",
+      "covers": ["R-LENGTHS", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py f3bfbfbf"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "f3bfbfbf"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "U-10FFFF",
+      "title": "U+10FFFF, the last character number",
+      "covers": ["R-LENGTHS", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py f48fbfbf"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "f48fbfbf"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "O-NUL",
+      "title": "overlong, RFC 3629 §3: U+0000 in two octets",
+      "covers": ["R-ONE-WAY", "R-INVALID", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py c080"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "c080"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "O-C1",
+      "title": "overlong, U+007F in two octets",
+      "covers": ["R-ONE-WAY", "R-INVALID", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py c1bf"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "c1bf"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "O-E0",
+      "title": "overlong, U+0000 in three octets",
+      "covers": ["R-ONE-WAY", "R-INVALID", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py e08080"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "e08080"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "O-E0-LAST",
+      "title": "overlong, U+07FF in three octets",
+      "covers": ["R-ONE-WAY", "R-INVALID", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py e09fbf"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "e09fbf"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "O-F0",
+      "title": "overlong, U+0000 in four octets",
+      "covers": ["R-ONE-WAY", "R-INVALID", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py f0808080"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "f0808080"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "O-F0-LAST",
+      "title": "overlong, U+FFFF in four octets",
+      "covers": ["R-ONE-WAY", "R-INVALID", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py f08fbfbf"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "f08fbfbf"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "O-PATH",
+      "title": "overlong, RFC 3629 §10: \"/../\" with a full stop in two octets",
+      "covers": ["R-ONE-WAY", "R-INVALID", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 2fc0ae2e2f"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "2fc0ae2e2f"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "S-FIRST",
+      "title": "U+D800, the first surrogate",
+      "covers": ["R-SURROGATE", "R-INVALID", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py eda080"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "eda080"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "S-LAST",
+      "title": "U+DFFF, the last surrogate",
+      "covers": ["R-SURROGATE", "R-INVALID", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py edbfbf"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "edbfbf"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "S-PAIR",
+      "title": "RFC 3629 §3: the surrogate pair of U+233B4",
+      "covers": ["R-SURROGATE", "R-INVALID", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py eda18cedbeb4"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "eda18cedbeb4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-110000",
+      "title": "U+110000, one past the last character number",
+      "covers": ["R-LENGTHS", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py f4908080"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "f4908080"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-F5",
+      "title": "the lead F5, whose characters would start at U+140000",
+      "covers": ["R-NEVER", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py f5808080"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "f5808080"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-FIVE",
+      "title": "RFC 3629 §10: a five-octet sequence",
+      "covers": ["R-NEVER", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py f888808080"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "f888808080"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-SIX",
+      "title": "RFC 3629 §10: a six-octet sequence",
+      "covers": ["R-NEVER", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py fc8480808080"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "fc8480808080"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-FE",
+      "title": "the octet FE",
+      "covers": ["R-NEVER", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py fe"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "fe"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-FF",
+      "title": "the octet FF",
+      "covers": ["R-NEVER", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py ff"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "ff"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-STRAY",
+      "title": "a continuation octet with no lead",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 80"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "80"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-STRAY-LAST",
+      "title": "the last continuation octet with no lead",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py bf"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "bf"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "T-EXTRA",
+      "title": "a continuation octet after a whole character",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py c3a9a9"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "c3a9a9"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "C-2",
+      "title": "a sequence of two octets cut after 1",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py c2"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "c2"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "C-3-1",
+      "title": "a sequence of three octets cut after 1",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py e0"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "e0"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "C-3-2",
+      "title": "a sequence of three octets cut after 2",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py e282"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "e282"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "C-4-1",
+      "title": "a sequence of four octets cut after 1",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py f0"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "f0"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "C-4-2",
+      "title": "a sequence of four octets cut after 2",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py f090"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "f090"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "C-4-3",
+      "title": "a sequence of four octets cut after 3",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py f48fbf"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "f48fbf"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "C-RESUMED",
+      "title": "a sequence of three octets cut by an ASCII octet",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py e28241"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "e28241"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "C-LEAD",
+      "title": "a sequence of two octets cut by another lead",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py c3c3a9"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "c3c3a9"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "L-ASCII",
+      "title": "192 ASCII octets",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 64x41 64x41 64x41"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "concat": [
+            {
+              "hex": "41",
+              "repeat": 64,
+              "label": "ascii64"
+            },
+            {
+              "hex": "41",
+              "repeat": 64,
+              "label": "ascii64"
+            },
+            {
+              "hex": "41",
+              "repeat": 64,
+              "label": "ascii64"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "L-CROSS",
+      "title": "a character of four octets across octet 64 of the text",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 63x41 f0908d88 63x41"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "concat": [
+            {
+              "hex": "41",
+              "repeat": 63,
+              "label": "ascii63"
+            },
+            {
+              "hex": "f0908d88"
+            },
+            {
+              "hex": "41",
+              "repeat": 63,
+              "label": "ascii63"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "L-DENSE",
+      "title": "66 octets, no ASCII among them",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 22xe282ac"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "hex": "e282ac",
+          "repeat": 22,
+          "label": "euro22"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "L-BAD-0",
+      "title": "the octet FF after 0 ASCII octets, and 63 more after it",
+      "covers": ["R-NEVER", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py ff 63x41"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "concat": [
+            {
+              "hex": "ff"
+            },
+            {
+              "hex": "41",
+              "repeat": 63,
+              "label": "ascii63"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "L-BAD-16",
+      "title": "the octet FF after 16 ASCII octets, and 63 more after it",
+      "covers": ["R-NEVER", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 16x41 ff 63x41"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "concat": [
+            {
+              "hex": "41",
+              "repeat": 16,
+              "label": "ascii16"
+            },
+            {
+              "hex": "ff"
+            },
+            {
+              "hex": "41",
+              "repeat": 63,
+              "label": "ascii63"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "L-BAD-31",
+      "title": "the octet FF after 31 ASCII octets, and 63 more after it",
+      "covers": ["R-NEVER", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 31x41 ff 63x41"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "concat": [
+            {
+              "hex": "41",
+              "repeat": 31,
+              "label": "ascii31"
+            },
+            {
+              "hex": "ff"
+            },
+            {
+              "hex": "41",
+              "repeat": 63,
+              "label": "ascii63"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "L-BAD-32",
+      "title": "the octet FF after 32 ASCII octets, and 63 more after it",
+      "covers": ["R-NEVER", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 16x41 16x41 ff 63x41"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "concat": [
+            {
+              "hex": "41",
+              "repeat": 16,
+              "label": "ascii16"
+            },
+            {
+              "hex": "41",
+              "repeat": 16,
+              "label": "ascii16"
+            },
+            {
+              "hex": "ff"
+            },
+            {
+              "hex": "41",
+              "repeat": 63,
+              "label": "ascii63"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "L-BAD-47",
+      "title": "the octet FF after 47 ASCII octets, and 63 more after it",
+      "covers": ["R-NEVER", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 16x41 31x41 ff 63x41"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "concat": [
+            {
+              "hex": "41",
+              "repeat": 16,
+              "label": "ascii16"
+            },
+            {
+              "hex": "41",
+              "repeat": 31,
+              "label": "ascii31"
+            },
+            {
+              "hex": "ff"
+            },
+            {
+              "hex": "41",
+              "repeat": 63,
+              "label": "ascii63"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "L-BAD-48",
+      "title": "the octet FF after 48 ASCII octets, and 63 more after it",
+      "covers": ["R-NEVER", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 16x41 16x41 16x41 ff 63x41"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "concat": [
+            {
+              "hex": "41",
+              "repeat": 16,
+              "label": "ascii16"
+            },
+            {
+              "hex": "41",
+              "repeat": 16,
+              "label": "ascii16"
+            },
+            {
+              "hex": "41",
+              "repeat": 16,
+              "label": "ascii16"
+            },
+            {
+              "hex": "ff"
+            },
+            {
+              "hex": "41",
+              "repeat": 63,
+              "label": "ascii63"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "L-BAD-64",
+      "title": "the octet FF after 64 ASCII octets, and 63 more after it",
+      "covers": ["R-NEVER", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 64x41 ff 63x41"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "concat": [
+            {
+              "hex": "41",
+              "repeat": 64,
+              "label": "ascii64"
+            },
+            {
+              "hex": "ff"
+            },
+            {
+              "hex": "41",
+              "repeat": 63,
+              "label": "ascii63"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "L-BAD-80",
+      "title": "the octet FF after 80 ASCII octets, and 63 more after it",
+      "covers": ["R-NEVER", "R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 64x41 16x41 ff 63x41"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "concat": [
+            {
+              "hex": "41",
+              "repeat": 64,
+              "label": "ascii64"
+            },
+            {
+              "hex": "41",
+              "repeat": 16,
+              "label": "ascii16"
+            },
+            {
+              "hex": "ff"
+            },
+            {
+              "hex": "41",
+              "repeat": 63,
+              "label": "ascii63"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "L-CUT",
+      "title": "a sequence cut short after 128 ASCII octets",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 64x41 64x41 e282"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "concat": [
+            {
+              "hex": "41",
+              "repeat": 64,
+              "label": "ascii64"
+            },
+            {
+              "hex": "41",
+              "repeat": 64,
+              "label": "ascii64"
+            },
+            {
+              "hex": "e282"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "L-OPEN",
+      "title": "a sequence of three octets with 16 ASCII octets before its last",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 31x41 31x41 e282 16x41 ac"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "concat": [
+            {
+              "hex": "41",
+              "repeat": 31,
+              "label": "ascii31"
+            },
+            {
+              "hex": "41",
+              "repeat": 31,
+              "label": "ascii31"
+            },
+            {
+              "hex": "e282"
+            },
+            {
+              "hex": "41",
+              "repeat": 16,
+              "label": "ascii16"
+            },
+            {
+              "hex": "ac"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "L-LAST",
+      "title": "a stray continuation octet after 64 ASCII octets",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc3629-websocket-utf8.ref.py 64x41 80"
+      },
+      "section": "6",
+      "call": "websocketIsUtf8",
+      "args": [
+        {
+          "concat": [
+            {
+              "hex": "41",
+              "repeat": 64,
+              "label": "ascii64"
+            },
+            {
+              "hex": "80"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-ONE",
+      "title": "one octet is UTF-8 exactly when it is UTF8-1",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "i32",
+          "min": 0,
+          "max": 255
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "websocketIsUtf8",
+            "args": [
+              {
+                "op": "fill",
+                "args": [
+                  {
+                    "var": "a"
+                  },
+                  {
+                    "int": 1
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "<=",
+            "args": [
+              {
+                "var": "a"
+              },
+              {
+                "int": 127
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 256
+    },
+    {
+      "kind": "property",
+      "id": "P-TWO",
+      "title": "a lead and one octet are UTF-8 exactly when they are UTF8-2",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "i32",
+          "min": 190,
+          "max": 255
+        },
+        {
+          "name": "b",
+          "type": "i32",
+          "min": 112,
+          "max": 207
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "x",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "fill",
+                  "args": [
+                    {
+                      "var": "a"
+                    },
+                    {
+                      "int": 1
+                    }
+                  ]
+                },
+                {
+                  "op": "fill",
+                  "args": [
+                    {
+                      "var": "b"
+                    },
+                    {
+                      "int": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "==",
+          "args": [
+            {
+              "call": "websocketIsUtf8",
+              "args": [
+                {
+                  "var": "x"
+                }
+              ]
+            },
+            {
+              "op": "and",
+              "args": [
+                {
+                  "op": ">=",
+                  "args": [
+                    {
+                      "var": "a"
+                    },
+                    {
+                      "int": 194
+                    }
+                  ]
+                },
+                {
+                  "op": "<=",
+                  "args": [
+                    {
+                      "var": "a"
+                    },
+                    {
+                      "int": 223
+                    }
+                  ]
+                },
+                {
+                  "op": ">=",
+                  "args": [
+                    {
+                      "var": "b"
+                    },
+                    {
+                      "int": 128
+                    }
+                  ]
+                },
+                {
+                  "op": "<=",
+                  "args": [
+                    {
+                      "var": "b"
+                    },
+                    {
+                      "int": 191
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 256
+    },
+    {
+      "kind": "property",
+      "id": "P-THREE",
+      "title": "a lead E0 to EF and two octets are UTF-8 exactly when they are UTF8-3",
+      "covers": ["R-SYNTAX", "R-ONE-WAY", "R-SURROGATE", "R-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "i32",
+          "min": 224,
+          "max": 239
+        },
+        {
+          "name": "b",
+          "type": "i32",
+          "min": 120,
+          "max": 199
+        },
+        {
+          "name": "c",
+          "type": "i32",
+          "min": 120,
+          "max": 199
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "x",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "var": "a"
+                        },
+                        {
+                          "int": 1
+                        }
+                      ]
+                    },
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "var": "b"
+                        },
+                        {
+                          "int": 1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "fill",
+                  "args": [
+                    {
+                      "var": "c"
+                    },
+                    {
+                      "int": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "second",
+            "value": {
+              "op": "and",
+              "args": [
+                {
+                  "op": ">=",
+                  "args": [
+                    {
+                      "var": "b"
+                    },
+                    {
+                      "int": 128
+                    }
+                  ]
+                },
+                {
+                  "op": "<=",
+                  "args": [
+                    {
+                      "var": "b"
+                    },
+                    {
+                      "int": 191
+                    }
+                  ]
+                },
+                {
+                  "op": "or",
+                  "args": [
+                    {
+                      "op": "!=",
+                      "args": [
+                        {
+                          "var": "a"
+                        },
+                        {
+                          "int": 224
+                        }
+                      ]
+                    },
+                    {
+                      "op": ">=",
+                      "args": [
+                        {
+                          "var": "b"
+                        },
+                        {
+                          "int": 160
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "or",
+                  "args": [
+                    {
+                      "op": "!=",
+                      "args": [
+                        {
+                          "var": "a"
+                        },
+                        {
+                          "int": 237
+                        }
+                      ]
+                    },
+                    {
+                      "op": "<=",
+                      "args": [
+                        {
+                          "var": "b"
+                        },
+                        {
+                          "int": 159
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "==",
+          "args": [
+            {
+              "call": "websocketIsUtf8",
+              "args": [
+                {
+                  "var": "x"
+                }
+              ]
+            },
+            {
+              "op": "and",
+              "args": [
+                {
+                  "var": "second"
+                },
+                {
+                  "op": ">=",
+                  "args": [
+                    {
+                      "var": "c"
+                    },
+                    {
+                      "int": 128
+                    }
+                  ]
+                },
+                {
+                  "op": "<=",
+                  "args": [
+                    {
+                      "var": "c"
+                    },
+                    {
+                      "int": 191
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 256
+    },
+    {
+      "kind": "property",
+      "id": "P-FOUR",
+      "title": "a lead F0 to F7 and three octets are UTF-8 exactly when they are UTF8-4",
+      "covers": ["R-SYNTAX", "R-ONE-WAY", "R-NEVER", "R-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "i32",
+          "min": 240,
+          "max": 247
+        },
+        {
+          "name": "b",
+          "type": "i32",
+          "min": 124,
+          "max": 195
+        },
+        {
+          "name": "c",
+          "type": "i32",
+          "min": 124,
+          "max": 195
+        },
+        {
+          "name": "d",
+          "type": "i32",
+          "min": 124,
+          "max": 195
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "x",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "fill",
+                          "args": [
+                            {
+                              "var": "a"
+                            },
+                            {
+                              "int": 1
+                            }
+                          ]
+                        },
+                        {
+                          "op": "fill",
+                          "args": [
+                            {
+                              "var": "b"
+                            },
+                            {
+                              "int": 1
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "var": "c"
+                        },
+                        {
+                          "int": 1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "fill",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "second",
+            "value": {
+              "op": "and",
+              "args": [
+                {
+                  "op": ">=",
+                  "args": [
+                    {
+                      "var": "b"
+                    },
+                    {
+                      "int": 128
+                    }
+                  ]
+                },
+                {
+                  "op": "<=",
+                  "args": [
+                    {
+                      "var": "b"
+                    },
+                    {
+                      "int": 191
+                    }
+                  ]
+                },
+                {
+                  "op": "or",
+                  "args": [
+                    {
+                      "op": "!=",
+                      "args": [
+                        {
+                          "var": "a"
+                        },
+                        {
+                          "int": 240
+                        }
+                      ]
+                    },
+                    {
+                      "op": ">=",
+                      "args": [
+                        {
+                          "var": "b"
+                        },
+                        {
+                          "int": 144
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "or",
+                  "args": [
+                    {
+                      "op": "!=",
+                      "args": [
+                        {
+                          "var": "a"
+                        },
+                        {
+                          "int": 244
+                        }
+                      ]
+                    },
+                    {
+                      "op": "<=",
+                      "args": [
+                        {
+                          "var": "b"
+                        },
+                        {
+                          "int": 143
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "==",
+          "args": [
+            {
+              "call": "websocketIsUtf8",
+              "args": [
+                {
+                  "var": "x"
+                }
+              ]
+            },
+            {
+              "op": "and",
+              "args": [
+                {
+                  "op": "<=",
+                  "args": [
+                    {
+                      "var": "a"
+                    },
+                    {
+                      "int": 244
+                    }
+                  ]
+                },
+                {
+                  "var": "second"
+                },
+                {
+                  "op": ">=",
+                  "args": [
+                    {
+                      "var": "c"
+                    },
+                    {
+                      "int": 128
+                    }
+                  ]
+                },
+                {
+                  "op": "<=",
+                  "args": [
+                    {
+                      "var": "c"
+                    },
+                    {
+                      "int": 191
+                    }
+                  ]
+                },
+                {
+                  "op": ">=",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 128
+                    }
+                  ]
+                },
+                {
+                  "op": "<=",
+                  "args": [
+                    {
+                      "var": "d"
+                    },
+                    {
+                      "int": 191
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 256
+    },
+    {
+      "kind": "property",
+      "id": "P-JOIN",
+      "title": "UTF-8 text before and after some octets leaves their answer as it was",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "forall": [
+        {
+          "name": "t",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 60,
+          "alphabet": ["ascii-printable"]
+        },
+        {
+          "name": "x",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 3
+        },
+        {
+          "name": "u",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 60,
+          "alphabet": ["ascii-printable"]
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "before",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "utf8",
+                  "args": [
+                    {
+                      "var": "t"
+                    }
+                  ]
+                },
+                {
+                  "hex": "c3a9e282acf0908d88"
+                }
+              ]
+            }
+          },
+          {
+            "name": "after",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "hex": "f0908d88e282acc3a9"
+                },
+                {
+                  "op": "utf8",
+                  "args": [
+                    {
+                      "var": "u"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "==",
+          "args": [
+            {
+              "call": "websocketIsUtf8",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "var": "before"
+                        },
+                        {
+                          "var": "x"
+                        }
+                      ]
+                    },
+                    {
+                      "var": "after"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "call": "websocketIsUtf8",
+              "args": [
+                {
+                  "var": "x"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 256
+    },
+    {
+      "kind": "property",
+      "id": "P-BLOCKS",
+      "title": "a three-octet sequence has one answer wherever it falls between runs of ASCII",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "forall": [
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 140
+        },
+        {
+          "name": "a",
+          "type": "i32",
+          "min": 224,
+          "max": 239
+        },
+        {
+          "name": "b",
+          "type": "i32",
+          "min": 128,
+          "max": 191
+        },
+        {
+          "name": "m",
+          "type": "i32",
+          "min": 0,
+          "max": 140
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "x",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "var": "a"
+                        },
+                        {
+                          "int": 1
+                        }
+                      ]
+                    },
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "var": "b"
+                        },
+                        {
+                          "int": 1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "hex": "80"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "==",
+          "args": [
+            {
+              "call": "websocketIsUtf8",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "fill",
+                          "args": [
+                            {
+                              "int": 65
+                            },
+                            {
+                              "var": "n"
+                            }
+                          ]
+                        },
+                        {
+                          "var": "x"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "int": 65
+                        },
+                        {
+                          "var": "m"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "and",
+              "args": [
+                {
+                  "op": "or",
+                  "args": [
+                    {
+                      "op": "!=",
+                      "args": [
+                        {
+                          "var": "a"
+                        },
+                        {
+                          "int": 224
+                        }
+                      ]
+                    },
+                    {
+                      "op": ">=",
+                      "args": [
+                        {
+                          "var": "b"
+                        },
+                        {
+                          "int": 160
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "or",
+                  "args": [
+                    {
+                      "op": "!=",
+                      "args": [
+                        {
+                          "var": "a"
+                        },
+                        {
+                          "int": 237
+                        }
+                      ]
+                    },
+                    {
+                      "op": "<=",
+                      "args": [
+                        {
+                          "var": "b"
+                        },
+                        {
+                          "int": 159
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 256
+    },
+    {
+      "kind": "property",
+      "id": "P-CUT",
+      "title": "text that ends inside a character is not UTF-8",
+      "covers": ["R-SYNTAX", "R-ANSWER"],
+      "forall": [
+        {
+          "name": "t",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 80,
+          "alphabet": ["ascii-printable"]
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 1,
+          "max": 3
+        }
+      ],
+      "assert": {
+        "op": "not",
+        "args": [
+          {
+            "call": "websocketIsUtf8",
+            "args": [
+              {
+                "op": "concat",
+                "args": [
+                  {
+                    "op": "utf8",
+                    "args": [
+                      {
+                        "var": "t"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "slice",
+                    "args": [
+                      {
+                        "hex": "f0908d88"
+                      },
+                      {
+                        "int": 0
+                      },
+                      {
+                        "var": "n"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-NEVER",
+      "title": "text holding any of F5 to FF is not UTF-8, whatever follows it",
+      "covers": ["R-NEVER", "R-ANSWER"],
+      "forall": [
+        {
+          "name": "t",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 40,
+          "alphabet": ["ascii-printable"]
+        },
+        {
+          "name": "a",
+          "type": "i32",
+          "min": 245,
+          "max": 255
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 5
+        }
+      ],
+      "assert": {
+        "op": "not",
+        "args": [
+          {
+            "call": "websocketIsUtf8",
+            "args": [
+              {
+                "op": "concat",
+                "args": [
+                  {
+                    "op": "concat",
+                    "args": [
+                      {
+                        "op": "utf8",
+                        "args": [
+                          {
+                            "var": "t"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "fill",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "int": 1
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "op": "fill",
+                    "args": [
+                      {
+                        "int": 128
+                      },
+                      {
+                        "var": "n"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 64
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "websocketAcceptKey",
+      "reason": "the handshake's accept value, tested by the rfc6455-websocket-accept contract"
+    },
+    {
+      "name": "websocketKeyIsValid",
+      "reason": "the server's check of the client's key, tested by the rfc6455-websocket-accept contract"
+    },
+    {
+      "name": "websocketClientKey",
+      "reason": "the client's key from its nonce, tested by the rfc6455-websocket-accept contract"
+    },
+    {
+      "name": "WsAcceptKey",
+      "reason": "a class that writes the accept value into a buffer it reuses, handshake after handshake; its value is the one websocketAcceptKey answers"
+    },
+    {
+      "name": "WsDecoder",
+      "reason": "a class that reads frames from bytes as they arrive, the framing of RFC 6455 Section 5"
+    },
+    {
+      "name": "WsHandshake",
+      "reason": "a class holding what websocketCheckResponse read from the server's response"
+    },
+    {
+      "name": "websocketFrameSize",
+      "reason": "the size of a frame's header and payload, the framing of RFC 6455 Section 5.2"
+    },
+    {
+      "name": "websocketWriteFrame",
+      "reason": "writes one frame into a caller's buffer, the framing of RFC 6455 Section 5.2"
+    },
+    {
+      "name": "websocketFrame",
+      "reason": "one frame as new bytes, the framing of RFC 6455 Section 5.2"
+    },
+    {
+      "name": "websocketClosePayload",
+      "reason": "a Close frame's code and reason, RFC 6455 Section 5.5.1"
+    },
+    {
+      "name": "websocketRequestKeyField",
+      "reason": "reads the client's request from an Http1Parser, a class of nish/net/http1-codec"
+    },
+    {
+      "name": "websocketRequestKey",
+      "reason": "reads the client's request from an Http1Parser, a class of nish/net/http1-codec"
+    },
+    {
+      "name": "websocketWriteUpgradeResponse",
+      "reason": "writes the server's 101 response into a caller's buffer, an HTTP message"
+    },
+    {
+      "name": "websocketUpgradeResponse",
+      "reason": "the server's 101 response as bytes, an HTTP message"
+    },
+    {
+      "name": "websocketOfferedProtocols",
+      "reason": "reads the offered subprotocols from an Http1Parser, a class of nish/net/http1-codec"
+    },
+    {
+      "name": "websocketOriginAllowed",
+      "reason": "reads the Origin field from an Http1Parser, a class of nish/net/http1-codec"
+    },
+    {
+      "name": "websocketUpgradeRequest",
+      "reason": "the client's GET request as bytes, an HTTP message"
+    },
+    {
+      "name": "websocketCheckResponse",
+      "reason": "reads the server's response from an Http1Parser, a class of nish/net/http1-codec"
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/net/websocket.ts",
+      "line": 189,
+      "reason": "Equivalent: the loop only skips blocks that are all ASCII, and the octets it leaves are read one at a time. `i` is never negative and `to` is at most the length, so each changed bound skips a block fewer, or a block of ASCII that reaches past `to`, which no answer depends on."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 197,
+      "reason": "Equivalent: a step of 63 reads the last octet of an ASCII block twice."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 199,
+      "reason": "Equivalent: the loop only skips blocks that are all ASCII, and the octets it leaves are read one at a time. `i` is never negative and `to` is at most the length, so each changed bound skips a block fewer, or a block of ASCII that reaches past `to`, which no answer depends on."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 203,
+      "reason": "Equivalent: a step of 15 reads the last octet of an ASCII block twice."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 255,
+      "reason": "Equivalent: when `stop` is the length, both branches give the length."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 256,
+      "reason": "Equivalent, but for the two mutants that write 1: a checked window's `stop` is never negative, and an `end` of 0 or -1 runs no loop. Those two change only a window that ends at index 0 or 1, unreachable through the contract, whose /* window */ form passes offset 3. tests/link/net_websocket pins the window of one octet at offset 0. tests/link/net_websocket and tests/link/net_websocket_utf8_window do not check the empty window at offset 0 of an array that starts with an octet that is not ASCII, which `? 1` refuses."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 259,
+      "reason": "Equivalent at -1: `k` is never negative. The two mutants that skip index 0 are unreachable through the contract, whose /* window */ form passes offset 3; tests/link/net_websocket pins a window at offset 0."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 267,
+      "reason": "Equivalent: the ASCII skip never runs, and every octet is read one at a time. Only the speed changes."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 269,
+      "reason": "Equivalent: the ASCII skip's answer is dropped, and every octet is read one at a time. Only the speed changes."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 270,
+      "reason": "Equivalent: `skipped` only chooses how many octets are read before the next skip."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 272,
+      "reason": "Equivalent: `span` is only how many octets are read before the next skip. At `- 16` the inner loop reads none, and the next skip takes nothing, so 64 are read."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 273,
+      "reason": "Equivalent: when `span` is `end`, both branches give `end`."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 274,
+      "reason": "Equivalent at -1 and at `k <= size`: `k` is never negative, and `lim` is at most the length. The rest are unreachable through the contract, whose /* window */ form passes offset 3 and puts ASCII past the window: the two that skip index 0 never end on a window at offset 0, and `<= lim` and `||` read past the window. tests/link/net_websocket pins both, the second with an FF just past the window."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 302,
+      "reason": "Unreachable through the contract: websocketIsUtf8 reads only `need` after the run. WsDecoder reads `lo` when a character is split between two reads. tests/link/net_websocket and tests/link/net_websocket_utf8_window pass without the line."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 303,
+      "reason": "Unreachable through the contract: websocketIsUtf8 reads only `need` after the run. WsDecoder reads `hi` when a character is split between two reads. tests/link/net_websocket and tests/link/net_websocket_utf8_window pass without the line."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 331,
+      "reason": "Unreachable through the contract: its /* window */ form passes offset 3 and a window inside the buffer. tests/link/net_websocket pins a window at offset 0, one that ends where the buffer does and an empty one at the buffer's end, which `off <= 0`, `off < 1`, `off >= length` and `len >= length - off` refuse. It and tests/link/net_websocket_utf8_window do not check a negative offset, a negative length or a window that runs past the end from inside the buffer, which the rest change."
+    }
+  ]
+}
