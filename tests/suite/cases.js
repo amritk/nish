@@ -3117,4 +3117,221 @@ export const genConstraintIfaceMethodSections = () => {
       "tests/cases/gen_constraint_iface_method.ll and gen_constraint_iface_method_class.ll differ"
     )
   }
+
+  // --- WP60 S2: a `Dyn<I>` set of one is the direct call ---
+  // `Dyn<Shape>` that only `Square` ever enters lowers to `Square*` with no tag
+  // and its call to `@Square.area` with no dispatcher (docs/wp60-dyn-dispatch.md
+  // §2.3): the IR equals the program that names `Square`, once each file's own
+  // name is taken out.
+  if (!only || "dyn_set_of_one".includes(only)) {
+    const named = (name) =>
+      fs.readFileSync(path.join(casesDir, `${name}.ll`), "utf8").replaceAll(name, "<case>")
+    const dyn = named("dyn_set_of_one")
+    check(
+      "dyn: a set of one is the direct call",
+      dyn === named("dyn_set_of_one_direct") && !dyn.includes("$dyn."),
+      "tests/cases/dyn_set_of_one.ll and dyn_set_of_one_direct.ll differ"
+    )
+  }
+
+  // --- WP60 S2: `Dyn<I>` under the debug profile ---
+  // Each `dyn_*` case links under `--profile debug`, whose dispatchers check the
+  // tag on entry, and prints its `.out` all the same. dyn_call's debug IR then
+  // has `areaOf`'s value retagged to 9, which no member of `Shape`'s set of
+  // three holds: the debug binary must panic with the set message. The speed
+  // golden has no check to reach.
+  if (!only || "dyn_debug".includes(only)) {
+    const dynDir = path.join(buildDir, "dyn-debug")
+    fs.mkdirSync(dynDir, { recursive: true })
+    const cases = fs
+      .readdirSync(casesDir)
+      .filter((f) => /^dyn_.*\.ts$/.test(f))
+      .map((f) => f.slice(0, -3))
+    // A case with no `main` of its own links with the shared driver, as
+    // section A links it, and prints what its `test` returns.
+    for (const name of cases) {
+      const src = path.join(casesDir, `${name}.ts`)
+      const want = fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8").trim()
+      const hasEntry = /\bexport\s+(?:(?:async\s+)?function\s+main\b|const\s+main\s*=)/.test(
+        fs.readFileSync(src, "utf8")
+      )
+      const ll = path.join(dynDir, `${name}.ll`)
+      const exe = path.join(dynDir, name)
+      const emitted = spawnNish([src, "--profile", "debug", "-o", ll], { cwd: root, encoding: "utf8" })
+      const built =
+        emitted.status === 0
+          ? linkNative(exe, ll, { driver: hasEntry ? null : DRIVER_C, libm: true })
+          : emitted
+      const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+      check(
+        `${name}: --profile debug prints its .out`,
+        ran.status === 0 && `${ran.stdout}`.trim() === want,
+        shown(ran)
+      )
+    }
+
+    const ll = path.join(dynDir, "dyn_call.ll")
+    const emitted = spawnNish([path.join(casesDir, "dyn_call.ts"), "--profile", "debug", "-o", ll], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    const ir = emitted.status === 0 ? fs.readFileSync(ll, "utf8") : ""
+    const call = "call i32 @$dyn.0.Shape.area.0({ i32, %struct.Shape* } %s)"
+    check(
+      "dyn_debug: the debug dispatcher checks its tag by a switch over the set",
+      ir.includes(call) &&
+        /switch i32 %\d+, label %dyn\.outside\d* \[ i32 1, label %dyn\.inside\d* i32 2, label %dyn\.inside\d* i32 3,/.test(
+          ir
+        ),
+      emitted.stderr +
+        ir
+          .split("\n")
+          .filter((l) => l.includes("dyn"))
+          .join("\n")
+    )
+    const callLine = ir.split("\n").find((l) => l.includes(call))
+    if (callLine !== undefined) {
+      const forged = ir.replace(
+        callLine,
+        "  %forged = insertvalue { i32, %struct.Shape* } %s, i32 9, 0\n" +
+          callLine.replace("%struct.Shape* } %s)", "%struct.Shape* } %forged)")
+      )
+      const forgedLl = path.join(dynDir, "dyn_debug_forged.ll")
+      fs.writeFileSync(forgedLl, forged)
+      const exe = path.join(dynDir, "dyn_debug_forged")
+      const built = linkNative(exe, forgedLl, { driver: DRIVER_C, libm: true })
+      const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+      check(
+        "dyn_debug: a forged tag outside the set panics under --profile debug",
+        built.status === 0 &&
+          ran.status !== 0 &&
+          `${ran.stderr}`.includes("holds a class outside its place's set"),
+        shown(ran)
+      )
+    }
+    const speed = fs.readFileSync(path.join(casesDir, "dyn_call.ll"), "utf8")
+    check(
+      "dyn_debug: the speed golden checks no tag",
+      !speed.includes("dyn.outside") && !speed.includes("outside its place's set"),
+      speed
+        .split("\n")
+        .filter((l) => l.includes("$dyn"))
+        .join("\n")
+    )
+  }
+
+  // --- WP60 S2: a place's set across modules ---
+  // A parameter is reached from another module through an import and its alias,
+  // from itself, and through a call whose arguments swap the parameters. Each
+  // set is the union of what every module stores, and a class only another
+  // place holds stays out of it (docs/wp60-dyn-dispatch.md §2.4). The program
+  // links as a whole, which is what lets its exported functions take a `Dyn`.
+  if (!only || "dyn_modules".includes(only)) {
+    const dynDir = path.join(buildDir, "dyn-modules")
+    fs.mkdirSync(dynDir, { recursive: true })
+    const member = (name, n) =>
+      `export class ${name} implements Shape {\n  id(k: i32): i32 {\n    return ${n} + k\n  }\n}\n`
+    fs.writeFileSync(
+      path.join(dynDir, "shapes.ts"),
+      `import { Dyn } from "nish:dyn"
+export interface Shape {
+  id(k: i32): i32
+}
+${member("A", 100)}${member("B", 200)}${member("C", 300)}${member("E", 500)}export const show = (s: Dyn<Shape>): i32 => s.id(1)
+export const next = (n: i32, s: Dyn<Shape>): Dyn<Shape> => (n > 0 ? next(n - 1, s) : s)
+export const swap = (n: i32, a: Dyn<Shape>, b: Dyn<Shape>): i32 => (n > 0 ? swap(n - 1, b, a) : a.id(2))
+export const local = (): i32 => show(new A())
+`
+    )
+    fs.writeFileSync(
+      path.join(dynDir, "main.ts"),
+      `import { Dyn } from "nish:dyn"
+import { Shape, A, B, C, E, show as display, next, swap, local } from "./shapes"
+export const main = (): i32 => {
+  const far: Dyn<Shape> = next(2, new C())
+  const own: Dyn<Shape> = new E()
+  console.log(\`\${local()} \${display(new B())} \${far.id(3)} \${own.id(4)}\`)
+  console.log(\`\${swap(3, new A(), new B())} \${swap(2, new A(), new B())}\`)
+  return 0
+}
+`
+    )
+    const want = "101 201 303 504\n202 102\n"
+    for (const profile of ["speed", "debug"]) {
+      const outDir = path.join(dynDir, profile)
+      fs.mkdirSync(outDir, { recursive: true })
+      const exe = path.join(outDir, "dyn_modules")
+      const built = spawnNish(
+        [
+          path.join(dynDir, "main.ts"),
+          "--allow-panics",
+          "--profile",
+          profile,
+          "-o",
+          outDir + path.sep,
+          "--link",
+          exe,
+        ],
+        { cwd: root, encoding: "utf8" }
+      )
+      const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+      check(
+        `dyn_modules: --profile ${profile} calls each module's class`,
+        ran.status === 0 && ran.stdout === want,
+        shown(ran)
+      )
+      if (profile !== "speed" || built.status !== 0) {
+        continue
+      }
+      const ir = fs
+        .readdirSync(outDir)
+        .filter((f) => f.endsWith(".ll"))
+        .map((f) => fs.readFileSync(path.join(outDir, f), "utf8"))
+        .join("\n")
+      // The classes the dispatcher behind the call inside `fn` can run.
+      const defined = (fn) => ir.split(/^define /m).find((d) => d.split("\n")[0].includes(`@${fn}(`)) ?? ""
+      const setOf = (fn) => {
+        const dispatcher = /call [^@\n]*@(\$dyn\.[\w.$]+)\(/.exec(defined(fn))?.[1] ?? "no dispatcher"
+        return [...defined(dispatcher).matchAll(/@([A-Z])\.id\(/g)]
+          .map((m) => m[1])
+          .sort()
+          .join("")
+      }
+      const sets = ["show", "swap"].map((fn) => `${fn}:${setOf(fn)}`).join(" ")
+      check(
+        "dyn_modules: a parameter's set is the union over the modules, and no more",
+        sets === "show:AB swap:AB",
+        sets
+      )
+    }
+  }
+
+  // --- WP60 S2: `-g` in a module that cannot name what a `Dyn` brings it ---
+  // The link cases' own builds pass no `-g`. Under it, a module describes a
+  // class it never imported: `Tone`'s one class by a forward declaration, as
+  // it holds no layout for it, and the `Label` a method returns in full.
+  for (const [name, module, described] of [
+    ["dyn_unnamed_class", "main", /name: "Bell"[^\n]*flags: DIFlagFwdDecl\)/],
+    ["dyn_unnamed_in_template", "generic", /name: "Crate"[^\n]*elements: /],
+    ["dyn_unnamed_signature", "main", /name: "Label"[^\n]*elements: /],
+  ]) {
+    if (only && !name.includes(only)) {
+      continue
+    }
+    const outDir = path.join(buildDir, `${name}-g`)
+    fs.mkdirSync(outDir, { recursive: true })
+    const dir = path.join(root, "tests", "link", name)
+    const exe = path.join(outDir, name)
+    const flags = ["--allow-panics", "-g", "-o", outDir + path.sep, "--link", exe]
+    const built = spawnNish([path.join(dir, "main.ts"), ...flags], { cwd: root, encoding: "utf8" })
+    const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+    const ir = built.status === 0 ? fs.readFileSync(path.join(outDir, `${module}.ll`), "utf8") : ""
+    check(
+      `${name}: -g describes the class ${module}.ts does not import and prints expected.out`,
+      ran.status === 0 &&
+        ran.stdout === fs.readFileSync(path.join(dir, "expected.out"), "utf8") &&
+        described.test(ir),
+      shown(ran)
+    )
+  }
 }

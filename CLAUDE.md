@@ -40,17 +40,19 @@ is in it, not in `performance`) and
 fails on any new index `src/analysis/bounds.ts` cannot prove (#3056, #3076). **The gate is CI**: `ci-gate`
 is green on the current head, with each `test (…, shard N/9)` row's summary read
 for its skip count like a local run (`AGENTS.md` → "Trusting a test run"). CI
-runs the sections, cases and link programs that read a changed file, on one to
+runs the sections, cases and link programs a changed file needs, on one to
 nine shards or none, and the step summary of `scope` says what each file
-selected; the `ci:full` label asks for everything. Run
+selected. That leans to less: the Release PR's run holds the rest, and the
+`ci:full` label asks for everything. Run
 the whole `npm test` locally only when the change is to the suite itself
 (`tests/run.js`, `tests/pool.js`, the harness in `tests/suite/`) or CI cannot answer (a fork PR),
 and say so in the PR body; `ci:local`, next, is the one other local run of it.
 
-**`npm run ci:local` comes last**, on a finished, clean commit that is not
-pushed yet, and only when CI will accept its receipt and, in a cloud session, the
-change does not select the whole suite
-([when not to run it](.claude/testing.md#a-receipt-from-cilocal)). It runs the
+**`npm run ci:local` comes last, before every push to a pull request, in a
+cloud session too**: on a finished, clean commit that is not pushed yet. The
+exceptions are few
+([when not to run it](.claude/testing.md#a-receipt-from-cilocal)): in a cloud
+session, a change that still selects the whole suite is one. It runs the
 `test` job's work here and amends that commit with a `Checked-Locally:` trailer,
 so CI's `test` job does not repeat it; every other job still runs. Any commit
 added after it, a merge of `main` included, needs a new run. Never write the
@@ -120,7 +122,8 @@ reports success when lint fails. Run it bare, or check `$?` / `PIPESTATUS`.
 
 **There is one compiler, in `src/`, built by the seed** (the last release, in
 `build/seed/`). `src/` may not *use* a new construct or builtin until the next
-release ships it — the rolling freeze, checked by CI's `bootstrap` job. Run
+release ships it — the rolling freeze: CI's `test` job builds `src/` with the
+seed, and so does its `bootstrap` job on the Release PR. Run
 `bash scripts/fetch-seed.sh --force` if the seed may be stale. A change to
 `src/` also runs `node tests/run.js wasi` and `node tests/run.js selfhost`
 before it is pushed (read the `wasi` skip line; it needs
@@ -149,7 +152,7 @@ conflict-resolved by hand.** Read the diff.
 | `src/`, `std/`, a positive `tests/cases/*.ts`, a `bench/*.ts` or a `bench/<dir>/main.ts` (`tests/self/corpus.js` walks one level: a deeper program has no golden) | `node tests/self/goldens.js --update` (`--seed build/seed/bin/nish` without `build/nish`), which rewrites `tests/self/goldens/checked/`, one file per module | stale goldens fail the suite |
 | a new positive `tests/cases/*` | also `node tests/differential/goldens.js --update`, in the same commit | `differential: the frozen rewrites` fails |
 | `std/`, `runtime/nish.d.ts` or `docs/LANGUAGE.md` | `node scripts/gen-reference.mjs`, for `docs/reference/` and its routes in `scalar.config.json` | CI's `--check` fails on a stale, extra or hand-edited page ([`docs/README.md`](docs/README.md#the-library-reference)) |
-| `nish --help` text, `scripts/build.sh`, `runtime/runtime-wasm.c`, `runtime/page*.mjs`, or a `std/` module `examples/break-web/game.ts` reaches through its imports (a doc comment counts: the manifest hashes the file), or a merge of `main` that touches one | `node examples/break-web/build.mjs`, for `examples/break-web/help.ts` and `docs/site/break/`; its `--check` before pushing any `std/` or `runtime/` change | `--check` fails |
+| `nish --help` text, `scripts/build.sh`, `runtime/runtime-wasm.c`, `runtime/page*.mjs`, or a `std/` module `examples/break-web/game.ts` reaches through its imports (a doc comment counts: the manifest hashes the file), or a merge of `main` that touches one | `node examples/break-web/build.mjs`, for `docs/site/break/`; its `--check` before pushing any `std/` or `runtime/` change | `--check` fails |
 | codegen that `docs/IR_COOKBOOK.md` shows | `NISH=build/nish bash docs/cookbook/regen.sh`; its `--check` before pushing a `src/` change | CI's `examples` job is red with every example passing |
 | `runtime/nish.h`, `runtime/runtime-wasm.c`, `runtime/runtime-parallel.c`, `runtime/runtime-cross.c`, `runtime/page-gfx.mjs`, `runtime/page.mjs`, `scripts/build.sh` or a demo's sources | `node examples/gfx/demos/build.mjs`, for `demos/manifest.json` (`--check` exits 0) | the `gfx-demos` section of a `test` shard is red (`node tests/run.js gfx-demos`) |
 
@@ -180,11 +183,12 @@ Every call re-reads the whole context, so cost is context size × calls.
 
 - **One deliverable per session.** Asked for a new, separate one after
   shipping, offer a short handoff for a fresh session instead.
-- **CI runs the suite, unless `npm run ci:local` can spare it.** Unsharded,
-  `npm test` takes 40 to 70 minutes in a 4-core cloud session; CI's `test` job
-  runs what a change needs of it on up to nine shards. Run the targeted
-  sections in the [definition of done](#definition-of-done), then `ci:local`
-  once where that section allows it; otherwise let the shards answer.
+- **`npm run ci:local` runs the suite's part, once, and CI takes its word.**
+  While you work, run the targeted sections in the
+  [definition of done](#definition-of-done); run `ci:local` when the commit is
+  finished, not after each edit. Where that section rules it out, let CI's
+  shards answer. Unsharded, `npm test` takes 40 to 70 minutes in a 4-core cloud
+  session.
 - **Wait for a long run without polling.** Commit first, start it once in the
   background with output to a file, and end the turn. No `sleep` loops, no
   scheduled check-ins on a local run (an open PR does get one: `AGENTS.md` →

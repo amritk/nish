@@ -1209,17 +1209,17 @@ reads it, and `nish run` and `--link` link what it names:
 - `libraries` are passed to the linker as `-l<name>`, so `"z"` links
   `libz`. A name is printable ASCII letters, digits, `_`, `.`, `+` and `-`,
   and starts with a letter, digit or `_` (so not with `-`, `.` or `+`).
-  Nothing in it can become a flag. There is no pkg-config, so
-  a library outside the linker's default search path is not found unless
-  `LIBRARY_PATH` names its directory. The run cache keys the name, not the
-  file it finds: after rebuilding the library or changing `LIBRARY_PATH`,
-  clear the cache.
+  Nothing in it can become a flag. A library outside the linker's default
+  search path needs `libraryDirs` or `pkgConfig`, below. The run cache does
+  not follow a library the linker finds on its default path: after rebuilding
+  one or changing `LIBRARY_PATH`, clear the cache.
 - `sources` are `.c` files inside the package, by their path relative to
   `package.json`. Each is compiled with clang beside the runtime. A path that
   is absolute, holds a backslash or a character outside printable ASCII,
   climbs out with `..`, or resolves outside the package through a symbolic
   link is refused (NL3060).
-- Any other key in `link` is refused (NL3059), not skipped.
+- The keys for a library that needs more than that are in the next table. Any
+  other key in `link` is refused (NL3059), not skipped.
 - The run cache key holds the link set, each source's bytes and the files
   `clang -M` lists for its compile, so editing `c/mylib.c`, a header, or any
   other file it `#include`s makes the next `nish run` link again. A file
@@ -1230,11 +1230,62 @@ reads it, and `nish run` and `--link` link what it names:
   emits IR, a compile to IR or `--json` too, not only from `nish run` and
   `--link`.
 - Only the native profiles (`speed`, `size`, `debug`) link it. `--link
-  --profile wasi` with a `nish.link` fails the link (exit 3).
+  --profile wasi` refuses each entry of a `nish.link` (NL3060).
+
+A library that its own build links with more than a name takes these keys
+beside `libraries` and `sources`. Each is an array of strings:
+
+| Key | What it does | What an entry is |
+| --- | --- | --- |
+| `pkgConfig` | asks `pkg-config --cflags --libs` for the flags | a package name, such as `"libpng"` |
+| `includeDirs` | `-I` for this package's `sources` | a directory |
+| `defines` | `-D` for this package's `sources` | `NAME` or `NAME=VALUE` |
+| `libraryDirs` | `-L`, where `libraries` are looked for | a directory |
+| `staticLibraries` | links the archive | a `.a` file inside the package |
+| `objects` | links the object file | a `.o` file inside the package |
+| `frameworks` | `-framework`, for a macOS link | a framework name, such as `"Cocoa"` |
+| `rpath` | where the binary looks for shared libraries when it starts | `$ORIGIN` (the binary's directory), a path under `$ORIGIN/`, or an absolute path |
+
+```json package.json
+{
+  "name": "app",
+  "nish": {
+    "link": {
+      "sources": ["c/shim.c"],
+      "includeDirs": ["vendor/include"],
+      "defines": ["SHIM_LEVEL=2"],
+      "staticLibraries": ["vendor/libcodec.a"],
+      "pkgConfig": ["libpng"]
+    }
+  }
+}
+```
+
+- `pkgConfig` needs `pkg-config` on your `PATH`. It runs for `nish run` and
+  `--link`, and not for a compile to IR. Its answer may hold `-I` and `-L` with
+  an absolute directory, `-D` and `-l`. Any other word, `-pthread` and
+  `-Wl,…` included, refuses the entry (NL3060) and names the word; write what
+  the library needs in the other keys instead. A directory it names that does
+  not exist is ignored, as a C compiler ignores it.
+- `includeDirs` and `defines` do nothing in a package that has no `sources`. A
+  C file that two packages list in `sources` is refused when their
+  `includeDirs` or `defines` differ.
+- A directory is relative to `package.json`, and may be absolute or climb out
+  with `..`. One written as inside the package that a symbolic link carries
+  out of it is refused.
+- A `.a` or `.o` file is refused when its contents are not an archive or an
+  object file. A thin archive (`ar rcT`) is refused.
+- A macOS link takes `frameworks` and any other link refuses them; a Windows
+  link refuses `rpath`. A compile to IR takes both.
+- `nish run` links again when an archive, an object, a header `clang -M`
+  lists, a define, or `pkg-config`'s answer changes, and when a file named
+  after one of your `libraries` changes in a `libraryDirs` directory.
 
 A dependency's `nish.link` takes effect only when your root `package.json`
-grants it, entry by entry, under `nish.link.dependencies`. Each library or
-source a dependency names that you have not granted is refused (NL3061). A
+grants it, entry by entry, under `nish.link.dependencies`, and every key above
+needs its own grant. Each entry a dependency names that you have not granted
+in the same words is refused (NL3061). A `libraryDirs` entry you grant is
+searched for every library of the link, not only that dependency's. A
 grant is for the package your root resolves that name to, not for another copy
 nested inside a dependency. If only another dependency can resolve the package,
 as under pnpm, add it to your own `dependencies` so that your grant applies. The

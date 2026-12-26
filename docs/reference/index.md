@@ -14,7 +14,7 @@ The normative rules: what the compiler accepts and what it means.
 
 <scalar-card title="Builtins" icon="phosphor/regular/cube" href="builtins.md">
 
-The globals and the 13 `nish:` modules that come with the compiler.
+The globals and the 14 `nish:` modules that come with the compiler.
 
 </scalar-card>
 
@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 37 modules.
+Drawing into a frame of pixels and making short sounds: 39 modules.
 
 </scalar-card>
 
@@ -99,6 +99,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [Globals](builtins.md) | Ambient declarations for the Nish global surface. |
 | [`nish:async`](nish-async.md) | Tasks for `async` functions: start one and go on, or await two to eight at once. |
 | [`nish:compact`](nish-compact.md) | The marker interfaces that pick a class's layout (WP48). |
+| [`nish:dyn`](nish-dyn.md) | `Dyn<I>`: an instance of any class that declares `implements I`, held in a local, a parameter or a return, whose method calls dispatch on its class. |
 | [`nish:fs`](nish-fs.md) | Files and directories: read, write, rename, remove and list paths on the host's file system. |
 | [`nish:io`](nish-io.md) | Text and bytes to stdout and stderr with nothing added, and the panic that ends a program on an unmet invariant. |
 | [`nish:net`](nish-net.md) | Non-blocking sockets for a program that owns its loop: TCP, UDP, Unix-domain sockets, and a level-triggered readiness loop to wait on them. |
@@ -198,6 +199,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/stream.wasm32`](gfx/stream.wasm32.md) |  |
 | [`nish/gfx/texture`](gfx/texture.md) | The textures a `nish/gfx` game's sprites sample: RGBA pixels it hands over once, by number afterwards. |
 | [`nish/gfx/touch`](gfx/touch.md) | Touch controls a `nish/gfx` game reads from `GfxInput.touches` each step: a floating stick, a two-finger pinch, and a one-finger drag with its tap and long press. |
+| [`nish/gfx/wgsl`](gfx/wgsl.md) | WGSL functions a program joins in front of its own shader. |
 | [`nish/gpu/buffer`](gpu/buffer.md) |  |
 | [`nish/gpu/buffer.wasm32`](gpu/buffer.wasm32.md) |  |
 | [`nish/gpu/context`](gpu/context.md) |  |
@@ -211,6 +213,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gpu/texture.wasm32`](gpu/texture.wasm32.md) |  |
 | [`nish/gpu/web`](gpu/web.md) | The functions `nish/page/gpu` (runtime/page-gpu.mjs) gives a `wasm32` build of std/gpu: the host module the browser twins of `nish/gpu/context`, `buffer`, `pipeline`, `texture` and `frame` call. |
 | [`nish/raster`](raster.md) | Software drawing into a frame of `0xRRGGBB` pixels: colour arithmetic, rectangles, anti-aliased discs, additive glows, a vertical gradient, a 5×7 pixel font, and two fixed pools that move and draw themselves (a particle pool and a trail). |
+| [`nish/sound/parts`](sound/parts.md) | The parts every sound is made of: oscillators, noise, envelopes, filters, struck objects, a delay, a plucked string, and the small jobs that join them. |
 | [`nish/synth`](synth.md) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decaying envelope, mixed into an array of `f64` samples. |
 | [`nish/ui/app`](ui/app.md) | Runs a `nish/ui/node` tree on `nish/gfx`'s frame loop. |
 | [`nish/ui/dirty`](ui/dirty.md) | What the next frame of a `nish/ui/node` tree has to redo. |
@@ -259,7 +262,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/net/dns-message`](net/dns-message.md) | A DNS query for one A or AAAA question written into the caller's buffer, and the reply to it read back into addresses. |
 | [`nish/net/dns-resolver`](net/dns-resolver.md) | A DNS stub resolver with no I/O of its own: it says which bytes to send to which server, reads the bytes that came back, and answers each lookup's addresses, while the program's own loop owns the sockets and the clock. |
 | [`nish/net/dns`](net/dns.md) | The stub resolver of `nish/net/dns-resolver` driven over `nish:net` sockets on the caller's own readiness loop, and `resolveHost`, which runs a loop of its own for a program that has none. |
-| [`nish/net/fetch`](net/fetch.md) | An HTTP/1.1 client. |
+| [`nish/net/fetch`](net/fetch.md) | An HTTP client, over HTTP/1.1 and HTTP/2. |
 | [`nish/net/grpc`](net/grpc.md) | Unary and streaming gRPC calls on `nish/net/http-server`'s HTTP/2 listeners (`listenHttp2Tls` and `listenH2c`). |
 | [`nish/net/handler`](net/handler.md) | Complete requests and their responses over the HTTP/1.1 carrier, so that a server answers requests instead of driving `Http1Server`'s events by hand. |
 | [`nish/net/hpack`](net/hpack.md) | HPACK, the header compression of HTTP/2, as RFC 7541 defines it: the §5.1 integer with an N-bit prefix, the §5.2 string literal with Appendix B's Huffman code, the Appendix A static table, the §2.3.2 dynamic table with its §4 size accounting and eviction, and the four §6 representations. |
