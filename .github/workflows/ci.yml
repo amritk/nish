@@ -43,8 +43,10 @@
 # sha256-macos: runtime/runtime-sha256.c's Apple detection, on its ARMv8
 #       kernel, natively on a macOS runner, under both NISH_SHA256 pins.
 # macos-keychain: nish/credential's Keychain backend against a throwaway
-#       keychain, through /usr/bin/security: tests/run.js's
-#       `credential-keychain` section, which skips on any other platform.
+#       keychain, through /usr/bin/security, and the roots
+#       pkiLoadSystemRoots takes from the machine's trust settings:
+#       tests/run.js's `credential-keychain` and `keychain-roots` sections,
+#       which skip on any other platform.
 # ref32-macos: a compact class's based ref32 link (any target but
 #       *-linux-gnu) walked to null in Xcode's lldb with tools/lldb/ref32.py,
 #       and the same walk decoded as zero-based failing.
@@ -2143,6 +2145,9 @@ jobs:
   # and so runs on macOS alone. The section makes a keychain file of its own
   # and names it in every command; the runner's login keychain is not touched.
   # What the job runs is the section, so a check added there needs no edit here.
+  # WP75 S2: the Keychain's roots in std/crypto/pki-roots.ts, a second section
+  # here because it needs the same machine. That one does change the runner: it
+  # trusts and denies two roots of its own in the admin domain, and removes them.
   macos-keychain:
     name: credentials in the macOS Keychain (macos-latest)
     needs: scope
@@ -2196,6 +2201,18 @@ jobs:
           grep -E "^PASS  credential-keychain: the store's round trips, quoting, limits and index$" "$RUNNER_TEMP/keychain.log"
           grep -E '^[1-9][0-9]* passed, 0 failed\.$' "$RUNNER_TEMP/keychain.log"
           if grep -E '^SKIP  ' "$RUNNER_TEMP/keychain.log"; then exit 1; fi
+
+      # The variable says this machine is a throwaway one, whose trust settings
+      # the section may change; without it the section skips, which fails here.
+      - name: The Keychain's trusted and denied roots
+        env:
+          NISH_TRUST_SETTINGS_TEST: "1"
+        run: |
+          set -o pipefail
+          node tests/run.js keychain-roots | tee "$RUNNER_TEMP/roots.log"
+          grep -E '^PASS  keychain-roots: a root the admin settings deny is not, and the other still is$' "$RUNNER_TEMP/roots.log"
+          grep -E '^[1-9][0-9]* passed, 0 failed\.$' "$RUNNER_TEMP/roots.log"
+          if grep -E '^SKIP  ' "$RUNNER_TEMP/roots.log"; then exit 1; fi
 
   # WP48 S4b: a compact class's link is a based ref32 everywhere but
   # *-linux-gnu (src/codegen/target.ts, zeroBasedLinks), so the `test` job's lldb and

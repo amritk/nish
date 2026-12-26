@@ -68,7 +68,7 @@ DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 64 modules.
 
 <scalar-card title="Cryptography" icon="phosphor/regular/lock-key" href="#cryptography">
 
-Hashes, ciphers, signatures, certificates and passwords: 29 modules.
+Hashes, ciphers, signatures, certificates and passwords: 31 modules.
 
 </scalar-card>
 
@@ -338,8 +338,10 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/crypto/mlkem`](crypto/mlkem.md) | ML-KEM-768, the module-lattice key-encapsulation mechanism of FIPS 203, in pure Nish over `nish/crypto/sha3`. |
 | [`nish/crypto/p256`](crypto/p256.md) | ECDSA over NIST P-256 (secp256r1), with the deterministic nonces of RFC 6979. |
 | [`nish/crypto/p384`](crypto/p384.md) | ECDSA signature verification over NIST P-384 (secp384r1). |
+| [`nish/crypto/pki-roots-host.darwin`](crypto/pki-roots-host.darwin.md) | Host` on macOS: the twin a build for `aarch64-apple-darwin` or `x86_64-apple-darwin` compiles in place of `pki-roots-host.ts`. The bundle file macOS ships, `/etc/ssl/cert.pem`, holds none of the roots an administrator or a user has trusted and none of the ones they have denied, so those come from the trust settings the Keychain keeps, through Security.framework (PKI-R7). |
 | [`nish/crypto/pki-roots-host`](crypto/pki-roots-host.md) | The two questions `nish/crypto/pki-roots` asks the operating system: whether a path leads to a regular file, and which roots the system's own certificate store holds. |
 | [`nish/crypto/pki-roots-host.windows`](crypto/pki-roots-host.windows.md) | Host` on Windows: the twin a build for `x86_64-w64-windows-gnu` compiles in place of `pki-roots-host.ts` (`docs/wp79-windows-target.md` §3.3). Windows has no `lstat` mode to ask and keeps its roots in the `ROOT` system store rather than in a bundle file, so both answers come from Win32 here. |
+| [`nish/crypto/pki-roots-records`](crypto/pki-roots-records.md) | The records the runtime's two readers of a system certificate store answer, cut into certificates: `nishpki_store_read` on Windows and `nishpki_trust_read` on macOS. |
 | [`nish/crypto/pki-roots`](crypto/pki-roots.md) | The root certificates a program should trust, read from where OpenSSL and Go look for them: the files `SSL_CERT_FILE` and `SSL_CERT_DIR` name, or else the system's bundle. |
 | [`nish/crypto/pki`](crypto/pki.md) | Whether the certificate chain a TLS server sent leads to a root the program trusts and names the host it dialled: RFC 5280 §6 path validation and RFC 6125 §6 hostname matching, at the instant the caller gives. |
 | [`nish/crypto/public-suffix`](crypto/public-suffix.md) | Whether a domain name is a public suffix: a name such as `com` or `co.uk`, directly under which anyone may register a name of their own. |

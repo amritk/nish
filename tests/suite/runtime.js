@@ -363,6 +363,7 @@ export const runtimeCacheSections = () => {
         "runtime-shm.c",
         "runtime-region.c",
         "runtime-async.c",
+        "runtime-keychain.c",
       ]
       const entryFiles = ["key", ...units.map((u) => u.replace(/\.c$/, ".o"))].sort().join(",")
 

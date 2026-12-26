@@ -34,7 +34,9 @@
 //         `-DNISH_THREADS`, with `-DNISH_ARENA_DEBUG` and for wasm32-wasi, and every one
 //         `runtime/runtime-wasm.c` defines or leaves undefined;
 //       - what the runtime calls only on Darwin and the BSDs, which no Linux
-//         run can list: `accept`, `getentropy`, `kevent`, `kqueue`, `pipe`;
+//         run can list: `accept`, `getentropy`, `kevent`, `kqueue`, `pipe`,
+//         and the `CF` and `Sec` names of the two Apple frameworks
+//         `runtime/runtime-keychain.c` reads the trust settings with;
 //       - the C library calls a program's own code reaches through LLVM: the
 //         libm functions behind the `Math` builtins and `%` on a float, in
 //         `double` and in `float` (LLVM narrows a `double` call whose result
@@ -108,8 +110,11 @@ export const isCReservedSymbol = (name: string): boolean =>
  * replace C's, as a function's would; a `declare const` of one binds it.
  */
 export const isCLibraryVariable = (name: string): boolean =>
+  name === "__CFConstantStringClassReference" ||
   name === "__stderrp" ||
   name === "environ" ||
+  name === "kSecPolicyAppleSSL" ||
+  name === "kSecPolicyOid" ||
   name === "program_invocation_name" ||
   name === "program_invocation_short_name" ||
   name === "stderr"
@@ -117,6 +122,23 @@ export const isCLibraryVariable = (name: string): boolean =>
 /** Whether a symbol of this name would replace one the C library defines for the runtime or the program. */
 export const isCLibrarySymbol = (name: string): boolean =>
   isCLibraryVariable(name) ||
+  name === "CFArrayGetCount" ||
+  name === "CFArrayGetValueAtIndex" ||
+  name === "CFDataGetBytePtr" ||
+  name === "CFDataGetLength" ||
+  name === "CFDictionaryContainsKey" ||
+  name === "CFDictionaryGetValue" ||
+  name === "CFEqual" ||
+  name === "CFGetTypeID" ||
+  name === "CFNumberGetValue" ||
+  name === "CFRelease" ||
+  name === "SecCertificateCopyData" ||
+  name === "SecCertificateCopyNormalizedIssuerSequence" ||
+  name === "SecCertificateCopyNormalizedSubjectSequence" ||
+  name === "SecPolicyCopyProperties" ||
+  name === "SecPolicyGetTypeID" ||
+  name === "SecTrustSettingsCopyCertificates" ||
+  name === "SecTrustSettingsCopyTrustSettings" ||
   name === "_CLOCK_MONOTONIC" ||
   name === "__cmsg_nxthdr" ||
   name === "__errno_location" ||

@@ -10,6 +10,7 @@ const DOT: i32 = 46
 const STD_DIR: string = "std" [exported]
 const WASM_TWIN_EXTENSION: string = ".wasm32.ts"
 const WINDOWS_TWIN_EXTENSION: string = ".windows.ts"
+const DARWIN_TWIN_EXTENSION: string = ".darwin.ts"
 const COLLECTIONS_SPECIFIER: string = "nish/collections" [exported]
 const FAILURE_SPECIFIER: string = "nish/failure" [exported]
 const ERROR_NEW_LOCAL: string = "Error.new" [exported]
@@ -77,6 +78,11 @@ function wasmTwinOf(file: string): string -> @wasmTwinOf [exported]
   calls: nish_str_at nish_str_concat nish_str_new
   stackSites=0 stackLocals=0
 function windowsTwinOf(file: string): string -> @windowsTwinOf [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: file
+  calls: nish_str_at nish_str_concat nish_str_new
+  stackSites=0 stackLocals=0
+function darwinTwinOf(file: string): string -> @darwinTwinOf [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: file
   calls: nish_str_at nish_str_concat nish_str_new

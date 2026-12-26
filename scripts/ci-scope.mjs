@@ -452,20 +452,31 @@ export const LANES = [
     name: "macos_keychain",
     jobs: ["macos-keychain"],
     names: ["credentials in the macOS Keychain (macos-latest)"],
-    // An estimate until a run records the job: a seed fetch, one link and
+    // An estimate until a run records the job: a seed fetch, two links and
     // up to a minute of a locked keychain's dialog.
     minutes: 3,
     // The one job that runs nish/credential's Keychain backend, so a pull
     // request that changes the store, the encoder its command line is built
     // with, the runtime's process spawn or the program it drives still runs it.
+    // It is also the one job that compiles and links runtime-keychain.c and
+    // reads real trust settings, so the readers of the system's roots, the
+    // script that adds the frameworks to the link and that program run it too.
     pullRequests: false,
     pullRequestPaths: [
       "std/credential.ts",
       "std/crypto/base64url.ts",
       "runtime/runtime-os.c",
       "tests/link/std_credential_keychain/**",
+      "std/crypto/pki-roots.ts",
+      "std/crypto/pki-roots-host.darwin.ts",
+      "std/crypto/pki-roots-records.ts",
+      "runtime/runtime-keychain.c",
+      "scripts/build.sh",
+      "tests/link/crypto_pki_roots_keychain/**",
     ],
-    // tests/run.js "credential-keychain" (tests/link/std_credential_keychain/main.ts);
+    // tests/run.js "credential-keychain" (tests/link/std_credential_keychain/main.ts)
+    // and "keychain-roots" (tests/link/crypto_pki_roots_keychain/main.ts, and
+    // the certificates it makes itself);
     // tests/run.js imports bench/*.mjs before any section runs.
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
     unread: RUN_JS_UNREAD,
@@ -1244,6 +1255,7 @@ export const RUNTIME_AREAS = [
     links: ["httparena", "net", "std_dns", "std_http", "std_http1", "tfb"],
   },
   { files: ["runtime/runtime-async.c"], core: true, sections: NET_SECTIONS, links: ["async", "net"] },
+  { files: ["runtime/runtime-keychain.c"], core: true, sections: [], links: ["crypto_pki_roots"] },
   {
     files: ["runtime/runtime-parallel.c", "runtime/runtime-cross.c"],
     core: true,

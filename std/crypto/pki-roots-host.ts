@@ -2,9 +2,11 @@
  * `nish/crypto/pki-roots-host` — the two questions `nish/crypto/pki-roots`
  * asks the operating system: whether a path leads to a regular file, and
  * which roots the system's own certificate store holds. This file answers
- * them for Linux, macOS and the BSDs; `pki-roots-host.windows.ts`, its twin,
- * answers them on Windows (`docs/wp79-windows-target.md` §3.3), and a build
- * for that target compiles the twin in its place.
+ * them for Linux and the BSDs. Its twins answer them where the system keeps a
+ * store: `pki-roots-host.windows.ts` on Windows
+ * (`docs/wp79-windows-target.md` §3.3) and `pki-roots-host.darwin.ts` on
+ * macOS. A build for one of those targets compiles its twin in place of this
+ * file.
  *
  * **Native only**, as `nish/crypto/pki-roots` is (PKI-R4).
  *
@@ -12,6 +14,7 @@
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
  */
 import { realpathSync } from "nish:fs"
+import { PkiRootsStore } from "nish/crypto/pki-roots-records"
 
 /**
  * Where `path` leads when that is a regular file, or `null`: a missing path,
@@ -39,13 +42,13 @@ export const pkiRootsHostRegular = (path: string): string | null => {
 export const pkiRootsHostListSeparator = (): i32 => 58
 
 /**
- * The DER of every certificate in the system's own root store, for a host
- * whose roots live in one rather than in files. Here none do: the roots are
- * the bundle files and `/etc/ssl/certs`, which `nish/crypto/pki-roots` reads.
+ * What the system's own certificate store trusts and denies, for a host that
+ * keeps one. Here there is none: the roots are the bundle files and
+ * `/etc/ssl/certs`, which `nish/crypto/pki-roots` reads.
  *
- * @returns An empty list.
+ * @returns A store with nothing in it.
  */
-export const pkiRootsHostStore = (): u8[][] => []
+export const pkiRootsHostStore = (): PkiRootsStore => new PkiRootsStore()
 
 /**
  * Whether the defaults read `pkiSystemBundles()` and `/etc/ssl/certs`, the

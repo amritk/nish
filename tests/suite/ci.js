@@ -2029,13 +2029,20 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "std/crypto/base64url.ts",
       "runtime/runtime-os.c",
       "tests/link/std_credential_keychain/main.ts",
+      // WP75 S2: and the one that reads the Keychain's trusted roots.
+      "std/crypto/pki-roots.ts",
+      "std/crypto/pki-roots-host.darwin.ts",
+      "std/crypto/pki-roots-records.ts",
+      "runtime/runtime-keychain.c",
+      "scripts/build.sh",
+      "tests/link/crypto_pki_roots_keychain/main.ts",
     ].filter((f) => {
       const r = on([f])
       return r.lanes.macos_keychain !== true || r.deferred.includes("macos_keychain")
     })
     const keychainOther = on(["std/json.ts"])
     check(
-      "ci-scope: macos_keychain runs on a pull request that changes the credential store, its encoder, the process spawn or its program, and is deferred otherwise",
+      "ci-scope: macos_keychain runs on a pull request that changes the credential store, its encoder, the process spawn, the Keychain's roots, their link or either program, and is deferred otherwise",
       keychainOwn.length === 0 &&
         keychainOther.lanes.macos_keychain === false &&
         keychainOther.deferred.includes("macos_keychain"),

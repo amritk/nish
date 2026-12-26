@@ -102,7 +102,7 @@ import {
 } from "../checker/nish-modules"
 import { Node, NodeKind } from "../syntax/nodes"
 import { builtinNameOf, dottedName, isTemporalStaticCall, receiverIsValue } from "../codegen/util"
-import { WINDOWS_TRIPLE } from "../codegen/target"
+import { WINDOWS_TRIPLE, resolveTarget } from "../codegen/target"
 import { Options } from "./options"
 import { layoutInlineArrays } from "../analysis/inline-arrays"
 import { proveCallSiteRanges } from "../analysis/ranges"
@@ -227,6 +227,7 @@ import {
   isStdModuleName,
   STD_DIR,
   SECRET_STD_SPECIFIER,
+  darwinTwinOf,
   stdModuleName,
   stdModuleNames,
   stdModulePath,
@@ -517,6 +518,15 @@ export class EmittedModule {
     this.ir = ir
     this.name = name
   }
+}
+
+/** Whether a build runs on macOS: the target's own triple is asked, and with no `--target` the machine's. */
+const isDarwinBuild = (opts: Options): boolean => {
+  if (isWasmBuild(opts)) {
+    return false
+  }
+  const resolved = resolveTarget(opts.target.length === 0 ? "host" : opts.target)
+  return resolved !== null && resolved.triple.endsWith("-apple-darwin")
 }
 
 /** Whether a file is there to read; its text is dropped with the arena that read it. */
@@ -1674,7 +1684,7 @@ export class Compilation {
     // (`nish/gpu/buffer`) when this build picks it from that name, so the
     // pair is recorded and its exports compared (NL3063) as for a `nish/`
     // import; a twin this build would not pick keeps its own name.
-    for (const suffix of [".wasm32", ".windows"]) {
+    for (const suffix of [".wasm32", ".windows", ".darwin"]) {
       if (name.endsWith(suffix)) {
         const paired = this.resolveSpecifier(
           dir,
@@ -1793,7 +1803,7 @@ export class Compilation {
 
   /**
    * Records that `native` and its twin `twin`, for the target `twinTarget`
-   * (`wasm32` or `x86_64-w64-windows-gnu`), are a pair, of which this build
+   * (`wasm32`, `x86_64-w64-windows-gnu` or `macOS`), are a pair, of which this build
    * picked `picked`.
    */
   recordTwin(picked: string, native: string, twin: string, twinTarget: string): void {
@@ -1967,7 +1977,8 @@ export class Compilation {
       // A library module with a `<name>.wasm32.ts` beside it is a pair, and a
       // wasm build compiles the twin in its place (WP89 S6); one with a
       // `<name>.windows.ts` is a pair the same way for an
-      // `x86_64-w64-windows-gnu` build (WP79 S4). Every build records each
+      // `x86_64-w64-windows-gnu` build (WP79 S4), and one with a
+      // `<name>.darwin.ts` for a macOS build (WP75 S2). Every build records each
       // pair it meets, so each compares the two files' exports.
       const nativePath = stdModulePath(this.libraryRoot(), this.tzdataSpecifier(specifier))
       const nativeName = stdModuleName(this.tzdataSpecifier(specifier))
@@ -1977,6 +1988,8 @@ export class Compilation {
       const windows = this.opts.target === WINDOWS_TRIPLE
       const wasmPaired = hasFile(wasmPath)
       const windowsPaired = hasFile(windowsPath)
+      const darwinPath = darwinTwinOf(nativePath)
+      const darwinPaired = hasFile(darwinPath)
       let path = nativePath
       let moduleName = nativeName
       if (wasmPaired && wasm) {
@@ -1985,12 +1998,18 @@ export class Compilation {
       } else if (windowsPaired && windows) {
         path = windowsPath
         moduleName = windowsTwinOf(nativeName)
+      } else if (darwinPaired && isDarwinBuild(this.opts)) {
+        path = darwinPath
+        moduleName = darwinTwinOf(nativeName)
       }
       if (wasmPaired) {
         this.recordTwin(path, nativePath, wasmPath, "wasm32")
       }
       if (windowsPaired) {
         this.recordTwin(path, nativePath, windowsPath, WINDOWS_TRIPLE)
+      }
+      if (darwinPaired) {
+        this.recordTwin(path, nativePath, darwinPath, "macOS")
       }
       const std: ResolvedModule = {
         path: path,

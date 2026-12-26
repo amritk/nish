@@ -111,11 +111,12 @@ A store that does not open, or one past 16 MiB, gives an empty list, as a
 missing bundle file does.
 
 ```ts
-const pkiRootsHostStore: () => u8[][]
+const pkiRootsHostStore: () => PkiRootsStore
 ```
 
-<scalar-field name="returns" type="u8[][]">
+<scalar-field name="returns" type="PkiRootsStore">
 
-The certificates' DER, at most 4096 of them.
+The store's certificates, all as trusted: the ones Windows
+  distrusts are in another store, `Disallowed`, which is not read (PKI-R9).
 
 </scalar-field>

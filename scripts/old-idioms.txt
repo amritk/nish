@@ -356,7 +356,6 @@ stem-prefix std/crypto/jwt.ts 19
 stem-prefix std/crypto/mlkem.ts 26
 stem-prefix std/crypto/p256.ts 111
 stem-prefix std/crypto/p384.ts 36
-stem-prefix std/crypto/pki-roots-host.windows.ts 1
 stem-prefix std/crypto/pki-roots.ts 12
 stem-prefix std/crypto/pki.ts 43
 stem-prefix std/crypto/rsa-sign.ts 36

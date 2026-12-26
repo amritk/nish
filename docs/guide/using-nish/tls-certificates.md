@@ -57,9 +57,18 @@ PEM with `pemToDer` and `x509ParseCertificate` from `nish/crypto/x509` and
 pass the certificates to `pkiTrustStore`. `nish/crypto/pki` itself compiles
 for `wasm32`.
 
-On macOS the roots come from `/etc/ssl/cert.pem`. A root added only to the
-Keychain, or a trust setting changed there, is not seen; export it to a PEM
-file and name that file in `SSL_CERT_FILE`.
+On macOS, with neither variable set, the roots come from `/etc/ssl/cert.pem`
+and from the Keychain's trust settings: the system's, the administrator's and
+the user's. A root that `security add-trusted-cert` or a configuration profile
+trusts for TLS is trusted here too, and one that any of the three denies is
+not, even when the file holds it. Set either variable and the Keychain is not
+read at all.
+
+Two kinds of setting are simplified. A trust limited to one application, host
+name or key usage is ignored, so that root stays untrusted. A deny limited in
+the same way denies the root for everything. Only roots are looked up: a deny
+on an intermediate or on a server's own certificate has no effect here, so name
+its key with `pkiDistrustSpki`, below.
 
 ## Distrusting a key
 

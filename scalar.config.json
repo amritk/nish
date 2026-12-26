@@ -4195,6 +4195,21 @@
                           ]
                         }
                       },
+                      "/pki-roots-host.darwin": {
+                        "type": "page",
+                        "title": "pki-roots-host.darwin",
+                        "filepath": "docs/reference/crypto/pki-roots-host.darwin.md",
+                        "head": {
+                          "title": "pki-roots-host.darwin · Nish",
+                          "meta": [{ "property": "og:title", "content": "pki-roots-host.darwin" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/pki-roots-host.darwin"
+                            }
+                          ]
+                        }
+                      },
                       "/pki-roots-host.windows": {
                         "type": "page",
                         "title": "pki-roots-host.windows",
@@ -4206,6 +4221,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/crypto/pki-roots-host.windows"
+                            }
+                          ]
+                        }
+                      },
+                      "/pki-roots-records": {
+                        "type": "page",
+                        "title": "pki-roots-records",
+                        "filepath": "docs/reference/crypto/pki-roots-records.md",
+                        "head": {
+                          "title": "pki-roots-records · Nish",
+                          "meta": [{ "property": "og:title", "content": "pki-roots-records" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/pki-roots-records"
                             }
                           ]
                         }

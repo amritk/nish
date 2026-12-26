@@ -10,6 +10,7 @@
 # are modules that need one of those; the rest are pure code no counted program
 # calls yet, and say so.
 std/crypto/bcrypt-batch.ts: runs its batches on std/threads tasks, one per core, so its count depends on the scheduler
+std/crypto/pki-roots-host.darwin.ts: the macOS twin of std/crypto/pki-roots-host.ts, built only for an apple-darwin target and reading the Keychain's trust settings through Security.framework; no counted program builds for macOS
 std/crypto/pki-roots-host.windows.ts: the Windows twin of std/crypto/pki-roots-host.ts, built only for --target x86_64-w64-windows-gnu and reading the ROOT system store through Win32; no counted program builds for the Windows triple
 std/crypto/x509-random.ts: draws its key and serial from the operating system's CSPRNG, so no two runs count the same
 std/gfx.ts: runs a game in a window or offscreen through std/gpu and the runtime/gfx binding, which needs a GPU device to run

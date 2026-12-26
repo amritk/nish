@@ -1363,6 +1363,18 @@ const RUNTIME_REGION_THREADS_TEXT_BUDGET = 2048
 const RUNTIME_ASYNC_TEXT_BUDGET = 4608
 
 /**
+ * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-keychain.c`
+ * -- the reader of the macOS trust settings behind `pkiLoadSystemRoots` (WP75 S2). A unit
+ * of its own because it calls Security.framework, which only a program that loads the
+ * system's roots links (scripts/build.sh).
+ *
+ * Measured **0 bytes** on 2026-12-26 with clang 18.1.3 on linux-x64: everything in it is
+ * inside `#ifdef __APPLE__`, and the budget is 0 so that nothing in it can reach another
+ * target. The macOS half has no ceiling, as no budget is measured on macOS.
+ */
+const RUNTIME_KEYCHAIN_TEXT_BUDGET = 0
+
+/**
  * The SQLite compile-time options `scripts/build.sh` compiles `runtime/sqlite/` with
  * (its `SQLITE_THREADSAFE=0` build; `--threads` gives 2). `nish-sqlite.c` includes the
  * amalgamation and refuses to compile without the options its cursors rely on, so the
@@ -1828,6 +1840,7 @@ export const RUNTIME_BUDGETS = [
     ["-DNISH_ARENA_RANGE=1", "-DNISH_THREADS=1"],
   ],
   ["runtime/runtime-async.c", RUNTIME_ASYNC_TEXT_BUDGET, "RUNTIME_ASYNC_TEXT_BUDGET", []],
+  ["runtime/runtime-keychain.c", RUNTIME_KEYCHAIN_TEXT_BUDGET, "RUNTIME_KEYCHAIN_TEXT_BUDGET", []],
   [
     "runtime/sqlite/nish-sqlite.c",
     RUNTIME_SQLITE_TEXT_BUDGET,

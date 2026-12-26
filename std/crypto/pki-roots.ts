@@ -17,9 +17,12 @@
  *      `;` on Windows). There is no fallback, so naming a file that is
  *      missing trusts nothing.
  *   2. Otherwise the first file of `pkiSystemBundles()` that exists and the
- *      directory `/etc/ssl/certs` beside it; on Windows, where those paths
- *      are drive-rooted and any user can create them, the `ROOT` system
- *      store alone, named `PKI_ROOTS_SYSTEM_STORE` in `sources`.
+ *      directory `/etc/ssl/certs` beside it. On macOS the roots the
+ *      Keychain's system, admin and user trust settings trust for TLS come
+ *      after them, and one that any of the three denies is left out, from
+ *      the files too. On Windows, where those paths are drive-rooted and any
+ *      user can create them, it is the `ROOT` system store alone. `sources`
+ *      names either store `PKI_ROOTS_SYSTEM_STORE`.
  *
  * Only a path that leads to a regular file is read. A directory gives every
  * entry named `*.pem`, `*.crt` or OpenSSL's hash form `xxxxxxxx.N`, not its
@@ -37,7 +40,7 @@
  * **Native only.** It asks `nish/crypto/pki-roots-host` what each path is
  * before it reads it, which a wasm32 build has no file system to answer, so a
  * program that imports this module does not compile for wasm32 (PKI-R4). That
- * module, and its Windows twin, are the only parts that differ by host.
+ * module's macOS and Windows twins are the only parts that differ by host.
  * `nish/crypto/x509` imports nothing from here.
  *
  * Private helpers share the importing program's flat symbol namespace
@@ -51,6 +54,7 @@ import {
   pkiRootsHostRegular,
   pkiRootsHostStore,
 } from "nish/crypto/pki-roots-host"
+import { PkiRootsStore } from "nish/crypto/pki-roots-records"
 import { X509Certificate, pemToDer, x509ParseCertificate } from "nish/crypto/x509"
 
 /** The largest file read as roots: 16 MiB, some eighty times a full Mozilla bundle. A bigger one counts as one skip. */
@@ -61,8 +65,8 @@ export const PKI_ROOTS_MAX_FILES: i32 = 4096
 
 /**
  * The name `PkiRoots.sources` gives the system's certificate store when a
- * load read one: on Windows, the `ROOT` store (PKI-R9). No file has this
- * name, since a path never starts with `<`.
+ * load read one: the `ROOT` store on Windows (PKI-R9), the Keychain's trust
+ * settings on macOS (PKI-R7). No path a load reads starts with `<`.
  */
 export const PKI_ROOTS_SYSTEM_STORE: string = "<system store>"
 
@@ -76,8 +80,9 @@ export class PkiRoots {
   /** Every file that was read, in order, whether or not it held a root. */
   sources: string[]
   /**
-   * The PEM blocks that were not a root, and the files too large or past the
-   * cap to read. The count stops at `PKI_ROOTS_MAX_SKIPPED`: a value there
+   * The PEM blocks and store entries that were not a root, the roots macOS's
+   * trust settings deny, and the files too large or past the cap to read. The
+   * count stops at `PKI_ROOTS_MAX_SKIPPED`: a value there
    * means at least that many were skipped.
    */
   skipped: i32 = 0
@@ -124,6 +129,12 @@ export class PkiRootsLoad {
   out: PkiRoots
   /** @internal */
   seen: Set<string>
+  /**
+   * The DER the system's store denies, keyed as `seen` is.
+   *
+   * @internal
+   */
+  denied: Set<string>
   /** @internal */
   files: i32 = 0
 
@@ -131,6 +142,7 @@ export class PkiRootsLoad {
   constructor() {
     this.out = new PkiRoots()
     this.seen = new Set<string>()
+    this.denied = new Set<string>()
   }
 }
 
@@ -183,7 +195,7 @@ const pkiRootsHex = (bytes: u8[]): string => {
   return out.join("")
 }
 
-/** Keeps `der` as a root when it parses, is new, and the cap has room; counts it skipped otherwise. */
+/** Keeps `der` as a root when it parses, is not denied, is new, and the cap has room; counts it skipped otherwise, or passes over one already kept. */
 const pkiRootsKeep = (load: PkiRootsLoad, der: u8[]): void => {
   const cert: X509Certificate | null = x509ParseCertificate(der)
   if (cert === null) {
@@ -191,6 +203,10 @@ const pkiRootsKeep = (load: PkiRootsLoad, der: u8[]): void => {
     return
   }
   const key: string = pkiRootsHex(der)
+  if (load.denied.has(key)) {
+    pkiRootsSkip(load)
+    return
+  }
   if (load.seen.has(key)) {
     return
   }
@@ -362,15 +378,17 @@ const pkiRootsDir = (load: PkiRootsLoad, dir: string): void => {
  * @param bundles The candidate bundle files; only the first that reads is used.
  * @returns A new `PkiRoots` with what was found, empty when nothing was.
  */
-export const pkiLoadRoots = (file: string | null, dirs: string[], bundles: string[]): PkiRoots =>
-  pkiRootsRead(file, dirs, bundles).out
-
-/** `pkiLoadRoots`'s reads, with the load kept so a caller can add to it. */
-const pkiRootsRead = (file: string | null, dirs: string[], bundles: string[]): PkiRootsLoad => {
+export const pkiLoadRoots = (file: string | null, dirs: string[], bundles: string[]): PkiRoots => {
   const load: PkiRootsLoad = new PkiRootsLoad()
   if (file !== null) {
     pkiRootsFile(load, file)
   }
+  pkiRootsRead(load, dirs, bundles)
+  return load.out
+}
+
+/** Reads the first of `bundles` that is a file, then every directory of `dirs`, into `load`. */
+const pkiRootsRead = (load: PkiRootsLoad, dirs: string[], bundles: string[]): void => {
   for (let i: i32 = 0; i < toI32(bundles.length); i = i + 1) {
     if (pkiRootsFile(load, bundles[i])) {
       break
@@ -379,7 +397,32 @@ const pkiRootsRead = (file: string | null, dirs: string[], bundles: string[]): P
   for (let i: i32 = 0; i < toI32(dirs.length); i = i + 1) {
     pkiRootsDir(load, dirs[i])
   }
-  return load
+}
+
+/**
+ * The defaults: the files' roots, then the system store's, less every one the
+ * store denies. The store is given, not read here, so that a test
+ * on any host decides what it holds.
+ *
+ * @internal
+ * @param dirs the directories to read every trust entry of
+ * @param bundles the candidate bundle files; only the first that reads is used
+ * @param store what the system's store trusts and denies
+ * @returns a new `PkiRoots` with what was found
+ */
+export const pkiRootsMerge = (dirs: string[], bundles: string[], store: PkiRootsStore): PkiRoots => {
+  const load: PkiRootsLoad = new PkiRootsLoad()
+  for (const der of store.denied) {
+    load.denied.add(pkiRootsHex(der))
+  }
+  pkiRootsRead(load, dirs, bundles)
+  if (store.trusted.length > 0 || store.denied.length > 0) {
+    load.out.sources.push(PKI_ROOTS_SYSTEM_STORE)
+    for (const der of store.trusted) {
+      pkiRootsKeep(load, der)
+    }
+  }
+  return load.out
 }
 
 /** The non-empty components of a directory list, split at `pkiRootsHostListSeparator()`: `:`, or `;` on Windows, as OpenSSL splits it. */
@@ -416,8 +459,9 @@ const pkiRootsSplitDirs = (list: string): string[] => {
  *   when either is.
  * @param bundles The bundle files tried when neither variable is set;
  *   ignored when either is.
- * @returns A new `PkiRoots`, as `pkiLoadRoots` gives it, with the system
- *   store's roots after them when neither variable is set (Windows only).
+ * @returns A new `PkiRoots`, as `pkiLoadRoots` gives it. When neither
+ *   variable is set, on Windows and macOS, the system store's roots come
+ *   after the files' and one macOS's trust settings deny is left out.
  */
 export const pkiLoadRootsFor = (
   certFile: string | null,
@@ -428,15 +472,7 @@ export const pkiLoadRootsFor = (
   const file: string | null = certFile !== null && certFile.length > 0 ? certFile : null
   const dir: string | null = certDir !== null && certDir.length > 0 ? certDir : null
   if (file === null && dir === null) {
-    const load: PkiRootsLoad = pkiRootsRead(null, dirs, bundles)
-    const store: u8[][] = pkiRootsHostStore()
-    if (store.length > 0) {
-      load.out.sources.push(PKI_ROOTS_SYSTEM_STORE)
-      for (const der of store) {
-        pkiRootsKeep(load, der)
-      }
-    }
-    return load.out
+    return pkiRootsMerge(dirs, bundles, pkiRootsHostStore())
   }
   return pkiLoadRoots(file, dir === null ? [] : pkiRootsSplitDirs(dir), [])
 }
@@ -444,8 +480,9 @@ export const pkiLoadRootsFor = (
 /**
  * The roots this program should trust: those `SSL_CERT_FILE` and
  * `SSL_CERT_DIR` name when either is set and not empty, and otherwise the
- * first of `pkiSystemBundles()` that exists and `/etc/ssl/certs`, or on
- * Windows the `ROOT` system store alone.
+ * first of `pkiSystemBundles()` that exists and `/etc/ssl/certs`. macOS adds
+ * the roots its Keychain's trust settings trust for TLS and leaves out those
+ * they deny; Windows reads the `ROOT` system store alone.
  *
  * @returns A new `PkiRoots`, read afresh on every call; empty when nothing
  *   was found.

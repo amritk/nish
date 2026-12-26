@@ -25,7 +25,8 @@
 # <dir>/runtime-shm.c, the shared-memory regions of `nish/sync/shm`, and
 # <dir>/runtime-region.c, the arenas a program makes and frees one at a time, and,
 # only for a program whose IR declares one of its functions,
-# <dir>/runtime-async.c, the executor `spawn` and `nish:async`'s waits park tasks on. Each of those
+# <dir>/runtime-async.c, the executor `spawn` and `nish:async`'s waits park tasks on, and
+# <dir>/runtime-keychain.c, the macOS trust settings of `nish/crypto/pki-roots`. Each of those
 # files says why they are compiled and measured apart.
 #
 # Profiles:
@@ -216,8 +217,8 @@
 #
 # The runtime compiled once (the debug, speed and size profiles only; `nish
 # --link` and `nish run` use these through their runtime cache, src/compile.ts):
-#   --runtime-objects <dir>  compile the runtime.c input, its halves and runtime-async.c (seventeen and
-#                            the executor; thirteen and the executor for x86_64-w64-windows-gnu),
+#   --runtime-objects <dir>  compile the runtime.c input, its halves, runtime-async.c and
+#                            runtime-keychain.c (seventeen halves; thirteen for x86_64-w64-windows-gnu),
 #                            one $CC -c each and all at once, into
 #                            <dir>/<unit>.o with the profile's compile flags,
 #                            and link nothing. speed and size store LTO bitcode,
@@ -734,6 +735,34 @@ if [ "$async_wanted" = 1 ] && [ -z "$objects_from" ]; then
     case "$i" in
       */runtime.c|runtime.c)
         side="${i%runtime.c}runtime-async.c"
+        if [ -f "$side" ]; then inputs+=("$side"); fi ;;
+    esac
+  done
+fi
+# The reader of the macOS trust settings (runtime-keychain.c) is selected by the
+# IR as the executor is: only a macOS build of a program that loads the system's
+# roots declares `nishpki_trust_read`, so only its link names the two Apple
+# frameworks that unit calls.
+keychain_wanted=0
+keychain_libs=()
+if [ ${#lls[@]} -gt 0 ] && grep -Eq '^declare [^"]*@nishpki_trust_read\(' "${lls[@]}"; then
+  keychain_wanted=1
+  if [ "$darwin" = 1 ] || { [ -z "$cross_target" ] && [ "$(uname -s)" = Darwin ]; }; then
+    keychain_libs=(-framework Security -framework CoreFoundation)
+  fi
+fi
+if [ "$keychain_wanted" = 1 ]; then
+  for i in ${inputs[@]+"${inputs[@]}"}; do
+    case "$i" in
+      */runtime-keychain.c|runtime-keychain.c) keychain_wanted=0 ;;
+    esac
+  done
+fi
+if [ "$keychain_wanted" = 1 ] && [ -z "$objects_from" ]; then
+  for i in ${inputs[@]+"${inputs[@]}"}; do
+    case "$i" in
+      */runtime.c|runtime.c)
+        side="${i%runtime.c}runtime-keychain.c"
         if [ -f "$side" ]; then inputs+=("$side"); fi ;;
     esac
   done
@@ -1359,7 +1388,7 @@ if [ -n "$objects_to" ]; then
   # the file `runtime.c` in the runtime's own directory, whichever directory
   # the first link that compiled it was run in.
   runtime_dir=$(dirname -- "$runtime")
-  for unit in runtime.c $halves runtime-async.c; do
+  for unit in runtime.c $halves runtime-async.c runtime-keychain.c; do
     (cd -- "$runtime_dir" && exec "$CC" "${compile[@]}" -c "$unit" -o "$objects_to/${unit%.c}.o") &
     pids+=("$!")
   done
@@ -1400,6 +1429,10 @@ if [ -n "$objects_from" ]; then
   if [ "$async_wanted" = 1 ]; then
     [ -f "$objects_from/runtime-async.o" ] || { echo "error: --runtime-from: $objects_from/runtime-async.o is missing" >&2; exit 2; }
     objects+=("$objects_from/runtime-async.o")
+  fi
+  if [ "$keychain_wanted" = 1 ]; then
+    [ -f "$objects_from/runtime-keychain.o" ] || { echo "error: --runtime-from: $objects_from/runtime-keychain.o is missing" >&2; exit 2; }
+    objects+=("$objects_from/runtime-keychain.o")
   fi
   inputs=("${objects[@]}")
   # clang runs dsymutil itself when one command compiles and links with -g on
@@ -1474,6 +1507,7 @@ if [ $((${#link_libs[@]} + ${#link_sources[@]} + ${#link_dirs[@]} + ${#link_preb
     link_libs+=(-Xlinker -rpath -Xlinker "$i")
   done
 fi
+link_libs+=(${keychain_libs[@]+"${keychain_libs[@]}"})
 # --lib: one object holding every input, with nothing global but the names on
 # `$work/keep`, then an archive of it or a shared object linked from it.
 llvm_tool() {                          # <name>: LLVM's, beside $CC or on PATH, else the system's

@@ -196,7 +196,7 @@ is, which is the better trade.
 | `gfx_macos` | `gfx-macos` | the same as `gfx`; 4.5 runner-minutes on that run |
 | `gfx_windows` | `gfx-windows-link`, `gfx-windows` | the same as `gfx` (the first job cross-links on ubuntu, the second reads the frames back on `windows-latest`); `minutes: 8` is an estimate until a run records the pair |
 | `windows` | `windows-native` | the same as `sha256_macos`: the `test` shard that runs the `tests/run.js windows` section uploads the `.exe` files it links and a manifest of them, and this job runs each on `windows-latest` by its exit status, building nothing and checking nothing out there, since Git for Windows refuses the tree's reserved name `tests/link/ffi_nul_guarded/nul.ts`: the artifact carries `tests/cases` and the fixtures the programs read (`tests/windows/run-manifest.mjs`); its 4 runner-minutes is an estimate, not a measured run |
-| `macos_keychain` | `macos-keychain` | the same as `sha256_macos` (the `tests/run.js credential-keychain` section builds `tests/link/std_credential_keychain` and drives it against a keychain file it makes, through `/usr/bin/security`); its 3 runner-minutes is an estimate, not a measured run |
+| `macos_keychain` | `macos-keychain` | the same as `sha256_macos` (the `tests/run.js credential-keychain` section builds `tests/link/std_credential_keychain` and drives it against a keychain file it makes, through `/usr/bin/security`; the `tests/run.js keychain-roots` section builds `tests/link/crypto_pki_roots_keychain` and fetches with it from two servers whose roots it trusts and denies in the machine's admin trust settings, which it does only with `NISH_TRUST_SETTINGS_TEST=1`; a SKIP of either fails the job); its 3 runner-minutes is an estimate, not a measured run |
 | `ref32_macos` | `ref32-macos` | the same as `sha256_macos`, and `tools/lldb/`, `tools/gdb/` (the `tests/run.js compact debugger` section links `tests/cases/compact_list.ts` with `-g` for `aarch64-apple-darwin`, whose compact links are based, and walks them in Xcode's lldb with `tools/lldb/ref32.py`; a second run with `NISH_REF32_SHAPE=zero` must fail that walk); its 3 runner-minutes is an estimate, not a measured run |
 | `cross_macos` | `cross-macos` | the same as `sha256_macos`, and `docs/guide/using-nish/releasing-binaries.md` (its `tests/run.js cross_link` section links one SQLite program for each macOS architecture and asks `lipo -verify_arch` what the binary holds, then runs that page's macOS `Build` and `Archive` steps, its checksum line and its `lipo -create` line on `examples/release-binaries`; a SKIP fails the job. The `linux` job's steps run in the `test` shard that takes the section); its 4 runner-minutes is an estimate, not a measured run |
 
@@ -207,7 +207,8 @@ and of `std/crypto` under Valgrind on aarch64 (`tests/ct-memcheck.js`),
 graphics runtime on Linux, `gfx_macos` of the Cocoa and Metal link,
 `gfx_windows` of the mingw-w64 link and DX12, `windows` of the linked `.exe`
 files on Windows itself (the `test` shards still link them and run them under
-Wine), `macos_keychain` of `nish/credential`'s Keychain backend,
+Wine), `macos_keychain` of `nish/credential`'s Keychain backend and of the roots
+`nish/crypto/pki-roots` takes from the Keychain's trust settings,
 `ref32_macos` of the based ref32 decode in a debugger, `cross_macos` of the
 link for the other macOS architecture, and `postgres` of a live server, which a
 recorded exchange can disagree with. The other two are `bootstrap` and

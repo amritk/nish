@@ -9488,4 +9488,178 @@ export const stdJsonRecoverSections = async () => {
       }
     }
   }
+
+  // PKI-R7 against the real thing: a root the machine's administrator trusts is
+  // trusted by a fetch, and one it denies is not. The change is made in the
+  // admin domain, because one in the user domain asks on the screen, and the
+  // certificates go into the System keychain, because the admin domain lists
+  // only those it finds there. Both are the whole machine's, so it runs only
+  // where NISH_TRUST_SETTINGS_TEST says the machine is a throwaway one: CI's
+  // macos-keychain job sets it, and an ordinary run on a Mac skips.
+  if (selects("keychain-roots")) {
+    if (process.platform !== "darwin" || process.env.NISH_TRUST_SETTINGS_TEST !== "1") {
+      skip(
+        `keychain-roots: pkiLoadSystemRoots and the macOS trust settings (needs macOS and NISH_TRUST_SETTINGS_TEST=1, which lets it change what the whole machine trusts; this is ${process.platform})`
+      )
+    } else {
+      const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "nish-trust-")))
+      const file = (name) => path.join(home, name)
+      const systemKeychain = "/Library/Keychains/System.keychain"
+      const right = "com.apple.trust-settings.admin"
+      const env = { ...process.env }
+      delete env.SSL_CERT_FILE
+      delete env.SSL_CERT_DIR
+      const options = { cwd: home, env, encoding: "utf8", timeout: 60000 }
+      const sudo = (args, extra = {}) =>
+        spawnSync("sudo", ["-n", "/usr/bin/security", ...args], { ...options, ...extra })
+      const failed = (runs) =>
+        runs
+          .filter((r) => r.status !== 0)
+          .map(shown)
+          .join("\n")
+      const trust = (ca, result) =>
+        sudo(["add-trusted-cert", "-d", "-r", result, "-k", systemKeychain, file(`${ca}.pem`)])
+      const authorities = ["good", "bad"]
+      let server = null
+      let rule = null
+      try {
+        // A configuration file rather than `-addext`, which not every LibreSSL has.
+        fs.writeFileSync(
+          file("pki.cnf"),
+          [
+            "[req]",
+            "distinguished_name = dn",
+            "[dn]",
+            "[ca]",
+            "basicConstraints = critical,CA:TRUE",
+            "keyUsage = critical,keyCertSign",
+            "[leaf]",
+            "subjectAltName = DNS:localhost",
+            "basicConstraints = CA:FALSE",
+            "",
+          ].join("\n")
+        )
+        const openssl = (...args) => spawnSync("openssl", args, options)
+        const made = authorities.flatMap((ca) => [
+          openssl("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", `${ca}.key`),
+          openssl(
+            ...["req", "-x509", "-new", "-sha256", "-config", "pki.cnf", "-extensions", "ca", "-days", "2"],
+            ...["-key", `${ca}.key`, "-out", `${ca}.pem`, "-subj", `/CN=nish trust test ${ca} ${process.pid}`]
+          ),
+          openssl("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", `${ca}-leaf.key`),
+          openssl(
+            ...["req", "-new", "-sha256", "-config", "pki.cnf", "-key", `${ca}-leaf.key`],
+            ...["-out", `${ca}-leaf.csr`, "-subj", "/CN=localhost"]
+          ),
+          openssl(
+            ...[
+              "x509",
+              "-req",
+              "-sha256",
+              "-in",
+              `${ca}-leaf.csr`,
+              "-CA",
+              `${ca}.pem`,
+              "-CAkey",
+              `${ca}.key`,
+            ],
+            ...["-set_serial", "2", "-days", "1", "-extfile", "pki.cnf", "-extensions", "leaf"],
+            ...["-out", `${ca}-leaf.pem`]
+          ),
+        ])
+        check(
+          "keychain-roots: two authorities are made, with a leaf each",
+          made.every((r) => r.status === 0),
+          failed(made)
+        )
+
+        const exe = file("client")
+        const built = spawnNish(
+          [path.join(linkDir, "crypto_pki_roots_keychain", "main.ts"), "-o", home + path.sep, "--link", exe],
+          { cwd: root, encoding: "utf8", timeout: 300000 }
+        )
+        check("keychain-roots: the program builds", built.status === 0, shown(built))
+
+        // A process of its own, since every other step here blocks this one's event loop.
+        fs.writeFileSync(
+          file("server.mjs"),
+          [
+            'import fs from "node:fs"',
+            'import https from "node:https"',
+            "const ports = []",
+            "for (const ca of process.argv.slice(2)) {",
+            "  const pair = { key: fs.readFileSync(`${ca}-leaf.key`), cert: fs.readFileSync(`${ca}-leaf.pem`) }",
+            '  const server = https.createServer(pair, (_, res) => res.end("ok"))',
+            '  await new Promise((up) => server.listen(0, "localhost", up))',
+            "  ports.push(server.address().port)",
+            "}",
+            'fs.writeFileSync("ports.now", ports.join(" "))',
+            'fs.renameSync("ports.now", "ports")',
+            "setTimeout(() => process.exit(0), 600000)",
+            "",
+          ].join("\n")
+        )
+        server = spawn(process.execPath, ["server.mjs", ...authorities], { cwd: home, env, stdio: "ignore" })
+        const pause = new Int32Array(new SharedArrayBuffer(4))
+        for (let waited = 0; !fs.existsSync(file("ports")) && waited < 30000; waited += 50) {
+          Atomics.wait(pause, 0, 0, 50)
+        }
+        const up = fs.existsSync(file("ports"))
+        check("keychain-roots: the two servers listen", up, "no ports after 30 s")
+        const ports = up ? fs.readFileSync(file("ports"), "utf8").split(" ") : ["1", "1"]
+        /** What a fetch from each server gives, the first authority's before the second's. */
+        const fetches = (name, want) => {
+          const r = spawnSync(
+            exe,
+            ports.map((port) => `https://localhost:${port}/`),
+            options
+          )
+          check(`keychain-roots: ${name}`, r.status === 0 && r.stdout === `${want.join("\n")}\n`, shown(r))
+        }
+        const refused = "HTTP_E_CERTIFICATE"
+        const answered = "status 200"
+
+        fetches("neither root is trusted before a setting says so", [refused, refused])
+
+        // The change would ask for a password on the screen, sudo or not, until
+        // the right allows it. The rule it had is put back below.
+        rule = sudo(["authorizationdb", "read", right])
+        const allowed = sudo(["authorizationdb", "write", right, "allow"])
+        check(
+          "keychain-roots: the admin trust settings can be changed without a prompt",
+          rule.status === 0 && allowed.status === 0,
+          failed([rule, allowed])
+        )
+
+        const trusted = authorities.map((ca) => trust(ca, "trustRoot"))
+        check(
+          "keychain-roots: security trusts both roots",
+          trusted.every((r) => r.status === 0),
+          failed(trusted)
+        )
+        fetches("a root the admin settings trust is trusted", [answered, answered])
+
+        const denied = trust("bad", "deny")
+        check("keychain-roots: security denies one of them", denied.status === 0, shown(denied))
+        fetches("a root the admin settings deny is not, and the other still is", [answered, refused])
+
+        const removed = sudo(["remove-trusted-cert", "-d", file("good.pem")])
+        check("keychain-roots: security removes the other's setting", removed.status === 0, shown(removed))
+        fetches("a root whose setting is removed is not trusted", [refused, refused])
+      } finally {
+        if (server !== null) {
+          server.kill("SIGKILL")
+        }
+        for (const ca of authorities.filter((name) => fs.existsSync(file(`${name}.pem`)))) {
+          sudo(["remove-trusted-cert", "-d", file(`${ca}.pem`)])
+          const sha1 = new crypto.X509Certificate(fs.readFileSync(file(`${ca}.pem`))).fingerprint
+          sudo(["delete-certificate", "-Z", sha1.replaceAll(":", ""), systemKeychain])
+        }
+        if (rule !== null && rule.status === 0) {
+          sudo(["authorizationdb", "write", right], { input: rule.stdout })
+        }
+        fs.rmSync(home, { recursive: true, force: true })
+      }
+    }
+  }
 }

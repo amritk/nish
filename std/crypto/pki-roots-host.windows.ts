@@ -10,15 +10,10 @@
  */
 // biome-ignore-all lint/style/useNamingConvention: the declarations name C symbols
 import { realpathSync } from "nish:fs"
+import { PkiRootsStore, pkiRootsRecords } from "nish/crypto/pki-roots-records"
 
 /** `runtime/runtime-os.c`: the `ROOT` store as `[u32 BE length][DER]` records, written only when all fit in `n`. */
 declare function nishpki_store_read(buf: u8[], n: u64): i32
-
-/** The most certificates one read of the store keeps, as `PKI_ROOTS_MAX_ROOTS` bounds a load. */
-const PKI_ROOTS_HOST_MAX_CERTS: i32 = 4096
-
-/** The most bytes the store's records fill: `NISHPKI_STORE_MAX` in `runtime/runtime-os.c`. */
-const PKI_ROOTS_HOST_MAX_BYTES: i32 = 16777216
 
 /**
  * Where `path` leads when that is a regular file, or `null`. `fileOpen` on
@@ -55,17 +50,18 @@ export const pkiRootsHostListSeparator = (): i32 => 59
  * A store that does not open, or one past 16 MiB, gives an empty list, as a
  * missing bundle file does.
  *
- * @returns The certificates' DER, at most 4096 of them.
+ * @returns The store's certificates, all as trusted: the ones Windows
+ *   distrusts are in another store, `Disallowed`, which is not read (PKI-R9).
  */
-export const pkiRootsHostStore = (): u8[][] => {
-  const out: u8[][] = []
+export const pkiRootsHostStore = (): PkiRootsStore => {
+  const out: PkiRootsStore = new PkiRootsStore()
   const none: u8[] = []
   let size: i32 = nishpki_store_read(none, toU64(none.length))
   for (let attempt: i32 = 0; attempt < 2 && size > 0; attempt = attempt + 1) {
     const buf: u8[] = new Array<u8>(size)
     const got: i32 = nishpki_store_read(buf, toU64(buf.length))
     if (got >= 0 && got <= toI32(buf.length)) {
-      pkiRootsHostSplit(out, buf, got)
+      pkiRootsRecords(out, buf, got)
       return out
     }
     size = got
@@ -81,50 +77,3 @@ export const pkiRootsHostStore = (): u8[][] => {
  * @returns `false`: no file is read unless a variable names it.
  */
 export const pkiRootsHostReadsFiles = (): boolean => false
-
-/**
- * Cuts `buf[0 .. n)` into its length-prefixed records; a record that runs
- * past `n`, or one of 16 MiB or more, ends the list.
- */
-const pkiRootsHostSplit = (out: u8[][], buf: u8[], n: i32): void => {
-  const end: i32 = n < toI32(buf.length) ? n : toI32(buf.length)
-  let at: i32 = 0
-  while (toI32(out.length) < PKI_ROOTS_HOST_MAX_CERTS) {
-    // `at` stays under 2^25 (each step adds at most 2^24 + 4 and the store
-    // is under 16 MiB), so `at + 4` and `from + len` cannot overflow.
-    if (at < 0 || at > PKI_ROOTS_HOST_MAX_BYTES || at + 4 > end || at + 4 > toI32(buf.length)) {
-      return
-    }
-    // The last byte is read first: once it is in range the three below it are proved.
-    const b3: i32 = toI32(buf[at + 3])
-    const b2: i32 = toI32(buf[at + 2])
-    const b1: i32 = toI32(buf[at + 1])
-    const b0: i32 = toI32(buf[at])
-    const len: i32 = (b1 << 16) | (b2 << 8) | b3
-    const from: i32 = at + 4
-    if (
-      b0 !== 0 ||
-      len < 0 ||
-      len > PKI_ROOTS_HOST_MAX_BYTES ||
-      len > end - from ||
-      from + len > toI32(buf.length)
-    ) {
-      return
-    }
-    // A loop, not `nish/bytes`: importing it would put its variable-time scan
-    // kernels in std/crypto's IR (BYTES-2, docs/security/bytes.md). `der[i]`
-    // is bounded by `der.length` and `buf[j]` by its own guard (which also
-    // keeps `j++` under `buf.length`), so the copy adds no panic site.
-    const der: u8[] = new Array<u8>(len)
-    let j: i32 = from
-    for (let i: i32 = 0; i < toI32(der.length); i++) {
-      if (j < 0 || j >= toI32(buf.length)) {
-        return
-      }
-      der[i] = buf[j]
-      j++
-    }
-    out.push(der)
-    at = from + len
-  }
-}

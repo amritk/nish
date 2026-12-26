@@ -75,9 +75,14 @@ const STD_TWIN_SUFFIX = ".wasm32.ts"
 /** The file suffix of a Windows twin, the module a `--target x86_64-w64-windows-gnu` build reads in its sibling's place. */
 const STD_WINDOWS_TWIN_SUFFIX = ".windows.ts"
 
+/** The file suffix of a macOS twin, the module an `--target aarch64-apple-darwin` build reads in its sibling's place. */
+const STD_DARWIN_TWIN_SUFFIX = ".darwin.ts"
+
 /** The twin suffix `module` ends with, or "" for a module that is no twin. */
 const stdTwinSuffix = (module) =>
-  [STD_TWIN_SUFFIX, STD_WINDOWS_TWIN_SUFFIX].find((suffix) => module.endsWith(suffix)) ?? ""
+  [STD_TWIN_SUFFIX, STD_WINDOWS_TWIN_SUFFIX, STD_DARWIN_TWIN_SUFFIX].find((suffix) =>
+    module.endsWith(suffix)
+  ) ?? ""
 
 /** Whether `module` (`std/<path>`) is a twin (`std/gpu/buffer.wasm32.ts` stands in for `std/gpu/buffer.ts`). */
 const isStdTwin = (module) => stdTwinSuffix(module) !== ""
@@ -175,6 +180,10 @@ export const diagnosticsSections = async () => {
   const stdTargetArgs = (module) => {
     if (stdWasmOnly(module)) {
       return STD_WASM_ARGS
+    }
+    // A macOS twin is compiled the same way: a link needs Apple's SDK.
+    if (module.endsWith(STD_DARWIN_TWIN_SUFFIX)) {
+      return ["--target", "aarch64-apple-darwin"]
     }
     return module.endsWith(STD_WINDOWS_TWIN_SUFFIX) ? ["--target", "x86_64-w64-windows-gnu"] : []
   }
@@ -2674,6 +2683,14 @@ export const diagnosticsSections = async () => {
         if (mode === "closed" && module.endsWith(STD_WINDOWS_TWIN_SUFFIX)) {
           return Promise.resolve({
             status: "a Windows twin, linked only by the windows section",
+            stdout: "",
+            stderr: "",
+          })
+        }
+        // Nor is a macOS twin, on any host: only the macos-keychain job links one.
+        if (mode === "closed" && module.endsWith(STD_DARWIN_TWIN_SUFFIX)) {
+          return Promise.resolve({
+            status: "a macOS twin, linked only by the keychain-roots section",
             stdout: "",
             stderr: "",
           })

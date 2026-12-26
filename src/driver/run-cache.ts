@@ -70,9 +70,9 @@ export const runtimeCacheRoot = (): string => {
 
 /**
  * The runtime's translation units, in the order `scripts/build.sh` compiles
- * and links them: `runtime.c`, the seventeen it pairs with it, and `runtime-async.c`, which
- * `--runtime-objects` compiles with them and `--runtime-from` links only for
- * IR that declares one of its functions. One list for both
+ * and links them: `runtime.c`, the seventeen it pairs with it, and `runtime-async.c` and
+ * `runtime-keychain.c`, which `--runtime-objects` compiles with them and
+ * `--runtime-from` links only for IR that declares one of their functions. One list for both
  * keys below and for the objects a runtime entry holds.
  */
 const runtimeUnits = (): string[] => [
@@ -95,6 +95,7 @@ const runtimeUnits = (): string[] => [
   "runtime-shm.c",
   "runtime-region.c",
   "runtime-async.c",
+  "runtime-keychain.c",
 ]
 
 /**

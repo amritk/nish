@@ -2,7 +2,7 @@
 
 # nish/crypto/pki-roots-host
 
-The two questions `nish/crypto/pki-roots` asks the operating system: whether a path leads to a regular file, and which roots the system's own certificate store holds. This file answers them for Linux, macOS and the BSDs; `pki-roots-host.windows.ts`, its twin, answers them on Windows (`docs/wp79-windows-target.md` §3.3), and a build for that target compiles the twin in its place.
+The two questions `nish/crypto/pki-roots` asks the operating system: whether a path leads to a regular file, and which roots the system's own certificate store holds. This file answers them for Linux and the BSDs. Its twins answer them where the system keeps a store: `pki-roots-host.windows.ts` on Windows (`docs/wp79-windows-target.md` §3.3) and `pki-roots-host.darwin.ts` on macOS. A build for one of those targets compiles its twin in place of this file.
 
 ```ts
 import {
@@ -35,7 +35,7 @@ Where `path` leads when that is a regular file, or `null`: a missing path, a dir
 
 <scalar-card title="pki​Roots​Host​Store" icon="phosphor/regular/function" href="#pkirootshoststore">
 
-The DER of every certificate in the system's own root store, for a host whose roots live in one rather than in files.
+What the system's own certificate store trusts and denies, for a host that keeps one.
 
 </scalar-card>
 
@@ -106,16 +106,16 @@ The resolved path when it is a regular file, or `null`.
 
 ### pkiRootsHostStore
 
-The DER of every certificate in the system's own root store, for a host
-whose roots live in one rather than in files. Here none do: the roots are
-the bundle files and `/etc/ssl/certs`, which `nish/crypto/pki-roots` reads.
+What the system's own certificate store trusts and denies, for a host that
+keeps one. Here there is none: the roots are the bundle files and
+`/etc/ssl/certs`, which `nish/crypto/pki-roots` reads.
 
 ```ts
-const pkiRootsHostStore: () => u8[][]
+const pkiRootsHostStore: () => PkiRootsStore
 ```
 
-<scalar-field name="returns" type="u8[][]">
+<scalar-field name="returns" type="PkiRootsStore">
 
-An empty list.
+A store with nothing in it.
 
 </scalar-field>
