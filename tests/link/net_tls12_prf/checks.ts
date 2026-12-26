@@ -229,6 +229,16 @@ const prfChecks = (t: Suite): void => {
     "null"
   );
   t.eqStr("a label that is not ASCII", prfHex(SHA256, key, "cl\u00e9", [], one), "null");
+  // One byte each, which a vector spec cannot write: its strings are UTF-8 text with no control character.
+  const del: string = String.fromCharCode(0x7f);
+  const high: string = String.fromCharCode(0x80);
+  t.eqStr(
+    "a label ending in the last ASCII character",
+    prfHex(SHA256, key, `a${del}`, [], SHA256),
+    "5644ac233a1fa02e2cb2749f02f4d4e3d15866f9945fe56648cd5faf6b9644d7"
+  );
+  t.eqStr("a label with a high byte first", prfHex(SHA256, key, `${high}a`, [], one), "null");
+  t.eqStr("a label with a high byte second", prfHex(SHA256, key, `a${high}`, [], one), "null");
 };
 
 const masterChecks = (t: Suite): void => {

@@ -13,6 +13,9 @@ PASS  a label and a seed at their limits
 PASS  a label past the limit
 PASS  a seed past the limit
 PASS  a label that is not ASCII
+PASS  a label ending in the last ASCII character
+PASS  a label with a high byte first
+PASS  a label with a high byte second
 PASS  the extended master secret, SHA-256
 PASS  the extended master secret, SHA-384
 PASS  a session hash one byte short
@@ -38,4 +41,4 @@ PASS  the server's verify_data, SHA-384
 PASS  verify_data over a transcript hash one byte too long
 PASS  verify_data under a master secret of 47 bytes
 PASS  verify_data under SHA-1
-net/tls/prf12: 40 passed, 0 failed, 0 skipped
+net/tls/prf12: 43 passed, 0 failed, 0 skipped
