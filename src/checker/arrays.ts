@@ -1972,24 +1972,36 @@ class RefWalk {
     let i = 0
     while (i < operands.length) {
       const operand = operands[i]
+      i = i + 1
       const source = elementSource(this.program, this.table, operand)
       if (source !== null) {
-        const array = this.sourceOf(source)
-        let j = i + 1
-        while (j < operands.length) {
-          const what = this.mutationOf(operands[j], array)
-          if (what !== "") {
-            this.report(
-              operand,
-              `\`${what}\` runs after this reads an element of \`${rootText(this.program, this.table, source)}\`, and the push may move that storage first; copy the fields you need into locals before pushing`
-            )
-            return
-          }
-          j = j + 1
+        const what = this.firstMutation(operands, i, this.sourceOf(source))
+        if (what !== "") {
+          this.reportOperand(operand, source, what)
+          return
         }
+      }
+    }
+  }
+
+  /** What the first of `operands` from `from` on does that may move `array`'s storage, or "". */
+  firstMutation(operands: Node[], from: i32, array: ArraySource): string {
+    let i = from
+    while (i < operands.length) {
+      const what = this.mutationOf(operands[i], array)
+      if (what !== "") {
+        return what
       }
       i = i + 1
     }
+    return ""
+  }
+
+  reportOperand(operand: Node, source: Node, what: string): void {
+    this.report(
+      operand,
+      `\`${what}\` runs after this reads an element of \`${rootText(this.program, this.table, source)}\`, and the push may move that storage first; copy the fields you need into locals before pushing`
+    )
   }
 
   /**

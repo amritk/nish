@@ -3968,6 +3968,8 @@ struct RefWalk (class) size=104 align=8
   method mutationsWithin -> @RefWalk.mutationsWithin
   method visit -> @RefWalk.visit
   method checkOperandOrder -> @RefWalk.checkOperandOrder
+  method firstMutation -> @RefWalk.firstMutation
+  method reportOperand -> @RefWalk.reportOperand
   method checkFieldStore -> @RefWalk.checkFieldStore
   method visitChildren -> @RefWalk.visitChildren
   method visitIdentifier -> @RefWalk.visitIdentifier
@@ -5174,24 +5176,43 @@ function RefWalk.visit(this: RefWalk, node: Node): void -> @RefWalk.visit [metho
   callee +35:7 RefWalk.visitAssignment -> @RefWalk.visitAssignment
 function RefWalk.checkOperandOrder(this: RefWalk, node: Node): void -> @RefWalk.checkOperandOrder [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via RefWalk.mutationOf
-  calls: RefWalk.mutationOf RefWalk.report RefWalk.sourceOf elementSource nish_str_concat nish_str_eq orderedOperands rootText
-  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.sourceOf#0 RefWalk.mutationOf#0 RefWalk.report#0
+  sharedWrite: via RefWalk.firstMutation
+  calls: RefWalk.firstMutation RefWalk.reportOperand RefWalk.sourceOf elementSource nish_str_eq orderedOperands
+  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.firstMutation#0 RefWalk.sourceOf#0 RefWalk.reportOperand#0
   pointer node: size=40 writesThrough=false captured=false passedTo=orderedOperands#0
   stackSites=0 stackLocals=0
   local +0:11 operands: Node[] (const)
   callee +0:22 orderedOperands -> @orderedOperands
   local +1:9 i: i32 (let)
   local +3:13 operand: Node (const)
-  local +4:13 source: Node | null (const)
-  callee +4:22 elementSource -> @elementSource
-  local +6:15 array: ArraySource (const)
-  callee +6:23 RefWalk.sourceOf -> @RefWalk.sourceOf
-  local +7:13 j: i32 (let)
-  local +9:17 what: string (const)
-  callee +9:24 RefWalk.mutationOf -> @RefWalk.mutationOf
-  callee +11:13 RefWalk.report -> @RefWalk.report
-  callee +13:68 rootText -> @rootText
+  local +5:13 source: Node | null (const)
+  callee +5:22 elementSource -> @elementSource
+  local +7:15 what: string (const)
+  callee +7:22 RefWalk.firstMutation -> @RefWalk.firstMutation
+  callee +7:54 RefWalk.sourceOf -> @RefWalk.sourceOf
+  callee +9:11 RefWalk.reportOperand -> @RefWalk.reportOperand
+function RefWalk.firstMutation(this: RefWalk, operands: Node[], from: i32, array: ArraySource): string -> @RefWalk.firstMutation [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via RefWalk.mutationOf
+  escaping: from
+  calls: RefWalk.mutationOf nish_str_eq
+  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.mutationOf#0
+  pointer operands: size=0 writesThrough=true captured=false
+  pointer array: size=32 writesThrough=true captured=false passedTo=RefWalk.mutationOf#2
+  stackSites=0 stackLocals=0
+  local +0:9 i: i32 (let)
+  local +2:13 what: string (const)
+  callee +2:20 RefWalk.mutationOf -> @RefWalk.mutationOf
+function RefWalk.reportOperand(this: RefWalk, operand: Node, source: Node, what: string): void -> @RefWalk.reportOperand [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via RefWalk.report
+  calls: RefWalk.report nish_str_concat rootText
+  pointer this: size=104 writesThrough=true captured=false passedTo=RefWalk.report#0
+  pointer operand: size=40 writesThrough=false captured=false passedTo=RefWalk.report#1
+  pointer source: size=40 writesThrough=true captured=true passedTo=rootText#2
+  stackSites=0 stackLocals=0
+  callee +0:5 RefWalk.report -> @RefWalk.report
+  callee +2:60 rootText -> @rootText
 function RefWalk.checkFieldStore(this: RefWalk, node: Node): void -> @RefWalk.checkFieldStore [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RefWalk.mutationOf
