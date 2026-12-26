@@ -450,12 +450,12 @@ build/nish-runner --jobs 1        # one process, as `tests/run.js` runs it
 
 `npm test` builds it and runs it over the `pop` cases (goldens, native round
 trips and rejections) and the `host_import` ones (wasm32 goldens), because it
-spawns a compiler per case and a second full pass would double the suite. The full pass runs only at a release,
-in CI's `runner` job: its assertions are ones the `test` job makes on every
+spawns a compiler per case and a second full pass would double the suite. The full pass runs only at a release
+or under the `ci:full` label, in CI's `runner` job: its assertions are ones the `test` job makes on every
 push, and those two runs hold the harness in between. A change to how
 `tests/run.js` compiles a case (`caseCompileArgs`) is made in
-`tests/nish/run.ts` in the same PR. A check in `tests/run.js`
-pins that job's `if:`; the `runner` row of
+`tests/nish/run.ts` in the same PR. The `ci-scope` checks in `tests/run.js`
+pin which runs select that job; the `runner` row of
 [docs/wp10-ci.md](../docs/wp10-ci.md) has its triggers and its cost.
 
 Two POSIX utilities stand in for builtins the language does not have, and both

@@ -1270,6 +1270,9 @@ int32_t nishgfx_pipeline_desc_depth(NishGfxPipelineDesc *d, uint32_t mode) {
 /* The numbers nish/gfx/pass spells as its GFX_FORMAT_* and GFX_COMPARE_*. */
 _Static_assert(WGPUTextureFormat_Depth24Plus == 0x2e && WGPUTextureFormat_Depth32Float == 0x30,
                "the depth formats are webgpu.h's");
+_Static_assert(WGPUTextureFormat_R8Unorm == 0x01 && WGPUTextureFormat_RGBA8Unorm == 0x16 &&
+                   WGPUTextureFormat_RGBA8UnormSrgb == 0x17,
+               "the image formats are webgpu.h's");
 _Static_assert(WGPUCompareFunction_Less == 2 && WGPUCompareFunction_Equal == 3 && WGPUCompareFunction_LessEqual == 4 &&
                    WGPUCompareFunction_Greater == 5 && WGPUCompareFunction_GreaterEqual == 7 &&
                    WGPUCompareFunction_Always == 8,
@@ -1360,14 +1363,15 @@ static WGPUShaderStage pass_storage_stages(WGPUDevice device) {
  * sampler at 5, each seen by both stages, a read-only storage buffer at 6,
  * seen by each stage the device allows a storage buffer in
  * (`pass_storage_stages`), and a uniform block of NISHGFX_PASS_FRAME_BYTES
- * or more at 7, a depth 2D texture at 8 and a comparison sampler at 9, each
+ * or more at 7, a depth 2D texture at 8, a comparison sampler at 9, a float
+ * 2D array texture at each of 10 to 13 and a filtering sampler at 14, each
  * seen by both stages. Null when the device refuses it, which its error ring
  * reports. */
 static WGPUPipelineLayout pass_layout(NishGfxDevice *dev) {
   if (dev->pass_layout != NULL) return dev->pass_layout;
   if (dev->pass_group_layout == NULL) {
-    WGPUBindGroupLayoutEntry entries[10];
-    for (uint32_t i = 0; i < 10; i++) {
+    WGPUBindGroupLayoutEntry entries[15];
+    for (uint32_t i = 0; i < 15; i++) {
       WGPUBindGroupLayoutEntry init = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
       entries[i] = init;
       entries[i].binding = i;
@@ -1391,8 +1395,13 @@ static WGPUPipelineLayout pass_layout(NishGfxDevice *dev) {
     entries[8].texture.sampleType = WGPUTextureSampleType_Depth;
     entries[8].texture.viewDimension = WGPUTextureViewDimension_2D;
     entries[9].sampler.type = WGPUSamplerBindingType_Comparison;
+    for (uint32_t i = 10; i <= 13; i++) {
+      entries[i].texture.sampleType = WGPUTextureSampleType_Float;
+      entries[i].texture.viewDimension = WGPUTextureViewDimension_2DArray;
+    }
+    entries[14].sampler.type = WGPUSamplerBindingType_Filtering;
     WGPUBindGroupLayoutDescriptor desc = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
-    desc.entryCount = 10;
+    desc.entryCount = 15;
     desc.entries = entries;
     dev->pass_group_layout = wgpuDeviceCreateBindGroupLayout(dev->device, &desc);
     if (dev->pass_group_layout == NULL) return NULL;
@@ -2464,6 +2473,203 @@ int32_t nishPageGfxPresent(const int32_t *pixels, uint32_t at, uint32_t n, int32
     wgpuQueueWriteTexture(frame_device->queue, &dst, frame_band, (size_t)band * FRAME_WIDTH * 4, &layout, &size);
   }
   return 1;
+}
+
+/* ---- the images -------------------------------------------------------- */
+
+/* nish/gfx/image hands its images to the pair below, which it imports from
+ * `nish/page/gfx` as gfxPresentPixels does nishPageGfxPresent. std/gfx lends
+ * the run's device before App.setup and takes it back when the run ends,
+ * which releases every image: a call outside that answers 0. A write copies
+ * the caller's pixels into the queue while the call runs. */
+void *nishgfx_images_bind(NishGfxDevice *dev);
+void nishgfx_images_unbind(void *lend);
+int32_t nishPageGfxImageNew(int32_t image, int32_t width, int32_t height, int32_t layers, int32_t format,
+                            int32_t flags);
+int32_t nishPageGfxImageWrite(const uint8_t *pixels, uint32_t at, uint32_t n, int32_t image, int32_t layer, int32_t x,
+                              int32_t y, int32_t width, int32_t height);
+
+/* std/gfx/image.ts's GFX_MAX_IMAGES, _IMAGE_SIDE, _IMAGE_LAYERS and
+ * _IMAGE_BYTES. */
+#define IMAGES_MAX 64
+#define IMAGE_SIDE_MAX 8192
+#define IMAGE_LAYERS_MAX 256
+#define IMAGE_BYTES_MAX 536870912u
+/* The slots a group binds, and the first one's binding: the sampler's
+ * follows the last. */
+#define IMAGE_SLOTS 4u
+#define IMAGE_BINDING 10u
+
+typedef struct NishGfxImage {
+  WGPUTexture texture; /* NULL for one not made */
+  WGPUTextureView view;
+  int32_t width, height, layers;
+  uint32_t texel; /* bytes a pixel */
+} NishGfxImage;
+
+static NishGfxDevice *image_device = NULL;
+static NishGfxImage images[IMAGES_MAX];
+static uint64_t image_bytes = 0;
+/* What a slot with no image binds, one white pixel, and the sampler that
+ * repeats: made at the first bind, so a run that draws no pass makes
+ * neither. */
+static NishGfxImage image_blank;
+static WGPUSampler image_sampler = NULL;
+
+static void image_release(NishGfxImage *im) {
+  if (im->view != NULL) wgpuTextureViewRelease(im->view);
+  if (im->texture != NULL) wgpuTextureRelease(im->texture);
+  memset(im, 0, sizeof *im);
+}
+
+/* The bytes a pixel of `format` takes, or 0 for a format no image has. */
+static uint32_t image_texel(uint32_t format) {
+  switch (format) {
+  case WGPUTextureFormat_R8Unorm:
+    return 1;
+  case WGPUTextureFormat_RGBA8Unorm:
+  case WGPUTextureFormat_RGBA8UnormSrgb:
+    return 4;
+  default:
+    return 0;
+  }
+}
+
+/* Makes `im` on the lent device. 0, with `im` left empty, when it is
+ * refused. */
+static int image_make(NishGfxImage *im, int32_t width, int32_t height, int32_t layers, WGPUTextureFormat format) {
+  WGPUTextureDescriptor desc = WGPU_TEXTURE_DESCRIPTOR_INIT;
+  desc.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst;
+  desc.dimension = WGPUTextureDimension_2D;
+  desc.size.width = (uint32_t)width;
+  desc.size.height = (uint32_t)height;
+  desc.size.depthOrArrayLayers = (uint32_t)layers;
+  desc.format = format;
+  im->texture = wgpuDeviceCreateTexture(image_device->device, &desc);
+  created(image_device, NISHGFX_CREATED_TEXTURES, im->texture);
+  if (im->texture != NULL) {
+    /* Named an array, since the default view of one layer is not. */
+    WGPUTextureViewDescriptor view = WGPU_TEXTURE_VIEW_DESCRIPTOR_INIT;
+    view.dimension = WGPUTextureViewDimension_2DArray;
+    im->view = wgpuTextureCreateView(im->texture, &view);
+  }
+  if (im->view == NULL) {
+    image_release(im);
+    return 0;
+  }
+  im->width = width;
+  im->height = height;
+  im->layers = layers;
+  im->texel = image_texel(format);
+  return 1;
+}
+
+/* Uploads a rectangle the caller has held to the image. */
+static void image_upload(const NishGfxImage *im, const uint8_t *from, int32_t layer, int32_t x, int32_t y,
+                         int32_t width, int32_t height) {
+  WGPUTexelCopyTextureInfo dst = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
+  dst.texture = im->texture;
+  dst.origin.x = (uint32_t)x;
+  dst.origin.y = (uint32_t)y;
+  dst.origin.z = (uint32_t)layer;
+  WGPUTexelCopyBufferLayout layout = WGPU_TEXEL_COPY_BUFFER_LAYOUT_INIT;
+  layout.bytesPerRow = (uint32_t)width * im->texel;
+  layout.rowsPerImage = (uint32_t)height;
+  WGPUExtent3D size = {(uint32_t)width, (uint32_t)height, 1};
+  wgpuQueueWriteTexture(image_device->queue, &dst, from, (size_t)layout.bytesPerRow * (uint32_t)height, &layout,
+                        &size);
+}
+
+/* The lend is the token its handle class closes: image_device's address,
+ * NULL when nothing was lent. */
+void *nishgfx_images_bind(NishGfxDevice *dev) {
+  if (dev == NULL || image_device != NULL) return NULL;
+  image_device = dev;
+  return (void *)&image_device;
+}
+
+void nishgfx_images_unbind(void *lend) {
+  if (lend != (void *)&image_device) return;
+  for (int i = 0; i < IMAGES_MAX; i++) image_release(&images[i]);
+  image_release(&image_blank);
+  if (image_sampler != NULL) wgpuSamplerRelease(image_sampler);
+  image_sampler = NULL;
+  image_bytes = 0;
+  image_device = NULL;
+}
+
+/* Makes image `image`, every layer empty. 1 when it did; 0, making nothing,
+ * with no device lent, an id outside the table or in use, a side, layer count
+ * or format nish/gfx/image refuses, any flag, more bytes together than it
+ * allows, or a texture the device did not give. */
+int32_t nishPageGfxImageNew(int32_t image, int32_t width, int32_t height, int32_t layers, int32_t format,
+                            int32_t flags) {
+  if (image_device == NULL || image < 0 || image >= IMAGES_MAX || images[image].texture != NULL) return 0;
+  if (width < 1 || height < 1 || width > IMAGE_SIDE_MAX || height > IMAGE_SIDE_MAX) return 0;
+  if (layers < 1 || layers > IMAGE_LAYERS_MAX || flags != 0) return 0;
+  uint64_t bytes = (uint64_t)width * (uint64_t)height * (uint64_t)layers * image_texel(format);
+  if (bytes == 0 || bytes > IMAGE_BYTES_MAX - image_bytes) return 0;
+  if (!image_make(&images[image], width, height, layers, (WGPUTextureFormat)format)) return 0;
+  image_bytes += bytes;
+  return 1;
+}
+
+/* Uploads pixels[at .. at + n) into the rectangle of one layer, row by row
+ * with no padding. 1 when it did; 0, uploading nothing, for an image that was
+ * not made, a layer or rectangle outside it, or an n other than the
+ * rectangle's bytes. The module holds at and n to the caller's array. */
+int32_t nishPageGfxImageWrite(const uint8_t *pixels, uint32_t at, uint32_t n, int32_t image, int32_t layer, int32_t x,
+                              int32_t y, int32_t width, int32_t height) {
+  if (image_device == NULL || pixels == NULL || image < 0 || image >= IMAGES_MAX) return 0;
+  const NishGfxImage *im = &images[image];
+  if (im->texture == NULL || layer < 0 || layer >= im->layers) return 0;
+  if (x < 0 || y < 0 || width < 1 || height < 1) return 0;
+  if (x > im->width - width || y > im->height - height) return 0;
+  if ((uint64_t)width * (uint64_t)height * im->texel != n) return 0;
+  image_upload(im, pixels + at, layer, x, y, width, height);
+  return 1;
+}
+
+/* The placeholder and the sampler, made if they are not yet. */
+static int image_defaults(void) {
+  if (image_blank.texture == NULL) {
+    static const uint8_t white[4] = {255, 255, 255, 255};
+    if (!image_make(&image_blank, 1, 1, 1, WGPUTextureFormat_RGBA8Unorm)) return 0;
+    image_upload(&image_blank, white, 0, 0, 0, 1, 1);
+  }
+  if (image_sampler == NULL) {
+    WGPUSamplerDescriptor desc = WGPU_SAMPLER_DESCRIPTOR_INIT;
+    desc.addressModeU = WGPUAddressMode_Repeat;
+    desc.addressModeV = WGPUAddressMode_Repeat;
+    desc.addressModeW = WGPUAddressMode_Repeat;
+    desc.magFilter = WGPUFilterMode_Linear;
+    desc.minFilter = WGPUFilterMode_Linear;
+    desc.mipmapFilter = WGPUMipmapFilterMode_Nearest;
+    image_sampler = wgpuDeviceCreateSampler(image_device->device, &desc);
+  }
+  return image_sampler != NULL;
+}
+
+int32_t nishgfx_bind_group_images(NishGfxBindGroup *g, uint32_t packed) {
+  if (g == NULL || g->device == NULL || g->device != image_device || packed >> (IMAGE_SLOTS * 7) != 0) return -1;
+  for (uint32_t s = 0; s < IMAGE_SLOTS; s++) {
+    uint32_t id = (packed >> (s * 7)) & 127u;
+    if (id > IMAGES_MAX || (id > 0 && images[id - 1].texture == NULL)) return -1;
+  }
+  if (!image_defaults()) return -1;
+  for (uint32_t s = 0; s < IMAGE_SLOTS; s++) {
+    uint32_t id = (packed >> (s * 7)) & 127u;
+    WGPUTextureView view = id > 0 ? images[id - 1].view : image_blank.view;
+    WGPUBindGroupEntry *e = group_entry(g, IMAGE_BINDING + s);
+    if (e == NULL) return -1;
+    wgpuTextureViewAddRef(view);
+    e->textureView = view;
+  }
+  WGPUBindGroupEntry *e = group_entry(g, IMAGE_BINDING + IMAGE_SLOTS);
+  if (e == NULL) return -1;
+  wgpuSamplerAddRef(image_sampler);
+  e->sampler = image_sampler;
+  return 0;
 }
 
 /* Rumbles the gamepad in `slot` of the window polled last for `ms`
