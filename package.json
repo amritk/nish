@@ -163,7 +163,7 @@
     "@amritk/generate-markdown": "0.12.0",
     "@biomejs/biome": "2.6.11",
     "@types/node": "^26.6.11",
-    "knip": "6.56.0",
+    "knip": "6.57.0",
     "typedoc": "0.28.20",
     "typescript": "^6.0.3"
   }
