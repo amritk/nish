@@ -2,6 +2,9 @@ PASS  an async https fetch from a server the roots trust answers
 PASS  an IP literal is matched against the certificate's IP name
 PASS  and once its body is read, the connection ends with a close_notify
 PASS  an https connection is not pooled: each fetch opens its own
+PASS  concurrent pooled fetches of an https server that has no h2 are all answered
+PASS  each on a connection of its own
+PASS  once a server is known to have no h2, fetches of it do not wait for one another
 PASS  an expired certificate is HTTP_E_CERTIFICATE, as from fetchSync
 PASS  and the error says the certificate was refused
 PASS  a certificate for another name is HTTP_E_CERTIFICATE, as from fetchSync
@@ -46,4 +49,4 @@ PASS  h2: whose maxBodyBytes holds
 good: GET /beside HTTP/1.1
 silent: io
 PASS  the silent handshake fails only once its listener closes, and the good fetch beside it answered first
-fetch async https: 46 passed, 0 failed, 0 skipped
+fetch async https: 49 passed, 0 failed, 0 skipped
