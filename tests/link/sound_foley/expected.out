@@ -48,7 +48,7 @@ PASS  carpet: crouch, walk, jump, run and land are each louder than the last
 PASS  carpet: more weight is louder
 PASS  glass: crouch, walk, jump, run and land are each louder than the last
 PASS  glass: more weight is louder
-PASS  wood: more weight is lower
+PASS  carpet: more weight is lower
 PASS  concrete: every step is in range, 0 at both ends and 0.28 to 0.8 seconds long
 PASS  concrete: the same call gives the same step
 PASS  concrete: no step starts or ends with a click
@@ -173,6 +173,9 @@ PASS  earth: bigger is lower, of 8
 PASS  earth: bigger rings for longer, of 8
 PASS  body: bigger is lower, of 8
 PASS  body: bigger rings for longer, of 8
+PASS  water: bubbles go on after the splash
+PASS  glass: a mode above the rate is left out
+PASS  body: a big thud is not cut short
 PASS  wood: a break is still falling after the blow
 PASS  glass: a break is still falling after the blow
 PASS  impact, wood: in range, 0 at both ends and 3 seconds at most
@@ -311,4 +314,4 @@ PASS  scrape: as long as it is told
 PASS  scrape: no shorter than 0.05 s
 PASS  scrape: no longer than 10 s
 PASS  scrape: a length that is not a number is 0.5 s
-sound_foley: 313 passed, 0 failed, 0 skipped
+sound_foley: 316 passed, 0 failed, 0 skipped

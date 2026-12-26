@@ -110,6 +110,9 @@ const LN_60_DB: f64 = -6.907755278982137
 /** The loudest sample any sound here may have: a hair under 0.95, so that rounding never passes it. */
 const LOUDEST: f64 = 0.949999
 
+/** How many pieces the softest blow that breaks a thing makes of it. */
+const FEWEST_PIECES: f64 = 14.0
+
 /** The most variants a `Footsteps` keeps. */
 const MOST_VARIANTS: f64 = 32.0
 
@@ -303,8 +306,7 @@ class Layers {
     const ceiling = new Filter(this.rate)
     ceiling.lowPass(top, 0.7)
     ceiling.run(out)
-    const rub = silence(n)
-    mixInto(rub, out, 1.0, 1.0)
+    const rub = out.slice()
     fade(out, 0.25, 0.25)
     const heard = silence(n)
     const { ratios } = stuff
@@ -312,8 +314,9 @@ class Layers {
       const ratio = ratios[m]
       const mode = new Filter(this.rate)
       mode.bandPass(this.near(hz * ratio, 0.02), 4.0 + 12.0 * Math.min(stuff.ring, 1.0))
-      heard.fill(0.0)
-      mixInto(heard, rub, 1.0, 1.0)
+      for (let i: i32 = 0; i < toI32(heard.length) && i < toI32(rub.length); i++) {
+        heard[i] = rub[i]
+      }
       mode.run(heard)
       const gain = 2.0 * stuff.tone * stuff.wake(ratio, force)
       mixInto(out, heard, gain, gain)
@@ -438,16 +441,16 @@ const touch = (s: Layers, surface: Surface, at: f64, hard: f64, deep: f64, low: 
       return
     case Surface.MetalGrate: {
       // The grate jumps in its frame, so it is struck again a moment later.
-      let strike = hard
+      let blow = hard
       let when = at
       for (let i: i32 = 0; i < 3; i++) {
-        s.ring(when, s.near(640.0, 0.04), 0.22, 0.4 * strike)
-        s.ring(when, s.near(1130.0, 0.04), 0.3, 0.45 * strike)
-        s.ring(when, s.near(1870.0, 0.04), 0.28, 0.4 * strike)
-        s.ring(when, s.near(2960.0, 0.04), 0.2, 0.35 * strike)
-        s.ring(when, s.near(4520.0, 0.04), 0.14, 0.25 * strike)
+        s.ring(when, s.near(640.0, 0.04), 0.22, 0.4 * blow)
+        s.ring(when, s.near(1130.0, 0.04), 0.3, 0.45 * blow)
+        s.ring(when, s.near(1870.0, 0.04), 0.28, 0.4 * blow)
+        s.ring(when, s.near(2960.0, 0.04), 0.2, 0.35 * blow)
+        s.ring(when, s.near(4520.0, 0.04), 0.14, 0.25 * blow)
         when += s.near(0.024, 0.35)
-        strike *= 0.45
+        blow *= 0.45
       }
       s.ring(at, s.near(130.0, 0.05) * low, 0.08, 0.4 * thud)
       s.hiss(at, 0.0005, 0.02, 1500.0, 6000.0 * bright, 0.4 * hard)
@@ -892,18 +895,19 @@ export const shatter = (rate: i32, material: Material, size: f64, force: f64, se
   const fall = within(0.35 + 0.5 * Math.sqrt(across), 0.35, 1.8, 0.35)
   const s = new Layers(rate, Math.min(fall + within(stuff.ringAt(across), 0.15, 1.0, 0.15), 2.9), seed)
   strike(s, stuff, across, hard)
-  const pieces = toI32(14.0 + 40.0 * hard)
+  const pieces = toI32(FEWEST_PIECES + 40.0 * hard)
   // A harder blow breaks it smaller, and the pieces it adds are splinters.
   const largest = across * pitchBetween(0.45, 0.15, hard)
+  const chime = stuff.wake(2.3, hard)
   for (let i: i32 = 0; i < pieces; i++) {
     const late = s.roll()
     const at = 0.012 + fall * late * late
-    const piece = largest * pitchBetween(0.1, 1.0, s.roll() * (i < 14 ? 1.0 : 0.45))
+    const piece = largest * pitchBetween(0.1, 1.0, s.roll() * (toF64(i) < FEWEST_PIECES ? 1.0 : 0.45))
     const hz = stuff.pitchAt(piece)
     const ring = stuff.ringAt(piece)
     const level = (0.25 + 0.35 * hard) * (0.15 + 0.85 * s.roll()) * (1.0 - 0.75 * late)
     s.ring(at, hz, ring, level)
-    s.ring(at, hz * s.near(2.3, 0.2), ring * 0.7, level * stuff.wake(2.3, hard))
+    s.ring(at, hz * s.near(2.3, 0.2), ring * 0.7, level * chime)
   }
   // The crack itself, and the dust and splinters too small to count.
   s.hiss(

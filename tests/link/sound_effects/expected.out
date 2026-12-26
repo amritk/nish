@@ -140,6 +140,10 @@ PASS  field 20: any number at all is safe
 PASS  field 21: any number at all is safe
 PASS  field 22: any number at all is safe
 PASS  field 23: any number at all is safe
+PASS  hzTo: held to 20,000
+PASS  waver: held to a half
+PASS  notes: each held to 0.01 to 100
+PASS  noteSeconds: held to 0.005
 PASS  sine: no swell and no fall is still no click
 PASS  triangle: no swell and no fall is still no click
 PASS  square: no swell and no fall is still no click
@@ -147,4 +151,4 @@ PASS  saw: no swell and no fall is still no click
 PASS  a rate out of range is 48,000
 PASS  the lowest rate is in range too
 PASS  nothing turned on is silence
-sound_effects: 149 passed, 0 failed, 0 skipped
+sound_effects: 153 passed, 0 failed, 0 skipped

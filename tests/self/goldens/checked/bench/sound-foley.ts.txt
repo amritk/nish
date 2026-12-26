@@ -314,9 +314,11 @@ import mixInto from "nish/sound/parts" -> function @nish.mixInto
 import Noise from "nish/sound/parts" -> struct Noise
 import normalise from "nish/sound/parts" -> function @nish.normalise
 import softClip from "nish/sound/parts" -> function @nish.softClip
+import Array.prototype.sliceAll from "nish/array" -> generic function sliceAll
 const TURN: f64 = 6.283185307179586
 const LN_60_DB: f64 = -6.907755278982137
 const LOUDEST: f64 = 0.949999
+const FEWEST_PIECES: f64 = 14
 const MOST_VARIANTS: f64 = 32
 struct Layers (class) size=32 align=8
   field out: f32[] index=0 offset=0
@@ -484,7 +486,7 @@ function Layers.drag(this: Layers, stuff: Stuff, hz: f64, force: f64): void -> @
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: force
-  calls: llvm.exp.f64 llvm.minimum.f64 nish.Filter.bandPass nish.Filter.constructor nish.Filter.lowPass nish.Filter.run nish.Layers.near nish.Layers.roll nish.Noise.constructor nish.Noise.white nish.Rng.nextI32 nish.Stuff.wake nish.___std_sound_foley$.silence nish.fade nish.mixInto nish_arena_mark nish_arena_release
+  calls: llvm.exp.f64 llvm.minimum.f64 nish.Filter.bandPass nish.Filter.constructor nish.Filter.lowPass nish.Filter.run nish.Layers.near nish.Layers.roll nish.Noise.constructor nish.Noise.white nish.Rng.nextI32 nish.Stuff.wake nish.___std_sound_foley$.silence nish.fade nish.mixInto nish.sliceAll$f32 nish_arena_mark nish_arena_release
   pointer this: size=32 writesThrough=false captured=false passedTo=nish.Layers.roll#0 nish.Layers.roll#0 nish.Layers.near#0
   pointer stuff: size=64 writesThrough=false captured=false passedTo=nish.Stuff.wake#0
   stackSites=3 stackLocals=2
@@ -507,19 +509,18 @@ function Layers.drag(this: Layers, stuff: Stuff, hz: f64, force: f64): void -> @
   callee +4:5 Filter.lowPass -> @nish.Filter.lowPass
   callee +5:5 Filter.run -> @nish.Filter.run
   local +6:11 rub: f32[] (const)
-  callee +6:17 silence -> @nish.___std_sound_foley$.silence
-  callee +7:5 mixInto -> @nish.mixInto
-  callee +8:5 fade -> @nish.fade
-  local +9:11 heard: f32[] (const)
-  callee +9:19 silence -> @nish.___std_sound_foley$.silence
-  local +10:11 ratios: f64[] (const)
-  local +11:14 m: i32 (let)
-  local +12:13 ratio: f64 (const)
-  local +13:13 mode: Filter (const)
-  callee +13:20 new Filter -> @nish.Filter.constructor
-  callee +14:7 Filter.bandPass -> @nish.Filter.bandPass
-  callee +14:21 Layers.near -> @nish.Layers.near
-  callee +16:7 mixInto -> @nish.mixInto
+  callee +6:17 sliceAll<f32> -> @nish.sliceAll$f32
+  callee +7:5 fade -> @nish.fade
+  local +8:11 heard: f32[] (const)
+  callee +8:19 silence -> @nish.___std_sound_foley$.silence
+  local +9:11 ratios: f64[] (const)
+  local +10:14 m: i32 (let)
+  local +11:13 ratio: f64 (const)
+  local +12:13 mode: Filter (const)
+  callee +12:20 new Filter -> @nish.Filter.constructor
+  callee +13:7 Filter.bandPass -> @nish.Filter.bandPass
+  callee +13:21 Layers.near -> @nish.Layers.near
+  local +14:16 i: i32 (let)
   callee +17:7 Filter.run -> @nish.Filter.run
   local +18:13 gain: f64 (const)
   callee +18:39 Stuff.wake -> @nish.Stuff.wake
@@ -594,7 +595,7 @@ function touch(s: Layers, surface: Surface, at: f64, hard: f64, deep: f64, low: 
   callee +21:7 Layers.ring -> @nish.Layers.ring
   callee +21:18 Layers.near -> @nish.Layers.near
   callee +22:7 Layers.hiss -> @nish.Layers.hiss
-  local +26:11 strike: f64 (let)
+  local +26:11 blow: f64 (let)
   local +27:11 when: f64 (let)
   local +28:16 i: i32 (let)
   callee +29:9 Layers.ring -> @nish.Layers.ring
@@ -892,27 +893,28 @@ function shatter(rate: i32, material: Material, size: f64, force: f64, seed: i32
   local +6:9 pieces: i32 (const)
   local +8:9 largest: f64 (const)
   callee +8:28 pitchBetween -> @nish.pitchBetween
-  local +9:12 i: i32 (let)
-  local +10:11 late: f64 (const)
-  callee +10:18 Layers.roll -> @nish.Layers.roll
-  local +11:11 at: f64 (const)
-  local +12:11 piece: f64 (const)
-  callee +12:29 pitchBetween -> @nish.pitchBetween
-  callee +12:52 Layers.roll -> @nish.Layers.roll
-  local +13:11 hz: f64 (const)
-  callee +13:16 Stuff.pitchAt -> @nish.Stuff.pitchAt
-  local +14:11 ring: f64 (const)
-  callee +14:18 Stuff.ringAt -> @nish.Stuff.ringAt
-  local +15:11 level: f64 (const)
-  callee +15:57 Layers.roll -> @nish.Layers.roll
-  callee +16:5 Layers.ring -> @nish.Layers.ring
+  local +9:9 chime: f64 (const)
+  callee +9:17 Stuff.wake -> @nish.Stuff.wake
+  local +10:12 i: i32 (let)
+  local +11:11 late: f64 (const)
+  callee +11:18 Layers.roll -> @nish.Layers.roll
+  local +12:11 at: f64 (const)
+  local +13:11 piece: f64 (const)
+  callee +13:29 pitchBetween -> @nish.pitchBetween
+  callee +13:52 Layers.roll -> @nish.Layers.roll
+  local +14:11 hz: f64 (const)
+  callee +14:16 Stuff.pitchAt -> @nish.Stuff.pitchAt
+  local +15:11 ring: f64 (const)
+  callee +15:18 Stuff.ringAt -> @nish.Stuff.ringAt
+  local +16:11 level: f64 (const)
+  callee +16:57 Layers.roll -> @nish.Layers.roll
   callee +17:5 Layers.ring -> @nish.Layers.ring
-  callee +17:21 Layers.near -> @nish.Layers.near
-  callee +17:59 Stuff.wake -> @nish.Stuff.wake
-  callee +20:3 Layers.hiss -> @nish.Layers.hiss
-  callee +28:3 Layers.press -> @nish.Layers.press
-  callee +29:10 Layers.finish -> @nish.Layers.finish
-  callee +29:33 forceLevel -> @nish.forceLevel
+  callee +18:5 Layers.ring -> @nish.Layers.ring
+  callee +18:21 Layers.near -> @nish.Layers.near
+  callee +21:3 Layers.hiss -> @nish.Layers.hiss
+  callee +29:3 Layers.press -> @nish.Layers.press
+  callee +30:10 Layers.finish -> @nish.Layers.finish
+  callee +30:33 forceLevel -> @nish.forceLevel
 module std/sound/parts.ts [package nish]
 import abs from "nish:simd" -> builtin abs
 import add from "nish:simd" -> builtin add
@@ -2515,6 +2517,15 @@ function parseFloatExact(s: string): f64 -> @nish.parseFloatExact [exported]
   callee +6:20 hexEnd -> @nish.hexEnd
   local +7:9 v: f64 (const)
   callee +7:36 hexValue -> @nish.hexValue
+module std/array.ts [package nish]
+function sliceAll<f32>(xs: readonly f32[]): f32[] -> @nish.sliceAll$f32 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: f32[] (const)
+  local +3:9 n: i32 (const)
+  local +4:12 i: i32 (let)
 import Effect from "nish/sound/effects" -> struct Effect
 import footstep from "nish/sound/foley" -> function @nish.footstep
 import impact from "nish/sound/foley" -> function @nish.impact

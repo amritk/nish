@@ -369,7 +369,7 @@ const testFields = (t: Suite): void => {
   t.nearF64("gap: silence between them", peakIn(echoed, 0.09, 0.19), 0.0, 0.0)
 }
 
-/** How many fields `spoil` can set. */
+/** How many fields `spoil` can set: every one of `Effect` that is a number. */
 const FIELDS: i32 = 24
 
 /** Set field number `which` of `effect` to `x`. */
@@ -475,6 +475,31 @@ const testOdd = (t: Suite): void => {
     }
     t.ok(`field ${which}: any number at all is safe`, whole)
   }
+  // Past the end of its range, a setting is the end of its range.
+  const held = plain()
+  held.slide = 0.1
+  held.hzTo = 1e9
+  const top = plain()
+  top.slide = 0.1
+  top.hzTo = 20000.0
+  t.ok("hzTo: held to 20,000", same(held.render(RATE, 1), top.render(RATE, 1)))
+  held.hzTo = 440.0
+  top.hzTo = 440.0
+  held.waverHz = 6.0
+  top.waverHz = 6.0
+  held.waver = 3.0
+  top.waver = 0.5
+  t.ok("waver: held to a half", same(held.render(RATE, 1), top.render(RATE, 1)))
+  held.waver = 0.0
+  top.waver = 0.0
+  held.notes = [1.0, 1e9, 0.0]
+  top.notes = [1.0, 100.0, 0.01]
+  held.noteSeconds = 0.03
+  top.noteSeconds = 0.03
+  t.ok("notes: each held to 0.01 to 100", same(held.render(RATE, 1), top.render(RATE, 1)))
+  held.noteSeconds = 0.0001
+  top.noteSeconds = 0.005
+  t.ok("noteSeconds: held to 0.005", same(held.render(RATE, 1), top.render(RATE, 1)))
   // The sharpest edges the settings can ask for.
   for (const shape of [Shape.Sine, Shape.Triangle, Shape.Square, Shape.Saw]) {
     const sharp = plain()

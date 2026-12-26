@@ -250,7 +250,7 @@ const testSurfacesApart = (t: Suite): void => {
     t.fail("surfaces: every pair is 6 dB apart in some band", `${pair} are ${least} dB apart`)
   }
   // Steps the means have not heard are nearest to the surface they are of.
-  for (const surface of surfaces()) {
+  for (const surface of all) {
     let right: i32 = 0
     for (let seed: i32 = 100; seed < 100 + SEEDS; seed++) {
       const bands = bandsOf(footstep(RATE, surface, Gait.Walk, 80.0, seed))
@@ -317,10 +317,11 @@ const testGaitAndWeight = (t: Suite): void => {
   let light: f64 = 0.0
   let heavy: f64 = 0.0
   for (let seed: i32 = 0; seed < SEEDS; seed++) {
-    light += brightness(footstep(RATE, Surface.Wood, Gait.Walk, 40.0, seed))
-    heavy += brightness(footstep(RATE, Surface.Wood, Gait.Walk, 160.0, seed))
+    light += brightness(footstep(RATE, Surface.Carpet, Gait.Walk, 40.0, seed))
+    heavy += brightness(footstep(RATE, Surface.Carpet, Gait.Walk, 160.0, seed))
   }
-  t.ok("wood: more weight is lower", heavy < light)
+  // Rounding alone moves the two apart a little, so ask for a real drop.
+  t.ok("carpet: more weight is lower", heavy < 0.95 * light)
 }
 
 /** Every step, for every surface, gait and an odd weight, keeps the promises. */
@@ -536,6 +537,21 @@ const testSize = (t: Suite): void => {
   }
 }
 
+/** The parts of a sound that are easy to lose without any other check seeing it. */
+const testParts = (t: Suite): void => {
+  let late: f64 = 0.0
+  for (let seed: i32 = 0; seed < SEEDS; seed++) {
+    const splash = footstep(RATE, Surface.Water, Gait.Land, 80.0, seed)
+    late += loudnessDb(splash, 7200, 10560) - loudnessDb(splash, 0, 2400)
+  }
+  t.ok("water: bubbles go on after the splash", late > -15.0 * toF64(SEEDS))
+  // At 1,000 samples a second every mode of this glass is too high to be heard, and must not fold down.
+  const folded = impact(1000, Material.Glass, 0.3, 0.8, 1)
+  t.ok("glass: a mode above the rate is left out", loudnessDb(folded, 150, 300) < loudnessDb(folded, 0, 50) - 60.0)
+  // The thud of a body outlasts its modes, so it sets how long the sound is.
+  t.ok("body: a big thud is not cut short", toI32(impact(RATE, Material.Body, 10.0, 0.8, 1).length) > 14400)
+}
+
 /** A break is a blow and then a shower of small ones, which a blow alone does not have. */
 const testShower = (t: Suite): void => {
   for (const material of [Material.Wood, Material.Glass]) {
@@ -599,6 +615,7 @@ export const main = (): i32 => {
   testMoved(t)
   testForce(t)
   testSize(t)
+  testParts(t)
   testShower(t)
   testDeedsSound(t)
   return t.done()
