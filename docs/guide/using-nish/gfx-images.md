@@ -251,7 +251,7 @@ Both blend between [mips](#smooth-at-a-distance). The one at binding 14 also
 reads up to 8 places along a slope, so a floor that runs away from the camera
 keeps its lines where the other sampler blurs them. `textureSample` picks the
 mip for you, in a fragment shader. `textureSampleLevel(tiles, repeating, uv,
-layer, 0.0)` reads the picture as you wrote it, and works in a vertex shader too.
+layer, 0.0)` reads the full-size picture, and works in a vertex shader too.
 
 A slot with no image reads one white pixel, so a shader that multiplies by its
 image also works without one. `gfxPass` empties all four slots, and
