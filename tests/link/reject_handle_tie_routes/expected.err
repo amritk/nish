@@ -1,0 +1,1 @@
+main.ts:19:11: error: A `VertexBuffer` opened from `gpu` cannot outlive it, and here it would: `gpu` closes at the end of its block, on line 20. Open both in one block, borrow the lender as a parameter, or move both into one handle class that declares the lender's field first

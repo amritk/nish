@@ -1,0 +1,1 @@
+main.ts:30:12: error: `Buf` is a handle class, and its name may be written only as the type of a parameter that borrows one, of a field of a handle class that owns one, or of the result of a top-level function that opens one: a value of this type anywhere else could outlive the close

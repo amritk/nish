@@ -18,7 +18,9 @@
  * first, settles each class's closes and the constructor parameters it takes
  * ownership of; `handleFindings` then checks where the class's name may be
  * written, and where a value of the class and its pointers may go, which for
- * an imported class reads what the first pass settled in its own module.
+ * an imported class reads what the first pass settled in its own module. Once
+ * both are satisfied, `handleTies` (`./ties`) checks that no handle outlives
+ * the one it was opened from.
  */
 
 import { CheckContext } from "../../checker/context"
@@ -129,7 +131,7 @@ const closeCallMessage = (name: string, cls: string): string =>
  * of a module holds every class it names, its imports' included, so an
  * imported handle class is found by its type id.
  */
-const handleOf = (program: CheckedProgram, table: TypeTable, type: i32): StructInfo | null => {
+export const handleOf = (program: CheckedProgram, table: TypeTable, type: i32): StructInfo | null => {
   if (type < 0) {
     return null
   }
@@ -235,7 +237,7 @@ export const isHandleFieldAnnotation = (type: Node): boolean => {
 // ---- The dispose ------------------------------------------------------------
 
 /** The member a `this.<field>` names, or `""` when `expr` is not one. */
-const thisField = (expr: Node): string => {
+export const thisField = (expr: Node): string => {
   const at = unwrapParens(expr)
   return at.kind === NodeKind.Member && unwrapParens(at.children[0]).kind === NodeKind.This ? at.text : ""
 }
@@ -1014,18 +1016,25 @@ const checkDerivedUse = (walk: HandleWalk, ident: Node, at: i32): void => {
   )
 }
 
+/** The index in `info.owned` of the field a constructor moves its parameter at `index` into, or -1. */
+export const fieldTaking = (info: StructInfo, index: i32): i32 => {
+  let at = 0
+  for (const field of info.owned) {
+    if (field.child !== null && field.sink === index) {
+      return at
+    }
+    at = at + 1
+  }
+  return -1
+}
+
+/** Whether the constructor parameter at `index` is one the class of `info` takes ownership of. */
+export const ownsArgument = (info: StructInfo, index: i32): boolean => fieldTaking(info, index) >= 0
+
 /** Whether the argument at `index` of a `new` of `type` is a parameter its class takes ownership of. */
 const sinkAt = (walk: HandleWalk, type: i32, index: i32): boolean => {
   const info = handleOf(walk.program, walk.table, type)
-  if (info === null) {
-    return false
-  }
-  for (const field of info.owned) {
-    if (field.child !== null && field.sink === index) {
-      return true
-    }
-  }
-  return false
+  return info !== null && ownsArgument(info, index)
 }
 
 /** Whether the `Ok(...)` a value stands in is the builtin `Result` constructor. */
@@ -1355,7 +1364,7 @@ const walkValues = (walk: HandleWalk, node: Node, depth: i32): void => {
 }
 
 /** The handle class a signature's type names, itself or as the value of a `Result`; `null` otherwise. */
-const signatureHandle = (program: CheckedProgram, table: TypeTable, type: i32): StructInfo | null => {
+export const signatureHandle = (program: CheckedProgram, table: TypeTable, type: i32): StructInfo | null => {
   const info = handleOf(program, table, type)
   return info ?? resultHandleOf(program, table, type)
 }
@@ -1417,7 +1426,7 @@ const refuseEntryExports = (program: CheckedProgram, table: TypeTable, found: Ha
 }
 
 /** Whether the module declares or names a handle class, so the second pass has anything to check. */
-const namesHandle = (program: CheckedProgram): boolean => {
+export const namesHandle = (program: CheckedProgram): boolean => {
   for (const info of program.structList) {
     if (info.handle) {
       return true

@@ -1,0 +1,1 @@
+main.ts:33:33: error: The arrow reads `buf`, which is `Buf`, and an arrow stored as a value cannot capture it: a handle lives in the `using` block that opens it and is only lent to a parameter of its type
