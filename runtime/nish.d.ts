@@ -947,7 +947,7 @@ declare function mulHighIsNative(): boolean;
  *
  * `value` may be of any enum, numeric or string, or of a type parameter that
  * each call of the generic binds to an enum. Any other type is refused as
- * `` `enumOrdinal` takes a value of an enum, got i32 `` (NL2939). The call takes
+ * `` `enumOrdinal` takes a value of an enum, got i32 `` (NL2940). The call takes
  * exactly one argument, and like every function it is not a value.
  *
  * `--emit-ts` writes the lookup out in place, and refuses a generic whose calls
@@ -974,7 +974,7 @@ declare function enumOrdinal<K>(value: K): i32;
  * module-level constant.
  *
  * It takes the same types as `enumOrdinal`, and refuses any other as
- * `` `enumCount` takes a value of an enum, got i32 `` (NL2939). `--emit-ts` and
+ * `` `enumCount` takes a value of an enum, got i32 `` (NL2940). `--emit-ts` and
  * Node are as for `enumOrdinal`. Capability: none.
  *
  * @param value any value of the enum.

@@ -3014,7 +3014,7 @@ export function weight(level: Level): i32 {
   different TypeScript, as the ordinals of a dense enum and a sparse one are
   (NL4013).
 - **Anything but an enum is refused**:
-  `` `enumOrdinal` takes a value of an enum, got i32 `` (NL2939,
+  `` `enumOrdinal` takes a value of an enum, got i32 `` (NL2940,
   `reject_enum_ordinal_not_enum`, `reject_enum_count_not_enum`).
 - **A value that is no member.** The zero fill of `new Array<K>(n)` is the
   number 0 whatever `K` holds. Where no member is 0, its ordinal is 0, the

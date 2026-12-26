@@ -597,7 +597,7 @@ and count once.
 do. In a [generic](generics.md) function, pass a value of the type parameter,
 and each call answers for its own enum. A value of any other type is refused:
 
-<!-- nish:err NL2939 -->
+<!-- nish:err NL2940 -->
 ```ts
 const at = (n: i32): i32 => enumOrdinal(n);
 ```

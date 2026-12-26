@@ -1913,7 +1913,7 @@ const diagnosticRules = (): string[] => [
   "(...)` is a `Result<T, E>`, not ",
   "NL2034",
   "` takes a value of an enum, got ",
-  "NL2939",
+  "NL2940",
   "`, which does not extend a class",
   "NL2111",
   "`Function` type is forbidden in ",
