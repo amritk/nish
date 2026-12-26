@@ -1,0 +1,1 @@
+`lib/thin.a` is no static library: it is not an `ar` archive that holds its members

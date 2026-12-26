@@ -2917,6 +2917,8 @@ const scramModule = () => [
 const COMPAT_SIGNATURES = "optional parameters, non-constant defaults and overload signatures under --compat"
 
 const PACKAGE_LINK = "A package links a C library or its own C sources"
+/** The changelog words of WP99 S11, which gives `nish.link` its other keys. */
+const PACKAGE_LINK_FLAGS = "A package links archives, objects, frameworks and what pkg-config answers"
 
 /** The changelog words of WP80 S1, which makes std's json-typed and cli modules panic-free. */
 const S1_PANIC_FREE = "json-typed, cli-args, cli-flags and cli panic-free"
@@ -20361,6 +20363,12 @@ const DECLARED = [
     file: "exit",
     changelog: PACKAGE_LINK,
     why: "the reference knows no `nish.link` key and refuses the package; the candidate reads it and refuses the entry only when it links",
+  },
+  {
+    program: "tests/link/pkg_link_flags/main.ts",
+    file: "exit",
+    changelog: PACKAGE_LINK_FLAGS,
+    why: "the reference knows only `libraries` and `sources` in `nish.link` and refuses the package; the candidate reads the directories, defines, archive and object it names",
   },
   {
     program: "tests/cases/compat_optional_params.ts",
