@@ -70,7 +70,7 @@ the record that found it. The notes below the table name each such finding.
 | A package's C link | [package-link.md](package-link.md) | `src/driver/manifest.ts` (`manifestNish`'s `link` key, `manifestLink`, `manifestReadLinkObject`, `manifestReadLinkList`, `manifestReadLinkGrants`, `manifestLinkLibrary`, `manifestPrintableAscii`, `manifestLinkProblem`, `manifestLinkOutside`), `src/driver/link-inputs.ts`, `src/compile.ts` (`readLinkSet`, `readDependencyLinks`, `linkPackages`, `refuseUngranted`, `addLinkRequest`, `linkEntry`, `linkDirectory`, `addLinkFile`, `addPkgConfig`, `readLinkIncludes`, `linkProgram`), `src/driver/run-cache.ts` (`LinkSet`, `makeRulePaths`, `linkSetLines`, `runCacheKey`), `scripts/build.sh` (the `--link-*` flags) | 0 / 0 / 1 / 2 | 0 / 0 / 0 / 0 ³⁰ |
 | PostgreSQL client, its handler carrier and async pool | [postgres.md](postgres.md) | `std/net/postgres.ts`, `std/net/postgres-carrier.ts`, `std/net/postgres-async.ts`, `std/crypto/scram.ts` | 0 / 0 / 10 / 11 | 0 / 0 / 0 / 1 ¹⁷ |
 | bcrypt | [crypto-bcrypt.md](crypto-bcrypt.md) | `std/crypto/bcrypt.ts`, `std/crypto/bcrypt-batch.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 ¹⁸ |
-| Compression and HTTP content coding | [compress.md](compress.md) | `std/compress/deflate.ts`, `gzip.ts`, `zlib.ts`, `checksum.ts`, `runtime/runtime-checksum.c`, `std/net/http-compress.ts`, `Http1Connection.acceptEncoding`, `acceptEncodingOf`, `identityRefused`, `respondEncoded` and `unrespond` in `std/net/http1-server.ts` | 0 / 0 / 4 / 2 | 0 / 0 / 0 / 1 ¹⁹ |
+| Compression and HTTP content coding | [compress.md](compress.md) | `std/compress/deflate.ts`, `gzip.ts`, `zlib.ts`, `inflate-reader.ts`, `checksum.ts`, `runtime/runtime-checksum.c`, `std/net/http-compress.ts`, `Http1Connection.acceptEncoding`, `acceptEncodingOf`, `identityRefused`, `respondEncoded` and `unrespond` in `std/net/http1-server.ts` | 0 / 0 / 4 / 2 | 0 / 0 / 0 / 1 ¹⁹ |
 | P-384 ECDSA verification | [crypto-p384.md](crypto-p384.md) | `std/crypto/p384.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ²⁰ |
 | PKI trust anchors | [crypto-pki.md](crypto-pki.md) | `std/crypto/pki-roots.ts`, `std/crypto/pki-roots-host.ts`, `std/crypto/pki-roots-host.windows.ts`; `nishpki_store_read` in `runtime/runtime-os.c` | 0 / 1 / 0 / 1 | 0 / 0 / 0 / 1 ²¹ |
 | PKI path validation and hostnames | [crypto-pki.md](crypto-pki.md) | `std/crypto/pki.ts`, `std/crypto/public-suffix.ts` | 0 / 0 / 1 / 9 | 0 / 0 / 1 / 6 ²⁴ |
@@ -479,7 +479,7 @@ the record that found it. The notes below the table name each such finding.
     reason in their record, and are not counted. COMP-1 to COMP-7, COMP-10 and
     COMP-16 (the Adler-32 kernels' window and sums) are properties checked and
     found to hold, as are COMP-14 and COMP-23 (the small-body encoder and
-    `gzipInto`); COMP-24 (None), the guards and bounds under those two that no
+    `gzipInto`) and COMP-28 (`InflateReader`); COMP-24 (None), the guards and bounds under those two that no
     check pins one at a time, is an open test gap and is not counted. COMP-20 (Low), an `HttpCompressor` built with a
     `maxLength` past `compressBound`'s largest input declining every body
     instead of refusing the length, is open. COMP-21 (Low), deflate's
@@ -516,7 +516,9 @@ the record that found it. The notes below the table name each such finding.
 23. RSA-1, RSA-3 and RSA-4 (Low), the DigestInfo without its NULL refused,
     the key-size and exponent caps, and a message over 2^31 − 1 bytes
     panicking in the hash, are accepted, with the reason in their record, and
-    are not counted. RSA-2 and RSA-5 are properties checked and found to hold.
+    are not counted. Nor is RSA-7 (Low), a key with the ROCA weakness, which
+    reads and verifies, and which `rsaIsRoca` tells. RSA-2 and RSA-5 are
+    properties checked and found to hold.
     RSA-S1 to RSA-S6 cover RSA-PSS signing. RSA-S4 (Low), the key's bounds and
     strict DER, is fixed by design. RSA-S5 (Low), what a wipe cannot reach,
     is recorded. RSA-S1 to RSA-S3 are properties, and RSA-S6 is a test gap,
@@ -580,7 +582,9 @@ the record that found it. The notes below the table name each such finding.
     fetches block where the caller calls them, a body over the bound is
     stopped by the transport's cap before any parser sees it, discovery is
     read once, and the `kid` is read unauthenticated to choose a key.
-    OIDC-P1 to OIDC-P5 are properties checked and found to hold.
+    OIDC-11 (Low), an RSA key with the ROCA weakness, is accepted with a
+    warning and not counted. OIDC-P1 to OIDC-P6 are properties checked and
+    found to hold.
     The Total is the sum of every row above it, this one included, column
     by column: fixed `3 / 18 / 98 / 211` and open `0 / 0 / 3 / 42`. The
     Total `main` carried before this row (fixed `3 / 17 / 96 / 207`, open
