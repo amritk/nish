@@ -16,6 +16,7 @@ const COMPRESSING = [
   "net_fetch_gzip_split_header",
   "net_http3_file_date",
   "net_http3_file_date_f64",
+  "net_relay_no_poll",
   "net_serve_slow_handlers",
   "net_static_slow_reader",
   "std_postgres_async_reconnect",
