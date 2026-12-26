@@ -1392,9 +1392,9 @@ export class SoundWorld {
   /**
    * Say how much a voice matters when more than 64 could be heard. A voice
    * gives way to one of a higher priority however loud it is, and to a louder
-   * one of its own. One that was heard and gave way has to be half as loud
-   * again as the one it replaces, so that two of much the same loudness do
-   * not take turns.
+   * one of its own. One that was heard and is not now has to be half as
+   * loud again as the one it replaces, so that two of much the same loudness
+   * do not take turns.
    *
    * @param voice what a play answered
    * @param priority a voice starts with 0, and more matters more
