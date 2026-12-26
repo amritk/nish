@@ -3313,7 +3313,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2375,
-      "reason": "A range test that lets the bounds prover drop a check. The values it tests are the module's own and are inside the range for every input, so the refusal it guards is never taken. A mutant that moves the test onto index 0 or the array's own end changes the answer only for a window that touches one of them, and the /* window */ form puts guard bytes on both sides."
+      "reason": "The public call has already checked the window, so `start` is never negative here."
     },
     {
       "file": "std/compress/deflate.ts",
@@ -3838,7 +3838,7 @@
     {
       "file": "std/compress/deflate.ts",
       "line": 2555,
-      "reason": "The surviving variant writes the header of a fixed block that is not the last. A compressor gets there only with more than 16383 tokens that cost least in the fixed code, an input this contract does not hold."
+      "reason": "The header of a fixed block that is not the last. No row's compression writes one."
     },
     {
       "file": "std/compress/deflate.ts",
