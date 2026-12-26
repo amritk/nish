@@ -377,7 +377,9 @@ const replayRun = (drawable, records, check) => {
     check(`gfx image: the page does not draw a frame that ${name}`, answer(...args) === false)
   refused("samples an image in a game with none", 1, null)
   for (let slot = 0; slot < 4; slot++) {
-    refused(`samples an image the page did not make at slot ${slot}`, 2 << (slot * 7), { made: (i) => i === 0 })
+    refused(`samples an image the page did not make at slot ${slot}`, 2 << (slot * 7), {
+      made: (i) => i === 0,
+    })
   }
   refused("packs its images in a negative number", -1, every)
   refused("packs its images in more than 28 bits", 2 ** 28, every)
@@ -603,7 +605,9 @@ echo "helper $helper app $status"`
 /** How far the two pixels `out` prints are from the guide's colours, in the channel furthest off. */
 const guideOff = (out) => {
   const want = [...GUIDE_BRICK, ...GUIDE_SLATE]
-  const got = [...out.matchAll(/^pixel \d+ \d+ (-?\d+) (-?\d+) (-?\d+)$/gm)].flatMap((m) => m.slice(1).map(Number))
+  const got = [...out.matchAll(/^pixel \d+ \d+ (-?\d+) (-?\d+) (-?\d+)$/gm)].flatMap((m) =>
+    m.slice(1).map(Number)
+  )
   return got.length === want.length ? Math.max(...want.map((w, i) => Math.abs(w - got[i]))) : Number.NaN
 }
 
@@ -636,7 +640,10 @@ const guideChecks = (helpers) => {
     fs.writeFileSync(
       source,
       program
-        .replace(GUIDE_CHOICE, () => `${choice}  console.log(gfxSceneEncodes() ? "scene encodes" : "shader encodes")\n`)
+        .replace(
+          GUIDE_CHOICE,
+          () => `${choice}  console.log(gfxSceneEncodes() ? "scene encodes" : "shader encodes")\n`
+        )
         .replace(GUIDE_ENDS, () => ending)
     )
     const exe = path.join(dir, name)
@@ -698,7 +705,8 @@ const guideChecks = (helpers) => {
           { encoding: "utf8", timeout: 120000 }
         )
   }
-  const shows = (ran) => ran !== null && ran.stdout.includes("helper 0 app 0") && ran.stdout.includes("scene encodes")
+  const shows = (ran) =>
+    ran !== null && ran.stdout.includes("helper 0 app 0") && ran.stdout.includes("scene encodes")
   const windowed = opened("window", GUIDE_CHOICE)
   check(
     "gfx image: in a window whose scene encodes, the guide's program shows the colours it wrote",
