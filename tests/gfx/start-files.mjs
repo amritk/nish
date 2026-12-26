@@ -19,6 +19,8 @@ const SCENARIOS = {
   sound: { sound: true },
   passes: { passes: true },
   mesh: { passes: true, mesh: true },
+  image: { passes: true, image: true },
+  hookless: { passes: true, image: true, hookless: true },
   broken: { passes: true, broken: true },
   refused: { gpu: false },
 }
@@ -84,28 +86,60 @@ if (wanted.mesh) {
     module.storage[name] = new Float32Array(64)
   })
 }
+if (wanted.image) {
+  module.layout.GFX_IMAGE_TABLE = { at: 16384, length: 256 }
+}
 // biome-ignore-end lint/style/useNamingConvention: the module's storage names
+const answer = {}
+/** What the page gave the module to import, and the texture `setup` made through it. */
+let imports = null
+let texture = null
 const game = {
   start: () => {},
   step: () => {
     steps++
   },
   draw: () => {
+    if (wanted.hookless) {
+      // The page calls no `setup` for it, so its frame asks for the image: its first answer is kept.
+      answer.imageMade ??= imports["nish/page/gfx"].nishPageGfxImageNew(0, 1, 1, 1, 0x16, 0)
+    }
     if (drawing) {
       // One run: texture 0, two sprites from the first.
       module.storage.GFX_RUNS.set([1, 0, 0, 2])
     }
   },
+  // Only an image scenario reports what the page had fetched by `setup`, and
+  // makes an image there as its module would.
+  ...(wanted.image
+    ? {
+        setup: () => {
+          answer.atSetup = [...files]
+          const make = device.createTexture
+          device.createTexture = (desc) => {
+            texture = make(desc)
+            return texture
+          }
+          // One RGBA8 pixel.
+          answer.imageMade = imports["nish/page/gfx"].nishPageGfxImageNew(0, 1, 1, 1, 0x16, 0)
+          device.createTexture = make
+        },
+      }
+    : {}),
   // A hook that records nothing: with the pass storage, a game's own passes.
-  ...(wanted.passes ? { scene: () => undefined } : {}),
+  ...(wanted.passes && !wanted.hookless ? { scene: () => undefined } : {}),
   ...module,
 }
 const errors = []
-const answer = {}
 let running = null
 try {
   running = await startGfx(canvas, "http://page.test/main.wasm", {
-    loader: { load: async () => game },
+    loader: {
+      load: async (_, given) => {
+        imports = given
+        return game
+      },
+    },
     gpu: wanted.gpu === false ? { requestAdapter: async () => null } : gpu,
     onError: (e) => errors.push(String(e?.message ?? e)),
   })
@@ -142,6 +176,11 @@ if (running !== null) {
     await settle()
   }
   answer.drew = drew
+  if (wanted.image) {
+    answer.imageHeld = texture?.destroyed === false
+    running.stop()
+    answer.imageDestroyed = texture?.destroyed === true
+  }
 }
 answer.files = files
 // A pipeline with a 64-byte vertex buffer is a sprite's: no other draw has one.
