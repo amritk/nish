@@ -396,7 +396,16 @@ export class DebugInfo {
     const iface = this.table.dynInterface(type)
     const sole = this.table.dynSole(iface)
     if (sole >= 0) {
-      return this.typeRef(sole)
+      // A module that is only handed the value may never name the class, whose
+      // layout is then not recorded here: DWARF's forward declaration, as the
+      // IR's own `type opaque`.
+      return this.program.structByType(sole) !== null
+        ? this.typeRef(sole)
+        : this.pointerTo(
+            this.module.addMetadata(
+              `!DICompositeType(tag: DW_TAG_structure_type, name: ${quote(this.table.typeName(sole))}, file: ${this.file}, flags: DIFlagFwdDecl)`
+            )
+          )
     }
     const ref = this.module.reserveMetadata()
     const tag = this.member("tag", ref, this.typeRef(T_I32), 32, 0, "", 0)

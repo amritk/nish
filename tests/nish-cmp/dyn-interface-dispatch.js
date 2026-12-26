@@ -25,6 +25,7 @@ const programs = [
   "tests/cases/dyn_unfollowed.ts",
   "tests/link/dyn_imported_iface/main.ts",
   "tests/link/dyn_private_clash/main.ts",
+  "tests/link/dyn_unnamed_class/main.ts",
 ].map((program) => ({
   program,
   file: "exit",

@@ -4100,27 +4100,32 @@ function DebugInfo.dynValue(this: DebugInfo, type: i32): string -> @DebugInfo.dy
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DebugInfo.typeRef
   escaping: type
-  calls: DebugInfo.member DebugInfo.typeRef IRModule.addMetadata IRModule.reserveMetadata IRModule.setMetadata TypeTable.dynInterface TypeTable.dynSole TypeTable.typeName nish_panic_overflow nish_str_concat nish_str_from_i32 quote
-  pointer this: size=104 writesThrough=true captured=false passedTo=DebugInfo.typeRef#0 DebugInfo.member#0 DebugInfo.typeRef#0 DebugInfo.member#0 DebugInfo.typeRef#0
+  calls: CheckedProgram.structByType DebugInfo.member DebugInfo.pointerTo DebugInfo.typeRef IRModule.addMetadata IRModule.reserveMetadata IRModule.setMetadata TypeTable.dynInterface TypeTable.dynSole TypeTable.typeName nish_panic_overflow nish_str_concat nish_str_from_i32 quote
+  pointer this: size=104 writesThrough=true captured=false passedTo=DebugInfo.typeRef#0 DebugInfo.pointerTo#0 DebugInfo.member#0 DebugInfo.typeRef#0 DebugInfo.member#0 DebugInfo.typeRef#0
   stackSites=0 stackLocals=0
   local +0:11 iface: i32 (const)
   callee +0:19 TypeTable.dynInterface -> @TypeTable.dynInterface
   local +1:11 sole: i32 (const)
   callee +1:18 TypeTable.dynSole -> @TypeTable.dynSole
-  callee +3:14 DebugInfo.typeRef -> @DebugInfo.typeRef
-  local +5:11 ref: string (const)
-  callee +5:17 IRModule.reserveMetadata -> @IRModule.reserveMetadata
-  local +6:11 tag: string (const)
-  callee +6:17 DebugInfo.member -> @DebugInfo.member
-  callee +6:41 DebugInfo.typeRef -> @DebugInfo.typeRef
-  local +7:11 object: string (const)
-  callee +7:20 DebugInfo.member -> @DebugInfo.member
-  callee +7:47 DebugInfo.typeRef -> @DebugInfo.typeRef
-  local +8:11 elements: string (const)
-  callee +8:22 IRModule.addMetadata -> @IRModule.addMetadata
-  callee +9:5 IRModule.setMetadata -> @IRModule.setMetadata
-  callee +11:70 quote -> @quote
-  callee +11:76 TypeTable.typeName -> @TypeTable.typeName
+  callee +6:14 CheckedProgram.structByType -> @CheckedProgram.structByType
+  callee +7:11 DebugInfo.typeRef -> @DebugInfo.typeRef
+  callee +8:11 DebugInfo.pointerTo -> @DebugInfo.pointerTo
+  callee +9:13 IRModule.addMetadata -> @IRModule.addMetadata
+  callee +10:69 quote -> @quote
+  callee +10:75 TypeTable.typeName -> @TypeTable.typeName
+  local +14:11 ref: string (const)
+  callee +14:17 IRModule.reserveMetadata -> @IRModule.reserveMetadata
+  local +15:11 tag: string (const)
+  callee +15:17 DebugInfo.member -> @DebugInfo.member
+  callee +15:41 DebugInfo.typeRef -> @DebugInfo.typeRef
+  local +16:11 object: string (const)
+  callee +16:20 DebugInfo.member -> @DebugInfo.member
+  callee +16:47 DebugInfo.typeRef -> @DebugInfo.typeRef
+  local +17:11 elements: string (const)
+  callee +17:22 IRModule.addMetadata -> @IRModule.addMetadata
+  callee +18:5 IRModule.setMetadata -> @IRModule.setMetadata
+  callee +20:70 quote -> @quote
+  callee +20:76 TypeTable.typeName -> @TypeTable.typeName
 function DebugInfo.byValue(this: DebugInfo, info: StructInfo): string -> @DebugInfo.byValue [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DebugInfo.typeRef

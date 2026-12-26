@@ -4436,7 +4436,7 @@ function structTypeDeclarations(emitter: Emitter): string[] -> @structTypeDeclar
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via rootClosureStructs
   calls: CheckedProgram.writesNoOutput nish_array_grow nish_str_concat nish_str_eq noteSignature noteStruct rootClosureStructs structBodyLine
-  pointer emitter: size=480 writesThrough=false captured=false passedTo=rootClosureStructs#0 structBodyLine#0 noteStruct#0 noteStruct#0 noteSignature#0 noteSignature#0 noteSignature#0 noteSignature#0
+  pointer emitter: size=480 writesThrough=false captured=false passedTo=rootClosureStructs#0 structBodyLine#0 noteStruct#0 noteStruct#0 noteSignature#0 noteSignature#0 noteSignature#0 noteSignature#0 noteSignature#0
   stackSites=5 stackLocals=5
   local +0:9 lines: string[] (const)
   local +1:9 declared: string[] (const)
@@ -4467,9 +4467,11 @@ function structTypeDeclarations(emitter: Emitter): string[] -> @structTypeDeclar
   local +65:14 imp: ImportBinding (const)
   local +66:11 sig: FunctionSig | null (const)
   callee +68:7 noteSignature -> @noteSignature
-  local +71:14 name: string (const)
-  local +76:14 decl: string (const)
-  local +82:14 decl: string (const)
+  local +73:14 sig: FunctionSig (const)
+  callee +74:5 noteSignature -> @noteSignature
+  local +76:14 name: string (const)
+  local +81:14 decl: string (const)
+  local +87:14 decl: string (const)
 function structBodyLine(emitter: Emitter, info: StructInfo): string -> @structBodyLine [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via fieldLLVMType
@@ -4500,11 +4502,11 @@ function noteStruct(emitter: Emitter, referenced: string[], results: string[], h
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: type
-  calls: TypeTable.errOf TypeTable.isArray TypeTable.isNullable TypeTable.isResult TypeTable.isStruct TypeTable.okOf TypeTable.refOf TypeTable.symbolOf nish_array_grow nish_str_eq noteStruct resultTypeDecl
-  pointer emitter: size=480 writesThrough=false captured=false passedTo=noteStruct#0 noteStruct#0 noteStruct#0 noteStruct#0
-  pointer referenced: size=0 writesThrough=true captured=false passedTo=noteStruct#1 noteStruct#1 noteStruct#1 noteStruct#1
-  pointer results: size=0 writesThrough=true captured=false passedTo=noteStruct#2 noteStruct#2 noteStruct#2 noteStruct#2
-  pointer headers: size=0 writesThrough=true captured=false passedTo=noteStruct#3 noteStruct#3 noteStruct#3 noteStruct#3
+  calls: TypeTable.dynInterface TypeTable.dynSole TypeTable.errOf TypeTable.isArray TypeTable.isDyn TypeTable.isNullable TypeTable.isResult TypeTable.isStruct TypeTable.okOf TypeTable.refOf TypeTable.symbolOf nish_array_grow nish_str_eq noteStruct resultTypeDecl
+  pointer emitter: size=480 writesThrough=false captured=false passedTo=noteStruct#0 noteStruct#0 noteStruct#0 noteStruct#0 noteStruct#0
+  pointer referenced: size=0 writesThrough=true captured=false passedTo=noteStruct#1 noteStruct#1 noteStruct#1 noteStruct#1 noteStruct#1
+  pointer results: size=0 writesThrough=true captured=false passedTo=noteStruct#2 noteStruct#2 noteStruct#2 noteStruct#2 noteStruct#2
+  pointer headers: size=0 writesThrough=true captured=false passedTo=noteStruct#3 noteStruct#3 noteStruct#3 noteStruct#3 noteStruct#3
   stackSites=0 stackLocals=0
   local -3:9 table: TypeTable (const)
   callee -2:7 TypeTable.isArray -> @TypeTable.isArray
@@ -4520,9 +4522,15 @@ function noteStruct(emitter: Emitter, referenced: string[], results: string[], h
   callee +11:55 TypeTable.errOf -> @TypeTable.errOf
   local +12:11 decl: string (const)
   callee +12:18 resultTypeDecl -> @resultTypeDecl
-  callee +18:8 TypeTable.isStruct -> @TypeTable.isStruct
-  local +21:9 name: string (const)
-  callee +21:16 TypeTable.symbolOf -> @TypeTable.symbolOf
+  callee +19:7 TypeTable.isDyn -> @TypeTable.isDyn
+  local +20:11 iface: i32 (const)
+  callee +20:19 TypeTable.dynInterface -> @TypeTable.dynInterface
+  local +21:11 sole: i32 (const)
+  callee +21:18 TypeTable.dynSole -> @TypeTable.dynSole
+  callee +22:5 noteStruct -> @noteStruct
+  callee +25:8 TypeTable.isStruct -> @TypeTable.isStruct
+  local +28:9 name: string (const)
+  callee +28:16 TypeTable.symbolOf -> @TypeTable.symbolOf
 function noteSignature(emitter: Emitter, referenced: string[], results: string[], headers: string[], sig: FunctionSig): void -> @noteSignature
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via noteStruct

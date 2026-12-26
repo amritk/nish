@@ -7849,6 +7849,8 @@ areaOf(s);
   direct call of each class's `area` and the last class as its `default`
   arm, so LLVM can inline each arm as it does a direct call
   (`tests/cases/dyn_call`, `dyn_return`, `tests/link/dyn_imported_iface`).
+  A module may hold and call a `Dyn<Shape>` whose classes it neither imports
+  nor could, private ones included (`tests/link/dyn_unnamed_class`).
   A method call on a class instance is still a direct call, `Dyn` elsewhere or
   not (`dyn_member_direct`).
 - **The set is the place's.** The classes a dispatcher switches over are the
