@@ -1,0 +1,44 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 467,
+      "reason": "Equivalent at 9: the size test below refuses 9 as well. The rest are unreachable through the contract: its /* out */ form always writes at offset 5 of a buffer with room to spare. tests/link/net_quic_packet pins offset 0, an exact fit and a buffer without the room. Nothing pins the refusal of a negative offset, which the -1 bound and the && after `size > 8` change."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 468,
+      "reason": "Unreachable through the contract: it reads every negative answer as `null`, so -2 looks like -1. tests/link/net_quic_packet pins the -1."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 479,
+      "reason": "Unreachable through the contract: it reads every negative answer as `null`, so -2 looks like -1. tests/link/net_quic_packet pins the -1."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 490,
+      "reason": "Equivalent, but for the two mutants that skip index 0: the first check put every `j` inside `buf`, so the guard never skips a byte. Index 0 is unreachable through the contract, whose /* out */ form writes at offset 5; tests/link/net_quic_packet pins a write at 0."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 580,
+      "reason": "Equivalent: `stop` is at most `end`, which is at most the length, so `j < stop` ends the loop first."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 633,
+      "reason": "Equivalent: -1 as a `u64` is 2^64 - 1, which the window test beside it refuses."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 649,
+      "reason": "Equivalent: the two differ only where `candidate + window` is 2^62 - 1. The candidate is then the last number of `expected`'s window, so it is not below `expected` and the first test already failed."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 652,
+      "reason": "Equivalent: the two differ only where the candidate equals `window`. It is then the first number of `expected`'s window, so it is neither above `expected` nor above the limit, and the test before the && already failed."
+    }
+  ]
+}

@@ -83,11 +83,12 @@ server side is `nish/net/http2`.
 something to the program:
 - `H2_CLIENT_RESPONSE` (a response head: `status` and `fields`, which stay
 until the next header block is read, for any stream; a 1xx `status` is an
-interim one and the final head follows),
+interim one and the final head follows, with `bodyLength`),
 - `H2_CLIENT_DATA` (some of a response body, a window onto the input buffer
 that stays valid until the next `feed`),
 - `H2_CLIENT_TRAILERS`, which ends the response,
-- `H2_CLIENT_RESET` (the stream is gone: `errorCode` says why, and
+- `H2_CLIENT_RESET` (the stream is gone: `errorCode` says why, `headersTooLarge`
+whether it was a header section over the limits, and
 `notProcessed` whether the server promised it never acted on the request,
 which it cannot once a response head, interim or final, has arrived),
 - `H2_CLIENT_WINDOW` (what held `writeData` or `request` back has opened:
@@ -95,7 +96,8 @@ which it cannot once a response head, interim or final, has arrived),
 - `H2_CLIENT_GOAWAY` (the server is going away: `lastStreamId`; every open
 stream above it is answered next as an `H2_CLIENT_RESET`, with
 `notProcessed` unless the server had answered it),
-- and `H2_CLIENT_ERROR`, final: the connection broke a rule, a GOAWAY with
+- and `H2_CLIENT_ERROR`, final: the connection broke a rule, or a header
+section a limit (`headersTooLarge`, `headersTooManyFrames`); a GOAWAY with
 `errorCode` is queued, every stream still open is lost, and every later
 `next` answers it again.
 
@@ -141,7 +143,7 @@ class Http2ClientConfig
 | `maxFrameSize: i32` | SETTINGS_MAX_FRAME_SIZE: the largest frame payload read, which sizes the input buffer. |
 | `maxHeaderBlock: i32` | The largest header block, compressed, across HEADERS and CONTINUATION. |
 | `maxHeaderListSize: i32` | SETTINGS_MAX_HEADER_LIST_SIZE: a response past it is reset with ENHANCE_YOUR_CALM. |
-| `outputSize: i32` | The output buffer, in bytes. A request head has to fit in it whole. |
+| `outputSize: i32` | The output buffer, in bytes. A request head has to fit in it whole; `reserveHead` grows it for one. |
 | `resetBudget: i32` | How many streams may be reset, by the server or for an error the server made, net of the responses it completes. The next one ends the connection with ENHANCE_YOUR_CALM. |
 | `settingsTimeout: i32` | Milliseconds the server has, from `begin`, to acknowledge the client's SETTINGS: past them `expired` answers true and `timeOut` ends the connection with SETTINGS_TIMEOUT (§6.5.3). |
 | `outOfRange(): string` | The first cap outside its range, which `Http2ClientConnection` refuses. The ranges: `maxConcurrentStreams` 1 to 65,536, `connectionWindowSize` from 65,535, `maxFrameSize` 16,384 to 16,777,215, `outputSize` from 1,024, `maxHeaderListSize`, `headerTableSize` and `resetBudget` from 0, and the rest from 1; every cap without another limit goes up to 2^31 - 1. |
@@ -162,14 +164,17 @@ class Http2ClientConnection
 
 | Member | |
 | --- | --- |
-| `new Http2ClientConnection(given: Http2ClientConfig)` | A connection that has sent nothing yet. Every buffer it keeps is allocated here. |
+| `new Http2ClientConnection(given: Http2ClientConfig)` | A connection that has sent nothing yet. Every buffer it keeps is allocated here; only the one for header blocks grows later, towards `maxHeaderBlock`, and only as a larger block comes. |
 | `active: i32` | How many streams are open. |
+| `bodyLength: i64` | How many body bytes the last final response says it has: 0 for a HEAD, a 204 or a 304, whatever its `content-length`, and -1 when it does not say, which one that ends with its head need not: `endStream` tells those apart. |
 | `data: u8[]` | The bytes `dataStart` and `dataLength` point into, the input buffer, until the next `feed`. |
 | `dataLength: i32` | How many body bytes the last `H2_CLIENT_DATA` has. |
 | `dataStart: i32` | Where the body bytes of the last `H2_CLIENT_DATA` start in `data`. |
 | `endStream: boolean` | Whether the last response head or body bytes end the response. |
 | `errorCode: i64` | The error code of an `H2_CLIENT_RESET`, `H2_CLIENT_GOAWAY` or `H2_CLIENT_ERROR`; a peer may send any 32 bits. |
 | `fields: HttpFields` | The last response head or trailers, until the next header block on any stream is read. |
+| `headersTooLarge: boolean` | Whether the last `H2_CLIENT_RESET` or `H2_CLIENT_ERROR` was for a header section past `maxHeaderListSize` or `maxHeaderBlock`. Its `errorCode` is ENHANCE_YOUR_CALM, as other excesses' is. |
+| `headersTooManyFrames: boolean` | Whether the last `H2_CLIENT_ERROR` was for a header block cut into more than 64 frames and one more for every 1024 bytes of it. Its `errorCode` is ENHANCE_YOUR_CALM. |
 | `lastActive: i64` | When bytes last moved for the connection, in `monotonicNanos`. `begin` starts it; set it to the current time whenever you have read or written bytes, since the connection reads no clock. Left alone, `idleTimeout` runs from `begin` however busy the connection is. |
 | `lastStreamId: i32` | The highest stream the server says it may have acted on, from the last `H2_CLIENT_GOAWAY`. |
 | `notProcessed: boolean` | Whether the stream of the last `H2_CLIENT_RESET` was never acted on: the server refused it with REFUSED_STREAM, or its GOAWAY left it out, and no response head, not even an interim one, had come. Such a request may be sent again on another connection, whatever its method (§8.7). Go by this and not by `errorCode`, which is REFUSED_STREAM for an answered request too. |
@@ -188,6 +193,7 @@ class Http2ClientConnection
 | `isDone(): boolean` | Whether the connection has nothing left to do, so the carrier closes it: it failed, or a GOAWAY went either way and no stream is open, and all of the output is sent. |
 | `next(): i32` | Reads frames until one means something to the program, and answers its event; the module comment says what each sets. |
 | `request(names: u8[][], values: u8[][], endStream: boolean): i32` | Opens a stream and sends a request's header section on it. The block is encoded into the output before this answers, so the arrays may be reused. |
+| `reserveHead(names: u8[][], values: u8[][]): void` | Grows the output so that a head of `names`/`values` fits in it once it has drained, whatever `outputSize` says, for a program that has no limit of its own on a request head. What is waiting to be sent stays, at the front of a new array: read `output` again after this. |
 | `reset(id: i32, code: i32): i32` | Resets stream `id` with RST_STREAM (§6.4), which cancels the request. No event follows for it, and what the server still had in flight is dropped. |
 | `start(): void` | Puts the connection preface and the client's SETTINGS in the output (§3.4), which go before anything else. A request does not wait for the server's own SETTINGS. A second call does nothing, and the first write calls it when the program has not. |
 | `timeOut(now: i64): void` | Ends a connection `expired` at `now`: the connection fails with GOAWAY SETTINGS_TIMEOUT when the server never acknowledged the client's SETTINGS in time (§6.5.3), and with GOAWAY NO_ERROR when it was idle. The carrier sends what it can of the output, then closes. |

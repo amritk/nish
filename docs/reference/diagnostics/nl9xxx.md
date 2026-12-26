@@ -2,7 +2,7 @@
 
 # NL9xxx\: performance warnings
 
-The 30 codes of band 9. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 31 codes of band 9. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL9001
 
@@ -806,4 +806,118 @@ export const main = (): number => {
 
 ```log
 this loop compares the elements of `bytes` with `c` one at a time and leaves at the first match, and LLVM does not vectorise a loop with an early exit, so it stays scalar: compare 16 lanes at once with `nish:simd` — `any(eq(loadU8x16(bytes, i), splatU8x16(c)))` while `i <= bytes.length - 16` — and scan one by one only the block that matches and the elements left over
+```
+
+## NL9031
+
+The message of a warning `--no-warn-performance` turns off contains:
+
+```log
+… classes, more than eight, so it branches on a `switch` of them where a direct call would not…
+```
+
+[`nl9031_dyn_wide_set.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl9031_dyn_wide_set.ts):
+
+```ts
+// NL9031: a call through a `Dyn<I>` whose set holds more than eight classes
+// chooses among them at run time where a direct call would not.
+import { Dyn } from "nish:dyn";
+
+interface Shape {
+  area(): i32;
+}
+
+class S0 implements Shape {
+  area(): i32 {
+    return 0;
+  }
+}
+
+class S1 implements Shape {
+  area(): i32 {
+    return 1;
+  }
+}
+
+class S2 implements Shape {
+  area(): i32 {
+    return 2;
+  }
+}
+
+class S3 implements Shape {
+  area(): i32 {
+    return 3;
+  }
+}
+
+class S4 implements Shape {
+  area(): i32 {
+    return 4;
+  }
+}
+
+class S5 implements Shape {
+  area(): i32 {
+    return 5;
+  }
+}
+
+class S6 implements Shape {
+  area(): i32 {
+    return 6;
+  }
+}
+
+class S7 implements Shape {
+  area(): i32 {
+    return 7;
+  }
+}
+
+class S8 implements Shape {
+  area(): i32 {
+    return 8;
+  }
+}
+
+const pick = (k: i32): Dyn<Shape> => {
+  if (k === 0) {
+    return new S0();
+  }
+  if (k === 1) {
+    return new S1();
+  }
+  if (k === 2) {
+    return new S2();
+  }
+  if (k === 3) {
+    return new S3();
+  }
+  if (k === 4) {
+    return new S4();
+  }
+  if (k === 5) {
+    return new S5();
+  }
+  if (k === 6) {
+    return new S6();
+  }
+  if (k === 7) {
+    return new S7();
+  }
+  return new S8();
+};
+
+export const main = (): i32 => {
+  let total = 0;
+  for (let k = 0; k < 9; k++) {
+    total = total + pick(k).area();
+  }
+  return total;
+};
+```
+
+```log
+this call of `area` through `Dyn<Shape>` can reach 9 classes, more than eight, so it branches on a `switch` of them where a direct call would not; they came in through `return new S0()` (nl9031_dyn_wide_set.ts:65), `return new S1()` (nl9031_dyn_wide_set.ts:68), `return new S2()` (nl9031_dyn_wide_set.ts:71), `return new S3()` (nl9031_dyn_wide_set.ts:74), `return new S4()` (nl9031_dyn_wide_set.ts:77), `return new S5()` (nl9031_dyn_wide_set.ts:80), `return new S6()` (nl9031_dyn_wide_set.ts:83), `return new S7()` (nl9031_dyn_wide_set.ts:86), `return new S8()` (nl9031_dyn_wide_set.ts:88)
 ```

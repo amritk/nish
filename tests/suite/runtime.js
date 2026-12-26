@@ -219,7 +219,16 @@ export const sanitizersSections = () => {
       .filter((f) => f.endsWith(".ts"))
       .map((f) => f.slice(0, -3))
       .sort()
-    const probe = DELEGATE_SANITIZERS ? null : sanitizerProbe(["-fsanitize=fuzzer,address,undefined"])
+    const probe = sanitizerProbe(["-fsanitize=fuzzer,address,undefined"])
+    const replay = (target, env) =>
+      probe === null
+        ? spawnSync("bash", ["scripts/fuzz.sh", "--replay", target], {
+            cwd: root,
+            encoding: "utf8",
+            env: { ...process.env, NISH, ...env },
+            maxBuffer: 1 << 26,
+          })
+        : { status: 1, stdout: "", stderr: probe.error }
     for (const target of targets) {
       const name = `fuzz: ${target} builds and replays its corpus and regressions without a crash`
       const corpus = path.join(root, "tests", "fuzz", "corpus", target)
@@ -237,20 +246,51 @@ export const sanitizersSections = () => {
         skip(`${name} (${probe.skip})`)
         continue
       }
-      const r =
-        probe === null
-          ? spawnSync("bash", ["scripts/fuzz.sh", "--replay", target], {
-              cwd: root,
-              encoding: "utf8",
-              env: { ...process.env, NISH, FUZZ_OUT: path.join(buildDir, "fuzz") },
-              maxBuffer: 1 << 26,
-            })
-          : { status: 1, stdout: "", stderr: probe.error }
+      const r = replay(target, { FUZZ_OUT: path.join(buildDir, "fuzz") })
       check(
         name,
         r.status === 0 && seeds > 0,
         seeds === 0 ? `no seed corpus in ${corpus}` : `${r.stdout}${r.stderr}`.slice(-4000)
       )
+    }
+
+    // The replays above prove something only if a target that panics is a crash.
+    // tests/fuzz/selftest/ holds one that fails on purpose, a way per input of
+    // its corpus, and no CI job fuzzes it, so this is never delegated. The
+    // verdict is libFuzzer's exit status for a crash, 77, which neither
+    // scripts/fuzz.sh (2) nor a panic that only ended the process (1) uses.
+    // `index` and `divide` are the inputs that fail without -DNISH_FUZZ_ABORT:
+    // those checks end in `_exit(1)`, which libFuzzer never sees, while a
+    // `panic` ends in `exit(1)`, which its atexit handler reports by itself.
+    const crashed = 77
+    const selftest = path.join("tests", "fuzz", "selftest")
+    const selftestOut = path.join(buildDir, "fuzz-selftest")
+    const replayName =
+      "fuzz: scripts/fuzz.sh --replay exits with libFuzzer's crash status on a target that panics"
+    if (probe?.skip !== undefined) {
+      skip(`${replayName} (${probe.skip})`)
+    } else {
+      fs.rmSync(selftestOut, { recursive: true, force: true })
+      const replayed = replay("panics", { FUZZ_DIR: selftest, FUZZ_OUT: selftestOut })
+      check(replayName, replayed.status === crashed, shown(replayed))
+      for (const [input, status] of [
+        ["none", 0],
+        ["panic", crashed],
+        ["expect", crashed],
+        ["index", crashed],
+        ["divide", crashed],
+      ]) {
+        const ran = spawnSync(
+          path.join(selftestOut, "bin", "panics"),
+          [`-artifact_prefix=${selftestOut}${path.sep}`, path.join(selftest, "corpus", "panics", input)],
+          { cwd: root, encoding: "utf8", timeout: 60_000 }
+        )
+        check(
+          `fuzz: the self-test target exits ${status} on its \`${input}\` input`,
+          ran.status === status,
+          shown(ran)
+        )
+      }
     }
   }
 }

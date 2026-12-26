@@ -86,8 +86,9 @@ to move it.
 The consequence for every change is the **rolling freeze**: `src/` may
 *use* in its own source only what the seed compiles. A new construct is
 implemented in `src/` and may be written inside `src/` from the next
-release on. CI's `bootstrap` job is what checks the freeze, by building
-stage1 from the released seed at all.
+release on. CI checks the freeze by building stage1 from the released seed at
+all: in the `test` job on a pull request, and in the `bootstrap` job, on every
+platform with a seed, before a release.
 
 ## Side tables: the checker records, the emitter reads
 

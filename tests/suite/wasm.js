@@ -49,7 +49,7 @@ export const nishRunnerSections = () => {
   // It is the only thing here that exercises those three together on a real workload
   // rather than in a case written to pin one rule.
   //
-  // This runs it over the `pop` cases and not over the corpus, deliberately: the
+  // This runs it over the `pop` and `host_import` cases and not over the corpus, deliberately: the
   // runner spawns a compiler per case, so a full pass costs about four and a half
   // minutes, and paying that on every `npm test` would double the suite to prove
   // what a handful of cases already prove — one golden, one native round trip and
@@ -75,6 +75,21 @@ export const nishRunnerSections = () => {
         "the Nish runner agrees with the goldens over the `pop` cases (one golden, one native run, three rejections)",
         ran.status === 0 && / 0 failed, /.test(report),
         report + String(ran.stderr)
+      )
+      // A wasm32 case compiles with `--memories 1` unless its `.args` name a count
+      // (`caseCompileArgs`). The runner restates that rule, and CI walks the whole
+      // corpus through it only on the Release PR, so a drift in this rule shows here first.
+      const wasm = spawnSync(
+        runnerExe,
+        ["host_import", "--compiler", path.relative(root, NISH), "--jobs", "1"],
+        {
+          cwd: root,
+        }
+      )
+      check(
+        "the Nish runner agrees with the wasm32 goldens over the `host_import` cases, which pin one memory",
+        wasm.status === 0 && / [1-9]\d* passed, 0 failed, /.test(String(wasm.stdout)),
+        String(wasm.stdout) + String(wasm.stderr)
       )
       // `--shard`, which CI's `runner` job splits the corpus with: two halves of
       // the same selection pass between them exactly the checks the whole does,

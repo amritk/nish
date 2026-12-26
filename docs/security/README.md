@@ -40,7 +40,7 @@ the record that found it. The notes below the table name each such finding.
 | Supply chain | [supply-chain.md](supply-chain.md) | `install.sh`, `bin/`, the install, seed and build scripts, `.github/workflows/`, `runtime/nish.mjs` and `shim.mjs`, `web/`, the agent-skill linker | 3 / 0 / 6 / 25 | 0 / 0 / 0 / 0 ⁶ |
 | HTTP/1.1 and WebSocket | [http1-codec.md](http1-codec.md) | `std/net/http1-codec.ts`, `std/net/http1-server.ts`, `std/net/websocket.ts` | 0 / 0 / 3 / 6 | 0 / 0 / 0 / 0 ⁷ |
 | HTTP/1.1 client | [http1-client-codec.md](http1-client-codec.md) | `std/net/http1-client-codec.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 1 |
-| Blocking HTTP client | [fetch.md](fetch.md) | `std/net/fetch.ts`, on Linux, macOS and Windows | 0 / 0 / 2 / 10 | 0 / 0 / 0 / 3 |
+| Blocking HTTP client | [fetch.md](fetch.md) | `std/net/fetch.ts`, on Linux, macOS and Windows | 0 / 0 / 2 / 12 | 0 / 0 / 0 / 3 |
 | Outbound policy | [outbound.md](outbound.md) | `std/net/outbound.ts` | 0 / 1 / 2 / 3 | 0 / 0 / 0 / 4 |
 | HTTP/2 | [http2.md](http2.md) | `std/net/http2.ts`, `std/net/http2-tls.ts`, `std/net/hpack.ts` | 0 / 0 / 2 / 3 | 0 / 0 / 0 / 0 ⁷ |
 | HTTP/2 over cleartext (h2c) | [http2-cleartext.md](http2-cleartext.md) | `std/net/http2-cleartext.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 1 |
@@ -57,6 +57,7 @@ the record that found it. The notes below the table name each such finding.
 | Static files | [static.md](static.md) | `std/net/static.ts` | 0 / 0 / 1 / 3 | 0 / 0 / 1 / 4 ³² |
 | Regular expressions | [regex.md](regex.md) | `std/regex.ts`; the `nish_regex_scan` kernel in `runtime/runtime-simd.c`, its contract in `runtime/nish.h` and its lowering in `src/features/simd/kernels.ts` | 0 / 0 / 1 / 7 | 0 / 0 / 1 / 0 ¹⁴ |
 | Glob patterns | [glob.md](https://github.com/amritk/nish/blob/main/docs/security/glob.md) | `std/glob.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
+| TrueType fonts | [font.md](https://github.com/amritk/nish/blob/main/docs/security/font.md) | `std/font/ttf.ts`, `std/font/raster.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 |
 | `nish:term` and `std/term` | [term.md](term.md) | `runtime/runtime-term.c`, `std/term.ts`; the `nish:term` builtins' checker rules in `src/` | 0 / 0 / 1 / 4 | 0 / 0 / 0 / 0 |
 | `nish/bytes` runs and `copyBytes` | [bytes.md](bytes.md) | `runtime/runtime-bytes.c` (with `nish_json_put_string`'s walks), `std/bytes.ts`; their lowering in `src/features/simd/kernels.ts` and `src/codegen/arrays.ts`; the N-API array argument in `src/interop/napi.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
 | Browser host | [runtime-browser.md](runtime-browser.md) | `runtime/browser.mjs`, `runtime/browser.d.ts`, `runtime/core/host.mjs` | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 0 ¹⁵ |
@@ -64,23 +65,23 @@ the record that found it. The notes below the table name each such finding.
 | io_uring ring layer | [net-uring.md](https://github.com/amritk/nish/blob/main/docs/security/net-uring.md) | `runtime/runtime-uring.c`; the ring slot layer in `runtime/runtime-net.c` | 0 / 2 / 11 / 20 | 0 / 0 / 0 / 6 ³⁸ |
 | Shared memory between processes | [shm.md](shm.md) | `runtime/runtime-shm.c`, `std/sync/shm.ts`, `std/sync/ring.ts`, `src/features/shm-window/window.ts`, `src/features/shm-window/emit.ts` | 0 / 0 / 1 / 3 | 0 / 0 / 0 / 1 |
 | SQLite amalgamation and `nish/sqlite` | [sqlite.md](sqlite.md) | `runtime/sqlite/sqlite3.c`, `runtime/sqlite/sqlite3.h`, `runtime/sqlite/nish-sqlite.c`, `std/sqlite.ts` | 0 / 0 / 2 / 3 | 0 / 0 / 1 / 5 |
-| Stored credentials | [credential.md](credential.md) | `std/credential.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 7 |
+| Stored credentials | [credential.md](credential.md) | `std/credential.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 9 |
 | A dependency's capabilities | [capabilities.md](capabilities.md) | `src/driver/compilation.ts` (`readCapabilityPolicy`, `packageDirectory`, `settleOwner`, `dependencyAbove`, `rootPackageDirFor`, `grantOf`, `lockRows`, `refuseDependencyCapabilities`), `src/capabilities/report.ts` (`dependencyPackages`, `dependencyMasks`, `dependencyWitness`, `chargeOutside`), `src/driver/manifest.ts` (`manifestReadGrants`, `grantPlace`); the grant arguments (`grantArgument`, `refuseNarrowGrants`, `narrowSandbox` in `src/driver/compilation.ts`, `literalReaches` in `src/capabilities/report.ts`) | 0 / 1 / 0 / 0 | 0 / 0 / 1 / 0 ¹⁶ |
-| A package's C link | [package-link.md](package-link.md) | `src/driver/manifest.ts` (`manifestNish`'s `link` key, `manifestLink`, `manifestReadLinkObject`, `manifestReadLinkList`, `manifestReadLinkGrants`, `manifestLinkLibrary`, `manifestPrintableAscii`, `manifestLinkSourceProblem`), `src/compile.ts` (`readLinkSet`, `readDependencyLinks`, `linkPackages`, `refuseUngranted`, `addLinkRequest`, `readLinkIncludes`, `linkProgram`), `src/driver/run-cache.ts` (`LinkSet`, `makeRulePaths`, `linkSetLines`, `runCacheKey`), `scripts/build.sh` (`--link-lib`, `--link-source`, `--link-depends`) | 0 / 0 / 1 / 2 | 0 / 0 / 0 / 0 ³⁰ |
-| PostgreSQL client, its handler carrier and async pool | [postgres.md](postgres.md) | `std/net/postgres.ts`, `std/net/postgres-carrier.ts`, `std/net/postgres-async.ts`, `std/crypto/scram.ts` | 0 / 0 / 10 / 10 | 0 / 0 / 0 / 1 ¹⁷ |
+| A package's C link | [package-link.md](package-link.md) | `src/driver/manifest.ts` (`manifestNish`'s `link` key, `manifestLink`, `manifestReadLinkObject`, `manifestReadLinkList`, `manifestReadLinkGrants`, `manifestLinkLibrary`, `manifestPrintableAscii`, `manifestLinkProblem`, `manifestLinkOutside`), `src/driver/link-inputs.ts`, `src/compile.ts` (`readLinkSet`, `readDependencyLinks`, `linkPackages`, `refuseUngranted`, `addLinkRequest`, `linkEntry`, `linkDirectory`, `addLinkFile`, `addPkgConfig`, `readLinkIncludes`, `linkProgram`), `src/driver/run-cache.ts` (`LinkSet`, `makeRulePaths`, `linkSetLines`, `runCacheKey`), `scripts/build.sh` (the `--link-*` flags) | 0 / 0 / 1 / 2 | 0 / 0 / 0 / 0 ³⁰ |
+| PostgreSQL client, its handler carrier and async pool | [postgres.md](postgres.md) | `std/net/postgres.ts`, `std/net/postgres-carrier.ts`, `std/net/postgres-async.ts`, `std/crypto/scram.ts` | 0 / 0 / 10 / 11 | 0 / 0 / 0 / 1 ¹⁷ |
 | bcrypt | [crypto-bcrypt.md](crypto-bcrypt.md) | `std/crypto/bcrypt.ts`, `std/crypto/bcrypt-batch.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 ¹⁸ |
-| Compression and HTTP content coding | [compress.md](compress.md) | `std/compress/deflate.ts`, `gzip.ts`, `zlib.ts`, `checksum.ts`, `runtime/runtime-checksum.c`, `std/net/http-compress.ts`, `Http1Connection.acceptEncoding`, `acceptEncodingOf`, `identityRefused`, `respondEncoded` and `unrespond` in `std/net/http1-server.ts` | 0 / 0 / 4 / 2 | 0 / 0 / 0 / 1 ¹⁹ |
+| Compression and HTTP content coding | [compress.md](compress.md) | `std/compress/deflate.ts`, `gzip.ts`, `zlib.ts`, `inflate-reader.ts`, `checksum.ts`, `runtime/runtime-checksum.c`, `std/net/http-compress.ts`, `Http1Connection.acceptEncoding`, `acceptEncodingOf`, `identityRefused`, `respondEncoded` and `unrespond` in `std/net/http1-server.ts` | 0 / 0 / 4 / 2 | 0 / 0 / 0 / 1 ¹⁹ |
 | P-384 ECDSA verification | [crypto-p384.md](crypto-p384.md) | `std/crypto/p384.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ²⁰ |
 | PKI trust anchors | [crypto-pki.md](crypto-pki.md) | `std/crypto/pki-roots.ts`, `std/crypto/pki-roots-host.ts`, `std/crypto/pki-roots-host.windows.ts`; `nishpki_store_read` in `runtime/runtime-os.c` | 0 / 1 / 0 / 1 | 0 / 0 / 0 / 1 ²¹ |
 | PKI path validation and hostnames | [crypto-pki.md](crypto-pki.md) | `std/crypto/pki.ts`, `std/crypto/public-suffix.ts` | 0 / 0 / 1 / 9 | 0 / 0 / 1 / 6 ²⁴ |
 | DNS stub resolver, its codec, `resolv.conf` and `hosts` | [dns.md](dns.md) | `std/net/dns.ts`, `std/net/dns-resolver.ts`, `std/net/dns-message.ts`, `std/net/dns-config.ts`, `std/net/dns-host.ts`, `std/net/dns-host.windows.ts`, `nishdns_config_read` in `runtime/runtime-net.c` | 0 / 0 / 2 / 2 | 0 / 0 / 0 / 1 ²² |
-| JSON Web Tokens, and HMAC's keyed state | [crypto-jwt.md](crypto-jwt.md) | `std/crypto/jwt.ts`; `std/crypto/hmac.ts`'s `HmacKey` section | 0 / 0 / 1 / 3 | 0 / 0 / 0 / 0 ²⁵ |
+| JSON Web Tokens, and HMAC's keyed state | [crypto-jwt.md](crypto-jwt.md) | `std/crypto/jwt.ts`; `std/crypto/hmac.ts`'s `HmacKey` section | 0 / 0 / 1 / 3 | 0 / 0 / 0 / 2 ²⁵ |
 | OpenID Connect discovery and the JWK Set | [oidc.md](oidc.md) | `std/net/oidc.ts` | 0 / 0 / 1 / 5 | 0 / 0 / 0 / 0 ²⁹ |
 | HTTP request handler | [handler.md](handler.md) | `std/net/handler.ts` | 0 / 0 / 6 / 3 | 0 / 0 / 0 / 0 |
 | Async server | [serve.md](serve.md) | `std/net/serve.ts` | 0 / 1 / 1 / 1 | 0 / 0 / 0 / 2 |
 | One HTTP server for HTTP/1.1, 2 and 3 | [http-server.md](http-server.md) | `std/net/http-server.ts` | 0 / 0 / 8 / 2 | 0 / 0 / 1 / 5 |
 | Upstream HTTP calls | [upstream.md](upstream.md) | `std/net/upstream.ts` | 0 / 0 / 3 / 1 | 0 / 0 / 0 / 0 ²⁶ |
-| The wasm-host boundary: module storage, windows, panics and `nish/page` | [wasm-host.md](wasm-host.md) | `runtime/page.mjs`, `runtime/page.d.ts`, `std/host/ring.ts`; the `nish.panic` import in `runtime/runtime-wasm.c`; the generated loader's `panicText`, `panicOf`, `guardLoader` (`refuse`, `typedIn`, `stringOut`), `payloadIn`, `resultIn`, `arrayIn`, `hostImportsOf` (`text`), `pushHostEntry` and `layoutLoader`, and the wrapper's `wasmTypedIn`, `wasmPayloadWriter` and `refused`, in `src/interop/wasm.ts`; `emitHostWindow` and `emitHostString` in `src/codegen/strings.ts`, `hostWindowProven` in `src/analysis/attributes.ts`, `src/features/module-storage/storage.ts`, and `std/host/text.ts`; root storage's keep (`nish_runtime_root_keep` and its trace) in `runtime/runtime-wasm.c` and its descriptors in `src/features/module-storage/root.ts` | 0 / 1 / 3 / 5 ²⁸ | 0 / 0 / 0 / 2 |
+| The wasm-host boundary: module storage, windows, panics and `nish/page` | [wasm-host.md](wasm-host.md) | `runtime/page.mjs`, `runtime/page.d.ts`, `std/host/ring.ts`; the `nish.panic` import in `runtime/runtime-wasm.c`; the generated loader's `panicText`, `panicOf`, `guardLoader` (`refuse`, `typedIn`, `stringOut`), `payloadIn`, `resultIn`, `arrayIn`, `hostImportsOf` (`text`), `pushHostEntry` and `layoutLoader`, and the wrapper's `wasmTypedIn`, `wasmPayloadWriter` and `refused`, in `src/interop/wasm.ts`; `emitHostWindow` and `emitHostString` in `src/codegen/strings.ts`, `hostWindowProven` in `src/analysis/attributes.ts`, `src/features/module-storage/storage.ts`, and `std/host/text.ts`; root storage's keep (`nish_runtime_root_keep` and its trace) and the second memory's copies and crossings in `runtime/runtime-wasm.c`, `runtime/wasm-memories.mjs`, and its descriptors in `src/features/module-storage/root.ts` | 0 / 1 / 3 / 5 ²⁸ | 0 / 0 / 0 / 3 |
 | `nish/host/socket` and its page half | [host-socket.md](host-socket.md) | `std/host/socket.wasm32.ts`, `std/host/socket.ts`, `runtime/page-socket.mjs`, `runtime/page-socket.d.ts`, `runtime/page-parts.mjs`, `runtime/page-parts.d.ts`; where `startGame` in `runtime/page-game.mjs` and `startGfx` in `runtime/page-gfx.mjs` load the parts, and where `startGame` calls them around each step and `createGfxLoop` around each frame's steps and update | 0 / 0 / 1 / 2 | 0 / 0 / 0 / 3 |
 | `nish/host/datagram` and its page half | [host-datagram.md](host-datagram.md) | `std/host/datagram.wasm32.ts`, `std/host/datagram.ts`, `runtime/page-datagram.mjs`, `runtime/page-datagram.d.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 |
 | `nish/host/fetch` and its page half | [host-fetch.md](host-fetch.md) | `std/host/fetch.wasm32.ts`, `std/host/fetch.ts`, `runtime/page-fetch.mjs`, `runtime/page-fetch.d.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 |
@@ -89,7 +90,7 @@ the record that found it. The notes below the table name each such finding.
 | Header import, `nish c-import`, and C callbacks | [c-import.md](c-import.md) | `src/tools/c-import/c-import.ts`, `src/tools/c-import/model.ts`, `src/tools/c-import/cjson.ts`, `src/tools/c-import/ast-stream.ts`, `src/tools/c-import/ownership.ts`, `src/tools/c-import/handles.ts`, `src/tools/c-import/companion.ts`; the NL3062 data-model refusal in `src/driver/compilation.ts`; the build's plain-`char` sign in `src/checker/visibility.ts`; the NL3073 refusal and the C callback refusals in `src/features/fnrefs/fnrefs.ts` and its C-ABI entry and guard in `src/features/fnrefs/emit.ts`; the panic hook and `nish_init` a C host calls in `runtime/runtime.c`, and `--lib` in `scripts/build.sh` | 0 / 0 / 3 / 5 | 0 / 0 / 0 / 2 ³¹ |
 | Protobuf wire format | [protobuf.md](https://github.com/amritk/nish/blob/main/docs/security/protobuf.md) | `std/net/protobuf.ts`; `src/tools/proto/lex.ts`, `src/tools/proto/parse.ts`, `src/tools/proto/emit.ts`, `src/tools/proto/cli.ts` and the `decode` methods they write | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | gRPC calls, unary and streaming | [grpc.md](https://github.com/amritk/nish/blob/main/docs/security/grpc.md) | `std/net/grpc.ts` | 0 / 0 / 2 / 0 | 0 / 0 / 0 / 0 ³³ |
-| Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `runtime/page-gfx-advice.mjs`, `runtime/page-gfx-audio.mjs`, `runtime/page-gfx-input.mjs`, `runtime/page-gfx-mesh.mjs`, `runtime/page-gfx-sprite.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts`, `std/ui/app.ts`, `examples/gfx/demos/web/coi-sw.js`, `examples/gfx/demos/web/_headers` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 29 ³⁴ |
+| Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `runtime/page-gfx-advice.mjs`, `runtime/page-gfx-audio.mjs`, `runtime/page-gfx-image.mjs`, `runtime/page-gfx-input.mjs`, `runtime/page-gfx-mesh.mjs`, `runtime/page-gfx-sprite.mjs`, `runtime/page-gfx-stream.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts`, `std/ui/app.ts`, `examples/gfx/demos/web/coi-sw.js`, `examples/gfx/demos/web/_headers` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 30 ³⁴ |
 | multipart/form-data and media types | [multipart.md](https://github.com/amritk/nish/blob/main/docs/security/multipart.md) | `std/net/multipart.ts`; `std/net/multipart-random.ts`; the media-type section of `std/net/http-fields.ts` (`MediaType`, `mediaTypeParse`, `formDataDispositionParse`, `mediaTypeParam` and their helpers) | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 2 ³⁵ |
 | TZif zone files and zone ids | [temporal-tz.md](https://github.com/amritk/nish/blob/main/docs/security/temporal-tz.md) | `std/temporal-tzif.ts`, `std/temporal-tzif-load.ts`, `std/temporal-tzdata.ts`, `std/temporal-tzdata-embedded.ts` | 0 / 0 / 0 / 5 | 0 / 0 / 0 / 1 ³⁷ |
 | SHA-3 and SHAKE | [crypto-sha3.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-sha3.md) | `std/crypto/sha3.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 3 ³⁹ |
@@ -98,8 +99,8 @@ the record that found it. The notes below the table name each such finding.
 | Playground page: share links, Run and Stop, stdin and `--serve` | [playground.md](https://github.com/amritk/nish/blob/main/docs/security/playground.md) | `playground/page/share.mjs`, `playground/page/main.mjs`, `playground/worker/run.mjs`, `playground/worker/build.mjs`, `playground/build.mjs`; the stdin reader in `web/wasi.mjs` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 2 |
 | std/crypto under Valgrind | [ct-memcheck.md](https://github.com/amritk/nish/blob/main/docs/security/ct-memcheck.md) | `tests/ct-memcheck.js`, `tests/ct-memcheck/`, the `ct_memcheck` section of `tests/run.js` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | Server-sent events | [sse.md](https://github.com/amritk/nish/blob/main/docs/security/sse.md) | `std/net/sse.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 ⁴¹ |
-| `nish schema`: the text of the module and the messages it writes | [schema.md](https://github.com/amritk/nish/blob/main/docs/security/schema.md) | `src/tools/schema/emit.ts`, `src/tools/schema/cli.ts` | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 1 |
-| **Total** ⁸ | | | **3 / 25 / 137 / 297** | **0 / 1 / 7 / 134** |
+| `nish schema`: the text of the module or schema and the messages it writes | [schema.md](https://github.com/amritk/nish/blob/main/docs/security/schema.md) | `src/tools/schema/emit.ts`, `src/tools/schema/cli.ts`, `src/tools/schema/read-module.ts`, `src/tools/schema/reverse.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
+| **Total** ⁸ | | | **3 / 25 / 137 / 301** | **0 / 1 / 7 / 136** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -453,7 +454,9 @@ the record that found it. The notes below the table name each such finding.
     query waiting while the draw keeps failing, is accepted and not counted.
     PG-47 (Low), the TLS start's partial-draw branch and its zeroing of
     drawn key bytes, has no check and is open. PG-49 (Low), a URL's
-    `sslmode` kept on its target, is fixed and counted.
+    `sslmode` kept on its target, is fixed and counted. PG-50 (Low), an async
+    reconnect keeping its memory until the caller's scope ended, is fixed
+    and counted.
 18. BCRYPT-1 to BCRYPT-4, BCRYPT-6 and BCRYPT-7 (Low) are accepted, with the
     reason in their record, and are not counted: each is the reference's
     behaviour or the algorithm's, kept so a hash verifies wherever `crypt_r`
@@ -476,7 +479,7 @@ the record that found it. The notes below the table name each such finding.
     reason in their record, and are not counted. COMP-1 to COMP-7, COMP-10 and
     COMP-16 (the Adler-32 kernels' window and sums) are properties checked and
     found to hold, as are COMP-14 and COMP-23 (the small-body encoder and
-    `gzipInto`); COMP-24 (None), the guards and bounds under those two that no
+    `gzipInto`) and COMP-28 (`InflateReader`); COMP-24 (None), the guards and bounds under those two that no
     check pins one at a time, is an open test gap and is not counted. COMP-20 (Low), an `HttpCompressor` built with a
     `maxLength` past `compressBound`'s largest input declining every body
     instead of refusing the length, is open. COMP-21 (Low), deflate's
@@ -513,7 +516,9 @@ the record that found it. The notes below the table name each such finding.
 23. RSA-1, RSA-3 and RSA-4 (Low), the DigestInfo without its NULL refused,
     the key-size and exponent caps, and a message over 2^31 − 1 bytes
     panicking in the hash, are accepted, with the reason in their record, and
-    are not counted. RSA-2 and RSA-5 are properties checked and found to hold.
+    are not counted. Nor is RSA-7 (Low), a key with the ROCA weakness, which
+    reads and verifies, and which `rsaIsRoca` tells. RSA-2 and RSA-5 are
+    properties checked and found to hold.
     RSA-S1 to RSA-S6 cover RSA-PSS signing. RSA-S4 (Low), the key's bounds and
     strict DER, is fixed by design. RSA-S5 (Low), what a wipe cannot reach,
     is recorded. RSA-S1 to RSA-S3 are properties, and RSA-S6 is a test gap,
@@ -535,17 +540,19 @@ the record that found it. The notes below the table name each such finding.
     without a subjectKeyIdentifier accepted, as one Mozilla ships is.
     PKI-29 (Informational), a common name not checked against the SANs, is
     not counted. PKI-1 to PKI-16 are properties checked and found to hold.
-25. JWT-1 to JWT-5 (Low) are accepted, with the reason in their record, and
-    are not counted: public-key verifies allocate, the public token is read
-    in variable time, unregistered members may repeat, `peekKid`'s `kid` is
-    unauthenticated by design, and what the wipes cannot reach. JWT-6
-    (Medium, a wiped key still MACed under zeroed pads) and JWT-7 (Low, a
-    hand-built key could pair an RS name with an HMAC check) were found in
-    review and fixed with a before/after test, as was JWT-8 (Low, the JSON
-    read went through `nish/bytes`' variable-time scan kernels, which
-    BYTES-2 refuses in `std/crypto`), and JWT-11 (Low), a refused token
-    leaving no claims, is fixed and counted. JWT-P1 to JWT-P9 are properties
-    checked and found to hold.
+25. JWT-1 (Low), the memory of a public-key verify, which a caller that keeps
+    its key or its verifier cannot free (NL2424, NL2610, NL2615), and JWT-14 (Low), an application can call `verifyOnce`, are open.
+    JWT-2 to JWT-5 (Low) are accepted, with the reason in their record, and are
+    not counted: the public token is read in variable time, unregistered
+    members may repeat, `peekKid`'s `kid` is unauthenticated by design, and
+    what the wipes cannot reach. JWT-6 (Medium, a wiped key still MACed under
+    zeroed pads) and JWT-7 (Low, a hand-built key could pair an RS name with an
+    HMAC check) were found in review and fixed with a before/after test, as was
+    JWT-8 (Low, the JSON read went through `nish/bytes`' variable-time scan
+    kernels, which BYTES-2 refuses in `std/crypto`), and JWT-11 (Low), a
+    refused token leaving no claims, is fixed and counted. JWT-12, JWT-13 and
+    JWT-15 record what ML-DSA-65 costs, and are not counted. JWT-P1 to JWT-P10
+    are properties checked and found to hold. The Total moves open +2 Low.
 26. UPSTREAM-9 to UPSTREAM-11 (Low) are accepted, with the reason in their
     record, and are not counted: a deadline is checked only when the program
     reads the pool, the origin's one lookup blocks at start-up and is never
@@ -555,21 +562,29 @@ the record that found it. The notes below the table name each such finding.
     UPSTREAM-1 to UPSTREAM-6 are properties checked and found to hold.
 27. QM-3, QM-4 and QM-5 (Low) are accepted, with the reason in their record,
     and are not counted.
-28. WH-10 (Low), the root-storage trace believing a graph the page forged,
-    was left open by WP55 and fixed by bounding every pointer and length the
-    trace reads to the arena; it is counted as a fixed Low. Those bounds do
-    not cover the trace's descriptors: WH-12 (Low), a forged descriptor slot
+28. WH-10 (Low), the root-storage trace believing a graph the page forged, was
+    left open by WP55 and fixed by bounding every pointer and length the trace
+    reads to the arena; it is counted as a fixed Low. Those bounds do not
+    cover the trace's descriptors: WH-12 (Low), a forged descriptor slot
     offset that has the compaction write outside the arena, is open and
-    untested, and the Total moves by it: open +1 Low. WH-11, a tag a
-    page writes into a function-typed field of an `--emit-dts` or `--emit-napi` build, is a
-    property checked and found to hold, and is not counted.
+    untested, and the Total moves by it: open +1 Low. WP59's second memory
+    closes what WH-10 left for a two-memory build, not for a one-memory build
+    with root storage (the record lists which builds link one memory), and
+    moves no count. WH-13 (Low), a page that calls the module's raw exports
+    round the loader still reaching memory 0, through any export with a
+    parameter that lowers to a pointer into it, is open and untested by the
+    suite: open +1 Low. WH-11, a tag a page writes into a function-typed
+    field of an `--emit-dts` or `--emit-napi` build, is a property checked
+    and found to hold, and is not counted.
 29. Fixed in review: OIDC-5 (Medium, a cross-origin `jwks_uri` reached
     internal addresses) and OIDC-6 to OIDC-9 (Low). OIDC-1 to OIDC-4 (Low)
     are accepted, with the reason in their record, and are not counted:
     fetches block where the caller calls them, a body over the bound is
     stopped by the transport's cap before any parser sees it, discovery is
     read once, and the `kid` is read unauthenticated to choose a key.
-    OIDC-P1 to OIDC-P5 are properties checked and found to hold.
+    OIDC-11 (Low), an RSA key with the ROCA weakness, is accepted with a
+    warning and not counted. OIDC-P1 to OIDC-P6 are properties checked and
+    found to hold.
     The Total is the sum of every row above it, this one included, column
     by column: fixed `3 / 18 / 98 / 211` and open `0 / 0 / 3 / 42`. The
     Total `main` carried before this row (fixed `3 / 17 / 96 / 207`, open
@@ -679,6 +694,8 @@ the record that found it. The notes below the table name each such finding.
     checks leave with no mutant, and one frame too many it can ask for in a
     waiting app: open +1 Low. It also recorded GFX-34 (Low, open), about 1 KB
     of memory kept by each frame that takes events: open +1 Low.
+    WP113 S1 (images a draw samples) recorded GFX-35 (Low, open), an image the
+    browser has no memory for, which the game is not told of: open +1 Low.
 35. MP-11 (Medium), a repeated-parameter check that was quadratic in a header
     line, and MP-12 (Low), a body cut after a CR refused as malformed, were
     fixed in the stage that wrote the record. MP-13 (Low) is open. MP-1 to
@@ -770,6 +787,7 @@ RT-21 was found building the runtime for the harness, not by a target.
 | [url.md](url.md) | `url` |
 | [regex.md](regex.md) | `regex` |
 | [glob.md](https://github.com/amritk/nish/blob/main/docs/security/glob.md) | `glob` |
+| [font.md](https://github.com/amritk/nish/blob/main/docs/security/font.md) | `ttf` |
 | [tls.md](tls.md) | `tls-client-hello`, `tls-record`, `tls-server-flight` |
 | [quic.md](quic.md) | `quic-header`, `quic-frame` |
 | [http1-codec.md](http1-codec.md) | `http1`, `websocket`, `websocket-client` |
@@ -847,8 +865,10 @@ only.
 | CRED-3 | Low | `std/credential.ts` (`replaceFile`, `sweep`) | A writer killed before its rename leaves the secret in a private `.tmp` file until the next writer | — |
 | CRED-4 | Low | `std/credential.ts` (`baseDirectory`, `set`) | The owner and mode of the base directory are not checked, so a user who can write to it can take the store away | — |
 | CRED-7 | Low | `std/credential.ts` | Guards no test reaches, listed in the record | — |
-| CRED-8 | Low | `std/credential.ts` (`findItem`), `runtime/runtime-os.c` (`nish_spawn_piped_within`) | A buffer the runtime outgrew while reading `security`'s answer keeps part of the secret until the arena reuses it | — |
-| CRED-10 | Low | `std/credential.ts` (`get`, `remove`) | The index alone says the Keychain holds an account, and not in which file, so a lost index or another keychain path leaves an item that `delete` answers is not there | — |
+| CRED-8 | Low | `std/credential.ts` (`findItem`, `lookFor`), `runtime/runtime-os.c` (`nish_spawn_piped_within`) | A buffer the runtime outgrew while reading the answer of `security` or `secret-tool` keeps part of the secret until the arena reuses it | — |
+| CRED-10 | Low | `std/credential.ts` (`get`, `remove`) | The index alone says the Keychain or the Secret Service holds an account, and not in which keychain, so a lost index or another keychain path leaves an item that `delete` answers is not there | — |
+| CRED-15 | Low | `std/credential.ts` (`store`, `moveToFile`) | A `security` or `secret-tool` that is stopped, or a `clear` that leaves a locked item, can leave an old copy beside the new one, which the index names, until a later `set` or `delete` removes it | — |
+| CRED-16 | Low | `std/credential.ts` (`findItem`, `clearItem`) | `secret-tool` also matches another program's item with the same service and account and more attributes: `delete` removes it, a newer one makes `get` answer `CRED_E_STORE`, and a locked one makes `delete` answer that too | — |
 | SERVE-14 | Low | `std/net/serve.ts` (`serveOn`, `serveFreeSlot`) | No per-peer share of `inFlight`: one client with `inFlight` connections, each holding a slow request, has every other request answered 503 | #1278 |
 | SERVE-22 | Low | `std/net/http1-server.ts` (`nextRequest`), `std/net/serve.ts` (`turnAt`) | A partial head pipelined behind an answer that fits the output buffer loses from `headTimeout` the time the handler before it took, computing or awaiting, and a pipelined request's body loses from its 30 s the time handlers of the same pass held the thread, so either connection can be closed early | — |
 | STATIC-9 | Low | `std/net/static.ts` (`staticFill`) | A file streamed from disk that shrinks while it is sent goes out at its declared length, the missing tail as zero bytes: no carrier offers an abort | — |
@@ -866,7 +886,6 @@ only.
 | HD-3 | Low | `runtime/page-datagram.mjs` (`opened`) | Only Chromium was run against a real server; the `createWritable()` branch is pinned by a stand-in | — |
 | HF-2 | Low | `runtime/page-fetch.mjs` (`read`) | A 307 or 308 sends a `POST`'s body on to another origin, and the program learns of it only afterwards | — |
 | HF-3 | Low | `runtime/page-fetch.mjs` (`run`) | What a browser does with cookies, CORS and redirects was run by hand in Chromium alone, not in CI | — |
-| SCHEMA-2 | Low | `src/tools/schema/cli.ts` (`schemaCommand`, `schemaUsage`) | A message names the schema's path, the `-o` path or a refused argument as the command line gave it, control characters included; the module is not affected. Untested | — |
 
 #382 also tracks the emitter half of CG-6. The codegen stage closed CG-6 by
 refusing `orReturn` inside a `scope()` region. Joining before the return in

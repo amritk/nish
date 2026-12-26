@@ -289,11 +289,13 @@ read (`tests/cases/arr_push`).
 
 ## Functions and methods
 
-- **Method dispatch is static.** `x.m()` calls the `m` declared by `x`'s
-  type, decided at compile time. There is no vtable and no virtual dispatch,
-  and since WP25 there is no inheritance either, so there is no override for
-  one to disagree about: every method call in a program names one symbol
-  (see [Classes](declarations.md#classes)).
+- **Method dispatch is static unless it is written `Dyn<I>`.** `x.m()`
+  calls the `m` declared by `x`'s type, decided at compile time. There is no
+  vtable, and since WP25 there is no inheritance either, so there is no
+  override for one to disagree about (see [Classes](declarations.md#classes)). The one
+  choice at run time is a call on a [`Dyn<I>`](declarations.md#dynamic-dispatch-dyni): a
+  `switch` on the value's tag with a direct call per class in its set, and
+  no switch at all when the set has one class.
 - **Parameters are immutable** and used as SSA values; locals use
   `alloca`/`load`/`store` and are promoted by `mem2reg`.
 - **Only an `export`ed function is an external C symbol**; the rest are

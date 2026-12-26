@@ -1,0 +1,1 @@
+main.ts:37:10: error: this call of `read` through `Dyn<Reader>` can reach `Keeps.read`, which keeps `p`, and `Reads.read`, which does not, so whichever class runs, the call would allocate `p` in the arena; `Keeps.read` is in the set through `r = new Keeps()` (main.ts:35): call `Keeps.read` on its own class, or keep that class out of the `Dyn` this call reads

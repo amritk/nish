@@ -254,7 +254,10 @@ the fixture times the inputs the module gives it, from the bounds
 sum or difference of two reduced elements, signed and below 2^27 in magnitude
 (`fieldMul`, `fieldSquare`, `fieldMulA24`); the other functions are handed
 reduced elements, below 2^26 in magnitude, limb 1's final carry out of limb 0
-included (`f25519Carry`); and the swap bit is 0 or 1.
+included (`f25519Carry`); and the swap bit is 0 or 1. The five-limb functions
+are timed on unsigned words the same way: `f25519Mul51`, `f25519Square51` and
+`f25519MulSmall51` on limbs below 2^53, the sum or difference they accept, and
+the others on limbs below 2^51.
 
 `ct_signed_limbs` in `tests/ct-timing/dudect.c` makes each secret limb signed
 with a magnitude below the bound, after `ct_fill`, in both classes, so a fixed
@@ -730,7 +733,7 @@ The functions now read this way, on x86-64, aarch64 and x86-64 at
 | --- | --- | --- |
 | `std/crypto/chacha20poly1305.ts` | `chacha20Core` (the twenty rounds), `chacha20XorInto`, and `poly1305Absorb`'s whole-block loop (`ctPoly1305AbsorbWhole`) | `ctChacha20XorIntoToZero` (stops at a zero byte: `branch`), `ctChacha20SboxStream` (a table lookup: `load`) |
 | `std/crypto/aes.ts` | `aesEncryptBatch` (the bitsliced block loop, every round); as `branches`, since clang unrolls them whole and leaves only the length guard, `aesPack`, `aesUnpack` and `aesSubWord` | `aesPackToZeroByte` (`branch`), `aesSubWordsByTable` (`load`) |
-| `std/crypto/x25519.ts` | `x25519LadderLoop`, the 255-step ladder (`ladderLoopScratch`), `f25519SquareTimes`, `f25519Pow250`, `f25519Invert`, `f25519DecodeInto`, `f25519EncodeInto`; with no branch at all, since clang unrolls them whole, `x25519LadderStep` (`ladderStepScratch`), `f25519Mul` (its ten rows written out as `f25519MulRow` calls, which keeps `wide` at stack offsets the model places; a rolled row loop stores to it at a counted index, which the model cannot place, and so taints every spill slot) and `f25519Square` | `ladderLoopToTopBit` (`branch`), `indexAfterMul` and `decodeThroughTable` (`load`), `fieldAddUnrolled` (`noloop`) |
+| `std/crypto/x25519.ts` | `x25519LadderLoop`, the 255-step ladder (`ladderLoopScratch`), `f25519SquareTimes`, `f25519Pow250`, `f25519Invert`, `f25519DecodeInto`, `f25519EncodeInto`; with no branch at all, since clang unrolls them whole, `x25519LadderStep` (`ladderStepScratch`), `f25519Mul` (its ten rows written out as `f25519MulRow` calls, which keeps `wide` at stack offsets the model places; a rolled row loop stores to it at a counted index, which the model cannot place, and so taints every spill slot) and `f25519Square`; and the five-limb field of x86-64 and AArch64: `f25519LadderLoop51`, `f25519Invert51` (each through a wrapper that holds its scratch) and `f25519SquareTimes51` with loops, and `f25519LadderStep51`, `f25519Mul51`, `f25519Square51`, `f25519MulSmall51`, `f25519Add51`, `f25519Sub51`, `f25519Swap51`, `f25519Decode51` and `f25519Encode51` with no branch at all | `ladderLoopToTopBit` (`branch`), `indexAfterMul`, `indexAfterMul51` and `decodeThroughTable` (`load`), `fieldAddUnrolled` (`noloop`) |
 
 The ChaCha20 and AES functions are copies of the module's text, differing
 only in `export` and, for ChaCha20, a `ct` prefix on each name, and
@@ -1077,7 +1080,7 @@ register, and clear the ones they use before they return, which tests/run.js's
 | The ChaCha20, AES, X25519, ML-KEM and SHA-3 fixtures read with labels are the module's text | `ct_asm: ct_asm_chacha20poly1305's loop copies match std/crypto/chacha20poly1305.ts`, `ct_asm: ct_asm_aes's loop copies match std/crypto/aes.ts`, `ct_asm: ct_asm_x25519's copies match std/crypto/x25519.ts`, `ct_asm: ct_asm_mlkem's copies match std/crypto/mlkem.ts`, `ct_asm: ct_asm_mlkem_sha3's copies match std/crypto/sha3.ts` |
 | No branch on a secret, call out, secret-indexed access or secret-dependent latency in the modules themselves, in a listed function or anything it calls (CT-23) | `` ct_asm: std/crypto/${r.file} ${r.fn} on ${r.target}: ${promises[r.kind]} ``, the `read` promise "no branch on a secret${allowed}, call, secret-indexed access or secret-dependent latency, in it or a callee" (105 checks: 35 functions on three targets) |
 | A function of those modules cannot go unread without a reason (CT-23) | the same, the `covers` promise "each is read, reached by one that is, or named with why not" (4 checks, one a module) |
-| The module reading refuses a leak written into the module (CT-23) | the same, the `mutant` promise "refused with ${r.what} written into the module" (18 checks: 6 leaks on three targets) |
+| The module reading refuses a leak written into the module (CT-23) | the same, the `mutant` promise "refused with ${r.what} written into the module" (21 checks: 7 leaks on three targets) |
 | The module reading's memory model and its rewrite of the IR do what [the section](#the-modules-read-themselves) says | `MODULE_CORNERS` (238 rows, 109 of them one register each that a call may change) and `REWRITE_CORNER` in `tests/ct-asm.js`, checked when the module loads |
 | A spec that makes nothing secret is refused, and so is a listed module function that is given nothing secret | `seedMisses` in `tests/ct-asm.js`; the `nosecret` row of `MODULE_CORNERS` |
 | No existing fixture leaks by the stricter rules | every `ct_asm: … no branch, call, secret-indexed access or secret-dependent latency` check |

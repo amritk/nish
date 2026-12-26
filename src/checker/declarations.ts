@@ -12,7 +12,7 @@ import { refuseTopLevelForm, skipBlanks } from "./checker"
 import { CheckContext } from "./context"
 import { Edit } from "../diagnostics/diagnostics"
 import { Lexer } from "../syntax/lexer"
-import { isNishSpecifier, nishModuleNames } from "./nish-modules"
+import { DYN_SPECIFIER, isNishSpecifier, nishModuleNames } from "./nish-modules"
 import { STD_PREFIX } from "../driver/branding"
 import { parseBareSpecifier } from "../driver/packages"
 import { rejectStoredMask } from "../features/simd/simd"
@@ -1228,6 +1228,10 @@ export const collectImports = (ctx: CheckContext, decl: Node): void => {
       refuseDefaultImport(ctx, spec, spec.text, specifier)
       return
     }
+  }
+  if (specifier === DYN_SPECIFIER) {
+    ctx.program.importsDyn = true
+    ctx.table.hasDyn = true
   }
   for (const spec of specs.children) {
     const importedName = spec.children[0].text

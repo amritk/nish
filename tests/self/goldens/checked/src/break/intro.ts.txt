@@ -2086,23 +2086,25 @@ import KEY_ESCAPE from "nish/term" -> const KEY_ESCAPE
 import StepInput from "../../std/input" -> struct StepInput
 import STEPS_PER_SECOND from "./gfx" -> const STEPS_PER_SECOND
 import View from "./gfx" -> struct View
-import WORLD_H from "./gfx" -> const WORLD_H
-import bevelBrick from "./gfx" -> function @bevelBrick
+import WORLD_W from "./gfx" -> const WORLD_W
+import blendRect from "./gfx" -> function @blendRect
 import clamp from "./gfx" -> function @clamp
+import disc from "./gfx" -> function @disc
 import drawParticles from "./gfx" -> function @drawParticles
-import drawText from "./gfx" -> function @drawText
+import drawTrail from "./gfx" -> function @drawTrail
 import fillLetterbox from "./gfx" -> function @fillLetterbox
+import fillRect from "./gfx" -> function @fillRect
 import glow from "./gfx" -> function @glow
 import gradient from "./gfx" -> function @gradient
 import lerp from "./gfx" -> function @lerp
-import outBounce from "./gfx" -> function @outBounce
-import outCubic from "./gfx" -> function @outCubic
+import outBack from "./gfx" -> function @outBack
+import ring from "./gfx" -> function @ring
 import stepParticles from "./gfx" -> function @stepParticles
 import viewFor from "./gfx" -> function @viewFor
-import RASTER_GLYPH_ADVANCE from "../../std/raster" -> const RASTER_GLYPH_ADVANCE
-import RASTER_GLYPH_H from "../../std/raster" -> const RASTER_GLYPH_H
 import RasterParticles from "../../std/raster" -> struct RasterParticles
+import RasterTrail from "../../std/raster" -> struct RasterTrail
 import rasterMix from "../../std/raster" -> function @rasterMix
+import rasterPushTrail from "../../std/raster" -> function @rasterPushTrail
 import rasterSpawnParticle from "../../std/raster" -> function @rasterSpawnParticle
 import BG_BOTTOM from "./menu" -> const BG_BOTTOM
 import BG_TOP from "./menu" -> const BG_TOP
@@ -2111,103 +2113,119 @@ import WALL_BRICK_H from "./menu" -> const WALL_BRICK_H
 import WALL_BRICK_W from "./menu" -> const WALL_BRICK_W
 import WALL_COLS from "./menu" -> const WALL_COLS
 import WALL_ROWS from "./menu" -> const WALL_ROWS
-import WALL_TOP from "./menu" -> const WALL_TOP
+import drawWallBrick from "./menu" -> function @drawWallBrick
+import wallBrickX from "./menu" -> function @wallBrickX
+import wallBrickY from "./menu" -> function @wallBrickY
 import wallColour from "./menu" -> function @wallColour
+import BREAK_PITCHES from "./game" -> const BREAK_PITCHES
+import SOUND_BREAK from "./game" -> const SOUND_BREAK
 import SOUND_CLEAR from "./game" -> const SOUND_CLEAR
-import SOUND_STEEL from "./game" -> const SOUND_STEEL
-import SOUND_WALL from "./game" -> const SOUND_WALL
+import SOUND_EXPLODE from "./game" -> const SOUND_EXPLODE
+import SOUND_LAUNCH from "./game" -> const SOUND_LAUNCH
 const INTRO_PLAYING: i32 = 0 [exported]
 const INTRO_DONE: i32 = 1 [exported]
 const INTRO_QUIT: i32 = -1 [exported]
-const INTRO_LINES: i32 = 30 [exported]
-const COL_W: f64 = 4
-const LINE_H: f64 = 6
-const TEXT_X: f64 = 1
-const TEXT_Y: f64 = 0
-const CUT_COLUMNS: i32 = 1024
-const PLAIN: i32 = 14210288
-const BOLD: i32 = 16052991
-const FAINT: i32 = 8157336
-const MAGENTA: i32 = 14708976
-const CYAN: i32 = 5822696
-const YELLOW: i32 = 15780952
-const GAP_BRICK: i32 = 16765040
-const TERMINAL: i32 = 328716
-const PIECE_TEXT: i32 = 0
-const PIECE_BRICK: i32 = 1
-const GAP_FROM: i32 = 30
-const GAP_STEPS: i32 = 36
-const GAP_CONTACT: i32 = 44
-const GAP_HEIGHT: f64 = 40
-const COLLAPSE_FROM: i32 = 84
-const COLLAPSE_JITTER: i32 = 18
-const FADE_STEPS: i32 = 60
-const SWEEP_FROM: i32 = 126
-const COURSE_STEPS: i32 = 4
-const LAY_STEPS: i32 = 10
-const LAY_SLIDE: f64 = 24
-const CLEAR_FROM: i32 = 256
-const CLEAR_JITTER: i32 = 8
-const INTRO_MAX_STEPS: i32 = 600
-const FALL_GRAVITY: f64 = 540
-const CLEAR_GRAVITY: f64 = 720
-const SWEEP_ROWS: i32 = 22
-const SPARK_CAPACITY: i32 = 48
-struct BreakIntro (class) size=200 align=8 exported
-  field xs: f64[] index=0 offset=0
-  field ys: f64[] index=1 offset=8
-  field prevXs: f64[] index=2 offset=16
-  field prevYs: f64[] index=3 offset=24
-  field vxs: f64[] index=4 offset=32
-  field vys: f64[] index=5 offset=40
-  field texts: string[] index=6 offset=48
-  field kinds: i32[] index=7 offset=56
-  field colours: i32[] index=8 offset=64
-  field widths: i32[] index=9 offset=72
-  field lines: integer<0, 29>[] index=10 offset=80
-  field releases: i32[] index=11 offset=88
-  field wallXs: f64[] index=12 offset=96
-  field wallPrevXs: f64[] index=13 offset=104
-  field wallYs: f64[] index=14 offset=112
-  field wallPrevYs: f64[] index=15 offset=120
-  field wallVxs: f64[] index=16 offset=128
-  field wallVys: f64[] index=17 offset=136
-  field wallLaid: i32[] index=18 offset=144
-  field wallReleases: i32[] index=19 offset=152
-  field sounds: i32[] index=20 offset=160
-  field sparks: RasterParticles index=21 offset=168
-  field view: View index=22 offset=176
-  field tick: i32 index=23 offset=184
-  field gap: i32 index=24 offset=188
-  field effects: i32 index=25 offset=192
-  field rngState: i32 index=26 offset=196
+const SPEED_FROM_STEP: i32 = 72
+const SPEED_TO_STEP: i32 = 264
+const LAUNCH_STEP: i32 = 74
+const SPLIT_3_STEP: i32 = 114
+const SPLIT_7_STEP: i32 = 156
+const SPLIT_16_STEP: i32 = 198
+const RING_STEP: i32 = 258
+const FALL_STEP: i32 = 324
+const SHRINK_STEP: i32 = 336
+const CLEAR_STEP: i32 = 396
+const INTRO_STEPS: i32 = 414
+const LIGHT_S: f64 = 0.16
+const FLASH_S: f64 = 0.18
+const RING_S: f64 = 0.5
+const FADE_FROM_S: f64 = 0.9
+const FADE_S: f64 = 1.7
+const ROWS: i32 = 22
+const BRICKS: i32 = 352
+const LOWER_BRICKS: i32 = 256
+const CHIPS: i32 = 4
+const SPARKS: i32 = 5
+const BALLS: i32 = 16
+const BALL_R: f64 = 2.6
+const SIDE_LEFT: f64 = 2
+const SIDE_RIGHT: f64 = 318
+const CEILING: f64 = 57
+const FLOOR: f64 = 178
+const SPEED_FROM: f64 = 230
+const SPEED_TO: f64 = 480
+const GRAVITY: f64 = 420
+const SPARK_GRAVITY: f64 = 120
+const RING_X: f64 = 150
+const RING_SPEED: f64 = 560
+const SHAKE_MAX: f64 = 5
+const SHAKE_KEEP: f64 = 0.9277434863285529
+const BREAK_SOUND_GAP: i32 = 6
+const WHITE: i32 = 16777215
+const TRAIL_PINK: i32 = 16732064
+const TRAIL_GOLD: i32 = 16762976
+const BALL_GLOW: i32 = 7360544
+const FLASH_GLOW: i32 = 6311992
+const FLASH_GLOW_R: f64 = 10
+const RING_COLOUR: i32 = 16771248
+struct IntroBall (class) size=64 align=8
+  field trail: RasterTrail index=0 offset=0
+  field tip: RasterTrail index=1 offset=8
+  field x: f64 index=2 offset=16
+  field y: f64 index=3 offset=24
+  field prevX: f64 index=4 offset=32
+  field prevY: f64 index=5 offset=40
+  field vx: f64 index=6 offset=48
+  field vy: f64 index=7 offset=56
+  constructor -> @IntroBall.constructor
+struct BreakIntro (class) size=112 align=8 exported
+  field sounds: i32[] index=0 offset=0
+  field brokenAt: i32[] index=1 offset=8
+  field balls: IntroBall[] index=2 offset=16
+  field chips: RasterParticles index=3 offset=24
+  field sparks: RasterParticles index=4 offset=32
+  field view: View index=5 offset=40
+  field shake: f64 index=6 offset=48
+  field shakeX: f64 index=7 offset=56
+  field shakeY: f64 index=8 offset=64
+  field prevShakeX: f64 index=9 offset=72
+  field prevShakeY: f64 index=10 offset=80
+  field ballCount: i32 index=11 offset=88
+  field brokenCount: i32 index=12 offset=92
+  field breakSoundAt: i32 index=13 offset=96
+  field effects: i32 index=14 offset=100
+  field tick: i32 index=15 offset=104
+  field rngState: i32 index=16 offset=108
   constructor -> @BreakIntro.constructor
-function BreakIntro.constructor(this: BreakIntro, seed: i32): void -> @BreakIntro.constructor [exported constructor]
+function IntroBall.constructor(this: IntroBall): void -> @IntroBall.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
-  escaping: seed
-  calls: RasterParticles.constructor View.constructor nish_alloc_struct
-  pointer this: size=200 writesThrough=true captured=false
+  calls: RasterTrail.constructor nish_alloc_struct
+  pointer this: size=64 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee +0:19 new RasterParticles -> @RasterParticles.constructor
-  callee +1:17 new View -> @View.constructor
-function newBreakIntro(help: string, seed: i64): BreakIntro -> @newBreakIntro [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=200
-  sharedWrite: via introCutHelp
-  escaping: help
-  calls: BreakIntro.constructor introCutHelp introFindGap introScheduleCollapse introScheduleWall nish_alloc_struct
+  callee +0:18 new RasterTrail -> @RasterTrail.constructor
+  callee +1:16 new RasterTrail -> @RasterTrail.constructor
+function BreakIntro.constructor(this: BreakIntro, seed: i32): void -> @BreakIntro.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: seed
+  calls: IntroBall.constructor RasterParticles.constructor View.constructor nish_alloc_struct nish_array_grow
+  pointer this: size=112 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:14 i: i32 (let)
+  callee +1:23 new IntroBall -> @IntroBall.constructor
+  callee +3:18 new RasterParticles -> @RasterParticles.constructor
+  callee +4:19 new RasterParticles -> @RasterParticles.constructor
+  callee +5:17 new View -> @View.constructor
+function newBreakIntro(seed: i64): BreakIntro -> @newBreakIntro [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=112
+  calls: BreakIntro.constructor nish_alloc_struct
   stackSites=0 stackLocals=0
   local +0:9 low: i32 (const)
   local +1:9 high: i32 (const)
-  local +2:9 intro: BreakIntro (const)
-  callee +2:29 new BreakIntro -> @BreakIntro.constructor
-  callee +3:3 introCutHelp -> @introCutHelp
-  callee +4:3 introFindGap -> @introFindGap
-  callee +5:3 introScheduleCollapse -> @introScheduleCollapse
-  callee +6:3 introScheduleWall -> @introScheduleWall
+  callee +2:10 new BreakIntro -> @BreakIntro.constructor
 function introRoll(intro: BreakIntro, sides: i32): i32 -> @introRoll
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  pointer intro: size=200 writesThrough=true captured=false
+  pointer intro: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -4:7 x: i32 (let)
   local +4:9 r: i32 (const)
@@ -2216,218 +2234,310 @@ function introRandom(intro: BreakIntro, lo: integer<-100, 100>, hi: integer<-100
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via introRoll
   calls: introRoll
-  pointer intro: size=200 writesThrough=true captured=false passedTo=introRoll#0
+  pointer intro: size=112 writesThrough=true captured=false passedTo=introRoll#0
   stackSites=0 stackLocals=0
   callee +0:8 introRoll -> @introRoll
-function introSgrParam(v: i32, colour: i32): i32 -> @introSgrParam
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: colour
-  stackSites=0 stackLocals=0
-function introSgrColour(params: string, colour: i32): i32 -> @introSgrColour
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: colour
-  calls: introSgrParam
-  stackSites=0 stackLocals=0
-  local +0:7 out: i32 (let)
-  local +1:7 value: i32 (let)
-  local +2:7 digits: boolean (let)
-  local +3:12 i: i32 (let)
-  local +4:11 c: i32 (const)
-  callee +17:11 introSgrParam -> @introSgrParam
-  callee +22:10 introSgrParam -> @introSgrParam
-function introAddPiece(intro: BreakIntro, kind: i32, text: string, colour: i32, line: integer<0, 29>, column: i32, width: i32, lift: f64): void -> @introAddPiece
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  escaping: colour kind line text width
-  calls: nish_array_grow
-  pointer intro: size=200 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local -2:9 x: f64 (const)
-  local -1:9 y: f64 (const)
-  local +4:9 still: f64 (const)
-function introUpperHalfAt(help: string, i: i32): boolean -> @introUpperHalfAt
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
-function introCutHelp(intro: BreakIntro, help: string): void -> @introCutHelp
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via introAddPiece
-  escaping: help
-  calls: introAddPiece introSgrColour introUpperHalfAt nish_str_new
-  pointer intro: size=200 writesThrough=false captured=false passedTo=introAddPiece#0 introAddPiece#0
-  stackSites=0 stackLocals=0
-  local +0:7 line: i32 (let)
-  local +1:7 column: i32 (let)
-  local +2:7 colour: i32 (let)
-  local +3:7 i: i32 (let)
-  local +5:11 c: i32 (const)
-  local +13:11 end: i32 (let)
-  callee +18:18 introSgrColour -> @introSgrColour
-  callee +36:9 introUpperHalfAt -> @introUpperHalfAt
-  local +37:13 from: i32 (const)
-  callee +38:71 introUpperHalfAt -> @introUpperHalfAt
-  callee +42:7 introAddPiece -> @introAddPiece
-  local +45:11 start: i32 (const)
-  local +46:11 from: i32 (const)
-  local +48:13 d: i32 (const)
-  callee +49:47 introUpperHalfAt -> @introUpperHalfAt
-  callee +60:7 introAddPiece -> @introAddPiece
-function introFindGap(intro: BreakIntro): void -> @introFindGap
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  calls: introAddPiece llvm.copysign.f64 llvm.fptosi.sat.i32.f64 nish_floor
-  pointer intro: size=200 writesThrough=true captured=false passedTo=introAddPiece#0
-  stackSites=0 stackLocals=0
-  local -18:9 n: i32 (const)
-  local -15:9 i: i32 (let)
-  local -11:11 line: integer<0, 29> (const)
-  local -7:11 width: i32 (const)
-  local -6:11 end: f64 (const)
-  local -5:11 space: i32 (const)
-  local -2:13 column: i32 (const)
-  callee -1:7 introAddPiece -> @introAddPiece
-function introScheduleCollapse(intro: BreakIntro): void -> @introScheduleCollapse
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  calls: introRandom introRoll
-  pointer intro: size=200 writesThrough=true captured=false passedTo=introRoll#0 introRandom#0 introRandom#0
-  stackSites=0 stackLocals=0
-  local -6:9 i: i32 (let)
-  local -2:11 line: integer<0, 29> (const)
-  local -1:11 fromBottom: i32 (const)
-  callee +0:54 introRoll -> @introRoll
-  callee +1:26 introRandom -> @introRandom
-  callee +2:27 introRandom -> @introRandom
-function introScheduleWall(intro: BreakIntro): void -> @introScheduleWall
-  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  calls: introRandom introRoll nish_array_grow
-  pointer intro: size=200 writesThrough=true captured=false passedTo=introRoll#0 introRandom#0 introRandom#0
-  stackSites=0 stackLocals=0
-  local -5:12 row: i32 (let)
-  local -4:11 course: i32 (const)
-  local -3:14 col: i32 (let)
-  local -2:13 x: f64 (const)
-  local -1:13 y: f64 (const)
-  local +4:13 start: i32 (const)
-  callee +7:65 introRoll -> @introRoll
-  callee +8:34 introRandom -> @introRandom
-  callee +9:35 introRandom -> @introRandom
-  local +11:15 still: f64 (const)
 function stepBreakIntro(intro: BreakIntro, input: StepInput): i32 -> @stepBreakIntro [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: introStepGap introStepPieces introStepWall nish_array_grow stepParticles
-  pointer intro: size=200 writesThrough=true captured=false passedTo=introStepGap#0 introStepPieces#0 introStepWall#0
+  calls: introClear introStepBallCount introStepBalls introStepRing introStepShake nish_array_grow stepParticles
+  pointer intro: size=112 writesThrough=true captured=false passedTo=introStepBallCount#0 introStepBalls#0 introStepRing#0 introStepShake#0 introClear#0
   pointer input: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +1:14 e: TermEvent (const)
-  local +12:9 last: i32 (const)
+  local +11:9 last: i32 (const)
   local +16:9 t: i32 (const)
-  callee +17:3 introStepGap -> @introStepGap
-  local +18:9 pieces: boolean (const)
-  callee +18:27 introStepPieces -> @introStepPieces
-  local +19:9 wall: boolean (const)
-  callee +19:25 introStepWall -> @introStepWall
-  callee +20:3 stepParticles -> @stepParticles
-function introStepGap(intro: BreakIntro, t: i32): void -> @introStepGap
-  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  callee +18:3 stepParticles -> @stepParticles
+  callee +19:3 stepParticles -> @stepParticles
+  callee +20:3 introStepBallCount -> @introStepBallCount
+  callee +21:3 introStepBalls -> @introStepBalls
+  callee +22:3 introStepRing -> @introStepRing
+  callee +23:3 introStepShake -> @introStepShake
+  callee +25:5 introClear -> @introClear
+function introClear(intro: BreakIntro): void -> @introClear
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: clamp introRandom nish_array_grow outBounce rasterSpawnParticle
-  pointer intro: size=200 writesThrough=true captured=false passedTo=introRandom#0 introRandom#0
+  calls: RasterParticles.clear
+  pointer intro: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -18:9 g: i32 (const)
-  local -2:9 home: f64 (const)
-  local -1:9 drop: f64 (const)
-  callee -1:21 clamp -> @clamp
-  callee +1:31 outBounce -> @outBounce
-  local +4:11 cx: f64 (const)
-  local +6:11 count: i32 (const)
-  local +7:14 k: i32 (let)
-  local +8:13 vx: f64 (const)
-  callee +8:29 introRandom -> @introRandom
-  local +9:13 vy: f64 (const)
-  callee +9:29 introRandom -> @introRandom
-  callee +10:7 rasterSpawnParticle -> @rasterSpawnParticle
-function introStepPieces(intro: BreakIntro, t: i32): boolean -> @introStepPieces
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  callee +1:3 RasterParticles.clear -> @RasterParticles.clear
+  callee +2:3 RasterParticles.clear -> @RasterParticles.clear
+function introStepBallCount(intro: BreakIntro, t: i32): void -> @introStepBallCount
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer intro: size=200 writesThrough=false captured=false
+  calls: introPlaceBall introSplit nish_array_grow
+  pointer intro: size=112 writesThrough=true captured=false passedTo=introPlaceBall#0 introSplit#0 introSplit#0 introSplit#0
   stackSites=0 stackLocals=0
-  local -21:9 dt: f64 (const)
-  local -20:7 left: boolean (let)
-  local -17:9 i: i32 (let)
-function introStepWall(intro: BreakIntro, t: i32): boolean -> @introStepWall
+  callee +1:5 introPlaceBall -> @introPlaceBall
+  callee +5:5 introSplit -> @introSplit
+  callee +7:5 introSplit -> @introSplit
+  callee +9:5 introSplit -> @introSplit
+function introSplit(intro: BreakIntro, count: i32): void -> @introSplit
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: count
+  calls: introPlaceBall introRandom introRoll
+  pointer intro: size=112 writesThrough=true captured=false passedTo=introRoll#0 introRandom#0 introRandom#0 introPlaceBall#0
+  stackSites=0 stackLocals=0
+  local -10:9 balls: IntroBall[] (const)
+  local -9:12 i: i32 (let)
+  local -8:11 from: i32 (const)
+  callee -8:23 introRoll -> @introRoll
+  local -4:11 vx: f64 (const)
+  callee -4:27 introRandom -> @introRandom
+  local -3:11 vy: f64 (const)
+  callee -3:27 introRandom -> @introRandom
+  callee -2:5 introPlaceBall -> @introPlaceBall
+function introPlaceBall(intro: BreakIntro, i: i32, x: f64, y: f64, vx: f64, vy: f64): void -> @introPlaceBall
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: i vx vy x y
+  calls: RasterTrail.clear
+  pointer intro: size=112 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -1:9 ball: IntroBall (const)
+  callee +6:3 RasterTrail.clear -> @RasterTrail.clear
+  callee +7:3 RasterTrail.clear -> @RasterTrail.clear
+function introStepBalls(intro: BreakIntro, t: i32): void -> @introStepBalls
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish_array_grow
-  pointer intro: size=200 writesThrough=false captured=false
+  escaping: t
+  calls: clamp introAimBall introHitBricks lerp llvm.fabs.f64 llvm.maximum.f64 llvm.minimum.f64 rasterPushTrail
+  pointer intro: size=112 writesThrough=true captured=false passedTo=introHitBricks#0
   stackSites=0 stackLocals=0
-  local -31:9 dt: f64 (const)
-  local -30:7 left: boolean (let)
-  local -26:7 clacks: i32 (let)
-  local -23:9 i: i32 (let)
-  local +6:12 k: i32 (let)
+  local -7:9 balls: IntroBall[] (const)
+  local -6:9 dt: f64 (const)
+  local -5:9 falling: boolean (const)
+  local -4:9 ramp: f64 (const)
+  local -3:9 speed: f64 (const)
+  callee -3:22 lerp -> @lerp
+  callee -3:49 clamp -> @clamp
+  local -2:12 i: i32 (let)
+  local -1:11 ball: IntroBall (const)
+  callee +5:7 introAimBall -> @introAimBall
+  callee +25:5 introHitBricks -> @introHitBricks
+  callee +26:5 rasterPushTrail -> @rasterPushTrail
+  callee +27:5 rasterPushTrail -> @rasterPushTrail
+function introAimBall(ball: IntroBall, speed: f64): void -> @introAimBall
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: speed
+  calls: introScaleBall llvm.fabs.f64
+  pointer ball: size=64 writesThrough=true captured=false passedTo=introScaleBall#0 introScaleBall#0
+  stackSites=0 stackLocals=0
+  callee -2:3 introScaleBall -> @introScaleBall
+  callee +1:5 introScaleBall -> @introScaleBall
+function introScaleBall(ball: IntroBall, speed: f64): void -> @introScaleBall
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: llvm.sqrt.f64
+  pointer ball: size=64 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:9 length: f64 (const)
+function introHitBricks(intro: BreakIntro, ball: IntroBall, t: i32): void -> @introHitBricks
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: t
+  calls: introBreakBrick llvm.fabs.f64 wallBrickX wallBrickY
+  pointer intro: size=112 writesThrough=true captured=false passedTo=introBreakBrick#0
+  pointer ball: size=64 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -13:9 brokenAt: i32[] (const)
+  local -12:12 i: i32 (let)
+  local -8:11 dx: f64 (const)
+  callee -8:30 wallBrickX -> @wallBrickX
+  local -7:11 dy: f64 (const)
+  callee -7:30 wallBrickY -> @wallBrickY
+  local -6:11 overX: f64 (const)
+  local -5:11 overY: f64 (const)
+  callee +4:5 introBreakBrick -> @introBreakBrick
+function introStepRing(intro: BreakIntro, t: i32): void -> @introStepRing
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: t
+  calls: introBreakBrick introRingRadius nish_array_grow wallBrickX wallBrickY
+  pointer intro: size=112 writesThrough=true captured=false passedTo=introBreakBrick#0
+  stackSites=0 stackLocals=0
+  local +2:9 r: f64 (const)
+  callee +2:18 introRingRadius -> @introRingRadius
+  local +6:9 brokenAt: i32[] (const)
+  local +7:12 i: i32 (let)
+  local +11:11 dx: f64 (const)
+  callee +11:21 wallBrickX -> @wallBrickX
+  local +12:11 dy: f64 (const)
+  callee +12:21 wallBrickY -> @wallBrickY
+  callee +14:7 introBreakBrick -> @introBreakBrick
+function introRingRadius(time: f64): f64 -> @introRingRadius
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function introBreakBrick(intro: BreakIntro, i: i32, t: i32): void -> @introBreakBrick
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: i t
+  calls: introRandom llvm.minimum.f64 nish_array_grow rasterMix rasterSpawnParticle wallBrickX wallBrickY wallColour
+  pointer intro: size=112 writesThrough=true captured=false passedTo=introRandom#0 introRandom#0 introRandom#0 introRandom#0 introRandom#0
+  stackSites=0 stackLocals=0
+  local -4:9 brokenAt: i32[] (const)
+  local +1:9 x: f64 (const)
+  callee +1:18 wallBrickX -> @wallBrickX
+  local +2:9 y: f64 (const)
+  callee +2:18 wallBrickY -> @wallBrickY
+  local +3:9 colour: i32 (const)
+  callee +3:23 wallColour -> @wallColour
+  local +4:12 k: i32 (let)
+  local +6:11 sideX: f64 (const)
+  local +7:11 sideY: f64 (const)
+  local +8:11 vx: f64 (const)
+  callee +8:35 introRandom -> @introRandom
+  local +9:11 vy: f64 (const)
+  callee +9:27 introRandom -> @introRandom
+  local +10:11 life: f64 (const)
+  callee +10:29 introRandom -> @introRandom
+  callee +11:5 rasterSpawnParticle -> @rasterSpawnParticle
+  local +13:12 k: i32 (let)
+  local +14:11 vx: f64 (const)
+  callee +14:27 introRandom -> @introRandom
+  local +15:11 vy: f64 (const)
+  callee +15:27 introRandom -> @introRandom
+  callee +16:5 rasterSpawnParticle -> @rasterSpawnParticle
+  callee +16:63 rasterMix -> @rasterMix
+  local +19:9 count: i32 (const)
+  local +26:9 sounded: i32 (const)
+function introStepShake(intro: BreakIntro): void -> @introStepShake
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: introRandom
+  pointer intro: size=112 writesThrough=true captured=false passedTo=introRandom#0 introRandom#0
+  stackSites=0 stackLocals=0
+  callee +2:25 introRandom -> @introRandom
+  callee +3:25 introRandom -> @introRandom
 function drawBreakIntro(intro: BreakIntro, fb: Framebuffer, alpha: f64): void -> @drawBreakIntro [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via viewFor
   escaping: alpha
-  calls: clamp drawParticles fillLetterbox gradient introDrawPieces introDrawWall llvm.maximum.f64 rasterMix viewFor
-  pointer intro: size=200 writesThrough=false captured=false passedTo=introDrawWall#0 introDrawPieces#0
-  pointer fb: size=24 writesThrough=false captured=false passedTo=viewFor#1
+  calls: clamp drawParticles fillLetterbox gradient introDrawBalls introDrawBricks introDrawChips introDrawFlashes introDrawRing lerp llvm.maximum.f64 rasterMix viewFor
+  pointer intro: size=112 writesThrough=false captured=false passedTo=introDrawBricks#0 introDrawBricks#0 introDrawFlashes#0 introDrawBalls#0
+  pointer fb: size=24 writesThrough=false captured=false passedTo=viewFor#1 viewFor#1
   stackSites=0 stackLocals=0
   local +0:9 view: View (const)
-  callee +1:3 viewFor -> @viewFor
-  local +2:9 a: f64 (const)
-  callee +2:18 clamp -> @clamp
-  local +3:9 time: f64 (const)
-  local +4:9 fade: f64 (const)
-  callee +4:21 clamp -> @clamp
-  callee +5:3 gradient -> @gradient
-  callee +5:18 rasterMix -> @rasterMix
-  callee +5:53 rasterMix -> @rasterMix
-  callee +6:3 introDrawWall -> @introDrawWall
-  callee +7:3 introDrawPieces -> @introDrawPieces
-  callee +8:3 drawParticles -> @drawParticles
-  callee +9:3 fillLetterbox -> @fillLetterbox
-function introDrawWall(intro: BreakIntro, view: View, alpha: f64, time: f64): void -> @introDrawWall
+  local +1:9 a: f64 (const)
+  callee +1:18 clamp -> @clamp
+  local +2:9 time: f64 (const)
+  local +3:9 effects: boolean (const)
+  callee +5:5 viewFor -> @viewFor
+  callee +5:23 lerp -> @lerp
+  callee +5:64 lerp -> @lerp
+  callee +7:5 viewFor -> @viewFor
+  local +9:9 fade: f64 (const)
+  callee +9:21 clamp -> @clamp
+  callee +10:3 gradient -> @gradient
+  callee +10:18 rasterMix -> @rasterMix
+  callee +10:54 rasterMix -> @rasterMix
+  callee +11:3 introDrawBricks -> @introDrawBricks
+  callee +12:3 introDrawChips -> @introDrawChips
+  callee +14:3 introDrawBricks -> @introDrawBricks
+  callee +15:3 introDrawFlashes -> @introDrawFlashes
+  callee +17:5 drawParticles -> @drawParticles
+  callee +19:3 introDrawRing -> @introDrawRing
+  callee +20:3 introDrawBalls -> @introDrawBalls
+  callee +21:3 fillLetterbox -> @fillLetterbox
+function introDrawBricks(intro: BreakIntro, view: View, time: f64, title: boolean): void -> @introDrawBricks
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via bevelBrick
-  escaping: alpha
-  calls: bevelBrick clamp lerp outCubic rasterMix wallColour
-  pointer intro: size=200 writesThrough=false captured=false
-  pointer view: size=72 writesThrough=false captured=false passedTo=bevelBrick#0
+  sharedWrite: via drawWallBrick
+  calls: clamp drawWallBrick llvm.sqrt.f64 outBack rasterMix wallBrickX wallBrickY wallColour
+  pointer intro: size=112 writesThrough=false captured=false
+  pointer view: size=72 writesThrough=false captured=false passedTo=drawWallBrick#0
   stackSites=0 stackLocals=0
-  local +0:9 i: i32 (let)
-  local +8:11 laid: f64 (const)
-  callee +8:23 clamp -> @clamp
-  local +12:11 row: i32 (const)
-  local +13:11 y: f64 (const)
-  callee +13:20 lerp -> @lerp
-  local +19:11 side: f64 (const)
-  local +20:11 settled: f64 (const)
-  callee +20:26 outCubic -> @outCubic
-  local +21:11 x: f64 (const)
-  callee +21:20 lerp -> @lerp
-  local +22:11 colour: i32 (const)
-  callee +22:25 rasterMix -> @rasterMix
-  callee +22:43 wallColour -> @wallColour
-  callee +23:5 bevelBrick -> @bevelBrick
-function introDrawPieces(intro: BreakIntro, view: View, alpha: f64): void -> @introDrawPieces
+  local +0:9 brokenAt: i32[] (const)
+  local +1:9 from: i32 (const)
+  local +2:9 to: i32 (const)
+  local +3:12 i: i32 (let)
+  local +4:11 broken: i32 (const)
+  local +8:11 x: f64 (const)
+  callee +8:20 wallBrickX -> @wallBrickX
+  local +9:11 y: f64 (const)
+  callee +9:20 wallBrickY -> @wallBrickY
+  local +11:11 dx: f64 (const)
+  local +12:11 dy: f64 (const)
+  local +13:11 start: f64 (const)
+  local +14:11 lit: f64 (const)
+  callee +14:22 clamp -> @clamp
+  callee +18:5 drawWallBrick -> @drawWallBrick
+  callee +18:28 outBack -> @outBack
+  callee +18:42 rasterMix -> @rasterMix
+  callee +18:59 wallColour -> @wallColour
+function introDrawFlashes(intro: BreakIntro, view: View, time: f64): void -> @introDrawFlashes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via drawText
-  escaping: alpha
-  calls: bevelBrick drawText glow lerp llvm.fptosi.sat.i32.f64 llvm.smax.i32 nish_floor
-  pointer intro: size=200 writesThrough=false captured=false
-  pointer view: size=72 writesThrough=false captured=false passedTo=drawText#0 glow#0 bevelBrick#0
+  sharedWrite: via glow
+  calls: blendRect glow wallBrickX wallBrickY
+  pointer intro: size=112 writesThrough=false captured=false
+  pointer view: size=72 writesThrough=false captured=false passedTo=glow#0 blendRect#0
   stackSites=0 stackLocals=0
-  local +0:9 scale: i32 (const)
-  local +4:9 lift: f64 (const)
-  local +7:9 i: i32 (let)
-  local +18:11 y: f64 (const)
+  local +0:9 brokenAt: i32[] (const)
+  local +1:12 i: i32 (let)
+  local +2:11 broken: i32 (const)
+  local +6:11 age: f64 (const)
+  local +10:11 x: f64 (const)
+  callee +10:20 wallBrickX -> @wallBrickX
+  local +11:11 y: f64 (const)
+  callee +11:20 wallBrickY -> @wallBrickY
+  callee +13:7 glow -> @glow
+  callee +15:5 blendRect -> @blendRect
+function introDrawChips(pool: RasterParticles, view: View, alpha: f64): void -> @introDrawChips
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via fillRect
+  escaping: alpha
+  calls: clamp fillRect lerp
+  pointer pool: size=88 writesThrough=false captured=false
+  pointer view: size=72 writesThrough=false captured=false passedTo=fillRect#0
+  stackSites=0 stackLocals=0
+  local +0:9 lives: f64[] (const)
+  local +0:18 spans: f64[] (const)
+  local +0:25 sizes: f64[] (const)
+  local +0:32 xs: f64[] (const)
+  local +0:36 ys: f64[] (const)
+  local +0:40 prevXs: f64[] (const)
+  local +0:48 prevYs: f64[] (const)
+  local +0:56 colours: i32[] (const)
+  local +2:9 i: i32 (let)
+  local +16:11 w: f64 (const)
+  callee +16:31 clamp -> @clamp
+  local +17:11 h: f64 (const)
+  local +18:11 x: f64 (const)
   callee +18:20 lerp -> @lerp
-  local +22:11 x: f64 (const)
-  callee +22:20 lerp -> @lerp
-  callee +24:7 drawText -> @drawText
-  local +27:11 w: f64 (const)
-  callee +29:7 glow -> @glow
-  callee +31:5 bevelBrick -> @bevelBrick
+  local +19:11 y: f64 (const)
+  callee +19:20 lerp -> @lerp
+  callee +20:5 fillRect -> @fillRect
+function introDrawRing(view: View, time: f64): void -> @introDrawRing
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via ring
+  escaping: time
+  calls: introRingRadius ring
+  pointer view: size=72 writesThrough=false captured=false passedTo=ring#0 ring#0
+  stackSites=0 stackLocals=0
+  local +0:9 r: f64 (const)
+  callee +0:18 introRingRadius -> @introRingRadius
+  local +1:9 left: f64 (const)
+  callee +5:3 ring -> @ring
+  callee +6:3 ring -> @ring
+function introDrawBalls(intro: BreakIntro, view: View, time: f64, alpha: f64): void -> @introDrawBalls
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via drawTrail
+  escaping: alpha
+  calls: clamp disc drawTrail glow lerp
+  pointer intro: size=112 writesThrough=false captured=false
+  pointer view: size=72 writesThrough=false captured=false passedTo=drawTrail#0 drawTrail#0 glow#0 disc#0
+  stackSites=0 stackLocals=0
+  local +0:9 balls: IntroBall[] (const)
+  local +1:9 size: f64 (const)
+  callee +1:21 clamp -> @clamp
+  local +5:12 i: i32 (let)
+  local +6:11 ball: IntroBall (const)
+  local +7:11 x: f64 (const)
+  callee +7:20 lerp -> @lerp
+  local +8:11 y: f64 (const)
+  callee +8:20 lerp -> @lerp
+  callee +10:7 drawTrail -> @drawTrail
+  callee +11:7 drawTrail -> @drawTrail
+  callee +12:7 glow -> @glow
+  callee +14:5 disc -> @disc

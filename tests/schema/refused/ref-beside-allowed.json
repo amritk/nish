@@ -1,0 +1,15 @@
+{
+  "title": "T",
+  "type": "object",
+  "properties": {
+    "a": {
+      "$ref": "#/$defs/D",
+      "minLength": 3
+    }
+  },
+  "$defs": {
+    "D": {
+      "type": "string"
+    }
+  }
+}

@@ -42,8 +42,8 @@ in each of four places.
 - **C++ and Rust have no route of their own.** Each reaches Nish only through
   the C header, by hand. There is no `--emit-rust`, no cargo helper, no
   `--emit-hpp`, and no way to import a C++ header. `nish.link` compiles only
-  `.c` sources (`src/compile.ts:2483`) and has no include paths, defines,
-  search paths, static archives, frameworks or `pkg-config`.
+  `.c` sources. Its include paths, defines, search paths, static archives,
+  frameworks and `pkg-config` came with S11.
 
 "First-class" is measured, not claimed. S0 records what fraction of a fixed
 header corpus `nish c-import` binds, and every later stage reports how far
@@ -61,7 +61,7 @@ it moved that number.
 | Reading and writing C memory | `readCString`, `readStruct`, `readCBytes`, `writeCBytes`, `cErrno` from `nish:unsafe` | `src/checker/builtins.ts:1100` |
 | Resources | a handle class with `[Symbol.dispose]`, closed with `using` | `docs/LANGUAGE.md` |
 | Headers to Nish | `nish c-import` with an overrides file (`allow`, `nonnull`, `nullable`, `buffer`, `owned`) | `src/tools/c-import/c-import.ts:2603` |
-| Linking | `nish.link`: `libraries` (`-l`), `.c` `sources`, dependency grants NL3059 to NL3061, the `ffi` capability | `src/driver/manifest.ts:589`, `src/capabilities/capabilities.ts:39` |
+| Linking | `nish.link`: `libraries` (`-l`), `.c` `sources`, the keys of 6.7 (S11), dependency grants NL3059 to NL3061, the `ffi` capability | `src/driver/manifest.ts:589`, `src/capabilities/capabilities.ts:39` |
 | Nish to C | `--emit-header` (`extern "C"`, `Result` as a struct, compact classes as opaque handles) | `src/interop/header.ts`, `src/interop/abi.ts:1424` |
 | Nish to JS | `--emit-napi`, `--emit-napi-async`, `--emit-dts` | `scripts/build.sh:1319` |
 
@@ -523,7 +523,7 @@ of the root package (S11):
 | `libraryDirs` | `-L` |
 | `staticLibraries`, `objects` | `.a` and `.o` paths inside the package |
 | `frameworks` | `-framework` on macOS, refused elsewhere |
-| `rpath` | `-Wl,-rpath`, limited to `$ORIGIN`-relative paths unless granted |
+| `rpath` | `-Xlinker -rpath`; `$ORIGIN`, a path under it or an absolute one, and a dependency's always granted |
 | `sources` with `.cpp`/`.cc` | compiled by `clang++`, linking the C++ standard library (S19) |
 
 ### 6.8 Nish as a library

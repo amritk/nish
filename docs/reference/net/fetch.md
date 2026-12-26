@@ -2,7 +2,7 @@
 
 # nish/net/fetch
 
-An HTTP/1.1 client. `fetchSync(request, options)` is the blocking one for command-line programs: it dials, sends, and answers the response's head with a reader for its body, and a `FetchSyncClient` does the same while keeping one connection alive between fetches. `await fetch(url, init)` is the async one: it parks its task on `nish:async` instead of the thread, so `awaitAll(fetch(a), fetch(b))` overlaps the two.
+An HTTP client, over HTTP/1.1 and HTTP/2. `fetchSync(request, options)` is the blocking one for command-line programs: it dials, sends, and answers the response's head with a reader for its body, and a `FetchSyncClient` does the same while keeping one connection alive between fetches. `await fetch(url, init)` is the async one: it parks its task on `nish:async` instead of the thread, so `awaitAll(fetch(a), fetch(b))` overlaps the two.
 
 ```ts
 import {
@@ -167,13 +167,15 @@ The name lookup, the connect, the TLS handshake, every write and every
 read wait on the executor, so a slow resolver or server stalls only its own
 task. An `https://` URL is checked as `fetchSync` checks it: the caller's
 roots or the system's, the host name and the wall clock, with no setting
-that skips it. A `FetchPool` handed in through `RequestInit.pool` keeps
-idle http connections per route, capped; an https one is closed after its
-fetch, never pooled.
-Policy, proxies, redirects and error codes are the shared code below, so
-both clients behave alike. It does not run under `--emit-ts`.
+that skips it.
 
 </scalar-callout>
+
+A `FetchPool` handed in through `RequestInit.pool` keeps idle http
+connections per route, capped; an https one, HTTP/2 included, is closed
+after its fetch, never pooled. Policy, proxies, redirects and error codes
+are the shared code below, so both clients behave alike. It does not run
+under `--emit-ts`.
 
 <scalar-code-group>
 
@@ -198,17 +200,32 @@ stall every connection for one slow peer, drives `nish/net/http1-client-codec`'s
 parser from its own loop instead. Every wait is bounded: `connectTimeoutMs`
 for the lookup and the connect (one budget across every address the name
 has), `readTimeoutMs` for each wait on the peer, and `totalTimeoutMs`, when
-set, for the whole fetch, redirects and body included, so a server that
-drips one byte a second cannot hold a fetch forever.
+set, for the whole fetch, redirects and body included. Only the last of them
+ends a fetch whose server drips one byte a second, or answers with HTTP/2
+PING frames alone: each byte starts `readTimeoutMs` again.
+
+</scalar-detail>
+
+<scalar-detail title="HTTP/2">
+
+**HTTP/2** is offered on every https connection, by ALPN beside `http/1.1`,
+and spoken when the server picks it (`nish/net/http2-client`): one stream
+per fetch, the same response, options and error codes. Clear
+`HttpOptions.http2` to offer `http/1.1` alone. An http URL is always
+fetched over HTTP/1.1. A request the server says it did not process
+(`REFUSED_STREAM`, or a `GOAWAY` below its stream) is sent once more on a
+fresh connection, whatever its method (RFC 9113 §8.7).
 
 </scalar-detail>
 
 <scalar-detail title="Framing is the parser's">
 
-The head is written by `http1RequestHead` and
-every byte read goes through `Http1ResponseParser`, so a value holding a CR
-or LF is refused rather than sent, and every response-smuggling shape is
-refused with the parser's own code (see `docs/security/http1-client-codec.md`).
+An HTTP/1.1 head is written by
+`http1RequestHead` and every byte read goes through `Http1ResponseParser`, so
+a value holding a CR or LF is refused rather than sent, and every
+response-smuggling shape is refused with the parser's own code (see
+`docs/security/http1-client-codec.md`). A request over HTTP/2 passes the same
+head check first.
 
 </scalar-detail>
 
@@ -217,12 +234,18 @@ refused with the parser's own code (see `docs/security/http1-client-codec.md`).
 **Keep-alive** holds one connection, to the last origin (or proxy) used. A
 fetch to the same place reuses it once the last body has been read to its
 end; a fetch while a body is unread closes it, and the old reader answers an
-error. A reused connection the server closed while it sat idle is the one
-failure a client cannot avoid, so a request with an idempotent method that
-fails on it before any response byte arrives is sent once more on a fresh
-connection (RFC 9110 §9.2.2). A POST is never sent twice.
+error. "The same place" is the origin, the proxy with its credentials, and
+for https the trust roots and distrusted keys the server was checked against:
+a fetch that differs in any of them, in its outbound policy or in
+`maxHeaderBytes` or `maxBodyBytes`, opens its own.
 
 </scalar-detail>
+
+A reused connection the server closed while it sat idle is the one failure a
+client cannot avoid, so a request with an idempotent method that fails on it
+before any response byte arrives is sent once more on a fresh connection
+(RFC 9110 §9.2.2). A POST is sent twice only when an HTTP/2 server says it
+did not process the first.
 
 <scalar-detail title="Redirects">
 
@@ -269,7 +292,7 @@ negated.
 Private helpers share the importing program's flat symbol namespace
 (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
 
-Written from RFC 9110 and RFC 9112, not ported from another implementation.
+Written from RFC 9110, RFC 9112 and RFC 9113, not ported from another implementation.
 
 ## Functions
 
@@ -639,11 +662,12 @@ class HttpOptions
 | `distrustSpkiSha256: u8[][] \| null` | Keys no https server's chain may hold, each the SHA-256 of a certificate's subjectPublicKeyInfo DER, 32 bytes: a chain with a leaf, intermediate or root whose key is listed fails with `HTTP_E_CERTIFICATE` (`tlsClientDistrustSpki`). Null, the default, for none; a hash of another length fails every https fetch rather than being skipped. |
 | `dns: DnsConfig \| null` | The resolver settings a name is looked up with, as `dnsParseResolvConf` fills them; null reads `/etc/resolv.conf`. `/etc/hosts` is consulted either way. Only read, so one config can serve many fetches. |
 | `followRedirects: boolean` | Follow a redirect rather than answer it; only to the same origin unless `crossOriginRedirects` is set. |
+| `http2: boolean` | Offer HTTP/2 to an https server beside HTTP/1.1, and speak it when the server picks it in the TLS handshake (see the module comment). Clear it to stay on HTTP/1.1. Plain http is HTTP/1.1 either way. |
 | `maxBodyBytes: i64` | 256 MiB by default; a body past it fails with `HTTP_E_BODY_TOO_LARGE`. With `decodeContent` it bounds the decoded bytes too. |
-| `maxHeaderBytes: i32` | The status line and the header section, each at most this. |
+| `maxHeaderBytes: i32` | The status line and the header section, each at most this, counted as HTTP/1.1 writes them. |
 | `maxRedirects: i32` | The most redirect hops one fetch follows; past them the fetch fails. |
 | `outbound: OutboundPolicy \| null` | For a URL the program did not choose: only the addresses and hosts the policy allows are reached, no proxy is used, and its caps apply (see `nish/net/outbound`). Null for none. |
-| `readTimeoutMs: i32` | The longest wait for the server to send or take a byte; 0 or less for none. |
+| `readTimeoutMs: i32` | The longest wait for the server to send or take a byte, started again by each one; 0 or less for none. |
 | `rootsPemPath: string \| null` | A PEM file of the roots an https server's chain must end at; null for the system's. |
 | `totalTimeoutMs: i32` | The budget for a whole fetch, its body included; 0 or less for none. |
 | `useEnvProxy: boolean` | Read the proxy settings from the environment (see the module comment). |
@@ -798,7 +822,7 @@ No error.
 
 `HTTP_E_PROTOCOL: i32`
 
-The response broke HTTP/1.1, or, with `decodeContent`, its gzip or deflate
+The response broke HTTP/1.1 or HTTP/2, or, with `decodeContent`, its gzip or deflate
 body is corrupt or cut short; `errorText` names the parser's or decoder's code.
 
 </scalar-card>

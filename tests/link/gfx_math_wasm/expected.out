@@ -1,0 +1,244 @@
+PASS quat: identity
+PASS quat: a quarter turn about +Z
+PASS quat: tiny axis
+PASS quat: no axis
+PASS quat: an axis that is not a number
+PASS quat: yaw is about +Y
+PASS quat: pitch is about +X
+PASS quat: roll is about +Z
+PASS quat: yaw * pitch * roll
+PASS quat: i * j
+PASS quat: j * i
+PASS quat: multiply, every element
+PASS quat: multiply, in place of b
+PASS quat: normalize
+PASS quat: normalize, tiny
+PASS quat: normalize, four unlike parts
+PASS quat: normalize, four unlike parts, tiny
+PASS quat: about an axis with three unlike parts
+PASS quat: normalize, no length
+PASS quat: normalize, not a number
+PASS quat: rotate +X about +Z
+PASS quat: rotate agrees with mat4Rotate
+PASS quat: mat4Compose agrees with mat4Rotate
+PASS quat: mat4Compose is a move, a yaw and a size
+PASS quat: mat4Compose is a move, a turn and a size
+PASS slerp: 0 is a, exactly
+PASS slerp: 1 is b, exactly
+PASS slerp: below 0 is a, exactly
+PASS slerp: above 1 is b, exactly
+PASS slerp: half way between unlike axes
+PASS slerp: half way about a tilted axis
+PASS slerp: half way about a tilted axis, as mat4Rotate
+PASS slerp: a quarter of the way about a tilted axis
+PASS slerp: a quarter of the way about a tilted axis, as mat4Rotate
+PASS slerp: half way through half a turn
+PASS slerp: half way through half a turn, as mat4Rotate
+PASS slerp: a quarter of the way through half a turn
+PASS slerp: a quarter of the way through half a turn, as mat4Rotate
+PASS slerp: the short way is the sum
+PASS slerp: the short way is the difference
+PASS slerp: half way
+PASS slerp: a quarter of the way
+PASS slerp: the short way round
+PASS slerp: the short way ends at b, exactly
+PASS slerp: from a turn to itself
+PASS slerp: a very small turn
+PASS slerp: in place of b
+PASS offsets: the middle pose
+PASS offsets: every pose
+PASS offsets: a vector at the end
+PASS short: a quaternion of three floats
+PASS short: an empty array
+PASS short: one past the last quaternion
+PASS short: before the start
+PASS short: the greatest offset
+PASS short: the least offset
+PASS short: a vector past the end
+PASS cull: planes
+PASS cull: the far plane is at 100
+PASS cull: the middle
+PASS cull: left
+PASS cull: right
+PASS cull: bottom
+PASS cull: top
+PASS cull: near
+PASS cull: a sphere that only touches
+PASS cull: four that only touch
+PASS cull: far
+PASS cull: four agree with one
+PASS cull reversed: the middle
+PASS cull reversed: left
+PASS cull reversed: right
+PASS cull reversed: bottom
+PASS cull reversed: top
+PASS cull reversed: near
+PASS cull reversed: far
+PASS cull reversed: four agree with one
+PASS cull endless: the middle
+PASS cull endless: left
+PASS cull endless: right
+PASS cull endless: bottom
+PASS cull endless: top
+PASS cull endless: near
+PASS cull endless: far
+PASS cull turned: the middle
+PASS cull turned: left
+PASS cull turned: right
+PASS cull turned: bottom
+PASS cull turned: top
+PASS cull turned: near
+PASS cull turned: far
+PASS cull turned: four agree with one
+PASS cull turned, reversed: the middle
+PASS cull turned, reversed: left
+PASS cull turned, reversed: right
+PASS cull turned, reversed: bottom
+PASS cull turned, reversed: top
+PASS cull turned, reversed: near
+PASS cull turned, reversed: far
+PASS cull turned, reversed: four agree with one
+PASS cull turned, endless: the middle
+PASS cull turned, endless: left
+PASS cull turned, endless: right
+PASS cull turned, endless: bottom
+PASS cull turned, endless: top
+PASS cull turned, endless: near
+PASS cull: the first four
+PASS cull: a padded last four
+PASS cull: from any place
+PASS cull: padding, with no far plane
+PASS cull: not a number
+PASS cull: not a number, of four
+PASS short: a group past an end
+PASS short: a group off the ends of i32
+PASS short: planes
+PASS short: planes to write
+PASS short: the matrix of the planes
+PASS ray: there is a ray
+PASS ray: the ray of a pixel
+PASS ray: plane
+PASS ray: box
+PASS ray: sphere
+PASS ray: triangle
+PASS ray: another pixel
+PASS ray reversed: there is a ray
+PASS ray reversed: the ray of a pixel
+PASS ray reversed: plane
+PASS ray reversed: box
+PASS ray reversed: sphere
+PASS ray reversed: triangle
+PASS ray reversed: another pixel
+PASS ray endless: there is a ray
+PASS ray endless: the ray of a pixel
+PASS ray endless: plane
+PASS ray endless: box
+PASS ray endless: sphere
+PASS ray endless: triangle
+PASS ray endless: another pixel
+PASS ray endless: from a turned camera
+PASS ray: from a turned camera
+PASS ray reversed: from a turned camera
+PASS ray orthographic: the ray
+PASS short: a ray to write
+PASS short: the matrix of a ray
+PASS ray: a matrix of zeros
+PASS ray: a matrix with no depth
+PASS ray: no near plane
+PASS sphere: ahead
+PASS sphere: off the middle
+PASS sphere: its edge
+PASS sphere: past its edge
+PASS sphere: from inside
+PASS sphere: from its surface, inwards
+PASS sphere: from its surface, outwards
+PASS sphere: a radius of 0
+PASS sphere: behind
+PASS sphere: a radius below 0
+PASS sphere: not a number
+PASS box: ahead
+PASS box: its edge
+PASS box: beside, along x
+PASS box: beside, along y
+PASS box: beside, along z
+PASS box: along +x
+PASS box: from inside
+PASS box: from a face, inwards
+PASS box: from a face, outwards
+PASS box: behind
+PASS box: along its greatest y
+PASS box: one edge of it
+PASS box: on a slope
+PASS box: over a slope
+PASS box: not a number
+PASS plane: on a slope
+PASS plane: a normal of any length
+PASS plane: from below
+PASS plane: behind
+PASS plane: from on it
+PASS plane: along it
+PASS triangle: ahead
+PASS triangle: from its other side
+PASS triangle: slanted
+PASS triangle: past the first edge
+PASS triangle: past the second edge
+PASS triangle: past the third edge
+PASS triangle: past a corner
+PASS triangle: its corner
+PASS triangle: its second corner
+PASS triangle: from on it
+PASS triangle: its far side
+PASS triangle: behind
+PASS triangle: along it
+PASS triangle: no area
+PASS short: a ray
+PASS slanted: sphere
+PASS slanted: sphere, past its edge
+PASS slanted: plane
+PASS slanted: triangle
+PASS slanted: triangle, past the first side
+PASS slanted: triangle, past the second side
+PASS slanted: triangle, past the third side
+PASS slanted: box, in by x
+PASS slanted: box, in by y
+PASS slanted: box, in by z
+PASS slanted: box, out by x
+PASS slanted: box, out by y
+PASS slanted: box, out by z
+PASS ease: 1 steps a second
+PASS ease: an angle in 1 steps
+PASS ease: 30 steps a second
+PASS ease: an angle in 30 steps
+PASS ease: 60 steps a second
+PASS ease: an angle in 60 steps
+PASS ease: 144 steps a second
+PASS ease: an angle in 144 steps
+PASS ease: one step
+PASS ease: one step of an angle
+PASS ease: no time
+PASS ease: time that runs back
+PASS ease: a rate below 0
+PASS ease: time and rate both below 0
+PASS ease: no time, over a wide gap, exactly
+PASS ease: a long time
+PASS ease: an angle up through a turn
+PASS ease: an angle down through 0
+PASS ease: an angle in another turn
+PASS ease: an angle, no time
+PASS smoothstep: before
+PASS smoothstep: a quarter
+PASS smoothstep: half
+PASS smoothstep: after
+PASS smoothstep: downward
+PASS smoothstep: below equal edges
+PASS smoothstep: on equal edges
+PASS held: one sphere
+PASS held: four spheres
+PASS held: an inverse
+PASS held: a ray
+PASS held: a sphere
+PASS held: a box
+PASS held: a plane
+PASS held: a triangle
+PASS held: quaternions
+all passed

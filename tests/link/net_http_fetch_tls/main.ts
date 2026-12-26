@@ -15,63 +15,19 @@
 // whether connection N ended with the client's close_notify, `/head` echoes
 // the whole request head and `/connect-head` the proxy's last CONNECT head.
 // A CONNECT from proxy user `alert` is answered with the 200 and a fatal
-// alert in one segment, and nothing after.
+// alert in one segment, and nothing after. A fifth server speaks only
+// HTTP/2 (`h2-site.ts`), and `h2.ts` has the checks against it.
 
 import { HTTP_E_CERTIFICATE, HTTP_E_READ_TIMEOUT, HTTP_E_REDIRECT_REFUSED, HTTP_E_TLS, FetchSyncClient, HttpOptions, HttpRequest, HttpResponse, fetchSync } from "nish/net/fetch";
 import { netClose, netLocalPort, tcpListen } from "nish:net";
 import { spawn } from "nish:process";
 import { writeFileSync } from "nish:fs";
-import { PkiRoots, pkiLoadRoots } from "nish/crypto/pki-roots";
-import { sha256 } from "nish/crypto/sha256";
 import { strangerRootPem, trustedRootPem } from "./certs";
+import { bodyOf, conn, fails, get, rootKey, trusting } from "./client";
+import { runH2 } from "./h2";
 import { Servers, Site, Tally, parsePort, selfPath } from "./servers";
 
-const get = (url: string): HttpRequest => new HttpRequest("GET", url);
-
-/** The whole body of `res`, or "<null>" when it is null or the read failed. */
-const bodyOf = (res: HttpResponse | null): string => {
-  if (res === null) {
-    return "<null>";
-  }
-  const b: u8[] | null = res.body.readAll(65536);
-  return b !== null ? String.fromBytes(b, 0, toI32(b.length)) : "<null>";
-};
-
-const conn = (res: HttpResponse | null): string => {
-  if (res === null) {
-    return "none";
-  }
-  const v: string | null = res.header("X-Conn");
-  return v !== null ? v : "none";
-};
-
-const fails = (client: FetchSyncClient, res: HttpResponse | null, code: i32): boolean => {
-  if (res !== null || client.error !== code) {
-    console.log(`  got ${res !== null ? `status ${res.status}` : "null"}, error ${client.error}: ${client.errorText}`);
-    return false;
-  }
-  return true;
-};
-
-
-/** The SHA-256 of the subjectPublicKeyInfo of the first root in `pem`, or no bytes. */
-const rootKey = (pem: string): u8[] => {
-  const roots: PkiRoots = pkiLoadRoots(pem, [], []);
-  return toI32(roots.roots.length) > 0 ? sha256(roots.roots[0].spki) : [];
-};
-
-/** Options trusting the roots in `pem`, with no proxy from the environment. */
-const trusting = (pem: string): HttpOptions => {
-  const options: HttpOptions = new HttpOptions();
-  options.useEnvProxy = false;
-  options.rootsPemPath = pem;
-  options.connectTimeoutMs = 5000;
-  options.readTimeoutMs = 5000;
-  options.totalTimeoutMs = 20000;
-  return options;
-};
-
-const runClient = (ports: i32[], proxy: i32, trusted: string, stranger: string, missing: string): i32 => {
+const runClient = (ports: i32[], proxy: i32, trusted: string, stranger: string, missing: string, h2: i32): i32 => {
   const t: Tally = new Tally();
   const good: string = `https://localhost:${ports[0]}`;
   const options: HttpOptions = trusting(trusted);
@@ -229,15 +185,17 @@ const runClient = (ports: i32[], proxy: i32, trusted: string, stranger: string, 
   alerting2.setProxies("", `http://alert:x@127.0.0.1:${proxy}`, "");
   t.check(fails(alerting2, alerting2.fetch(get(`${good}/never`)), HTTP_E_TLS), "an alert the proxy sends in the same segment as its 200 is read by TLS, not lost");
 
+  runH2(t, h2, ports[0], proxy, trusted, stranger);
+
   console.log(`http fetch tls: ${t.passed} passed, ${t.failed} failed, 0 skipped`);
   return t.failed;
 };
 
 export const main = (): i32 => {
   const argv: string[] = process.argv;
-  if (toI32(argv.length) >= 10 && argv[1] === "client") {
+  if (toI32(argv.length) >= 11 && argv[1] === "client") {
     const ports: i32[] = [parsePort(argv[2]), parsePort(argv[3]), parsePort(argv[4]), parsePort(argv[5])];
-    return runClient(ports, parsePort(argv[6]), argv[7], argv[8], argv[9]);
+    return runClient(ports, parsePort(argv[6]), argv[7], argv[8], argv[9], parsePort(argv[10]));
   }
   const self: string = selfPath();
   const trusted: string = `${self}.roots.pem`;
@@ -250,7 +208,7 @@ export const main = (): i32 => {
   }
   const servers: Servers = new Servers();
   const s: Site[] = servers.sites;
-  const pid: i32 = spawn([self, "client", `${s[0].port}`, `${s[1].port}`, `${s[2].port}`, `${s[3].port}`, `${servers.proxyPort}`, trusted, stranger, `${self}.missing.pem`]);
+  const pid: i32 = spawn([self, "client", `${s[0].port}`, `${s[1].port}`, `${s[2].port}`, `${s[3].port}`, `${servers.proxyPort}`, trusted, stranger, `${self}.missing.pem`, `${servers.h2.port}`]);
   if (pid <= 0) {
     console.log("FAIL  the client could not be started");
     return 1;

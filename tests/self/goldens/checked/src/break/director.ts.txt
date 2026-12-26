@@ -2600,9 +2600,9 @@ import resolutionChoice from "./menu" -> function @resolutionChoice
 import stepBreakMenu from "./menu" -> function @stepBreakMenu
 import tapBreakMenu from "./menu" -> function @tapBreakMenu
 unsafe import 58:10 wrappingAdd from "nish:unsafe"
-unsafe call 433:13 wrappingAdd (node 1416)
-unsafe call 435:32 wrappingAdd (node 1437)
-unsafe call 442:43 wrappingAdd (node 1483)
+unsafe call 432:13 wrappingAdd (node 1411)
+unsafe call 434:32 wrappingAdd (node 1432)
+unsafe call 441:43 wrappingAdd (node 1478)
 const DIRECTOR_TOAST_STEPS: i32 = 240
 const DIRECTOR_ROW_STATS: i32 = 5
 const DIRECTOR_ROW_SOUND: i32 = 6
@@ -2646,10 +2646,10 @@ struct BreakDirector (class) size=136 align=8 exported
 function clockPassed(now: i64, since: i64, settle: boolean): boolean -> @clockPassed [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function BreakDirector.constructor(this: BreakDirector, seed: i64, settings: BreakSettings, help: string, terminal: boolean): void -> @BreakDirector.constructor [exported constructor]
+function BreakDirector.constructor(this: BreakDirector, seed: i64, settings: BreakSettings, terminal: boolean): void -> @BreakDirector.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:5
-  escaping: help seed settings terminal
+  escaping: seed settings terminal
   calls: BreakSettings.constructor View.constructor newBreakGame newBreakIntro newBreakMenuWith nish_alloc_struct
   pointer this: size=136 writesThrough=true captured=false
   pointer settings: size=20 writesThrough=true captured=true passedTo=newBreakMenuWith#2

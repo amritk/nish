@@ -197,7 +197,8 @@ const INPUTS = {
 /**
  * The inputs a fixture's functions are ever given, where that is narrower than
  * their types, keyed by fixture and then by every function it times. `limbs`
- * narrows each secret `i64[]` to signed limbs of magnitude below 2^limbs, and
+ * narrows each secret `i64[]` to signed limbs of magnitude below 2^limbs,
+ * `words` narrows each secret `u64[]` to unsigned limbs below 2^words, and
  * `scalar` masks each secret scalar other than a `boolean`. Out of its domain a
  * function runs on values its module never makes, and a difference there says
  * nothing about the module: CT-13 in docs/security/ct-verification.md is the
@@ -226,19 +227,43 @@ const DOMAINS = {
     fieldEncodeInto: { limbs: 26 },
     ladderLoopScratch: { limbs: 26 },
     ladderLoopToTopBit: { limbs: 26 },
+    // The five-limb field, in unsigned limbs. `f25519Mul51`, `f25519Square51` and
+    // `f25519MulSmall51` are handed the sum or biased difference of two reduced
+    // elements, below 2^53 (`f25519Add51`, `f25519Sub51`).
+    fieldMul51: { words: 53 },
+    fieldSquare51: { words: 53 },
+    fieldMulSmall51: { words: 53 },
+    // The rest are handed what a multiply or the decoder leaves, below 2^51.
+    fieldAdd51: { words: 51 },
+    fieldSub51: { words: 51 },
+    fieldSwap51: { words: 51, scalar: 1 },
+    fieldDecode51: { words: 51 },
+    fieldEncode51: { words: 51 },
+    fieldLadderStep51Scratch: { words: 51, scalar: 1 },
+    fieldSquareTimes51: { words: 51 },
+    fieldInvert51Scratch: { words: 51 },
+    fieldLadderLoop51Scratch: { words: 51 },
   },
 }
 
 /**
  * The `prepare` lines that fill an array's buffer for class `cls`, class 0
- * with the word `fixed`, and, given `bits`, narrow it to signed limbs below
- * 2^bits. A fixture's function and a domain's control both build their lines
- * here, from one buffer name, so the narrowing a control is timed through is
- * the one the fixture gets.
+ * with the word `fixed`, and narrow it as `narrow` says: `{ limbs }` to signed
+ * limbs below 2^limbs, `{ words }` to unsigned ones below 2^words, and nothing
+ * for `undefined`. A fixture's function and a domain's control both build their
+ * lines here, from one buffer name, so the narrowing a control is timed through
+ * is the one the fixture gets.
  */
-const fillArray = (buffer, bytes, cls, fixed, bits) => [
+const fillArray = (buffer, bytes, cls, fixed, narrow) => [
   `  ct_fill(${buffer}, ${bytes}, ${cls}, ${fixed});`,
-  ...(bits === undefined ? [] : [`  ct_signed_limbs((int64_t *)${buffer}, ${ELEMENTS}, ${bits});`]),
+  ...(narrow?.limbs === undefined
+    ? []
+    : [`  ct_signed_limbs((int64_t *)${buffer}, ${ELEMENTS}, ${narrow.limbs});`]),
+  ...(narrow?.words === undefined
+    ? []
+    : [
+        `  for (int i = 0; i < ${ELEMENTS}; i++) ((uint64_t *)${buffer})[i] &= (UINT64_C(1) << ${narrow.words}) - 1;`,
+      ]),
 ]
 
 /**
@@ -254,7 +279,7 @@ const fillScalar = (variable, cls, fixed, mask) => [
 ]
 
 /**
- * The C that times a domain's own controls: for each limb width and each scalar
+ * The C that times a domain's own controls: for each limb or word width and each scalar
  * mask the domain uses, a buffer or scalar filled and narrowed by `fillArray`
  * or `fillScalar`, as the fixture's are, and handed to a leak in `dudect.c`.
  * A narrowing that erased the secret (`ct_signed_limbs`, or a bound or mask in
@@ -268,19 +293,22 @@ const domainControls = (domain, first) => {
   const table = []
   const names = []
   const entries = Object.values(domain)
-  const widths = [...new Set(entries.map((e) => e.limbs).filter((b) => b !== undefined))]
+  const widths = ["limbs", "words"].flatMap((kind) =>
+    [...new Set(entries.map((e) => e[kind]).filter((b) => b !== undefined))].map((bits) => ({ [kind]: bits }))
+  )
   const masks = [...new Set(entries.map((e) => e.scalar).filter((m) => m !== undefined))]
-  for (const [k, bits] of widths.entries()) {
+  for (const [k, narrow] of widths.entries()) {
     const n = `k${first + k}`
     lines.push(
       `static _Alignas(16) unsigned char ${n}_d[${ELEMENTS * 8}];`,
       `static void ${n}_prepare(int c) {`,
-      ...fillArray(`${n}_d`, ELEMENTS * 8, "c", "0", bits),
+      ...fillArray(`${n}_d`, ELEMENTS * 8, "c", "0", narrow),
       "}",
       `static void ${n}_call(void) { sink = (uint64_t)ct_first_nonzero((const int64_t *)${n}_d, ${ELEMENTS}); }`,
       ""
     )
-    names.push(`domain control: limbs below 2^${bits}`)
+    const [kind, bits] = Object.entries(narrow)[0]
+    names.push(`domain control: ${kind} below 2^${bits}`)
     table.push(`  { "${names.at(-1)}", ${n}_prepare, ${n}_call },`)
   }
   for (const [k, mask] of masks.entries()) {
@@ -508,6 +536,7 @@ const driverFor = (specs, domain, runFixed, inputs) => {
     }
     // Each narrowing an entry gives must meet a secret it narrows, or the entry says more than is timed.
     let usedLimbs = false
+    let usedWords = false
     let usedScalar = false
     for (const [i, type] of spec.types.entries()) {
       const secret = spec.secretArgs.includes(i)
@@ -523,12 +552,14 @@ const driverFor = (specs, domain, runFixed, inputs) => {
         const filled = secret || spec.contents
         // Every byte is in a module's domain (a scalar, a u in X25519), so a `u8[]` is never narrowed.
         const narrowed = entry !== undefined && filled && type !== "u8[]"
-        if (narrowed && (type !== "i64[]" || entry.limbs === undefined)) {
-          return { error: `the domain of ${spec.name} gives no limbs for its secret ${type}` }
+        const kind = { "i64[]": "limbs", "u64[]": "words" }[type]
+        if (narrowed && (kind === undefined || entry[kind] === undefined)) {
+          return { error: `the domain of ${spec.name} gives no ${kind ?? "limbs"} for its secret ${type}` }
         }
         const [klass, word] = filled ? ["c", fixed] : ["0", "0"]
-        fills.push(...fillArray(buffer, bytes, klass, word, narrowed ? entry.limbs : undefined))
-        usedLimbs ||= narrowed
+        fills.push(...fillArray(buffer, bytes, klass, word, narrowed ? { [kind]: entry[kind] } : undefined))
+        usedLimbs ||= narrowed && kind === "limbs"
+        usedWords ||= narrowed && kind === "words"
         params.push(["ct_array *", `&f${n}_a${i}`])
       } else {
         const scalar = C_TYPES[type]
@@ -553,7 +584,9 @@ const driverFor = (specs, domain, runFixed, inputs) => {
     }
     if (
       entry !== undefined &&
-      ((entry.limbs !== undefined && !usedLimbs) || (entry.scalar !== undefined && !usedScalar))
+      ((entry.limbs !== undefined && !usedLimbs) ||
+        (entry.words !== undefined && !usedWords) ||
+        (entry.scalar !== undefined && !usedScalar))
     ) {
       return { error: `the domain of ${spec.name} narrows a secret it does not take` }
     }

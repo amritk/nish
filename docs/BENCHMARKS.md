@@ -9313,6 +9313,82 @@ bench's did. It copies one byte past the caller's window before writing the
 content type over it. The `withCapacity` side would leave plaintext, not
 zeroes, in the output if the cipher ever returned without writing.
 
+<!-- mul-high-curve:begin -->
+
+## X25519 on five 51-bit limbs (WP41 S2)
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged.
+
+`std/crypto/x25519.ts` runs its ladder on five 51-bit limbs where the wide
+multiply is one instruction (x86-64 and AArch64), and on the ten 26- and 25-bit
+limbs it had before everywhere else. [The design note](https://github.com/amritk/nish/blob/main/docs/wp41-mul-high.md#s2-x25519-on-five-51-bit-limbs)
+says how. The base is `e669202c`, S2 is that commit with this change, and the
+copy is a byte-identical copy of the base's binary.
+
+Microseconds per operation, median (min–max), over 12 interleaved rounds in
+rotated order, on an Intel(R) Xeon(R) Processor @ 2.30GHz with 4 CPUs, clang
+18.1.3, `--profile speed`, one pinned CPU, 4,000 operations a run. The two runs
+are separate. Every side printed the same checksum. A ratio above 1 is faster
+than the base:
+
+| Run | Workload | Base | Copy | S2 | Copy, ratio | S2, ratio | S2, ratio of minimums |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | x25519 | 83.32 µs (79.77 µs–89.62 µs) | 81.35 µs (79.78 µs–102.11 µs) | 34.38 µs (33.83 µs–36.36 µs) | 1.024x | 2.424x | 2.358x |
+| 1 | x25519-base | 80.78 µs (80.12 µs–92.06 µs) | 80.98 µs (79.73 µs–156.70 µs) | 34.37 µs (33.99 µs–69.83 µs) | 0.998x | 2.350x | 2.357x |
+| 2 | x25519 | 81.27 µs (80.26 µs–140.37 µs) | 82.08 µs (80.13 µs–130.03 µs) | 34.27 µs (33.95 µs–38.82 µs) | 0.990x | 2.371x | 2.364x |
+| 2 | x25519-base | 81.32 µs (79.71 µs–82.40 µs) | 80.69 µs (79.60 µs–97.13 µs) | 34.47 µs (33.89 µs–37.78 µs) | 1.008x | 2.359x | 2.352x |
+
+At the median that is 12,002 to 29,090 op/s for `x25519` in the first run and
+12,305 to 29,178 in the second.
+
+On wasm32 (`--profile wasi`, Node 22.24.0's WASI, 1,000 operations a run, 12
+rounds) nothing changed. The bench's module is the same 176,734 bytes on both
+sides, so the differences below are the machine's noise:
+
+| Workload, wasm32 | Base | Copy | S2 | Copy, ratio | S2, ratio | S2, ratio of minimums |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| x25519 | 333.94 µs (328.91 µs–600.09 µs) | 336.51 µs (328.71 µs–610.46 µs) | 358.10 µs (328.50 µs–630.82 µs) | 0.992x | 0.933x | 1.001x |
+| x25519-base | 406.94 µs (333.30 µs–627.52 µs) | 364.17 µs (331.48 µs–631.15 µs) | 366.18 µs (339.63 µs–641.76 µs) | 1.117x | 1.111x | 0.981x |
+
+Code size, of a program that makes one `x25519` call:
+
+| An x25519 caller | Base | S2 |
+| --- | ---: | ---: |
+| native `.text`, `--profile speed` | 20,850 B | 13,186 B |
+| native `.text`, `--profile size` | 10,261 B | 9,594 B |
+| wasm32 module, `--profile wasi` | 20,027 B | 20,027 B, the same bytes |
+
+Each side builds the bench from its own tree with its own `build/nish`:
+
+```
+export WASI_SYSROOT=/usr
+build/nish bench/crypto/curves/main.ts -o curves/ --link curves.app --profile speed --allow-panics
+build/nish bench/crypto/curves/main.ts -o curvesw/ --link curves.wasm --profile wasi --allow-panics
+taskset -c 2 ./curves.app x25519 32 4000                      # then x25519-base
+node examples/wasi-host.mjs curves.wasm x25519 32 1000        # then x25519-base
+```
+
+Against the other languages, `node bench/crypto/run.mjs --only
+x25519,x25519-base` at `fb17381ce` on the same CPU model (11 rounds, OpenSSL 3.0.13, Go 1.27.5,
+rustc 1.97.0) reads, in op/s at the median:
+
+| Workload | Nish | Nish portable | OpenSSL | OpenSSL portable | Go | Go purego | Rust | Node | Band |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| x25519 | 23,703 | 21,971 | 27,854 | 22,811 | 24,473 | 21,061 | 18,816 | 23,511 | ±10.1% |
+| x25519-base | 28,504 | 24,074 | 28,679 | — | 24,327 | 15,759 | 53,023 | 13,069 | ±13.4% |
+
+For `x25519`, Nish portable is within the band of OpenSSL's portable build, the
+fastest portable twin (1.038x). For `x25519-base` it takes 0.655x the time of Go
+purego's. OpenSSL has no portable `x25519-base`: it runs the same C whatever the
+mask. Rust's `x25519-base` reads a precomputed table, which Nish does not have,
+and is 1.860x ahead here. An earlier run of the same command, whose commit was
+not recorded, read 3.547x with a band of ±21.2%, so the lead is real and its size
+is not settled. The table in
+[Crypto against other languages](#crypto-against-other-languages) is from before
+this change and is left as it was recorded.
+
+<!-- mul-high-curve:end -->
+
 ## WP92 S6: flexbox layout of 10,000 nodes
 
 `bench/ui-layout` lays out one page of exactly 10,000 nodes with
@@ -9939,3 +10015,148 @@ index ac81ef5ea..152f53a05 100644
 ```
 
 </details>
+
+## WP112 S1: what each part of `nish/sound/parts` costs a sample
+
+`bench/sound-parts.ts` with any argument prints what each part of
+[`nish/sound/parts`](guide/using-nish/game-sound.md) costs in nanoseconds a
+sample, over 20,000 blocks of 128:
+
+```sh
+nish bench/sound-parts.ts --profile speed --allow-panics --link /tmp/sound-parts
+cp /tmp/sound-parts /tmp/sound-parts-copy
+taskset -c 2 /tmp/sound-parts time        # one round of one side
+```
+
+The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 threads, `taskset -c 2`, 7
+interleaved rounds after one that was thrown away. The second side is a
+byte-identical copy of the first, so A-vs-A is the gap between two medians of
+the same code. The bench code is the squash commit on `main` that adds this
+section, on top of `main` at `13b6352d5`.
+
+| part | median, ns a sample | spread | copy, median | copy, spread | A-vs-A |
+| --- | ---: | --- | ---: | --- | ---: |
+| `Sine.fill` | 3.89 | 3.84 to 4.10 | 3.94 | 3.77 to 4.19 | +1.3 % |
+| `Wave.saw` | 4.01 | 3.97 to 4.28 | 4.03 | 3.95 to 4.31 | +0.6 % |
+| `Wave.square` | 4.68 | 4.40 to 4.94 | 4.69 | 4.51 to 4.71 | +0.2 % |
+| `Wave.triangle` | 5.61 | 5.44 to 5.78 | 5.51 | 5.35 to 5.72 | -1.6 % |
+| `Fm.fill` | 11.11 | 10.66 to 11.46 | 11.25 | 10.85 to 11.52 | +1.3 % |
+| `Noise.white` | 2.18 | 2.13 to 2.45 | 2.22 | 2.16 to 2.24 | +1.6 % |
+| `Noise.pink` | 4.44 | 4.39 to 4.63 | 4.46 | 4.31 to 4.53 | +0.4 % |
+| `Noise.brown` | 4.21 | 4.01 to 4.45 | 4.14 | 4.01 to 4.25 | -1.7 % |
+| `Noise.crackle` | 2.64 | 2.54 to 2.84 | 2.62 | 2.54 to 2.82 | -0.7 % |
+| `Adsr.fill` | 3.99 | 3.83 to 4.27 | 3.97 | 3.93 to 4.09 | -0.6 % |
+| `Decay.fill` | 4.44 | 4.35 to 4.65 | 4.50 | 4.28 to 4.65 | +1.3 % |
+| `Blast.fill` | 4.46 | 4.29 to 4.69 | 4.42 | 4.28 to 4.58 | -0.7 % |
+| `Filter.run, held` | 3.95 | 3.84 to 4.16 | 4.09 | 3.82 to 4.14 | +3.6 % |
+| `Filter.run, moving` | 4.35 | 4.10 to 4.59 | 4.28 | 4.24 to 4.45 | -1.6 % |
+| `Modes.fill, 8 modes` | 6.56 | 6.48 to 6.67 | 6.54 | 6.31 to 6.72 | -0.3 % |
+| `Delay.run` | 9.39 | 9.14 to 9.46 | 9.11 | 9.07 to 9.42 | -2.9 % |
+| `Pluck.fill` | 6.18 | 5.98 to 6.27 | 6.16 | 5.98 to 6.36 | -0.4 % |
+| `resample` | 8.03 | 7.79 to 8.17 | 7.99 | 7.59 to 8.18 | -0.4 % |
+| `mixInto` | 0.62 | 0.60 to 0.63 | 0.62 | 0.60 to 0.62 | +0.6 % |
+| `multiplyInto` | 0.36 | 0.32 to 0.38 | 0.35 | 0.32 to 0.53 | -3.0 % |
+| `fade` | 0.40 | 0.39 to 0.40 | 0.40 | 0.38 to 0.46 | +1.4 % |
+| `softClip` | 0.56 | 0.54 to 0.77 | 0.55 | 0.54 to 0.56 | -1.2 % |
+| `normalise` | 1.31 | 1.30 to 1.52 | 1.30 | 1.26 to 1.31 | -0.7 % |
+
+Every figure includes reading a few samples of the block back, which keeps the
+work from being optimised away. `Filter.run`, `Delay.run`, `multiplyInto`, `fade`,
+`softClip` and `normalise` also include copying a block of noise in for them to
+change, and `mixInto` includes clearing the block it adds to. So the last five
+rows are upper bounds on small loops, not the loops alone. Each note is let go
+half-way, so the `Adsr.fill` row covers its release and the silence after it.
+
+At 48,000 samples a second, 1 ns a sample is 0.0048 % of one core. The
+dearest row, `Fm.fill`, is 0.053 % of one core of this machine for as long as it
+sounds.
+
+What the module adds to a linked program, built on the same machine. These
+programs are not in the repository. Each has one function that makes a block of
+128 samples and returns their sum, which `main` prints; the wasm build exports
+the function and has no `main`. The block comes from:
+
+- no sound: `out.fill(0.25)`.
+- one `Sine`: `new Sine(48000).fill(out, 440.0)`.
+- every part: the `Rack` of `bench/sound-parts.ts`, struck once, with `run` and
+  `check` called once for each part and the checks summed.
+
+The native files are `nish <program> --profile speed --allow-panics --link`, and
+the same with `size`. The wasm files are `nish <program> --target wasm32
+--profile size --allow-panics -o <dir>/`, then `scripts/build.sh <dir>/*.ll
+runtime/runtime-wasm.c --profile wasm-host`, without `wasm-opt`:
+
+| program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
+| --- | ---: | ---: | ---: |
+| no sound | 19,048 | 18,808 | 1,315 |
+| one `Sine` | 19,200 | 19,088 | 3,726 |
+| every part | 42,448 | 40,256 | 21,761 |
+
+These are file sizes, which are exact and have no band. The first row's three
+files are byte for byte what the compiler at `13b6352d5` builds, before the
+module existed.
+
+## WP112 S6: what a footstep, an impact and an effect cost
+
+`bench/sound-foley.ts` with any argument prints what each kind of sound in
+[`nish/sound/foley` and `nish/sound/effects`](guide/using-nish/game-sound.md#footsteps)
+costs in nanoseconds a sample. Each kind is made with 100 seeds of every
+surface, material or named effect it has, and the dearest of those is printed
+beside the whole:
+
+```sh
+nish bench/sound-foley.ts --profile speed --allow-panics --link /tmp/sound-foley
+cp /tmp/sound-foley /tmp/sound-foley-copy
+taskset -c 2 /tmp/sound-foley time        # one round of one side
+```
+
+The run: Intel(R) Xeon(R) Processor @ 2.80GHz, 4 CPUs, `taskset -c 2`, 7
+interleaved rounds after one that was thrown away. The second side is a
+byte-identical copy of the first, so A-vs-A is the gap between two medians of
+the same code. The bench code is the squash commit on `main` that adds this
+section, on top of `main` at `809ad1d7`.
+
+| part | median, ns a sample | spread | copy, median | copy, spread | A-vs-A |
+| --- | ---: | --- | ---: | --- | ---: |
+| `footstep`, every surface | 12.12 | 12.07 to 12.48 | 12.10 | 12.08 to 12.17 | -0.2 % |
+| `footstep`, dearest: water | 30.95 | 30.82 to 34.48 | 30.93 | 30.85 to 31.31 | -0.1 % |
+| `impact`, every material | 7.92 | 7.89 to 7.95 | 7.92 | 7.87 to 7.95 | +0.1 % |
+| `impact`, dearest: wood | 8.59 | 8.54 to 8.79 | 8.70 | 8.55 to 8.89 | +1.3 % |
+| `scrape`, every material | 30.54 | 30.35 to 30.64 | 30.50 | 30.34 to 30.54 | -0.1 % |
+| `scrape`, dearest | 31.45 | 31.23 to 31.66 | 31.38 | 31.18 to 31.55 | -0.2 % |
+| `shatter`, every material | 14.10 | 14.02 to 14.17 | 14.09 | 14.04 to 14.11 | -0.0 % |
+| `shatter`, dearest: metal | 22.20 | 22.04 to 22.37 | 22.12 | 21.97 to 22.22 | -0.4 % |
+| `Effect.render`, every effect | 23.18 | 23.04 to 23.33 | 23.27 | 23.10 to 23.55 | +0.4 % |
+| `Effect.render`, dearest: the knife | 49.71 | 49.28 to 50.31 | 49.71 | 49.32 to 50.02 | +0.0 % |
+
+Which material makes the dearest scrape changed from round to round, so that row
+names none.
+
+The budget is 2 ms for one second of impact at 48,000 samples a second, which is
+41.7 ns a sample. An impact takes 0.38 ms a second of sound, and a footstep on
+the dearest ground 1.49 ms. The knife, at 2.39 ms a second of sound, is the one
+row above that figure. It lasts about a fifth of a second, so making one takes
+about half a millisecond. All of this happens as a game loads: nothing here is
+called while a sound plays.
+
+What the modules add to a linked program, built the way
+[WP112 S1](#wp112-s1-what-each-part-of-nishsoundparts-costs-a-sample) built
+its own. These programs are not in the repository. Each has one function that
+makes a sound and returns the sum of its samples, which `main` prints; the wasm
+build exports the function and has no `main`. The sound comes from:
+
+- no sound: `out.fill(0.25)` over a block of 128.
+- one footstep: `footstep(48000, Surface.Gravel, Gait.Walk, 80.0, 1)`.
+- one impact: `impact(48000, Material.Metal, 0.4, 0.8, 1)`.
+- one effect: `new Effect(Start.Laser).render(48000, 1)`.
+
+| program | native, `--profile speed`, bytes | native, `--profile size`, bytes | wasm, `--profile wasm-host`, bytes |
+| --- | ---: | ---: | ---: |
+| no sound | 19,048 | 18,808 | 1,313 |
+| one footstep | 26,224 | 24,832 | 19,075 |
+| one impact | 29,784 | 28,200 | 17,218 |
+| one effect | 55,768 | 52,712 | 32,943 |
+
+These are file sizes, which are exact and have no band. The first row's three
+files are byte for byte what the compiler at `da1c44416` builds, before the
+modules existed.

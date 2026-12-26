@@ -566,6 +566,19 @@ package.
 Fixtures from Taffy at 6552ae5 (https://github.com/DioxusLabs/taffy). Copyright (c) 2018 Visly Inc., (c) 2026 Taffy Authors. Used under the MIT License; see tests/cases/LICENSE-taffy.
 ```
 
+### `tests/fonts/LICENSE-roboto`
+
+[Roboto](https://github.com/googlefonts/roboto) Regular, version 2.137,
+Copyright 2011 Google Inc., under the Apache License, Version 2.0. The licence
+text and the font come from the `roboto-fontface` npm package at 0.10.0. The
+file here is modified: it is cut to 116 glyphs, its hinting is removed, and its
+name table says so. [`tests/fonts/README.md`](tests/fonts/README.md) has the
+steps. The font tests and the fuzz corpus read it, and it ships in no package.
+
+```notice
+Roboto Regular 2.137 (https://github.com/googlefonts/roboto). Copyright 2011 Google Inc. Modified: cut to 116 glyphs, with the hinting removed. Used under the Apache License, Version 2.0; see tests/fonts/LICENSE-roboto.
+```
+
 ### `tests/json-suite/LICENSE-jsontestsuite`
 
 [JSONTestSuite](https://github.com/nst/JSONTestSuite)'s parsing corpus,
@@ -931,6 +944,7 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/cases/ui_layout_measure/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 27 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_mixed/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 35 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_sizes/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 49 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/fonts/roboto-subset.ttf` | Roboto Regular 2.137, `Roboto-Regular`: cut to 116 glyphs, with the hinting removed | Apache-2.0 | `tests/fonts/LICENSE-roboto` |
 | `playground/llvm/build.sh` | YoWASP/clang `build.sh` at `944dd7c`, with the changes its header lists | Apache-2.0 | `playground/llvm/LICENSE-yowasp-clang.txt` |
 
 ## IETF RFCs
@@ -943,7 +957,7 @@ not the IETF Trust's: see [RFC 1950 and RFC 1952](#rfc-1950-and-rfc-1952).
 `rfcs/rfc6455.txt`, `rfcs/rfc6979.txt`, `rfcs/rfc7578.txt`, `rfcs/rfc7677.txt`,
 `rfcs/rfc7748.txt`, `rfcs/rfc7914.txt`, `rfcs/rfc8017.txt`,
 `rfcs/rfc8032.txt`, `rfcs/rfc8439.txt`, `rfcs/rfc8446.txt`,
-`rfcs/rfc9001.txt` and `rfcs/rfc9636.txt` are complete,
+`rfcs/rfc9001.txt`, `rfcs/rfc9636.txt` and `rfcs/rfc9881.txt` are complete,
 unmodified copies of the RFC Editor's plain-text publications, byte-identical
 to <https://www.rfc-editor.org/rfc/rfc2046.txt>,
 <https://www.rfc-editor.org/rfc/rfc4231.txt>,
@@ -961,14 +975,30 @@ to <https://www.rfc-editor.org/rfc/rfc2046.txt>,
 <https://www.rfc-editor.org/rfc/rfc8032.txt>,
 <https://www.rfc-editor.org/rfc/rfc8439.txt>,
 <https://www.rfc-editor.org/rfc/rfc8446.txt>,
-<https://www.rfc-editor.org/rfc/rfc9001.txt> and
-<https://www.rfc-editor.org/rfc/rfc9636.txt>, with their copyright notices,
+<https://www.rfc-editor.org/rfc/rfc9001.txt>,
+<https://www.rfc-editor.org/rfc/rfc9636.txt> and
+<https://www.rfc-editor.org/rfc/rfc9881.txt>, with their copyright notices,
 legends and authors' addresses intact. vector's `spec check` reads them, and
 every contract in `contracts/` records the SHA-256 of the RFC it was checked
 against, so a modified copy is caught.
 
 `rfcs/rfc3986.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc3986.txt>, notices intact.
+
+`rfcs/rfc6901.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc6901.txt>, notices intact.
+
+`rfcs/rfc9000.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc9000.txt>, notices intact.
+
+`rfcs/rfc9110.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc9110.txt>, notices intact.
+
+`rfcs/rfc9964.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc9964.txt>, notices intact.
+
+`rfcs/rfc3629.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc3629.txt>, notices intact.
 
 | RFC | Title | Stream | Copyright |
 | --- | --- | --- | --- |
@@ -990,7 +1020,13 @@ against, so a modified copy is caught.
 | 8446 | The Transport Layer Security (TLS) Protocol Version 1.3 | IETF | © 2018 IETF Trust and the persons identified as the document authors |
 | 9001 | Using TLS to Secure QUIC | IETF | © 2021 IETF Trust and the persons identified as the document authors |
 | 9636 | The Time Zone Information Format (TZif) | IETF | © 2024 IETF Trust and the persons identified as the document authors |
+| 9881 | Internet X.509 Public Key Infrastructure -- Algorithm Identifiers for the Module-Lattice-Based Digital Signature Algorithm (ML-DSA) | IETF | © 2025 IETF Trust and the persons identified as the document authors |
 | 3986 | Uniform Resource Identifier (URI): Generic Syntax | IETF | © The Internet Society (2005) |
+| 6901 | JavaScript Object Notation (JSON) Pointer | IETF | © 2013 IETF Trust and the persons identified as the document authors |
+| 9000 | QUIC: A UDP-Based Multiplexed and Secure Transport | IETF | © 2021 IETF Trust and the persons identified as the document authors |
+| 9110 | HTTP Semantics | IETF | © 2022 IETF Trust and the persons identified as the document authors |
+| 9964 | ML-DSA for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE) | IETF | © 2026 IETF Trust and the persons identified as the document authors |
+| 3629 | UTF-8, a transformation format of ISO 10646 | IETF | © The Internet Society (2003) |
 
 They are redistributed under BCP 78 and the IETF Trust's Legal Provisions
 Relating to IETF Documents (<https://trustee.ietf.org/license-info>), §3.c.i:
@@ -1025,16 +1061,30 @@ grant may not apply (§8); their excerpts rely on §3.c.iii alone, as do those o
 RFC 3986, 4231 and 4648, which were published before the IETF Trust's Legal
 Provisions and carry The Internet Society's notice, and of RFC 2046, published
 before them with no copyright notice. These portions are derived from IETF
-RFC 2046, 3986, 4231, 4648, 5802, 5869, 6234, 6455, 6979, 7578, 7677, 7748,
-7914, 8017, 8032, 8439, 8446, 9001 and 9636; please reproduce this note if
-possible.
+RFC 2046, 3986, 4231, 4648, 5802, 5869, 6234, 6455, 6901, 6979, 7578, 7677,
+7748, 7914, 8017, 8032, 8439, 8446, 9001, 9110, 9636, 9881 and 9964; please
+reproduce this note if possible.
 
-`.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9636}.xml` are the `<reference>`
+Portions of the QUIC varint contract, spec and test are likewise derived from
+IETF RFC 9000; please reproduce this note if possible.
+
+Portions of the WebSocket UTF-8 contract, spec and test are likewise derived
+from IETF RFC 3629; please reproduce this note if possible. Like RFC 3986, 4231
+and 4648, it was published before the IETF Trust's Legal Provisions and carries
+The Internet Society's notice, so its excerpts rely on §3.c.iii alone.
+
+`.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6901,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9110,9636,9881,9964}.xml` are the `<reference>`
 elements kramdown-rfc fetched from the IETF BibXML Service
 (<https://bib.ietf.org/>), kept unedited so `scripts/build-spec.sh` builds
 offline; `specs/*.xml` embeds them in its back matter. Each is bibliographic
 metadata of the RFC it names and, where it reproduces that RFC's abstract, an
 excerpt under the Legal Provisions above.
+
+`.refcache/reference.RFC.9000.xml` is the same: the `<reference>` element for
+RFC 9000 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.3629.xml` is the same: the `<reference>` element for
+RFC 3629 from the IETF BibXML Service, kept unedited.
 
 ## Public-domain algorithms
 

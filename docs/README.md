@@ -87,7 +87,7 @@ An open package's work is its parent issue under the
 | [wp55-persistent-root.md](wp55-persistent-root.md) | Landed. An object graph a `wasm-host` module keeps between export calls, with memory bounded while the page calls it for hours: the options weighed, root storage, its checker rules, descriptors, `nish_root_keep` and the loader. |
 | [wp56-flat-memory-generators.md](wp56-flat-memory-generators.md) | Proposed, design accepted. Generators whose memory stays flat: why a program that writes thousands of files keeps every string it built, the shapes that already stay flat (a function per file, an arena block, a region per target), and `builder()` from `nish:string`, whose bytes live outside the arena on a stack the compiler releases at the exit of every scope that makes one, with a write handle to flush it, the benchmark and gates, and the stages. |
 | [wp57-module-scoped-names.md](wp57-module-scoped-names.md) | S1 and S3a to S3d built; S2 decided; S3e, renaming a class on import, not built. Module-scoped names: why a private function's name must be unique across the whole program (the emitted symbol, not lookup, which is already per module); a private function's or generic template's symbol qualified by its module path only when it would clash, so no IR moves (built); exported names that clash inside one package, which stay refused because an export is the C surface; and module-scoped class and interface names, where a private one is qualified the same way. |
-| [wp59-wasm-arena-memory.md](wp59-wasm-arena-memory.md) | Proposed, design only. The wasm arena in a second, unexported memory: what WH-10 leaves standing, every place the page or loader reads the module's memory today, why LLVM 18 can load and store only memory 0 (so the page's memory is the one added, after `wasm-ld`), module storage mirrored at the edges of a call, the copy each crossing costs, the engine table and Safari fallback, and four stages ending in the security record. |
+| [wp59-wasm-arena-memory.md](wp59-wasm-arena-memory.md) | Landed; two memories are the default of `--profile wasm-host` without `--threads`. The wasm arena in a second, unexported memory: what WH-10 left standing, every place the page or loader read the module's memory before it, why LLVM 18 can load and store only memory 0 (so the page's memory is the one added, after `wasm-ld`), module storage mirrored at the edges of a call, the copy each crossing costs, the engine table and Safari fallback, and four stages ending in the security record. |
 | [wp60-dyn-dispatch.md](wp60-dyn-dispatch.md) | Proposed, designed and measured. Dynamic dispatch over interfaces: `Dyn<I>` from `nish:dyn`, a class tag and a pointer (two registers in a local, one tagged word when stored) whose method call lowers to a per-place `switch` of direct calls (WP51's machinery with classes as members), measured against a hand `kind` switch, a discriminated union, a WP51 table and a vtable: on the surface stage 2 can write, 0.72x the hand program in geomean but 2.21x on a set of two chosen at random per call; stored, 1.11x (1.18x on arrays); the escape-join refusal with `this` as an argument; ships interface method signatures (stage 1) now, with stages 2 and 3 each gated on its own build's timing. |
 | [wp61-json-typed-checks.md](wp61-json-typed-checks.md) | Proposed, design only. Typed JSON, constraints and coercion in one pass: a `constraints` option in the class literal checked straight after each field's read with `JSON_DECODE_CONSTRAINT` at the value, patterns through the non-backtracking `nish/regex`; an opt-in `coerce` mode in which `jsonDecode` always answers `OK` with a correct instance (an exact lossless conversion table, otherwise the class's own defaults; malformed JSON and limits stop reading but do not fail; `reason` and `errorAt` stay readable); a per-field converted/defaulted record whose default is settled by measurement; byte-identical IR for a class without either; three stages ending in the guide page and Bun/Node benchmarks. The schema-to-class generator is WP62. |
 | [wp62-json-schema-classes.md](wp62-json-schema-classes.md) | Landed except the reverse generator (`--emit-schema`), which is design only. Nish classes from a JSON Schema: `nish schema` reads a draft 2020-12 schema or OpenAPI 3.1 components and writes typed JSON classes, every keyword typed, checked through WP61's `constraints` literal, kept as JSDoc, or refused with its JSON Pointer; defaults as initializers and how they meet `required`, names and `rename`, a deterministic file with a header and `--check`, the round trip and a vendored corpus test, a first stage of two typed JSON prerequisites (constructor-assigned optional defaults, per-class unknown keys), and the stages. |
@@ -102,6 +102,7 @@ An open package's work is its parent issue under the
 | [wp73-brotli.md](wp73-brotli.md) | Proposed, design only. Brotli, measured first against gzip's levels by HttpArena's `json-comp` formula, then an encoder in `nish/compress/brotli` and `br` as a response coding in `nish/net/http-compress`; a decoder deferred. |
 | [wp79-windows-target.md](wp79-windows-target.md) | Proposed, design only. Windows as a target: `x86_64-w64-windows-gnu` cross-linked from Linux and macOS through Ubuntu's `mingw-w64` sysroot (msvcrt, with the CRT left open for the owner; the MSVC ABI rejected, x86_64 only, programs and not the compiler), each runtime file and builtin as ported, ported with different semantics or refused at compile time with the stage that ports it, the semantics that differ (UTF-8 paths, an owner-only DACL for `0o600`, link reparse points refused as links are, device and stream names refused, MSVCRT quoting with no `cmd.exe` and batch files refused, the UTF-8 console, 32-bit exit codes, `WSAPoll` over IOCP), and CI under Wine with a `windows-latest` job running the shards' `.exe` files. |
 | [wp102-host-socket.md](wp102-host-socket.md) | Proposed, design accepted. `nish/host/socket`, a WebSocket for a wasm32 module in a page: module storage (control words, a URL buffer and two byte rings of length-prefixed records) that the page runtime pumps around each step, binary messages only, one connection for each module, the overflow and close-code rules, a native twin that refuses at run time, and the five questions the owner answered. |
+| [wp103-async-outcomes.md](wp103-async-outcomes.md) | Proposed, design accepted. Why an async wait ended: `readableWithin` and `writableWithin` answer a `WaitOutcome` imported from `nish:async`, an `awaitAll` of `Result`s cancels its other calls on the first `Err`, and `raceAll` cancels the losers; the enum spike and what it printed, the lane record behind both joins, what `--emit-ts` refuses, the costs and the owner's decisions. |
 | [wp108-language-server-memory.md](wp108-language-server-memory.md) | Proposed, design only. What a long-lived, compiler-shaped program needs: a language-server probe that stays flat over 40,000 edits, a region for each lifetime rather than each file, the closure bugs that cross modules, string copies into a region, and every refusal met with its rewrite and cost. |
 | [wp109-httparena-first.md](wp109-httparena-first.md) | Measured 2026-12-25 on a local build. HttpArena's 21 profiles against four board entries, before and after the WP109 stages: the place, ratio and band of each, the cause and the open decision for each profile that is not first, and what is still unexplained. |
 | [wp111-realtime-3d-pages.md](wp111-realtime-3d-pages.md) | Design; the server rows measured, the page rows not yet. Fast 3D pages and real-time servers: the budget for each row `bench/realtime` times, the names of the module storage the stages add beside every name in use, what each module answers in a native build, and the size ceiling of every page file. |
@@ -168,6 +169,8 @@ who write programs in Nish. A page there follows these rules:
   paragraphs, each opening with a bold lead, and steps that need numbers carry
   them in their headings (`### 1. Link it`). `node tests/run.js guide` fails a
   longer item.
+- **A paragraph holds 120 words at most.** The limit binds more than the guide:
+  see [Paragraph length](#paragraph-length) for the pages.
 - **A shown error or log is fenced `log`.** What the compiler, a program or
   a tool prints as a diagnostic, a panic, a refusal, a status line or a log
   line goes in a ` ```log ` block, which the site highlights as a log. A
@@ -543,6 +546,33 @@ instead.
    rest as the body; otherwise the whole paragraph is the body.
 7. Every other paragraph is shown as written.
 
+## Paragraph length
+
+A paragraph over 120 words fills a phone's screen, so
+`node docs/check-links.mjs` fails on one, and on a list item as long. CI's
+`lint` job runs it on every pull request.
+
+**What it binds:** the pages under `docs/guide/`, `docs/reference/` and
+`docs/security/`, `docs/LANGUAGE.md`, `docs/INSTALL.md`,
+`docs/RUN_UNDER_NODE.md`, `docs/BENCHMARKS.md`, `std/README.md` and every
+`README.md` under `bench/`. Design notes (`docs/wp*.md`) and this file are not
+bound. A page under `docs/reference/` is fixed in the source it is generated
+from. A guide page's list items keep the lower limit of 100 words above.
+
+**What it counts:** words are what stands between spaces. A list item is its
+bullet line and all its own text under it, later paragraphs included; an item
+nested in it is counted apart. Headings, tables, code blocks, blocks of HTML and
+link definitions are not counted, nor is an HTML comment that starts a line. One
+in the middle of a line is.
+
+**The list of old breaches:** `scripts/long-paragraphs.txt` has a line for each
+file that broke the rule when it came in, with how many long paragraphs and
+items it may hold. A file with more than its count fails, and one with no line
+may hold none. A file with fewer passes with a notice. Run
+`node docs/check-links.mjs --update` to lower the counts that can come down and
+drop the lines that reach zero. It never raises a count or adds a file, and
+neither do you: split the paragraph instead.
+
 ## Tooling for these docs
 
 - `node scripts/gen-reference.mjs` regenerates `docs/reference/` and its
@@ -554,5 +584,6 @@ instead.
   this repository at `github.com/amritk/nish/blob/main/`, and their heading
   anchors in `README.md`, `CHANGELOG.md`, and `docs/**/*.md`; that a routed
   page links only routed pages relatively, with anchors that land on the site
-  too; and that
-  `scalar.config.json`'s routes and the pages under `docs/guide/` match.
+  too; that `scalar.config.json`'s routes and the pages under `docs/guide/`
+  match; and that no paragraph is [too long](#paragraph-length).
+  `--update` lowers the counts of the long ones it still allows.

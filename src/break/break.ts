@@ -48,8 +48,6 @@ import { BreakSettings, fpsChoice } from "./menu"
 import { breakSettingsPath, loadBreakSettings, saveBreakSettings } from "./settings-file"
 import { BreakSound, closeSound, playSound, prepareSound, soundPlayer } from "./sound"
 import { SOUND_HELLO } from "./voices"
-import { helpText } from "../driver/cli-style"
-import { Style } from "../../std/cli"
 
 /** The least screen, in cells, the scenes are drawn on; a smaller one gets a prompt. */
 const WALL_MIN_COLS: i32 = 40
@@ -71,13 +69,7 @@ class WallRun {
 
   constructor(seed: i64, settingsPath: string) {
     this.settingsPath = settingsPath
-    // The help in its colours, as `--help` paints it on a terminal that has them, without an agent's section.
-    this.director = new BreakDirector(
-      seed,
-      loadBreakSettings(settingsPath),
-      helpText(new Style(true, true), ""),
-      true
-    )
+    this.director = new BreakDirector(seed, loadBreakSettings(settingsPath), true)
     this.step = new StepInput(new KeyState())
     this.sound = new BreakSound()
     this.reopened = false

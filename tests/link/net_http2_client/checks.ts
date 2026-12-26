@@ -226,7 +226,7 @@ const controlChecks = (t: Suite): void => {
   c.wire.priority(toI32(1), toI32(3));
   t.eqStr("PRIORITY is read and ignored", c.outcome(), " | ");
 
-  // The server's table size is the limit of the encoder's, which says so in the next block.
+  // A smaller header table is answered by a size update, which the server reads before the next request's fields.
   setting(c, H2_SETTINGS_HEADER_TABLE_SIZE, toI64(0));
   c.outcome();
   c.request(getOf("/"), true);

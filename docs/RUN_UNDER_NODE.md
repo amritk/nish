@@ -197,9 +197,10 @@ reading. Every arithmetic operator would have to change, which is what
 **`s.length` is UTF-16 units under Node** and UTF-8 bytes natively, and so is
 every offset `charCodeAt`, `substring` and `indexOf` take or return. ASCII
 agrees; `"héllo".length` is `5` under Node and `6` natively. To count
-characters, `codePointLength` from `nish/text` answers `5` on both. It
-answers differently for text built from bytes, which is one unit per byte
-here (above): `String.fromBytes` of `é`'s two bytes, or `nish/json`'s
+characters, `codePointLength` from `nish/text` answers `5` on both.
+
+`codePointLength` answers differently for text built from bytes, which is one
+unit per byte here (above): `String.fromBytes` of `é`'s two bytes, or `nish/json`'s
 decoding of `"\u00e9"`, counts `1` natively and `2` under Node. It also
 answers differently for text that is not well-formed: a byte that is not
 UTF-8, such as `String.fromCharCode(0x80)`, counts nothing natively and one

@@ -142,13 +142,15 @@ does build — the npm route covers exactly the same four and no more.
 **Upgrade with `nish upgrade`.** It asks GitHub for the latest release and,
 when it is newer than the compiler you are running, fetches that release's own
 `install.sh` (from its tag, never `main`) into a private file and runs it over
-your install's directory. `nish upgrade 0.4.0` installs a version you name, and
-says so when it is older; `nish upgrade --check` only prints the version you
-have and the latest. A compiler installed with npm is upgraded with npm:
-`nish upgrade` prints the `npm install -g nish@<version>` line to run and
-changes nothing. Running the install script again does the same job: it
-installs over an existing install, says `upgrading nish 0.3.0 to 0.4.0`, and
-says `nothing to do` when the version already matches.
+your install's directory.
+
+`nish upgrade 0.4.0` installs a version you name, and says so when it is older;
+`nish upgrade --check` only prints the version you have and the latest. A
+compiler installed with npm is upgraded with npm: `nish upgrade` prints the
+`npm install -g nish@<version>` line to run and changes nothing. Running the
+install script again does the same job: it installs over an existing install,
+says `upgrading nish 0.3.0 to 0.4.0`, and says `nothing to do` when the version
+already matches.
 
 Once a day at most, a command on a terminal that exits 0 or 1 (a compile,
 `nish --version`, `nish --help` and the like) checks for a
@@ -168,12 +170,17 @@ sh install.sh --help              # all of the above
 ```
 
 The script puts the install's `bin/` on your `PATH` in the startup file of the
-shell `$SHELL` names: `~/.zshrc` for zsh (under `$ZDOTDIR` when that is set),
-`~/.bashrc` for bash on Linux, for bash on macOS whichever of
-`~/.bash_profile`, `~/.bash_login` and `~/.profile` a login bash already reads
-(`~/.bash_profile` when there is none), `conf.d/nish.fish` in fish's
-configuration directory for fish, and `~/.profile` for any other shell. The
-line sits between `# >>> nish >>>` and `# <<< nish <<<` and is added once:
+shell `$SHELL` names:
+
+- **zsh:** `~/.zshrc` (under `$ZDOTDIR` when that is set).
+- **bash on Linux:** `~/.bashrc`.
+- **bash on macOS:** whichever of `~/.bash_profile`, `~/.bash_login` and
+  `~/.profile` a login bash already reads (`~/.bash_profile` when there is
+  none).
+- **fish:** `conf.d/nish.fish` in fish's configuration directory.
+- **any other shell:** `~/.profile`.
+
+The line sits between `# >>> nish >>>` and `# <<< nish <<<` and is added once:
 running the script again, or `nish upgrade`, leaves it as it is, and
 `--uninstall` takes it out of every file it may have gone into. Nothing is
 written when the directory is already on `PATH`, or when its path holds a
@@ -197,12 +204,15 @@ options below.
 The attestation is a Sigstore-signed statement, made by
 `actions/attest-build-provenance` in the release workflow, that every file in
 `SHA256SUMS` was built by `.github/workflows/release.yml` at the release's tag
-on a GitHub-hosted runner. A failed verification refuses the install; with no
+on a GitHub-hosted runner.
+
+A failed verification refuses the install; with no
 `gh`, a signed-out one or one too old for those options, the check is skipped
 with a note saying so, and the SHA-256 still applies. A `gh` that has a token
 but whose `gh auth status` fails (it asks GitHub's API) is tried three times,
-a second or two apart, before it counts as unusable, and the note quotes it. Set
-`NISH_REQUIRE_ATTESTATION=1` to refuse instead of skipping: the install then
+a second or two apart, before it counts as unusable, and the note quotes it.
+
+Set `NISH_REQUIRE_ATTESTATION=1` to refuse instead of skipping: the install then
 fails unless `gh` verifies the attestation, and refuses a release of 0.21.0 or
 older, which carries none. The same command by hand, on a tarball you
 downloaded:
@@ -437,29 +447,35 @@ string builders, and `runtime-os.c` wraps the system calls: files, directories, 
 where the CPU has a fused multiply-add (every arm64, x86-64 at v3): the runtime
 then prints the same float on every target, as `scripts/build.sh` compiles it.
 
-`runtime-parallel.c` divides work across threads for `nish/threads` (a program
-built with `--threads`, as every importer of `nish/threads` is, also needs
-`-DNISH_THREADS=1 -pthread` on the line), `runtime-cross.c` copies the strings
-and arrays a task answers, a channel sends or a `Mutex` keeps out of the arena
-they were made in, `runtime-host.c` holds the wall clock, entropy, file times
-and signals, `runtime-net.c` the sockets of `nish:net`, `runtime-simd.c` and
-`runtime-aes.c` the vector text search and AES-GCM, `runtime-sha256.c` the
-SHA-256 block kernel `nish/crypto/sha256` hands its blocks to on a CPU with the
-SHA instructions, or with AVX2 and BMI2 (`NISH_SHA256=soft` keeps the portable
-path),
-`runtime-chacha20.c` the ChaCha20 keystream `nish/crypto/chacha20poly1305`
-hands a message of 256 bytes or more to on a CPU with AVX2 or NEON
-(`NISH_CHACHA20=soft` keeps the portable path), `runtime-term.c` the stdin
-reads and terminal calls of `nish:term`, `runtime-bytes.c` the byte-class runs
-of `nish/bytes`, which `nish/json` steps over, `runtime-checksum.c` the CRC-32
-kernels of `nish/compress/checksum`, `runtime-sandbox.c` the confinement a
-`--sandbox` build applies, and `runtime-shm.c` the shared-memory regions of
-`nish/sync/shm`. They are separate so that each carries its own measured size
-ceiling; the core is three files that call each other — `runtime-os.c` builds strings
-with `runtime-text.c`'s `nish_str_new` — and calls into none of the others, so a
-line that names only `runtime.c`, `runtime-text.c` and `runtime-os.c` links a
-program that uses none of the other fifteen. Leave out `runtime-text.c` and it
-does not link at all: `nish_str_new` is undefined.
+These runtime files each cover one area:
+
+- `runtime-parallel.c` divides work across threads for `nish/threads`. A
+  program built with `--threads`, as every importer of `nish/threads` is, also
+  needs `-DNISH_THREADS=1 -pthread` on the line.
+- `runtime-cross.c` copies the strings and arrays a task answers, a channel
+  sends or a `Mutex` keeps out of the arena they were made in.
+- `runtime-host.c` holds the wall clock, entropy, file times and signals.
+- `runtime-net.c` holds the sockets of `nish:net`.
+- `runtime-simd.c` and `runtime-aes.c` hold the vector text search and AES-GCM.
+- `runtime-sha256.c` holds the SHA-256 block kernel `nish/crypto/sha256` hands
+  its blocks to on a CPU with the SHA instructions, or with AVX2 and BMI2
+  (`NISH_SHA256=soft` keeps the portable path).
+- `runtime-chacha20.c` holds the ChaCha20 keystream
+  `nish/crypto/chacha20poly1305` hands a message of 256 bytes or more to on a
+  CPU with AVX2 or NEON (`NISH_CHACHA20=soft` keeps the portable path).
+- `runtime-term.c` holds the stdin reads and terminal calls of `nish:term`.
+- `runtime-bytes.c` holds the byte-class runs of `nish/bytes`, which
+  `nish/json` steps over.
+- `runtime-checksum.c` holds the CRC-32 kernels of `nish/compress/checksum`.
+- `runtime-sandbox.c` holds the confinement a `--sandbox` build applies.
+- `runtime-shm.c` holds the shared-memory regions of `nish/sync/shm`.
+
+They are separate so that each carries its own measured size ceiling. The core
+is three files that call each other (`runtime-os.c` builds strings with
+`runtime-text.c`'s `nish_str_new`) and calls into none of the others, so a line
+that names only `runtime.c`, `runtime-text.c` and `runtime-os.c` links a program
+that uses none of the other fifteen. Leave out `runtime-text.c` and it does not
+link at all: `nish_str_new` is undefined.
 
 `scripts/build.sh` compiles the other
 seventeen (and `runtime-async.c`, when the IR spawns or waits) beside any
@@ -527,9 +543,10 @@ alike, keeps the compiled C runtime in `$XDG_CACHE_HOME/nish/runtime` (or
 the version that compiler reports, made `0700` the same way. The first link
 compiles the runtime's files at once into it, and every later link compiles
 only the program's modules, also at once, and links against the entry: a
-`hello.ts` debug link goes from about half a second to about a tenth. `--link`
-with no absolute `HOME` or `XDG_CACHE_HOME`, or with a root it cannot make
-private, compiles the runtime itself as it always did; the wasi profile and
+`hello.ts` debug link goes from about half a second to about a tenth.
+
+`--link` with no absolute `HOME` or `XDG_CACHE_HOME`, or with a root it cannot
+make private, compiles the runtime itself as it always did; the wasi profile and
 `scripts/build.sh` called directly never use the cache. Removing the directory
 is always safe.
 

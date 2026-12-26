@@ -1,7 +1,8 @@
 // `nish/net/http2-frame` against frames built by hand from RFC 9113 §4.1 and
 // §6: every one of the ten types read from its bytes and written back to the
 // same bytes, then every refusal a reader owes — each connection error and
-// each stream error — and the setting values §6.5.2 bounds. The checks live
+// each stream error — the setting values §6.5.2 bounds, and what each
+// `http2Try*` form answers where its panicking twin stops. The checks live
 // here so that `tests/link/net_http2_frame_f64` runs every one again under
 // `--number-mode f64`.
 import {
@@ -48,6 +49,10 @@ import {
   http2SettingError,
   http2SettingId,
   http2SettingValue,
+  http2TryParseFrame,
+  http2TryPut32,
+  http2TryReadHeader,
+  http2TryWriteHeader,
   http2WriteContinuation,
   http2WriteData,
   http2WriteGoaway,
@@ -341,5 +346,49 @@ export const frameChecks = (): i32 => {
     "a window starts at 65,535 and may reach 2^31 - 1; a header is nine bytes; PRIORITY is 0x2 and CONTINUATION 0x9",
     H2_DEFAULT_WINDOW === 65535 && H2_MAX_WINDOW === 2147483647 && H2_FRAME_HEADER_SIZE === 9 && H2_FRAME_PRIORITY === 2 && H2_FRAME_CONTINUATION === 9
   );
+
+  // --- the forms that answer instead of panicking -------------------------------------------------
+  const farOff: i32 = 2147483647;
+  const below: i32 = -1;
+  const whole: u8[] = bytesOf("0000080601000000000102030405060708");
+  const tried = new Http2Frame();
+  t.ok("a header is read where it is all there", http2TryReadHeader(tried, whole, ZERO, 9) && tried.length === 8 && tried.type === 6 && tried.payload === 9);
+  t.ok(
+    "a header is not read short, before the buffer, past it, or past an i32",
+    !http2TryReadHeader(tried, whole, ZERO, 8) &&
+      !http2TryReadHeader(tried, whole, below, 9) &&
+      !http2TryReadHeader(tried, whole, 9, 9) &&
+      !http2TryReadHeader(tried, whole, farOff, 9) &&
+      tried.length === 8
+  );
+  t.ok("the last nine bytes hold a header", http2TryReadHeader(new Http2Frame(), whole, 8, 9));
+  t.eqI32("a frame that is all there parses", http2TryParseFrame(tried, whole, ZERO, H2_DEFAULT_MAX_FRAME), H2_NO_ERROR);
+  t.ok("its content is its payload", tried.contentStart === 9 && tried.contentLength === 8);
+  t.eqI32("a frame before the buffer", http2TryParseFrame(tried, whole, below, H2_DEFAULT_MAX_FRAME), H2_FRAME_SIZE_ERROR);
+  t.eqI32("a frame past the buffer", http2TryParseFrame(tried, whole, farOff, H2_DEFAULT_MAX_FRAME), H2_FRAME_SIZE_ERROR);
+  t.eqI32("a frame one byte short of its payload", http2TryParseFrame(tried, whole, 1, H2_DEFAULT_MAX_FRAME), H2_FRAME_SIZE_ERROR);
+  tried.length = below;
+  t.eqI32("a frame of a length below zero", http2TryParseFrame(tried, whole, ZERO, H2_DEFAULT_MAX_FRAME), H2_FRAME_SIZE_ERROR);
+
+  const space: u8[] = bytesOf("ffffffffffffffffffffffff");
+  t.eqI32("a header is written, answering where its payload goes", http2TryWriteHeader(space, 1, 2, 0, 1, 5), 10);
+  t.eqStr("and nothing beside it", hexOf(space), "ff000002000100000005ffff");
+  t.ok(
+    "a header is not written outside the buffer, without room for its payload, or with a field out of range",
+    http2TryWriteHeader(space, below, 0, 0, 0, 1) === -1 &&
+      http2TryWriteHeader(space, 4, 0, 0, 0, 1) === -1 &&
+      http2TryWriteHeader(space, farOff, 0, 0, 0, 1) === -1 &&
+      http2TryWriteHeader(space, 1, 3, 0, 0, 1) === -1 &&
+      http2TryWriteHeader(space, 1, below, 0, 0, 1) === -1 &&
+      http2TryWriteHeader(space, 1, 16777216, 0, 0, 1) === -1 &&
+      http2TryWriteHeader(space, 1, 2, 0, 0, below) === -1
+  );
+  t.ok(
+    "32 bits are not written outside the buffer",
+    !http2TryPut32(space, below, U32_MAX) && !http2TryPut32(space, 9, U32_MAX) && !http2TryPut32(space, farOff, U32_MAX)
+  );
+  t.eqStr("and a refusal writes nothing", hexOf(space), "ff000002000100000005ffff");
+  t.ok("32 bits go in the last four bytes", http2TryPut32(space, 8, toI64(16909060)));
+  t.eqStr("most significant first", hexOf(space), "ff00000200010000" + "01020304");
   return t.done();
 };

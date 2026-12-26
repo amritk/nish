@@ -1,0 +1,18 @@
+{
+  "name": "pkg-link-rpath-refused",
+  "private": true,
+  "nish": {
+    "link": {
+      "rpath": [
+        "lib",
+        "$ORIGIN/../lib:/tmp",
+        "$LIB/x",
+        "$ORIGINAL",
+        "/tmp,-z,execstack",
+        "$ORIGIN/$LIB",
+        "/a\\b",
+        ""
+      ]
+    }
+  }
+}

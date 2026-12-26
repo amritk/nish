@@ -1,6 +1,6 @@
 {
   "name": "nish",
-  "version": "0.75.0",
+  "version": "0.76.0",
   "description": "Nish: an ahead-of-time compiler from a static subset of TypeScript to LLVM IR",
   "license": "MIT",
   "type": "module",
@@ -64,6 +64,10 @@
     "./page/gfx-audio": {
       "types": "./runtime/page-gfx-audio.d.ts",
       "default": "./runtime/page-gfx-audio.mjs"
+    },
+    "./page/gfx-stream": {
+      "types": "./runtime/page-gfx-stream.d.ts",
+      "default": "./runtime/page-gfx-stream.mjs"
     },
     "./page/parts": {
       "types": "./runtime/page-parts.d.ts",
