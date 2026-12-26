@@ -109,6 +109,7 @@ import {
   NISHGFX_FILTER_COMPARE,
   nishgfx_bind_group_buffer,
   nishgfx_bind_group_depth,
+  nishgfx_bind_group_images,
   nishgfx_bind_group_new,
   nishgfx_bind_group_new_compute,
   nishgfx_bind_group_new_pass,
@@ -1127,6 +1128,12 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
   }
   const writeData = new Array<f32>(writeFloats)
   gfxPassReset()
+  // Lent before setup, which makes the images, and closed after the pass
+  // groups that bind them.
+  using images = new GfxImageLend(gpu)
+  if (!images.bound()) {
+    return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the images' device was not lent"))
+  }
   gfxPassSceneFormat(toI32(sceneFormat))
   gfxPassSceneSize(toI32(gpu.width), toI32(gpu.height))
   // Read once: the pipelines setup's shaders get are built for it.
@@ -2475,25 +2482,26 @@ class GfxScene {
   }
 }
 
-/** The pass groups cached, each one set of targets bound at 1, 2 and 3. */
+/** The pass groups cached, each for one set of what a draw binds. */
 const GFX_PASS_GROUPS: i32 = 16
 
 /**
  * The pass groups' keys: the targets bound at 1, 2 and 3, the storage bound
- * at 6 and the target whose depth is bound at 8 for each of `GFX_PASS_GROUPS` cached groups (-2 for an empty
- * one), then the round robin's last slot.
+ * at 6, the target whose depth is bound at 8 and the images bound at 10 to
+ * 13, packed as a command packs them, for each of `GFX_PASS_GROUPS` cached
+ * groups (-2 for an empty one), then the round robin's last slot.
  */
-const GFX_PASS_GROUP_KEYS = new Int32Array(81)
+const GFX_PASS_GROUP_KEYS = new Int32Array(97)
 
 /** The ints of one cached group's key in `GFX_PASS_GROUP_KEYS`. */
-const GFX_PASS_GROUP_KEY_INTS: i32 = 5
+const GFX_PASS_GROUP_KEY_INTS: i32 = 6
 
 /** `GFX_PASS_GROUP_KEYS`'s slot of the group the last miss took. */
-const GFX_PASS_GROUP_CURSOR: i32 = 80
+const GFX_PASS_GROUP_CURSOR: i32 = 96
 // The first float of the last command, `(GFX_MAX_COMMANDS - 1) *
 // GFX_COMMAND_FLOATS`, spelled out: the prover folds a literal, not a
 // product of imported constants.
-const GFX_PASS_LAST_COMMAND: i32 = 2805
+const GFX_PASS_LAST_COMMAND: i32 = 3060
 
 /** The bytes from one pass uniform slot to the next, WebGPU's offset step. */
 const GFX_PASS_SLOT_BYTES: i32 = 256
@@ -4320,9 +4328,9 @@ class GfxPassComputes {
 }
 
 /**
- * One cached pass group: the samplers and the uniform block bound once,
- * the three textures, the storage at 6 and the depth at 8 bound when a draw
- * takes it.
+ * One cached pass group: the samplers and the uniform block bound once, and
+ * the three textures, the storage at 6, the depth at 8, the images at 10 to
+ * 13 and their sampler at 14 bound when a draw takes it.
  */
 class GfxPassGroup {
   /** The group, or null without passes. */
@@ -4497,6 +4505,18 @@ class GfxPassGroup {
   }
 
   /**
+   * Binds the images a command's packed number names at 10 to 13, a white
+   * placeholder where it names none, and the sampler that repeats them at 14.
+   *
+   * @param packed 7 bits a binding from 10 up: an image's id plus 1, or 0
+   * @returns whether they were bound: false for an image that was not made
+   */
+  bindImages(packed: i32): boolean {
+    const g = this.group
+    return g !== null && packed >= 0 && nishgfx_bind_group_images(g, toU32(packed)) === 0
+  }
+
+  /**
    * Sets the group on `run`'s pass with uniform slot `slot`'s offset.
    *
    * @param run the pass being recorded
@@ -4523,11 +4543,11 @@ class GfxPassGroup {
 }
 
 /**
- * The cache of groups a frame's draws sample their targets through, made
- * once before the first frame: one group for each set of three bound
- * targets and one storage, `GFX_PASS_GROUPS` at most, taken round robin on a miss, with
- * its keys in `GFX_PASS_GROUP_KEYS`. Each miss counts in
- * `GFX_PASS_GROUPS_BUILT_AT`, which `gfxPassGroupsRebuilt` reads.
+ * The cache of groups a frame's draws bind: one for each set of three
+ * targets, one storage, one depth and four images, `GFX_PASS_GROUPS` at
+ * most, made on a miss in the place of the oldest, with its keys in
+ * `GFX_PASS_GROUP_KEYS`. Each miss counts in `GFX_PASS_GROUPS_BUILT_AT`,
+ * which `gfxPassGroupsRebuilt` reads.
  */
 class GfxPassGroups {
   /** Cached group 0. */
@@ -4705,72 +4725,74 @@ class GfxPassGroups {
   }
 
   /**
-   * Binds target `t`'s depth at 8 in cached group `k`.
+   * Binds target `t`'s depth at 8, and the images `packed` names at 10 to 13,
+   * in cached group `k`.
    *
-   * @returns whether it was bound
+   * @returns whether they were bound
    */
-  bindDepthAt(k: i32, t: i32, targets: GfxPassTargets, kit: GfxPassKit): boolean {
+  bindDepthAndImagesAt(k: i32, t: i32, packed: i32, targets: GfxPassTargets, kit: GfxPassKit): boolean {
     if (k === 0) {
-      return this.g0.bindDepth(t, targets, kit)
+      return this.g0.bindDepth(t, targets, kit) && this.g0.bindImages(packed)
     }
     if (k === 1) {
-      return this.g1.bindDepth(t, targets, kit)
+      return this.g1.bindDepth(t, targets, kit) && this.g1.bindImages(packed)
     }
     if (k === 2) {
-      return this.g2.bindDepth(t, targets, kit)
+      return this.g2.bindDepth(t, targets, kit) && this.g2.bindImages(packed)
     }
     if (k === 3) {
-      return this.g3.bindDepth(t, targets, kit)
+      return this.g3.bindDepth(t, targets, kit) && this.g3.bindImages(packed)
     }
     if (k === 4) {
-      return this.g4.bindDepth(t, targets, kit)
+      return this.g4.bindDepth(t, targets, kit) && this.g4.bindImages(packed)
     }
     if (k === 5) {
-      return this.g5.bindDepth(t, targets, kit)
+      return this.g5.bindDepth(t, targets, kit) && this.g5.bindImages(packed)
     }
     if (k === 6) {
-      return this.g6.bindDepth(t, targets, kit)
+      return this.g6.bindDepth(t, targets, kit) && this.g6.bindImages(packed)
     }
     if (k === 7) {
-      return this.g7.bindDepth(t, targets, kit)
+      return this.g7.bindDepth(t, targets, kit) && this.g7.bindImages(packed)
     }
     if (k === 8) {
-      return this.g8.bindDepth(t, targets, kit)
+      return this.g8.bindDepth(t, targets, kit) && this.g8.bindImages(packed)
     }
     if (k === 9) {
-      return this.g9.bindDepth(t, targets, kit)
+      return this.g9.bindDepth(t, targets, kit) && this.g9.bindImages(packed)
     }
     if (k === 10) {
-      return this.g10.bindDepth(t, targets, kit)
+      return this.g10.bindDepth(t, targets, kit) && this.g10.bindImages(packed)
     }
     if (k === 11) {
-      return this.g11.bindDepth(t, targets, kit)
+      return this.g11.bindDepth(t, targets, kit) && this.g11.bindImages(packed)
     }
     if (k === 12) {
-      return this.g12.bindDepth(t, targets, kit)
+      return this.g12.bindDepth(t, targets, kit) && this.g12.bindImages(packed)
     }
     if (k === 13) {
-      return this.g13.bindDepth(t, targets, kit)
+      return this.g13.bindDepth(t, targets, kit) && this.g13.bindImages(packed)
     }
     if (k === 14) {
-      return this.g14.bindDepth(t, targets, kit)
+      return this.g14.bindDepth(t, targets, kit) && this.g14.bindImages(packed)
     }
     if (k === 15) {
-      return this.g15.bindDepth(t, targets, kit)
+      return this.g15.bindDepth(t, targets, kit) && this.g15.bindImages(packed)
     }
     return false
   }
 
   /**
    * The cached group with `b1`, `b2` and `b3` bound at 1, 2 and 3, storage
-   * `b4` at 6 and the depth of `b5` at 8: a hit reuses one, a miss rebinds
-   * the next slot round robin and counts.
+   * `b4` at 6, the depth of `b5` at 8 and the images of `b6` at 10 to 13: a
+   * hit reuses one, a miss rebinds the next slot round robin and counts.
    *
    * @param b1 the target at binding 1, -1 for the placeholder
    * @param b2 the target at binding 2
    * @param b3 the target at binding 3
    * @param b4 the storage at binding 6, -1 for the placeholder
    * @param b5 the target whose depth is at binding 8, -1 for the placeholder
+   * @param b6 the images at bindings 10 to 13, packed as a command packs them
    * @param targets the declared targets
    * @param scene the scene
    * @param storages the declared storages
@@ -4783,6 +4805,7 @@ class GfxPassGroups {
     b3: i32,
     b4: i32,
     b5: i32,
+    b6: i32,
     targets: GfxPassTargets,
     scene: GfxScene,
     storages: GfxPassStorages,
@@ -4792,12 +4815,13 @@ class GfxPassGroups {
       const at: i32 = k * GFX_PASS_GROUP_KEY_INTS
       if (
         at >= 0 &&
-        at + 4 < toI32(GFX_PASS_GROUP_KEYS.length) &&
+        at + 5 < toI32(GFX_PASS_GROUP_KEYS.length) &&
         GFX_PASS_GROUP_KEYS[at] === b1 &&
         GFX_PASS_GROUP_KEYS[at + 1] === b2 &&
         GFX_PASS_GROUP_KEYS[at + 2] === b3 &&
         GFX_PASS_GROUP_KEYS[at + 3] === b4 &&
-        GFX_PASS_GROUP_KEYS[at + 4] === b5
+        GFX_PASS_GROUP_KEYS[at + 4] === b5 &&
+        GFX_PASS_GROUP_KEYS[at + 5] === b6
       ) {
         return k
       }
@@ -4816,10 +4840,10 @@ class GfxPassGroups {
     GFX_PASS_GROUP_KEYS[GFX_PASS_GROUP_CURSOR] = k
     GFX_PASS_STATE[GFX_PASS_GROUPS_BUILT_AT] = GFX_PASS_STATE[GFX_PASS_GROUPS_BUILT_AT] + 1.0
     const at: i32 = k * GFX_PASS_GROUP_KEY_INTS
-    if (at < 0 || at + 4 >= toI32(GFX_PASS_GROUP_KEYS.length)) {
+    if (at < 0 || at + 5 >= toI32(GFX_PASS_GROUP_KEYS.length)) {
       return -1
     }
-    // The slot is empty until all five are bound, so a failed bind is
+    // The slot is empty until all six are bound, so a failed bind is
     // never taken for a hit.
     GFX_PASS_GROUP_KEYS[at] = -2
     if (
@@ -4827,7 +4851,7 @@ class GfxPassGroups {
       !this.bindAt(k, toI32(2), b2, targets, scene, kit) ||
       !this.bindAt(k, toI32(3), b3, targets, scene, kit) ||
       !this.bindStorageAt(k, b4, storages, kit) ||
-      !this.bindDepthAt(k, b5, targets, kit)
+      !this.bindDepthAndImagesAt(k, b5, b6, targets, kit)
     ) {
       return -1
     }
@@ -4836,6 +4860,7 @@ class GfxPassGroups {
     GFX_PASS_GROUP_KEYS[at + 2] = b3
     GFX_PASS_GROUP_KEYS[at + 3] = b4
     GFX_PASS_GROUP_KEYS[at + 4] = b5
+    GFX_PASS_GROUP_KEYS[at + 5] = b6
     return k
   }
 
@@ -5494,7 +5519,7 @@ const gfxPassesDrawable = (
   let target: i32 = -1
   for (let c: i32 = 0; ok && toF64(c) < count && c < GFX_MAX_COMMANDS; c++) {
     const at: i32 = c * GFX_COMMAND_FLOATS
-    if (at < 0 || at + 10 >= toI32(GFX_PASS_COMMANDS.length)) {
+    if (at < 0 || at + 11 >= toI32(GFX_PASS_COMMANDS.length)) {
       ok = false
     } else {
       const op: f64 = GFX_PASS_COMMANDS[at]
@@ -5616,7 +5641,7 @@ const gfxReplayDraw = (
   meshes: GfxPassMeshes,
   kit: GfxPassKit
 ): void => {
-  if (at < 0 || at + 10 >= toI32(GFX_PASS_COMMANDS.length)) {
+  if (at < 0 || at + 11 >= toI32(GFX_PASS_COMMANDS.length)) {
     return
   }
   const k = groups.groupFor(
@@ -5625,6 +5650,7 @@ const gfxReplayDraw = (
     toI32(GFX_PASS_COMMANDS[at + 6]),
     toI32(GFX_PASS_COMMANDS[at + 8]),
     toI32(GFX_PASS_COMMANDS[at + 10]),
+    toI32(GFX_PASS_COMMANDS[at + 11]),
     targets,
     scene,
     storages,
@@ -5751,6 +5777,24 @@ declare function nishgfx_frame_bind(device: NishGfxDevice, texture: NishGfxTextu
 declare function nishgfx_frame_unbind(lend: CPtr): void
 
 /**
+ * Lends the shim the device `nish/gfx/image` makes its images on.
+ *
+ * @param device the run's device
+ * @returns the lend, which `nishgfx_images_unbind` closes
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol in runtime/gfx/nish-gfx.c, named as std/gpu/sys.ts names the shim's others
+declare function nishgfx_images_bind(device: NishGfxDevice): CPtr | null
+
+/**
+ * Releases every image and takes the device back, so that an image made or
+ * written after it answers 0.
+ *
+ * @param lend what `nishgfx_images_bind` answered
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol in runtime/gfx/nish-gfx.c, named as std/gpu/sys.ts names the shim's others
+declare function nishgfx_images_unbind(lend: CPtr): void
+
+/**
  * The texture rows a window of `width` by `height` pixels lends: enough for
  * its pixels at `GFX_FRAMEBUFFER_MAX_WIDTH` a row, from
  * `GFX_FRAMEBUFFER_MAX_HEIGHT` to `GFX_FRAMEBUFFER_MAX_LENT`'s rows.
@@ -5825,6 +5869,43 @@ class GfxFrameLend {
     const k = this.lend
     if (k !== null) {
       nishgfx_frame_unbind(k)
+    }
+  }
+}
+
+/**
+ * Lends the run's device to the shim for `nish/gfx/image`, from before
+ * `App.setup` to the end of the run, and releases the images with the run.
+ */
+class GfxImageLend {
+  /** The shim's lend, or null when it holds no device. */
+  private readonly lend: CPtr | null
+
+  /**
+   * Lends `gpu`'s device.
+   *
+   * @param gpu the context
+   */
+  constructor(gpu: GpuContext) {
+    const d = gpu.device
+    this.lend = d !== null ? nishgfx_images_bind(d) : null
+  }
+
+  /**
+   * Whether the shim holds the device.
+   *
+   * @returns true once lent
+   */
+  bound(): boolean {
+    const k = this.lend
+    return k !== null
+  }
+
+  /** Releases the images and takes the device back from the shim. */
+  [Symbol.dispose](): void {
+    const k = this.lend
+    if (k !== null) {
+      nishgfx_images_unbind(k)
     }
   }
 }
