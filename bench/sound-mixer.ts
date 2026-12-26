@@ -30,8 +30,9 @@ const TAPS: i32 = 24
 /** The blocks a row plays before its clock starts, so that every voice sounds and wasm has tiered up. */
 const WARM_BLOCKS: i32 = 600
 const TIMED_BLOCKS: i32 = 3000
-/** The ears of a second of 64 voices, which is what a row of the race times, and as many to warm up. */
-const RACE_EARS: i32 = 48000
+/** A row of the race times the ears of a second of 64 voices, 64 to a pass, and as many again to warm up. */
+const RACE_PASSES: i32 = 750
+const PASS_EARS: i32 = 64
 /** The steps of the circles that the sounds go round. */
 const STEPS: i32 = 1024
 
@@ -175,8 +176,8 @@ const time = (): f64 => {
 // a bounds check inside its loop that another is free of.
 
 /** The filter of one ear as `ears.ts` runs it for a still sound: eight taps swept over the block at a time. */
-const swept = (line: f32[], first: i32, h: f32[], out: f32[]): void => {
-  if (first < 0 || first > RATE) {
+const swept = (line: f32[], first: i32, h: f32[], out: f32[], frames: i32): void => {
+  if (first < -RATE || first > RATE || frames > RATE) {
     return
   }
   for (let k: i32 = 0; k < TAPS && k <= toI32(h.length) - 8; k += 8) {
@@ -188,7 +189,7 @@ const swept = (line: f32[], first: i32, h: f32[], out: f32[]): void => {
     const h5 = splatF32x4(h[k + 5])
     const h6 = splatF32x4(h[k + 6])
     const h7 = splatF32x4(h[k + 7])
-    for (let i: i32 = 0; i < FRAMES && i <= toI32(out.length) - 4; i += 4) {
+    for (let i: i32 = 0; i < frames && i <= toI32(out.length) - 4; i += 4) {
       const at: i32 = first + k + i
       if (at < 0 || at > toI32(line.length) - 11) {
         return
@@ -203,11 +204,11 @@ const swept = (line: f32[], first: i32, h: f32[], out: f32[]): void => {
 }
 
 /** The same filter, four samples at a time, each the sum of its 24 products. */
-const summed = (line: f32[], first: i32, h: f32[], out: f32[]): void => {
-  if (first < 0 || first > RATE) {
+const summed = (line: f32[], first: i32, h: f32[], out: f32[], frames: i32): void => {
+  if (first < -RATE || first > RATE || frames > RATE) {
     return
   }
-  for (let i: i32 = 0; i < FRAMES && i <= toI32(out.length) - 4; i += 4) {
+  for (let i: i32 = 0; i < frames && i <= toI32(out.length) - 4; i += 4) {
     const at: i32 = first + i
     let a = splatF32x4(0.0)
     let b = splatF32x4(0.0)
@@ -229,8 +230,8 @@ const summed = (line: f32[], first: i32, h: f32[], out: f32[]): void => {
 }
 
 /** `swept` a sample at a time, which a compiler may turn back into lanes. */
-const sweptPlain = (line: f32[], first: i32, h: f32[], out: f32[]): void => {
-  if (first < 0 || first > RATE) {
+const sweptPlain = (line: f32[], first: i32, h: f32[], out: f32[], frames: i32): void => {
+  if (first < -RATE || first > RATE || frames > RATE) {
     return
   }
   for (let k: i32 = 0; k < TAPS && k <= toI32(h.length) - 8; k += 8) {
@@ -242,7 +243,7 @@ const sweptPlain = (line: f32[], first: i32, h: f32[], out: f32[]): void => {
     const h5: f32 = h[k + 5]
     const h6: f32 = h[k + 6]
     const h7: f32 = h[k + 7]
-    for (let i: i32 = 0; i < FRAMES && i < toI32(out.length); i++) {
+    for (let i: i32 = 0; i < frames && i < toI32(out.length); i++) {
       const at: i32 = first + k + i
       if (at < 0 || at > toI32(line.length) - 8) {
         return
@@ -255,11 +256,11 @@ const sweptPlain = (line: f32[], first: i32, h: f32[], out: f32[]): void => {
 }
 
 /** The filter as anyone would first write it. */
-const plain = (line: f32[], first: i32, h: f32[], out: f32[]): void => {
-  if (first < 0 || first > RATE) {
+const plain = (line: f32[], first: i32, h: f32[], out: f32[], frames: i32): void => {
+  if (first < -RATE || first > RATE || frames > RATE) {
     return
   }
-  for (let i: i32 = 0; i < FRAMES && i < toI32(out.length); i++) {
+  for (let i: i32 = 0; i < frames && i < toI32(out.length); i++) {
     let total: f32 = 0.0
     for (let k: i32 = 0; k < TAPS && k < toI32(h.length); k++) {
       const at: i32 = first + i + k
@@ -272,7 +273,6 @@ const plain = (line: f32[], first: i32, h: f32[], out: f32[]): void => {
   }
 }
 
-const FORMS: i32 = 6
 const formNames = (): string[] => [
   "lanes, swept over the block",
   "lanes, summed a sample at a time",
@@ -282,7 +282,36 @@ const formNames = (): string[] => [
   "Ear.add, moving",
 ]
 
-/** Time each form of the filter over the same noise and taps. */
+type Form = (line: f32[], first: i32, h: f32[], out: f32[], frames: i32) => void
+
+/**
+ * One form of the filter, over 64 ears. A form is called through a table, so
+ * that it is compiled alone, as the shipped one is, and not into this loop.
+ * This is a function of its own, called again and again, because V8 only moves
+ * a wasm function to its fast code from one call to the next.
+ */
+const pass = (forms: Form[], form: i32, line: f32[], taps: f32[], out: f32[], ears: Ears, ear: Ear): f64 => {
+  out.fill(0.0)
+  for (let k: i32 = 0; k < PASS_EARS; k++) {
+    if (form < toI32(forms.length)) {
+      forms[form](line, 20, taps, out, FRAMES)
+    } else {
+      if (form === 5) {
+        ear.aim(ears, 1.0, toF64(k % 32) * 0.01, -1.0)
+      }
+      ear.add(line, EAR_HISTORY, out, FRAMES)
+    }
+  }
+  return toF64(out[FRAMES - 1])
+}
+
+/**
+ * Time each form of the filter over the same noise and taps.
+ *
+ * WebAssembly runs the copies here slower than the same loops inside `ears.ts`,
+ * so a copy is compared with a copy only. To try a form for shipping, put it in
+ * the place of `hear` and read the `Ear.add` rows.
+ */
 const race = (): f64 => {
   const line = new Array<f32>(EAR_HISTORY + FRAMES + EAR_SPARE)
   const taps = new Array<f32>(TAPS)
@@ -293,37 +322,21 @@ const race = (): f64 => {
   const ears = new Ears()
   const ear = new Ear()
   ear.aim(ears, 1.0, 0.0, -1.0)
-  const names = formNames()
+  const forms: Form[] = [swept, summed, sweptPlain, plain]
   let total: f64 = 0.0
-  for (let form: i32 = 0; form < FORMS; form++) {
+  let form: i32 = 0
+  for (const name of formNames()) {
     let from: f64 = 0.0
     // The first half warms up, and is not counted.
-    for (let k: i32 = 0; k < 2 * RACE_EARS; k++) {
-      if (k === RACE_EARS) {
+    for (let k: i32 = 0; k < 2 * RACE_PASSES; k++) {
+      if (k === RACE_PASSES) {
         from = toF64(monotonicNanos())
       }
-      if (k % 64 === 0) {
-        out.fill(0.0)
-      }
-      if (form === 0) {
-        swept(line, 20, taps, out)
-      } else if (form === 1) {
-        summed(line, 20, taps, out)
-      } else if (form === 2) {
-        sweptPlain(line, 20, taps, out)
-      } else if (form === 3) {
-        plain(line, 20, taps, out)
-      } else {
-        if (form === 5) {
-          ear.aim(ears, 1.0, toF64(k % 100) * 0.01, -1.0)
-        }
-        ear.add(line, EAR_HISTORY, out, FRAMES)
-      }
-      total += toF64(out[k % FRAMES])
+      total += pass(forms, form, line, taps, out, ears, ear)
     }
     const nanos: f64 = toF64(monotonicNanos()) - from
-    const name = form < toI32(names.length) ? names[form] : ""
-    console.log(`${name}: ${nanos / (toF64(RACE_EARS) * toF64(FRAMES))}`)
+    console.log(`${name}: ${nanos / (toF64(RACE_PASSES * PASS_EARS) * toF64(FRAMES))}`)
+    form += 1
   }
   return total
 }
