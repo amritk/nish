@@ -310,7 +310,8 @@ const cuts = (): void => {
   const long = madeFont(false, false)
   long[entryOf(long, "glyf")] = toU8(33)
   write16(long, 4, 4096)
-  while (toI32(long.length) < 12 + 4095 * 16) {
+  const last: i32 = 65532 // 12 bytes, then 4095 records of 16 bytes
+  while (toI32(long.length) < last) {
     long.push(toU8(0))
   }
   for (const b of new Bytes().tag("glyf").u32(0).u32(0).u16(1).out) {
