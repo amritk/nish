@@ -1526,7 +1526,7 @@ check in `tests/gfx/triangle.c`.
 
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |
-| An image's sides are 1 to 8,192, its layers 1 to 256 and its format one of the three, and all images together hold at most 512 MiB, their smaller levels counted, in at most 64 images | `gfxImage` (`std/gfx/image.ts`) | "an image 0 or 8,193 pixels wide answers -1", "an image 0 or 8,193 pixels high answers -1", "an image of 0 or 257 layers answers -1", "a format that is none of the three answers -1", "two images of 512 MiB together are made and a byte more answers -1", "64 images are made and a 65th answers -1" |
+| An image's sides are 1 to 8,192, its layers 1 to 256 and its format one of the three, and all images together hold at most 512 MiB, their smaller levels counted, in at most 64 images | `gfxImage` (`std/gfx/image.ts`) | "an image 0 or 8,193 pixels wide answers -1", "an image 0 or 8,193 pixels high answers -1", "an image of 0 or 257 layers answers -1", "a format that is none of the three answers -1", "two images of 512 MiB together are made and a byte more answers -1", "64 images are made and a 65th answers -1", "the smaller copies count towards the 512 MiB, to the byte", "a side that reaches 1 before the other still counts in every copy" |
 | An image the runner did not make takes no id, and one of an earlier run is unknown | `gfxImage`, `rowField` (`std/gfx/image.ts`) | "an image the page refuses answers -1 and takes no id", "an image of the run before is unknown" |
 | A write names a made image, a layer of it and a rectangle inside it, and brings exactly the bytes the rectangle takes | `gfxImageWriteRect` (`std/gfx/image.ts`) | "a write to an unknown image answers false", "a write to a layer the image does not have answers false", "a write past the image's left or right edge answers false", "a write past the image's top or bottom edge answers false", "a write no pixel wide answers false", "a write no pixel high answers false", "a write of fewer or more bytes than the rectangle takes answers false", "the page is asked once for each write allowed and never for a refused one" |
 | A draw samples slots 0 to 3 and made images, or the frame is not drawn, and a target is never `GFX_FORMAT_R8` | `gfxPassBindImage`, `declareTarget` (`std/gfx/pass.ts`) | "a slot outside 0 to 3 refuses the bind and the frame", "an unknown image refuses the bind and the frame", "a target may not be GFX_FORMAT_R8" |
@@ -1552,11 +1552,10 @@ These have no mutant that fails a check:
 - Three tests in the shim that another makes redundant: that a device is lent
   and that the image has a texture, in a write, and that a bind group has a
   device. An image has a texture only while a device is lent.
-- That the shim makes levels once a frame, and only for the layers written. The
-  same rule in the page file has the checks above; the shim has no count of its
-  passes to read, so its half was broken by hand and is held by the picture
-  alone (`tests/gfx/grids/image-mips.txt`), which shows a layer left out or
-  made too late but not one made twice.
+- The shim's early return when no layer was written. Without it a frame submits
+  an empty command buffer and draws no level. That levels are drawn once, and
+  only for the layers written, is held by the count `nishgfx_images_levels`
+  answers (`tests/gfx/triangle.c`).
 - The shader's own floor of 1 on a level's side, in both runtimes. A side one
   texel long reads the same at any coordinate, so no picture shows it gone.
 - The bounds in `std/gfx/image.ts` on an index into its own table, which the

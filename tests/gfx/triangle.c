@@ -57,7 +57,7 @@ static int drain(NishGfxDevice *dev) {
  * and to nothing that includes its header. */
 void *nishgfx_images_bind(NishGfxDevice *dev);
 void nishgfx_images_unbind(void *lend);
-void nishgfx_images_levels(void);
+int32_t nishgfx_images_levels(void);
 int32_t nishPageGfxImageNew(int32_t image, int32_t width, int32_t height, int32_t layers, int32_t format,
                             int32_t flags);
 int32_t nishPageGfxImageWrite(const uint8_t *pixels, uint32_t at, uint32_t n, int32_t image, int32_t layer, int32_t x,
@@ -124,12 +124,14 @@ static const char *images_refuse(NishGfxInstance *inst, NishGfxDevice *dev, Nish
   if (nishPageGfxImageNew(2, 8192, 1, 1, 0x01, 0) != 1 || nishPageGfxImageNew(3, 1, 8192, 1, 0x01, 0) != 1 ||
       nishPageGfxImageNew(4, 1, 1, 256, 0x01, 0) != 1)
     return "an image 8192 a side or of 256 layers was refused";
-  /* An image with every level, made once for the write and not at all after
-   * it. A refusal of any of the calls is in the device's errors. */
+  /* Two layers of 5 by 3, so levels of 2 by 1 and 1 by 1 under each. Two
+   * writes to one layer draw its two levels once and the other layer's not at
+   * all, and with nothing written since, none is drawn. */
   if (nishPageGfxImageNew(5, 5, 3, 2, 0x01, 1) != 1) return "an image with levels was refused";
   if (nishPageGfxImageWrite(px, 0, 15, 5, 1, 0, 0, 5, 3) != 1) return "a write to an image with levels was refused";
-  nishgfx_images_levels();
-  nishgfx_images_levels();
+  if (nishPageGfxImageWrite(px, 0, 1, 5, 1, 4, 2, 1, 1) != 1) return "a second write to a layer with levels was refused";
+  if (nishgfx_images_levels() != 2) return "two writes to one layer did not draw its two levels once";
+  if (nishgfx_images_levels() != 0) return "levels were drawn with nothing written since the last";
   /* An adapter gives one device, so the second device takes another. */
   NishGfxAdapter *adapter = nishgfx_adapter_request(inst, NULL, 0);
   NishGfxDevice *other = adapter == NULL ? NULL : nishgfx_device_request(inst, adapter);
@@ -156,7 +158,7 @@ static const char *images_refuse(NishGfxInstance *inst, NishGfxDevice *dev, Nish
   nishgfx_images_unbind(lend);
   if (nishgfx_bind_group_images(g, 0) != -1 || nishPageGfxImageNew(2, 4, 4, 1, 0x16, 0) != 0)
     return "an image call after the device was taken back was not refused";
-  nishgfx_images_levels();
+  if (nishgfx_images_levels() != 0) return "levels were drawn after the device was taken back";
   lend = nishgfx_images_bind(dev);
   if (lend == NULL || nishPageGfxImageNew(0, 4, 4, 1, 0x16, 0) != 1) return "a second lend kept the first one's images";
   nishgfx_images_unbind(lend);

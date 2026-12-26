@@ -7,8 +7,8 @@
 // runtime/page-gfx-image.mjs over a fake device that counts the passes, which
 // no pixel shows, and PAGE_MUTANTS are edited copies of it with one rule gone.
 // tests/gfx/checks/image.js holds the refusals of the `mips` field, and
-// tests/gfx/triangle.c the C half's. docs/security/gfx.md cites each check by
-// its exact name.
+// tests/gfx/triangle.c the C half's. docs/security/gfx.md cites some of these
+// checks by their exact names.
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"

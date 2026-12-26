@@ -164,11 +164,11 @@ every frame. So an image also keeps smaller copies of itself, called mips. Each
 is half as wide and half as high as the one before, down to a single pixel, and
 the samplers blend the two nearest in size to what is drawn.
 
-You do nothing for them. The GPU makes the copies of each layer you wrote,
-before the first pass of the frame, so every draw sees them. However many
-writes a layer had, they are made once, and a frame with no write makes none. An
-sRGB image is averaged as light: black and white in equal parts give the stored
-value 188, the grey they look like from afar, and not 128.
+You do nothing for them. Before a frame is drawn, the GPU makes the copies of
+each layer written since the last one, so every draw sees them. However many
+writes a layer had, its copies are made once, and a frame with nothing newly
+written makes none. An sRGB image is averaged as light: black and white in equal
+parts give the stored value 188, the grey they look like from afar, and not 128.
 
 They cost memory. A square image takes a third more:
 
