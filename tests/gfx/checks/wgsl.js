@@ -1,0 +1,404 @@
+// WP113 S5's checks: the WGSL functions of nish/gfx/wgsl. tests/gfx/wgsl.ts
+// draws every one of them into rows of pixels, natively offscreen (under
+// Mesa's lavapipe in CI's `gfx` job) and in headless Chromium, and ROWS below
+// lists what each row must hold, worked out here in f64 from the published
+// formula and not from the WGSL. Then the properties a formula alone does not
+// show: a white surface gives back no more light than it receives, a flat
+// bump leaves a normal as it is, and a shadow's edge widens with its radius.
+// Last, a program that names one string must carry none of the others.
+import fs from "node:fs"
+import path from "node:path"
+import { spawnSync } from "node:child_process"
+import { chromiumRead, nativeRun, pageBuild } from "./passes.js"
+
+const WIDTH = 128
+const FULL = 65535
+/** How far a GPU's f32 answer may be from the f64 reference, of the row's 0 to 1. */
+const NEAR = 0.002
+/** The same for a shadow: a device filters a depth comparison in steps of 1/256 of a texel. */
+const NEAR_SHADOW = 0.01
+
+const clamp01 = (v) => Math.min(Math.max(v, 0), 1)
+const mix = (a, b, t) => a + (b - a) * t
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const scale = (a, s) => a.map((v) => v * s)
+const add = (a, b) => a.map((v, i) => v + b[i])
+const unit = (a) => scale(a, 1 / Math.hypot(...a))
+
+const aces = (v) => {
+  const c = Math.max(v, 0)
+  return clamp01((2.51 * c * c + 0.03 * c) / (2.43 * c * c + 0.59 * c + 0.14))
+}
+const reinhard = (v, white) => {
+  const c = Math.max(v, 0)
+  return Math.min((c + (c * c) / white ** 2) / (1 + c), 1)
+}
+const toSrgb = (v) => (v <= 0.0031308 ? 12.92 * Math.max(v, 0) : 1.055 * v ** (1 / 2.4) - 0.055)
+const fromSrgb = (v) => (v <= 0.04045 ? Math.max(v, 0) / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+
+/** MurmurHash3's 32-bit finalizer. */
+const finalize = (n) => {
+  let h = n >>> 0
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0
+  return (h ^ (h >>> 16)) >>> 0
+}
+const hash = (x, y, z) => {
+  const [a, b, c] = [x, y, z].map((v) => Math.floor(v) >>> 0)
+  return (finalize(a ^ finalize(b ^ finalize(c + 0x9e3779b9))) >>> 8) / 2 ** 24
+}
+/** The random numbers of the 8 whole places round (x, y, z), each weighed by how near it is. */
+const noise = (x, y, z) => {
+  let sum = 0
+  for (const [dx, dy, dz] of [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [k & 1, (k >> 1) & 1, k >> 2])) {
+    const near = (v, d) => {
+      const f = v - Math.floor(v)
+      const s = 3 * f ** 2 - 2 * f ** 3
+      return d === 1 ? s : 1 - s
+    }
+    sum += hash(x + dx, y + dy, z + dz) * near(x, dx) * near(y, dy) * near(z, dz)
+  }
+  return sum
+}
+const fbm = (x, y, octaves) => {
+  let [sum, most] = [0, 0]
+  let [px, py] = [x, y]
+  for (let k = 0; k < octaves; k++) {
+    sum += noise(px, py, 0) * 0.5 ** k
+    most += 0.5 ** k
+    px = px * 2 + 17
+    py = py * 2 + 31
+  }
+  return sum / most
+}
+
+/** One channel of what a light does to a surface: a GGX highlight over a matte coat. */
+const light = (n, v, l, colour, roughness, metal) => {
+  const [nl, nv] = [dot(n, l), dot(n, v)]
+  if (nl <= 0 || nv <= 0) {
+    return 0
+  }
+  const h = unit(add(v, l))
+  const a2 = Math.min(Math.max(roughness, 0.08), 1) ** 4
+  const spread = a2 / (Math.PI * (dot(n, h) ** 2 * (a2 - 1) + 1) ** 2)
+  const smith = (c) => (Math.sqrt(1 + (a2 * (1 - c * c)) / (c * c)) - 1) / 2
+  const masked = 1 / (1 + smith(nl) + smith(nv))
+  const head = mix(0.04, colour, metal)
+  const schlick = (c) => head + (1 - head) * (1 - c) ** 5
+  const highlight = (schlick(dot(l, h)) * spread * masked) / (4 * nl * nv)
+  const matte = ((1 - metal) * colour * (1 - schlick(nl)) * (1 - schlick(nv))) / Math.PI
+  return (highlight + matte) * nl
+}
+
+const FURNACE_ROUGHS = [0, 0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1]
+/**
+ * The light a white surface gives back, by the scene's own sum: `side` by
+ * `side` directions that follow the cosine, and as many the highlight. The
+ * scene's `side` is 24.
+ */
+const furnace = (nv, roughness, metal, side = 24) => {
+  const v = [Math.sqrt(1 - nv * nv), 0, nv]
+  const a2 = Math.max(roughness, 0.08) ** 4
+  const half = side * side
+  let sum = 0
+  for (let k = 0; k < 2 * half; k++) {
+    const u = ((k % side) + 0.5) / side
+    const turn = (2 * Math.PI * ((Math.floor(k / side) % side) + 0.5)) / side
+    const toward = (out, up) => [out * Math.cos(turn), out * Math.sin(turn), up]
+    let l = toward(Math.sqrt(u), Math.sqrt(1 - u))
+    if (k >= half) {
+      const away = 1 + (a2 - 1) * u
+      const h = toward(Math.sqrt((a2 * u) / away), Math.sqrt((1 - u) / away))
+      l = add(scale(h, 2 * dot(v, h)), scale(v, -1))
+    }
+    if (l[2] <= 0) {
+      continue
+    }
+    const h = unit(add(l, v))
+    const spread = a2 / (Math.PI * (h[0] ** 2 + h[1] ** 2 + a2 * h[2] ** 2) ** 2)
+    const picked = (0.5 * l[2]) / Math.PI + (0.5 * spread * h[2]) / (4 * dot(v, h))
+    sum += light([0, 0, 1], v, l, 1, roughness, metal) / picked
+  }
+  return sum / (2 * half)
+}
+
+/**
+ * A normal tilted along the directions in which u and v grow fastest across
+ * the surface, found by solving for them in the plane of `right` and `down`.
+ */
+const bump = ({ normal, right, down, uvRight, uvDown, texel }) => {
+  const [rr, rd, dd] = [dot(right, right), dot(right, down), dot(down, down)]
+  const grows = (i) => {
+    const alongRight = (dd * uvRight[i] - rd * uvDown[i]) / (rr * dd - rd * rd)
+    const alongDown = (rr * uvDown[i] - rd * uvRight[i]) / (rr * dd - rd * rd)
+    return add(scale(right, alongRight), scale(down, alongDown))
+  }
+  const [u, v] = [grows(0), grows(1)]
+  const most = Math.max(Math.hypot(...u), Math.hypot(...v))
+  if (most === 0) {
+    return normal
+  }
+  const [red, green, blue] = texel.map((c) => c * 2 - 1)
+  const tilted = add(scale(u, red / most), scale(v, -green / most))
+  return unit(add(tilted, scale(normal, blue)))
+}
+const FACING = {
+  normal: [0, 0, 1],
+  right: [1, 0, 0],
+  down: [0, -1, 0],
+  uvRight: [1, 0],
+  uvDown: [0, 1],
+}
+const SLANTED = {
+  normal: [0.48, 0.6, 0.64],
+  right: [0.8, 0, -0.6],
+  down: [0.25, -1, 0.75],
+  uvRight: [2, -1],
+  uvDown: [1, 1],
+}
+/** The seven uses of rows 30 to 43, each a function of the red or green along x. */
+const BUMPS = [
+  () => ({ ...SLANTED, texel: [0.5, 0.5, 1] }),
+  (t) => ({ ...FACING, texel: [t, 0.5, 0.9] }),
+  (t) => ({ ...FACING, texel: [0.5, t, 0.9] }),
+  (t) => ({ ...FACING, uvRight: [-1, 0], texel: [t, 0.5, 0.9] }),
+  (t) => ({ ...SLANTED, texel: [t, 0.25, 0.9] }),
+  (t) => ({ ...FACING, uvRight: [0, 0], uvDown: [0, 0], texel: [t, 0.5, 0.9] }),
+  (t) => ({ ...FACING, down: [0, 1, 0], texel: [t, 0.75, 0.9] }),
+]
+
+/** How much of the light five taps across an edge at 0.5 of the map let through, each blending two texels. */
+const across = (at, radius) => {
+  let lit = 0
+  for (const tap of [-2, -1, 0, 1, 2]) {
+    lit += clamp01(at * 64 + tap * 0.5 * radius - 0.5 - 31)
+  }
+  return lit / 5
+}
+
+const EYE = [0.48, 0.6, 0.64]
+const TILTED = [0, 0.6, 0.8]
+const LAMP = [-0.36, 0.48, 0.8]
+const swept = (x) => [Math.sin((x - 64) / 32), 0, Math.cos((x - 64) / 32)]
+const squash = (v) => 0.5 + (0.5 * v) / (1 + Math.abs(v))
+
+/** Each row of tests/gfx/wgsl.ts from 0: what it is, its value at x, and how near an answer must be. */
+const ROWS = [
+  { name: "gfxToneAces", want: (x) => aces((x - 8) / 16) },
+  { name: "gfxToneReinhard", want: (x) => reinhard((x - 8) / 16, 4) },
+  { name: "gfxToSrgb", want: (x) => toSrgb(((x - 4) / 123) * Math.abs((x - 4) / 123)) },
+  { name: "gfxFromSrgb", want: (x) => fromSrgb((x - 4) / 123) },
+  { name: "gfxHash2", want: (x) => hash((x - 64) * 0.5, -7.25, 0) },
+  { name: "gfxNoise2", want: (x) => noise((x - 64) * 0.171875, 3.375, 0) },
+  { name: "gfxNoise3", want: (x) => noise((x - 64) * 0.171875, 3.375, 2.25) },
+  { name: "gfxFbm2 of 5 octaves", want: (x) => fbm((x - 64) * 0.171875, 3.375, 5) },
+  { name: "gfxFbm2 of 0 octaves", want: (x) => fbm((x - 64) * 0.171875, 3.375, 1) },
+  { name: "gfxFbm2 of 20 octaves", want: (x) => fbm((x - 64) * 0.171875, 3.375, 8) },
+  { name: "gfxLight by roughness", want: (x) => squash(light(TILTED, EYE, LAMP, 0.9, x / 100, 0)) },
+  {
+    name: "gfxLight by roughness on a metal",
+    want: (x) => squash(light(TILTED, EYE, LAMP, 0.5, x / 100, 1)),
+  },
+  { name: "gfxLight by the light's angle", want: (x) => squash(light(TILTED, EYE, swept(x), 0.2, 0.4, 0.5)) },
+  { name: "gfxLight by the eye's angle", want: (x) => squash(light(TILTED, swept(x), EYE, 0.9, 0.4, 0)) },
+  ...[0, 1].flatMap((metal) =>
+    FURNACE_ROUGHS.map((rough) => ({
+      name: `gfxLight over the half sphere, roughness ${rough}, metal ${metal}`,
+      want: (x) => furnace((x + 1) / 128, rough, metal) / 2,
+    }))
+  ),
+  ...BUMPS.flatMap((use, i) =>
+    [0, 1].map(() => ({ name: `gfxBump use ${i}`, want: (x) => bump(use(x / 127))[x % 3] * 0.5 + 0.5 }))
+  ),
+  ...[0, 2, 4, 8].map((radius) => ({
+    name: `gfxShadowSoft of radius ${radius}`,
+    want: (x) => across((x + 0.5) / 128, radius),
+    near: NEAR_SHADOW,
+  })),
+  { name: "gfxShadowSoft down the map", want: (x) => across((x + 0.5) / 128, 4), near: NEAR_SHADOW },
+  ...["left and right of", "above and below"].map((side) => ({
+    name: `gfxShadowSoft ${side} the map`,
+    want: (x) => (x < 32 ? 1 : across((x - 31.5) / 64, 4)),
+    near: NEAR_SHADOW,
+  })),
+  {
+    name: "gfxShadowSoft through the map's depths",
+    want: (x) => ((x - 31.5) / 64 <= 0.3 || x >= 96 ? 1 : 0),
+    near: NEAR_SHADOW,
+  },
+  { name: "all six strings joined", want: (x) => toSrgb(aces((x - 8) / 16)) },
+]
+const FURNACE = 14
+const FLAT_BUMP = 30
+const SHADOW = 44
+
+/**
+ * How much of what a furnace row holds is the coarseness of its sum. A polished
+ * metal gives back all it receives and 1152 directions put that at up to 1.006,
+ * so where they pass 1 the sum is done again over 200 times as many.
+ */
+const overshoot = (row, x) => {
+  const at = [
+    (x + 1) / 128,
+    FURNACE_ROUGHS[row % FURNACE_ROUGHS.length],
+    Math.floor(row / FURNACE_ROUGHS.length),
+  ]
+  const coarse = furnace(...at)
+  return coarse > 1 ? coarse - furnace(...at, 340) : 0
+}
+
+/** The first pixel of each row that is not its reference, as text, or "" when every row matches. */
+const misses = (rows) =>
+  ROWS.flatMap(({ name, want, near = NEAR }, y) => {
+    const row = rows[y] ?? []
+    for (let x = 0; x < WIDTH; x++) {
+      const got = (row[x] ?? Number.NaN) / FULL
+      if (!(Math.abs(got - want(x)) <= near)) {
+        return [`row ${y}, ${name}: ${got} at x ${x}, not ${want(x)}`]
+      }
+    }
+    return []
+  }).join("\n")
+
+/**
+ * Checks one half's rows: against the references, and for what the functions promise.
+ *
+ * @param check the suite's check
+ * @param half "natively" or "in the browser"
+ * @param rows the numbers of each row, 0 to 65535
+ */
+const rowChecks = (check, half, rows) => {
+  const missed = misses(rows)
+  check(`gfx: ${half}, every function of nish/gfx/wgsl answers its reference`, missed === "", missed)
+
+  const back = rows.slice(FURNACE, FURNACE + 2 * FURNACE_ROUGHS.length).flat()
+  const most = Math.max(...back.map((n, i) => (n / FULL) * 2 - overshoot(Math.floor(i / WIDTH), i % WIDTH)))
+  check(
+    `gfx: ${half}, a white surface under gfxLight gives back no more than it receives at every roughness`,
+    back.length === 2 * FURNACE_ROUGHS.length * WIDTH && most > 0.9 && most <= 1 + 1 / FULL,
+    `the most given back is ${most}`
+  )
+
+  const flat = rows.slice(FLAT_BUMP, FLAT_BUMP + 2).flat()
+  const bent = flat.map((n, i) => Math.abs((n / FULL) * 2 - 1 - SLANTED.normal[(i % WIDTH) % 3]))
+  check(
+    `gfx: ${half}, a flat texel leaves the normal as it is under gfxBump`,
+    flat.length === 2 * WIDTH && Math.max(...bent) < 0.0005,
+    `off by ${Math.max(...bent)}`
+  )
+
+  const shadows = rows.slice(SHADOW, SHADOW + 4)
+  const widths = shadows.map((row) => row.filter((n) => n > 0.01 * FULL && n < 0.99 * FULL).length)
+  check(
+    `gfx: ${half}, the edge of gfxShadowSoft widens with its radius, 0 in the middle and 1 outside`,
+    shadows.length === 4 &&
+      shadows.every((row) => row[16] === 0 && row[112] === FULL) &&
+      widths.every((w, i) => i === 0 || w > widths[i - 1]),
+    `edges of ${widths.join(", ")} pixels`
+  )
+}
+
+/** Draws tests/gfx/wgsl.ts natively and checks its rows. */
+const nativeChecks = (helpers) => {
+  const ran = nativeRun(helpers, "wgsl-native.ts", "wgsl")
+  if (ran === null) {
+    return
+  }
+  const lines = ran.stdout.split("\n")
+  helpers.check(
+    "gfx: natively, each string of nish/gfx/wgsl compiles joined alone, and all six together",
+    lines[0] === 'error ""' && lines[1] === "frames 5 unready 0",
+    lines.slice(0, 2).join("\n")
+  )
+  const rows = lines.slice(2, 2 + ROWS.length).map((line) => line.split(" ").map(Number))
+  rowChecks(helpers.check, "natively", rows)
+}
+
+/** Draws tests/gfx/wgsl.ts in headless Chromium and checks its rows. */
+const browserChecks = (helpers) => {
+  const { check, has, skip } = helpers
+  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip("gfx: clang or wasm-ld not on PATH, so tests/gfx/wgsl.ts is not built for the browser")
+    return
+  }
+  const dir = pageBuild(helpers, "wgsl.ts", "gfx-wgsl-web")
+  if (dir === null) {
+    return
+  }
+  const answer = chromiumRead(helpers, dir)
+  if (answer.skip !== undefined || answer.adapter === false) {
+    skip(
+      `gfx: ${answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"}, so tests/gfx/wgsl.ts is not drawn in the browser`
+    )
+    return
+  }
+  const pixels = answer.pixels ?? []
+  const lines = String(answer.answered ?? "").split("\n")
+  const frames = /^frames (\d+) unready 0$/.exec(lines[1] ?? "")
+  check(
+    "gfx: in the browser, each string of nish/gfx/wgsl compiles joined alone, and all six together",
+    answer.error === undefined &&
+      answer.running === true &&
+      answer.errors?.length === 0 &&
+      answer.failures?.length === 0 &&
+      lines[0] === 'error ""' &&
+      frames !== null &&
+      Number(frames[1]) >= 5,
+    JSON.stringify({ ...answer, pixels: pixels.length })
+  )
+  const rows = ROWS.map((_, y) =>
+    Array.from(
+      { length: WIDTH },
+      (_unused, x) => pixels[(y * WIDTH + x) * 4] * 256 + pixels[(y * WIDTH + x) * 4 + 1]
+    )
+  )
+  rowChecks(check, "in the browser", rows)
+}
+
+/** A function of each string, by the string's name. */
+const NAMES = {
+  WGSL_TONE: "fn gfxToneAces(",
+  WGSL_SRGB: "fn gfxToSrgb(",
+  WGSL_NOISE: "fn gfxFbm2(",
+  WGSL_LIGHT: "fn gfxLight(",
+  WGSL_BUMP: "fn gfxBump(",
+  WGSL_SHADOW: "fn gfxShadowSoft(",
+}
+
+/** Links a program that names each string in turn, and looks for all six in what was linked. */
+const carriedChecks = ({ check, has, nish, root, buildDir, shown, skip }) => {
+  if (!has("clang")) {
+    skip("gfx: clang not on PATH, so what a program carries of nish/gfx/wgsl is not read")
+    return
+  }
+  const dir = path.join(buildDir, "wgsl-carried")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const wrong = Object.keys(NAMES).flatMap((name) => {
+    const file = path.join(dir, `${name}.ts`)
+    fs.writeFileSync(
+      file,
+      `import { ${name} } from "nish/gfx/wgsl"\n\nexport const main = (): i32 => {\n  console.log(${name})\n  return 0\n}\n`
+    )
+    const exe = path.join(dir, name)
+    const built = spawnSync(nish, [file, "--link", exe], { cwd: root, encoding: "utf8" })
+    if (built.status !== 0) {
+      return [`${name}: ${shown(built)}`]
+    }
+    const bytes = fs.readFileSync(exe)
+    const carried = Object.keys(NAMES).filter((other) => bytes.includes(NAMES[other]))
+    return carried.join() === name ? [] : [`${name} carries ${carried.join(", ")}`]
+  })
+  check(
+    "gfx: a program that names one string of nish/gfx/wgsl carries that one and none of the others",
+    wrong.length === 0,
+    wrong.join("\n")
+  )
+}
+
+// biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
+export default (helpers) => {
+  carriedChecks(helpers)
+  nativeChecks(helpers)
+  browserChecks(helpers)
+}
