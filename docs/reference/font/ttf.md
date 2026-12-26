@@ -141,7 +141,7 @@ class Font
 | `unitsPerEm: i32` | How many font units make the font size. |
 | `advance(glyph: i32): i32` | How far a glyph moves the pen. |
 | `glyphOf(code: i32): i32` | The glyph that shows a character. |
-| `kern(left: i32, right: i32): i32` | How a pair is kerned: what to add to the advance of its first glyph. It is the sum of what each lookup or `kern` subtable says, of which 256 are read, so it can be outside the 16 bits each of them has. |
+| `kern(left: i32, right: i32): i32` | How a pair is kerned: what to add to the advance of its first glyph. It is the sum of what each `GPOS` lookup or `kern` subtable says, so it can be outside the 16 bits each of them has. |
 | `outline(glyph: i32, out: Outline): Result<boolean, string>` | Reads the outline of a glyph. |
 
 ### Outline
