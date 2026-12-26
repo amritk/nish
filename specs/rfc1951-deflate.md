@@ -316,6 +316,17 @@ forall (r: u8[] /* 4096..4096 */, level: i32 /* 1..9 */) =>
 ~~~
 
 ~~~ ts-property
+// P-ROUND-TRIP-GAP covers R-DEFLATE, R-INFLATE — the same for text with 135 to 140 unused byte values in a row, around the 138 that one repeat code can carry
+// samples: 60
+forall (s: string /* 600..600 "789:;<=>?@ABCDEF" */, c: i32 /* 206..211 */, level: i32 /* 1..9 */) =>
+  {
+    const x = utf8(s).concat(fill(c, 1))
+    const e = deflateCompress(x, level)
+    return e !== null && unwrap(deflateDecompress(unwrap(e), x.length)) === x
+  }
+~~~
+
+~~~ ts-property
 // P-ROUND-TRIP-DISTANCE-257 covers R-DEFLATE, R-INFLATE — the same for text whose start comes back once, at a distance of 256, 257 or 258 bytes
 // samples: 128
 forall (s: string /* 258..258 "abcdefghijklmnop" */, n: i32 /* 256..258 */, level: i32 /* 1..9 */) =>

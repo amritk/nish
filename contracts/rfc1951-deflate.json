@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/compress/deflate — raw DEFLATE",
     "main": "rfc1951-deflate",
-    "sha256": "752c2751b67cf3f14b5fc9fe222834bbe88f27cb67208e1e6fcc18a92cf8516d"
+    "sha256": "603fa7c08f8ce7539d00507eabd206bf408d13d9175b1912177bde0ffdfd2710"
   },
   "sources": [
     {
@@ -8854,6 +8854,143 @@
         }
       },
       "samples": 12
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP-GAP",
+      "title": "the same for text with 135 to 140 unused byte values in a row, around the 138 that one repeat code can carry",
+      "covers": ["R-DEFLATE", "R-INFLATE"],
+      "forall": [
+        {
+          "name": "s",
+          "type": "string",
+          "minLen": 600,
+          "maxLen": 600,
+          "alphabet": [
+            "7",
+            "8",
+            "9",
+            ":",
+            ";",
+            "<",
+            "=",
+            ">",
+            "?",
+            "@",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+          ]
+        },
+        {
+          "name": "c",
+          "type": "i32",
+          "min": 206,
+          "max": 211
+        },
+        {
+          "name": "level",
+          "type": "i32",
+          "min": 1,
+          "max": 9
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "x",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "utf8",
+                  "args": [
+                    {
+                      "var": "s"
+                    }
+                  ]
+                },
+                {
+                  "op": "fill",
+                  "args": [
+                    {
+                      "var": "c"
+                    },
+                    {
+                      "int": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "e",
+            "value": {
+              "call": "deflateCompress",
+              "args": [
+                {
+                  "var": "x"
+                },
+                {
+                  "var": "level"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "call": "deflateDecompress",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "x"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "x"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 60
     },
     {
       "kind": "property",
